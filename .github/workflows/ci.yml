@@ -1,0 +1,310 @@
+name: HSA System CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  NODE_VERSION: '18'
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+  SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+
+jobs:
+  # Database Testing Job
+  database-tests:
+    name: Database Schema & Functions Tests
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install Supabase CLI
+        run: npm install -g @supabase/cli
+
+      - name: Setup PostgreSQL extensions
+        run: |
+          sudo apt-get update
+          sudo apt-get install postgresql-client
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE EXTENSION IF NOT EXISTS \"pgcrypto\";"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE EXTENSION IF NOT EXISTS \"pg_trgm\";"
+
+      - name: Apply database migrations
+        run: |
+          cd supabase
+          # Configure Supabase for testing
+          echo "SUPABASE_URL=http://localhost:54321" > .env
+          echo "SUPABASE_ANON_KEY=test-key" >> .env
+          
+          # Start local Supabase
+          supabase start
+          
+          # Apply migrations
+          supabase db reset --db-url "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: Run database validation tests
+        run: |
+          cd supabase
+          # Run deployment validation
+          supabase db shell --db-url "postgresql://postgres:postgres@localhost:5432/postgres" -c "SELECT * FROM validate_deployment();"
+          
+          # Run system health check  
+          supabase db shell --db-url "postgresql://postgres:postgres@localhost:5432/postgres" -c "SELECT * FROM get_system_health();"
+          
+          # Run deployment tests
+          supabase db shell --db-url "postgresql://postgres:postgres@localhost:5432/postgres" -c "SELECT * FROM run_deployment_tests();"
+
+  # Frontend Testing Job
+  frontend-tests:
+    name: Frontend Tests & Build
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          npm install
+          cd apps/admin && npm install
+
+      - name: Run linting
+        run: |
+          cd apps/admin
+          npm run lint
+
+      - name: Run type checking
+        run: |
+          cd apps/admin
+          npm run type-check
+
+      - name: Run unit tests
+        run: |
+          cd apps/admin
+          npm run test -- --coverage --watchAll=false
+
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./apps/admin/coverage/lcov.info
+          flags: frontend
+          name: frontend-coverage
+
+      - name: Build application
+        run: |
+          cd apps/admin
+          npm run build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-build
+          path: apps/admin/.next/
+
+  # Edge Functions Testing
+  edge-functions-tests:
+    name: Edge Functions Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v1
+        with:
+          deno-version: v1.x
+
+      - name: Install Supabase CLI
+        run: npm install -g @supabase/cli
+
+      - name: Test Edge Functions
+        run: |
+          cd supabase
+          # Start local Supabase
+          supabase start
+          
+          # Deploy functions locally
+          supabase functions serve &
+          sleep 10
+          
+          # Test provision-tenant function
+          curl -X POST "http://localhost:54321/functions/v1/provision-tenant" \
+            -H "Content-Type: application/json" \
+            -d '{"name": "Test Co", "subdomain": "test-ci", "admin_email": "test@ci.com"}' \
+            --fail
+          
+          # Test set-tenant-context function
+          curl -X POST "http://localhost:54321/functions/v1/set-tenant-context" \
+            -H "Content-Type: application/json" \
+            -d '{"subdomain": "demo"}' \
+            --fail
+
+  # Security Scanning
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Setup Node.js for security audit
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run npm audit
+        run: |
+          npm audit --audit-level moderate
+          cd apps/admin && npm audit --audit-level moderate
+
+  # Deployment Job (only on main branch)
+  deploy:
+    name: Deploy to Supabase
+    runs-on: ubuntu-latest
+    needs: [database-tests, frontend-tests, edge-functions-tests, security-scan]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    
+    environment: production
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Supabase CLI
+        run: npm install -g @supabase/cli
+
+      - name: Link Supabase project
+        run: |
+          cd supabase
+          echo "$SUPABASE_ACCESS_TOKEN" | supabase auth login --token
+          supabase link --project-ref $SUPABASE_PROJECT_ID
+
+      - name: Deploy database migrations
+        run: |
+          cd supabase
+          supabase db push --include-seed
+
+      - name: Deploy Edge Functions
+        run: |
+          cd supabase
+          supabase functions deploy set-tenant-context
+          supabase functions deploy provision-tenant
+
+      - name: Run post-deployment validation
+        run: |
+          cd supabase
+          # Wait for deployment to stabilize
+          sleep 30
+          
+          # Validate deployment
+          supabase db shell -c "SELECT generate_deployment_report();"
+
+      - name: Notify deployment success
+        if: success()
+        run: |
+          echo "✅ HSA System deployed successfully to production"
+          echo "🔗 Database: https://$SUPABASE_PROJECT_ID.supabase.co"
+          echo "📊 Dashboard: https://app.supabase.com/project/$SUPABASE_PROJECT_ID"
+
+  # Performance Testing
+  performance-tests:
+    name: Performance Tests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          npm install
+          cd apps/admin && npm install
+
+      - name: Build application
+        run: |
+          cd apps/admin
+          npm run build
+
+      - name: Run Lighthouse CI
+        uses: treosh/lighthouse-ci-action@v10
+        with:
+          configPath: './lighthouse.json'
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+
+  # Notification Job
+  notify:
+    name: Notify Results
+    runs-on: ubuntu-latest
+    needs: [database-tests, frontend-tests, edge-functions-tests, security-scan]
+    if: always()
+    
+    steps:
+      - name: Notify on success
+        if: ${{ needs.database-tests.result == 'success' && needs.frontend-tests.result == 'success' && needs.edge-functions-tests.result == 'success' && needs.security-scan.result == 'success' }}
+        run: |
+          echo "✅ All HSA System tests passed successfully!"
+          echo "🚀 Ready for deployment"
+
+      - name: Notify on failure
+        if: ${{ needs.database-tests.result == 'failure' || needs.frontend-tests.result == 'failure' || needs.edge-functions-tests.result == 'failure' || needs.security-scan.result == 'failure' }}
+        run: |
+          echo "❌ Some HSA System tests failed"
+          echo "🔍 Check the logs for details"
+          exit 1

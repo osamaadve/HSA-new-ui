@@ -1,0 +1,47 @@
+{
+  "name": "hsa-system",
+  "version": "1.0.0",
+  "description": "Multi-tenant Help Support Assistant with PostgreSQL Schema Isolation",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:admin\" \"npm run dev:supabase\"",
+    "dev:admin": "cd apps/admin && npm run dev",
+    "dev:supabase": "npx supabase start",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "db:setup": "npx supabase db push",
+    "db:reset": "npx supabase db reset",
+    "db:migrate": "npx supabase migration new",
+    "db:push": "npx supabase db push",
+    "functions:serve": "npx supabase functions serve",
+    "deploy": "turbo run deploy"
+  },
+  "devDependencies": {
+    "@supabase/cli": "^1.123.4",
+    "concurrently": "^8.2.2",
+    "turbo": "^1.10.16",
+    "typescript": "^5.2.2"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.38.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "multi-tenant",
+    "support-system",
+    "postgresql",
+    "schema-isolation",
+    "supabase",
+    "nextjs",
+    "flutter"
+  ],
+  "author": "HSA Development Team",
+  "license": "MIT"
+}
