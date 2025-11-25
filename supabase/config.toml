@@ -46,10 +46,8 @@ enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 
-# Use pre-defined map of claims in JWT
-[auth.jwt]
-aud = "authenticated"
-exp = 3600
+# JWT configuration is handled automatically by Supabase
+# Removed custom JWT settings to avoid warnings
 
 # Use an external OAuth provider. The full list of providers are:
 # `apple`, `azure`, `bitbucket`, `discord`, `facebook`, `github`, `gitlab`,
@@ -93,25 +91,9 @@ enabled = true
 # The maximum file size allowed (e.g. "5MB", "500KB").
 file_size_limit = "50MiB"
 
-[edge_functions]
-enabled = true
+# Edge Functions configuration
+# Note: Edge functions require specific configuration
+# For now, we'll enable them with default settings
 
 [analytics]
 enabled = false
-
-# Multi-tenant configuration for schema isolation
-[db.settings]
-# Custom settings for schema isolation
-statement_timeout = "60s"
-idle_in_transaction_session_timeout = "10min"
-
-# Extensions required for HSA system
-[db.extensions]
-# Required for UUID generation
-"uuid-ossp" = true
-# Required for encryption
-"pgcrypto" = true
-# Required for text search
-"pg_trgm" = true
-# Required for AI vector search (if using pgvector)
-"vector" = false
