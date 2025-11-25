@@ -13,6 +13,8 @@
     "dev:supabase": "npx supabase start",
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:schema": "node tests/integration/test-all-functions-final.js",
+    "test:isolation": "node tests/integration/test-schema-isolation-direct.js",
     "lint": "turbo run lint",
     "db:setup": "npx supabase db push",
     "db:reset": "npx supabase db reset",
@@ -22,7 +24,7 @@
     "deploy": "turbo run deploy"
   },
   "devDependencies": {
-    "@supabase/cli": "^1.123.4",
+    "supabase": "^2.62.5",
     "concurrently": "^8.2.2",
     "turbo": "^1.10.16",
     "typescript": "^5.2.2"
