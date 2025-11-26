@@ -95,5 +95,15 @@ file_size_limit = "50MiB"
 # Note: Edge functions require specific configuration
 # For now, we'll enable them with default settings
 
+[functions]
+# Custom access token hook for JWT tenant claims
+[functions.custom-access-token]
+verify_jwt = false
+
 [analytics]
 enabled = false
+
+# Auth hooks configuration for custom JWT claims
+[auth.hook.custom_access_token]
+enabled = false
+# uri = "supabase_functions://custom-access-token"
