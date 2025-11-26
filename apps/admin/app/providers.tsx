@@ -1,10 +1,18 @@
 'use client'
 
-import { createContext, useContext, ReactNode, useState, useEffect } from 'react'
-import { createSupabaseClient } from '@/lib/supabase'
-import { getAuthService, type AuthUser, type SessionData } from '@/lib/auth'
-import { initializeJWTRefresh, cleanupJWTRefresh } from '@/lib/auth/jwt-refresh'
+import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react'
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+// Types
+interface User {
+  id: string
+  email: string
+  name?: string
+  role: string
+  avatar_url?: string
+  settings?: any
+}
 
 interface ProvidersProps {
   children: React.ReactNode
@@ -22,15 +30,6 @@ export function useSupabase() {
 }
 
 // Auth Context
-interface User {
-  id: string
-  email: string
-  name?: string
-  role: string
-  avatar_url?: string
-  settings?: Record<string, any>
-}
-
 interface AuthContextType {
   user: User | null
   loading: boolean
@@ -49,41 +48,27 @@ export function useAuth() {
   return context
 }
 
+// Auth Provider Implementation
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const supabase = useSupabase()
+  const supabase = createClientComponentClient()
 
   useEffect(() => {
-    // Initialize JWT refresh manager
-    const jwtRefreshManager = initializeJWTRefresh({
-      enabled: true,
-      refreshThreshold: 5, // 5 minutes before expiry
-      maxRetries: 3
-    })
-
-    // Get initial session
     const getInitialSession = async () => {
       const { data: { session } } = await supabase.auth.getSession()
       
       if (session?.user) {
-        // Get user details from the tenant schema
-        const { data: userData } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', session.user.id)
-          .single()
-
-        if (userData) {
-          setUser({
-            id: userData.id,
-            email: userData.email,
-            name: userData.name,
-            role: userData.role,
-            avatar_url: userData.avatar_url,
-            settings: userData.settings
-          })
+        const userData = {
+          id: session.user.id,
+          email: session.user.email || '',
+          name: session.user.user_metadata?.name || '',
+          role: session.user.user_metadata?.role || 'customer',
+          avatar_url: session.user.user_metadata?.avatar_url,
+          settings: session.user.user_metadata?.settings
         }
+        
+        setUser(userData)
       }
       
       setLoading(false)
@@ -95,23 +80,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
-          // Get user details
-          const { data: userData } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', session.user.id)
-            .single()
-
-          if (userData) {
-            setUser({
-              id: userData.id,
-              email: userData.email,
-              name: userData.name,
-              role: userData.role,
-              avatar_url: userData.avatar_url,
-              settings: userData.settings
-            })
+          const userData = {
+            id: session.user.id,
+            email: session.user.email || '',
+            name: session.user.user_metadata?.name || '',
+            role: session.user.user_metadata?.role || 'customer',
+            avatar_url: session.user.user_metadata?.avatar_url,
+            settings: session.user.user_metadata?.settings
           }
+          
+          setUser(userData)
         } else if (event === 'SIGNED_OUT') {
           setUser(null)
         }
@@ -122,7 +100,6 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       subscription.unsubscribe()
-      cleanupJWTRefresh() // Cleanup JWT refresh manager
     }
   }, [supabase])
 
@@ -155,10 +132,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return
 
     try {
-      const { error } = await supabase
-        .from('users')
-        .update(updates)
-        .eq('id', user.id)
+      const { error } = await supabase.auth.updateUser({
+        data: updates
+      })
 
       if (!error) {
         setUser({ ...user, ...updates })
@@ -183,20 +159,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Toast Context for notifications
-interface Toast {
-  id: string
-  type: 'success' | 'error' | 'warning' | 'info'
-  title: string
-  description?: string
-  duration?: number
-}
-
+// Toast Context
 interface ToastContextType {
-  toasts: Toast[]
-  addToast: (toast: Omit<Toast, 'id'>) => void
-  removeToast: (id: string) => void
-  clearToasts: () => void
+  showToast: (message: string, type?: 'success' | 'error' | 'info') => void
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined)
@@ -210,44 +175,58 @@ export function useToast() {
 }
 
 function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([])
-
-  const addToast = (toast: Omit<Toast, 'id'>) => {
-    const id = Math.random().toString(36).substr(2, 9)
-    const newToast = { ...toast, id }
-    
-    setToasts(prev => [...prev, newToast])
-    
-    // Auto-remove toast after duration
-    const duration = toast.duration || 5000
-    setTimeout(() => {
-      removeToast(id)
-    }, duration)
-  }
-
-  const removeToast = (id: string) => {
-    setToasts(prev => prev.filter(toast => toast.id !== id))
-  }
-
-  const clearToasts = () => {
-    setToasts([])
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    // Simple implementation - in production, you'd use a proper toast library
+    console.log(`Toast [${type}]: ${message}`)
   }
 
   return (
-    <ToastContext.Provider
-      value={{
-        toasts,
-        addToast,
-        removeToast,
-        clearToasts
-      }}
-    >
+    <ToastContext.Provider value={{ showToast }}>
       {children}
     </ToastContext.Provider>
   )
 }
 
-// Loading Context for global loading states
+// Theme Provider
+function ThemeProvider({ 
+  children, 
+  attribute = 'class',
+  defaultTheme = 'system',
+  enableSystem = true,
+  disableTransitionOnChange = false
+}: {
+  children: React.ReactNode
+  attribute?: string
+  defaultTheme?: string
+  enableSystem?: boolean
+  disableTransitionOnChange?: boolean
+}) {
+  const [theme, setTheme] = useState(defaultTheme)
+
+  useEffect(() => {
+    if (enableSystem && typeof window !== 'undefined') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+      const handleChange = () => {
+        if (theme === 'system') {
+          document.documentElement.classList.toggle('dark', mediaQuery.matches)
+        }
+      }
+      
+      mediaQuery.addEventListener('change', handleChange)
+      handleChange()
+      
+      return () => mediaQuery.removeEventListener('change', handleChange)
+    }
+  }, [theme, enableSystem])
+
+  return (
+    <div data-theme={theme}>
+      {children}
+    </div>
+  )
+}
+
+// Loading Context
 interface LoadingContextType {
   isLoading: boolean
   setLoading: (loading: boolean) => void
