@@ -27,7 +27,7 @@ interface RefreshState {
 class JWTRefreshManager {
   private config: RefreshConfig
   private state: RefreshState
-  private refreshTimer: NodeJS.Timer | null = null
+  private refreshTimer: NodeJS.Timeout | null = null
   private listeners: Set<(claims: TenantClaims | null) => void> = new Set()
 
   constructor() {

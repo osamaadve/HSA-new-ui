@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals'
 
 // Mock fetch for API calls
-global.fetch = jest.fn()
+global.fetch = jest.fn() as jest.MockedFunction<typeof fetch>
 
 describe('Authentication Flows Integration Tests', () => {
   beforeEach(() => {

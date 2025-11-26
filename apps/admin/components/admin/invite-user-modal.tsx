@@ -36,7 +36,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
   const [invitationDetails, setInvitationDetails] = useState<any>(null)
 
   const { tenant } = useTenant()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   const roleOptions = [
     { value: 'customer', label: 'Customer', description: 'Basic user access' },
@@ -49,22 +49,14 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
     e.preventDefault()
     
     if (!formData.email || !formData.name || !formData.role) {
-      addToast({
-        type: 'error',
-        title: 'Validation Error',
-        description: 'Please fill in all required fields'
-      })
+      showToast('Please fill in all required fields', 'error')
       return
     }
 
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(formData.email)) {
-      addToast({
-        type: 'error',
-        title: 'Invalid Email',
-        description: 'Please enter a valid email address'
-      })
+      showToast('Please enter a valid email address', 'error')
       return
     }
 
@@ -85,26 +77,14 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
         setInvitationDetails(result.invitation)
         setStep('success')
         
-        addToast({
-          type: 'success',
-          title: 'Invitation Sent!',
-          description: `Invitation has been sent to ${formData.email}`
-        })
+        showToast(`Invitation has been sent to ${formData.email}`, 'success')
         
         onSuccess()
       } else {
-        addToast({
-          type: 'error',
-          title: 'Invitation Failed',
-          description: result.error || 'Failed to send invitation'
-        })
+        showToast(result.error || 'Failed to send invitation', 'error')
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Network Error',
-        description: 'An unexpected error occurred. Please try again.'
-      })
+      showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
     }
@@ -126,11 +106,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
   const copyInvitationLink = () => {
     if (invitationDetails?.invitation_link) {
       navigator.clipboard.writeText(invitationDetails.invitation_link)
-      addToast({
-        type: 'success',
-        title: 'Link Copied',
-        description: 'Invitation link copied to clipboard'
-      })
+      showToast('Invitation link copied to clipboard', 'success')
     }
   }
 

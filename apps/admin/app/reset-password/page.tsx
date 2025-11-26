@@ -24,7 +24,7 @@ export default function ResetPasswordPage() {
   
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   // Validate reset token on mount
   useEffect(() => {
@@ -54,19 +54,11 @@ export default function ResetPasswordPage() {
       setTokenValid(response.ok && data.valid)
       
       if (!response.ok || !data.valid) {
-        addToast({
-          type: 'error',
-          title: 'Invalid Reset Link',
-          description: data.message || 'This reset link is invalid or has expired.'
-        })
+        showToast(data.message || 'This reset link is invalid or has expired.', 'error')
       }
     } catch (error) {
       setTokenValid(false)
-      addToast({
-        type: 'error',
-        title: 'Validation Failed',
-        description: 'Failed to validate reset link. Please try again.'
-      })
+      showToast('Failed to validate reset link. Please try again.', 'error')
     } finally {
       setValidatingToken(false)
     }
@@ -77,29 +69,17 @@ export default function ResetPasswordPage() {
     
     // Validation
     if (!password || !confirmPassword) {
-      addToast({
-        type: 'error',
-        title: 'Validation Error',
-        description: 'Please fill in both password fields'
-      })
+      showToast('Please fill in both password fields', 'error')
       return
     }
 
     if (password !== confirmPassword) {
-      addToast({
-        type: 'error',
-        title: 'Password Mismatch',
-        description: 'Passwords do not match'
-      })
+      showToast('Passwords do not match', 'error')
       return
     }
 
     if (password.length < 8) {
-      addToast({
-        type: 'error',
-        title: 'Password Too Short',
-        description: 'Password must be at least 8 characters long'
-      })
+      showToast('Password must be at least 8 characters long', 'error')
       return
     }
 
@@ -109,11 +89,7 @@ export default function ResetPasswordPage() {
     const hasNumbers = /\d/.test(password)
     
     if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
-      addToast({
-        type: 'error',
-        title: 'Password Too Weak',
-        description: 'Password must contain uppercase, lowercase, and numbers'
-      })
+      showToast('Password must contain uppercase, lowercase, and numbers', 'error')
       return
     }
 
@@ -136,24 +112,12 @@ export default function ResetPasswordPage() {
       
       if (response.ok && result.success) {
         setResetComplete(true)
-        addToast({
-          type: 'success',
-          title: 'Password Reset Successful',
-          description: 'Your password has been updated successfully.'
-        })
+        showToast('Your password has been updated successfully.', 'success')
       } else {
-        addToast({
-          type: 'error',
-          title: 'Reset Failed',
-          description: result.error || 'Failed to reset password. Please try again.'
-        })
+        showToast(result.error || 'Failed to reset password. Please try again.', 'error')
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Reset Error',
-        description: 'An unexpected error occurred. Please try again.'
-      })
+      showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
     }
@@ -355,7 +319,7 @@ export default function ResetPasswordPage() {
                 required
                 autoComplete="new-password"
                 minLength={8}
-                helpText="Password must be at least 8 characters with uppercase, lowercase, and numbers"
+                helperText="Password must be at least 8 characters with uppercase, lowercase, and numbers"
               />
 
               <PasswordInput

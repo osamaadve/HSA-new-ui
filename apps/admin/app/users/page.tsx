@@ -44,7 +44,7 @@ interface CreateUserForm {
 export default function UsersPage() {
   const { user } = useAuth()
   const { canAccess } = useTenantFeatures()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   const [users, setUsers] = useState<User[]>([])
   const [teams, setTeams] = useState<any[]>([])
@@ -94,15 +94,12 @@ export default function UsersPage() {
       })
 
       if (response.data) {
-        setUsers(response.data)
-        setTotalPages(response.meta?.totalPages || 0)
+        setUsers(response.data as User[])
+        const totalPages = Math.ceil((response.meta?.total || 0) / 25)
+        setTotalPages(totalPages)
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Failed to load users',
-        description: 'Please try again later'
-      })
+      showToast('Failed to load users. Please try again later', 'error')
     } finally {
       setLoading(false)
     }
@@ -123,11 +120,7 @@ export default function UsersPage() {
     e.preventDefault()
     
     if (!createForm.name || !createForm.email) {
-      addToast({
-        type: 'error',
-        title: 'Validation Error',
-        description: 'Name and email are required'
-      })
+      showToast('Name and email are required', 'error')
       return
     }
 
@@ -147,11 +140,7 @@ export default function UsersPage() {
       const response = await api.users.create(userData)
       
       if (response.data) {
-        addToast({
-          type: 'success',
-          title: 'User created',
-          description: `${response.data.name} has been added successfully`
-        })
+        showToast(`User ${(response.data as any)?.name || 'New user'} has been added successfully`, 'success')
         
         setShowCreateForm(false)
         setCreateForm({
@@ -165,21 +154,13 @@ export default function UsersPage() {
         loadUsers()
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Failed to create user',
-        description: 'Please check the information and try again'
-      })
+      showToast('Failed to create user. Please check the information and try again', 'error')
     }
   }
 
   const handleBulkAction = async (action: string) => {
     if (selectedUsers.size === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No users selected',
-        description: 'Please select users to perform bulk actions'
-      })
+      showToast('No users selected. Please select users to perform bulk actions', 'info')
       return
     }
 
@@ -203,20 +184,12 @@ export default function UsersPage() {
 
       await api.users.update('bulk', { user_ids: userIds, updates })
       
-      addToast({
-        type: 'success',
-        title: 'Bulk action completed',
-        description: `Updated ${userIds.length} users`
-      })
+      showToast(`Bulk action completed. Updated ${userIds.length} users`, 'success')
 
       setSelectedUsers(new Set())
       loadUsers()
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Bulk action failed',
-        description: 'Please try again'
-      })
+      showToast('Bulk action failed. Please try again', 'error')
     }
   }
 

@@ -37,7 +37,7 @@ export default function RegisterPage() {
   
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   // Validate invitation code on mount
   useEffect(() => {
@@ -85,38 +85,22 @@ export default function RegisterPage() {
     
     // Validation
     if (!name || !email || !password || !confirmPassword) {
-      addToast({
-        type: 'error',
-        title: 'Validation Error',
-        description: 'Please fill in all fields'
-      })
+      showToast('Please fill in all fields', 'error')
       return
     }
 
     if (password !== confirmPassword) {
-      addToast({
-        type: 'error',
-        title: 'Password Mismatch',
-        description: 'Passwords do not match'
-      })
+      showToast('Passwords do not match', 'error')
       return
     }
 
     if (password.length < 8) {
-      addToast({
-        type: 'error',
-        title: 'Password Too Short',
-        description: 'Password must be at least 8 characters long'
-      })
+      showToast('Password must be at least 8 characters long', 'error')
       return
     }
 
     if (!invitationCode) {
-      addToast({
-        type: 'error',
-        title: 'Invalid Registration',
-        description: 'No invitation code provided'
-      })
+      showToast('No invitation code provided', 'error')
       return
     }
 
@@ -139,27 +123,15 @@ export default function RegisterPage() {
       const result = await response.json()
       
       if (response.ok && result.success) {
-        addToast({
-          type: 'success',
-          title: 'Registration Successful!',
-          description: 'Your account has been created successfully. You can now log in.'
-        })
+        showToast('Your account has been created successfully. You can now log in.', 'success')
         
         // Redirect to login with success message
         router.push(`/login?message=registration_success&email=${encodeURIComponent(email)}`)
       } else {
-        addToast({
-          type: 'error',
-          title: 'Registration Failed',
-          description: result.error || 'An error occurred during registration'
-        })
+        showToast(result.error || 'An error occurred during registration', 'error')
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Registration Error',
-        description: 'An unexpected error occurred. Please try again.'
-      })
+      showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
     }
@@ -349,7 +321,7 @@ export default function RegisterPage() {
                 required
                 autoComplete="new-password"
                 minLength={8}
-                helpText="Password must be at least 8 characters long"
+                helperText="Password must be at least 8 characters long"
               />
 
               <PasswordInput
