@@ -10,7 +10,10 @@ import { requireRole, getTenantContextFromHeaders } from '@/lib/auth/middleware-
 
 interface CreateInvitationRequest {
   email: string
+  name: string
   role: string
+  team_id?: string
+  message?: string
   expiresInHours?: number
 }
 
@@ -38,9 +41,9 @@ export async function POST(request: NextRequest) {
     const body: CreateInvitationRequest = await request.json()
     
     // Validate input
-    if (!body.email || !body.role) {
+    if (!body.email || !body.name || !body.role) {
       return NextResponse.json(
-        { error: 'Email and role are required' },
+        { error: 'Email, name and role are required' },
         { status: 400 }
       )
     }
@@ -76,11 +79,14 @@ export async function POST(request: NextRequest) {
     
     // Create invitation
     const { data: invitationResult, error: invitationError } = await supabaseAdmin
-      .rpc('create_tenant_invitation', {
+      .rpc('create_tenant_invitation_enhanced', {
         tenant_id_param: tenant.id,
         email_param: body.email,
+        name_param: body.name,
         role_param: body.role,
         invited_by_param: user.id,
+        team_id_param: body.team_id || null,
+        message_param: body.message || null,
         expires_in_hours: body.expiresInHours || 168 // 7 days default
       })
 
@@ -101,9 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      success: true,
-      message: 'Invitation created successfully',
-      invitation: {
+      data: {
         id: result.invitation_id,
         email: body.email,
         role: body.role,
@@ -111,6 +115,9 @@ export async function POST(request: NextRequest) {
         expiresAt: result.expires_at,
         tenantId: tenant.id,
         tenantName: tenant.name
+      },
+      meta: {
+        message: 'Invitation created successfully'
       }
     })
 
@@ -217,7 +224,7 @@ export async function GET(request: NextRequest) {
     const totalPages = Math.ceil((count || 0) / limit)
 
     return NextResponse.json({
-      invitations: invitations?.map(invitation => ({
+      data: invitations?.map(invitation => ({
         id: invitation.id,
         email: invitation.email,
         role: invitation.role,
@@ -230,10 +237,13 @@ export async function GET(request: NextRequest) {
         createdAt: invitation.created_at,
         updatedAt: invitation.updated_at
       })) || [],
-      pagination: {
-        currentPage: page,
+      meta: {
+        total: count || 0,
+        page,
+        limit,
+        hasMore: page < totalPages,
         totalPages,
-        totalItems: count || 0,
+        currentPage: page,
         itemsPerPage: limit,
         hasNextPage: page < totalPages,
         hasPrevPage: page > 1
