@@ -34,10 +34,16 @@ export async function middleware(req: NextRequest) {
   }
 
   try {
-    // Get current session
+    // Get current session with JWT claims
     const {
       data: { session },
     } = await supabase.auth.getSession()
+
+    // Extract JWT claims if session exists
+    let jwtClaims: JWTClaims | null = null
+    if (session?.access_token) {
+      jwtClaims = parseJWTPayload(session.access_token)
+    }
 
     // For tenant subdomains, get tenant information
     const { data: tenant } = await supabase
@@ -56,6 +62,27 @@ export async function middleware(req: NextRequest) {
       .eq('subdomain', subdomain)
       .eq('status', 'active')
       .single()
+
+    // Validate JWT claims against tenant if user is authenticated
+    if (session && jwtClaims && tenant) {
+      const isValidClaim = await validateTenantAccess(supabase, {
+        authUserId: session.user.id,
+        tenantId: tenant.id,
+        schemaName: tenant.schema_name,
+        claimedTenantId: jwtClaims?.tenant_id,
+        claimedSchemaName: jwtClaims?.schema_name
+      })
+
+      if (!isValidClaim) {
+        console.warn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
+        
+        // Clear invalid session and redirect to login
+        await supabase.auth.signOut()
+        url.pathname = '/login'
+        url.searchParams.set('error', 'invalid_tenant_access')
+        return NextResponse.redirect(url)
+      }
+    }
 
     // Handle tenant not found or inactive
     if (!tenant) {
@@ -83,6 +110,15 @@ export async function middleware(req: NextRequest) {
     res.headers.set('x-tenant-settings', JSON.stringify(tenant.settings))
     res.headers.set('x-tenant-features', JSON.stringify(tenant.features))
     res.headers.set('x-tenant-limits', JSON.stringify(tenant.limits))
+    
+    // Set JWT claims headers if available
+    if (jwtClaims) {
+      res.headers.set('x-jwt-tenant-verified', String(jwtClaims.tenant_verified || false))
+      res.headers.set('x-jwt-tenant-role', jwtClaims.tenant_role || '')
+      res.headers.set('x-jwt-claims-valid', 'true')
+    } else {
+      res.headers.set('x-jwt-claims-valid', 'false')
+    }
 
     // Set tenant context in Supabase for this request
     try {
@@ -175,4 +211,81 @@ export const config = {
      */
     '/((?!api|_next/static|_next/image|favicon.ico|public).*)',
   ],
+}
+
+// =====================================================
+// JWT CLAIMS UTILITIES FOR MIDDLEWARE
+// =====================================================
+
+interface JWTClaims {
+  tenant_id?: string
+  schema_name?: string
+  tenant_role?: string
+  tenant_verified?: boolean
+  [key: string]: any
+}
+
+interface TenantAccessValidation {
+  authUserId: string
+  tenantId: string
+  schemaName: string
+  claimedTenantId?: string
+  claimedSchemaName?: string
+}
+
+/**
+ * Parse JWT payload in middleware context
+ */
+function parseJWTPayload(token: string): JWTClaims {
+  try {
+    const base64Url = token.split('.')[1]
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    )
+    return JSON.parse(jsonPayload)
+  } catch (error) {
+    console.error('Error parsing JWT payload in middleware:', error)
+    return {}
+  }
+}
+
+/**
+ * Validate tenant access using JWT claims
+ */
+async function validateTenantAccess(
+  supabase: any, 
+  validation: TenantAccessValidation
+): Promise<boolean> {
+  try {
+    const { authUserId, tenantId, schemaName, claimedTenantId, claimedSchemaName } = validation
+
+    // Basic claim validation
+    if (claimedTenantId !== tenantId || claimedSchemaName !== schemaName) {
+      console.warn('JWT claims mismatch:', { claimedTenantId, tenantId, claimedSchemaName, schemaName })
+      return false
+    }
+
+    // Validate against database
+    const { data: isValid, error } = await supabase
+      .rpc('validate_jwt_claims', {
+        auth_user_id_param: authUserId,
+        tenant_id_param: tenantId,
+        schema_name_param: schemaName
+      })
+
+    if (error) {
+      console.error('Error validating JWT claims:', error)
+      return false
+    }
+
+    return isValid === true
+
+  } catch (error) {
+    console.error('Tenant access validation error:', error)
+    return false
+  }
 }
