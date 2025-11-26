@@ -6,6 +6,7 @@ import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge, RoleBadge } from '@/components/ui/badge'
 import { LiveUserList, UserOnlineStatus } from '@/components/realtime'
+import { InviteUserModal } from '@/components/admin/invite-user-modal'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
 import api from '@/lib/api'
@@ -56,6 +57,7 @@ export default function UsersPage() {
   const [totalPages, setTotalPages] = useState(0)
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
   const [showCreateForm, setShowCreateForm] = useState(false)
+  const [showInviteModal, setShowInviteModal] = useState(false)
   
   const [createForm, setCreateForm] = useState<CreateUserForm>({
     name: '',
@@ -260,15 +262,28 @@ export default function UsersPage() {
           <p className="text-muted-foreground">Manage user accounts and permissions</p>
         </div>
         
-        <Button
-          onClick={() => setShowCreateForm(true)}
-          className="flex items-center space-x-2"
-        >
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
-          <span>Add User</span>
-        </Button>
+        <div className="flex items-center space-x-3">
+          <Button
+            onClick={() => setShowInviteModal(true)}
+            variant="outline"
+            className="flex items-center space-x-2"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <span>Send Invitation</span>
+          </Button>
+          
+          <Button
+            onClick={() => setShowCreateForm(true)}
+            className="flex items-center space-x-2"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+            </svg>
+            <span>Add User</span>
+          </Button>
+        </div>
       </div>
 
       {/* Create User Form */}
@@ -637,6 +652,17 @@ export default function UsersPage() {
           </Button>
         </div>
       )}
+
+      {/* Invite User Modal */}
+      <InviteUserModal
+        isOpen={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        onSuccess={() => {
+          setShowInviteModal(false)
+          loadUsers() // Refresh users list
+        }}
+        teams={teams}
+      />
     </div>
   )
 }

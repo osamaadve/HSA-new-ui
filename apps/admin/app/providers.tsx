@@ -1,8 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
-import { ThemeProvider } from 'next-themes'
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { createContext, useContext, ReactNode, useState, useEffect } from 'react'
+import { createSupabaseClient } from '@/lib/supabase'
+import { getAuthService, type AuthUser, type SessionData } from '@/lib/auth'
+import { initializeJWTRefresh, cleanupJWTRefresh } from '@/lib/auth/jwt-refresh'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 interface ProvidersProps {
@@ -54,6 +55,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = useSupabase()
 
   useEffect(() => {
+    // Initialize JWT refresh manager
+    const jwtRefreshManager = initializeJWTRefresh({
+      enabled: true,
+      refreshThreshold: 5, // 5 minutes before expiry
+      maxRetries: 3
+    })
+
     // Get initial session
     const getInitialSession = async () => {
       const { data: { session } } = await supabase.auth.getSession()
@@ -114,6 +122,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       subscription.unsubscribe()
+      cleanupJWTRefresh() // Cleanup JWT refresh manager
     }
   }, [supabase])
 
