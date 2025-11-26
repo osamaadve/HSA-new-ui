@@ -1,0 +1,121 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+
+interface ResendVerificationRequest {
+  email: string
+}
+
+/**
+ * POST /api/auth/resend-verification
+ * Resend email verification link
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const body: ResendVerificationRequest = await request.json()
+    
+    if (!body.email) {
+      return NextResponse.json(
+        { error: 'Email is required' },
+        { status: 400 }
+      )
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(body.email)) {
+      return NextResponse.json(
+        { error: 'Invalid email format' },
+        { status: 400 }
+      )
+    }
+
+    const supabaseAdmin = createSupabaseAdminClient()
+
+    // Check if user exists and is not already verified
+    const { data: user, error: userError } = await supabaseAdmin.auth.admin.listUsers({
+      page: 1,
+      perPage: 1
+    })
+
+    const existingUser = user?.users.find(u => u.email === body.email)
+    
+    if (!existingUser) {
+      // For security, we don't reveal if the email exists or not
+      return NextResponse.json({
+        success: true,
+        message: 'If an account with that email exists and is unverified, a verification link has been sent.'
+      })
+    }
+
+    if (existingUser.email_confirmed_at) {
+      return NextResponse.json(
+        { error: 'Email address is already verified' },
+        { status: 400 }
+      )
+    }
+
+    try {
+      // Generate new email confirmation link
+      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: 'signup',
+        email: body.email,
+        options: {
+          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/verify-email`,
+        }
+      })
+
+      if (error) {
+        console.error('Email verification link generation error:', error)
+        return NextResponse.json(
+          { error: 'Failed to generate verification link' },
+          { status: 500 }
+        )
+      }
+
+      // Log the resend attempt for security auditing
+      try {
+        await supabaseAdmin
+          .from('audit_logs')
+          .insert({
+            action: 'verification_email_resent',
+            table_name: 'auth.users',
+            user_id: existingUser.id,
+            ip_address: request.headers.get('x-forwarded-for') || 
+                       request.headers.get('x-real-ip') || 
+                       request.ip,
+            changes: {
+              email: body.email,
+              timestamp: new Date().toISOString(),
+              user_agent: request.headers.get('user-agent')
+            }
+          })
+      } catch (auditError) {
+        console.error('Audit log error:', auditError)
+        // Don't fail the request for audit logging issues
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Verification email has been sent.',
+        // In development, we can optionally include the link for testing
+        ...(process.env.NODE_ENV === 'development' && data?.properties?.action_link ? {
+          verificationLink: data.properties.action_link
+        } : {})
+      })
+
+    } catch (linkError) {
+      console.error('Error generating verification link:', linkError)
+      return NextResponse.json(
+        { error: 'Failed to send verification email' },
+        { status: 500 }
+      )
+    }
+
+  } catch (error) {
+    console.error('Resend verification error:', error)
+    return NextResponse.json(
+      { error: 'An unexpected error occurred' },
+      { status: 500 }
+    )
+  }
+}
