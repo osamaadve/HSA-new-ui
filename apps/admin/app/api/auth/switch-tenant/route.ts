@@ -6,6 +6,23 @@ interface SwitchTenantRequest {
   tenantId: string
 }
 
+interface UserTenantMapping {
+  tenant_role: string
+  is_active: boolean
+  created_at: string
+  tenant: {
+    id: string
+    name: string
+    schema_name: string
+    subdomain: string
+    status: string
+    mode: string
+    subscription_tier: string
+    settings: any
+    created_at: string
+  }[]
+}
+
 /**
  * POST /api/auth/switch-tenant
  * Switch user's active tenant context and refresh JWT claims
@@ -187,7 +204,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Get all tenants the user has access to
-    const { data: userTenants, error } = await supabase
+    const { data: userTenants, error }: { data: UserTenantMapping[] | null, error: any } = await supabase
       .from('user_tenant_mappings')
       .select(`
         tenant_role,
@@ -218,16 +235,19 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const availableTenants = (userTenants || []).map(mapping => ({
-      id: mapping.tenant.id,
-      name: mapping.tenant.name,
-      subdomain: mapping.tenant.subdomain,
-      mode: mapping.tenant.mode,
-      subscriptionTier: mapping.tenant.subscription_tier,
-      userRole: mapping.tenant_role,
-      joinedAt: mapping.created_at,
-      branding: mapping.tenant.settings?.branding || null
-    }))
+    const availableTenants = (userTenants || []).map(mapping => {
+      const tenantInfo = mapping.tenant[0] // Get first (and should be only) tenant
+      return {
+        id: tenantInfo?.id,
+        name: tenantInfo?.name,
+        subdomain: tenantInfo?.subdomain,
+        mode: tenantInfo?.mode,
+        subscriptionTier: tenantInfo?.subscription_tier,
+        userRole: mapping.tenant_role,
+        joinedAt: mapping.created_at,
+        branding: tenantInfo?.settings?.branding || null
+      }
+    })
 
     return NextResponse.json({
       tenants: availableTenants,

@@ -29,6 +29,22 @@ interface BulkInviteRequest {
   expiresInHours?: number
 }
 
+interface TenantUser {
+  user_id: string
+  auth_user_id: string
+  email: string
+  name: string
+  tenant_role: string
+  status: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  last_login?: string
+  team_id?: string
+  avatar_url?: string
+  total_count: number
+}
+
 /**
  * GET /api/admin/users
  * List users for a tenant with filtering and pagination
@@ -56,7 +72,7 @@ export async function GET(request: NextRequest) {
 
     const supabase = createSupabaseAdminClient()
     
-    const { data: users, error } = await supabase.rpc('get_tenant_users', {
+    const { data: users, error }: { data: TenantUser[] | null, error: any } = await supabase.rpc('get_tenant_users', {
       tenant_id_param: tenantId,
       requesting_user_id: user.id,
       page_param: page,
@@ -74,13 +90,13 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const totalCount = users.length > 0 ? users[0].total_count : 0
+    const totalCount = users && users.length > 0 ? users[0].total_count : 0
     const totalPages = Math.ceil(totalCount / limit)
 
     return NextResponse.json({
       success: true,
       data: {
-        users: users.map(u => ({
+        users: (users || []).map((u: TenantUser) => ({
           id: u.user_id,
           authUserId: u.auth_user_id,
           email: u.email,

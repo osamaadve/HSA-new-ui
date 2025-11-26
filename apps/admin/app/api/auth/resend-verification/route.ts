@@ -55,9 +55,9 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      // Generate new email confirmation link
+      // Generate new email confirmation link for existing unverified user
       const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-        type: 'signup',
+        type: 'recovery',
         email: body.email,
         options: {
           redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/verify-email`,

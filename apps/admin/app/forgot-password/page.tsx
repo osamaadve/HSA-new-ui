@@ -17,28 +17,20 @@ export default function ForgotPasswordPage() {
   const router = useRouter()
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
     if (!email) {
-      addToast({
-        type: 'error',
-        title: 'Validation Error',
-        description: 'Please enter your email address'
-      })
+      showToast('Please enter your email address', 'error')
       return
     }
 
     // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
-      addToast({
-        type: 'error',
-        title: 'Invalid Email',
-        description: 'Please enter a valid email address'
-      })
+      showToast('Please enter a valid email address', 'error')
       return
     }
 
@@ -57,27 +49,15 @@ export default function ForgotPasswordPage() {
       
       if (response.ok) {
         setEmailSent(true)
-        addToast({
-          type: 'success',
-          title: 'Reset Link Sent',
-          description: 'If an account with that email exists, you will receive a password reset link.'
-        })
+        showToast('If an account with that email exists, you will receive a password reset link.', 'success')
       } else {
         // For security, we don't reveal if the email exists or not
         // Just show success message anyway
         setEmailSent(true)
-        addToast({
-          type: 'success',
-          title: 'Reset Link Sent',
-          description: 'If an account with that email exists, you will receive a password reset link.'
-        })
+        showToast('If an account with that email exists, you will receive a password reset link.', 'success')
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Request Failed',
-        description: 'An unexpected error occurred. Please try again.'
-      })
+      showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
     }

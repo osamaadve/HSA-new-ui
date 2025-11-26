@@ -18,6 +18,10 @@ export interface ApiResponse<T = any> {
   }
 }
 
+export interface GenericStringError {
+  message: string
+}
+
 export interface PaginationParams {
   page?: number
   limit?: number
@@ -72,7 +76,7 @@ export class ApiClient {
 
       this.retryCount = 0
       return {
-        data: result.data,
+        data: result.data ?? undefined,
         message: 'Success'
       }
     } catch (error) {
@@ -127,12 +131,16 @@ export class ApiClient {
   }
 
   async delete(table: string, id: string): Promise<ApiResponse<void>> {
-    return this.handleRequest(async () => {
+    const result = await this.handleRequest(async () => {
       return await this.supabase
         .from(table)
         .delete()
         .eq('id', id)
     })
+    return {
+      ...result,
+      data: undefined
+    }
   }
 
   async list<T>(
@@ -151,7 +159,7 @@ export class ApiClient {
 
     const offset = (page - 1) * limit
 
-    return this.handleRequest(async () => {
+    return this.handleRequest<T[]>(async () => {
       let query = this.supabase
         .from(table)
         .select(select || '*', { count: 'exact' })
@@ -183,7 +191,7 @@ export class ApiClient {
       const result = await query
 
       return {
-        data: result.data,
+        data: result.data as T[] | null,
         error: result.error
       }
     })
@@ -215,12 +223,16 @@ export class ApiClient {
   }
 
   async bulkDelete(table: string, ids: string[]): Promise<ApiResponse<void>> {
-    return this.handleRequest(async () => {
+    const result = await this.handleRequest(async () => {
       return await this.supabase
         .from(table)
         .delete()
         .in('id', ids)
     })
+    return {
+      ...result,
+      data: undefined
+    }
   }
 
   // File upload operations
@@ -260,11 +272,15 @@ export class ApiClient {
   }
 
   async deleteFile(bucket: string, path: string): Promise<ApiResponse<void>> {
-    return this.handleRequest(async () => {
+    const result = await this.handleRequest(async () => {
       return await this.supabase.storage
         .from(bucket)
         .remove([path])
     })
+    return {
+      ...result,
+      data: undefined
+    }
   }
 
   async listFiles(

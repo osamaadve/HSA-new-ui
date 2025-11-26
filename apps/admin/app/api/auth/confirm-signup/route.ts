@@ -6,6 +6,16 @@ interface ConfirmSignupRequest {
   refresh_token?: string
 }
 
+interface TenantMapping {
+  tenant_id: string
+  tenant_role: string
+  tenant: {
+    name: string
+    schema_name: string
+    status: string
+  }[]
+}
+
 /**
  * POST /api/auth/confirm-signup
  * Confirm user signup via Supabase confirmation URL
@@ -85,7 +95,7 @@ export async function POST(request: NextRequest) {
 
       // Activate user in tenant schemas if they have mappings
       try {
-        const { data: tenantMappings } = await supabaseAdmin
+        const { data: tenantMappings }: { data: TenantMapping[] | null } = await supabaseAdmin
           .from('user_tenant_mappings')
           .select(`
             tenant_id, 
@@ -98,11 +108,12 @@ export async function POST(request: NextRequest) {
         if (tenantMappings && tenantMappings.length > 0) {
           // Update user status in each tenant schema
           for (const mapping of tenantMappings) {
-            if (mapping.tenant.status === 'active') {
+            const tenantInfo = mapping.tenant[0] // Get first (and should be only) tenant
+            if (tenantInfo && tenantInfo.status === 'active') {
               try {
                 // Set tenant context and update user
                 await supabaseAdmin.rpc('set_tenant_context', {
-                  tenant_schema_name: mapping.tenant.schema_name
+                  tenant_schema_name: tenantInfo.schema_name
                 })
 
                 await supabaseAdmin
