@@ -1,4 +1,6 @@
 import { createSupabaseServerClient, createSupabaseHelper } from './supabase'
+import { getTenantClaims, validateTenantContext, type TenantClaims } from './auth/jwt-claims'
+import { sessionManager, type PersistentSessionData } from './auth/session-manager'
 
 export interface AuthUser {
   id: string
@@ -14,15 +16,22 @@ export interface AuthUser {
   updated_at: string
 }
 
+export interface TenantContext {
+  id: string
+  name: string
+  schema_name: string
+  mode: 'single' | 'multi'
+  subscription_tier: string
+  status: string
+  verified: boolean
+}
+
 export interface SessionData {
   user: AuthUser | null
-  tenant: {
-    id: string
-    name: string
-    schema_name: string
-    mode: 'single' | 'multi'
-    subscription_tier: string
-  } | null
+  tenant: TenantContext | null
+  claims: TenantClaims | null
+  persistentSession: PersistentSessionData | null
+  sessionValid: boolean
 }
 
 // Server-side authentication helpers
@@ -30,21 +39,63 @@ export class AuthService {
   private supabase = createSupabaseServerClient()
   private helper = createSupabaseHelper(this.supabase)
 
-  // Get current session with user data
+  // Get current session with user data and tenant context
   async getSession(): Promise<SessionData> {
     try {
+      // Get enhanced session data from session manager
+      const enhancedSession = await sessionManager.getEnhancedSessionData()
+      
       const { data: { session } } = await this.supabase.auth.getSession()
       
       if (!session?.user) {
-        return { user: null, tenant: null }
+        return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
       }
 
-      // Get detailed user information from tenant schema
+      // Get JWT claims with tenant context
+      const claims = await getTenantClaims()
+      
+      // Validate tenant context if claims exist
+      if (claims && claims.tenant_id) {
+        const isValidContext = await validateTenantContext()
+        if (!isValidContext) {
+          console.warn('Invalid tenant context for user:', session.user.id)
+          return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
+        }
+
+        // Set tenant context in database if we have valid claims
+        if (claims.schema_name) {
+          try {
+            await this.helper.setTenantContext(claims.schema_name)
+          } catch (contextError) {
+            console.error('Failed to set tenant context:', contextError)
+            return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
+          }
+        }
+      }
+
+      // Get detailed user information from tenant schema (if context is set)
       const userData = await this.helper.getCurrentUser()
       
       if (!userData) {
-        return { user: null, tenant: null }
+        return { user: null, tenant: null, claims, persistentSession: enhancedSession.sessionData, sessionValid: false }
       }
+
+      // Build tenant context from claims
+      const tenant: TenantContext | null = claims?.tenant_id ? {
+        id: claims.tenant_id,
+        name: claims.tenant_name || '',
+        schema_name: claims.schema_name || '',
+        mode: (claims.tenant_mode as 'single' | 'multi') || 'single',
+        subscription_tier: claims.subscription_tier || 'basic',
+        status: claims.tenant_status || 'active',
+        verified: claims.tenant_verified || false
+      } : null
+
+      // Validate session consistency
+      const sessionValid = enhancedSession.isValid && (
+        !enhancedSession.sessionData || 
+        enhancedSession.sessionData.authUserId === session.user.id
+      )
 
       return {
         user: {
@@ -60,11 +111,14 @@ export class AuthService {
           created_at: userData.created_at,
           updated_at: userData.updated_at
         },
-        tenant: null // Will be set by tenant context
+        tenant,
+        claims,
+        persistentSession: enhancedSession.sessionData,
+        sessionValid
       }
     } catch (error) {
       console.error('Error getting session:', error)
-      return { user: null, tenant: null }
+      return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
     }
   }
 

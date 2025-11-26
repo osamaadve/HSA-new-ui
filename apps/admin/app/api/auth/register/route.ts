@@ -1,0 +1,341 @@
+// =====================================================
+// HSA TENANT-AWARE REGISTRATION API
+// =====================================================
+// API route for secure tenant-aware user registration
+// with invitation validation and proper tenant mapping
+// =====================================================
+
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase'
+import { requireAuth } from '@/lib/auth/middleware-utils'
+
+interface RegistrationRequest {
+  email: string
+  password: string
+  name: string
+  invitationCode?: string
+  tenantId?: string
+  role?: string
+}
+
+interface InvitationRegistrationRequest {
+  invitationCode: string
+  email: string
+  password: string
+  name: string
+}
+
+/**
+ * POST /api/auth/register
+ * Handle user registration with tenant context
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const body: RegistrationRequest | InvitationRegistrationRequest = await request.json()
+
+    // Check if this is invitation-based registration
+    if ('invitationCode' in body && body.invitationCode) {
+      return await handleInvitationRegistration(body as InvitationRegistrationRequest)
+    } else {
+      return await handleDirectRegistration(body as RegistrationRequest)
+    }
+  } catch (error) {
+    console.error('Registration error:', error)
+    return NextResponse.json(
+      { error: 'Registration failed', details: error instanceof Error ? error.message : 'Unknown error' },
+      { status: 500 }
+    )
+  }
+}
+
+/**
+ * Handle registration with invitation code
+ */
+async function handleInvitationRegistration(data: InvitationRegistrationRequest) {
+  const supabaseAdmin = createSupabaseAdminClient()
+
+  // Validate input
+  if (!data.invitationCode || !data.email || !data.password || !data.name) {
+    return NextResponse.json(
+      { error: 'Missing required fields' },
+      { status: 400 }
+    )
+  }
+
+  // Validate invitation code
+  const { data: invitationValidation, error: validationError } = await supabaseAdmin
+    .rpc('validate_invitation_code', {
+      invitation_code_param: data.invitationCode,
+      email_param: data.email
+    })
+
+  if (validationError) {
+    console.error('Invitation validation error:', validationError)
+    return NextResponse.json(
+      { error: 'Failed to validate invitation' },
+      { status: 500 }
+    )
+  }
+
+  const validation = invitationValidation[0]
+  if (!validation?.is_valid) {
+    return NextResponse.json(
+      { error: validation?.message || 'Invalid invitation' },
+      { status: 400 }
+    )
+  }
+
+  // Create auth user
+  const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
+    email: data.email,
+    password: data.password,
+    email_confirm: true, // Auto-confirm for invited users
+    user_metadata: {
+      name: data.name,
+      invited_to_tenant: validation.tenant_id,
+      invitation_code: data.invitationCode
+    }
+  })
+
+  if (authError || !authUser.user) {
+    console.error('Auth user creation error:', authError)
+    return NextResponse.json(
+      { error: authError?.message || 'Failed to create user account' },
+      { status: 400 }
+    )
+  }
+
+  // Complete registration with invitation
+  const { data: registrationResult, error: registrationError } = await supabaseAdmin
+    .rpc('complete_invited_registration', {
+      invitation_code_param: data.invitationCode,
+      auth_user_id_param: authUser.user.id,
+      email_param: data.email,
+      name_param: data.name
+    })
+
+  if (registrationError) {
+    console.error('Registration completion error:', registrationError)
+    
+    // Clean up auth user if tenant registration failed
+    await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+    
+    return NextResponse.json(
+      { error: 'Failed to complete registration' },
+      { status: 500 }
+    )
+  }
+
+  const result = registrationResult[0]
+  if (!result?.success) {
+    // Clean up auth user if tenant registration failed
+    await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+    
+    return NextResponse.json(
+      { error: result?.message || 'Registration failed' },
+      { status: 400 }
+    )
+  }
+
+  return NextResponse.json({
+    success: true,
+    message: 'Registration completed successfully',
+    user: {
+      id: authUser.user.id,
+      email: data.email,
+      name: data.name
+    },
+    tenant: {
+      id: result.tenant_id,
+      schema_name: result.schema_name,
+      role: result.user_role
+    }
+  })
+}
+
+/**
+ * Handle direct registration (admin creating users)
+ */
+async function handleDirectRegistration(data: RegistrationRequest) {
+  try {
+    // Require authentication for direct registration
+    const { tenant, user } = requireAuth()
+    
+    // Check if user has permission to create users
+    if (!['system_admin', 'support_manager'].includes(user.role)) {
+      return NextResponse.json(
+        { error: 'Insufficient permissions to create users' },
+        { status: 403 }
+      )
+    }
+
+    const supabaseAdmin = createSupabaseAdminClient()
+
+    // Validate input
+    if (!data.email || !data.password || !data.name) {
+      return NextResponse.json(
+        { error: 'Missing required fields' },
+        { status: 400 }
+      )
+    }
+
+    // Use tenant from middleware context or provided tenantId
+    const targetTenantId = data.tenantId || tenant.id
+    const userRole = data.role || 'customer'
+
+    // Validate email domain if restrictions exist
+    const { data: domainValid, error: domainError } = await supabaseAdmin
+      .rpc('validate_email_domain', {
+        tenant_id_param: targetTenantId,
+        email_param: data.email
+      })
+
+    if (domainError) {
+      console.error('Domain validation error:', domainError)
+      return NextResponse.json(
+        { error: 'Failed to validate email domain' },
+        { status: 500 }
+      )
+    }
+
+    if (!domainValid) {
+      return NextResponse.json(
+        { error: 'Email domain is not allowed for this tenant' },
+        { status: 400 }
+      )
+    }
+
+    // Create auth user
+    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: {
+        name: data.name,
+        tenant_id: targetTenantId,
+        created_by: user.id
+      }
+    })
+
+    if (authError || !authUser.user) {
+      console.error('Auth user creation error:', authError)
+      return NextResponse.json(
+        { error: authError?.message || 'Failed to create user account' },
+        { status: 400 }
+      )
+    }
+
+    // Create user in tenant schema
+    const { data: tenantUserResult, error: tenantUserError } = await supabaseAdmin
+      .rpc('create_tenant_user', {
+        tenant_id_param: targetTenantId,
+        auth_user_id_param: authUser.user.id,
+        email_param: data.email,
+        name_param: data.name,
+        role_param: userRole
+      })
+
+    if (tenantUserError) {
+      console.error('Tenant user creation error:', tenantUserError)
+      
+      // Clean up auth user if tenant user creation failed
+      await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+      
+      return NextResponse.json(
+        { error: 'Failed to create user in tenant' },
+        { status: 500 }
+      )
+    }
+
+    const result = tenantUserResult[0]
+    if (!result?.success) {
+      // Clean up auth user if tenant user creation failed
+      await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
+      
+      return NextResponse.json(
+        { error: result?.message || 'Failed to create tenant user' },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'User created successfully',
+      user: {
+        id: authUser.user.id,
+        email: data.email,
+        name: data.name,
+        role: userRole
+      },
+      tenant: {
+        id: targetTenantId,
+        schema_name: result.schema_name
+      }
+    })
+
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Authentication required')) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+    
+    throw error
+  }
+}
+
+/**
+ * GET /api/auth/register/validate-invitation?code=xxx&email=xxx
+ * Validate invitation code without using it
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const invitationCode = searchParams.get('code')
+    const email = searchParams.get('email')
+
+    if (!invitationCode || !email) {
+      return NextResponse.json(
+        { error: 'Missing invitation code or email' },
+        { status: 400 }
+      )
+    }
+
+    const supabaseAdmin = createSupabaseAdminClient()
+
+    const { data: validation, error } = await supabaseAdmin
+      .rpc('validate_invitation_code', {
+        invitation_code_param: invitationCode,
+        email_param: email
+      })
+
+    if (error) {
+      console.error('Invitation validation error:', error)
+      return NextResponse.json(
+        { error: 'Failed to validate invitation' },
+        { status: 500 }
+      )
+    }
+
+    const result = validation[0]
+    
+    return NextResponse.json({
+      valid: result?.is_valid || false,
+      message: result?.message,
+      tenant: result?.is_valid ? {
+        id: result.tenant_id,
+        name: result.tenant_name,
+        schema_name: result.schema_name
+      } : null,
+      role: result?.user_role
+    })
+
+  } catch (error) {
+    console.error('Invitation validation error:', error)
+    return NextResponse.json(
+      { error: 'Failed to validate invitation' },
+      { status: 500 }
+    )
+  }
+}

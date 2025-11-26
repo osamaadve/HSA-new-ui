@@ -5,6 +5,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_local_datasource.dart';
 import '../datasources/auth_remote_datasource.dart';
 import '../models/user_model.dart';
+import '../models/invitation_model.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/storage/storage_service.dart';
 import '../../../../core/utils/logger.dart';
