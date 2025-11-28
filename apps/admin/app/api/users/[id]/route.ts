@@ -5,6 +5,21 @@ import {
   withSystemAdminContext 
 } from '@/lib/api/with-schema-context'
 
+// =====================================================
+// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// =====================================================
+// These routes currently use direct .from() queries.
+// When users table is fully implemented, migrate to database functions:
+//
+// - GET    -> get_user_by_id(tenant_id, user_id, requesting_user_id)
+// - PATCH  -> update_user(tenant_id, user_id, updates, requesting_user_id)
+// - DELETE -> delete_user(tenant_id, user_id, requesting_user_id)
+//
+// Note: /api/admin/users/[id] handles tenant-level user operations
+// This route is for schema-level user management
+// Reference: /api/admin/users/[id] for implementation pattern
+// =====================================================
+
 // GET /api/users/[id] - Get user by ID
 export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {

@@ -1,18 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
-
-// Types
-interface TenantCreationRequest {
-  name: string
-  subdomain: string
-  plan: 'starter' | 'professional' | 'enterprise'
-  owner_email: string
-  owner_name: string
-  company_size?: string
-  industry?: string
-}
 
 interface TenantProvisioningResult {
   success: boolean
@@ -54,39 +43,16 @@ export const GET = withSystemAdminContext(async (request, context) => {
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || ''
     const plan = searchParams.get('plan') || ''
-    
-    const offset = (page - 1) * limit
 
-    // Build query
-    let query = supabase
-      .from('tenants')
-      .select(`
-        id,
-        name,
-        subdomain,
-        subscription_tier,
-        status,
-        schema_name,
-        created_at,
-        updated_at,
-        settings,
-        features
-      `, { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1)
-
-    // Apply filters
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,subdomain.ilike.%${search}%`)
-    }
-    if (status) {
-      query = query.eq('status', status)
-    }
-    if (plan) {
-      query = query.eq('subscription_tier', plan)
-    }
-
-    const { data: tenants, error, count } = await query
+    // Use database function for listing tenants
+    const { data: result, error } = await supabase.rpc('list_tenants', {
+      page_param: page,
+      limit_param: limit,
+      search_param: search || null,
+      status_param: status || null,
+      plan_param: plan || null,
+      requesting_user_id: context.userId
+    })
 
     if (error) {
       console.error('Error fetching tenants:', error)
@@ -96,19 +62,17 @@ export const GET = withSystemAdminContext(async (request, context) => {
       )
     }
 
+    if (!result.success) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to fetch tenants' },
+        { status: 500 }
+      )
+    }
+
     return NextResponse.json({
-      tenants: tenants || [],
-      pagination: {
-        page,
-        limit,
-        total: count || 0,
-        totalPages: Math.ceil((count || 0) / limit)
-      },
-      filters: {
-        search,
-        status,
-        plan
-      }
+      tenants: result.tenants || [],
+      pagination: result.pagination,
+      filters: result.filters
     })
 
   } catch (error) {
@@ -217,29 +181,13 @@ export const POST = withSystemAdminContext(async (request, context) => {
     const endTime = Date.now()
     const provisioningTimeMs = endTime - startTime
 
-    // Return success response
+    // Return success response (audit logging is handled by create_tenant_with_schema function)
     const response: TenantProvisioningResult = {
       success: true,
       tenant: result.tenant,
       owner_user_id: ownerUserId,
       provisioning_time_ms: provisioningTimeMs
     }
-
-    // Log successful provisioning
-    await supabase
-      .from('audit_logs')
-      .insert({
-        user_id: context.userId,
-        action: 'tenant_created',
-        resource_type: 'tenant',
-        resource_id: result.tenant.id,
-        metadata: {
-          tenant_name: validatedData.name,
-          subdomain: validatedData.subdomain,
-          provisioning_time_ms: provisioningTimeMs,
-          owner_email: validatedData.owner_email
-        }
-      })
 
     return NextResponse.json(response, { status: 201 })
 
