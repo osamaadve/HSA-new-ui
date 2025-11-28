@@ -6,22 +6,21 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { requireRole } from '@/lib/auth/middleware-utils'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
 /**
  * GET /api/admin/users/statistics
- * Get comprehensive user statistics for tenant
+ * Get comprehensive user statistics for tenant (managers and above)
  */
-export async function GET(request: NextRequest) {
+export const GET = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const { searchParams } = new URL(request.url)
-    const tenantId = searchParams.get('tenantId') || tenant.id
+    const tenantId = searchParams.get('tenantId') || context.tenantId
 
     // System admins can view statistics across tenants
-    if (user.role !== 'system_admin' && tenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && tenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot view statistics for other tenants' },
         { status: 403 }
@@ -32,7 +31,7 @@ export async function GET(request: NextRequest) {
     
     const { data: stats, error } = await supabase.rpc('get_tenant_user_statistics', {
       tenant_id_param: tenantId,
-      requesting_user_id: user.id
+      requesting_user_id: context.userId
     })
 
     if (error) {
@@ -66,4 +65,4 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})

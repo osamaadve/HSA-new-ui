@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { requireRole } from '@/lib/auth/middleware-utils'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
 interface UpdateRoleRequest {
   newRole: string
@@ -21,18 +21,14 @@ interface TransferUserRequest {
 
 /**
  * PUT /api/admin/users/[id]
- * Update user role in tenant
+ * Update user role in tenant (managers and above)
  */
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const PUT = withManagerContext(async (request, context, params) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const body: UpdateRoleRequest = await request.json()
-    const targetUserId = params.id
+    const targetUserId = params.params.id
     
     // Validate input
     if (!body.newRole || !body.tenantId) {
@@ -52,7 +48,7 @@ export async function PUT(
     }
 
     // System admins can modify users across tenants
-    if (user.role !== 'system_admin' && body.tenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && body.tenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot modify users in other tenants' },
         { status: 403 }
@@ -65,7 +61,7 @@ export async function PUT(
       target_user_id: targetUserId,
       tenant_id_param: body.tenantId,
       new_role: body.newRole,
-      requesting_user_id: user.id
+      requesting_user_id: context.userId
     })
 
     if (error) {
@@ -101,26 +97,22 @@ export async function PUT(
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * DELETE /api/admin/users/[id]
- * Deactivate user in tenant
+ * Deactivate user in tenant (managers and above)
  */
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const DELETE = withManagerContext(async (request, context, params) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const { searchParams } = new URL(request.url)
-    const tenantId = searchParams.get('tenantId') || tenant.id
-    const targetUserId = params.id
+    const tenantId = searchParams.get('tenantId') || context.tenantId
+    const targetUserId = params.params.id
 
     // System admins can deactivate users across tenants
-    if (user.role !== 'system_admin' && tenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && tenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot deactivate users in other tenants' },
         { status: 403 }
@@ -132,7 +124,7 @@ export async function DELETE(
     const { data: result, error } = await supabase.rpc('deactivate_tenant_user', {
       target_user_id: targetUserId,
       tenant_id_param: tenantId,
-      requesting_user_id: user.id
+      requesting_user_id: context.userId
     })
 
     if (error) {
@@ -167,22 +159,18 @@ export async function DELETE(
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * POST /api/admin/users/[id]/transfer
  * Transfer user between tenants (system admin only)
  */
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const POST = withManagerContext(async (request, context, params) => {
   try {
-    // Only system admins can transfer users
-    const { user } = requireRole(['system_admin'])
+    // Manager context automatically validated
     
     const body: TransferUserRequest = await request.json()
-    const targetUserId = params.id
+    const targetUserId = params.params.id
     
     // Validate input
     if (!body.fromTenantId || !body.toTenantId || !body.newRole) {
@@ -215,7 +203,7 @@ export async function POST(
       from_tenant_id: body.fromTenantId,
       to_tenant_id: body.toTenantId,
       new_role: body.newRole,
-      requesting_user_id: user.id
+      requesting_user_id: context.userId
     })
 
     if (error) {
@@ -252,4 +240,4 @@ export async function POST(
       { status: 500 }
     )
   }
-}
+})
