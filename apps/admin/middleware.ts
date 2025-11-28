@@ -1,10 +1,39 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
+import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
 
 export async function middleware(req: NextRequest) {
+  // ✅ SECURITY: Rate limiting check
+  const rateLimitIdentifier = getRateLimitIdentifier(req, req.nextUrl.pathname)
+  const rateLimitConfig = getRateLimitConfig(req.nextUrl.pathname)
+  const rateLimitResult = checkRateLimit(rateLimitIdentifier, rateLimitConfig)
+
+  if (!rateLimitResult.allowed) {
+    const headers = getRateLimitHeaders(rateLimitResult)
+    return new NextResponse(
+      JSON.stringify({ 
+        error: 'Too many requests', 
+        message: 'Please try again later',
+        retryAfter: rateLimitResult.retryAfter 
+      }),
+      { 
+        status: 429, 
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers
+        }
+      }
+    )
+  }
+
   const res = NextResponse.next()
   const supabase = createMiddlewareClient({ req, res })
+
+  // Add rate limit headers to response
+  Object.entries(getRateLimitHeaders(rateLimitResult)).forEach(([key, value]) => {
+    res.headers.set(key, value)
+  })
 
   // Get the hostname from the request
   const hostname = req.headers.get('host') || ''

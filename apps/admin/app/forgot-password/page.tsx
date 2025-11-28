@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
+import { useSecureFetch } from '@/lib/security/csrf-provider'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -18,6 +19,7 @@ export default function ForgotPasswordPage() {
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
+  const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -37,7 +39,8 @@ export default function ForgotPasswordPage() {
     setLoading(true)
 
     try {
-      const response = await fetch('/api/auth/forgot-password', {
+      // ✅ CSRF-protected request
+      const response = await secureFetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

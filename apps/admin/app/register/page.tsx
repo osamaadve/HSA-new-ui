@@ -123,10 +123,16 @@ export default function RegisterPage() {
       const result = await response.json()
       
       if (response.ok && result.success) {
-        showToast('Your account has been created successfully. You can now log in.', 'success')
+        showToast('Your account has been created successfully!', 'success')
         
-        // Redirect to login with success message
-        router.push(`/login?message=registration_success&email=${encodeURIComponent(email)}`)
+        // ✅ AUTO-LOGIN: If session returned, set it and redirect to dashboard
+        if (result.autoLogin && result.session) {
+          // Session will be set automatically by Supabase auth state change
+          router.push('/dashboard?welcome=true')
+        } else {
+          // Redirect to login if auto-login failed
+          router.push(`/login?message=registration_success&email=${encodeURIComponent(email)}`)
+        }
       } else {
         showToast(result.error || 'An error occurred during registration', 'error')
       }

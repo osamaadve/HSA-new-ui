@@ -3,6 +3,17 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { CSRFProvider, useSecureFetch } from '@/lib/security/csrf-provider'
+import { getSessionManager, formatTimeLeft } from '@/lib/security/session-manager'
+import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { toast as shadcnToast } from "@/components/ui/use-toast"
+
+// Load Toaster client-side only to avoid hydration mismatch
+const Toaster = dynamic(
+  () => import("@/components/ui/toaster").then(mod => mod.Toaster),
+  { ssr: false }
+)
 
 // Types
 interface User {
@@ -33,9 +44,15 @@ export function useSupabase() {
 interface AuthContextType {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string) => Promise<{ error?: string }>
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ error?: string; locked?: boolean; timeLeft?: number; attemptsRemaining?: number; warning?: string }>
   signOut: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<void>
+  sessionInfo: {
+    expiresAt?: Date
+    timeLeft?: number
+    isExpiringSoon?: boolean
+  } | null
+  extendSession: () => Promise<boolean>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -52,7 +69,49 @@ export function useAuth() {
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [sessionInfo, setSessionInfo] = useState<any>(null)
   const supabase = createClientComponentClient()
+  const [csrfToken, setCsrfToken] = useState<string | null>(null)
+  const [sessionManager] = useState(() => getSessionManager())
+  const router = useRouter()
+
+  // Fetch CSRF token on mount
+  useEffect(() => {
+    async function fetchCSRFToken() {
+      try {
+        const response = await fetch('/api/auth/csrf', { cache: 'no-store' })
+        if (response.ok) {
+          const data = await response.json()
+          setCsrfToken(data.token)
+        }
+      } catch (error) {
+        console.error('Failed to fetch CSRF token:', error)
+      }
+    }
+    fetchCSRFToken()
+  }, [])
+
+  // ✅ SESSION: Initialize session manager
+  useEffect(() => {
+    // Start session monitoring
+    sessionManager.startMonitoring()
+
+    // Handle session warnings (5 min before expiry)
+    sessionManager.onWarning((timeLeft) => {
+      console.log(`Session expiring in ${formatTimeLeft(timeLeft)}`)
+      // You can show a toast notification here
+    })
+
+    // Handle session expiry
+    sessionManager.onExpiry(() => {
+      setUser(null)
+      router.push('/login?error=session_expired')
+    })
+
+    return () => {
+      sessionManager.stopMonitoring()
+    }
+  }, [sessionManager, router])
 
   useEffect(() => {
     const getInitialSession = async () => {
@@ -69,6 +128,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         
         setUser(userData)
+
+        // ✅ SESSION: Get session info
+        const info = await sessionManager.getSessionInfo()
+        setSessionInfo(info)
       }
       
       setLoading(false)
@@ -103,29 +166,86 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [supabase])
 
-  const signIn = async (email: string, password: string) => {
+  // ✅ SECURITY: Use new login API with account lockout and session management
+  const signIn = async (email: string, password: string, rememberMe?: boolean) => {
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password
+      // Get CSRF token
+      if (!csrfToken) {
+        const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' })
+        if (csrfResponse.ok) {
+          const data = await csrfResponse.json()
+          setCsrfToken(data.token)
+        }
+      }
+
+      // Call login API
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken || ''
+        },
+        body: JSON.stringify({ email, password, rememberMe })
       })
 
-      if (error) {
-        return { error: error.message }
+      const result = await response.json()
+
+      if (!response.ok) {
+        return {
+          error: result.error || 'Login failed',
+          locked: result.locked,
+          timeLeft: result.timeLeft,
+          attemptsRemaining: result.attemptsRemaining,
+          warning: result.warning
+        }
       }
+
+      // Set session using Supabase client
+      if (result.session) {
+        await supabase.auth.setSession(result.session)
+      }
+
+      // Update user state
+      if (result.user) {
+        setUser(result.user)
+      }
+
+      // Get session info
+      const info = await sessionManager.getSessionInfo()
+      setSessionInfo(info)
 
       return {}
     } catch (error) {
+      console.error('Sign in error:', error)
       return { error: 'An unexpected error occurred' }
     }
   }
 
   const signOut = async () => {
+    // ✅ SESSION: End session properly
+    await sessionManager.endSession()
+    
     const { error } = await supabase.auth.signOut()
     if (error) {
       console.error('Sign out error:', error)
     }
     setUser(null)
+    setSessionInfo(null)
+  }
+
+  // ✅ SESSION: Extend session manually
+  const extendSession = async () => {
+    try {
+      const success = await sessionManager.extendSession()
+      if (success) {
+        const info = await sessionManager.getSessionInfo()
+        setSessionInfo(info)
+      }
+      return success
+    } catch (error) {
+      console.error('Failed to extend session:', error)
+      return false
+    }
   }
 
   const updateUser = async (updates: Partial<User>) => {
@@ -151,7 +271,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         signIn,
         signOut,
-        updateUser
+        updateUser,
+        sessionInfo,
+        extendSession
       }}
     >
       {children}
@@ -176,13 +298,17 @@ export function useToast() {
 
 function ToastProvider({ children }: { children: React.ReactNode }) {
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
-    // Simple implementation - in production, you'd use a proper toast library
-    console.log(`Toast [${type}]: ${message}`)
+    shadcnToast({
+      title: type === 'info' ? 'Information' : type.charAt(0).toUpperCase() + type.slice(1),
+      description: message,
+      variant: type === 'error' ? 'destructive' : type === 'success' ? 'success' : 'default',
+    })
   }
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
+      <Toaster />
     </ToastContext.Provider>
   )
 }
@@ -275,20 +401,22 @@ export function Providers({ children }: ProvidersProps) {
 
   return (
     <SupabaseContext.Provider value={supabase}>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="system"
-        enableSystem
-        disableTransitionOnChange
-      >
-        <LoadingProvider>
-          <ToastProvider>
-            <AuthProvider>
-              {children}
-            </AuthProvider>
-          </ToastProvider>
-        </LoadingProvider>
-      </ThemeProvider>
+      <CSRFProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <LoadingProvider>
+            <ToastProvider>
+              <AuthProvider>
+                {children}
+              </AuthProvider>
+            </ToastProvider>
+          </LoadingProvider>
+        </ThemeProvider>
+      </CSRFProvider>
     </SupabaseContext.Provider>
   )
 }

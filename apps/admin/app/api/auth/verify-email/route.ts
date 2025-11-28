@@ -81,35 +81,8 @@ export async function POST(request: NextRequest) {
         // Don't fail the request for audit logging issues
       }
 
-      // Check if user has tenant mappings and activate them
-      try {
-        const { data: tenantMappings } = await supabaseAdmin
-          .from('user_tenant_mappings')
-          .select('tenant_id, tenant:tenants!inner(name, schema_name)')
-          .eq('auth_user_id', verifyData.user.id)
-
-        if (tenantMappings && tenantMappings.length > 0) {
-          // Update user status in tenant schemas to active
-          for (const mapping of tenantMappings) {
-            try {
-              await supabaseAdmin
-                .from('users')
-                .update({ 
-                  status: 'active',
-                  email_verified: true,
-                  updated_at: new Date().toISOString()
-                })
-                .eq('id', verifyData.user.id)
-            } catch (tenantUpdateError) {
-              console.error('Error updating user in tenant schema:', tenantUpdateError)
-              // Continue with other mappings
-            }
-          }
-        }
-      } catch (mappingError) {
-        console.error('Error processing tenant mappings:', mappingError)
-        // Don't fail verification for mapping issues
-      }
+      // Email verification is handled by Supabase auth.users automatically
+      // Tenant-specific user data will be managed in Phase 2 when tenant schemas are implemented
 
       return NextResponse.json({
         success: true,
