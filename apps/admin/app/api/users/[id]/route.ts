@@ -1,28 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { 
+  withAuthenticatedContext,
+  withSystemAdminContext 
+} from '@/lib/api/with-schema-context'
 
 // GET /api/users/[id] - Get user by ID
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    const userId = params.id
+    const userId = params.params.id
 
     // Check permissions - users can view themselves, managers/admins can view all
-    if (user.id !== userId && !['system_admin', 'support_manager'].includes(user.role)) {
+    if (context.userId !== userId && !['system_admin', 'support_manager'].includes(context.userRole || '')) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -60,7 +50,7 @@ export async function GET(
     }
 
     // Remove sensitive data for non-admin users
-    if (user.role !== 'system_admin' && user.id !== userId) {
+    if (context.userRole !== 'system_admin' && context.userId !== userId) {
       delete targetUser.settings
       delete targetUser.login_attempts
     }
@@ -74,32 +64,19 @@ export async function GET(
       { status: 500 }
     )
   }
-}
+})
 
 // PATCH /api/users/[id] - Update user
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const PATCH = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    const userId = params.id
+    const userId = params.params.id
     const updates = await request.json()
 
     // Check permissions
-    const isSelfUpdate = user.id === userId
-    const isAdmin = user.role === 'system_admin'
-    const isManager = user.role === 'support_manager'
+    const isSelfUpdate = context.userId === userId
+    const isAdmin = context.userRole === 'system_admin'
+    const isManager = context.userRole === 'support_manager'
 
     if (!isSelfUpdate && !isAdmin && !isManager) {
       return NextResponse.json(
@@ -111,7 +88,7 @@ export async function PATCH(
     // Get current user data
     const { data: currentUser, error: fetchError } = await supabase
       .from('users')
-      .select('id, role, team_id, status')
+      .select('id, role, team_id, status, settings')
       .eq('id', userId)
       .single()
 
@@ -206,29 +183,16 @@ export async function PATCH(
       { status: 500 }
     )
   }
-}
+})
 
 // DELETE /api/users/[id] - Delete user (admin only)
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user || user.role !== 'system_admin') {
-      return NextResponse.json(
-        { error: 'Admin access required' },
-        { status: 403 }
-      )
-    }
-
-    const userId = params.id
+    const userId = params.params.id
 
     // Prevent self-deletion
-    if (user.id === userId) {
+    if (context.userId === userId) {
       return NextResponse.json(
         { error: 'Cannot delete your own account' },
         { status: 400 }
@@ -299,4 +263,4 @@ export async function DELETE(
       { status: 500 }
     )
   }
-}
+})

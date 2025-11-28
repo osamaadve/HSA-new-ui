@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerComponentClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
-import { withSecurity } from '@/lib/security/api-helpers'
+import { createSupabaseServerClient } from '@/lib/supabase'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Types
@@ -42,11 +41,11 @@ const createTenantSchema = z.object({
 
 /**
  * GET /api/admin/tenants
- * List all tenants with filtering and pagination
+ * List all tenants with filtering and pagination (system admin only)
  */
-async function GET(request: NextRequest) {
+export const GET = withSystemAdminContext(async (request, context) => {
   try {
-    const supabase = createServerComponentClient({ cookies })
+    const supabase = createSupabaseServerClient()
     
     // Get query parameters
     const { searchParams } = new URL(request.url)
@@ -119,45 +118,22 @@ async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * POST /api/admin/tenants
- * Create a new tenant with complete provisioning
+ * Create a new tenant with complete provisioning (system admin only)
  */
-async function POST(request: NextRequest) {
+export const POST = withSystemAdminContext(async (request, context) => {
   const startTime = Date.now()
   
   try {
-    const supabase = createServerComponentClient({ cookies })
+    const supabase = createSupabaseServerClient()
     
     // Parse and validate request body
     const body = await request.json()
     const validatedData = createTenantSchema.parse(body)
-    
-    // Check authentication and permissions
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    // Verify user has system_admin role
-    const { data: userMapping } = await supabase
-      .from('user_tenant_mapping')
-      .select('role')
-      .eq('user_id', user.id)
-      .eq('role', 'system_admin')
-      .single()
-
-    if (!userMapping) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // User is automatically validated as system_admin by wrapper
 
     // Check if subdomain is available
     const { data: existingTenant } = await supabase
@@ -253,7 +229,7 @@ async function POST(request: NextRequest) {
     await supabase
       .from('audit_logs')
       .insert({
-        user_id: user.id,
+        user_id: context.userId,
         action: 'tenant_created',
         resource_type: 'tenant',
         resource_id: result.tenant.id,
@@ -291,10 +267,4 @@ async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
-
-// Apply security middleware and export handlers
-const securedGET = withSecurity(GET)
-const securedPOST = withSecurity(POST)
-
-export { securedGET as GET, securedPOST as POST }
+})

@@ -1,25 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { 
+  withAuthenticatedContext,
+  withSystemAdminContext 
+} from '@/lib/api/with-schema-context'
 
 // GET /api/tickets/[id] - Get ticket by ID
-export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    const ticketId = params.id
+    const ticketId = params.params.id
 
     // Get ticket with related data
     let query = supabase
@@ -37,10 +27,10 @@ export async function GET(
       .eq('id', ticketId)
 
     // Apply role-based access control
-    if (user.role === 'customer') {
-      query = query.eq('customer_id', user.id)
-    } else if (user.role === 'support_agent') {
-      query = query.or(`assignee_id.eq.${user.id},team_id.eq.${user.team_id}`)
+    if (context.userRole === 'customer') {
+      query = query.eq('customer_id', context.userId)
+    } else if (context.userRole === 'support_agent') {
+      query = query.or(`assignee_id.eq.${context.userId},team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
     }
 
     const { data: ticket, error } = await query.single()
@@ -89,38 +79,25 @@ export async function GET(
       { status: 500 }
     )
   }
-}
+})
 
 // PATCH /api/tickets/[id] - Update ticket
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const PATCH = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    const ticketId = params.id
+    const ticketId = params.params.id
     const updates = await request.json()
 
     // Get current ticket to verify access
     let accessQuery = supabase
       .from('tickets')
-      .select('id, customer_id, assignee_id, team_id, status')
+      .select('id, customer_id, assignee_id, team_id, status, resolved_at')
       .eq('id', ticketId)
 
-    if (user.role === 'customer') {
-      accessQuery = accessQuery.eq('customer_id', user.id)
-    } else if (user.role === 'support_agent') {
-      accessQuery = accessQuery.or(`assignee_id.eq.${user.id},team_id.eq.${user.team_id}`)
+    if (context.userRole === 'customer') {
+      accessQuery = accessQuery.eq('customer_id', context.userId)
+    } else if (context.userRole === 'support_agent') {
+      accessQuery = accessQuery.or(`assignee_id.eq.${context.userId},team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
     }
 
     const { data: currentTicket, error: accessError } = await accessQuery.single()
@@ -135,7 +112,7 @@ export async function PATCH(
     // Validate updates based on user role
     const allowedUpdates: any = {}
 
-    if (user.role === 'customer') {
+    if (context.userRole === 'customer') {
       // Customers can only update limited fields
       const customerFields = ['description', 'tags']
       Object.keys(updates).forEach(key => {
@@ -143,7 +120,7 @@ export async function PATCH(
           allowedUpdates[key] = updates[key]
         }
       })
-    } else if (user.role === 'support_agent') {
+    } else if (context.userRole === 'support_agent') {
       // Agents can update most fields but not reassign outside their team
       const agentFields = [
         'title', 'description', 'status', 'priority_id', 'category_id', 
@@ -163,7 +140,7 @@ export async function PATCH(
           .eq('id', allowedUpdates.assignee_id)
           .single()
 
-        if (!assignee || assignee.team_id !== user.team_id) {
+        if (!assignee || assignee.team_id !== context.userId) {
           return NextResponse.json(
             { error: 'Can only assign to team members' },
             { status: 403 }
@@ -255,26 +232,13 @@ export async function PATCH(
       { status: 500 }
     )
   }
-}
+})
 
 // DELETE /api/tickets/[id] - Delete ticket (admin only)
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user || user.role !== 'system_admin') {
-      return NextResponse.json(
-        { error: 'Admin access required' },
-        { status: 403 }
-      )
-    }
-
-    const ticketId = params.id
+    const ticketId = params.params.id
 
     // Check if ticket exists
     const { data: ticket, error: checkError } = await supabase
@@ -315,4 +279,4 @@ export async function DELETE(
       { status: 500 }
     )
   }
-}
+})

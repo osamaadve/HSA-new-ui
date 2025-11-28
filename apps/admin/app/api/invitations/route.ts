@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { requireRole, getTenantContextFromHeaders } from '@/lib/auth/middleware-utils'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
 interface CreateInvitationRequest {
   email: string
@@ -31,12 +31,11 @@ interface InvitationResponse {
 
 /**
  * POST /api/invitations
- * Create a new tenant invitation
+ * Create a new tenant invitation (managers and above)
  */
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const body: CreateInvitationRequest = await request.json()
     
@@ -65,7 +64,7 @@ export async function POST(request: NextRequest) {
       customer: 1
     }
 
-    const userRoleWeight = roleHierarchy[user.role as keyof typeof roleHierarchy] || 1
+    const userRoleWeight = roleHierarchy[context.userRole as keyof typeof roleHierarchy] || 1
     const inviteRoleWeight = roleHierarchy[body.role as keyof typeof roleHierarchy] || 1
 
     if (userRoleWeight < inviteRoleWeight) {
@@ -80,11 +79,11 @@ export async function POST(request: NextRequest) {
     // Create invitation
     const { data: invitationResult, error: invitationError } = await supabaseAdmin
       .rpc('create_tenant_invitation_enhanced', {
-        tenant_id_param: tenant.id,
+        tenant_id_param: context.tenantId,
         email_param: body.email,
         name_param: body.name,
         role_param: body.role,
-        invited_by_param: user.id,
+        invited_by_param: context.userId,
         team_id_param: body.team_id || null,
         message_param: body.message || null,
         expires_in_hours: body.expiresInHours || 168 // 7 days default
@@ -113,8 +112,7 @@ export async function POST(request: NextRequest) {
         role: body.role,
         invitationCode: result.invitation_code,
         expiresAt: result.expires_at,
-        tenantId: tenant.id,
-        tenantName: tenant.name
+        tenantId: context.tenantId
       },
       meta: {
         message: 'Invitation created successfully'
@@ -136,16 +134,15 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * GET /api/invitations
- * List tenant invitations with optional filters
+ * List tenant invitations with optional filters (managers and above)
  */
-export async function GET(request: NextRequest) {
+export const GET = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role for listing invitations
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const { searchParams } = new URL(request.url)
     const includeUsed = searchParams.get('includeUsed') === 'true'
@@ -172,7 +169,7 @@ export async function GET(request: NextRequest) {
         created_at,
         updated_at
       `)
-      .eq('tenant_id', tenant.id)
+      .eq('tenant_id', context.tenantId)
       .order('created_at', { ascending: false })
 
     // Apply filters
@@ -205,7 +202,7 @@ export async function GET(request: NextRequest) {
     let countQuery = supabaseAdmin
       .from('tenant_invitations')
       .select('id', { count: 'exact', head: true })
-      .eq('tenant_id', tenant.id)
+      .eq('tenant_id', context.tenantId)
 
     if (!includeUsed) {
       countQuery = countQuery.is('used_at', null)
@@ -265,16 +262,15 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * DELETE /api/invitations
- * Cancel (soft delete) invitations
+ * Cancel (soft delete) invitations (managers and above)
  */
-export async function DELETE(request: NextRequest) {
+export const DELETE = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const { searchParams } = new URL(request.url)
     const invitationIds = searchParams.get('ids')?.split(',') || []
@@ -295,7 +291,7 @@ export async function DELETE(request: NextRequest) {
         expires_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
-      .eq('tenant_id', tenant.id)
+      .eq('tenant_id', context.tenantId)
       .in('id', invitationIds)
       .is('used_at', null) // Only cancel unused invitations
       .select('id')
@@ -329,4 +325,4 @@ export async function DELETE(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})

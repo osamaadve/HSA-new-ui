@@ -1,20 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { 
+  withAuthenticatedContext,
+  withManagerContext 
+} from '@/lib/api/with-schema-context'
 
 // GET /api/teams - List teams with filtering and pagination
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // Tenant context automatically set
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)
@@ -82,29 +77,13 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
-// POST /api/teams - Create new team
-export async function POST(request: NextRequest) {
+// POST /api/teams - Create new team (managers and above)
+export const POST = withManagerContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    // Check permissions
-    if (!['system_admin', 'support_manager'].includes(user.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // Only managers and admins can create teams
 
     const body = await request.json()
     const {
@@ -150,7 +129,8 @@ export async function POST(request: NextRequest) {
       description: description?.trim() || null,
       settings: {
         ...settings,
-        created_by: user.id
+        created_by: context.userId,
+        tenant_id: context.tenantId
       },
       is_active: true
     }
@@ -180,28 +160,13 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
-// PATCH /api/teams - Bulk update teams
-export async function PATCH(request: NextRequest) {
+// PATCH /api/teams - Bulk update teams (managers and above)
+export const PATCH = withManagerContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    if (!['system_admin', 'support_manager'].includes(user.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // Only managers and admins can update teams
 
     const body = await request.json()
     const { team_ids, updates } = body
@@ -266,4 +231,4 @@ export async function PATCH(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
