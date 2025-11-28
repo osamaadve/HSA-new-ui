@@ -1,45 +1,64 @@
 /**
- * API Route Wrapper with Automatic Tenant Context
+ * API Route Wrapper with Automatic Schema Context
  * 
- * Wraps API route handlers to automatically set and clear tenant context
+ * Wraps API route handlers to automatically set and clear schema-based tenant context.
+ * Compatible with Phase 1 (RLS) and Phase 2 (schema isolation).
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { tenantContextManager } from '@/lib/context/tenant-context-manager'
-import { getTenantContextFromHeaders } from '@/middleware/tenant-context'
-import { ContextNotSetError } from '@/lib/context/tenant-context-types'
+import { schemaContextManager } from '@/lib/context/schema-context-manager'
+import { ContextNotSetError } from '@/lib/context/schema-context-types'
 
 export type ApiHandler = (
   request: NextRequest,
   context: {
     tenantId: string
+    schemaName: string
     userId?: string
     userRole?: string
     params?: any
   }
 ) => Promise<NextResponse> | NextResponse
 
-export interface WithContextOptions {
+export interface WithSchemaContextOptions {
   requireContext?: boolean
   validate?: boolean
   allowedRoles?: string[]
 }
 
 /**
- * Wraps an API route handler with automatic tenant context management
+ * Get tenant context from request headers
+ */
+function getContextFromHeaders(request: NextRequest): {
+  tenantId: string | null
+  schemaName: string | null
+  userId: string | null
+  userRole: string | null
+} {
+  return {
+    tenantId: request.headers.get('x-tenant-id'),
+    schemaName: request.headers.get('x-tenant-schema'),
+    userId: request.headers.get('x-user-id'),
+    userRole: request.headers.get('x-user-role')
+  }
+}
+
+/**
+ * Wraps an API route handler with automatic schema-based tenant context management
  * 
  * Usage:
  * ```typescript
- * export const GET = withTenantContext(async (req, context) => {
- *   // context.tenantId is automatically set
+ * export const GET = withSchemaContext(async (req, context) => {
+ *   // context.tenantId and context.schemaName are automatically set
+ *   // Database queries go to tenant schema automatically
  *   const data = await fetchDataForTenant()
  *   return NextResponse.json(data)
  * })
  * ```
  */
-export function withTenantContext(
+export function withSchemaContext(
   handler: ApiHandler,
-  options: WithContextOptions = {}
+  options: WithSchemaContextOptions = {}
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
   const {
     requireContext = true,
@@ -49,15 +68,15 @@ export function withTenantContext(
 
   return async (request: NextRequest, params?: any): Promise<NextResponse> => {
     try {
-      // Extract context from headers
-      const { tenantId, userId, userRole } = getTenantContextFromHeaders(request.headers)
+      // Extract context from headers (set by middleware)
+      const { tenantId, schemaName, userId, userRole } = getContextFromHeaders(request)
 
       // Check if context is required
-      if (requireContext && !tenantId) {
+      if (requireContext && (!tenantId || !schemaName)) {
         return NextResponse.json(
           {
             error: 'Tenant context not set',
-            message: 'This endpoint requires tenant context. Please ensure you are authenticated.'
+            message: 'This endpoint requires tenant context. Please ensure you are authenticated and accessing from a tenant subdomain.'
           },
           { status: 401 }
         )
@@ -74,10 +93,11 @@ export function withTenantContext(
         )
       }
 
-      // Set context if tenant ID is present
-      if (tenantId) {
-        await tenantContextManager.setContext({
+      // Set schema context if tenant ID and schema are present
+      if (tenantId && schemaName) {
+        await schemaContextManager.setSchemaContext({
           tenantId,
+          schemaName,
           userId: userId || undefined,
           userRole: userRole as any,
           validate
@@ -87,21 +107,22 @@ export function withTenantContext(
       // Execute handler
       const response = await handler(request, {
         tenantId: tenantId!,
+        schemaName: schemaName!,
         userId: userId || undefined,
         userRole: userRole || undefined,
         params
       })
 
       // Clear context after execution
-      if (tenantId) {
-        await tenantContextManager.clearContext()
+      if (tenantId && schemaName) {
+        await schemaContextManager.clearContext()
       }
 
       return response
     } catch (error) {
       // Clear context on error
       try {
-        await tenantContextManager.clearContext()
+        await schemaContextManager.clearContext()
       } catch (clearError) {
         console.error('Error clearing context:', clearError)
       }
@@ -135,7 +156,7 @@ export function withTenantContext(
 /**
  * Wrapper for public API routes that don't require tenant context
  */
-export function withoutTenantContext(
+export function withoutSchemaContext(
   handler: (request: NextRequest, params?: any) => Promise<NextResponse> | NextResponse
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
   return async (request: NextRequest, params?: any): Promise<NextResponse> => {
@@ -160,7 +181,7 @@ export function withoutTenantContext(
 export function withSystemAdminContext(
   handler: ApiHandler
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
-  return withTenantContext(handler, {
+  return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
     allowedRoles: ['system_admin']
@@ -173,7 +194,7 @@ export function withSystemAdminContext(
 export function withManagerContext(
   handler: ApiHandler
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
-  return withTenantContext(handler, {
+  return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
     allowedRoles: ['system_admin', 'support_manager']
@@ -186,9 +207,22 @@ export function withManagerContext(
 export function withAgentContext(
   handler: ApiHandler
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
-  return withTenantContext(handler, {
+  return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
     allowedRoles: ['system_admin', 'support_manager', 'support_agent']
+  })
+}
+
+/**
+ * Wrapper for any authenticated user (including customers)
+ */
+export function withAuthenticatedContext(
+  handler: ApiHandler
+): (request: NextRequest, params?: any) => Promise<NextResponse> {
+  return withSchemaContext(handler, {
+    requireContext: true,
+    validate: true,
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer']
   })
 }

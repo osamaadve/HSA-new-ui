@@ -1,7 +1,7 @@
 /**
- * Tenant Context Management - Public API
+ * Schema-Based Tenant Context Management - Public API
  */
 
-export * from './tenant-context-types'
-export * from './tenant-context-manager'
-export { tenantContextManager as contextManager } from './tenant-context-manager'
+export * from './schema-context-types'
+export * from './schema-context-manager'
+export { schemaContextManager as contextManager } from './schema-context-manager'
