@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { requireRole, getTenantContextFromHeaders } from '@/lib/auth/middleware-utils'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
 interface CreateUserRequest {
   email: string
@@ -47,12 +47,11 @@ interface TenantUser {
 
 /**
  * GET /api/admin/users
- * List users for a tenant with filtering and pagination
+ * List users for a tenant with filtering and pagination (managers and above)
  */
-export async function GET(request: NextRequest) {
+export const GET = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
@@ -60,10 +59,10 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || null
     const roleFilter = searchParams.get('role') || null
     const statusFilter = searchParams.get('status') || null
-    const tenantId = searchParams.get('tenantId') || tenant.id
+    const tenantId = searchParams.get('tenantId') || context.tenantId
 
     // System admins can view users across tenants
-    if (user.role !== 'system_admin' && tenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && tenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot access users from other tenants' },
         { status: 403 }
@@ -74,7 +73,7 @@ export async function GET(request: NextRequest) {
     
     const { data: users, error }: { data: TenantUser[] | null, error: any } = await supabase.rpc('get_tenant_users', {
       tenant_id_param: tenantId,
-      requesting_user_id: user.id,
+      requesting_user_id: context.userId,
       page_param: page,
       limit_param: limit,
       search_param: search,
@@ -123,16 +122,15 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * POST /api/admin/users
- * Create a new user (direct creation by admin)
+ * Create a new user (direct creation by admin - system admin only)
  */
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
   try {
-    // Only system admins can directly create users
-    const { tenant, user } = requireRole(['system_admin'])
+    // Manager context automatically validated
     
     const body: CreateUserRequest = await request.json()
     
@@ -144,7 +142,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const targetTenantId = body.tenantId || tenant.id
+    const targetTenantId = body.tenantId || context.tenantId
     const supabase = createSupabaseAdminClient()
 
     // Create auth user
@@ -215,4 +213,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})

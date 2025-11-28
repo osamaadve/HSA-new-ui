@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { requireRole } from '@/lib/auth/middleware-utils'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
 interface BulkInviteRequest {
   emails: string[]
@@ -22,12 +22,11 @@ interface BulkDeactivateRequest {
 
 /**
  * POST /api/admin/users/bulk/invite
- * Create bulk invitations for multiple users
+ * Create bulk invitations for multiple users (managers and above)
  */
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const body: BulkInviteRequest = await request.json()
     
@@ -74,10 +73,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const targetTenantId = body.tenantId || tenant.id
+    const targetTenantId = body.tenantId || context.tenantId
     
     // System admins can create invitations across tenants
-    if (user.role !== 'system_admin' && targetTenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && targetTenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot create invitations for other tenants' },
         { status: 403 }
@@ -90,7 +89,7 @@ export async function POST(request: NextRequest) {
       tenant_id_param: targetTenantId,
       user_emails: body.emails.map(email => email.trim()),
       user_role: body.role,
-      invited_by_param: user.id,
+      invited_by_param: context.userId,
       expires_in_hours: body.expiresInHours || 168 // 7 days default
     })
 
@@ -130,16 +129,15 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * DELETE /api/admin/users/bulk
- * Bulk deactivate multiple users
+ * Bulk deactivate multiple users (managers and above)
  */
-export async function DELETE(request: NextRequest) {
+export const DELETE = withManagerContext(async (request, context) => {
   try {
-    // Require manager or admin role
-    const { tenant, user } = requireRole(['system_admin', 'support_manager'])
+    // Manager context automatically validated
     
     const body: BulkDeactivateRequest = await request.json()
     
@@ -159,10 +157,10 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    const targetTenantId = body.tenantId || tenant.id
+    const targetTenantId = body.tenantId || context.tenantId
     
     // System admins can deactivate users across tenants
-    if (user.role !== 'system_admin' && targetTenantId !== tenant.id) {
+    if (context.userRole !== 'system_admin' && targetTenantId !== context.tenantId) {
       return NextResponse.json(
         { error: 'Cannot deactivate users in other tenants' },
         { status: 403 }
@@ -180,7 +178,7 @@ export async function DELETE(request: NextRequest) {
         const { data: result, error } = await supabase.rpc('deactivate_tenant_user', {
           target_user_id: userId,
           tenant_id_param: targetTenantId,
-          requesting_user_id: user.id
+          requesting_user_id: context.userId
         })
 
         if (error || !result[0]?.success) {
@@ -225,4 +223,4 @@ export async function DELETE(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})

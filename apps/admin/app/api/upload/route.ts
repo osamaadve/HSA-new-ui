@@ -1,24 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 import { validateUpload, getMaxFileSize, ALLOWED_FILE_TYPES } from '@/lib/security/file-upload'
-import { withSecurity, errorResponse, getClientIP } from '@/lib/security/api-helpers'
 
 // Using imported file validation from lib/security/file-upload.ts
 
 // POST /api/upload - Upload file with security validation
-async function handleUpload(request: NextRequest) {
+export const POST = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // User automatically authenticated by wrapper
 
     const formData = await request.formData()
     const file = formData.get('file') as File
@@ -68,10 +59,10 @@ async function handleUpload(request: NextRequest) {
         .eq('id', ticketId)
 
       // Apply role-based access control
-      if (user.role === 'customer') {
-        accessQuery = accessQuery.eq('customer_id', user.id)
-      } else if (user.role === 'support_agent') {
-        accessQuery = accessQuery.or(`assignee_id.eq.${user.id},team_id.eq.${user.team_id}`)
+      if (context.userRole === 'customer') {
+        accessQuery = accessQuery.eq('customer_id', context.userId)
+      } else if (context.userRole === 'support_agent') {
+        accessQuery = accessQuery.or(`assignee_id.eq.${context.userId},team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
       }
 
       const { data: ticket, error: ticketError } = await accessQuery.single()
@@ -85,7 +76,7 @@ async function handleUpload(request: NextRequest) {
     }
 
     // ✅ SECURITY: Use secure filename
-    const filePath = `${user.id}/${validation.secureFilename}`
+    const filePath = `${context.userId}/${validation.secureFilename}`
 
     // Upload to Supabase Storage
     const { data: uploadData, error: uploadError } = await supabase.storage
@@ -94,7 +85,7 @@ async function handleUpload(request: NextRequest) {
         cacheControl: '3600',
         upsert: false,
         metadata: {
-          userId: user.id,
+          userId: context.userId,
           originalName: file.name,
           mimeType: file.type,
           ticketId: ticketId || '',
@@ -128,7 +119,7 @@ async function handleUpload(request: NextRequest) {
           file_size: file.size,
           storage_path: uploadData.path,
           download_url: urlData.publicUrl,
-          uploaded_by: user.id,
+          uploaded_by: context.userId,
           is_public: isPublic,
           virus_scanned: false, // Would be updated by virus scanning service
           virus_scan_result: null
@@ -166,7 +157,7 @@ async function handleUpload(request: NextRequest) {
         file_size: file.size,
         storage_path: uploadData.path,
         download_url: urlData.publicUrl,
-        uploaded_by: user.id,
+        uploaded_by: context.userId,
         is_public: isPublic,
         created_at: new Date().toISOString()
       },
@@ -176,29 +167,19 @@ async function handleUpload(request: NextRequest) {
     return NextResponse.json(response, { status: 201 })
 
   } catch (error) {
-    return errorResponse(error, 500)
+    console.error('Upload error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
   }
-}
-
-// ✅ SECURITY: Export rate-limited + CSRF-protected handler
-export const POST = withSecurity(handleUpload, {
-  rateLimit: { limit: 10, windowMs: 60 * 1000 }, // 10 uploads per minute
-  csrf: true
 })
 
 // GET /api/upload - List uploaded files
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // User automatically authenticated
 
     const { searchParams } = new URL(request.url)
     const bucket = searchParams.get('bucket') || 'attachments'
@@ -228,10 +209,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Apply role-based access control
-    if (user.role === 'customer') {
-      query = query.eq('ticket.customer_id', user.id)
-    } else if (user.role === 'support_agent') {
-      query = query.or(`ticket.assignee_id.eq.${user.id},ticket.team_id.eq.${user.team_id}`)
+    if (context.userRole === 'customer') {
+      query = query.eq('ticket.customer_id', context.userId)
+    } else if (context.userRole === 'support_agent') {
+      query = query.or(`ticket.assignee_id.eq.${context.userId},ticket.team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
     }
 
     // Apply pagination and sorting
@@ -269,21 +250,13 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 // DELETE /api/upload - Delete uploaded file
-export async function DELETE(request: NextRequest) {
+export const DELETE = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // User automatically authenticated
 
     const body = await request.json()
     const { attachment_id, storage_path, bucket = 'attachments' } = body
@@ -308,10 +281,10 @@ export async function DELETE(request: NextRequest) {
         .eq('id', attachment_id)
 
       // Apply role-based access control
-      if (user.role === 'customer') {
-        query = query.eq('ticket.customer_id', user.id)
-      } else if (user.role === 'support_agent') {
-        query = query.or(`uploaded_by.eq.${user.id},ticket.assignee_id.eq.${user.id},ticket.team_id.eq.${user.team_id}`)
+      if (context.userRole === 'customer') {
+        query = query.eq('ticket.customer_id', context.userId)
+      } else if (context.userRole === 'support_agent') {
+        query = query.or(`uploaded_by.eq.${context.userId},ticket.assignee_id.eq.${context.userId},ticket.team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
       }
 
       const { data: attachment, error: attachmentError } = await query.single()
@@ -365,4 +338,4 @@ export async function DELETE(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
