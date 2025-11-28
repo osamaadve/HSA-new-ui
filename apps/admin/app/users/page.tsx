@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { Plus, RefreshCw, Mail, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +10,7 @@ import { LiveUserList, UserOnlineStatus } from '@/components/realtime'
 import { InviteUserModal } from '@/components/admin/invite-user-modal'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
+import { AppShell } from '@/components/layout/app-shell'
 import api from '@/lib/api'
 import { formatRelativeTime, formatDateTime } from '@/lib/utils'
 
@@ -213,7 +215,15 @@ export default function UsersPage() {
 
   if (!canManageUsers) {
     return (
-      <div className="container mx-auto py-8">
+      <AppShell
+        title="Access Denied"
+        description="You don't have permission to access this resource"
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Users" }
+        ]}
+        activeHref="/users"
+      >
         <Card>
           <CardContent className="flex items-center justify-center py-16">
             <div className="text-center">
@@ -222,42 +232,37 @@ export default function UsersPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AppShell>
     )
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground">Manage user accounts and permissions</p>
-        </div>
-        
-        <div className="flex items-center space-x-3">
-          <Button
-            onClick={() => setShowInviteModal(true)}
-            variant="outline"
-            className="flex items-center space-x-2"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-            <span>Send Invitation</span>
+    <AppShell
+      title="User Management"
+      description="Manage user accounts and permissions"
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Users" }
+      ]}
+      activeHref="/users"
+      actions={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => loadUsers()}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
           </Button>
-          
-          <Button
-            onClick={() => setShowCreateForm(true)}
-            className="flex items-center space-x-2"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span>Add User</span>
+          <Button variant="outline" size="sm" onClick={() => setShowInviteModal(true)}>
+            <Mail className="h-4 w-4" />
+            Send Invitation
+          </Button>
+          <Button size="sm" onClick={() => setShowCreateForm(true)}>
+            <Plus className="h-4 w-4" />
+            Add User
           </Button>
         </div>
-      </div>
+      }
+    >
+      <div className="space-y-6">
 
       {/* Create User Form */}
       {showCreateForm && (
@@ -267,11 +272,10 @@ export default function UsersPage() {
               <CardTitle>Create New User</CardTitle>
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={() => setShowCreateForm(false)}
               >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </CardHeader>
@@ -636,6 +640,7 @@ export default function UsersPage() {
         }}
         teams={teams}
       />
-    </div>
+      </div>
+    </AppShell>
   )
 }

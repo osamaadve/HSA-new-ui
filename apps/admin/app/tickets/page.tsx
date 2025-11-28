@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +10,7 @@ import { Badge, StatusBadge, PriorityBadge } from '@/components/ui/badge'
 import { LiveTicketList } from '@/components/realtime'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
+import { AppShell } from '@/components/layout/app-shell'
 import api from '@/lib/api'
 import { formatRelativeTime, formatDateTime } from '@/lib/utils'
 
@@ -52,6 +55,7 @@ interface Ticket {
 }
 
 export default function TicketsPage() {
+  const router = useRouter()
   const { user } = useAuth()
   const { canAccess } = useTenantFeatures()
   const { addToast } = useToast()
@@ -167,7 +171,15 @@ export default function TicketsPage() {
 
   if (!canAccess('tickets', user?.role)) {
     return (
-      <div className="container mx-auto py-8">
+      <AppShell
+        title="Access Denied"
+        description="You don't have permission to access this resource"
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Tickets" }
+        ]}
+        activeHref="/tickets"
+      >
         <Card>
           <CardContent className="flex items-center justify-center py-16">
             <div className="text-center">
@@ -176,31 +188,33 @@ export default function TicketsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AppShell>
     )
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Support Tickets</h1>
-          <p className="text-muted-foreground">Manage and track customer support requests</p>
-        </div>
-        
-        <div className="flex items-center space-x-2">
-          <Button
-            onClick={() => window.location.href = '/tickets/new'}
-            className="flex items-center space-x-2"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span>New Ticket</span>
+    <AppShell
+      title="Support Tickets"
+      description="Manage and track customer support requests"
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Tickets" }
+      ]}
+      activeHref="/tickets"
+      actions={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => loadTickets()}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+          <Button size="sm" onClick={() => router.push('/tickets/new')}>
+            <Plus className="h-4 w-4" />
+            New Ticket
           </Button>
         </div>
-      </div>
+      }
+    >
+      <div className="space-y-6">
 
       {/* Filters */}
       <Card>
@@ -366,12 +380,12 @@ export default function TicketsPage() {
                                 </div>
                                 
                                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                                  <a
-                                    href={`/tickets/${ticket.id}`}
-                                    className="hover:text-primary"
+                                  <button
+                                    onClick={() => router.push(`/tickets/${ticket.id}`)}
+                                    className="hover:text-primary text-left"
                                   >
                                     {ticket.title}
-                                  </a>
+                                  </button>
                                 </h3>
                                 
                                 {ticket.description && (
@@ -424,7 +438,7 @@ export default function TicketsPage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() => window.location.href = `/tickets/${ticket.id}`}
+                                  onClick={() => router.push(`/tickets/${ticket.id}`)}
                                 >
                                   View
                                 </Button>
@@ -480,6 +494,7 @@ export default function TicketsPage() {
           </Button>
         </div>
       )}
-    </div>
+      </div>
+    </AppShell>
   )
 }

@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { Plus, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
+import { AppShell } from '@/components/layout/app-shell'
 import api from '@/lib/api'
 import { formatRelativeTime } from '@/lib/utils'
 
@@ -291,7 +293,15 @@ export default function TeamsPage() {
 
   if (!canManageTeams) {
     return (
-      <div className="container mx-auto py-8">
+      <AppShell
+        title="Access Denied"
+        description="You don't have permission to access this resource"
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Teams" }
+        ]}
+        activeHref="/teams"
+      >
         <Card>
           <CardContent className="flex items-center justify-center py-16">
             <div className="text-center">
@@ -300,33 +310,37 @@ export default function TeamsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AppShell>
     )
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Team Management</h1>
-          <p className="text-muted-foreground">Organize and manage support teams</p>
-        </div>
-        
-        <Button
-          onClick={() => {
+    <AppShell
+      title="Team Management"
+      description="Organize and manage support teams"
+      breadcrumbs={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Teams" }
+      ]}
+      activeHref="/teams"
+      actions={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => loadTeams()}>
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+          <Button size="sm" onClick={() => {
             setEditingTeam(null)
             resetForm()
             setShowCreateForm(true)
-          }}
-          className="flex items-center space-x-2"
-        >
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
-          <span>Create Team</span>
-        </Button>
-      </div>
+          }}>
+            <Plus className="h-4 w-4" />
+            Create Team
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-6">
 
       {/* Create/Edit Team Form */}
       {showCreateForm && (
@@ -336,15 +350,14 @@ export default function TeamsPage() {
               <CardTitle>{editingTeam ? 'Edit Team' : 'Create New Team'}</CardTitle>
               <Button
                 variant="ghost"
+                size="sm"
                 onClick={() => {
                   setShowCreateForm(false)
                   setEditingTeam(null)
                   resetForm()
                 }}
               >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <X className="h-4 w-4" />
               </Button>
             </div>
           </CardHeader>
@@ -639,6 +652,7 @@ export default function TeamsPage() {
           </Button>
         </div>
       )}
-    </div>
+      </div>
+    </AppShell>
   )
 }
