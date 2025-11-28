@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server'
 import { setCSRFToken, getCSRFToken } from '@/lib/security/csrf'
 
+// =====================================================
+// NOTE: NO CONTEXT WRAPPER - BY DESIGN
+// =====================================================
+// This route does NOT use withAuthenticatedContext because:
+// - It's a public endpoint for generating CSRF tokens
+// - Called before user authentication
+// - Required for login/register forms to work
+// =====================================================
+
 /**
  * GET /api/auth/csrf
  * Generate and return CSRF token for client-side use
