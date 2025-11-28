@@ -150,45 +150,19 @@ export const GET = withManagerContext(async (request, context) => {
     const role = searchParams.get('role')
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '20')
-    const offset = (page - 1) * limit
 
     const supabaseAdmin = createSupabaseAdminClient()
     
-    // Build query
-    let query = supabaseAdmin
-      .from('tenant_invitations')
-      .select(`
-        id,
-        email,
-        role,
-        invitation_code,
-        expires_at,
-        used_at,
-        used_by,
-        invited_by,
-        created_at,
-        updated_at
-      `)
-      .eq('tenant_id', context.tenantId)
-      .order('created_at', { ascending: false })
-
-    // Apply filters
-    if (!includeUsed) {
-      query = query.is('used_at', null)
-    }
-
-    if (email) {
-      query = query.ilike('email', `%${email}%`)
-    }
-
-    if (role) {
-      query = query.eq('role', role)
-    }
-
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1)
-
-    const { data: invitations, error } = await query
+    // Use database function for listing invitations
+    const { data: result, error } = await supabaseAdmin.rpc('list_tenant_invitations', {
+      tenant_id_param: context.tenantId,
+      page_param: page,
+      limit_param: limit,
+      include_used: includeUsed,
+      email_filter: email || null,
+      role_filter: role || null,
+      requesting_user_id: context.userId
+    })
 
     if (error) {
       console.error('List invitations error:', error)
@@ -198,52 +172,44 @@ export const GET = withManagerContext(async (request, context) => {
       )
     }
 
-    // Get total count for pagination
-    let countQuery = supabaseAdmin
-      .from('tenant_invitations')
-      .select('id', { count: 'exact', head: true })
-      .eq('tenant_id', context.tenantId)
-
-    if (!includeUsed) {
-      countQuery = countQuery.is('used_at', null)
+    if (!result.success) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to fetch invitations' },
+        { status: 500 }
+      )
     }
 
-    if (email) {
-      countQuery = countQuery.ilike('email', `%${email}%`)
-    }
-
-    if (role) {
-      countQuery = countQuery.eq('role', role)
-    }
-
-    const { count } = await countQuery
-
-    const totalPages = Math.ceil((count || 0) / limit)
+    const invitations = result.invitations || []
+    const pagination = result.pagination
 
     return NextResponse.json({
-      data: invitations?.map(invitation => ({
+      data: invitations.map((invitation: any) => ({
         id: invitation.id,
         email: invitation.email,
+        name: invitation.name,
         role: invitation.role,
         invitationCode: invitation.invitation_code,
         expiresAt: invitation.expires_at,
-        used: !!invitation.used_at,
+        used: invitation.is_used,
         usedAt: invitation.used_at,
         usedBy: invitation.used_by,
         invitedBy: invitation.invited_by,
+        message: invitation.message,
+        teamId: invitation.team_id,
         createdAt: invitation.created_at,
-        updatedAt: invitation.updated_at
-      })) || [],
+        updatedAt: invitation.updated_at,
+        isExpired: invitation.is_expired
+      })),
       meta: {
-        total: count || 0,
-        page,
-        limit,
-        hasMore: page < totalPages,
-        totalPages,
-        currentPage: page,
-        itemsPerPage: limit,
-        hasNextPage: page < totalPages,
-        hasPrevPage: page > 1
+        total: pagination.total,
+        page: pagination.page,
+        limit: pagination.limit,
+        hasMore: pagination.hasMore,
+        totalPages: pagination.totalPages,
+        currentPage: pagination.page,
+        itemsPerPage: pagination.limit,
+        hasNextPage: pagination.page < pagination.totalPages,
+        hasPrevPage: pagination.page > 1
       }
     })
 
@@ -284,17 +250,12 @@ export const DELETE = withManagerContext(async (request, context) => {
 
     const supabaseAdmin = createSupabaseAdminClient()
 
-    // Mark invitations as expired (soft delete)
-    const { data, error } = await supabaseAdmin
-      .from('tenant_invitations')
-      .update({ 
-        expires_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .eq('tenant_id', context.tenantId)
-      .in('id', invitationIds)
-      .is('used_at', null) // Only cancel unused invitations
-      .select('id')
+    // Use database function for cancelling invitations (includes audit logging)
+    const { data: result, error } = await supabaseAdmin.rpc('cancel_invitations', {
+      tenant_id_param: context.tenantId,
+      invitation_ids: invitationIds,
+      requesting_user_id: context.userId
+    })
 
     if (error) {
       console.error('Cancel invitations error:', error)
@@ -304,10 +265,17 @@ export const DELETE = withManagerContext(async (request, context) => {
       )
     }
 
+    if (!result.success) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to cancel invitations' },
+        { status: 400 }
+      )
+    }
+
     return NextResponse.json({
       success: true,
-      message: `${data?.length || 0} invitation(s) cancelled successfully`,
-      cancelledIds: data?.map(inv => inv.id) || []
+      message: result.message,
+      cancelledIds: result.cancelledIds || []
     })
 
   } catch (error) {

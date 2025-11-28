@@ -5,6 +5,20 @@ import {
   withManagerContext 
 } from '@/lib/api/with-schema-context'
 
+// =====================================================
+// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// =====================================================
+// These routes currently use direct .from() queries.
+// When teams table is implemented, migrate to database functions:
+//
+// - GET   -> list_teams(tenant_id, filters, pagination)
+// - POST  -> create_team(tenant_id, team_data, user_id)
+// - PATCH -> bulk_update_teams(tenant_id, team_ids, updates, user_id)
+//
+// Benefits: Audit logging, validation, member count aggregation
+// Reference: /api/admin/tenants for implementation pattern
+// =====================================================
+
 // GET /api/teams - List teams with filtering and pagination
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {

@@ -8,6 +8,28 @@
 -- =====================================================
 
 -- =====================================================
+-- STEP 1: ADD MISSING COLUMNS TO TENANTS TABLE
+-- =====================================================
+
+-- Add deleted_at column if it doesn't exist (for soft delete tracking)
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns 
+        WHERE table_schema = 'public' 
+        AND table_name = 'tenants' 
+        AND column_name = 'deleted_at'
+    ) THEN
+        ALTER TABLE public.tenants ADD COLUMN deleted_at TIMESTAMPTZ;
+        COMMENT ON COLUMN public.tenants.deleted_at IS 'Timestamp when tenant was soft deleted';
+    END IF;
+END $$;
+
+-- =====================================================
+-- STEP 2: CREATE TENANT MANAGEMENT FUNCTIONS
+-- =====================================================
+
+-- =====================================================
 -- FUNCTION: Get Tenant By ID
 -- =====================================================
 -- Retrieves detailed information about a specific tenant including:
@@ -52,8 +74,9 @@ BEGIN
     -- Get user count for this tenant
     SELECT COUNT(*)::INTEGER
     INTO user_count
-    FROM public.tenant_users
-    WHERE tenant_id = tenant_id_param;
+    FROM public.user_tenant_mapping
+    WHERE tenant_id = tenant_id_param
+    AND is_active = true;
     
     -- Build response
     result := JSON_BUILD_OBJECT(
@@ -264,6 +287,9 @@ COMMENT ON FUNCTION update_tenant IS 'Updates tenant information with validation
 -- Does not actually drop the schema or remove data
 -- Force delete allows deletion of active tenants
 
+-- Drop old delete_tenant function if it exists (from archived migrations)
+DROP FUNCTION IF EXISTS delete_tenant(UUID);
+
 CREATE OR REPLACE FUNCTION delete_tenant(
     tenant_id_param UUID,
     force_delete BOOLEAN DEFAULT false,
@@ -315,8 +341,9 @@ BEGIN
     -- Get user count for logging
     SELECT COUNT(*)::INTEGER
     INTO user_count
-    FROM public.tenant_users
-    WHERE tenant_id = tenant_id_param;
+    FROM public.user_tenant_mapping
+    WHERE tenant_id = tenant_id_param
+    AND is_active = true;
     
     -- Perform soft delete
     UPDATE public.tenants

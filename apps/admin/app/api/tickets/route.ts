@@ -6,6 +6,21 @@ import {
   withSystemAdminContext 
 } from '@/lib/api/with-schema-context'
 
+// =====================================================
+// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// =====================================================
+// These routes currently use direct .from() queries.
+// When tickets table is implemented, migrate to database functions:
+//
+// - GET  -> list_tickets(tenant_id, filters, pagination, user_role)
+// - POST -> create_ticket(tenant_id, ticket_data, user_id)
+// - PATCH -> bulk_update_tickets(tenant_id, ticket_ids, updates, user_id)
+// - DELETE -> bulk_delete_tickets(tenant_id, ticket_ids, user_id)
+//
+// Benefits: Audit logging, validation, consistent patterns
+// Reference: /api/admin/tenants for implementation pattern
+// =====================================================
+
 // GET /api/tickets - List tickets with filtering and pagination
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {
