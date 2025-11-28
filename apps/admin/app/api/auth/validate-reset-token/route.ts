@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 
+// =====================================================
+// NOTE: NO CONTEXT WRAPPER - BY DESIGN
+// =====================================================
+// This route does NOT use withAuthenticatedContext because:
+// - User is validating reset token before authentication
+// - Token-based validation from password reset flow
+// - Called from reset password page before user logs in
+// =====================================================
+
 interface ValidateTokenRequest {
   token: string
   type: string

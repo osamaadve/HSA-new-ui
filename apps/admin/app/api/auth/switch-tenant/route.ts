@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 
 interface SwitchTenantRequest {
   tenantId: string
@@ -26,8 +26,9 @@ interface UserTenantMapping {
 /**
  * POST /api/auth/switch-tenant
  * Switch user's active tenant context and refresh JWT claims
+ * Uses withAuthenticatedContext for consistent auth validation
  */
-export async function POST(request: NextRequest) {
+export const POST = withAuthenticatedContext(async (request, context) => {
   try {
     const body: SwitchTenantRequest = await request.json()
     
@@ -39,16 +40,9 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
     
-    // Get current session
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      )
-    }
+    // User is already authenticated via context wrapper
+    const userId = context.userId
 
     // Verify the user has access to the requested tenant
     const { data: userTenantMapping, error: mappingError } = await supabase
@@ -64,7 +58,7 @@ export async function POST(request: NextRequest) {
           subscription_tier
         )
       `)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('tenant_id', body.tenantId)
       .eq('is_active', true)
       .single()
@@ -90,7 +84,7 @@ export async function POST(request: NextRequest) {
       // Update the user's JWT claims to reflect the new tenant context
       // This is done by updating the user's app_metadata in Supabase Auth
       const { error: updateError } = await supabase.auth.admin.updateUserById(
-        user.id,
+        userId!,
         {
           app_metadata: {
             tenant_id: tenant.id,
@@ -135,7 +129,7 @@ export async function POST(request: NextRequest) {
             schema_name: tenant.schema_name,
             action: 'tenant_context_switched',
             table_name: 'user_tenant_mappings',
-            user_id: user.id,
+            user_id: userId,
             ip_address: request.headers.get('x-forwarded-for') || 
                        request.headers.get('x-real-ip') || 
                        request.ip,
@@ -183,25 +177,19 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * GET /api/auth/switch-tenant/available
  * Get list of tenants the user can switch to
+ * Uses withAuthenticatedContext for consistent auth validation
  */
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
     
-    // Get current session
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      )
-    }
+    // User is already authenticated via context wrapper
+    const userId = context.userId
 
     // Get all tenants the user has access to
     const { data: userTenants, error }: { data: UserTenantMapping[] | null, error: any } = await supabase
@@ -222,7 +210,7 @@ export async function GET(request: NextRequest) {
           created_at
         )
       `)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('is_active', true)
       .eq('tenant.status', 'active')
       .order('tenant(name)')
@@ -261,7 +249,7 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * Helper function to get role weight
