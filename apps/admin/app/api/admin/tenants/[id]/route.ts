@@ -250,17 +250,23 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
       .eq('tenant_id', tenantId)
 
     // Get ticket count (if using schema-based queries, this might need adjustment)
-    const { count: ticketCount } = await supabase
-      .rpc('set_tenant_context_schema', {
+    let ticketCount = 0
+    try {
+      await supabase.rpc('set_tenant_context_schema', {
         p_tenant_id: tenantId,
         p_user_id: context.userId,
         p_user_role: context.userRole,
       })
-      .then(() => supabase
+      
+      const { count } = await supabase
         .from('tickets')
         .select('*', { count: 'exact', head: true })
-      )
-      .catch(() => ({ count: 0 }))
+      
+      ticketCount = count || 0
+    } catch (error) {
+      // If schema context fails, just set ticket count to 0
+      ticketCount = 0
+    }
 
     return NextResponse.json({
       success: true,
