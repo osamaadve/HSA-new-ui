@@ -93,48 +93,8 @@ export async function POST(request: NextRequest) {
         // Don't fail the request for audit logging issues
       }
 
-      // Activate user in tenant schemas if they have mappings
-      try {
-        const { data: tenantMappings }: { data: TenantMapping[] | null } = await supabaseAdmin
-          .from('user_tenant_mappings')
-          .select(`
-            tenant_id, 
-            tenant_role,
-            tenant:tenants!inner(name, schema_name, status)
-          `)
-          .eq('auth_user_id', user.id)
-          .eq('is_active', true)
-
-        if (tenantMappings && tenantMappings.length > 0) {
-          // Update user status in each tenant schema
-          for (const mapping of tenantMappings) {
-            const tenantInfo = mapping.tenant[0] // Get first (and should be only) tenant
-            if (tenantInfo && tenantInfo.status === 'active') {
-              try {
-                // Set tenant context and update user
-                await supabaseAdmin.rpc('set_tenant_context', {
-                  tenant_schema_name: tenantInfo.schema_name
-                })
-
-                await supabaseAdmin
-                  .from('users')
-                  .update({ 
-                    status: 'active',
-                    email_verified: true,
-                    updated_at: new Date().toISOString()
-                  })
-                  .eq('id', user.id)
-              } catch (tenantUpdateError) {
-                console.error('Error updating user in tenant schema:', tenantUpdateError)
-                // Continue with other mappings
-              }
-            }
-          }
-        }
-      } catch (mappingError) {
-        console.error('Error processing tenant mappings:', mappingError)
-        // Don't fail confirmation for mapping issues
-      }
+      // Signup confirmation is handled by Supabase auth.users automatically
+      // Tenant-specific user activation will be managed in Phase 2 when tenant schemas are implemented
 
       return NextResponse.json({
         success: true,

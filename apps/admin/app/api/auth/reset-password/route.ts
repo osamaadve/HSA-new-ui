@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSecurity, errorResponse, getClientIP } from '@/lib/security/api-helpers'
 
 interface ResetPasswordRequest {
   token: string
@@ -9,9 +10,9 @@ interface ResetPasswordRequest {
 
 /**
  * POST /api/auth/reset-password
- * Reset user password with token
+ * Reset user password with token and rate limiting
  */
-export async function POST(request: NextRequest) {
+async function handleResetPassword(request: NextRequest) {
   try {
     const body: ResetPasswordRequest = await request.json()
     
@@ -95,30 +96,8 @@ export async function POST(request: NextRequest) {
         // Don't fail the request for audit logging issues
       }
 
-      // Update last login timestamp in user record if exists
-      try {
-        // Get tenant context to update user record
-        const { data: userMapping } = await supabaseAdmin
-          .from('user_tenant_mappings')
-          .select('tenant_id, tenants!inner(schema_name)')
-          .eq('auth_user_id', sessionData.user.id)
-          .eq('is_active', true)
-          .single()
-
-        if (userMapping && userMapping.tenants) {
-          await supabaseAdmin
-            .from('users')
-            .update({ 
-              updated_at: new Date().toISOString(),
-              // Reset login attempts on successful password reset
-              login_attempts: 0
-            })
-            .eq('id', sessionData.user.id)
-        }
-      } catch (userUpdateError) {
-        console.error('User record update error:', userUpdateError)
-        // Don't fail the request for this
-      }
+      // Password reset is handled by Supabase auth.users automatically
+      // Tenant-specific user updates will be managed in Phase 2 when tenant schemas are implemented
 
       return NextResponse.json({
         success: true,
@@ -138,10 +117,12 @@ export async function POST(request: NextRequest) {
     }
 
   } catch (error) {
-    console.error('Reset password error:', error)
-    return NextResponse.json(
-      { error: 'An unexpected error occurred. Please try again.' },
-      { status: 500 }
-    )
+    return errorResponse(error, 500)
   }
 }
+
+// ✅ SECURITY: Export rate-limited + CSRF-protected handler
+export const POST = withSecurity(handleResetPassword, {
+  rateLimit: { limit: 5, windowMs: 15 * 60 * 1000 }, // 5 attempts per 15 minutes
+  csrf: true // Enable CSRF protection
+})
