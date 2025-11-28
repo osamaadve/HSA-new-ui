@@ -1,146 +1,84 @@
-'use client'
+"use client"
 
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { SearchInput } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { UserMenu } from '@/components/auth/user-menu'
-import { useTenant, useTenantBranding } from '@/lib/tenant-context'
-import { useAuth } from '@/app/providers'
+import * as React from "react"
+import { Bell } from "lucide-react"
+
+import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/breadcrumb"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { ThemeToggle } from "@/components/ui/theme-toggle"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 interface HeaderProps {
-  title?: string
-  subtitle?: string
+  title: string
+  description?: string
+  breadcrumbs: BreadcrumbItem[]
+  onSearch?: (value: string) => void
   actions?: React.ReactNode
 }
 
-export function Header({ title, subtitle, actions }: HeaderProps) {
-  const { user } = useAuth()
-  const { tenant } = useTenant()
-  const { primaryColor } = useTenantBranding()
-  const [searchQuery, setSearchQuery] = useState('')
+export const AppHeader = ({
+  title,
+  description,
+  breadcrumbs,
+  onSearch,
+  actions,
+}: HeaderProps) => {
+  const [query, setQuery] = React.useState("")
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (searchQuery.trim()) {
-      // Implement search functionality
-      console.log('Searching for:', searchQuery)
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (onSearch) {
+      onSearch(query)
+    } else {
+      console.info("Global search query:", query)
     }
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between px-4">
-        {/* Left side - Title and breadcrumbs */}
-        <div className="flex items-center space-x-4">
-          {title && (
+    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <div className="flex flex-col gap-4 px-4 py-3 lg:px-8">
+        <div className="flex flex-col gap-2">
+          <Breadcrumb items={breadcrumbs} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold text-foreground">{title}</h1>
-              {subtitle && (
-                <p className="text-sm text-muted-foreground">{subtitle}</p>
-              )}
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                {title}
+              </h1>
+              {description ? (
+                <p className="text-sm text-muted-foreground">{description}</p>
+              ) : null}
             </div>
-          )}
-        </div>
-
-        {/* Center - Search */}
-        <div className="flex-1 max-w-md mx-8">
-          <form onSubmit={handleSearch}>
-            <SearchInput
-              placeholder="Search tickets, users, or teams..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full"
-            />
-          </form>
-        </div>
-
-        {/* Right side - Actions and user menu */}
-        <div className="flex items-center space-x-4">
-          {/* Notifications */}
-          <Button variant="ghost" size="icon" className="relative">
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 17h5l-5 5v-5zM10.07 2.82l3.936 3.936c.374.375.586.884.586 1.414V19a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h3.93c.53 0 1.039.211 1.414.586l.726.726z"
-              />
-            </svg>
-            {/* Notification badge */}
-            <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-[10px] font-medium text-white flex items-center justify-center">
-              3
-            </span>
-          </Button>
-
-          {/* Quick actions */}
-          <Button variant="ghost" size="icon">
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-              />
-            </svg>
-          </Button>
-
-          {/* Theme toggle */}
-          <Button variant="ghost" size="icon">
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-              />
-            </svg>
-          </Button>
-
-          {/* Custom actions */}
-          {actions}
-
-          {/* Tenant info badge */}
-          {tenant && (
-            <Badge variant="outline" className="hidden md:flex">
-              {tenant.name}
-            </Badge>
-          )}
-
-          {/* User menu */}
-          <UserMenu />
-        </div>
-      </div>
-
-      {/* Tenant status bar (if needed) */}
-      {tenant?.mode === 'multi' && (
-        <div className="border-t bg-muted/50 px-4 py-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">
-              Multi-location mode • {tenant.subscription_tier} plan
-            </span>
-            <div className="flex items-center space-x-2">
-              <span className="text-muted-foreground">Status:</span>
-              <Badge variant="success" size="sm">Active</Badge>
+            <div className="flex items-center gap-2">
+              {actions}
+              <ThemeToggle />
+              <Button variant="ghost" size="icon" aria-label="Notifications">
+                <Bell className="h-5 w-5" />
+              </Button>
+              <Avatar label="Profile menu">
+                <AvatarImage src="https://i.pravatar.cc/80" alt="User avatar" />
+                <AvatarFallback name="Admin User" />
+              </Avatar>
             </div>
           </div>
         </div>
-      )}
+        {/* Removed search bar - preserved for reuse */}
+        {/* <form className="flex flex-col gap-3 lg:flex-row lg:items-center" onSubmit={handleSubmit}>
+          <div className="w-full lg:max-w-lg">
+            <Input
+              label="البحث الفوري"
+              placeholder="اكتب سؤالاً للذكاء الاصطناعي أو ابحث عن كيان..."
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              leftIcon={<span className="text-xs text-muted-foreground">⌘K</span>}
+            />
+          </div>
+          <Button type="submit" className="w-full lg:w-auto">
+            ابحث في المساحة
+          </Button>
+        </form> */}
+      </div>
     </header>
   )
 }
+

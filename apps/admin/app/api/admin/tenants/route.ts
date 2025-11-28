@@ -65,22 +65,14 @@ async function GET(request: NextRequest) {
         id,
         name,
         subdomain,
-        plan,
+        subscription_tier,
         status,
         schema_name,
         created_at,
         updated_at,
         settings,
-        user_tenant_mapping!inner(
-          role,
-          is_active,
-          auth.users(
-            id,
-            email,
-            raw_user_meta_data
-          )
-        )
-      `)
+        features
+      `, { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1)
 
@@ -92,7 +84,7 @@ async function GET(request: NextRequest) {
       query = query.eq('status', status)
     }
     if (plan) {
-      query = query.eq('plan', plan)
+      query = query.eq('subscription_tier', plan)
     }
 
     const { data: tenants, error, count } = await query
