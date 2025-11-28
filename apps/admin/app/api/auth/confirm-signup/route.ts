@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 
+// =====================================================
+// NOTE: NO CONTEXT WRAPPER - BY DESIGN
+// =====================================================
+// This route does NOT use withAuthenticatedContext because:
+// - User is confirming signup before having a session
+// - Token-based confirmation from email link
+// - Creates the initial session, so can't require one
+// =====================================================
+
 interface ConfirmSignupRequest {
   access_token: string
   refresh_token?: string

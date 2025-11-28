@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 
+// =====================================================
+// NOTE: NO CONTEXT WRAPPER - BY DESIGN
+// =====================================================
+// This route does NOT use withAuthenticatedContext because:
+// - User is verifying their email before full authentication
+// - Token-based verification doesn't require session
+// - Called from email link before user has tenant context
+// =====================================================
+
 interface VerifyEmailRequest {
   token: string
   type: string
