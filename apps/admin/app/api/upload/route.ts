@@ -1,24 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { getAuthService } from '@/lib/auth'
+import { validateUpload, getMaxFileSize, ALLOWED_FILE_TYPES } from '@/lib/security/file-upload'
+import { withSecurity, errorResponse, getClientIP } from '@/lib/security/api-helpers'
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50MB
-const ALLOWED_FILE_TYPES = [
-  // Images
-  'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml',
-  // Documents
-  'application/pdf', 'text/plain', 'text/csv',
-  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  // Archives
-  'application/zip', 'application/x-rar-compressed', 'application/x-7z-compressed'
-]
+// Using imported file validation from lib/security/file-upload.ts
 
-const VIRUS_SCAN_EXTENSIONS = ['.exe', '.bat', '.cmd', '.scr', '.pif', '.com']
-
-// POST /api/upload - Upload file
-export async function POST(request: NextRequest) {
+// POST /api/upload - Upload file with security validation
+async function handleUpload(request: NextRequest) {
   try {
     const supabase = createSupabaseServerClient()
     const authService = getAuthService()
@@ -45,26 +34,28 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // File validation
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: `File size exceeds maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB` },
-        { status: 400 }
-      )
-    }
+    // ✅ SECURITY: Comprehensive file validation
+    const allowedTypes = [
+      ...ALLOWED_FILE_TYPES.images,
+      ...ALLOWED_FILE_TYPES.documents,
+      ...ALLOWED_FILE_TYPES.archives
+    ]
+    
+    const maxSize = getMaxFileSize(file.type)
+    
+    const validation = await validateUpload(file, {
+      allowedTypes,
+      maxSize,
+      scanContent: true // Scan for malicious content
+    })
 
-    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+    if (!validation.valid) {
       return NextResponse.json(
-        { error: 'File type not allowed' },
-        { status: 400 }
-      )
-    }
-
-    // Security check - dangerous file extensions
-    const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'))
-    if (VIRUS_SCAN_EXTENSIONS.some(ext => fileExtension.endsWith(ext))) {
-      return NextResponse.json(
-        { error: 'File type not allowed for security reasons' },
+        { 
+          error: 'File validation failed',
+          details: validation.errors,
+          warnings: validation.warnings
+        },
         { status: 400 }
       )
     }
@@ -93,11 +84,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generate unique file path
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const randomSuffix = Math.random().toString(36).substring(2, 8)
-    const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-    const filePath = `${user.id}/${timestamp}-${randomSuffix}-${sanitizedFileName}`
+    // ✅ SECURITY: Use secure filename
+    const filePath = `${user.id}/${validation.secureFilename}`
 
     // Upload to Supabase Storage
     const { data: uploadData, error: uploadError } = await supabase.storage
@@ -188,13 +176,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response, { status: 201 })
 
   } catch (error) {
-    console.error('Upload API Error:', error)
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    )
+    return errorResponse(error, 500)
   }
 }
+
+// ✅ SECURITY: Export rate-limited + CSRF-protected handler
+export const POST = withSecurity(handleUpload, {
+  rateLimit: { limit: 10, windowMs: 60 * 1000 }, // 10 uploads per minute
+  csrf: true
+})
 
 // GET /api/upload - List uploaded files
 export async function GET(request: NextRequest) {

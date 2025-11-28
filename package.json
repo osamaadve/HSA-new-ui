@@ -8,7 +8,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev:admin\" \"npm run dev:supabase\"",
+    "dev": "npm run dev:admin",
+    "dev:local": "concurrently \"npm run dev:admin\" \"npm run dev:supabase\"",
     "dev:admin": "cd apps/admin && npm run dev",
     "dev:supabase": "npx supabase start",
     "build": "turbo run build",

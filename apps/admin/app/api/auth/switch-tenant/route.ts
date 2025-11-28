@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
 
     // Verify the user has access to the requested tenant
     const { data: userTenantMapping, error: mappingError } = await supabase
-      .from('user_tenant_mappings')
+      .from('user_tenant_mapping')
       .select(`
         *,
         tenant:tenants!inner(
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
           subscription_tier
         )
       `)
-      .eq('auth_user_id', user.id)
+      .eq('user_id', user.id)
       .eq('tenant_id', body.tenantId)
       .eq('is_active', true)
       .single()
@@ -205,7 +205,7 @@ export async function GET(request: NextRequest) {
 
     // Get all tenants the user has access to
     const { data: userTenants, error }: { data: UserTenantMapping[] | null, error: any } = await supabase
-      .from('user_tenant_mappings')
+      .from('user_tenant_mapping')
       .select(`
         tenant_role,
         is_active,
@@ -222,7 +222,7 @@ export async function GET(request: NextRequest) {
           created_at
         )
       `)
-      .eq('auth_user_id', user.id)
+      .eq('user_id', user.id)
       .eq('is_active', true)
       .eq('tenant.status', 'active')
       .order('tenant(name)')

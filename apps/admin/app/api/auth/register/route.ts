@@ -8,6 +8,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase'
 import { requireAuth } from '@/lib/auth/middleware-utils'
+import { withSecurity, errorResponse, isValidEmail, getClientIP, sanitizeInput } from '@/lib/security/api-helpers'
+import { recordLoginAttempt } from '@/lib/security/account-lockout'
 
 interface RegistrationRequest {
   email: string
@@ -27,31 +29,33 @@ interface InvitationRegistrationRequest {
 
 /**
  * POST /api/auth/register
- * Handle user registration with tenant context
+ * Handle user registration with tenant context and rate limiting
  */
-export async function POST(request: NextRequest) {
+async function handleRegistration(request: NextRequest) {
   try {
     const body: RegistrationRequest | InvitationRegistrationRequest = await request.json()
 
     // Check if this is invitation-based registration
     if ('invitationCode' in body && body.invitationCode) {
-      return await handleInvitationRegistration(body as InvitationRegistrationRequest)
+      return await handleInvitationRegistration(body as InvitationRegistrationRequest, request)
     } else {
       return await handleDirectRegistration(body as RegistrationRequest)
     }
   } catch (error) {
-    console.error('Registration error:', error)
-    return NextResponse.json(
-      { error: 'Registration failed', details: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
+    return errorResponse(error, 500)
   }
 }
+
+// ✅ SECURITY: Export rate-limited + CSRF-protected handler
+export const POST = withSecurity(handleRegistration, {
+  rateLimit: { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 registrations per hour per IP
+  csrf: true // Enable CSRF protection
+})
 
 /**
  * Handle registration with invitation code
  */
-async function handleInvitationRegistration(data: InvitationRegistrationRequest) {
+async function handleInvitationRegistration(data: InvitationRegistrationRequest, request: NextRequest) {
   const supabaseAdmin = createSupabaseAdminClient()
 
   // Validate input
@@ -137,6 +141,54 @@ async function handleInvitationRegistration(data: InvitationRegistrationRequest)
     )
   }
 
+  // ✅ SESSION: Create persistent session after successful registration
+  const ipAddress = getClientIP(request)
+  const userAgent = request.headers.get('user-agent') || 'Unknown'
+  
+  try {
+    // Create session for auto-login
+    const { data: sessionData, error: sessionError } = await supabaseAdmin.auth.signInWithPassword({
+      email: data.email,
+      password: data.password
+    })
+
+    if (sessionData?.session) {
+      // Create persistent session
+      await supabaseAdmin.rpc('create_persistent_session', {
+        session_id_param: sessionData.session.access_token,
+        user_id_param: authUser.user.id,
+        tenant_id_param: result.tenant_id,
+        device_info_param: JSON.stringify({ userAgent }),
+        ip_address_param: ipAddress,
+        expires_in_hours_param: 24
+      })
+
+      // Record successful registration as successful login attempt
+      recordLoginAttempt(data.email, ipAddress, true, userAgent)
+
+      // Return with session for auto-login
+      return NextResponse.json({
+        success: true,
+        message: 'Registration completed successfully',
+        autoLogin: true,
+        session: sessionData.session,
+        user: {
+          id: authUser.user.id,
+          email: data.email,
+          name: data.name
+        },
+        tenant: {
+          id: result.tenant_id,
+          schema_name: result.schema_name,
+          role: result.user_role
+        }
+      })
+    }
+  } catch (sessionErr) {
+    console.error('Failed to create session after registration:', sessionErr)
+  }
+
+  // If session creation fails, still return success but without auto-login
   return NextResponse.json({
     success: true,
     message: 'Registration completed successfully',
@@ -289,7 +341,7 @@ async function handleDirectRegistration(data: RegistrationRequest) {
  * GET /api/auth/register/validate-invitation?code=xxx&email=xxx
  * Validate invitation code without using it
  */
-export async function GET(request: NextRequest) {
+async function handleValidateInvitation(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const invitationCode = searchParams.get('code')
@@ -339,3 +391,9 @@ export async function GET(request: NextRequest) {
     )
   }
 }
+
+// ✅ SECURITY: Export rate-limited handler for invitation validation
+export const GET = withSecurity(handleValidateInvitation, {
+  rateLimit: { limit: 20, windowMs: 60 * 1000 }, // 20 validations per minute
+  csrf: false // GET requests don't need CSRF protection
+})

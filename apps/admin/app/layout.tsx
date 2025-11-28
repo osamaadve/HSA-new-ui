@@ -1,18 +1,20 @@
 import './globals.css'
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import { headers } from 'next/headers'
 import { Providers } from './providers'
 import { TenantProvider } from '@/lib/tenant-context'
-
-const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'HSA Admin Dashboard',
   description: 'Multi-tenant Help Support Assistant Admin Dashboard',
   keywords: 'support, helpdesk, multi-tenant, admin, dashboard',
   authors: [{ name: 'HSA Team' }],
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
+}
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 }
 
 export default function RootLayout({
@@ -72,8 +74,6 @@ export default function RootLayout({
           `}</style>
         )}
         
-        {/* Preload critical resources */}
-        <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         
         {/* Security headers via meta tags */}
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
@@ -108,7 +108,7 @@ export default function RootLayout({
           </>
         )}
       </head>
-      <body className={`${inter.className} antialiased`}>
+      <body className="font-sans antialiased">
         <Providers>
           <TenantProvider initialTenant={tenantData}>
             {/* Main application content */}

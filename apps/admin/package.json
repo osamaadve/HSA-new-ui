@@ -5,12 +5,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:clean": "powershell -File clear-cache.ps1 && next dev",
+    "open": "powershell -File open-browser.ps1",
+    "clean": "powershell -File clear-cache.ps1",
+    "clean:all": "powershell -Command \"Remove-Item -Recurse -Force .next,node_modules/.cache -ErrorAction SilentlyContinue\"",
     "build": "next build",
+    "build:analyze": "ANALYZE=true next build",
     "start": "next start",
     "lint": "next lint",
+    "lint:fix": "next lint --fix",
     "type-check": "tsc --noEmit",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "precommit": "npm run type-check && npm run lint"
   },
   "dependencies": {
     "@headlessui/react": "^1.7.17",

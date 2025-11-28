@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSecurity, errorResponse, isValidEmail, getClientIP, logSecurityEvent } from '@/lib/security/api-helpers'
 
 interface ForgotPasswordRequest {
   email: string
@@ -7,9 +8,9 @@ interface ForgotPasswordRequest {
 
 /**
  * POST /api/auth/forgot-password
- * Send password reset email
+ * Send password reset email with rate limiting
  */
-export async function POST(request: NextRequest) {
+async function handleForgotPassword(request: NextRequest) {
   try {
     const body: ForgotPasswordRequest = await request.json()
     
@@ -21,8 +22,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(body.email)) {
+    if (!isValidEmail(body.email)) {
       return NextResponse.json(
         { error: 'Invalid email format' },
         { status: 400 }
@@ -52,26 +52,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Log the reset attempt for security auditing
-    try {
-      await supabaseAdmin
-        .from('audit_logs')
-        .insert({
-          action: 'password_reset_requested',
-          table_name: 'auth.users',
-          user_id: null, // Don't reveal if user exists
-          ip_address: request.headers.get('x-forwarded-for') || 
-                     request.headers.get('x-real-ip') || 
-                     request.ip,
-          changes: {
-            email: body.email,
-            timestamp: new Date().toISOString(),
-            user_agent: request.headers.get('user-agent')
-          }
-        })
-    } catch (auditError) {
-      console.error('Audit log error:', auditError)
-      // Don't fail the request for audit logging issues
-    }
+    await logSecurityEvent({
+      action: 'password_reset_requested',
+      ipAddress: getClientIP(request),
+      userAgent: request.headers.get('user-agent') || undefined,
+      details: {
+        email: body.email,
+        timestamp: new Date().toISOString()
+      }
+    })
 
     // Always return success for security (don't reveal if email exists)
     return NextResponse.json({
@@ -88,10 +77,12 @@ export async function POST(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Forgot password error:', error)
-    return NextResponse.json(
-      { error: 'An unexpected error occurred. Please try again.' },
-      { status: 500 }
-    )
+    return errorResponse(error, 500)
   }
 }
+
+// ✅ SECURITY: Export rate-limited + CSRF-protected handler
+export const POST = withSecurity(handleForgotPassword, { 
+  rateLimit: { limit: 3, windowMs: 60 * 60 * 1000 }, // 3 attempts per hour
+  csrf: true // Enable CSRF protection
+})

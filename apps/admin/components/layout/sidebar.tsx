@@ -291,7 +291,7 @@ export function Sidebar({ className }: SidebarProps) {
                 {user.name || 'User'}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                {user.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                {(user.role || 'user').replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
               </p>
             </div>
           </div>
