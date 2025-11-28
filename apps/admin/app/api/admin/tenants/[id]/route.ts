@@ -24,71 +24,36 @@ export const PUT = withSystemAdminContext(async (request, context, params) => {
     const body = await request.json()
     const validatedData = updateTenantSchema.parse(body)
 
-    // Check if tenant exists
-    const { data: existingTenant, error: fetchError } = await supabase
-      .from('tenants')
-      .select('id, name, subdomain, status')
-      .eq('id', tenantId)
-      .single()
+    // Call database function to update tenant
+    const { data: result, error } = await supabase.rpc('update_tenant', {
+      tenant_id_param: tenantId,
+      name_param: validatedData.name || null,
+      status_param: validatedData.status || null,
+      subscription_tier_param: validatedData.subscription_tier || null,
+      settings_param: validatedData.settings || null,
+      requesting_user_id: context.userId,
+    })
 
-    if (fetchError || !existingTenant) {
+    if (error) {
+      console.error('Failed to update tenant:', error)
       return NextResponse.json(
-        { error: 'Tenant not found' },
-        { status: 404 }
+        { error: 'Failed to update tenant', details: error.message },
+        { status: 500 }
       )
     }
 
-    // Build update object
-    const updates: Record<string, any> = {
-      updated_at: new Date().toISOString(),
-    }
-
-    if (validatedData.name) {
-      updates.name = validatedData.name
-    }
-
-    if (validatedData.status) {
-      updates.status = validatedData.status
-    }
-
-    if (validatedData.subscription_tier) {
-      updates.subscription_tier = validatedData.subscription_tier
-    }
-
-    if (validatedData.settings) {
-      updates.settings = validatedData.settings
-    }
-
-    // Update tenant
-    const { data: updatedTenant, error: updateError } = await supabase
-      .from('tenants')
-      .update(updates)
-      .eq('id', tenantId)
-      .select(`
-        id,
-        name,
-        subdomain,
-        schema_name,
-        subscription_tier,
-        status,
-        settings,
-        created_at,
-        updated_at
-      `)
-      .single()
-
-    if (updateError) {
-      console.error('Failed to update tenant:', updateError)
+    // Check if function call was successful
+    if (!result || !result.success) {
       return NextResponse.json(
-        { error: 'Failed to update tenant', details: updateError.message },
-        { status: 500 }
+        { error: result?.error || 'Update failed' },
+        { status: 400 }
       )
     }
 
     return NextResponse.json({
       success: true,
-      tenant: updatedTenant,
-      message: `Tenant "${updatedTenant.name}" updated successfully`,
+      tenant: result.tenant,
+      message: result.message || `Tenant updated successfully`,
     })
 
   } catch (error: any) {
@@ -110,92 +75,48 @@ export const PUT = withSystemAdminContext(async (request, context, params) => {
 
 /**
  * DELETE /api/admin/tenants/[id]
- * Delete a tenant and all associated data (system admin only)
- * WARNING: This is a destructive operation
+ * Delete a tenant (soft delete with safety checks)
+ * System admin only
  */
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = params.params.id
 
-    // Check if tenant exists
-    const { data: tenant, error: fetchError } = await supabase
-      .from('tenants')
-      .select('id, name, subdomain, schema_name, status')
-      .eq('id', tenantId)
-      .single()
-
-    if (fetchError || !tenant) {
-      return NextResponse.json(
-        { error: 'Tenant not found' },
-        { status: 404 }
-      )
-    }
-
-    // Safety check: prevent deletion of active tenants without explicit confirmation
+    // Check for force delete flag
     const { searchParams } = new URL(request.url)
     const forceDelete = searchParams.get('force') === 'true'
 
-    if (tenant.status === 'active' && !forceDelete) {
+    // Call database function to delete tenant
+    const { data: result, error } = await supabase.rpc('delete_tenant', {
+      tenant_id_param: tenantId,
+      force_delete: forceDelete,
+      requesting_user_id: context.userId,
+    })
+
+    if (error) {
+      console.error('Failed to delete tenant:', error)
+      return NextResponse.json(
+        { error: 'Failed to delete tenant', details: error.message },
+        { status: 500 }
+      )
+    }
+
+    // Check if function call was successful
+    if (!result || !result.success) {
       return NextResponse.json(
         { 
-          error: 'Cannot delete active tenant',
-          message: 'Tenant must be suspended or inactive before deletion. Use ?force=true to override.',
-          tenant: {
-            id: tenant.id,
-            name: tenant.name,
-            status: tenant.status,
-          }
+          error: result?.error || 'Delete failed',
+          tenant: result?.tenant || null,
         },
         { status: 400 }
       )
     }
 
-    // Get user count for logging
-    const { count: userCount } = await supabase
-      .from('tenant_users')
-      .select('*', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId)
-
-    // Soft delete: Mark tenant as deleted (recommended approach)
-    // Hard delete would require dropping the schema and cascading deletes
-    const { error: deleteError } = await supabase
-      .from('tenants')
-      .update({
-        status: 'deleted',
-        deleted_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', tenantId)
-
-    if (deleteError) {
-      console.error('Failed to delete tenant:', deleteError)
-      return NextResponse.json(
-        { error: 'Failed to delete tenant', details: deleteError.message },
-        { status: 500 }
-      )
-    }
-
-    // Log the deletion for audit purposes
-    console.log(`Tenant deleted by admin ${context.userId}:`, {
-      tenantId,
-      tenantName: tenant.name,
-      subdomain: tenant.subdomain,
-      schemaName: tenant.schema_name,
-      userCount: userCount || 0,
-      deletedAt: new Date().toISOString(),
-      deletedBy: context.userId,
-    })
-
     return NextResponse.json({
       success: true,
-      message: `Tenant "${tenant.name}" deleted successfully`,
-      details: {
-        tenantId,
-        name: tenant.name,
-        subdomain: tenant.subdomain,
-        usersAffected: userCount || 0,
-      },
+      message: result.message || 'Tenant deleted successfully',
+      details: result.details,
     })
 
   } catch (error: any) {
@@ -217,64 +138,31 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     const supabase = createSupabaseAdminClient()
     const tenantId = params.params.id
 
-    // Fetch tenant with extended information
-    const { data: tenant, error: tenantError } = await supabase
-      .from('tenants')
-      .select(`
-        id,
-        name,
-        subdomain,
-        schema_name,
-        subscription_tier,
-        status,
-        settings,
-        features,
-        created_at,
-        updated_at,
-        deleted_at
-      `)
-      .eq('id', tenantId)
-      .single()
+    // Call database function to get tenant details
+    const { data: result, error } = await supabase.rpc('get_tenant_by_id', {
+      tenant_id_param: tenantId,
+      requesting_user_id: context.userId,
+    })
 
-    if (tenantError || !tenant) {
+    if (error) {
+      console.error('Failed to fetch tenant:', error)
       return NextResponse.json(
-        { error: 'Tenant not found' },
+        { error: 'Failed to fetch tenant', details: error.message },
+        { status: 500 }
+      )
+    }
+
+    // Check if function call was successful
+    if (!result || !result.success) {
+      return NextResponse.json(
+        { error: result?.error || 'Tenant not found' },
         { status: 404 }
       )
     }
 
-    // Get user count
-    const { count: userCount } = await supabase
-      .from('tenant_users')
-      .select('*', { count: 'exact', head: true })
-      .eq('tenant_id', tenantId)
-
-    // Get ticket count (if using schema-based queries, this might need adjustment)
-    let ticketCount = 0
-    try {
-      await supabase.rpc('set_tenant_context_schema', {
-        p_tenant_id: tenantId,
-        p_user_id: context.userId,
-        p_user_role: context.userRole,
-      })
-      
-      const { count } = await supabase
-        .from('tickets')
-        .select('*', { count: 'exact', head: true })
-      
-      ticketCount = count || 0
-    } catch (error) {
-      // If schema context fails, just set ticket count to 0
-      ticketCount = 0
-    }
-
     return NextResponse.json({
       success: true,
-      tenant: {
-        ...tenant,
-        user_count: userCount || 0,
-        ticket_count: ticketCount || 0,
-      },
+      tenant: result.tenant,
     })
 
   } catch (error: any) {
