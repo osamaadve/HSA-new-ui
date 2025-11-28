@@ -2,6 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
+// =====================================================
+// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// =====================================================
+// These routes currently use direct .from() queries.
+// When users table is fully implemented, migrate to database functions:
+//
+// - GET   -> list_users(tenant_id, filters, pagination, user_role)
+// - POST  -> create_user(tenant_id, user_data, requesting_user_id)
+// - PATCH -> bulk_update_users(tenant_id, user_ids, updates, user_id)
+//
+// Note: /api/admin/users already uses get_tenant_users() for tenant-scoped users
+// This route is for schema-level user management
+// Reference: /api/admin/users for implementation pattern
+// =====================================================
+
 // GET /api/users - List users with filtering and pagination (managers and above)
 export const GET = withManagerContext(async (request, context) => {
   try {
