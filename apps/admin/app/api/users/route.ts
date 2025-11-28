@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { withManagerContext } from '@/lib/api/with-schema-context'
 
-// GET /api/users - List users with filtering and pagination
-export async function GET(request: NextRequest) {
+// GET /api/users - List users with filtering and pagination (managers and above)
+export const GET = withManagerContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    // Check permissions - only managers and admins can list users
-    if (!['system_admin', 'support_manager'].includes(user.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // Only managers and admins can list users
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)
@@ -104,29 +88,13 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
-// POST /api/users - Create new user
-export async function POST(request: NextRequest) {
+// POST /api/users - Create new user (managers and above)
+export const POST = withManagerContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    // Check permissions
-    if (!['system_admin', 'support_manager'].includes(user.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // Only managers and admins can create users
 
     const body = await request.json()
     const {
@@ -156,7 +124,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Role validation - managers can't create admins
-    if (user.role === 'support_manager' && role === 'system_admin') {
+    if (context.userRole === 'support_manager' && role === 'system_admin') {
       return NextResponse.json(
         { error: 'Cannot create admin users' },
         { status: 403 }
@@ -212,7 +180,8 @@ export async function POST(request: NextRequest) {
       status: 'active',
       settings: {
         ...settings,
-        created_by: user.id,
+        created_by: context.userId,
+        tenant_id: context.tenantId,
         password_reset_required: !password
       }
     }
@@ -261,28 +230,13 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
-// PATCH /api/users - Bulk update users
-export async function PATCH(request: NextRequest) {
+// PATCH /api/users - Bulk update users (managers and above)
+export const PATCH = withManagerContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    if (!['system_admin', 'support_manager'].includes(user.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    // Only managers and admins can bulk update users
 
     const body = await request.json()
     const { user_ids, updates } = body
@@ -347,4 +301,4 @@ export async function PATCH(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
