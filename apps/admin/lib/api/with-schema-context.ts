@@ -16,8 +16,8 @@ export type ApiHandler = (
     schemaName: string
     userId?: string
     userRole?: string
-    params?: any
-  }
+  },
+  params?: any  // Third parameter for Next.js dynamic routes
 ) => Promise<NextResponse> | NextResponse
 
 export interface WithSchemaContextOptions {
@@ -105,13 +105,16 @@ export function withSchemaContext(
       }
 
       // Execute handler
-      const response = await handler(request, {
-        tenantId: tenantId!,
-        schemaName: schemaName!,
-        userId: userId || undefined,
-        userRole: userRole || undefined,
-        params
-      })
+      const response = await handler(
+        request,
+        {
+          tenantId: tenantId!,
+          schemaName: schemaName!,
+          userId: userId || undefined,
+          userRole: userRole || undefined
+        },
+        params  // Pass params as 3rd argument for Next.js dynamic routes
+      )
 
       // Clear context after execution
       if (tenantId && schemaName) {

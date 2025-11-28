@@ -1,21 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { getAuthService } from '@/lib/auth'
+import { 
+  withAuthenticatedContext,
+  withAgentContext,
+  withSystemAdminContext 
+} from '@/lib/api/with-schema-context'
 
 // GET /api/tickets - List tickets with filtering and pagination
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    // Check authentication
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // context.tenantId and context.schemaName automatically set
+    // RLS policies will filter by tenant automatically
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)
@@ -49,12 +45,12 @@ export async function GET(request: NextRequest) {
       `, { count: 'exact' })
 
     // Apply role-based filtering
-    if (user.role === 'support_agent') {
+    if (context.userRole === 'support_agent') {
       // Agents can see their own tickets or unassigned tickets in their team
-      query = query.or(`assignee_id.eq.${user.id},and(assignee_id.is.null,team_id.eq.${user.team_id})`)
-    } else if (user.role === 'customer') {
+      query = query.or(`assignee_id.eq.${context.userId},and(assignee_id.is.null,team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId}'))`)
+    } else if (context.userRole === 'customer') {
       // Customers can only see their own tickets
-      query = query.eq('customer_id', user.id)
+      query = query.eq('customer_id', context.userId)
     }
     // Managers and admins can see all tickets (no additional filter)
 
@@ -138,21 +134,13 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 // POST /api/tickets - Create new ticket
-export async function POST(request: NextRequest) {
+export const POST = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // Tenant context automatically set
 
     const body = await request.json()
     const {
@@ -177,7 +165,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check permissions
-    if (user.role === 'customer' && customer_id !== user.id) {
+    if (context.userRole === 'customer' && customer_id !== context.userId) {
       return NextResponse.json(
         { error: 'Customers can only create tickets for themselves' },
         { status: 403 }
@@ -185,7 +173,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Set customer_id if not provided (for agents/managers creating on behalf)
-    const finalCustomerId = customer_id || (user.role === 'customer' ? user.id : null)
+    const finalCustomerId = customer_id || (context.userRole === 'customer' ? context.userId : null)
     
     if (!finalCustomerId) {
       return NextResponse.json(
@@ -202,13 +190,14 @@ export async function POST(request: NextRequest) {
       category_id,
       customer_id: finalCustomerId,
       assignee_id: assignee_id || null,
-      team_id: team_id || user.team_id,
+      team_id: team_id || null,
       source,
       tags,
       metadata: {
         ...metadata,
-        created_by: user.id,
-        created_by_role: user.role
+        created_by: context.userId,
+        created_by_role: context.userRole,
+        tenant_id: context.tenantId
       }
     }
 
@@ -272,21 +261,13 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
-// PATCH /api/tickets - Bulk update tickets
-export async function PATCH(request: NextRequest) {
+// PATCH /api/tickets - Bulk update tickets (agents and above)
+export const PATCH = withAgentContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    // Only agents, managers, and admins can bulk update
 
     const body = await request.json()
     const { ticket_ids, updates } = body
@@ -305,21 +286,13 @@ export async function PATCH(request: NextRequest) {
       )
     }
 
-    // Check permissions for bulk operations
-    if (user.role === 'customer') {
-      return NextResponse.json(
-        { error: 'Customers cannot perform bulk updates' },
-        { status: 403 }
-      )
-    }
-
     // For agents, verify they can access all tickets
-    if (user.role === 'support_agent') {
+    if (context.userRole === 'support_agent') {
       const { data: accessibleTickets } = await supabase
         .from('tickets')
         .select('id')
         .in('id', ticket_ids)
-        .or(`assignee_id.eq.${user.id},and(assignee_id.is.null,team_id.eq.${user.team_id})`)
+        .or(`assignee_id.eq.${context.userId},assignee_id.is.null`)
 
       if (!accessibleTickets || accessibleTickets.length !== ticket_ids.length) {
         return NextResponse.json(
@@ -359,21 +332,13 @@ export async function PATCH(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
 
 // DELETE /api/tickets - Bulk delete tickets (admin only)
-export async function DELETE(request: NextRequest) {
+export const DELETE = withSystemAdminContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    const authService = getAuthService()
-    
-    const { user } = await authService.getSession()
-    if (!user || user.role !== 'system_admin') {
-      return NextResponse.json(
-        { error: 'Admin access required' },
-        { status: 403 }
-      )
-    }
+    // Only system_admin can delete tickets
 
     const body = await request.json()
     const { ticket_ids } = body
@@ -409,4 +374,4 @@ export async function DELETE(request: NextRequest) {
       { status: 500 }
     )
   }
-}
+})
