@@ -1,6 +1,5 @@
 import { createClientComponentClient, createServerComponentClient } from '@supabase/auth-helpers-nextjs'
 import { createClient } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
 
 // Client-side Supabase client
 export const createSupabaseClient = () => {
@@ -8,7 +7,9 @@ export const createSupabaseClient = () => {
 }
 
 // Server-side Supabase client
-export const createSupabaseServerClient = () => {
+export const createSupabaseServerClient = async () => {
+  // Dynamic import to avoid importing next/headers at module level
+  const { cookies } = await import('next/headers')
   const cookieStore = cookies()
   return createServerComponentClient({ cookies: () => cookieStore })
 }

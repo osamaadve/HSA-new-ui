@@ -74,6 +74,10 @@ export async function middleware(req: NextRequest) {
       jwtClaims = parseJWTPayload(session.access_token)
     }
 
+    // ✅ SYSTEM ADMIN: Check if user is a system admin
+    const isSystemAdmin = session?.user?.app_metadata?.is_system_admin === true ||
+                         session?.user?.user_metadata?.role === 'system_admin'
+
     // For tenant subdomains, get tenant information
     const { data: tenant } = await supabase
       .from('tenants')
@@ -93,7 +97,8 @@ export async function middleware(req: NextRequest) {
       .single()
 
     // Validate JWT claims against tenant if user is authenticated
-    if (session && jwtClaims && tenant) {
+    // ✅ SYSTEM ADMIN: Skip validation for system admins
+    if (session && jwtClaims && tenant && !isSystemAdmin) {
       const isValidClaim = await validateTenantAccess(supabase, {
         authUserId: session.user.id,
         tenantId: tenant.id,
@@ -111,6 +116,11 @@ export async function middleware(req: NextRequest) {
         url.searchParams.set('error', 'invalid_tenant_access')
         return NextResponse.redirect(url)
       }
+    }
+    
+    // ✅ SYSTEM ADMIN: Log admin access for audit
+    if (isSystemAdmin && tenant) {
+      console.log(`System admin ${session?.user.email} accessing tenant: ${tenant.name} (${tenant.id})`)
     }
 
     // Handle tenant not found or inactive

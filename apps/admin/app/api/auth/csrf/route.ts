@@ -17,11 +17,11 @@ import { setCSRFToken, getCSRFToken } from '@/lib/security/csrf'
 export async function GET() {
   try {
     // Try to get existing token first
-    let token = getCSRFToken()
+    let token = await getCSRFToken()
     
     // If no token exists, create a new one
     if (!token) {
-      token = setCSRFToken()
+      token = await setCSRFToken()
     }
 
     return NextResponse.json({

@@ -3,9 +3,11 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { LogIn, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, PasswordInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
@@ -23,6 +25,7 @@ export default function LoginPage() {
   const searchParams = useSearchParams()
   const returnUrl = searchParams.get('returnUrl') || '/dashboard'
   const error = searchParams.get('error')
+  const message = searchParams.get('message')
   
   const { signIn } = useAuth()
   const { tenant } = useTenant()
@@ -75,7 +78,7 @@ export default function LoginPage() {
     }
   }
 
-  // Show error message from URL params
+  // Show success/error messages from URL params
   useEffect(() => {
     if (error) {
       const errorMessages = {
@@ -86,16 +89,22 @@ export default function LoginPage() {
       }
       
       const errorMessage = errorMessages[error as keyof typeof errorMessages] || 'An error occurred'
-      
       showToast(errorMessage, 'error')
     }
-  }, [error, showToast])
+
+    if (message === 'registration_success') {
+      showToast('Your account has been created successfully! Please log in.', 'success')
+    }
+  }, [error, message, showToast])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        {/* Header */}
-        <div className="text-center">
+    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/5 via-background to-background px-4 py-16">
+      {/* Background Pattern */}
+      <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
+      
+      <Card className="relative w-full max-w-md border-border/80 shadow-2xl shadow-primary/5">
+        <CardHeader className="space-y-3 text-center">
+          {/* Logo */}
           {logo ? (
             <img
               className="mx-auto h-12 w-auto"
@@ -104,176 +113,143 @@ export default function LoginPage() {
             />
           ) : (
             <div 
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-xl shadow-lg"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
-          
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+
+          <CardTitle className="text-2xl font-bold tracking-tight">
             Sign in to your account
-          </h2>
+          </CardTitle>
           
           {tenant && (
-            <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-              Welcome to <span className="font-medium">{companyName}</span>
-            </p>
-          )}
-        </div>
-
-        {/* Login Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Login</CardTitle>
-            <CardDescription>
-              Enter your credentials to access the admin dashboard
+            <CardDescription className="text-base">
+              Welcome to <span className="font-semibold text-foreground">{companyName}</span>
             </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <Input
-                label="Email address"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
-                required
-                autoComplete="email"
-                leftIcon={
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-                  </svg>
-                }
-              />
+          )}
+        </CardHeader>
 
-              <PasswordInput
-                label="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                required
-                autoComplete="current-password"
-              />
+        <CardContent className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input
+              label="Email address"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="example@company.com"
+              required
+              autoComplete="email"
+              autoFocus
+              leftIcon={
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+                </svg>
+              }
+            />
 
-              {/* ✅ SECURITY: Account lockout warning */}
-              {lockoutInfo?.locked && (
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-4">
-                  <div className="flex">
-                    <div className="flex-shrink-0">
-                      <svg className="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    <div className="ml-3">
-                      <h3 className="text-sm font-medium text-red-800 dark:text-red-200">
-                        Account Temporarily Locked
-                      </h3>
-                      <div className="mt-2 text-sm text-red-700 dark:text-red-300">
-                        <p>{lockoutInfo.message}</p>
-                        {lockoutInfo.timeLeft && (
-                          <p className="mt-1 font-semibold">
-                            Try again in: {formatLockoutTime(lockoutInfo.timeLeft)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+            <PasswordInput
+              label="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              autoComplete="current-password"
+            />
 
-              {/* ✅ SECURITY: Remaining attempts warning */}
-              {attemptsWarning && !lockoutInfo?.locked && (
-                <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-3">
-                  <div className="flex">
-                    <div className="flex-shrink-0">
-                      <svg className="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                    <div className="ml-3">
-                      <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-                        {attemptsWarning}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900 dark:text-gray-100">
-                    Remember me (7 days)
-                  </label>
-                </div>
-
-                <div className="text-sm">
-                  <Link 
-                    href="/forgot-password" 
-                    className="font-medium text-primary hover:text-primary/80"
-                  >
-                    Forgot your password?
-                  </Link>
+            {/* Account lockout warning */}
+            {lockoutInfo?.locked && (
+              <div className="flex items-start gap-3 rounded-xl border border-destructive/50 bg-destructive/10 p-4">
+                <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
+                <div className="flex-1 space-y-1">
+                  <h3 className="text-sm font-semibold text-destructive">
+                    Account Temporarily Locked
+                  </h3>
+                  <p className="text-sm text-destructive/90">{lockoutInfo.message}</p>
+                  {lockoutInfo.timeLeft && (
+                    <p className="text-sm font-medium text-destructive">
+                      Try again in: {formatLockoutTime(lockoutInfo.timeLeft)}
+                    </p>
+                  )}
                 </div>
               </div>
+            )}
 
-              <Button
-                type="submit"
-                className="w-full"
-                loading={loading}
-                style={{ backgroundColor: primaryColor }}
-              >
-                Sign in
-              </Button>
-            </form>
-
-            {/* Additional Links */}
-            <div className="mt-6">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300 dark:border-gray-600" />
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">
-                    Need help?
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-6 text-center">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Don't have an account?{' '}
-                  <Link 
-                    href="/contact" 
-                    className="font-medium text-primary hover:text-primary/80"
-                  >
-                    Contact your administrator
-                  </Link>
+            {/* Remaining attempts warning */}
+            {attemptsWarning && !lockoutInfo?.locked && (
+              <div className="flex items-start gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3">
+                <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                  {attemptsWarning}
                 </p>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            )}
 
-        {/* Footer */}
-        <div className="text-center">
-          <p className="text-xs text-gray-500">
-            Powered by HSA System - Multi-tenant Support Platform
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox 
+                  id="remember-me" 
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(checked as boolean)}
+                />
+                <span className="text-muted-foreground">Remember me (7 days)</span>
+              </label>
+
+              <Link 
+                href="/forgot-password" 
+                className="font-medium text-primary hover:text-primary/80 transition"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full"
+              loading={loading}
+              style={{ backgroundColor: primaryColor }}
+            >
+              <LogIn className="h-4 w-4" />
+              Sign in
+            </Button>
+          </form>
+
+          {/* Divider */}
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="bg-card px-2 text-muted-foreground">
+                Need help?
+              </span>
+            </div>
+          </div>
+
+          {/* Additional Info */}
+          <div className="text-center text-sm text-muted-foreground">
+            Don't have an account?{' '}
+            <Link 
+              href="/contact" 
+              className="font-medium text-primary hover:text-primary/80 transition"
+            >
+              Contact your administrator
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Footer */}
+      <div className="absolute bottom-4 left-0 right-0 text-center">
+        <p className="text-xs text-muted-foreground">
+          Powered by HSA System - Multi-tenant Support Platform
+        </p>
+        {tenant && (
+          <p className="text-xs text-muted-foreground/70 mt-1">
+            Tenant: {tenant.name} ({tenant.mode === 'multi' ? 'Multi-location' : 'Single-location'})
           </p>
-          {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
-              Tenant: {tenant.name} ({tenant.mode === 'multi' ? 'Multi-location' : 'Single-location'})
-            </p>
-          )}
-        </div>
+        )}
       </div>
     </div>
   )
