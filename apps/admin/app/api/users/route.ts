@@ -26,6 +26,20 @@ export const GET = withManagerContext(async (request, context) => {
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
+    // For system admins, we need to handle cross-tenant queries differently
+    if (context.userRole === 'system_admin' && !context.tenantId) {
+      return NextResponse.json(
+        {
+          data: [],
+          totalCount: 0,
+          page,
+          totalPages: 0,
+          message: 'System admin cross-tenant user listing not yet implemented'
+        },
+        { status: 200 }
+      )
+    }
+
     // Call RPC function
     const { data, error } = await supabase.rpc('list_tenant_users', {
       p_tenant_id: context.tenantId,

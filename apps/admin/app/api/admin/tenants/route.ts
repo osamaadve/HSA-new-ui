@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
@@ -34,7 +34,7 @@ const createTenantSchema = z.object({
  */
 export const GET = withSystemAdminContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
     
     // Get query parameters
     const { searchParams } = new URL(request.url)
@@ -92,11 +92,14 @@ export const POST = withSystemAdminContext(async (request, context) => {
   const startTime = Date.now()
   
   try {
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
+    const adminSupabase = createSupabaseAdminClient() // For user creation operations
     
     // Parse and validate request body
     const body = await request.json()
+    console.log('🔍 Received tenant creation data:', body)
     const validatedData = createTenantSchema.parse(body)
+    console.log('✅ Validated tenant data:', validatedData)
     // User is automatically validated as system_admin by wrapper
 
     // Check if subdomain is available
@@ -115,7 +118,7 @@ export const POST = withSystemAdminContext(async (request, context) => {
 
     // Check if owner email already exists in auth
     let ownerUserId: string | undefined = undefined
-    const existingUserResponse = await supabase.auth.admin.listUsers({
+    const existingUserResponse = await adminSupabase.auth.admin.listUsers({
       page: 1,
       perPage: 1000 // Get all users to search by email
     })
@@ -128,7 +131,7 @@ export const POST = withSystemAdminContext(async (request, context) => {
       ownerUserId = existingUser.id
     } else {
       // Create new auth user for tenant owner
-      const { data: newUser, error: createUserError } = await supabase.auth.admin.createUser({
+      const { data: newUser, error: createUserError } = await adminSupabase.auth.admin.createUser({
         email: validatedData.owner_email,
         user_metadata: {
           name: validatedData.owner_name,

@@ -68,21 +68,50 @@ export function withSchemaContext(
 
   return async (request: NextRequest, params?: any): Promise<NextResponse> => {
     try {
+      // Get Supabase client to check session directly
+      const { createServerComponentClient } = await import('@supabase/auth-helpers-nextjs')
+      const { cookies } = await import('next/headers')
+      const cookieStore = cookies()
+      const supabase = createServerComponentClient({ cookies: () => cookieStore })
+      
+      // Get session directly (more reliable than middleware headers for API routes)
+      const { data: { session } } = await supabase.auth.getSession()
+      
       // Extract context from headers (set by middleware)
-      const { tenantId, schemaName, userId, userRole } = getContextFromHeaders(request)
-
-      // Check if context is required
-      if (requireContext && (!tenantId || !schemaName)) {
-        return NextResponse.json(
-          {
-            error: 'Tenant context not set',
-            message: 'This endpoint requires tenant context. Please ensure you are authenticated and accessing from a tenant subdomain.'
-          },
-          { status: 401 }
-        )
+      let { tenantId, schemaName, userId, userRole } = getContextFromHeaders(request)
+      
+      // For system admin routes, check system_admins table directly if no role in headers
+      if (allowedRoles?.includes('system_admin') && !userRole && session?.user?.id) {
+        const { data: adminCheck } = await supabase
+          .from('system_admins')
+          .select('id, admin_level, is_active, status')
+          .eq('auth_user_id', session.user.id)
+          .eq('is_active', true)
+          .eq('status', 'active')
+          .single()
+        
+        if (adminCheck) {
+          userRole = 'system_admin'
+          userId = session.user.id
+          console.log(`✅ System admin verified in API route: ${session.user.email}`)
+        }
       }
 
-      // Check role-based access
+      // Debug: Log received context for system admin routes
+      if (allowedRoles?.includes('system_admin')) {
+        console.log('🔍 API Route Context:', {
+          userId,
+          userRole,
+          tenantId,
+          schemaName,
+          hasSession: !!session,
+          allowedRoles,
+          requireContext,
+          url: request.url
+        })
+      }
+
+      // Check role-based access first
       if (allowedRoles && userRole && !allowedRoles.includes(userRole)) {
         return NextResponse.json(
           {
@@ -90,6 +119,30 @@ export function withSchemaContext(
             message: `This endpoint requires one of the following roles: ${allowedRoles.join(', ')}`
           },
           { status: 403 }
+        )
+      }
+
+      // For routes that require roles, if no role is provided, return 401
+      if (allowedRoles && !userRole) {
+        console.log('❌ No user role found for protected route')
+        return NextResponse.json(
+          {
+            error: 'Authentication required',
+            message: 'Authentication required. Please log in.'
+          },
+          { status: 401 }
+        )
+      }
+
+      // Check if context is required (system admins can skip tenant context)
+      const isSystemAdmin = userRole === 'system_admin'
+      if (requireContext && (!tenantId || !schemaName) && !isSystemAdmin) {
+        return NextResponse.json(
+          {
+            error: 'Tenant context not set',
+            message: 'This endpoint requires tenant context. Please ensure you are authenticated and accessing from a tenant subdomain.'
+          },
+          { status: 401 }
         )
       }
 
@@ -108,8 +161,8 @@ export function withSchemaContext(
       const response = await handler(
         request,
         {
-          tenantId: tenantId!,
-          schemaName: schemaName!,
+          tenantId: tenantId || (isSystemAdmin ? null : ''),
+          schemaName: schemaName || (isSystemAdmin ? null : ''),
           userId: userId || undefined,
           userRole: userRole || undefined
         },
@@ -180,13 +233,14 @@ export function withoutSchemaContext(
 
 /**
  * Wrapper specifically for system admin routes
+ * System admins don't need tenant context - they operate across all tenants
  */
 export function withSystemAdminContext(
   handler: ApiHandler
 ): (request: NextRequest, params?: any) => Promise<NextResponse> {
   return withSchemaContext(handler, {
-    requireContext: true,
-    validate: true,
+    requireContext: false,  // System admins don't need tenant context
+    validate: false,        // Skip validation for system admins
     allowedRoles: ['system_admin']
   })
 }

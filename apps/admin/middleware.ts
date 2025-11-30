@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextResponse, NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
 
@@ -42,22 +41,11 @@ export async function middleware(req: NextRequest) {
   // Extract subdomain
   const subdomain = hostname.split('.')[0]
   
-  // Skip middleware for:
-  // - API routes
-  // - Static files
-  // - Main domain (www, admin, or no subdomain)
-  // - Local development patterns
+  // Skip middleware for static files only
   if (
-    req.nextUrl.pathname.startsWith('/api/') ||
     req.nextUrl.pathname.startsWith('/_next/') ||
     req.nextUrl.pathname.startsWith('/favicon') ||
-    req.nextUrl.pathname.startsWith('/images/') ||
-    subdomain === 'www' ||
-    subdomain === 'admin' ||
-    subdomain === 'localhost' ||
-    hostname.includes('localhost') ||
-    hostname.includes('127.0.0.1') ||
-    !subdomain
+    req.nextUrl.pathname.startsWith('/images/')
   ) {
     return res
   }
@@ -74,9 +62,79 @@ export async function middleware(req: NextRequest) {
       jwtClaims = parseJWTPayload(session.access_token)
     }
 
-    // ✅ SYSTEM ADMIN: Check if user is a system admin
-    const isSystemAdmin = session?.user?.app_metadata?.is_system_admin === true ||
-                         session?.user?.user_metadata?.role === 'system_admin'
+    // ✅ SYSTEM ADMIN: Check if user is a system admin from public.system_admins table
+    let isSystemAdmin = false
+    let systemAdminData = null
+    
+    if (session?.user?.id) {
+      const { data: adminCheck } = await supabase
+        .from('system_admins')
+        .select('id, admin_level, is_active, status, permissions')
+        .eq('auth_user_id', session.user.id)
+        .eq('is_active', true)
+        .eq('status', 'active')
+        .single()
+      
+      if (adminCheck) {
+        isSystemAdmin = true
+        systemAdminData = adminCheck
+      }
+    }
+
+    // ✅ LOCALHOST/ADMIN: For localhost or admin subdomain, set admin headers and skip tenant checks
+    const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1')
+    const isAdminSubdomain = subdomain === 'admin' || subdomain === 'www' || !subdomain
+    
+    if (isLocalhost || isAdminSubdomain) {
+      // Set system admin headers if applicable
+      if (isSystemAdmin && systemAdminData && session) {
+        console.log(`✅ System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+        
+        // For API routes, pass headers via request so they can be read by API handlers
+        if (req.nextUrl.pathname.startsWith('/api/')) {
+          const requestHeaders = new Headers(req.headers)
+          requestHeaders.set('x-user-id', session.user.id)
+          requestHeaders.set('x-user-role', 'system_admin')
+          requestHeaders.set('x-admin-level', systemAdminData.admin_level)
+          requestHeaders.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+          
+          // Return NextResponse with modified request headers
+          return NextResponse.next({
+            request: {
+              headers: requestHeaders,
+            },
+          })
+        }
+        
+        // For non-API routes, set response headers
+        res.headers.set('x-user-id', session.user.id)
+        res.headers.set('x-user-role', 'system_admin')
+        res.headers.set('x-admin-level', systemAdminData.admin_level)
+        res.headers.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+      }
+      
+      // For API routes without admin, return early
+      if (req.nextUrl.pathname.startsWith('/api/')) {
+        return res
+      }
+      
+      // Handle authentication for protected routes
+      const isAuthRoute = req.nextUrl.pathname.startsWith('/auth/')
+      const isPublicRoute = ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
+      
+      if (!session && !isAuthRoute && !isPublicRoute) {
+        url.pathname = '/login'
+        url.searchParams.set('returnUrl', req.nextUrl.pathname)
+        return NextResponse.redirect(url)
+      }
+      
+      if (session && isAuthRoute) {
+        url.pathname = '/dashboard'
+        return NextResponse.redirect(url)
+      }
+      
+      return res
+    }
 
     // For tenant subdomains, get tenant information
     const { data: tenant } = await supabase
@@ -186,34 +244,44 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(url)
     }
 
-    // Check user permissions for the tenant
+    // Check user permissions and set headers
     if (session) {
-      try {
-        // Verify user has access to this tenant
-        const { data: userAccess } = await supabase
-          .from('users')
-          .select('id, role, status')
-          .eq('id', session.user.id)
-          .eq('status', 'active')
-          .single()
+      // ✅ SYSTEM ADMIN: Set admin role in headers for API routes
+      if (isSystemAdmin && systemAdminData) {
+        res.headers.set('x-user-id', session.user.id)
+        res.headers.set('x-user-role', 'system_admin')
+        res.headers.set('x-admin-level', systemAdminData.admin_level)
+        res.headers.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+        
+        console.log(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+      } else {
+        // Regular user: Verify tenant access
+        try {
+          const { data: userAccess } = await supabase
+            .from('users')
+            .select('id, role, status')
+            .eq('id', session.user.id)
+            .eq('status', 'active')
+            .single()
 
-        if (!userAccess) {
-          console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
-          
-          // Clear session and redirect to login
-          await supabase.auth.signOut()
-          url.pathname = '/login'
-          url.searchParams.set('error', 'access_denied')
-          return NextResponse.redirect(url)
+          if (!userAccess) {
+            console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
+            
+            // Clear session and redirect to login
+            await supabase.auth.signOut()
+            url.pathname = '/login'
+            url.searchParams.set('error', 'access_denied')
+            return NextResponse.redirect(url)
+          }
+
+          // Set user context headers
+          res.headers.set('x-user-id', userAccess.id)
+          res.headers.set('x-user-role', userAccess.role)
+
+        } catch (userError) {
+          console.error('Error checking user access:', userError)
+          // Continue anyway - let the app handle authorization
         }
-
-        // Set user context headers
-        res.headers.set('x-user-id', userAccess.id)
-        res.headers.set('x-user-role', userAccess.role)
-
-      } catch (userError) {
-        console.error('Error checking user access:', userError)
-        // Continue anyway - let the app handle authorization
       }
     }
 
