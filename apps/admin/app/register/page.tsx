@@ -99,6 +99,16 @@ export default function RegisterPage() {
       return
     }
 
+    // Check password complexity
+    const hasUpperCase = /[A-Z]/.test(password)
+    const hasLowerCase = /[a-z]/.test(password)
+    const hasNumbers = /\d/.test(password)
+    
+    if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
+      showToast('Password must contain uppercase, lowercase, and numeric characters', 'error')
+      return
+    }
+
     if (!invitationCode) {
       showToast('No invitation code provided', 'error')
       return
@@ -116,7 +126,8 @@ export default function RegisterPage() {
           invitationCode,
           email,
           name,
-          password
+          password,
+          confirmPassword
         }),
       })
 
@@ -332,8 +343,34 @@ export default function RegisterPage() {
                 required
                 autoComplete="new-password"
                 minLength={8}
-                helperText="Password must be at least 8 characters long"
               />
+
+              {/* Password Strength Indicator */}
+              {password && (
+                <div className="space-y-2 -mt-2">
+                  <div className="text-xs text-muted-foreground font-medium">
+                    Password Requirements:
+                  </div>
+                  <div className="space-y-1">
+                    <div className={`flex items-center gap-2 text-xs ${password.length >= 8 ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      <span>At least 8 characters</span>
+                    </div>
+                    <div className={`flex items-center gap-2 text-xs ${/[A-Z]/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      <span>One uppercase letter</span>
+                    </div>
+                    <div className={`flex items-center gap-2 text-xs ${/[a-z]/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[a-z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      <span>One lowercase letter</span>
+                    </div>
+                    <div className={`flex items-center gap-2 text-xs ${/\d/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/\d/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      <span>One number</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <PasswordInput
                 label="Confirm Password"
