@@ -8,7 +8,7 @@ import { validateUpload, getMaxFileSize, ALLOWED_FILE_TYPES } from '@/lib/securi
 // POST /api/upload - Upload file with security validation
 export const POST = withAuthenticatedContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
     // User automatically authenticated by wrapper
 
     const formData = await request.formData()
@@ -106,26 +106,23 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       .from(bucket)
       .getPublicUrl(uploadData.path)
 
-    // Create attachment record if related to ticket/message
+    // Create attachment record using RPC
     let attachmentRecord = null
     if (ticketId || messageId) {
-      const { data: attachment, error: attachmentError } = await supabase
-        .from('attachments')
-        .insert({
+      const { data: attachment, error: attachmentError } = await supabase.rpc('create_attachment', {
+        p_tenant_id: context.tenantId,
+        p_attachment_data: {
+          filename: validation.secureFilename,
+          original_filename: file.name,
+          file_size: file.size,
+          mime_type: file.type,
+          storage_path: uploadData.path,
           ticket_id: ticketId || null,
           message_id: messageId || null,
-          file_name: file.name,
-          file_type: file.type,
-          file_size: file.size,
-          storage_path: uploadData.path,
-          download_url: urlData.publicUrl,
-          uploaded_by: context.userId,
-          is_public: isPublic,
-          virus_scanned: false, // Would be updated by virus scanning service
-          virus_scan_result: null
-        })
-        .select()
-        .single()
+          is_public: isPublic
+        },
+        p_user_id: context.userId
+      })
 
       if (attachmentError) {
         // Clean up uploaded file if database insert fails
@@ -178,49 +175,32 @@ export const POST = withAuthenticatedContext(async (request, context) => {
 // GET /api/upload - List uploaded files
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // User automatically authenticated
+    const supabase = await createSupabaseServerClient()
 
     const { searchParams } = new URL(request.url)
-    const bucket = searchParams.get('bucket') || 'attachments'
     const ticketId = searchParams.get('ticket_id')
     const messageId = searchParams.get('message_id')
     const page = parseInt(searchParams.get('page') || '1')
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
-    const offset = (page - 1) * limit
+    const sortBy = searchParams.get('sortBy') || 'created_at'
+    const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    // Build query for attachments
-    let query = supabase
-      .from('attachments')
-      .select(`
-        id, file_name, file_type, file_size, download_url, is_public,
-        virus_scanned, virus_scan_result, created_at,
-        uploader:users!attachments_uploaded_by_fkey(id, name, email),
-        ticket:tickets(id, title, customer_id, assignee_id, team_id),
-        message:ticket_messages(id, ticket_id)
-      `, { count: 'exact' })
-
-    // Apply filters
-    if (ticketId) {
-      query = query.eq('ticket_id', ticketId)
-    }
-    if (messageId) {
-      query = query.eq('message_id', messageId)
-    }
-
-    // Apply role-based access control
-    if (context.userRole === 'customer') {
-      query = query.eq('ticket.customer_id', context.userId)
-    } else if (context.userRole === 'support_agent') {
-      query = query.or(`ticket.assignee_id.eq.${context.userId},ticket.team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
-    }
-
-    // Apply pagination and sorting
-    query = query
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1)
-
-    const { data: attachments, error, count } = await query
+    // Call RPC function with role-based filtering
+    const { data, error } = await supabase.rpc('list_attachments', {
+      p_tenant_id: context.tenantId,
+      p_user_id: context.userId,
+      p_user_role: context.userRole,
+      p_filters: {
+        ticket_id: ticketId || null,
+        message_id: messageId || null,
+        sortBy,
+        sortOrder
+      },
+      p_pagination: {
+        page,
+        limit
+      }
+    })
 
     if (error) {
       console.error('Database error:', error)
@@ -230,16 +210,18 @@ export const GET = withAuthenticatedContext(async (request, context) => {
       )
     }
 
-    const hasMore = count ? (offset + limit) < count : false
+    const attachments = data || []
+    const total = attachments.length > 0 ? attachments[0].total_count : 0
+    const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: attachments,
+      data: attachments.map(({ total_count, ...attachment }: any) => attachment),
       meta: {
-        total: count || 0,
+        total,
         page,
         limit,
         hasMore,
-        totalPages: count ? Math.ceil(count / limit) : 0
+        totalPages: Math.ceil(total / limit)
       }
     })
 
@@ -255,81 +237,59 @@ export const GET = withAuthenticatedContext(async (request, context) => {
 // DELETE /api/upload - Delete uploaded file
 export const DELETE = withAuthenticatedContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // User automatically authenticated
+    const supabase = await createSupabaseServerClient()
 
     const body = await request.json()
-    const { attachment_id, storage_path, bucket = 'attachments' } = body
+    const { attachment_id, bucket = 'attachments' } = body
 
-    if (!attachment_id && !storage_path) {
+    if (!attachment_id) {
       return NextResponse.json(
-        { error: 'attachment_id or storage_path is required' },
+        { error: 'attachment_id is required' },
         { status: 400 }
       )
     }
 
-    let attachmentToDelete = null
+    // Call RPC function to delete (includes permission check)
+    const { data, error } = await supabase.rpc('delete_attachment', {
+      p_tenant_id: context.tenantId,
+      p_attachment_id: attachment_id,
+      p_user_id: context.userId,
+      p_user_role: context.userRole
+    })
 
-    if (attachment_id) {
-      // Get attachment record and verify permissions
-      let query = supabase
-        .from('attachments')
-        .select(`
-          id, storage_path, uploaded_by,
-          ticket:tickets(id, customer_id, assignee_id, team_id)
-        `)
-        .eq('id', attachment_id)
-
-      // Apply role-based access control
-      if (context.userRole === 'customer') {
-        query = query.eq('ticket.customer_id', context.userId)
-      } else if (context.userRole === 'support_agent') {
-        query = query.or(`uploaded_by.eq.${context.userId},ticket.assignee_id.eq.${context.userId},ticket.team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
-      }
-
-      const { data: attachment, error: attachmentError } = await query.single()
-
-      if (attachmentError || !attachment) {
+    if (error) {
+      console.error('Database error:', error)
+      if (error.message?.includes('not found')) {
         return NextResponse.json(
-          { error: 'Attachment not found or access denied' },
+          { error: 'Attachment not found' },
           { status: 404 }
         )
       }
-
-      attachmentToDelete = attachment
-    }
-
-    const pathToDelete = attachmentToDelete?.storage_path || storage_path
-
-    // Delete from storage
-    const { error: storageError } = await supabase.storage
-      .from(bucket)
-      .remove([pathToDelete])
-
-    if (storageError) {
-      console.error('Storage deletion error:', storageError)
+      if (error.message?.includes('Access denied')) {
+        return NextResponse.json(
+          { error: 'Access denied' },
+          { status: 403 }
+        )
+      }
       return NextResponse.json(
-        { error: 'Failed to delete file from storage' },
+        { error: 'Failed to delete attachment' },
         { status: 500 }
       )
     }
 
-    // Delete attachment record if exists
-    if (attachment_id) {
-      const { error: recordError } = await supabase
-        .from('attachments')
-        .delete()
-        .eq('id', attachment_id)
+    // Delete from storage using path returned from RPC
+    const storage_path = data.storage_path
+    if (storage_path) {
+      const { error: storageError } = await supabase.storage
+        .from(bucket)
+        .remove([storage_path])
 
-      if (recordError) {
-        console.error('Record deletion error:', recordError)
-        // File is already deleted from storage, so don't fail here
+      if (storageError) {
+        console.warn('Storage deletion error (metadata already removed):', storageError)
       }
     }
 
-    return NextResponse.json({
-      message: 'File deleted successfully'
-    })
+    return NextResponse.json({ data })
 
   } catch (error) {
     console.error('Delete API Error:', error)
