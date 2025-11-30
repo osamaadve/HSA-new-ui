@@ -6,62 +6,41 @@ import {
 } from '@/lib/api/with-schema-context'
 
 // =====================================================
-// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// Teams API using Database Functions
 // =====================================================
-// These routes currently use direct .from() queries.
-// When teams table is implemented, migrate to database functions:
-//
-// - GET   -> list_teams(tenant_id, filters, pagination)
-// - POST  -> create_team(tenant_id, team_data, user_id)
-// - PATCH -> bulk_update_teams(tenant_id, team_ids, updates, user_id)
-//
-// Benefits: Audit logging, validation, member count aggregation
-// Reference: /api/admin/tenants for implementation pattern
+// Uses: list_teams(), create_team(), update_team(), delete_team()
+// Benefits: Audit logging, validation, schema isolation
 // =====================================================
 
 // GET /api/teams - List teams with filtering and pagination
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {
     const supabase = createSupabaseServerClient()
-    // Tenant context automatically set
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
-    const offset = (page - 1) * limit
 
     const search = searchParams.get('search')
     const isActive = searchParams.get('is_active')
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    // Build query
-    let query = supabase
-      .from('teams')
-      .select(`
-        id, name, description, settings, is_active, created_at, updated_at,
-        members:users(count),
-        active_tickets:tickets!tickets_team_id_fkey(count)
-      `, { count: 'exact' })
-
-    // Apply filters
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`)
-    }
-
-    if (isActive !== null) {
-      query = query.eq('is_active', isActive === 'true')
-    }
-
-    // Apply sorting
-    const ascending = sortOrder === 'asc'
-    query = query.order(sortBy, { ascending })
-
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1)
-
-    const { data: teams, error, count } = await query
+    // Call RPC function
+    const { data, error } = await supabase.rpc('list_teams', {
+      p_tenant_id: context.tenantId,
+      p_filters: {
+        search: search || null,
+        is_active: isActive ? (isActive === 'true') : null,
+        sortBy,
+        sortOrder
+      },
+      p_pagination: {
+        page,
+        limit
+      }
+    })
 
     if (error) {
       console.error('Database error:', error)
@@ -71,16 +50,18 @@ export const GET = withAuthenticatedContext(async (request, context) => {
       )
     }
 
-    const hasMore = count ? (offset + limit) < count : false
+    const teams = data || []
+    const total = teams.length > 0 ? teams[0].total_count : 0
+    const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: teams,
+      data: teams.map(({ total_count, ...team }: any) => team),
       meta: {
-        total: count || 0,
+        total,
         page,
         limit,
         hasMore,
-        totalPages: count ? Math.ceil(count / limit) : 0
+        totalPages: Math.ceil(total / limit)
       }
     })
 
@@ -96,8 +77,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
 // POST /api/teams - Create new team (managers and above)
 export const POST = withManagerContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // Only managers and admins can create teams
+    const supabase = await createSupabaseServerClient()
 
     const body = await request.json()
     const {
@@ -115,7 +95,7 @@ export const POST = withManagerContext(async (request, context) => {
       }
     } = body
 
-    // Validation
+    // Basic validation
     if (!name || name.trim().length < 2) {
       return NextResponse.json(
         { error: 'Team name must be at least 2 characters long' },
@@ -123,49 +103,37 @@ export const POST = withManagerContext(async (request, context) => {
       )
     }
 
-    // Check if team name already exists
-    const { data: existingTeam } = await supabase
-      .from('teams')
-      .select('id, name')
-      .eq('name', name.trim())
-      .single()
-
-    if (existingTeam) {
-      return NextResponse.json(
-        { error: 'Team name already exists' },
-        { status: 409 }
-      )
-    }
-
-    // Create team
-    const teamData = {
-      name: name.trim(),
-      description: description?.trim() || null,
-      settings: {
-        ...settings,
-        created_by: context.userId,
-        tenant_id: context.tenantId
+    // Call RPC function
+    const { data, error } = await supabase.rpc('create_team', {
+      p_tenant_id: context.tenantId,
+      p_team_data: {
+        name: name.trim(),
+        description: description?.trim() || null,
+        settings: {
+          ...settings,
+          created_by: context.userId,
+          tenant_id: context.tenantId
+        }
       },
-      is_active: true
-    }
-
-    const { data: newTeam, error } = await supabase
-      .from('teams')
-      .insert(teamData)
-      .select(`
-        id, name, description, settings, is_active, created_at
-      `)
-      .single()
+      p_user_id: context.userId
+    })
 
     if (error) {
       console.error('Database error:', error)
+      // Handle specific errors
+      if (error.message?.includes('already exists')) {
+        return NextResponse.json(
+          { error: 'Team name already exists' },
+          { status: 409 }
+        )
+      }
       return NextResponse.json(
         { error: 'Failed to create team' },
         { status: 500 }
       )
     }
 
-    return NextResponse.json({ data: newTeam }, { status: 201 })
+    return NextResponse.json({ data }, { status: 201 })
 
   } catch (error) {
     console.error('API Error:', error)
@@ -177,10 +145,10 @@ export const POST = withManagerContext(async (request, context) => {
 })
 
 // PATCH /api/teams - Bulk update teams (managers and above)
+// Note: For bulk operations, we call update_team for each ID
 export const PATCH = withManagerContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // Only managers and admins can update teams
+    const supabase = await createSupabaseServerClient()
 
     const body = await request.json()
     const { team_ids, updates } = body
@@ -199,7 +167,7 @@ export const PATCH = withManagerContext(async (request, context) => {
       )
     }
 
-    // Validate updates
+    // Validate updates (only allowed fields)
     const allowedFields = ['name', 'description', 'settings', 'is_active']
     const validUpdates: any = {}
 
@@ -216,26 +184,35 @@ export const PATCH = withManagerContext(async (request, context) => {
       )
     }
 
-    validUpdates.updated_at = new Date().toISOString()
+    // Update each team using RPC
+    const results = await Promise.all(
+      team_ids.map(async (teamId) => {
+        const { data, error } = await supabase.rpc('update_team', {
+          p_tenant_id: context.tenantId,
+          p_team_id: teamId,
+          p_updates: validUpdates,
+          p_user_id: context.userId
+        })
+        return { teamId, data, error }
+      })
+    )
 
-    // Perform bulk update
-    const { data: updatedTeams, error } = await supabase
-      .from('teams')
-      .update(validUpdates)
-      .in('id', team_ids)
-      .select('id, name, is_active, updated_at')
-
-    if (error) {
-      console.error('Database error:', error)
+    // Check for errors
+    const errors = results.filter(r => r.error)
+    if (errors.length > 0) {
+      console.error('Some updates failed:', errors)
       return NextResponse.json(
-        { error: 'Failed to update teams' },
+        { 
+          error: 'Some teams failed to update',
+          details: errors.map(e => ({ teamId: e.teamId, error: e.error?.message || 'Unknown error' }))
+        },
         { status: 500 }
       )
     }
 
     return NextResponse.json({
-      data: updatedTeams,
-      message: `Updated ${updatedTeams?.length || 0} teams`
+      data: results.map(r => r.data),
+      message: `Updated ${results.length} teams`
     })
 
   } catch (error) {

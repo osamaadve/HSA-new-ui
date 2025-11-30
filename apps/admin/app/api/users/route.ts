@@ -3,31 +3,21 @@ import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
 // =====================================================
-// TODO: FUTURE DATABASE FUNCTION MIGRATION
+// Users API using Database Functions
 // =====================================================
-// These routes currently use direct .from() queries.
-// When users table is fully implemented, migrate to database functions:
-//
-// - GET   -> list_users(tenant_id, filters, pagination, user_role)
-// - POST  -> create_user(tenant_id, user_data, requesting_user_id)
-// - PATCH -> bulk_update_users(tenant_id, user_ids, updates, user_id)
-//
-// Note: /api/admin/users already uses get_tenant_users() for tenant-scoped users
-// This route is for schema-level user management
-// Reference: /api/admin/users for implementation pattern
+// Uses: list_tenant_users(), create_tenant_user(), etc.
+// Benefits: Audit logging, validation, schema isolation
 // =====================================================
 
 // GET /api/users - List users with filtering and pagination (managers and above)
 export const GET = withManagerContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // Only managers and admins can list users
+    const supabase = await createSupabaseServerClient()
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
-    const offset = (page - 1) * limit
 
     const search = searchParams.get('search')
     const role = searchParams.get('role')
@@ -36,44 +26,22 @@ export const GET = withManagerContext(async (request, context) => {
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    // Build query
-    let query = supabase
-      .from('users')
-      .select(`
-        id, name, email, role, status, avatar_url, phone, last_login, 
-        login_attempts, created_at, updated_at,
-        team:teams(id, name),
-        _count_tickets:tickets!tickets_assignee_id_fkey(count),
-        _count_customer_tickets:tickets!tickets_customer_id_fkey(count)
-      `, { count: 'exact' })
-
-    // Apply filters
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-    }
-
-    if (role) {
-      const roles = role.split(',')
-      query = query.in('role', roles)
-    }
-
-    if (status) {
-      const statuses = status.split(',')
-      query = query.in('status', statuses)
-    }
-
-    if (team) {
-      query = query.eq('team_id', team)
-    }
-
-    // Apply sorting
-    const ascending = sortOrder === 'asc'
-    query = query.order(sortBy, { ascending })
-
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1)
-
-    const { data: users, error, count } = await query
+    // Call RPC function
+    const { data, error } = await supabase.rpc('list_tenant_users', {
+      p_tenant_id: context.tenantId,
+      p_filters: {
+        search: search || null,
+        role: role || null,
+        status: status || null,
+        team_id: team || null,
+        sortBy,
+        sortOrder
+      },
+      p_pagination: {
+        page,
+        limit
+      }
+    })
 
     if (error) {
       console.error('Database error:', error)
@@ -83,16 +51,18 @@ export const GET = withManagerContext(async (request, context) => {
       )
     }
 
-    const hasMore = count ? (offset + limit) < count : false
+    const users = data || []
+    const total = users.length > 0 ? users[0].total_count : 0
+    const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: users,
+      data: users.map(({ total_count, ...user }: any) => user),
       meta: {
-        total: count || 0,
+        total,
         page,
         limit,
         hasMore,
-        totalPages: count ? Math.ceil(count / limit) : 0
+        totalPages: Math.ceil(total / limit)
       }
     })
 
@@ -108,8 +78,7 @@ export const GET = withManagerContext(async (request, context) => {
 // POST /api/users - Create new user (managers and above)
 export const POST = withManagerContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // Only managers and admins can create users
+    const supabase = await createSupabaseServerClient()
 
     const body = await request.json()
     const {
@@ -154,21 +123,46 @@ export const POST = withManagerContext(async (request, context) => {
       )
     }
 
-    // Check if email already exists
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('id, email')
-      .eq('email', email.toLowerCase())
-      .single()
+    // Call RPC function to create user
+    const { data, error } = await supabase.rpc('create_tenant_user', {
+      p_tenant_id: context.tenantId,
+      p_user_data: {
+        email: email.toLowerCase(),
+        name: name.trim(),
+        role,
+        team_id: team_id || null,
+        phone: phone || null,
+        settings: {
+          ...settings,
+          created_by: context.userId,
+          password_reset_required: !password
+        }
+      },
+      p_creator_id: context.userId
+    })
 
-    if (existingUser) {
+    if (error) {
+      console.error('Database error:', error)
+      // Handle specific errors
+      if (error.message?.includes('already exists')) {
+        return NextResponse.json(
+          { error: 'Email already exists' },
+          { status: 409 }
+        )
+      }
+      if (error.message?.includes('Invalid email')) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: 400 }
+        )
+      }
       return NextResponse.json(
-        { error: 'Email already exists' },
-        { status: 409 }
+        { error: 'Failed to create user' },
+        { status: 500 }
       )
     }
 
-    // Create auth user first
+    // Create auth user after database record (for better error handling)
     const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
       email: email.toLowerCase(),
       password: password || Math.random().toString(36).slice(-12),
@@ -176,48 +170,9 @@ export const POST = withManagerContext(async (request, context) => {
       user_metadata: { name, role }
     })
 
-    if (authError || !authUser.user) {
-      console.error('Auth error:', authError)
-      return NextResponse.json(
-        { error: 'Failed to create authentication user' },
-        { status: 500 }
-      )
-    }
-
-    // Create user record
-    const userData = {
-      id: authUser.user.id,
-      email: email.toLowerCase(),
-      name: name.trim(),
-      role,
-      team_id: team_id || null,
-      phone: phone || null,
-      status: 'active',
-      settings: {
-        ...settings,
-        created_by: context.userId,
-        tenant_id: context.tenantId,
-        password_reset_required: !password
-      }
-    }
-
-    const { data: newUser, error: userError } = await supabase
-      .from('users')
-      .insert(userData)
-      .select(`
-        id, name, email, role, status, avatar_url, phone, created_at,
-        team:teams(id, name)
-      `)
-      .single()
-
-    if (userError) {
-      // Clean up auth user if database insert fails
-      await supabase.auth.admin.deleteUser(authUser.user.id)
-      console.error('Database error:', userError)
-      return NextResponse.json(
-        { error: 'Failed to create user record' },
-        { status: 500 }
-      )
+    if (authError) {
+      console.warn('Auth user creation failed, but database user exists:', authError)
+      // User is in database but not in auth - they can be invited later
     }
 
     // Send welcome notification
@@ -225,7 +180,7 @@ export const POST = withManagerContext(async (request, context) => {
       await supabase.functions.invoke('notifications', {
         body: {
           type: 'custom',
-          recipients: [newUser.id],
+          recipients: [data.id],
           subject: `Welcome to ${process.env.NEXT_PUBLIC_APP_NAME || 'HSA System'}`,
           content: `Hello ${name}, your account has been created. ${!password ? 'Please check your email for password reset instructions.' : ''}`,
           channels: ['email'],
@@ -236,8 +191,7 @@ export const POST = withManagerContext(async (request, context) => {
       console.warn('Welcome notification failed:', notificationError)
     }
 
-    return NextResponse.json({ data: newUser }, { status: 201 })
-
+    return NextResponse.json({ data }, { status: 201 })
   } catch (error) {
     console.error('API Error:', error)
     return NextResponse.json(
@@ -250,8 +204,7 @@ export const POST = withManagerContext(async (request, context) => {
 // PATCH /api/users - Bulk update users (managers and above)
 export const PATCH = withManagerContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
-    // Only managers and admins can bulk update users
+    const supabase = await createSupabaseServerClient()
 
     const body = await request.json()
     const { user_ids, updates } = body
@@ -287,26 +240,35 @@ export const PATCH = withManagerContext(async (request, context) => {
       )
     }
 
-    validUpdates.updated_at = new Date().toISOString()
+    // Update each user using RPC
+    const results = await Promise.all(
+      user_ids.map(async (userId) => {
+        const { data, error } = await supabase.rpc('update_tenant_user', {
+          p_tenant_id: context.tenantId,
+          p_user_id: userId,
+          p_updates: validUpdates,
+          p_updater_id: context.userId
+        })
+        return { userId, data, error }
+      })
+    )
 
-    // Perform bulk update
-    const { data: updatedUsers, error } = await supabase
-      .from('users')
-      .update(validUpdates)
-      .in('id', user_ids)
-      .select('id, name, email, role, status')
-
-    if (error) {
-      console.error('Database error:', error)
+    // Check for errors
+    const errors = results.filter(r => r.error)
+    if (errors.length > 0) {
+      console.error('Some updates failed:', errors)
       return NextResponse.json(
-        { error: 'Failed to update users' },
+        { 
+          error: 'Some users failed to update',
+          details: errors.map(e => ({ userId: e.userId, error: e.error?.message || 'Unknown error' }))
+        },
         { status: 500 }
       )
     }
 
     return NextResponse.json({
-      data: updatedUsers,
-      message: `Updated ${updatedUsers?.length || 0} users`
+      data: results.map(r => r.data),
+      message: `Updated ${results.length} users`
     })
 
   } catch (error) {
