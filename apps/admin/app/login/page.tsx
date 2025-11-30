@@ -20,6 +20,7 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false)
   const [lockoutInfo, setLockoutInfo] = useState<{ locked: boolean; timeLeft?: number; message?: string } | null>(null)
   const [attemptsWarning, setAttemptsWarning] = useState<string | null>(null)
+  const [emailNotVerified, setEmailNotVerified] = useState<{ show: boolean; email?: string } | null>(null)
   
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -43,6 +44,7 @@ export default function LoginPage() {
     setLoading(true)
     setLockoutInfo(null)
     setAttemptsWarning(null)
+    setEmailNotVerified(null)
 
     try {
       const result = await signIn(email, password, rememberMe)
@@ -55,6 +57,16 @@ export default function LoginPage() {
           message: result.error
         })
         showToast(result.error || 'Your account has been temporarily locked', 'error')
+        return
+      }
+      
+      // ✅ EDGE CASE: Handle email not verified
+      if (result.requires_verification) {
+        setEmailNotVerified({
+          show: true,
+          email: result.email || email
+        })
+        showToast(result.message || 'Please verify your email address', 'error')
         return
       }
       
@@ -78,6 +90,28 @@ export default function LoginPage() {
     }
   }
 
+  // Resend verification email
+  const resendVerification = async () => {
+    if (!emailNotVerified?.email) return
+    
+    try {
+      const response = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailNotVerified.email })
+      })
+      
+      if (response.ok) {
+        showToast('Verification email sent! Please check your inbox.', 'success')
+      } else {
+        const result = await response.json()
+        showToast(result.error || 'Failed to resend verification email', 'error')
+      }
+    } catch (error) {
+      showToast('Failed to resend verification email', 'error')
+    }
+  }
+
   // Show success/error messages from URL params
   useEffect(() => {
     if (error) {
@@ -94,6 +128,10 @@ export default function LoginPage() {
 
     if (message === 'registration_success') {
       showToast('Your account has been created successfully! Please log in.', 'success')
+    }
+    
+    if (message === 'email_verified') {
+      showToast('Email verified successfully! You can now log in.', 'success')
     }
   }, [error, message, showToast])
 
@@ -176,8 +214,33 @@ export default function LoginPage() {
               </div>
             )}
 
+            {/* Email not verified warning */}
+            {emailNotVerified?.show && (
+              <div className="flex items-start gap-3 rounded-xl border border-blue-500/50 bg-blue-500/10 p-4">
+                <AlertCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                <div className="flex-1 space-y-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                      Email Not Verified
+                    </h3>
+                    <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
+                      Please verify your email address before logging in.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={resendVerification}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                  >
+                    Resend Verification Email
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Remaining attempts warning */}
-            {attemptsWarning && !lockoutInfo?.locked && (
+            {attemptsWarning && !lockoutInfo?.locked && !emailNotVerified?.show && (
               <div className="flex items-start gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3">
                 <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" />
                 <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">

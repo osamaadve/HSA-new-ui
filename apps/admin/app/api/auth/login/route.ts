@@ -89,9 +89,38 @@ async function handleLogin(request: NextRequest) {
       )
     }
 
-    // Check if user is a system admin (can access without tenant association)
+    // ✅ EDGE CASE: Check if user account is banned
+    const bannedUntil = (user as any).banned_until
+    if (bannedUntil) {
+      const bannedDate = new Date(bannedUntil)
+      if (bannedDate > new Date()) {
+        return NextResponse.json(
+          { 
+            error: 'Account is temporarily banned',
+            banned_until: bannedUntil
+          },
+          { status: 403 }
+        )
+      }
+    }
+
+    // ✅ EDGE CASE: Check if email is verified (except for system admins)
     const isSystemAdmin = user.user_metadata?.role === 'system_admin' || 
                          user.app_metadata?.role === 'system_admin'
+    
+    if (!isSystemAdmin && !user.email_confirmed_at) {
+      return NextResponse.json(
+        { 
+          error: 'Email not verified',
+          message: 'Please verify your email address before logging in',
+          email: user.email,
+          requires_verification: true
+        },
+        { status: 403 }
+      )
+    }
+
+    // Note: isSystemAdmin already checked above during email verification
 
     // Get tenant context from user metadata or user_tenant_mapping
     let tenantId = user.user_metadata?.tenant_id
@@ -99,16 +128,21 @@ async function handleLogin(request: NextRequest) {
 
     if (!tenantId && !isSystemAdmin) {
       // Fetch tenant mapping for regular users
-      const { data: mapping } = await supabase
+      // ✅ EDGE CASE: Handle multiple mappings - get first active one
+      const { data: mappings, error: mappingError } = await supabase
         .from('user_tenant_mapping')
         .select('tenant_id, tenant_role')
         .eq('user_id', user.id)
         .eq('is_active', true)
-        .single()
+        .limit(1)
 
-      if (mapping) {
-        tenantId = mapping.tenant_id
-        userRole = mapping.tenant_role
+      if (mappingError) {
+        console.error('Error fetching tenant mapping:', mappingError)
+      }
+
+      if (mappings && mappings.length > 0) {
+        tenantId = mappings[0].tenant_id
+        userRole = mappings[0].tenant_role
       }
     }
 
@@ -120,15 +154,95 @@ async function handleLogin(request: NextRequest) {
       )
     }
 
+    // ✅ EDGE CASE: Validate tenant status for regular users
+    let schemaName: string | null = null
+    if (tenantId && !isSystemAdmin) {
+      const { data: tenantData, error: tenantError } = await supabase
+        .from('tenants')
+        .select('status, schema_name')
+        .eq('id', tenantId)
+        .single()
+      
+      schemaName = tenantData?.schema_name || null
+
+      if (tenantError || !tenantData) {
+        return NextResponse.json(
+          { error: 'Tenant not found' },
+          { status: 403 }
+        )
+      }
+      
+      if (tenantData.status === 'suspended') {
+        return NextResponse.json(
+          { error: 'Your organization account is suspended. Please contact support.' },
+          { status: 403 }
+        )
+      }
+
+      if (tenantData.status !== 'active') {
+        return NextResponse.json(
+          { error: 'Your organization account is not active' },
+          { status: 403 }
+        )
+      }
+    }
+
+    // ✅ SCHEMA ISOLATION: Update user's JWT app_metadata with schema context
+    if (tenantId && schemaName && !isSystemAdmin) {
+      try {
+        await supabase.auth.admin.updateUserById(user.id, {
+          app_metadata: {
+            tenant_id: tenantId,
+            schema_name: schemaName,
+            tenant_role: userRole,
+            tenant_verified: true,
+            role_weight: getRoleWeight(userRole || 'customer'),
+            last_login: new Date().toISOString()
+          }
+        })
+      } catch (metadataError) {
+        console.error('Failed to update user metadata:', metadataError)
+        // Continue anyway - metadata can be synced on next login
+      }
+    }
+
     // ✅ SESSION: Create persistent session
     const expiresInHours = rememberMe ? 168 : 24 // 7 days if remember me, otherwise 24 hours
     
     try {
       if (isSystemAdmin) {
         // Get system admin record
-        const { data: adminData } = await supabase
+        const { data: adminData, error: adminError } = await supabase
           .rpc('get_system_admin_by_auth_user', { auth_user_id_param: user.id })
           .single()
+
+        // ✅ EDGE CASE: System admin role exists but no admin record
+        if (adminError || !adminData) {
+          console.error('System admin role exists but no admin record found:', adminError)
+          return NextResponse.json(
+            { 
+              error: 'System admin configuration error',
+              message: 'Admin role detected but admin record is missing. Please contact system administrator.'
+            },
+            { status: 500 }
+          )
+        }
+
+        // ✅ EDGE CASE: Check if system admin is active
+        if (adminData && typeof adminData === 'object' && 'status' in adminData) {
+          if (adminData.status === 'suspended') {
+            return NextResponse.json(
+              { error: 'Your admin account is suspended' },
+              { status: 403 }
+            )
+          }
+          if (adminData.status !== 'active') {
+            return NextResponse.json(
+              { error: 'Your admin account is not active' },
+              { status: 403 }
+            )
+          }
+        }
 
         if (adminData && typeof adminData === 'object' && 'id' in adminData) {
           // Create admin session
@@ -212,6 +326,19 @@ async function handleLogin(request: NextRequest) {
     console.error('Login error:', error)
     return errorResponse(error, 500)
   }
+}
+
+/**
+ * Helper function to get role weight for JWT claims
+ */
+function getRoleWeight(role: string): number {
+  const roleHierarchy: Record<string, number> = {
+    system_admin: 4,
+    support_manager: 3,
+    support_agent: 2,
+    customer: 1
+  }
+  return roleHierarchy[role] || 1
 }
 
 // ✅ SECURITY: Export rate-limited + CSRF-protected handler

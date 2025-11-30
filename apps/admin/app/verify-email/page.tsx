@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
+import { useSecureFetch } from '@/lib/security/csrf-provider'
 
 export default function VerifyEmailPage() {
   const [verificationStatus, setVerificationStatus] = useState<'loading' | 'success' | 'error' | 'expired'>('loading')
@@ -23,7 +24,8 @@ export default function VerifyEmailPage() {
   
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
+  const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
 
   // Auto-verify if token is present
   useEffect(() => {
@@ -59,11 +61,7 @@ export default function VerifyEmailPage() {
         setVerificationStatus('success')
         setEmail(result.user?.email || '')
         
-        addToast({
-          type: 'success',
-          title: 'Email Verified!',
-          description: 'Your email address has been verified successfully.'
-        })
+        showToast('Your email address has been verified successfully.', 'success')
         
         // Redirect to login after a delay
         setTimeout(() => {
@@ -86,6 +84,10 @@ export default function VerifyEmailPage() {
   const handleSupabaseConfirmation = async () => {
     try {
       setVerificationStatus('loading')
+      
+      if (!confirmationUrl) {
+        throw new Error('No confirmation URL provided')
+      }
       
       // Extract token from Supabase confirmation URL
       const url = new URL(confirmationUrl)
@@ -113,11 +115,7 @@ export default function VerifyEmailPage() {
         setVerificationStatus('success')
         setEmail(result.user?.email || '')
         
-        addToast({
-          type: 'success',
-          title: 'Email Verified!',
-          description: 'Your email address has been verified successfully.'
-        })
+        showToast('Your email address has been verified successfully.', 'success')
         
         // Redirect to dashboard if already logged in, otherwise to login
         setTimeout(() => {
@@ -139,18 +137,15 @@ export default function VerifyEmailPage() {
 
   const resendVerificationEmail = async () => {
     if (!email) {
-      addToast({
-        type: 'error',
-        title: 'Email Required',
-        description: 'Please enter your email address to resend verification'
-      })
+      showToast('Please enter your email address to resend verification', 'error')
       return
     }
 
     setResendLoading(true)
     
     try {
-      const response = await fetch('/api/auth/resend-verification', {
+      // ✅ CSRF-protected request
+      const response = await secureFetch('/api/auth/resend-verification', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -161,24 +156,12 @@ export default function VerifyEmailPage() {
       const result = await response.json()
       
       if (response.ok) {
-        addToast({
-          type: 'success',
-          title: 'Verification Email Sent',
-          description: 'A new verification email has been sent to your address.'
-        })
+        showToast('A new verification email has been sent to your address.', 'success')
       } else {
-        addToast({
-          type: 'error',
-          title: 'Resend Failed',
-          description: result.error || 'Failed to resend verification email'
-        })
+        showToast(result.error || 'Failed to resend verification email', 'error')
       }
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'Resend Error',
-        description: 'An unexpected error occurred. Please try again.'
-      })
+      showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setResendLoading(false)
     }

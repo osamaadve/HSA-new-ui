@@ -8,6 +8,7 @@ import { PasswordInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
+import { useSecureFetch } from '@/lib/security/csrf-provider'
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('')
@@ -25,6 +26,7 @@ export default function ResetPasswordPage() {
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
+  const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
 
   // Validate reset token on mount
   useEffect(() => {
@@ -96,7 +98,8 @@ export default function ResetPasswordPage() {
     setLoading(true)
 
     try {
-      const response = await fetch('/api/auth/reset-password', {
+      // ✅ CSRF-protected request
+      const response = await secureFetch('/api/auth/reset-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -104,6 +107,7 @@ export default function ResetPasswordPage() {
         body: JSON.stringify({ 
           token, 
           password,
+          confirmPassword,
           type 
         }),
       })

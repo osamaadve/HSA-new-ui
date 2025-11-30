@@ -46,6 +46,19 @@ async function handleRegistration(request: NextRequest) {
   }
 }
 
+/**
+ * Helper function to get role weight for JWT claims
+ */
+function getRoleWeight(role: string): number {
+  const roleHierarchy: Record<string, number> = {
+    system_admin: 4,
+    support_manager: 3,
+    support_agent: 2,
+    customer: 1
+  }
+  return roleHierarchy[role] || 1
+}
+
 // ✅ SECURITY: Export rate-limited + CSRF-protected handler
 export const POST = withSecurity(handleRegistration, {
   rateLimit: { limit: 5, windowMs: 60 * 60 * 1000 }, // 5 registrations per hour per IP
@@ -62,6 +75,25 @@ async function handleInvitationRegistration(data: InvitationRegistrationRequest,
   if (!data.invitationCode || !data.email || !data.password || !data.name) {
     return NextResponse.json(
       { error: 'Missing required fields' },
+      { status: 400 }
+    )
+  }
+
+  // ✅ EDGE CASE: Validate password strength
+  if (data.password.length < 8) {
+    return NextResponse.json(
+      { error: 'Password must be at least 8 characters long' },
+      { status: 400 }
+    )
+  }
+
+  const hasUpperCase = /[A-Z]/.test(data.password)
+  const hasLowerCase = /[a-z]/.test(data.password)
+  const hasNumbers = /\d/.test(data.password)
+  
+  if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
+    return NextResponse.json(
+      { error: 'Password must contain uppercase, lowercase, and numeric characters' },
       { status: 400 }
     )
   }
@@ -85,6 +117,20 @@ async function handleInvitationRegistration(data: InvitationRegistrationRequest,
   if (!validation?.is_valid) {
     return NextResponse.json(
       { error: validation?.message || 'Invalid invitation' },
+      { status: 400 }
+    )
+  }
+
+  // ✅ EDGE CASE: Check if email already exists
+  const { data: existingUser } = await supabaseAdmin.auth.admin.listUsers()
+  const userExists = existingUser?.users?.some(u => u.email === data.email)
+  
+  if (userExists) {
+    return NextResponse.json(
+      { 
+        error: 'Email already registered',
+        message: 'An account with this email already exists. Please login instead.'
+      },
       { status: 400 }
     )
   }
@@ -141,11 +187,30 @@ async function handleInvitationRegistration(data: InvitationRegistrationRequest,
     )
   }
 
-  // ✅ SESSION: Create persistent session after successful registration
-  const ipAddress = getClientIP(request)
+  // ✅ AUTO-LOGIN: Create session if user was created successfully
+  const ipAddress = request.headers.get('x-forwarded-for') || 
+                   request.headers.get('x-real-ip') || 
+                   request.ip || 'unknown'
   const userAgent = request.headers.get('user-agent') || 'Unknown'
   
   try {
+    // ✅ SCHEMA ISOLATION: Update user's JWT app_metadata with schema context
+    try {
+      await supabaseAdmin.auth.admin.updateUserById(authUser.user.id, {
+        app_metadata: {
+          tenant_id: result.tenant_id,
+          schema_name: result.schema_name,
+          tenant_role: result.user_role,
+          tenant_verified: true,
+          role_weight: getRoleWeight(result.user_role || 'customer'),
+          registered_at: new Date().toISOString()
+        }
+      })
+    } catch (metadataError) {
+      console.error('Failed to update user metadata:', metadataError)
+      // Continue anyway - metadata can be synced on next login
+    }
+
     // Create session for auto-login
     const { data: sessionData, error: sessionError } = await supabaseAdmin.auth.signInWithPassword({
       email: data.email,
@@ -227,6 +292,25 @@ async function handleDirectRegistration(data: RegistrationRequest) {
     if (!data.email || !data.password || !data.name) {
       return NextResponse.json(
         { error: 'Missing required fields' },
+        { status: 400 }
+      )
+    }
+
+    // ✅ EDGE CASE: Validate password strength
+    if (data.password.length < 8) {
+      return NextResponse.json(
+        { error: 'Password must be at least 8 characters long' },
+        { status: 400 }
+      )
+    }
+
+    const hasUpperCase = /[A-Z]/.test(data.password)
+    const hasLowerCase = /[a-z]/.test(data.password)
+    const hasNumbers = /\d/.test(data.password)
+    
+    if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
+      return NextResponse.json(
+        { error: 'Password must contain uppercase, lowercase, and numeric characters' },
         { status: 400 }
       )
     }

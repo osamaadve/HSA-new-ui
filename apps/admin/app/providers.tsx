@@ -46,7 +46,16 @@ export function useSupabase() {
 interface AuthContextType {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ error?: string; locked?: boolean; timeLeft?: number; attemptsRemaining?: number; warning?: string }>
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ 
+    error?: string
+    locked?: boolean
+    timeLeft?: number
+    attemptsRemaining?: number
+    warning?: string
+    requires_verification?: boolean
+    email?: string
+    message?: string
+  }>
   signOut: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<void>
   sessionInfo: {
@@ -231,10 +240,30 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     // ✅ SESSION: End session properly
     await sessionManager.endSession()
     
+    // ✅ API: Call logout endpoint for proper server-side cleanup
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken || ''
+        }
+      })
+      
+      if (!response.ok) {
+        console.error('Logout API failed:', await response.text())
+      }
+    } catch (apiError) {
+      console.error('Logout API error:', apiError)
+      // Continue with client-side logout even if API fails
+    }
+    
+    // ✅ CLIENT: Sign out from Supabase (client-side)
     const { error } = await supabase.auth.signOut()
     if (error) {
       console.error('Sign out error:', error)
     }
+    
     setUser(null)
     setSessionInfo(null)
   }

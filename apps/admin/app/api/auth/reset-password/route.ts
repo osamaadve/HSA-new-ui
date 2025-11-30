@@ -5,6 +5,7 @@ import { withSecurity, errorResponse, getClientIP } from '@/lib/security/api-hel
 interface ResetPasswordRequest {
   token: string
   password: string
+  confirmPassword?: string
   type: string
 }
 
@@ -19,6 +20,14 @@ async function handleResetPassword(request: NextRequest) {
     if (!body.token || !body.password || body.type !== 'recovery') {
       return NextResponse.json(
         { error: 'Missing required fields or invalid token type' },
+        { status: 400 }
+      )
+    }
+
+    // ✅ EDGE CASE: Validate password confirmation if provided
+    if (body.confirmPassword && body.password !== body.confirmPassword) {
+      return NextResponse.json(
+        { error: 'Passwords do not match' },
         { status: 400 }
       )
     }
@@ -53,10 +62,34 @@ async function handleResetPassword(request: NextRequest) {
 
       if (sessionError || !sessionData.user) {
         console.error('Token verification error:', sessionError)
+        
+        // ✅ EDGE CASE: Provide more specific error messages
+        if (sessionError?.message?.includes('expired')) {
+          return NextResponse.json(
+            { error: 'Reset token has expired. Please request a new password reset link.' },
+            { status: 400 }
+          )
+        }
+        
         return NextResponse.json(
           { error: 'Invalid or expired reset token' },
           { status: 400 }
         )
+      }
+
+      // ✅ EDGE CASE: Check if user is banned
+      const bannedUntil = (sessionData.user as any).banned_until
+      if (bannedUntil) {
+        const bannedDate = new Date(bannedUntil)
+        if (bannedDate > new Date()) {
+          return NextResponse.json(
+            { 
+              error: 'Account is temporarily banned',
+              message: 'Cannot reset password for banned accounts'
+            },
+            { status: 403 }
+          )
+        }
       }
 
       // Update the user's password
