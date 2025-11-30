@@ -4,10 +4,7 @@ import { useState, type ReactNode } from "react"
 import { AppHeader } from "@/components/layout/header"
 import { AppSidebar, MobileSidebar, type NavigationItem } from "@/components/layout/sidebar"
 import type { BreadcrumbItem } from "@/components/layout/breadcrumb"
-import { adminNavigation } from "@/lib/data/navigation"
-
-// Re-export for convenience
-export type { NavigationItem, BreadcrumbItem }
+import { systemAdminNavigation } from "@/lib/navigation"
 
 interface AppShellProps {
   children: ReactNode
@@ -21,7 +18,7 @@ interface AppShellProps {
 
 export const AppShell = ({
   children,
-  navigation = adminNavigation,
+  navigation = systemAdminNavigation,
   activeHref,
   breadcrumbs,
   title,
@@ -42,8 +39,8 @@ export const AppShell = ({
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
           <MobileSidebar items={navigation} activeHref={activeHref} />
           <div className="text-right">
-            <p className="text-sm font-semibold">HSA Admin Portal</p>
-            <p className="text-xs text-muted-foreground">Multi-Tenant Support Platform</p>
+            <p className="text-sm font-semibold">نظام إدارة التذاكر HSA</p>
+            <p className="text-xs text-muted-foreground">منصة عربية متعددة المستأجرين</p>
           </div>
         </div>
         <AppHeader

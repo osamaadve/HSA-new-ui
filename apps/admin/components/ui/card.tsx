@@ -1,165 +1,128 @@
-import * as React from 'react'
-import { cn } from '@/lib/utils'
+import * as React from "react"
+import { cn } from "@/lib/utils"
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & {
-    hover?: boolean
-    padding?: 'none' | 'sm' | 'md' | 'lg'
-  }
->(({ className, hover = false, padding = 'md', ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      'rounded-lg border bg-card text-card-foreground shadow-sm',
-      hover && 'transition-all duration-200 hover:shadow-md hover:scale-[1.01]',
-      {
-        'p-0': padding === 'none',
-        'p-3': padding === 'sm',
-        'p-6': padding === 'md',
-        'p-8': padding === 'lg',
-      },
-      className
-    )}
-    {...props}
-  />
-))
-Card.displayName = 'Card'
+const paddingMap = {
+  none: "p-0",
+  sm: "p-4",
+  md: "p-6",
+  lg: "p-8",
+}
 
-const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('flex flex-col space-y-1.5 p-6', className)}
-    {...props}
-  />
-))
-CardHeader.displayName = 'CardHeader'
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  hover?: boolean
+  padding?: keyof typeof paddingMap
+}
 
-const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement> & {
-    as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
-  }
->(({ className, as: Component = 'h3', ...props }, ref) => (
+export const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, hover, padding = "md", ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-2xl border border-border bg-card text-card-foreground shadow-card-soft transition-all",
+        paddingMap[padding],
+        hover && "hover:-translate-y-0.5 hover:shadow-lg",
+        className,
+      )}
+      {...props}
+    />
+  ),
+)
+Card.displayName = "Card"
+
+export const CardHeader = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={cn("mb-4 flex flex-col gap-1", className)} {...props} />
+)
+
+export const CardTitle = ({
+  className,
+  as: Component = "h3",
+  ...props
+}: React.HTMLAttributes<HTMLHeadingElement> & { as?: React.ElementType }) => (
   <Component
-    ref={ref}
-    className={cn(
-      'text-2xl font-semibold leading-none tracking-tight',
-      className
-    )}
+    className={cn("text-lg font-semibold tracking-tight", className)}
     {...props}
   />
-))
-CardTitle.displayName = 'CardTitle'
+)
 
-const CardDescription = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement>
->(({ className, ...props }, ref) => (
-  <p
-    ref={ref}
-    className={cn('text-sm text-muted-foreground', className)}
-    {...props}
-  />
-))
-CardDescription.displayName = 'CardDescription'
+export const CardDescription = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLParagraphElement>) => (
+  <p className={cn("text-sm text-muted-foreground", className)} {...props} />
+)
 
-const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn('p-6 pt-0', className)} {...props} />
-))
-CardContent.displayName = 'CardContent'
+export const CardContent = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={cn("flex flex-col gap-4", className)} {...props} />
+)
 
-const CardFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('flex items-center p-6 pt-0', className)}
-    {...props}
-  />
-))
-CardFooter.displayName = 'CardFooter'
+export const CardFooter = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={cn("mt-4 flex items-center justify-between gap-3", className)} {...props} />
+)
 
-// Specialized card variants
-const StatCard = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & {
-    title: string
-    value: string | number
-    description?: string
-    icon?: React.ReactNode
-    trend?: {
-      value: number
-      isPositive: boolean
-    }
-    color?: 'blue' | 'green' | 'yellow' | 'red' | 'purple' | 'gray'
-  }
->(({ className, title, value, description, icon, trend, color = 'blue', ...props }, ref) => {
-  const colorClasses = {
-    blue: 'border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950',
-    green: 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950',
-    yellow: 'border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950',
-    red: 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950',
-    purple: 'border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-950',
-    gray: 'border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950',
+interface StatCardProps {
+  title: string
+  value: string | number
+  description?: string
+  icon?: React.ReactNode
+  trend?: { value: number; isPositive: boolean }
+  color?: "blue" | "green" | "orange" | "violet"
+}
+
+export const StatCard = ({
+  title,
+  value,
+  description,
+  icon,
+  trend,
+  color = "blue",
+}: StatCardProps) => {
+  const colorMap: Record<StatCardProps["color"], string> = {
+    blue: "text-primary-600",
+    green: "text-success-600",
+    orange: "text-warning-600",
+    violet: "text-violet-600",
   }
 
   return (
-    <Card
-      ref={ref}
-      className={cn(
-        'p-6',
-        colorClasses[color],
-        className
-      )}
-      {...props}
-    >
-      <div className="flex items-center justify-between">
-        <div className="flex-1">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
-          <div className="flex items-baseline space-x-2">
-            <p className="text-2xl font-bold">{value}</p>
-            {trend && (
-              <span
-                className={cn(
-                  'text-sm font-medium',
-                  trend.isPositive ? 'text-green-600' : 'text-red-600'
-                )}
-              >
-                {trend.isPositive ? '+' : ''}{trend.value}%
-              </span>
-            )}
-          </div>
-          {description && (
-            <p className="text-sm text-muted-foreground mt-1">{description}</p>
-          )}
+    <Card padding="lg" hover className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">{title}</p>
+          <p className="text-3xl font-semibold">{value}</p>
         </div>
-        {icon && (
-          <div className="ml-4 flex-shrink-0">
-            <div className="w-8 h-8 flex items-center justify-center">
-              {icon}
-            </div>
-          </div>
-        )}
+        {icon ? (
+          <div className="rounded-full bg-primary-50 p-3 text-primary-600">{icon}</div>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        {trend ? (
+          <span
+            className={cn(
+              "text-sm font-semibold",
+              trend.isPositive ? "text-success-600" : "text-error-600",
+            )}
+          >
+            {trend.isPositive ? "+" : "-"}
+            {Math.abs(trend.value)}%
+          </span>
+        ) : null}
+        {description ? (
+          <p className="text-sm text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      <div className={cn("h-1 rounded-full bg-muted")}>
+        <span className={cn("block h-1 rounded-full", colorMap[color])} />
       </div>
     </Card>
   )
-})
-StatCard.displayName = 'StatCard'
-
-export {
-  Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  StatCard,
 }
+
