@@ -4,7 +4,6 @@
 // Implements Cross-Site Request Forgery protection
 // =====================================================
 
-import { cookies } from 'next/headers'
 import crypto from 'crypto'
 
 const CSRF_TOKEN_NAME = 'csrf-token'
@@ -19,8 +18,10 @@ export function generateCSRFToken(): string {
 
 /**
  * Set CSRF token in HTTP-only cookie
+ * Uses dynamic import to avoid next/headers at module level
  */
-export function setCSRFToken(): string {
+export async function setCSRFToken(): Promise<string> {
+  const { cookies } = await import('next/headers')
   const token = generateCSRFToken()
   
   cookies().set(CSRF_TOKEN_NAME, token, {
@@ -36,16 +37,18 @@ export function setCSRFToken(): string {
 
 /**
  * Get CSRF token from cookie
+ * Uses dynamic import to avoid next/headers at module level
  */
-export function getCSRFToken(): string | undefined {
+export async function getCSRFToken(): Promise<string | undefined> {
+  const { cookies } = await import('next/headers')
   return cookies().get(CSRF_TOKEN_NAME)?.value
 }
 
 /**
  * Validate CSRF token from request
  */
-export function validateCSRFToken(providedToken: string): boolean {
-  const storedToken = getCSRFToken()
+export async function validateCSRFToken(providedToken: string): Promise<boolean> {
+  const storedToken = await getCSRFToken()
   
   if (!storedToken || !providedToken) {
     return false
@@ -61,7 +64,7 @@ export function validateCSRFToken(providedToken: string): boolean {
 /**
  * Validate CSRF token from request headers
  */
-export function validateCSRFFromHeaders(headers: Headers): boolean {
+export async function validateCSRFFromHeaders(headers: Headers): Promise<boolean> {
   const token = headers.get(CSRF_HEADER_NAME)
   
   if (!token) {
@@ -74,7 +77,8 @@ export function validateCSRFFromHeaders(headers: Headers): boolean {
 /**
  * Clear CSRF token
  */
-export function clearCSRFToken(): void {
+export async function clearCSRFToken(): Promise<void> {
+  const { cookies } = await import('next/headers')
   cookies().delete(CSRF_TOKEN_NAME)
 }
 
@@ -141,10 +145,10 @@ export function getAllowedOrigins(): string[] {
 /**
  * CSRF middleware helper for API routes
  */
-export function validateCSRFForAPIRoute(request: Request): {
+export async function validateCSRFForAPIRoute(request: Request): Promise<{
   valid: boolean
   error?: string
-} {
+}> {
   const method = request.method
   
   // GET, HEAD, OPTIONS don't need CSRF protection
@@ -155,11 +159,12 @@ export function validateCSRFForAPIRoute(request: Request): {
   const headers = request.headers
   
   // Validate CSRF token
-  if (!validateCSRFFromHeaders(headers)) {
+  const isValid = await validateCSRFFromHeaders(headers)
+  if (!isValid) {
     if (process.env.NODE_ENV === 'development') {
       console.error('CSRF validation failed: Invalid or missing CSRF token')
       console.error('Token in header:', headers.get(CSRF_HEADER_NAME))
-      console.error('Token in cookie:', getCSRFToken())
+      console.error('Token in cookie:', await getCSRFToken())
     }
     return { valid: false, error: 'Invalid or missing CSRF token' }
   }
@@ -183,7 +188,10 @@ export function validateCSRFForAPIRoute(request: Request): {
 /**
  * Add CSRF token to response headers (for client-side use)
  */
-export function addCSRFToResponse(headers: Headers): void {
-  const token = getCSRFToken() || setCSRFToken()
+export async function addCSRFToResponse(headers: Headers): Promise<void> {
+  let token = await getCSRFToken()
+  if (!token) {
+    token = await setCSRFToken()
+  }
   headers.set('X-CSRF-Token', token)
 }

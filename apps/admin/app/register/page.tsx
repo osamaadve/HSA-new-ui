@@ -225,10 +225,13 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
+    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/5 via-background to-background px-4 py-16">
+      {/* Background Pattern */}
+      <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
+      
+      <div className="relative max-w-md w-full space-y-6">
         {/* Header */}
-        <div className="text-center">
+        <div className="text-center space-y-3">
           {logo ? (
             <img
               className="mx-auto h-12 w-auto"
@@ -237,39 +240,41 @@ export default function RegisterPage() {
             />
           ) : (
             <div 
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-xl shadow-lg"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
           
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Create Your Account
           </h2>
           
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-            You've been invited to join <span className="font-medium">{invitationInfo.tenant?.name || companyName}</span>
+          <p className="text-base text-muted-foreground">
+            You've been invited to join <span className="font-semibold text-foreground">{invitationInfo.tenant?.name || companyName}</span>
           </p>
         </div>
 
         {/* Invitation Info */}
         {invitationInfo.tenant && (
-          <Card className="border-green-200 bg-green-50 dark:bg-green-900/20">
+          <Card className="border-green-500/30 bg-green-500/10 shadow-lg shadow-green-500/10">
             <CardContent className="pt-4">
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center gap-3">
                 <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/20">
+                    <svg className="h-5 w-5 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-green-700 dark:text-green-300">
                     Valid invitation for {invitationInfo.tenant.name}
                   </p>
                   {invitationInfo.role && (
-                    <p className="text-xs text-green-600 dark:text-green-300">
-                      Role: <Badge variant="secondary">{invitationInfo.role}</Badge>
+                    <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                      Role: <Badge variant="secondary" className="ml-1">{invitationInfo.role}</Badge>
                     </p>
                   )}
                 </div>
@@ -279,10 +284,10 @@ export default function RegisterPage() {
         )}
 
         {/* Registration Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Complete Registration</CardTitle>
-            <CardDescription>
+        <Card className="border-border/80 shadow-2xl shadow-primary/5">
+          <CardHeader className="space-y-2">
+            <CardTitle className="text-xl">Complete Registration</CardTitle>
+            <CardDescription className="text-base">
               Fill in your details to create your account
             </CardDescription>
           </CardHeader>
@@ -365,10 +370,15 @@ export default function RegisterPage() {
         </Card>
 
         {/* Footer */}
-        <div className="text-center">
-          <p className="text-xs text-gray-500">
+        <div className="text-center space-y-2">
+          <p className="text-xs text-muted-foreground">
             Powered by HSA System - Multi-tenant Support Platform
           </p>
+          {invitationInfo.tenant && (
+            <p className="text-xs text-muted-foreground/70">
+              Joining: {invitationInfo.tenant.name}
+            </p>
+          )}
         </div>
       </div>
     </div>

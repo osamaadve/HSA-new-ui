@@ -21,6 +21,8 @@ interface User {
   email: string
   name?: string
   role: string
+  is_system_admin?: boolean
+  tenant_id?: string | null
   avatar_url?: string
   settings?: any
 }
@@ -123,6 +125,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           email: session.user.email || '',
           name: session.user.user_metadata?.name || '',
           role: session.user.user_metadata?.role || 'customer',
+          is_system_admin: session.user.app_metadata?.is_system_admin || false,
+          tenant_id: session.user.user_metadata?.tenant_id || null,
           avatar_url: session.user.user_metadata?.avatar_url,
           settings: session.user.user_metadata?.settings
         }
@@ -148,6 +152,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             email: session.user.email || '',
             name: session.user.user_metadata?.name || '',
             role: session.user.user_metadata?.role || 'customer',
+            is_system_admin: session.user.app_metadata?.is_system_admin || false,
+            tenant_id: session.user.user_metadata?.tenant_id || null,
             avatar_url: session.user.user_metadata?.avatar_url,
             settings: session.user.user_metadata?.settings
           }

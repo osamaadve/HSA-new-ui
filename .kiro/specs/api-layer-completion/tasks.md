@@ -1,0 +1,157 @@
+# Implementation Plan
+
+- [ ] 1. Create Teams Database Functions
+  - [ ] 1.1 Create migration file `20241128000012_team_functions.sql`
+    - Create `list_teams()` function with filtering, pagination, and member/ticket counts
+    - Create `create_team()` function with name uniqueness validation and audit logging
+    - Create `get_team_by_id()` function returning team with members
+    - Create `update_team()` function with audit logging of changes
+    - Create `delete_team()` function with soft delete behavior
+    - Grant execute permissions to authenticated role
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8_
+  - [ ]* 1.2 Write property test for team CRUD consistency
+    - **Property 1: CRUD Consistency**
+    - **Validates: Requirements 1.3**
+  - [ ]* 1.3 Write property test for team name uniqueness
+    - **Property 2: Uniqueness Constraints**
+    - **Validates: Requirements 1.4**
+
+- [ ] 2. Migrate Teams API Route
+  - [ ] 2.1 Update `/api/teams/route.ts` to use database functions
+    - Replace `.from('teams')` GET query with `.rpc('list_teams', params)`
+    - Replace `.from('teams').insert()` with `.rpc('create_team', params)`
+    - Replace `.from('teams').update()` with `.rpc('update_team', params)`
+    - Add standardized error handling with HTTP status codes
+    - _Requirements: 1.1, 1.3, 1.6, 5.1, 5.2, 5.4_
+  - [ ] 2.2 Create `/api/teams/[id]/route.ts` for single team operations
+    - Implement GET using `.rpc('get_team_by_id', params)`
+    - Implement PATCH using `.rpc('update_team', params)`
+    - Implement DELETE using `.rpc('delete_team', params)`
+    - _Requirements: 1.6, 1.7, 1.8_
+  - [ ]* 2.3 Write unit tests for teams API routes
+    - Test correct context wrapper usage
+    - Test error response HTTP status codes
+    - _Requirements: 5.4_
+
+- [ ] 3. Checkpoint - Verify teams API works
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 4. Create Tickets Database Functions
+  - [ ] 4.1 Create migration file `20241128000013_ticket_functions.sql`
+    - Create `list_tickets()` function with role-based filtering
+    - Create `create_ticket()` function with SLA calculation and ticket_number generation
+    - Create `get_ticket_by_id()` function with access control
+    - Create `update_ticket()` function with status tracking and resolved_at automation
+    - Create `delete_tickets()` function restricted to system_admin
+    - Grant execute permissions to authenticated role
+    - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10_
+  - [ ]* 4.2 Write property test for role-based ticket filtering
+    - **Property 3: Role-Based Ticket Filtering**
+    - **Validates: Requirements 2.2, 2.3, 2.4**
+  - [ ]* 4.3 Write property test for SLA deadline calculation
+    - **Property 4: SLA Deadline Calculation**
+    - **Validates: Requirements 2.6**
+  - [ ]* 4.4 Write property test for status transition timestamps
+    - **Property 8: Status Transition Timestamps**
+    - **Validates: Requirements 2.9**
+
+- [ ] 5. Migrate Tickets API Routes
+  - [ ] 5.1 Update `/api/tickets/route.ts` to use database functions
+    - Replace `.from('tickets')` GET query with `.rpc('list_tickets', params)`
+    - Replace `.from('tickets').insert()` with `.rpc('create_ticket', params)`
+    - Replace `.from('tickets').update()` with `.rpc('update_ticket', params)`
+    - Replace `.from('tickets').delete()` with `.rpc('delete_tickets', params)`
+    - Add standardized error handling
+    - _Requirements: 2.1, 2.5, 2.8, 2.10, 5.1, 5.2, 5.4_
+  - [ ] 5.2 Update `/api/tickets/[id]/route.ts` to use database functions
+    - Implement GET using `.rpc('get_ticket_by_id', params)`
+    - Implement PATCH using `.rpc('update_ticket', params)`
+    - Implement DELETE using `.rpc('delete_tickets', params)`
+    - _Requirements: 2.8, 2.9, 2.10_
+  - [ ]* 5.3 Write unit tests for tickets API routes
+    - Test role-based access control
+    - Test error response HTTP status codes
+    - _Requirements: 5.4_
+
+- [ ] 6. Checkpoint - Verify tickets API works
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 7. Create Users Database Functions
+  - [ ] 7.1 Create migration file `20241128000014_user_functions.sql`
+    - Create `list_schema_users()` function with filtering and aggregations
+    - Create `create_schema_user()` function with email uniqueness validation
+    - Create `get_schema_user_by_id()` function
+    - Create `update_schema_user()` function with role hierarchy enforcement
+    - Create `delete_schema_user()` function with soft delete behavior
+    - Grant execute permissions to authenticated role
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
+  - [ ]* 7.2 Write property test for user email uniqueness
+    - **Property 2: Uniqueness Constraints**
+    - **Validates: Requirements 3.4**
+  - [ ]* 7.3 Write property test for role hierarchy enforcement
+    - **Property 7: Role Hierarchy Enforcement**
+    - **Validates: Requirements 3.7**
+  - [ ]* 7.4 Write property test for soft delete behavior
+    - **Property 6: Soft Delete Behavior**
+    - **Validates: Requirements 1.8, 3.8**
+
+- [ ] 8. Migrate Users API Routes
+  - [ ] 8.1 Update `/api/users/route.ts` to use database functions
+    - Replace `.from('users')` GET query with `.rpc('list_schema_users', params)`
+    - Replace `.from('users').insert()` with `.rpc('create_schema_user', params)`
+    - Replace `.from('users').update()` with `.rpc('update_schema_user', params)`
+    - Add standardized error handling
+    - _Requirements: 3.1, 3.3, 3.6, 5.1, 5.2, 5.4_
+  - [ ] 8.2 Create `/api/users/[id]/route.ts` for single user operations
+    - Implement GET using `.rpc('get_schema_user_by_id', params)`
+    - Implement PATCH using `.rpc('update_schema_user', params)`
+    - Implement DELETE using `.rpc('delete_schema_user', params)`
+    - _Requirements: 3.6, 3.7, 3.8_
+  - [ ]* 8.3 Write unit tests for users API routes
+    - Test manager context wrapper usage
+    - Test error response HTTP status codes
+    - _Requirements: 5.4_
+
+- [ ] 9. Checkpoint - Verify users API works
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 10. Create Attachment Database Functions
+  - [ ] 10.1 Create migration file `20241128000015_attachment_functions.sql`
+    - Create `create_attachment()` function with ticket/message access validation
+    - Create `list_attachments()` function with role-based filtering
+    - Create `delete_attachment()` function with access control
+    - Grant execute permissions to authenticated role
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
+  - [ ]* 10.2 Write property test for attachment access control
+    - **Property 3: Role-Based Filtering** (applied to attachments)
+    - **Validates: Requirements 4.2, 4.5**
+
+- [ ] 11. Migrate Upload API Route
+  - [ ] 11.1 Update `/api/upload/route.ts` to use database functions
+    - Replace `.from('attachments').insert()` with `.rpc('create_attachment', params)`
+    - Replace `.from('attachments')` GET query with `.rpc('list_attachments', params)`
+    - Replace `.from('attachments').delete()` with `.rpc('delete_attachment', params)`
+    - Maintain existing file validation and storage logic
+    - Add standardized error handling
+    - _Requirements: 4.1, 4.4, 4.6, 5.1, 5.2, 5.4_
+  - [ ]* 11.2 Write unit tests for upload API routes
+    - Test file validation integration
+    - Test error response HTTP status codes
+    - _Requirements: 5.4_
+
+- [ ] 12. Checkpoint - Verify upload API works
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 13. Write Cross-Cutting Property Tests
+  - [ ]* 13.1 Write property test for audit log completeness
+    - **Property 5: Audit Log Completeness**
+    - **Validates: Requirements 1.5, 1.7, 2.7, 3.5, 4.3, 4.7, 6.3**
+  - [ ]* 13.2 Write property test for response format consistency
+    - **Property 9: Response Format Consistency**
+    - **Validates: Requirements 5.1, 5.2, 6.5**
+  - [ ]* 13.3 Write property test for pagination metadata accuracy
+    - **Property 10: Pagination Metadata Accuracy**
+    - **Validates: Requirements 5.3**
+
+- [ ] 14. Final Checkpoint - Verify all APIs work
+  - Ensure all tests pass, ask the user if questions arise.
