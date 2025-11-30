@@ -40,15 +40,15 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         isCollapsed ? "justify-center" : "gap-3"
       )}>
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-base font-semibold text-primary-600">
-          HSA
+          AI
         </span>
         {!isCollapsed && (
           <div>
             <p className="text-sm font-semibold leading-tight text-foreground">
-              HSA Admin Portal
+              نظام HSA للتذاكر
             </p>
             <span className="text-xs text-muted-foreground">
-              Multi-Tenant Platform
+              لوحة إدارة متعددة المستأجرين
             </span>
           </div>
         )}

@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/modal"
 import { SelectField, SelectItem } from "@/components/ui/select"
 import { toast } from "@/components/ui/use-toast"
+import { systemAdminNavigation } from "@/lib/navigation"
 
 // Types
 type Tenant = {
@@ -87,9 +88,11 @@ export default function TenantsPage() {
   const fetchTenants = async () => {
     try {
       setLoading(true)
-      const response = await fetch("/api/admin/tenants")
+      // Add timestamp to prevent caching issues
+      const response = await fetch(`/api/admin/tenants?_t=${Date.now()}`)
       if (!response.ok) throw new Error("Failed to fetch tenants")
       const data = await response.json()
+      console.log('📊 Fetched tenants data:', data)
       setTenants(data.tenants || [])
     } catch (error) {
       console.error("Error fetching tenants:", error)
@@ -129,10 +132,17 @@ export default function TenantsPage() {
 
   const handleCreate = async () => {
     try {
+      // Map subscription_tier to plan for the API
+      const payload = {
+        ...createFormData,
+        plan: createFormData.subscription_tier
+      }
+      delete payload.subscription_tier
+      
       const response = await fetch("/api/admin/tenants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(createFormData),
+        body: JSON.stringify(payload),
       })
 
       if (!response.ok) {
@@ -159,8 +169,9 @@ export default function TenantsPage() {
         industry: "",
       })
       
-      // Refresh tenants list
-      fetchTenants()
+      // Refresh tenants list immediately
+      await fetchTenants()
+      console.log('🔄 Refreshed tenants list after creation')
     } catch (error: any) {
       toast({
         title: "Error",
@@ -175,7 +186,7 @@ export default function TenantsPage() {
 
     try {
       const response = await fetch(`/api/admin/tenants/${selectedTenant.id}`, {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editFormData),
       })
@@ -319,6 +330,7 @@ export default function TenantsPage() {
   return (
     <>
       <AppShell
+        navigation={systemAdminNavigation}
         title="Tenant Management"
         description="Monitor and control multi-tenant settings and provisioning."
         breadcrumbs={[

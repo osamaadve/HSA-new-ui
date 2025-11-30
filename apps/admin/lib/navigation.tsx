@@ -1,0 +1,120 @@
+import {
+  LayoutDashboard,
+  Building2,
+  Users,
+  Ticket,
+  Upload,
+  Settings,
+  Shield,
+  BarChart3,
+  Users2,
+  ClipboardList,
+} from "lucide-react"
+import type { NavigationItem } from "@/components/layout/sidebar"
+
+export const systemAdminNavigation: NavigationItem[] = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: <LayoutDashboard className="h-4 w-4" />,
+  },
+  {
+    label: "Tenants",
+    href: "/tenants",
+    icon: <Building2 className="h-4 w-4" />,
+  },
+  {
+    label: "System Admins",
+    href: "/system-admins",
+    icon: <Shield className="h-4 w-4" />,
+  },
+  {
+    label: "Settings",
+    href: "/settings",
+    icon: <Settings className="h-4 w-4" />,
+  },
+]
+
+export const supportManagerNavigation: NavigationItem[] = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: <LayoutDashboard className="h-4 w-4" />,
+  },
+  {
+    label: "Tickets",
+    href: "/tickets",
+    icon: <Ticket className="h-4 w-4" />,
+    badge: "12",
+  },
+  {
+    label: "Teams",
+    href: "/teams",
+    icon: <Users2 className="h-4 w-4" />,
+  },
+  {
+    label: "Users",
+    href: "/users",
+    icon: <Users className="h-4 w-4" />,
+  },
+  {
+    label: "Analytics",
+    href: "/analytics",
+    icon: <BarChart3 className="h-4 w-4" />,
+  },
+  {
+    label: "Settings",
+    href: "/settings",
+    icon: <Settings className="h-4 w-4" />,
+  },
+]
+
+export const supportAgentNavigation: NavigationItem[] = [
+  {
+    label: "My Tickets",
+    href: "/tickets",
+    icon: <Ticket className="h-4 w-4" />,
+    badge: "5",
+  },
+  {
+    label: "Teams",
+    href: "/teams",
+    icon: <Users2 className="h-4 w-4" />,
+  },
+  {
+    label: "Knowledge Base",
+    href: "/knowledge",
+    icon: <ClipboardList className="h-4 w-4" />,
+  },
+]
+
+export const customerNavigation: NavigationItem[] = [
+  {
+    label: "My Tickets",
+    href: "/tickets",
+    icon: <Ticket className="h-4 w-4" />,
+  },
+  {
+    label: "Create Ticket",
+    href: "/tickets/new",
+    icon: <Upload className="h-4 w-4" />,
+  },
+]
+
+/**
+ * Get navigation items based on user role
+ */
+export function getNavigationForRole(role: string): NavigationItem[] {
+  switch (role) {
+    case "system_admin":
+      return systemAdminNavigation
+    case "support_manager":
+      return supportManagerNavigation
+    case "support_agent":
+      return supportAgentNavigation
+    case "customer":
+      return customerNavigation
+    default:
+      return systemAdminNavigation // Default to system admin
+  }
+}

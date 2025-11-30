@@ -15,6 +15,7 @@ import {
   quickActions,
   ticketsTrend,
 } from "@/lib/data/dashboard"
+import { systemAdminNavigation } from "@/lib/navigation"
 
 type Tenant = {
   id: string
@@ -57,40 +58,44 @@ export default function DashboardPage() {
     try {
       setLoading(true)
       
-      // Fetch tenants
-      const tenantsRes = await fetch('/api/admin/tenants?limit=4')
+      // Fetch tenants (using RPC-based API)
+      const tenantsRes = await fetch('/api/admin/tenants?limit=5&sort=created_at&order=desc')
       if (tenantsRes.ok) {
         const tenantsData = await tenantsRes.json()
+        console.log('📊 Dashboard tenants data:', tenantsData)
         const tenants = tenantsData.tenants || []
         setRecentTenants(tenants)
         
         // Calculate tenant stats
         const activeTenants = tenants.filter((t: Tenant) => t.status === 'active').length
+        const total = tenantsData.pagination?.totalCount || tenantsData.meta?.total || tenants.length
         setStats(prev => ({
           ...prev,
-          totalTenants: tenantsData.pagination?.total || tenants.length,
+          totalTenants: total,
           activeTenants: activeTenants,
-          inactiveTenants: (tenantsData.pagination?.total || tenants.length) - activeTenants,
+          inactiveTenants: total - activeTenants,
         }))
       }
 
-      // Fetch tickets count
+      // Fetch tickets count (using new RPC-based API)
       const ticketsRes = await fetch('/api/tickets?limit=1')
       if (ticketsRes.ok) {
         const ticketsData = await ticketsRes.json()
+        console.log('🎫 Dashboard tickets data:', ticketsData)
         setStats(prev => ({
           ...prev,
-          totalTickets: ticketsData.pagination?.total || 0,
+          totalTickets: ticketsData.totalCount || ticketsData.meta?.total || 0,
         }))
       }
 
-      // Fetch users count
+      // Fetch users count (using new RPC-based API)
       const usersRes = await fetch('/api/users?limit=1')
       if (usersRes.ok) {
         const usersData = await usersRes.json()
+        console.log('👥 Dashboard users data:', usersData)
         setStats(prev => ({
           ...prev,
-          totalUsers: usersData.pagination?.total || 0,
+          totalUsers: usersData.totalCount || usersData.meta?.total || 0,
         }))
       }
 
@@ -195,6 +200,7 @@ export default function DashboardPage() {
 
   return (
     <AppShell
+      navigation={systemAdminNavigation}
       title="Dashboard"
       description="Comprehensive overview of all tenants, tickets, and system performance."
       breadcrumbs={[
@@ -233,7 +239,7 @@ export default function DashboardPage() {
                 <Ticket className="h-5 w-5" />
               )
             }
-            color={metric.positive ? "green" : "yellow"}
+            color={metric.positive ? "green" : "orange"}
           />
         ))}
       </section>

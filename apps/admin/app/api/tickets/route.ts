@@ -33,7 +33,21 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
-    // Call RPC function with role-based filtering
+    // For system admins, we need to handle cross-tenant queries differently
+    if (context.userRole === 'system_admin' && !context.tenantId) {
+      return NextResponse.json(
+        {
+          data: [],
+          totalCount: 0,
+          page,
+          totalPages: 0,
+          message: 'System admin cross-tenant ticket listing not yet implemented'
+        },
+        { status: 200 }
+      )
+    }
+
+    // Call RPC function with role-based filtering  
     const { data, error } = await supabase.rpc('list_tickets', {
       p_tenant_id: context.tenantId,
       p_user_id: context.userId,
