@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSecurity, errorResponse } from '@/lib/security/api-helpers'
 
 // =====================================================
 // NOTE: NO CONTEXT WRAPPER - BY DESIGN
@@ -8,6 +9,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase'
 // - User is requesting verification before being authenticated
 // - Email-based operation doesn't require session
 // - Used when user hasn't verified email yet
+// BUT: Uses withSecurity for rate limiting and CSRF
 // =====================================================
 
 interface ResendVerificationRequest {
@@ -16,9 +18,9 @@ interface ResendVerificationRequest {
 
 /**
  * POST /api/auth/resend-verification
- * Resend email verification link
+ * Resend email verification link with rate limiting
  */
-export async function POST(request: NextRequest) {
+async function handleResendVerification(request: NextRequest) {
   try {
     const body: ResendVerificationRequest = await request.json()
     
@@ -64,9 +66,10 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      // Generate new email confirmation link for existing unverified user
+      // ✅ EDGE CASE FIX: Use 'magiclink' for passwordless verification
+      // This sends an OTP email that can be used for verification
       const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-        type: 'recovery',
+        type: 'magiclink',
         email: body.email,
         options: {
           redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/verify-email`,
@@ -122,9 +125,15 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Resend verification error:', error)
-    return NextResponse.json(
-      { error: 'An unexpected error occurred' },
-      { status: 500 }
-    )
+    return errorResponse(error, 500)
   }
 }
+
+// ✅ SECURITY: Export rate-limited + CSRF-protected handler
+export const POST = withSecurity(handleResendVerification, {
+  rateLimit: { 
+    limit: 3, 
+    windowMs: 15 * 60 * 1000 // 3 attempts per 15 minutes (prevent email spam)
+  },
+  csrf: true // Enable CSRF protection
+})
