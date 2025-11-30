@@ -89,24 +89,31 @@ async function handleLogin(request: NextRequest) {
       )
     }
 
+    // Check if user is a system admin (can access without tenant association)
+    const isSystemAdmin = user.user_metadata?.role === 'system_admin' || 
+                         user.app_metadata?.role === 'system_admin'
+
     // Get tenant context from user metadata or user_tenant_mapping
     let tenantId = user.user_metadata?.tenant_id
+    let userRole = user.user_metadata?.role
 
-    if (!tenantId) {
-      // Fetch tenant mapping
+    if (!tenantId && !isSystemAdmin) {
+      // Fetch tenant mapping for regular users
       const { data: mapping } = await supabase
         .from('user_tenant_mapping')
-        .select('tenant_id, role')
+        .select('tenant_id, tenant_role')
         .eq('user_id', user.id)
         .eq('is_active', true)
         .single()
 
       if (mapping) {
         tenantId = mapping.tenant_id
+        userRole = mapping.tenant_role
       }
     }
 
-    if (!tenantId) {
+    // ✅ SYSTEM ADMIN: Allow login without tenant association
+    if (!tenantId && !isSystemAdmin) {
       return NextResponse.json(
         { error: 'No tenant association found for this user' },
         { status: 403 }
@@ -117,18 +124,50 @@ async function handleLogin(request: NextRequest) {
     const expiresInHours = rememberMe ? 168 : 24 // 7 days if remember me, otherwise 24 hours
     
     try {
-      await supabase.rpc('create_persistent_session', {
-        session_id_param: data.session.access_token,
-        user_id_param: user.id,
-        tenant_id_param: tenantId,
-        device_info_param: JSON.stringify({
-          userAgent,
-          platform: request.headers.get('sec-ch-ua-platform') || 'Unknown',
-          mobile: request.headers.get('sec-ch-ua-mobile') === '?1'
-        }),
-        ip_address_param: ipAddress,
-        expires_in_hours_param: expiresInHours
-      })
+      if (isSystemAdmin) {
+        // Get system admin record
+        const { data: adminData } = await supabase
+          .rpc('get_system_admin_by_auth_user', { auth_user_id_param: user.id })
+          .single()
+
+        if (adminData && typeof adminData === 'object' && 'id' in adminData) {
+          // Create admin session
+          await supabase.rpc('create_admin_session', {
+            session_id_param: data.session.access_token,
+            user_id_param: user.id,
+            admin_id_param: (adminData as any).id,
+            device_info_param: {
+              userAgent,
+              platform: request.headers.get('sec-ch-ua-platform') || 'Unknown',
+              mobile: request.headers.get('sec-ch-ua-mobile') === '?1'
+            },
+            ip_address_param: ipAddress,
+            user_agent_param: userAgent,
+            expires_in_hours_param: expiresInHours
+          })
+
+          // Update admin login activity
+          await supabase.rpc('update_admin_login_activity', {
+            auth_user_id_param: user.id,
+            ip_address_param: ipAddress,
+            user_agent_param: userAgent
+          })
+        }
+      } else if (tenantId) {
+        // Create tenant user session
+        await supabase.rpc('create_persistent_session', {
+          session_id_param: data.session.access_token,
+          user_id_param: user.id,
+          tenant_id_param: tenantId,
+          device_info_param: JSON.stringify({
+            userAgent,
+            platform: request.headers.get('sec-ch-ua-platform') || 'Unknown',
+            mobile: request.headers.get('sec-ch-ua-mobile') === '?1'
+          }),
+          ip_address_param: ipAddress,
+          expires_in_hours_param: expiresInHours
+        })
+      }
     } catch (sessionError) {
       console.error('Failed to create persistent session:', sessionError)
       // Don't fail login if session creation fails, just log it
@@ -138,13 +177,15 @@ async function handleLogin(request: NextRequest) {
     try {
       await supabase.from('audit_logs').insert({
         user_id: user.id,
-        action: 'USER_LOGIN',
+        action: isSystemAdmin ? 'SYSTEM_ADMIN_LOGIN' : 'USER_LOGIN',
         table_name: 'auth.users',
         record_id: user.id,
         changes: {
           ip_address: ipAddress,
           user_agent: userAgent,
-          tenant_id: tenantId,
+          tenant_id: tenantId || null,
+          role: isSystemAdmin ? 'system_admin' : userRole,
+          is_system_admin: isSystemAdmin,
           remember_me: rememberMe
         }
       })
@@ -160,10 +201,11 @@ async function handleLogin(request: NextRequest) {
         id: user.id,
         email: user.email,
         name: user.user_metadata?.name,
-        role: user.user_metadata?.role,
-        tenant_id: tenantId
+        role: isSystemAdmin ? 'system_admin' : userRole,
+        tenant_id: tenantId || null,
+        is_system_admin: isSystemAdmin
       },
-      message: 'Login successful'
+      message: isSystemAdmin ? 'System admin login successful' : 'Login successful'
     })
 
   } catch (error) {

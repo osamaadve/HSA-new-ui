@@ -57,11 +57,11 @@ export function withCSRF(
   handler: (req: NextRequest) => Promise<NextResponse>
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
-    const validation = validateCSRFForAPIRoute(req)
+    const validation = await validateCSRFForAPIRoute(req)
 
     if (!validation.valid) {
       return NextResponse.json(
-        { error: validation.error || 'Invalid request' },
+        { error: validation.error || 'CSRF validation failed' },
         { status: 403 }
       )
     }

@@ -30,6 +30,13 @@ export function ProtectedRoute({
     }
 
     if (user) {
+      // System admins bypass all checks
+      const isSystemAdmin = user.is_system_admin || user.role === 'system_admin'
+      
+      if (isSystemAdmin) {
+        return // System admins have full access
+      }
+
       // Check role requirements
       if (requiredRoles.length > 0 && !requiredRoles.includes(user.role)) {
         router.push('/unauthorized')
@@ -77,6 +84,12 @@ export function ProtectedRoute({
         </div>
       </div>
     )
+  }
+
+  // System admins bypass all checks
+  const isSystemAdmin = user.is_system_admin || user.role === 'system_admin'
+  if (isSystemAdmin) {
+    return <>{children}</>
   }
 
   // Check role access

@@ -229,3 +229,107 @@ export function withAuthenticatedContext(
     allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer']
   })
 }
+
+/**
+ * Super Admin Context Handler Type
+ * For platform-level operations that don't require tenant context
+ */
+export type SuperAdminHandler = (
+  request: NextRequest,
+  context: {
+    userId: string
+    adminId: string
+    adminLevel: string
+    email: string
+  },
+  params?: any
+) => Promise<NextResponse> | NextResponse
+
+/**
+ * Wrapper for super admin operations (managing other admins, platform settings)
+ * Does NOT require tenant context - these are global operations
+ * 
+ * Usage:
+ * ```typescript
+ * export const GET = withSuperAdminContext(async (req, context) => {
+ *   // context.userId, context.adminId are automatically validated
+ *   // Only super_admins can access this route
+ *   const admins = await listAllAdmins()
+ *   return NextResponse.json(admins)
+ * })
+ * ```
+ */
+export function withSuperAdminContext(
+  handler: SuperAdminHandler
+): (request: NextRequest, params?: any) => Promise<NextResponse> {
+  return async (request: NextRequest, params?: any): Promise<NextResponse> => {
+    try {
+      // Import dynamically to avoid issues with Next.js
+      const { createSupabaseServerClient } = await import('@/lib/supabase')
+      const supabase = await createSupabaseServerClient()
+      
+      // Get authenticated user
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) {
+        return NextResponse.json(
+          { error: 'Unauthorized' },
+          { status: 401 }
+        )
+      }
+
+      // Get system admin record
+      const { data: adminData, error: adminError } = await supabase
+        .rpc('get_system_admin_by_auth_user', { auth_user_id_param: user.id })
+        .single()
+
+      if (adminError || !adminData) {
+        return NextResponse.json(
+          { error: 'System admin access required' },
+          { status: 403 }
+        )
+      }
+
+      // Extract admin info from the response
+      const admin = adminData as any
+      
+      // Check if user is a super admin
+      const isSuperAdmin = admin.admin_level === 'super_admin' ||
+                          user.user_metadata?.admin_level === 'super_admin' ||
+                          user.app_metadata?.admin_level === 'super_admin'
+      
+      if (!isSuperAdmin) {
+        return NextResponse.json(
+          { 
+            error: 'Super admin access required',
+            message: 'This operation requires super administrator privileges'
+          },
+          { status: 403 }
+        )
+      }
+
+      // Build context for handler
+      const context = {
+        userId: user.id,
+        adminId: admin.id,
+        adminLevel: admin.admin_level,
+        email: user.email || admin.email
+      }
+
+      // Execute handler
+      return await handler(request, context, params)
+
+    } catch (error) {
+      // Log error
+      console.error('Super admin context error:', error)
+
+      // Return error response
+      return NextResponse.json(
+        {
+          error: 'Internal server error',
+          message: error instanceof Error ? error.message : 'An unexpected error occurred'
+        },
+        { status: 500 }
+      )
+    }
+  }
+}
