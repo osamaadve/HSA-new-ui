@@ -3,15 +3,16 @@ export type UserStatus = 'active' | 'inactive' | 'suspended'
 
 export interface GlobalUser {
     id: string
+    auth_user_id?: string
     name: string
     email: string
     role: UserRole
     status: UserStatus
     tenant_id?: string | null
-    tenant_name?: string
-    avatar_url?: string
-    phone?: string
-    last_login?: string
+    tenant_name?: string | null
+    avatar_url?: string | null
+    phone?: string | null
+    last_login?: string | null
     created_at: string
     updated_at?: string
 }

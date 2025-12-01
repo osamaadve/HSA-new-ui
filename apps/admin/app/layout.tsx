@@ -84,77 +84,13 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        
-        {/* Analytics and tracking */}
-        {process.env.NEXT_PUBLIC_ANALYTICS_ID && (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_ANALYTICS_ID}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${process.env.NEXT_PUBLIC_ANALYTICS_ID}', {
-                    tenant_id: '${tenantData?.id || 'unknown'}',
-                    tenant_name: '${tenantData?.name || 'unknown'}',
-                  });
-                `,
-              }}
-            />
-          </>
-        )}
       </head>
       <body className="font-sans antialiased">
         <Providers>
           <TenantProvider initialTenant={tenantData}>
-            {/* Main application content */}
-            <div id="root" className="min-h-screen bg-background">
-              {children}
-            </div>
-            
-            {/* Toast notifications container */}
-            <div id="toast-container" className="fixed top-4 right-4 z-50 space-y-2" />
-            
-            {/* Modal container */}
-            <div id="modal-container" />
-            
-            {/* Loading overlay container */}
-            <div id="loading-overlay" />
+            {children}
           </TenantProvider>
         </Providers>
-        
-        {/* Global error boundary and dev tools */}
-        {process.env.NODE_ENV === 'development' && (
-          <div id="dev-tools" className="fixed bottom-4 left-4 z-50">
-            <details className="bg-black text-white p-2 rounded text-xs max-w-xs">
-              <summary className="cursor-pointer">Debug Info</summary>
-              <div className="mt-2 space-y-1">
-                <div>Tenant: {tenantData?.name || 'None'}</div>
-                <div>Schema: {tenantData?.schema_name || 'None'}</div>
-                <div>Mode: {tenantData?.mode || 'None'}</div>
-                <div>Tier: {tenantData?.subscription_tier || 'None'}</div>
-                <div>Environment: {process.env.NODE_ENV}</div>
-              </div>
-            </details>
-          </div>
-        )}
-        
-        {/* Service worker registration */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js');
-                });
-              }
-            `,
-          }}
-        />
       </body>
     </html>
   )

@@ -102,8 +102,22 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchCSRFToken()
   }, [])
 
-  // ✅ SESSION: Initialize session manager
+  // ✅ SESSION: Initialize session manager (only on authenticated pages)
   useEffect(() => {
+    // Check if we're on a public page
+    const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email']
+    const isPublicPage = publicPaths.some(path => window.location.pathname.startsWith(path))
+    
+    // Don't start session monitoring on public pages
+    if (isPublicPage) {
+      return
+    }
+    
+    // Only start monitoring if user is logged in
+    if (!user && !loading) {
+      return
+    }
+
     // Start session monitoring
     sessionManager.startMonitoring()
 
@@ -122,7 +136,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       sessionManager.stopMonitoring()
     }
-  }, [sessionManager, router])
+  }, [sessionManager, router, user, loading])
 
   useEffect(() => {
     const getInitialSession = async () => {
@@ -184,13 +198,23 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   // ✅ SECURITY: Use new login API with account lockout and session management
   const signIn = async (email: string, password: string, rememberMe?: boolean) => {
     try {
-      // Get CSRF token
-      if (!csrfToken) {
+      // Get CSRF token - ensure we have a valid token before proceeding
+      let tokenToUse: string = csrfToken || ''
+      if (!tokenToUse) {
         const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' })
         if (csrfResponse.ok) {
           const data = await csrfResponse.json()
+          tokenToUse = data.token
           setCsrfToken(data.token)
+        } else {
+          console.error('Failed to fetch CSRF token:', csrfResponse.status)
+          return { error: 'Failed to initialize security token. Please refresh the page.' }
         }
+      }
+
+      if (!tokenToUse) {
+        console.error('No CSRF token available')
+        return { error: 'Security token not available. Please refresh the page.' }
       }
 
       // Call login API
@@ -198,12 +222,22 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken || ''
+          'X-CSRF-Token': tokenToUse
         },
         body: JSON.stringify({ email, password, rememberMe })
       })
 
       const result = await response.json()
+      
+      // Add detailed error logging
+      if (!response.ok) {
+        console.error('Login failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: result.error,
+          result
+        })
+      }
 
       if (!response.ok) {
         return {
