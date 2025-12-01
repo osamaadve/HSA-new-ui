@@ -1,122 +1,147 @@
 // =====================================================
-// HSA MULTI-TENANT USER MANAGEMENT API
+// HSA GLOBAL USER MANAGEMENT API
 // =====================================================
-// API routes for comprehensive user management across tenants
+// Cross-tenant user management for system administrators
+// Allows viewing and managing users across all tenants
 // =====================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { z } from 'zod'
 
-interface CreateUserRequest {
-  email: string
-  password: string
-  name: string
-  role: string
-  tenantId?: string
+// =====================================================
+// VALIDATION SCHEMAS
+// =====================================================
+
+const createUserSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters'),
+  email: z.string().email('Invalid email format'),
+  role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin']),
+  tenant_id: z.string().uuid().optional(),
+  phone: z.string().optional(),
+  avatar_url: z.string().url().optional(),
+  password: z.string().min(8).optional()
+}).refine(
+  (data) => data.role === 'system_admin' || data.tenant_id,
+  { message: 'tenant_id is required unless role is system_admin', path: ['tenant_id'] }
+)
+
+// =====================================================
+// HELPER FUNCTIONS
+// =====================================================
+
+function sanitizeInput(input: string): string {
+  return input.trim().replace(/[<>"']/g, '')
 }
 
-interface UpdateUserRoleRequest {
+async function logAuditTrail(supabase: any, params: {
+  action: string
   userId: string
-  tenantId: string
-  newRole: string
-}
-
-interface BulkInviteRequest {
-  emails: string[]
-  role: string
-  tenantId?: string
-  expiresInHours?: number
-}
-
-interface TenantUser {
-  user_id: string
-  auth_user_id: string
-  email: string
-  name: string
-  tenant_role: string
-  status: string
-  is_active: boolean
-  created_at: string
-  updated_at: string
-  last_login?: string
-  team_id?: string
-  avatar_url?: string
-  total_count: number
+  performedBy: string
+  details: Record<string, any>
+}) {
+  try {
+    await supabase
+      .from('audit_logs')
+      .insert({
+        table_name: 'users',
+        record_id: params.userId,
+        action: params.action,
+        performed_by: params.performedBy,
+        changes: params.details,
+        created_at: new Date().toISOString()
+      })
+  } catch (error) {
+    console.error('Failed to log audit trail:', error)
+  }
 }
 
 /**
  * GET /api/admin/users
- * List users for a tenant with filtering and pagination (managers and above)
+ * List all users across all tenants (system admin only)
+ * Supports search, filtering, and pagination
  */
-export const GET = withManagerContext(async (request, context) => {
+export const GET = withSystemAdminContext(async (request, context) => {
   try {
-    // Manager context automatically validated
-    
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '20')
-    const search = searchParams.get('search') || null
-    const roleFilter = searchParams.get('role') || null
-    const statusFilter = searchParams.get('status') || null
-    const tenantId = searchParams.get('tenantId') || context.tenantId
-
-    // System admins can view users across tenants
-    if (context.userRole !== 'system_admin' && tenantId !== context.tenantId) {
-      return NextResponse.json(
-        { error: 'Cannot access users from other tenants' },
-        { status: 403 }
-      )
-    }
+    const limit = parseInt(searchParams.get('limit') || '25')
+    const search = searchParams.get('search') || ''
+    const roleFilter = searchParams.get('role') || ''
+    const statusFilter = searchParams.get('status') || ''
+    const tenantIdFilter = searchParams.get('tenant_id') || ''
+    const sortBy = searchParams.get('sort_by') || 'created_at'
+    const sortOrder = searchParams.get('sort_order') || 'desc'
 
     const supabase = createSupabaseAdminClient()
     
-    const { data: users, error }: { data: TenantUser[] | null, error: any } = await supabase.rpc('get_tenant_users', {
-      tenant_id_param: tenantId,
-      requesting_user_id: context.userId,
-      page_param: page,
-      limit_param: limit,
-      search_param: search,
-      role_filter: roleFilter,
-      status_filter: statusFilter
+    // Build filters object
+    const filters: Record<string, any> = {}
+    if (roleFilter) filters.role = roleFilter
+    if (statusFilter) filters.status = statusFilter
+    if (tenantIdFilter) filters.tenant_id = tenantIdFilter
+    if (sortBy) filters.sort_by = sortBy
+    if (sortOrder) filters.sort_order = sortOrder
+
+    // Build pagination object
+    const pagination = { page, limit }
+
+    // Use database function for listing users
+    const { data: result, error } = await supabase.rpc('list_global_users', {
+      p_requesting_user_id: context.userId,
+      p_filters: filters,
+      p_pagination: pagination
     })
 
     if (error) {
-      console.error('Failed to get tenant users:', error)
+      console.error('Failed to fetch users:', error)
       return NextResponse.json(
         { error: 'Failed to retrieve users', details: error.message },
         { status: 500 }
       )
     }
 
-    const totalCount = users && users.length > 0 ? users[0].total_count : 0
-    const totalPages = Math.ceil(totalCount / limit)
+    // Get auth user details for all users (for email and metadata)
+    const { data: authData } = await supabase.auth.admin.listUsers()
+    const authUsersMap = new Map(authData?.users?.map(u => [u.id, u]) || [])
+
+    // Combine data with auth user information
+    const users = (result.users || []).map((user: any) => {
+      const authUser = authUsersMap.get(user.auth_user_id)
+      
+      // Apply search filter on frontend (auth.users data not available in DB function)
+      if (search) {
+        const searchLower = search.toLowerCase()
+        const nameMatch = authUser?.user_metadata?.name?.toLowerCase().includes(searchLower)
+        const emailMatch = authUser?.email?.toLowerCase().includes(searchLower)
+        if (!nameMatch && !emailMatch) return null
+      }
+
+      return {
+        id: user.id,
+        auth_user_id: user.auth_user_id,
+        name: authUser?.user_metadata?.name || authUser?.email || 'Unknown',
+        email: authUser?.email || '',
+        role: user.role,
+        status: user.status,
+        tenant_id: user.tenant_id,
+        tenant_name: user.tenant_name,
+        avatar_url: authUser?.user_metadata?.avatar_url || null,
+        phone: authUser?.user_metadata?.phone || null,
+        last_login: user.last_login,
+        created_at: user.created_at,
+        updated_at: user.updated_at
+      }
+    }).filter((u: any) => u !== null) // Remove filtered out users
 
     return NextResponse.json({
-      success: true,
-      data: {
-        users: (users || []).map((u: TenantUser) => ({
-          id: u.user_id,
-          authUserId: u.auth_user_id,
-          email: u.email,
-          name: u.name,
-          role: u.tenant_role,
-          status: u.status,
-          avatarUrl: u.avatar_url,
-          lastLogin: u.last_login,
-          createdAt: u.created_at
-        })),
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages
-        }
-      }
+      users,
+      pagination: result.pagination
     })
 
   } catch (error) {
-    console.error('User list error:', error)
+    console.error('Global user list error:', error)
     return NextResponse.json(
       { error: 'Failed to retrieve users' },
       { status: 500 }
@@ -126,32 +151,68 @@ export const GET = withManagerContext(async (request, context) => {
 
 /**
  * POST /api/admin/users
- * Create a new user (direct creation by admin - system admin only)
+ * Create a new user in the system (system admin only)
  */
-export const POST = withManagerContext(async (request, context) => {
+export const POST = withSystemAdminContext(async (request, context) => {
   try {
-    // Manager context automatically validated
-    
-    const body: CreateUserRequest = await request.json()
+    const body = await request.json()
     
     // Validate input
-    if (!body.email || !body.password || !body.name || !body.role) {
+    const validation = createUserSchema.safeParse(body)
+    if (!validation.success) {
       return NextResponse.json(
-        { error: 'Email, password, name, and role are required' },
+        { error: 'Validation error', details: validation.error.errors },
         { status: 400 }
       )
     }
 
-    const targetTenantId = body.tenantId || context.tenantId
+    const validatedData = validation.data
     const supabase = createSupabaseAdminClient()
+
+    // Check if email already exists
+    const { data: existingAuthUsers } = await supabase.auth.admin.listUsers()
+    const emailExists = existingAuthUsers?.users?.some(u => u.email === validatedData.email)
+    
+    if (emailExists) {
+      return NextResponse.json(
+        { error: 'Email already exists' },
+        { status: 409 }
+      )
+    }
+
+    // If tenant_id provided, verify it exists
+    if (validatedData.tenant_id) {
+      const { data: tenant } = await supabase
+        .from('tenants')
+        .select('id')
+        .eq('id', validatedData.tenant_id)
+        .single()
+      
+      if (!tenant) {
+        return NextResponse.json(
+          { error: 'Tenant not found' },
+          { status: 404 }
+        )
+      }
+    }
+
+    // Generate password if not provided
+    const password = validatedData.password || Math.random().toString(36).slice(-12) + 'A1!'
+    const sendResetEmail = !validatedData.password
+
+    // Sanitize inputs
+    const sanitizedName = sanitizeInput(validatedData.name)
+    const sanitizedEmail = sanitizeInput(validatedData.email.toLowerCase())
 
     // Create auth user
     const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
-      email: body.email,
-      password: body.password,
+      email: sanitizedEmail,
+      password,
       email_confirm: true,
       user_metadata: {
-        name: body.name
+        name: sanitizedName,
+        phone: validatedData.phone || null,
+        avatar_url: validatedData.avatar_url || null
       }
     })
 
@@ -163,48 +224,74 @@ export const POST = withManagerContext(async (request, context) => {
       )
     }
 
-    // Create tenant user using existing function
-    const { data: tenantUserResult, error: tenantError } = await supabase.rpc('create_tenant_user', {
-      auth_user_id: authUser.user.id,
-      tenant_id: targetTenantId,
-      user_name: body.name,
-      tenant_role: body.role,
-      user_email: body.email
-    })
+    // Create user mapping using database function
+    if (validatedData.tenant_id || validatedData.role !== 'system_admin') {
+      const { data: mappingResult, error: mappingError } = await supabase.rpc('create_global_user_mapping', {
+        p_requesting_user_id: context.userId,
+        p_auth_user_id: authUser.user.id,
+        p_tenant_id: validatedData.tenant_id || null,
+        p_role: validatedData.role
+      })
 
-    if (tenantError) {
-      console.error('Failed to create tenant user:', tenantError)
-      
-      // Cleanup auth user
-      await supabase.auth.admin.deleteUser(authUser.user.id)
-      
-      return NextResponse.json(
-        { error: 'Failed to create tenant user', details: tenantError.message },
-        { status: 400 }
-      )
+      if (mappingError) {
+        console.error('Failed to create user mapping:', mappingError)
+        // Cleanup auth user
+        await supabase.auth.admin.deleteUser(authUser.user.id)
+        return NextResponse.json(
+          { error: 'Failed to create user mapping', details: mappingError.message },
+          { status: 500 }
+        )
+      }
+    }
+    
+    // Create system admin entry if role is system_admin
+    if (validatedData.role === 'system_admin') {
+      const { error: adminError } = await supabase
+        .from('system_admins')
+        .insert({
+          auth_user_id: authUser.user.id,
+          full_name: sanitizedName,
+          email: sanitizedEmail,
+          admin_level: 'admin',
+          is_active: true,
+          status: 'active',
+          permissions: ['read', 'write', 'delete'],
+          created_at: new Date().toISOString()
+        })
+
+      if (adminError) {
+        console.error('Failed to create system admin:', adminError)
+        await supabase.auth.admin.deleteUser(authUser.user.id)
+        return NextResponse.json(
+          { error: 'Failed to create system admin', details: adminError.message },
+          { status: 500 }
+        )
+      }
     }
 
-    const result = tenantUserResult[0]
-    if (!result.success) {
-      // Cleanup auth user
-      await supabase.auth.admin.deleteUser(authUser.user.id)
-      
-      return NextResponse.json(
-        { error: result.message || 'Failed to create tenant user' },
-        { status: 400 }
-      )
+    // Send password reset email if password was auto-generated
+    if (sendResetEmail) {
+      try {
+        await supabase.auth.resetPasswordForEmail(sanitizedEmail)
+      } catch (error) {
+        console.error('Failed to send password reset email:', error)
+        // Don't fail the request, just log
+      }
     }
+
+    // Audit logging is handled by create_global_user_mapping function
 
     return NextResponse.json({
-      success: true,
-      data: {
-        authUserId: authUser.user.id,
-        email: body.email,
-        name: body.name,
-        role: body.role,
-        tenantId: targetTenantId
+      user: {
+        id: authUser.user.id,
+        name: sanitizedName,
+        email: sanitizedEmail,
+        role: validatedData.role,
+        status: 'active',
+        tenant_id: validatedData.tenant_id || null,
+        created_at: authUser.user.created_at
       }
-    })
+    }, { status: 201 })
 
   } catch (error) {
     console.error('User creation error:', error)

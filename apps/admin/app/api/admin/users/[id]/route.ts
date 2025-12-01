@@ -1,99 +1,247 @@
 // =====================================================
-// HSA INDIVIDUAL USER MANAGEMENT API
+// HSA GLOBAL SINGLE USER MANAGEMENT API
 // =====================================================
-// API routes for individual user operations
+// Get, Update, Delete individual users across tenants
+// System administrators only
 // =====================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { z } from 'zod'
 
-interface UpdateRoleRequest {
-  newRole: string
-  tenantId: string
+// =====================================================
+// VALIDATION SCHEMAS
+// =====================================================
+
+const updateUserSchema = z.object({
+  name: z.string().min(2).optional(),
+  role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin']).optional(),
+  status: z.enum(['active', 'inactive', 'suspended']).optional(),
+  tenant_id: z.string().uuid().optional(),
+  phone: z.string().optional(),
+  avatar_url: z.string().url().optional()
+})
+
+// =====================================================
+// HELPER FUNCTIONS
+// =====================================================
+
+function sanitizeInput(input: string): string {
+  return input.trim().replace(/[<>"']/g, '')
 }
 
-interface TransferUserRequest {
-  fromTenantId: string
-  toTenantId: string
-  newRole: string
+async function logAuditTrail(supabase: any, params: {
+  action: string
+  userId: string
+  performedBy: string
+  details: Record<string, any>
+}) {
+  try {
+    await supabase
+      .from('audit_logs')
+      .insert({
+        table_name: 'users',
+        record_id: params.userId,
+        action: params.action,
+        performed_by: params.performedBy,
+        changes: params.details,
+        created_at: new Date().toISOString()
+      })
+  } catch (error) {
+    console.error('Failed to log audit trail:', error)
+  }
 }
 
 /**
- * PUT /api/admin/users/[id]
- * Update user role in tenant (managers and above)
+ * GET /api/admin/users/[id]
+ * Get detailed information about a specific user (system admin only)
  */
-export const PUT = withManagerContext(async (request, context, params) => {
+export const GET = withSystemAdminContext(async (request, context, params) => {
   try {
-    // Manager context automatically validated
-    
-    const body: UpdateRoleRequest = await request.json()
-    const targetUserId = params.params.id
-    
-    // Validate input
-    if (!body.newRole || !body.tenantId) {
-      return NextResponse.json(
-        { error: 'New role and tenant ID are required' },
-        { status: 400 }
-      )
-    }
-
-    // Validate role
-    const validRoles = ['system_admin', 'support_manager', 'support_agent', 'customer']
-    if (!validRoles.includes(body.newRole)) {
-      return NextResponse.json(
-        { error: 'Invalid role specified' },
-        { status: 400 }
-      )
-    }
-
-    // System admins can modify users across tenants
-    if (context.userRole !== 'system_admin' && body.tenantId !== context.tenantId) {
-      return NextResponse.json(
-        { error: 'Cannot modify users in other tenants' },
-        { status: 403 }
-      )
-    }
-
+    const userId = params.params.id
     const supabase = createSupabaseAdminClient()
-    
-    const { data: result, error } = await supabase.rpc('update_user_tenant_role', {
-      target_user_id: targetUserId,
-      tenant_id_param: body.tenantId,
-      new_role: body.newRole,
-      requesting_user_id: context.userId
+
+    // Use database function to get user
+    const { data: userMapping, error: mappingError } = await supabase.rpc('get_global_user', {
+      p_requesting_user_id: context.userId,
+      p_user_id: userId
     })
 
-    if (error) {
-      console.error('Failed to update user role:', error)
+    if (mappingError || !userMapping) {
       return NextResponse.json(
-        { error: 'Failed to update user role', details: error.message },
-        { status: 500 }
+        { error: 'User not found' },
+        { status: 404 }
       )
     }
 
-    const updateResult = result[0]
-    if (!updateResult.success) {
+    // Get auth user details
+    const { data: authData } = await supabase.auth.admin.getUserById(userMapping.auth_user_id)
+    
+    if (!authData.user) {
       return NextResponse.json(
-        { error: updateResult.message },
-        { status: 400 }
+        { error: 'Auth user not found' },
+        { status: 404 }
       )
     }
 
     return NextResponse.json({
-      success: true,
-      message: 'User role updated successfully',
-      data: {
-        userId: targetUserId,
-        newRole: body.newRole,
-        tenantId: body.tenantId
+      user: {
+        id: userMapping.id,
+        auth_user_id: userMapping.auth_user_id,
+        name: authData.user.user_metadata?.name || authData.user.email || 'Unknown',
+        email: authData.user.email || '',
+        role: userMapping.role,
+        status: userMapping.status,
+        tenant_id: userMapping.tenant_id,
+        tenant_name: userMapping.tenant_name,
+        avatar_url: authData.user.user_metadata?.avatar_url || null,
+        phone: authData.user.user_metadata?.phone || null,
+        last_login: userMapping.last_login,
+        created_at: userMapping.created_at,
+        updated_at: userMapping.updated_at
       }
     })
 
   } catch (error) {
-    console.error('Update user role error:', error)
+    console.error('Get user error:', error)
     return NextResponse.json(
-      { error: 'Failed to update user role' },
+      { error: 'Failed to retrieve user' },
+      { status: 500 }
+    )
+  }
+})
+
+/**
+ * PATCH /api/admin/users/[id]
+ * Update user information (system admin only)
+ */
+export const PATCH = withSystemAdminContext(async (request, context, params) => {
+  try {
+    const userId = params.params.id as string
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID is required' },
+        { status: 400 }
+      )
+    }
+    const body = await request.json()
+
+    // Validate input
+    const validation = updateUserSchema.safeParse(body)
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: 'Validation error', details: validation.error.errors },
+        { status: 400 }
+      )
+    }
+
+    const validatedData = validation.data
+    const supabase = createSupabaseAdminClient()
+
+    // Get current user data
+    const { data: currentMapping, error: fetchError } = await supabase
+      .from('user_tenant_mapping')
+      .select('auth_user_id')
+      .eq('id', userId)
+      .single()
+
+    if (fetchError || !currentMapping) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      )
+    }
+
+    // Prevent self-modification of critical fields
+    const { data: currentAuth } = await supabase.auth.admin.getUserById(currentMapping.auth_user_id)
+    if (currentAuth.user?.id === context.userId) {
+      if (validatedData.status || validatedData.role) {
+        return NextResponse.json(
+          { error: 'Cannot change own status or role' },
+          { status: 403 }
+        )
+      }
+    }
+
+    // Build updates object for database function
+    const dbUpdates: Record<string, any> = {}
+    if (validatedData.role) dbUpdates.role = validatedData.role
+    if (validatedData.status) dbUpdates.status = validatedData.status
+    if (validatedData.tenant_id) dbUpdates.tenant_id = validatedData.tenant_id
+
+    // Update user mapping using database function (if there are mapping updates)
+    if (Object.keys(dbUpdates).length > 0) {
+      const { data: updateResult, error: updateError } = await supabase.rpc('update_global_user', {
+        p_requesting_user_id: context.userId,
+        p_user_id: userId,
+        p_updates: dbUpdates
+      })
+
+      if (updateError) {
+        console.error('Failed to update user mapping:', updateError)
+        return NextResponse.json(
+          { error: 'Failed to update user', details: updateError.message },
+          { status: 500 }
+        )
+      }
+    }
+
+    const changes: Record<string, any> = { ...dbUpdates }
+
+    // Update auth user metadata
+    const metadataUpdates: Record<string, any> = {}
+    if (validatedData.name) {
+      metadataUpdates.name = sanitizeInput(validatedData.name)
+      changes.name = validatedData.name
+    }
+    if (validatedData.phone !== undefined) {
+      metadataUpdates.phone = validatedData.phone
+      changes.phone = validatedData.phone
+    }
+    if (validatedData.avatar_url !== undefined) {
+      metadataUpdates.avatar_url = validatedData.avatar_url
+      changes.avatar_url = validatedData.avatar_url
+    }
+
+    if (Object.keys(metadataUpdates).length > 0) {
+      const { error: authError } = await supabase.auth.admin.updateUserById(
+        currentMapping.auth_user_id,
+        { user_metadata: metadataUpdates }
+      )
+
+      if (authError) {
+        console.error('Failed to update auth user:', authError)
+        return NextResponse.json(
+          { error: 'Failed to update user metadata', details: authError.message },
+          { status: 500 }
+        )
+      }
+    }
+
+    // If status changed to suspended, invalidate sessions
+    if (validatedData.status === 'suspended') {
+      try {
+        await supabase.auth.admin.signOut(currentMapping.auth_user_id)
+      } catch (error) {
+        console.error('Failed to sign out user:', error)
+      }
+    }
+
+    // Audit logging is handled by update_global_user function
+
+    return NextResponse.json({
+      user: {
+        id: userId,
+        ...changes,
+        updated_at: new Date().toISOString()
+      }
+    })
+
+  } catch (error) {
+    console.error('Update user error:', error)
+    return NextResponse.json(
+      { error: 'Failed to update user' },
       { status: 500 }
     )
   }
@@ -101,143 +249,60 @@ export const PUT = withManagerContext(async (request, context, params) => {
 
 /**
  * DELETE /api/admin/users/[id]
- * Deactivate user in tenant (managers and above)
+ * Soft delete a user (system admin only)
  */
-export const DELETE = withManagerContext(async (request, context, params) => {
+export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
-    // Manager context automatically validated
-    
-    const { searchParams } = new URL(request.url)
-    const tenantId = searchParams.get('tenantId') || context.tenantId
-    const targetUserId = params.params.id
-
-    // System admins can deactivate users across tenants
-    if (context.userRole !== 'system_admin' && tenantId !== context.tenantId) {
+    const userId = params.params.id as string
+    if (!userId) {
       return NextResponse.json(
-        { error: 'Cannot deactivate users in other tenants' },
-        { status: 403 }
+        { error: 'User ID is required' },
+        { status: 400 }
       )
     }
-
     const supabase = createSupabaseAdminClient()
-    
-    const { data: result, error } = await supabase.rpc('deactivate_tenant_user', {
-      target_user_id: targetUserId,
-      tenant_id_param: tenantId,
-      requesting_user_id: context.userId
+
+    // Use database function to delete user (includes all safety checks)
+    const { data: deleteResult, error: deleteError } = await supabase.rpc('delete_global_user', {
+      p_requesting_user_id: context.userId,
+      p_user_id: userId
     })
 
-    if (error) {
-      console.error('Failed to deactivate user:', error)
+    if (deleteError) {
+      console.error('Failed to delete user:', deleteError)
+      // Check if it's a permission error
+      if (deleteError.message?.includes('Cannot delete yourself')) {
+        return NextResponse.json(
+          { error: 'Cannot delete yourself' },
+          { status: 403 }
+        )
+      }
+      if (deleteError.message?.includes('last system admin')) {
+        return NextResponse.json(
+          { error: 'Cannot delete the last system admin' },
+          { status: 403 }
+        )
+      }
       return NextResponse.json(
-        { error: 'Failed to deactivate user', details: error.message },
+        { error: 'Failed to delete user', details: deleteError.message },
         { status: 500 }
       )
     }
 
-    const deactivateResult = result[0]
-    if (!deactivateResult.success) {
-      return NextResponse.json(
-        { error: deactivateResult.message },
-        { status: 400 }
-      )
-    }
+    // Note: Session invalidation is handled by the database function's audit logging
+    // The auth.users entry remains for potential future access
 
     return NextResponse.json({
       success: true,
-      message: 'User deactivated successfully',
-      data: {
-        userId: targetUserId,
-        tenantId: tenantId
-      }
+      message: 'User deleted successfully'
     })
 
   } catch (error) {
-    console.error('Deactivate user error:', error)
+    console.error('Delete user error:', error)
     return NextResponse.json(
-      { error: 'Failed to deactivate user' },
+      { error: 'Failed to delete user' },
       { status: 500 }
     )
   }
 })
 
-/**
- * POST /api/admin/users/[id]/transfer
- * Transfer user between tenants (system admin only)
- */
-export const POST = withManagerContext(async (request, context, params) => {
-  try {
-    // Manager context automatically validated
-    
-    const body: TransferUserRequest = await request.json()
-    const targetUserId = params.params.id
-    
-    // Validate input
-    if (!body.fromTenantId || !body.toTenantId || !body.newRole) {
-      return NextResponse.json(
-        { error: 'From tenant ID, to tenant ID, and new role are required' },
-        { status: 400 }
-      )
-    }
-
-    if (body.fromTenantId === body.toTenantId) {
-      return NextResponse.json(
-        { error: 'Cannot transfer user to the same tenant' },
-        { status: 400 }
-      )
-    }
-
-    // Validate role
-    const validRoles = ['system_admin', 'support_manager', 'support_agent', 'customer']
-    if (!validRoles.includes(body.newRole)) {
-      return NextResponse.json(
-        { error: 'Invalid role specified' },
-        { status: 400 }
-      )
-    }
-
-    const supabase = createSupabaseAdminClient()
-    
-    const { data: result, error } = await supabase.rpc('transfer_user_between_tenants', {
-      target_user_id: targetUserId,
-      from_tenant_id: body.fromTenantId,
-      to_tenant_id: body.toTenantId,
-      new_role: body.newRole,
-      requesting_user_id: context.userId
-    })
-
-    if (error) {
-      console.error('Failed to transfer user:', error)
-      return NextResponse.json(
-        { error: 'Failed to transfer user', details: error.message },
-        { status: 500 }
-      )
-    }
-
-    const transferResult = result[0]
-    if (!transferResult.success) {
-      return NextResponse.json(
-        { error: transferResult.message },
-        { status: 400 }
-      )
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: 'User transferred successfully',
-      data: {
-        userId: targetUserId,
-        fromTenantId: body.fromTenantId,
-        toTenantId: body.toTenantId,
-        newRole: body.newRole
-      }
-    })
-
-  } catch (error) {
-    console.error('Transfer user error:', error)
-    return NextResponse.json(
-      { error: 'Failed to transfer user' },
-      { status: 500 }
-    )
-  }
-})

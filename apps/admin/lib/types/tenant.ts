@@ -11,7 +11,7 @@ export interface TenantFeatures {
     [key: string]: boolean
 }
 
-export interface Tenant {
+export interface Tenant extends Record<string, unknown> {
     id: string
     name: string
     subdomain: string

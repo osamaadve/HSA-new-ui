@@ -60,12 +60,21 @@ export function withCSRF(
     const validation = await validateCSRFForAPIRoute(req)
 
     if (!validation.valid) {
+      console.error('🛡️ CSRF validation failed:', {
+        path: req.nextUrl.pathname,
+        method: req.method,
+        error: validation.error,
+        origin: req.headers.get('origin'),
+        hasCSRFHeader: !!req.headers.get('x-csrf-token')
+      })
+      
       return NextResponse.json(
         { error: validation.error || 'CSRF validation failed' },
         { status: 403 }
       )
     }
 
+    console.log('✅ CSRF validation passed for:', req.nextUrl.pathname)
     return handler(req)
   }
 }

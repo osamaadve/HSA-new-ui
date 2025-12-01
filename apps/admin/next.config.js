@@ -22,17 +22,17 @@ function getCSPDirectives() {
   if (isDevelopment) {
     return [
       ...baseDirectives,
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com ws://localhost:* http://localhost:*",
-      "img-src 'self' data: https: http://localhost:* https://www.googletagmanager.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* http://localhost:*",
+      "img-src 'self' data: https: http://localhost:*",
     ].join('; ')
   }
 
   return [
     ...baseDirectives,
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com",
-    "img-src 'self' data: https: https://www.googletagmanager.com",
+    "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "img-src 'self' data: https:",
   ].join('; ')
 }
 
