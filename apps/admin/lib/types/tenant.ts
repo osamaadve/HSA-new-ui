@@ -1,0 +1,108 @@
+export type SubscriptionTier = "starter" | "professional" | "enterprise"
+export type TenantStatus = "active" | "suspended" | "inactive"
+
+export interface TenantSettings {
+    company_size?: string
+    industry?: string
+    [key: string]: any
+}
+
+export interface TenantFeatures {
+    [key: string]: boolean
+}
+
+export interface Tenant {
+    id: string
+    name: string
+    subdomain: string
+    schema_name: string
+    subscription_tier: SubscriptionTier
+    status: TenantStatus
+    created_at: string
+    updated_at?: string
+    settings?: TenantSettings
+    features?: TenantFeatures
+    user_count?: number
+    storage_usage?: number // in bytes
+}
+
+export interface CreateTenantRequest {
+    name: string
+    subdomain: string
+    owner_email: string
+    owner_name: string
+    plan: SubscriptionTier
+    company_size?: string
+    industry?: string
+}
+
+export interface UpdateTenantRequest {
+    name?: string
+    status?: TenantStatus
+    subscription_tier?: SubscriptionTier
+    settings?: TenantSettings
+}
+
+export interface TenantUser {
+    id: string
+    name: string
+    email: string
+    role: 'customer' | 'support_agent' | 'support_manager' | 'system_admin'
+    status: 'active' | 'inactive' | 'suspended'
+    team_id?: string
+    team_name?: string
+    avatar_url?: string
+    phone?: string
+    last_login?: string
+    created_at: string
+    assigned_tickets_count?: number
+}
+
+export interface CreateTenantUserRequest {
+    email: string
+    name: string
+    role: TenantUser['role']
+    team_id?: string
+    phone?: string
+    avatar_url?: string
+}
+
+export interface UpdateTenantUserRequest {
+    email?: string
+    name?: string
+    role?: TenantUser['role']
+    team_id?: string | null
+    status?: TenantUser['status']
+    phone?: string
+    avatar_url?: string
+}
+
+export interface TenantTeam {
+    id: string
+    name: string
+    description?: string
+    settings: {
+        distribution_method?: 'round_robin' | 'load_balanced' | 'manual'
+        max_active_tickets_per_user?: number
+        sla_escalation_enabled?: boolean
+        [key: string]: any
+    }
+    is_active: boolean
+    created_at: string
+    updated_at: string
+    member_count: number
+    active_tickets_count: number
+}
+
+export interface CreateTenantTeamRequest {
+    name: string
+    description?: string
+    settings?: TenantTeam['settings']
+}
+
+export interface UpdateTenantTeamRequest {
+    name?: string
+    description?: string
+    settings?: TenantTeam['settings']
+    is_active?: boolean
+}
