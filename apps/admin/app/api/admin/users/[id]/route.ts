@@ -44,7 +44,7 @@ async function logAuditTrail(supabase: any, params: {
         table_name: 'users',
         record_id: params.userId,
         action: params.action,
-        performed_by: params.performedBy,
+        user_id: params.performedBy,
         changes: params.details,
         created_at: new Date().toISOString()
       })
@@ -76,7 +76,7 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     }
 
     // Get auth user details
-    const { data: authData } = await supabase.auth.admin.getUserById(userMapping.auth_user_id)
+    const { data: authData } = await supabase.auth.admin.getUserById(userMapping.user_id)
     
     if (!authData.user) {
       return NextResponse.json(
@@ -88,11 +88,11 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     return NextResponse.json({
       user: {
         id: userMapping.id,
-        auth_user_id: userMapping.auth_user_id,
+        auth_user_id: userMapping.user_id,
         name: authData.user.user_metadata?.name || authData.user.email || 'Unknown',
         email: authData.user.email || '',
         role: userMapping.role,
-        status: userMapping.status,
+        status: userMapping.is_active ? 'active' : 'inactive', // Map boolean to status string
         tenant_id: userMapping.tenant_id,
         tenant_name: userMapping.tenant_name,
         avatar_url: authData.user.user_metadata?.avatar_url || null,
@@ -142,7 +142,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     // Get current user data
     const { data: currentMapping, error: fetchError } = await supabase
       .from('user_tenant_mapping')
-      .select('auth_user_id')
+      .select('user_id')
       .eq('id', userId)
       .single()
 
@@ -154,7 +154,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     }
 
     // Prevent self-modification of critical fields
-    const { data: currentAuth } = await supabase.auth.admin.getUserById(currentMapping.auth_user_id)
+    const { data: currentAuth } = await supabase.auth.admin.getUserById(currentMapping.user_id)
     if (currentAuth.user?.id === context.userId) {
       if (validatedData.status || validatedData.role) {
         return NextResponse.json(
@@ -167,7 +167,10 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     // Build updates object for database function
     const dbUpdates: Record<string, any> = {}
     if (validatedData.role) dbUpdates.role = validatedData.role
-    if (validatedData.status) dbUpdates.status = validatedData.status
+    if (validatedData.status) {
+      // Convert status string to is_active boolean
+      dbUpdates.is_active = validatedData.status === 'active'
+    }
     if (validatedData.tenant_id) dbUpdates.tenant_id = validatedData.tenant_id
 
     // Update user mapping using database function (if there are mapping updates)
@@ -206,7 +209,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 
     if (Object.keys(metadataUpdates).length > 0) {
       const { error: authError } = await supabase.auth.admin.updateUserById(
-        currentMapping.auth_user_id,
+        currentMapping.user_id,
         { user_metadata: metadataUpdates }
       )
 
@@ -222,7 +225,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     // If status changed to suspended, invalidate sessions
     if (validatedData.status === 'suspended') {
       try {
-        await supabase.auth.admin.signOut(currentMapping.auth_user_id)
+        await supabase.auth.admin.signOut(currentMapping.user_id)
       } catch (error) {
         console.error('Failed to sign out user:', error)
       }

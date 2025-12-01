@@ -73,7 +73,7 @@ export const POST = withSystemAdminContext(async (request, context, params) => {
           table_name: 'users',
           record_id: userId,
           action: 'password_reset_requested',
-          performed_by: context.userId,
+          user_id: context.userId,
           changes: {
             user_email: userEmail,
             requested_by_system_admin: true

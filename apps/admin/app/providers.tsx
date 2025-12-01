@@ -396,23 +396,80 @@ function ThemeProvider({
   enableSystem?: boolean
   disableTransitionOnChange?: boolean
 }) {
-  const [theme, setTheme] = useState(defaultTheme)
+  const [theme, setThemeState] = useState<string>(() => {
+    // Initialize from localStorage to match blocking script
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('theme') || defaultTheme
+    }
+    return defaultTheme
+  })
+  const [mounted, setMounted] = useState(false)
 
+  // Handle theme changes
+  const setTheme = (newTheme: string) => {
+    setThemeState(newTheme)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('theme', newTheme)
+      
+      const isDark = newTheme === 'dark' || (newTheme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      
+      if (disableTransitionOnChange) {
+        document.documentElement.classList.add('[&_*]:!transition-none')
+      }
+      
+      if (isDark) {
+        document.documentElement.classList.add('dark')
+      } else {
+        document.documentElement.classList.remove('dark')
+      }
+      
+      if (disableTransitionOnChange) {
+        setTimeout(() => {
+          document.documentElement.classList.remove('[&_*]:!transition-none')
+        }, 0)
+      }
+    }
+  }
+
+  // Initialize theme on mount
   useEffect(() => {
+    setMounted(true)
+    
     if (enableSystem && typeof window !== 'undefined') {
+      const savedTheme = localStorage.getItem('theme') || defaultTheme
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+      
+      const applyTheme = () => {
+        const currentTheme = localStorage.getItem('theme') || 'system'
+        const isDark = currentTheme === 'dark' || (currentTheme === 'system' && mediaQuery.matches)
+        
+        if (isDark) {
+          document.documentElement.classList.add('dark')
+        } else {
+          document.documentElement.classList.remove('dark')
+        }
+      }
+      
+      // Apply theme immediately
+      applyTheme()
+      
+      // Listen for system theme changes
       const handleChange = () => {
         if (theme === 'system') {
-          document.documentElement.classList.toggle('dark', mediaQuery.matches)
+          applyTheme()
         }
       }
       
       mediaQuery.addEventListener('change', handleChange)
-      handleChange()
       
       return () => mediaQuery.removeEventListener('change', handleChange)
     }
-  }, [theme, enableSystem])
+  }, [theme, enableSystem, defaultTheme])
+
+  // Prevent hydration mismatch by not rendering until mounted
+  if (!mounted) {
+    return <>{children}</>
+  }
 
   return (
     <div data-theme={theme}>
@@ -467,6 +524,11 @@ function LoadingProvider({ children }: { children: React.ReactNode }) {
 // Main Providers component
 export function Providers({ children }: ProvidersProps) {
   const [supabase] = useState(() => createClientComponentClient())
+
+  // Mark as hydrated when providers mount
+  useEffect(() => {
+    document.body.classList.add('hydrated')
+  }, [])
 
   return (
     <SupabaseContext.Provider value={supabase}>

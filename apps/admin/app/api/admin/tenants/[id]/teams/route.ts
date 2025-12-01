@@ -15,8 +15,8 @@ const createTeamSchema = z.object({
 const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
-    search: z.string().optional(),
-    status: z.coerce.boolean().optional(),
+    search: z.string().nullish(),
+    status: z.coerce.boolean().nullish(),
 })
 
 /**
