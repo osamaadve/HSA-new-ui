@@ -1,0 +1,132 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { z } from 'zod'
+
+// Validation schema for creating a category
+const createCategorySchema = z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+    description: z.string().optional(),
+    parent_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+    is_active: z.boolean().optional(),
+})
+
+/**
+ * GET /api/admin/tenants/[id]/categories
+ * Get all categories from tenant's isolated schema
+ */
+export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+    try {
+        const tenantId = params.id
+        
+        console.log('🔍 Fetching tenant categories:', {
+            tenantId,
+            adminUserId: context.userId
+        })
+        
+        const supabase = createSupabaseAdminClient()
+        
+        const { data, error } = await supabase.rpc('admin_get_tenant_categories', {
+            tenant_id_param: tenantId,
+        })
+        
+        if (error) {
+            console.error('❌ Error fetching tenant categories:', error)
+            return NextResponse.json(
+                { error: 'Failed to fetch categories', details: error.message },
+                { status: 500 }
+            )
+        }
+        
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to fetch categories' },
+                { status: 404 }
+            )
+        }
+        
+        console.log('✅ Fetched tenant categories:', {
+            count: data.categories?.length || 0
+        })
+        
+        return NextResponse.json(data)
+        
+    } catch (error) {
+        console.error('❌ Unexpected error in GET /api/admin/tenants/[id]/categories:', error)
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})
+
+/**
+ * POST /api/admin/tenants/[id]/categories
+ * Create a new category in tenant's isolated schema
+ */
+export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+    try {
+        const tenantId = params.id
+        const body = await request.json()
+        
+        // Validate request body
+        const validated = createCategorySchema.parse(body)
+        
+        console.log('➕ Creating tenant category:', {
+            tenantId,
+            name: validated.name,
+            parent_id: validated.parent_id,
+            adminUserId: context.userId
+        })
+        
+        const supabase = createSupabaseAdminClient()
+        
+        const { data, error } = await supabase.rpc('admin_create_tenant_category', {
+            tenant_id_param: tenantId,
+            category_data: validated as any,
+        })
+        
+        if (error) {
+            console.error('❌ Error creating tenant category:', error)
+            return NextResponse.json(
+                { error: 'Failed to create category', details: error.message },
+                { status: 500 }
+            )
+        }
+        
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to create category' },
+                { status: 400 }
+            )
+        }
+        
+        console.log('✅ Created tenant category:', {
+            categoryId: data.category?.id
+        })
+        
+        return NextResponse.json(data, { status: 201 })
+        
+    } catch (error) {
+        console.error('❌ Unexpected error in POST /api/admin/tenants/[id]/categories:', error)
+        
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { error: 'Invalid request body', details: error.errors },
+                { status: 400 }
+            )
+        }
+        
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+        
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})

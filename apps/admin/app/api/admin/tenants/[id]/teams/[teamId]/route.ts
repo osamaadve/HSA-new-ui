@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for updating a team
 const updateTeamSchema = z.object({
-    name: z.string().min(2).optional(),
+    name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
     description: z.string().optional(),
     settings: z.record(z.any()).optional(),
     is_active: z.boolean().optional(),
@@ -13,31 +13,47 @@ const updateTeamSchema = z.object({
 
 /**
  * GET /api/admin/tenants/[id]/teams/[teamId]
- * Get a single team's details
+ * Get a single team's details from tenant's isolated schema
  */
-export const GET = withSystemAdminContext(async (request, context, params) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const teamId = params.params.teamId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const teamId = params.teamId
+        
+        console.log('🔍 Fetching tenant team:', {
+            tenantId,
+            teamId,
+            adminUserId: context.userId
+        })
+        
+        const supabase = createSupabaseAdminClient()
 
-        const { data: result, error } = await supabase.rpc('get_team', {
-            p_tenant_id: tenantId,
-            p_team_id: teamId
+        const { data, error } = await supabase.rpc('admin_get_tenant_team_by_id', {
+            tenant_id_param: tenantId,
+            team_id_param: teamId
         })
 
         if (error) {
-            console.error('Error fetching tenant team:', error)
+            console.error('❌ Error fetching tenant team:', error)
             return NextResponse.json(
-                { error: 'Failed to fetch team details' },
+                { error: 'Failed to fetch team details', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({ team: result })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Team not found' },
+                { status: 404 }
+            )
+        }
+
+        console.log('✅ Fetched tenant team:', { teamId: data.team?.id })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Get tenant team error:', error)
+        console.error('❌ Unexpected error in GET /api/admin/tenants/[id]/teams/[teamId]:', error)
         return NextResponse.json(
             { error: 'Internal server error' },
             { status: 500 }
@@ -47,40 +63,53 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
 
 /**
  * PATCH /api/admin/tenants/[id]/teams/[teamId]
- * Update a team's details
+ * Update a team's details in tenant's isolated schema
  */
-export const PATCH = withSystemAdminContext(async (request, context, params) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const teamId = params.params.teamId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const teamId = params.teamId
 
         // Parse and validate request body
         const body = await request.json()
-        const validatedData = updateTeamSchema.parse(body)
+        const validated = updateTeamSchema.parse(body)
 
-        const { data: result, error } = await supabase.rpc('update_team', {
-            p_tenant_id: tenantId,
-            p_team_id: teamId,
-            p_updates: validatedData,
-            p_user_id: context.userId
+        console.log('✏️ Updating tenant team:', {
+            tenantId,
+            teamId,
+            updates: Object.keys(validated),
+            adminUserId: context.userId
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_update_tenant_team', {
+            tenant_id_param: tenantId,
+            team_id_param: teamId,
+            team_data: validated as any
         })
 
         if (error) {
-            console.error('Error updating tenant team:', error)
+            console.error('❌ Error updating tenant team:', error)
             return NextResponse.json(
-                { error: error.message || 'Failed to update team' },
+                { error: 'Failed to update team', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({
-            success: true,
-            team: result
-        })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to update team' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Updated tenant team:', { teamId })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Update tenant team error:', error)
+        console.error('❌ Unexpected error in PATCH /api/admin/tenants/[id]/teams/[teamId]:', error)
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
@@ -89,8 +118,15 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
             )
         }
 
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+
         return NextResponse.json(
-            { error: 'Failed to update team' },
+            { error: 'Internal server error' },
             { status: 500 }
         )
     }
@@ -98,37 +134,56 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 
 /**
  * DELETE /api/admin/tenants/[id]/teams/[teamId]
- * Soft delete a team
+ * Deactivate/delete a team from tenant's isolated schema
+ * 
+ * Query params:
+ * - hard: boolean (if true, permanently delete; default: soft delete)
  */
-export const DELETE = withSystemAdminContext(async (request, context, params) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const teamId = params.params.teamId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const teamId = params.teamId
+        const { searchParams } = new URL(request.url)
+        const hardDelete = searchParams.get('hard') === 'true'
 
-        const { data: result, error } = await supabase.rpc('delete_team', {
-            p_tenant_id: tenantId,
-            p_team_id: teamId,
-            p_user_id: context.userId
+        console.log('🗑️ Deleting tenant team:', {
+            tenantId,
+            teamId,
+            hardDelete,
+            adminUserId: context.userId
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_delete_tenant_team', {
+            tenant_id_param: tenantId,
+            team_id_param: teamId,
+            hard_delete: hardDelete
         })
 
         if (error) {
-            console.error('Error deleting tenant team:', error)
+            console.error('❌ Error deleting tenant team:', error)
             return NextResponse.json(
-                { error: error.message || 'Failed to delete team' },
+                { error: 'Failed to delete team', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({
-            success: true,
-            message: 'Team deleted successfully'
-        })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to delete team' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Deleted tenant team:', { teamId, hardDelete })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Delete tenant team error:', error)
+        console.error('❌ Unexpected error in DELETE /api/admin/tenants/[id]/teams/[teamId]:', error)
         return NextResponse.json(
-            { error: 'Failed to delete team' },
+            { error: 'Internal server error' },
             { status: 500 }
         )
     }

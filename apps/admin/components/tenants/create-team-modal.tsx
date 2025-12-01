@@ -90,9 +90,10 @@ export function CreateTeamModal({
                 body: JSON.stringify(payload),
             })
 
-            if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || "Failed to create team")
+            const data = await response.json()
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || "Failed to create team")
             }
 
             toast({

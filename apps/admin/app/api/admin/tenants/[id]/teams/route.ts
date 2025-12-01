@@ -1,63 +1,97 @@
-import { NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for creating a team
 const createTeamSchema = z.object({
-    name: z.string().min(2),
+    name: z.string().min(2, 'Name must be at least 2 characters').max(255),
     description: z.string().optional(),
     settings: z.record(z.any()).optional(),
+    is_active: z.boolean().optional(),
+})
+
+// Validation schema for query parameters
+const querySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+    search: z.string().optional(),
+    status: z.coerce.boolean().optional(),
 })
 
 /**
  * GET /api/admin/tenants/[id]/teams
- * List all teams for a specific tenant
+ * Get all teams from tenant's isolated schema
+ * 
+ * Query params:
+ * - limit: number (1-100, default 50)
+ * - offset: number (default 0)
+ * - search: string (searches name and description)
+ * - status: boolean (is_active filter)
  */
-export const GET = withSystemAdminContext(async (request, context, params) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const supabase = await createSupabaseServerClient()
-
-        // Get query parameters
+        const tenantId = params.id
         const { searchParams } = new URL(request.url)
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50)
-        const search = searchParams.get('search') || ''
-        const isActive = searchParams.get('is_active')
-
-        // Use database function for listing teams
-        const { data: result, error } = await supabase.rpc('list_teams', {
-            p_tenant_id: tenantId,
-            p_filters: {
-                search: search || null,
-                is_active: isActive ? isActive === 'true' : null,
-            },
-            p_pagination: {
-                page: page,
-                limit: limit
-            }
+        
+        // Validate and parse query parameters
+        const queryParams = querySchema.parse({
+            limit: searchParams.get('limit'),
+            offset: searchParams.get('offset'),
+            search: searchParams.get('search'),
+            status: searchParams.get('status'),
         })
-
+        
+        console.log('🔍 Fetching tenant teams:', {
+            tenantId,
+            params: queryParams,
+            adminUserId: context.userId
+        })
+        
+        const supabase = createSupabaseAdminClient()
+        
+        // Call the database function
+        const { data, error } = await supabase.rpc('admin_get_tenant_teams', {
+            tenant_id_param: tenantId,
+            limit_param: queryParams.limit,
+            offset_param: queryParams.offset,
+            search_param: queryParams.search || null,
+            status_filter: queryParams.status ?? null,
+        })
+        
         if (error) {
-            console.error('Error fetching tenant teams:', error)
+            console.error('❌ Error fetching tenant teams:', error)
             return NextResponse.json(
-                { error: 'Failed to fetch tenant teams' },
+                { error: 'Failed to fetch teams', details: error.message },
                 { status: 500 }
             )
         }
-
-        return NextResponse.json({
-            teams: result || [],
-            pagination: {
-                page,
-                limit,
-                total: result?.[0]?.total_count || 0
-            }
+        
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to fetch teams' },
+                { status: 404 }
+            )
+        }
+        
+        console.log('✅ Fetched tenant teams:', {
+            count: data.teams?.length || 0,
+            total: data.total,
+            page: data.page
         })
-
+        
+        return NextResponse.json(data)
+        
     } catch (error) {
-        console.error('Tenant teams list error:', error)
+        console.error('❌ Unexpected error in GET /api/admin/tenants/[id]/teams:', error)
+        
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { error: 'Invalid query parameters', details: error.errors },
+                { status: 400 }
+            )
+        }
+        
         return NextResponse.json(
             { error: 'Internal server error' },
             { status: 500 }
@@ -67,49 +101,78 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
 
 /**
  * POST /api/admin/tenants/[id]/teams
- * Create a new team in the tenant
+ * Create a new team in tenant's isolated schema
+ * 
+ * Body:
+ * - name: string (required, 2-255 chars)
+ * - description: string (optional)
+ * - settings: object (optional)
+ * - is_active: boolean (optional, default true)
  */
-export const POST = withSystemAdminContext(async (request, context, params) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const supabase = await createSupabaseServerClient()
-
-        // Parse and validate request body
+        const tenantId = params.id
         const body = await request.json()
-        const validatedData = createTeamSchema.parse(body)
-
-        // Use database function for creating team
-        const { data: result, error } = await supabase.rpc('create_team', {
-            p_tenant_id: tenantId,
-            p_team_data: validatedData,
-            p_user_id: context.userId
+        
+        // Validate request body
+        const validated = createTeamSchema.parse(body)
+        
+        console.log('➕ Creating tenant team:', {
+            tenantId,
+            name: validated.name,
+            adminUserId: context.userId
         })
-
+        
+        const supabase = createSupabaseAdminClient()
+        
+        // Call the database function
+        const { data, error } = await supabase.rpc('admin_create_tenant_team', {
+            tenant_id_param: tenantId,
+            team_data: validated as any,
+        })
+        
         if (error) {
-            console.error('Error creating tenant team:', error)
+            console.error('❌ Error creating tenant team:', error)
             return NextResponse.json(
-                { error: error.message || 'Failed to create team' },
+                { error: 'Failed to create team', details: error.message },
                 { status: 500 }
             )
         }
-
-        return NextResponse.json({
-            success: true,
-            team: result
-        }, { status: 201 })
-
+        
+        if (!data || !data.success) {
+            const statusCode = data?.error?.includes('already exists') ? 409 : 400
+            return NextResponse.json(
+                { error: data?.error || 'Failed to create team' },
+                { status: statusCode }
+            )
+        }
+        
+        console.log('✅ Created tenant team:', {
+            teamId: data.team?.id,
+            name: validated.name
+        })
+        
+        return NextResponse.json(data, { status: 201 })
+        
     } catch (error) {
-        console.error('Create tenant team error:', error)
-
+        console.error('❌ Unexpected error in POST /api/admin/tenants/[id]/teams:', error)
+        
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.errors },
+                { error: 'Invalid request body', details: error.errors },
                 { status: 400 }
             )
         }
-
+        
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+        
         return NextResponse.json(
-            { error: 'Failed to create team' },
+            { error: 'Internal server error' },
             { status: 500 }
         )
     }

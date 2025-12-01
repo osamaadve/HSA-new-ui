@@ -1,47 +1,61 @@
-import { NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for updating a user
 const updateUserSchema = z.object({
-    email: z.string().email().optional(),
-    name: z.string().min(2).optional(),
+    email: z.string().email('Invalid email address').optional(),
+    full_name: z.string().min(1).max(255).optional(),
     role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin']).optional(),
-    team_id: z.string().uuid().nullable().optional(),
-    status: z.enum(['active', 'inactive', 'suspended']).optional(),
-    phone: z.string().optional(),
-    avatar_url: z.string().url().optional(),
-    settings: z.record(z.any()).optional(),
+    team_id: z.string().uuid('Invalid team ID').nullable().optional(),
+    avatar_url: z.string().url('Invalid avatar URL').nullable().optional(),
+    is_active: z.boolean().optional(),
 })
 
 /**
  * GET /api/admin/tenants/[id]/users/[userId]
- * Get a single user's details
+ * Get a single user's details from tenant's isolated schema
  */
-export const GET = withSystemAdminContext(async (request, context, params) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const userId = params.params.userId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const userId = params.userId
+        
+        console.log('🔍 Fetching tenant user:', {
+            tenantId,
+            userId,
+            adminUserId: context.userId
+        })
+        
+        const supabase = createSupabaseAdminClient()
 
-        const { data: result, error } = await supabase.rpc('get_tenant_user', {
-            p_tenant_id: tenantId,
-            p_user_id: userId
+        const { data, error } = await supabase.rpc('admin_get_tenant_user_by_id', {
+            tenant_id_param: tenantId,
+            user_id_param: userId
         })
 
         if (error) {
-            console.error('Error fetching tenant user:', error)
+            console.error('❌ Error fetching tenant user:', error)
             return NextResponse.json(
-                { error: 'Failed to fetch user details' },
+                { error: 'Failed to fetch user details', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({ user: result })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'User not found' },
+                { status: 404 }
+            )
+        }
+
+        console.log('✅ Fetched tenant user:', { userId: data.user?.id })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Get tenant user error:', error)
+        console.error('❌ Unexpected error in GET /api/admin/tenants/[id]/users/[userId]:', error)
         return NextResponse.json(
             { error: 'Internal server error' },
             { status: 500 }
@@ -51,40 +65,53 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
 
 /**
  * PATCH /api/admin/tenants/[id]/users/[userId]
- * Update a user's details
+ * Update a user's details in tenant's isolated schema
  */
-export const PATCH = withSystemAdminContext(async (request, context, params) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const userId = params.params.userId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const userId = params.userId
 
         // Parse and validate request body
         const body = await request.json()
-        const validatedData = updateUserSchema.parse(body)
+        const validated = updateUserSchema.parse(body)
 
-        const { data: result, error } = await supabase.rpc('update_tenant_user', {
-            p_tenant_id: tenantId,
-            p_user_id: userId,
-            p_updates: validatedData,
-            p_updater_id: context.userId
+        console.log('✏️ Updating tenant user:', {
+            tenantId,
+            userId,
+            updates: Object.keys(validated),
+            admin: context.user?.email
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_update_tenant_user', {
+            tenant_id_param: tenantId,
+            user_id_param: userId,
+            user_data: validated as any
         })
 
         if (error) {
-            console.error('Error updating tenant user:', error)
+            console.error('❌ Error updating tenant user:', error)
             return NextResponse.json(
-                { error: error.message || 'Failed to update user' },
+                { error: 'Failed to update user', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({
-            success: true,
-            user: result
-        })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to update user' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Updated tenant user:', { userId })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Update tenant user error:', error)
+        console.error('❌ Unexpected error in PATCH /api/admin/tenants/[id]/users/[userId]:', error)
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
@@ -93,8 +120,15 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
             )
         }
 
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+
         return NextResponse.json(
-            { error: 'Failed to update user' },
+            { error: 'Internal server error' },
             { status: 500 }
         )
     }
@@ -102,37 +136,56 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 
 /**
  * DELETE /api/admin/tenants/[id]/users/[userId]
- * Deactivate a user (Soft Delete)
+ * Deactivate/delete a user from tenant's isolated schema
+ * 
+ * Query params:
+ * - hard: boolean (if true, permanently delete; default: soft delete)
  */
-export const DELETE = withSystemAdminContext(async (request, context, params) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
-        const tenantId = params.params.id
-        const userId = params.params.userId
-        const supabase = await createSupabaseServerClient()
+        const tenantId = params.id
+        const userId = params.userId
+        const { searchParams } = new URL(request.url)
+        const hardDelete = searchParams.get('hard') === 'true'
 
-        const { data: result, error } = await supabase.rpc('deactivate_tenant_user', {
-            p_tenant_id: tenantId,
-            p_user_id: userId,
-            p_deactivator_id: context.userId
+        console.log('🗑️ Deleting tenant user:', {
+            tenantId,
+            userId,
+            hardDelete,
+            adminUserId: context.userId
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_delete_tenant_user', {
+            tenant_id_param: tenantId,
+            user_id_param: userId,
+            hard_delete: hardDelete
         })
 
         if (error) {
-            console.error('Error deactivating tenant user:', error)
+            console.error('❌ Error deleting tenant user:', error)
             return NextResponse.json(
-                { error: error.message || 'Failed to deactivate user' },
+                { error: 'Failed to delete user', details: error.message },
                 { status: 500 }
             )
         }
 
-        return NextResponse.json({
-            success: true,
-            message: 'User deactivated successfully'
-        })
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to delete user' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Deleted tenant user:', { userId, hardDelete })
+
+        return NextResponse.json(data)
 
     } catch (error) {
-        console.error('Deactivate tenant user error:', error)
+        console.error('❌ Unexpected error in DELETE /api/admin/tenants/[id]/users/[userId]:', error)
         return NextResponse.json(
-            { error: 'Failed to deactivate user' },
+            { error: 'Internal server error' },
             { status: 500 }
         )
     }

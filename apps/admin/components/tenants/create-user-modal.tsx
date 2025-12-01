@@ -35,10 +35,13 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 
 const formSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters"),
+    auth_user_id: z.string().uuid("Must be a valid UUID"),
     email: z.string().email("Invalid email address"),
+    full_name: z.string().min(2, "Name must be at least 2 characters").optional(),
     role: z.enum(["customer", "support_agent", "support_manager", "system_admin"]),
-    team_id: z.string().optional(),
+    team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
+    avatar_url: z.string().url("Must be a valid URL").optional().nullable(),
+    is_active: z.boolean().optional(),
 })
 
 interface CreateUserModalProps {
@@ -60,9 +63,13 @@ export function CreateUserModal({
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
-            name: "",
+            auth_user_id: "",
             email: "",
+            full_name: "",
             role: "customer",
+            team_id: null,
+            avatar_url: null,
+            is_active: true,
         },
     })
 
@@ -113,12 +120,15 @@ export function CreateUserModal({
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <FormField
                             control={form.control}
-                            name="name"
+                            name="auth_user_id"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Name</FormLabel>
+                                    <FormLabel>Auth User ID</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="John Doe" {...field} />
+                                        <Input 
+                                            placeholder="UUID from auth.users table" 
+                                            {...field} 
+                                        />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -133,6 +143,20 @@ export function CreateUserModal({
                                     <FormLabel>Email</FormLabel>
                                     <FormControl>
                                         <Input placeholder="john@example.com" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="full_name"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Full Name (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="John Doe" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -158,6 +182,24 @@ export function CreateUserModal({
                                             <SelectItem value="system_admin">System Admin</SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="team_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Team ID (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input 
+                                            placeholder="UUID of team" 
+                                            {...field} 
+                                            value={field.value || ""}
+                                        />
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
