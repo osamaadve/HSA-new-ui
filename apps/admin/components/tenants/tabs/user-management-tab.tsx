@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, Shield, ShieldAlert, ShieldCheck, User } from "lucide-react"
+import { Plus, MoreHorizontal, Shield, ShieldAlert, ShieldCheck, User, Filter, X } from "lucide-react"
 import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
@@ -19,6 +19,15 @@ import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantUser } from "@/lib/types/tenant"
 import { CreateUserModal } from "../create-user-modal"
+import { EditUserModal } from "../edit-user-modal"
+import { Input } from "@/components/ui/input"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 
 interface UserManagementTabProps {
     tenant: Tenant
@@ -29,21 +38,48 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     const [users, setUsers] = useState<TenantUser[]>([])
     const [loading, setLoading] = useState(true)
     const [createModalOpen, setCreateModalOpen] = useState(false)
+    const [editModalOpen, setEditModalOpen] = useState(false)
+    const [selectedUser, setSelectedUser] = useState<TenantUser | null>(null)
+    
+    // Filters and pagination
+    const [search, setSearch] = useState("")
+    const [roleFilter, setRoleFilter] = useState<string>("")
+    const [statusFilter, setStatusFilter] = useState<string>("")
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [limit] = useState(50)
 
     const fetchUsers = async () => {
         try {
             setLoading(true)
-            const response = await fetch(`/api/admin/tenants/${tenant.id}/users`)
+            
+            // Build query params
+            const params = new URLSearchParams()
+            params.set('limit', limit.toString())
+            params.set('offset', ((page - 1) * limit).toString())
+            if (search) params.set('search', search)
+            if (roleFilter) params.set('role', roleFilter)
+            if (statusFilter) params.set('status', statusFilter)
+            
+            const response = await fetch(`/api/admin/tenants/${tenant.id}/users?${params}`)
             if (!response.ok) throw new Error("Failed to fetch users")
             const data = await response.json()
-            setUsers(data.users)
+            
+            // New API returns { success, users, total }
+            if (data.success && data.users) {
+                setUsers(data.users || [])
+                setTotal(data.total || 0)
+            } else {
+                throw new Error(data.error || "Failed to fetch users")
+            }
         } catch (error) {
             console.error("Error fetching users:", error)
             toast({
                 title: "Error",
-                description: "Failed to load users",
+                description: error instanceof Error ? error.message : "Failed to load users",
                 variant: "destructive",
             })
+            setUsers([]) // Clear users on error
         } finally {
             setLoading(false)
         }
@@ -51,7 +87,19 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
 
     useEffect(() => {
         fetchUsers()
-    }, [tenant.id])
+    }, [tenant.id, page, search, roleFilter, statusFilter])
+
+    const handleEdit = (user: TenantUser) => {
+        setSelectedUser(user)
+        setEditModalOpen(true)
+    }
+
+    const clearFilters = () => {
+        setSearch("")
+        setRoleFilter("")
+        setStatusFilter("")
+        setPage(1)
+    }
 
     const handleDeactivate = async (userId: string) => {
         if (!confirm("Are you sure you want to deactivate this user?")) return
@@ -80,11 +128,11 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
 
     const columns: ColumnDef<TenantUser>[] = [
         {
-            accessorKey: "name",
+            accessorKey: "full_name",
             header: "Name",
             cell: ({ row }) => (
                 <div className="flex flex-col">
-                    <span className="font-medium">{row.original.name}</span>
+                    <span className="font-medium">{row.original.full_name || row.original.email}</span>
                     <span className="text-xs text-muted-foreground">{row.original.email}</span>
                 </div>
             ),
@@ -115,11 +163,11 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             cell: ({ row }) => row.original.team_name || "-",
         },
         {
-            accessorKey: "status",
+            accessorKey: "is_active",
             header: "Status",
             cell: ({ row }) => (
-                <Badge variant={row.original.status === "active" ? "default" : "secondary"}>
-                    {row.original.status}
+                <Badge variant={row.original.is_active ? "default" : "secondary"}>
+                    {row.original.is_active ? "Active" : "Inactive"}
                 </Badge>
             ),
         },
@@ -151,7 +199,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                                 Copy ID
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem>Edit Details</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEdit(user)}>Edit Details</DropdownMenuItem>
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDeactivate(user.id)}
@@ -165,27 +213,113 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
         },
     ]
 
+    const totalPages = Math.ceil(total / limit)
+    const hasFilters = search || roleFilter || statusFilter
+
     return (
         <div className="space-y-4">
-            <div className="flex justify-between">
-                <h3 className="text-lg font-medium">Users</h3>
+            <div className="flex justify-between items-center">
+                <h3 className="text-lg font-medium">Users ({total})</h3>
                 <Button onClick={() => setCreateModalOpen(true)}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add User
                 </Button>
             </div>
 
+            {/* Filters */}
+            <div className="flex flex-wrap gap-2 items-center">
+                <div className="flex-1 min-w-[200px]">
+                    <Input
+                        placeholder="Search by name or email..."
+                        value={search}
+                        onChange={(e) => {
+                            setSearch(e.target.value)
+                            setPage(1)
+                        }}
+                    />
+                </div>
+                <Select value={roleFilter} onValueChange={(value) => {
+                    setRoleFilter(value)
+                    setPage(1)
+                }}>
+                    <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Filter by role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value=" ">All Roles</SelectItem>
+                        <SelectItem value="customer">Customer</SelectItem>
+                        <SelectItem value="support_agent">Support Agent</SelectItem>
+                        <SelectItem value="support_manager">Support Manager</SelectItem>
+                        <SelectItem value="system_admin">System Admin</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Select value={statusFilter} onValueChange={(value) => {
+                    setStatusFilter(value)
+                    setPage(1)
+                }}>
+                    <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value=" ">All Status</SelectItem>
+                        <SelectItem value="true">Active</SelectItem>
+                        <SelectItem value="false">Inactive</SelectItem>
+                    </SelectContent>
+                </Select>
+                {hasFilters && (
+                    <Button variant="ghost" size="sm" onClick={clearFilters}>
+                        <X className="mr-2 h-4 w-4" />
+                        Clear Filters
+                    </Button>
+                )}
+            </div>
+
             <DataTable
                 columns={columns}
                 data={users}
-                searchKey="name"
+                searchKey="full_name"
                 loading={loading}
             />
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+                <div className="flex items-center justify-between">
+                    <div className="text-sm text-muted-foreground">
+                        Page {page} of {totalPages} • Showing {users.length} of {total} users
+                    </div>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            disabled={page === 1 || loading}
+                        >
+                            Previous
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            disabled={page >= totalPages || loading}
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             <CreateUserModal
                 tenant={tenant}
                 open={createModalOpen}
                 onOpenChange={setCreateModalOpen}
+                onSuccess={fetchUsers}
+            />
+
+            <EditUserModal
+                tenant={tenant}
+                user={selectedUser}
+                open={editModalOpen}
+                onOpenChange={setEditModalOpen}
                 onSuccess={fetchUsers}
             />
         </div>
