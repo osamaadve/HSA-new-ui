@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
@@ -19,7 +19,7 @@ const updateTenantSchema = z.object({
 export const GET = withSystemAdminContext(async (request, context, params) => {
   try {
     const tenantId = params.params.id
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseAdminClient()
 
     // Use database function for tenant retrieval
     const { data: result, error } = await supabase.rpc('get_tenant_by_id', {
@@ -70,7 +70,7 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
 export const PATCH = withSystemAdminContext(async (request, context, params) => {
   try {
     const tenantId = params.params.id
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseAdminClient()
 
     // Parse and validate request body
     const body = await request.json()
@@ -135,7 +135,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const tenantId = params.params.id
-    const supabase = createSupabaseServerClient()
+    const supabase = createSupabaseAdminClient()
 
     // Check for force delete flag
     const { searchParams } = new URL(request.url)

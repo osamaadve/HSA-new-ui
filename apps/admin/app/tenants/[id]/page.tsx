@@ -125,7 +125,7 @@ export default function TenantDetailPage() {
             >
                 <div className="space-y-6">
                     {/* Header Stats */}
-                    <div className="grid gap-4 md:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-3">
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <CardTitle className="text-sm font-medium">Status</CardTitle>
@@ -153,69 +153,91 @@ export default function TenantDetailPage() {
                                 <div className="text-2xl font-bold">{tenant.user_count || 0}</div>
                             </CardContent>
                         </Card>
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Schema</CardTitle>
-                                <Database className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <p className="text-sm font-medium text-muted-foreground">Tenant ID</p>
-                                    <p className="font-mono text-sm">{tenant.id}</p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-muted-foreground">Created At</p>
-                                    <p className="text-sm">{format(new Date(tenant.created_at), "PPpp")}</p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-muted-foreground">Company Size</p>
-                                    <p className="text-sm">{tenant.settings?.company_size || "N/A"}</p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-muted-foreground">Industry</p>
-                                    <p className="text-sm">{tenant.settings?.industry || "N/A"}</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
+                    </div>
 
-                    <Card className="col-span-3">
-                        <CardHeader>
-                            <CardTitle>Features</CardTitle>
-                            <CardDescription>Enabled features for this tenant</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="space-y-2">
-                                <div className="space-y-2">
-                                    {tenant.features && Object.entries(tenant.features).length > 0 ? (
-                                        Object.entries(tenant.features).map(([key, enabled]) => {
-                                            if (!enabled) return null
-                                            const config = FEATURE_CONFIG[key] || { label: key.replace(/_/g, " "), icon: Shield }
-                                            const Icon = config.icon
+                    {/* Tabs for detailed views */}
+                    <Tabs defaultValue="overview" className="space-y-4">
+                        <TabsList>
+                            <TabsTrigger value="overview">Overview</TabsTrigger>
+                            <TabsTrigger value="users">Users</TabsTrigger>
+                            <TabsTrigger value="teams">Teams</TabsTrigger>
+                            <TabsTrigger value="tickets">Tickets</TabsTrigger>
+                            <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
+                            <TabsTrigger value="integrations">Integrations</TabsTrigger>
+                            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+                            <TabsTrigger value="settings">Settings</TabsTrigger>
+                        </TabsList>
 
-                                            return (
-                                                <div key={key} className="flex items-center justify-between rounded-lg border p-3">
-                                                    <div className="flex items-center gap-2">
-                                                        <Icon className="h-4 w-4 text-primary" />
-                                                        <span className="text-sm font-medium capitalize">{config.label}</span>
-                                                    </div>
-                                                    <Badge variant="outline">Enabled</Badge>
-                                                </div>
-                                            )
-                                        })
-                                    ) : (
-                                        <div className="text-sm text-muted-foreground text-center py-4">
-                                            No features enabled
+                        <TabsContent value="overview" className="space-y-4">
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Details</CardTitle>
+                                        <CardDescription>Tenant configuration details</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Tenant ID</p>
+                                                <p className="font-mono text-sm">{tenant.id}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Schema</p>
+                                                <p className="font-mono text-sm">{tenant.schema_name}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Created At</p>
+                                                <p className="text-sm">{format(new Date(tenant.created_at), "PPpp")}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Subscription</p>
+                                                <p className="text-sm capitalize">{tenant.subscription_tier}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Company Size</p>
+                                                <p className="text-sm">{tenant.settings?.company_size || "N/A"}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-muted-foreground">Industry</p>
+                                                <p className="text-sm">{tenant.settings?.industry || "N/A"}</p>
+                                            </div>
                                         </div>
-                                    )}
-                                </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Features</CardTitle>
+                                        <CardDescription>Enabled features for this tenant</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="space-y-2">
+                                            {tenant.features && Object.entries(tenant.features).length > 0 ? (
+                                                Object.entries(tenant.features).map(([key, enabled]) => {
+                                                    if (!enabled) return null
+                                                    const config = FEATURE_CONFIG[key] || { label: key.replace(/_/g, " "), icon: Shield }
+                                                    const Icon = config.icon
+
+                                                    return (
+                                                        <div key={key} className="flex items-center justify-between rounded-lg border p-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <Icon className="h-4 w-4 text-primary" />
+                                                                <span className="text-sm font-medium capitalize">{config.label}</span>
+                                                            </div>
+                                                            <Badge variant="outline">Enabled</Badge>
+                                                        </div>
+                                                    )
+                                                })
+                                            ) : (
+                                                <div className="text-sm text-muted-foreground text-center py-4">
+                                                    No features enabled
+                                                </div>
+                                            )}
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </TabsContent>
+                        </TabsContent>
 
             <TabsContent value="users">
                 <Card>
@@ -276,9 +298,9 @@ export default function TenantDetailPage() {
                     </CardContent>
                 </Card>
             </TabsContent>
-        </Tabs >
-                </div >
-            </AppShell >
+                    </Tabs>
+                </div>
+            </AppShell>
 
         <EditTenantModal
             tenant={tenant}

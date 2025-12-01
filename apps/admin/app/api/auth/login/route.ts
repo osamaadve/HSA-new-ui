@@ -57,6 +57,13 @@ async function handleLogin(request: NextRequest) {
 
     // Authenticate with Supabase
     const supabase = createSupabaseAdminClient()
+    
+    console.log('🔐 Login attempt:', {
+      email: sanitizedEmail,
+      ipAddress,
+      userAgent
+    })
+    
     const { data, error } = await supabase.auth.signInWithPassword({
       email: sanitizedEmail,
       password
@@ -69,6 +76,14 @@ async function handleLogin(request: NextRequest) {
 
     if (!loginSuccess) {
       const remaining = getRemainingAttempts(sanitizedEmail)
+      
+      console.error('❌ Login failed:', {
+        email: sanitizedEmail,
+        error: error?.message || 'Unknown error',
+        errorCode: error?.status,
+        hasSession: !!data.session,
+        hasUser: !!data.user
+      })
       
       return NextResponse.json(
         { 
@@ -83,11 +98,20 @@ async function handleLogin(request: NextRequest) {
     // Get user data
     const user = data.user
     if (!user) {
+      console.error('❌ No user data after successful auth')
       return NextResponse.json(
         { error: 'Authentication failed' },
         { status: 401 }
       )
     }
+    
+    console.log('✅ Authentication successful:', {
+      userId: user.id,
+      email: user.email,
+      hasMetadata: !!user.user_metadata,
+      hasAppMetadata: !!user.app_metadata,
+      emailConfirmed: !!user.email_confirmed_at
+    })
 
     // ✅ EDGE CASE: Check if user account is banned
     const bannedUntil = (user as any).banned_until

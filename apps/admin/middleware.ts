@@ -41,11 +41,16 @@ export async function middleware(req: NextRequest) {
   // Extract subdomain
   const subdomain = hostname.split('.')[0]
 
-  // Skip middleware for static files only
+  // Skip middleware for static files and Next.js internals
   if (
+    req.nextUrl.pathname.startsWith('/_next/static') ||
+    req.nextUrl.pathname.startsWith('/_next/image') ||
+    req.nextUrl.pathname.startsWith('/_next/webpack') ||
     req.nextUrl.pathname.startsWith('/_next/') ||
     req.nextUrl.pathname.startsWith('/favicon') ||
-    req.nextUrl.pathname.startsWith('/images/')
+    req.nextUrl.pathname.startsWith('/images/') ||
+    req.nextUrl.pathname.startsWith('/api/') ||
+    req.nextUrl.pathname.match(/\.(ico|png|jpg|jpeg|svg|css|js|woff|woff2|ttf|eot)$/)
   ) {
     return res
   }
@@ -311,12 +316,12 @@ export const config = {
     /*
      * Match all request paths except for the ones starting with:
      * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
+     * - _next (Next.js internals)
      * - favicon.ico (favicon file)
      * - public (public files)
+     * - static assets
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|public).*)',
+    '/((?!api|_next|favicon.ico|.*\\..*|public).*)',
   ],
 }
 
