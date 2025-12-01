@@ -111,6 +111,7 @@ export interface SelectFieldProps extends SelectPrimitive.SelectProps {
   helperText?: string
   requiredIndicator?: boolean
   children: React.ReactNode
+  className?: string
 }
 
 export const SelectField = ({
@@ -120,13 +121,14 @@ export const SelectField = ({
   helperText,
   requiredIndicator,
   children,
+  className,
   ...props
 }: SelectFieldProps) => {
   const fieldId = React.useId()
   const descriptionId = helperText || error ? `${fieldId}-description` : undefined
 
   return (
-    <div className="w-full space-y-1.5 text-sm">
+    <div className={cn("w-full space-y-1.5 text-sm", className)}>
       {label ? (
         <label
           htmlFor={fieldId}
