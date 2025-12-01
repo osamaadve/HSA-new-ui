@@ -24,6 +24,16 @@ export const systemAdminNavigation: NavigationItem[] = [
     icon: <Building2 className="h-4 w-4" />,
   },
   {
+    label: "Global Users",
+    href: "/global-users",
+    icon: <Users className="h-4 w-4" />,
+  },
+  {
+    label: "Tickets",
+    href: "/tickets",
+    icon: <Ticket className="h-4 w-4" />,
+  },
+  {
     label: "System Admins",
     href: "/system-admins",
     icon: <Shield className="h-4 w-4" />,
