@@ -57,9 +57,9 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             const params = new URLSearchParams()
             params.set('limit', limit.toString())
             params.set('offset', ((page - 1) * limit).toString())
-            if (search) params.set('search', search)
-            if (roleFilter) params.set('role', roleFilter)
-            if (statusFilter) params.set('status', statusFilter)
+            if (search && search.trim()) params.set('search', search.trim())
+            if (roleFilter && roleFilter !== 'all') params.set('role', roleFilter)
+            if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter)
             
             const response = await fetch(`/api/admin/tenants/${tenant.id}/users?${params}`)
             if (!response.ok) throw new Error("Failed to fetch users")
@@ -96,8 +96,8 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
 
     const clearFilters = () => {
         setSearch("")
-        setRoleFilter("")
-        setStatusFilter("")
+        setRoleFilter("all")
+        setStatusFilter("all")
         setPage(1)
     }
 
@@ -214,7 +214,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     ]
 
     const totalPages = Math.ceil(total / limit)
-    const hasFilters = search || roleFilter || statusFilter
+    const hasFilters = search || (roleFilter && roleFilter !== 'all') || (statusFilter && statusFilter !== 'all')
 
     return (
         <div className="space-y-4">
@@ -238,7 +238,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                         }}
                     />
                 </div>
-                <Select value={roleFilter} onValueChange={(value) => {
+                <Select value={roleFilter || 'all'} onValueChange={(value) => {
                     setRoleFilter(value)
                     setPage(1)
                 }}>
@@ -246,14 +246,13 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                         <SelectValue placeholder="Filter by role" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value=" ">All Roles</SelectItem>
+                        <SelectItem value="all">All Roles</SelectItem>
                         <SelectItem value="customer">Customer</SelectItem>
                         <SelectItem value="support_agent">Support Agent</SelectItem>
                         <SelectItem value="support_manager">Support Manager</SelectItem>
-                        <SelectItem value="system_admin">System Admin</SelectItem>
                     </SelectContent>
                 </Select>
-                <Select value={statusFilter} onValueChange={(value) => {
+                <Select value={statusFilter || 'all'} onValueChange={(value) => {
                     setStatusFilter(value)
                     setPage(1)
                 }}>
@@ -261,7 +260,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                         <SelectValue placeholder="Filter by status" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value=" ">All Status</SelectItem>
+                        <SelectItem value="all">All Status</SelectItem>
                         <SelectItem value="true">Active</SelectItem>
                         <SelectItem value="false">Inactive</SelectItem>
                     </SelectContent>

@@ -59,6 +59,27 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Prevent flash of light mode - MUST run before any rendering */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var theme = localStorage.getItem('theme') || 'system';
+                  var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                  if (isDark) {
+                    document.documentElement.classList.add('dark');
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                  }
+                } catch (e) {
+                  console.error('Theme initialization error:', e);
+                }
+              })();
+            `,
+          }}
+        />
+        
         {/* Dynamic favicon based on tenant branding */}
         {tenantData?.settings?.branding?.favicon && (
           <link rel="icon" href={tenantData.settings.branding.favicon} />
@@ -73,6 +94,26 @@ export default function RootLayout({
             }
           `}</style>
         )}
+        
+        {/* Prevent flash of unstyled content */}
+        <style>{`
+          /* Smooth transition for theme changes */
+          html {
+            color-scheme: light dark;
+          }
+          
+          /* Prevent layout shift during hydration */
+          body {
+            visibility: visible;
+            opacity: 1;
+            transition: opacity 0.1s ease-in-out;
+          }
+          
+          /* Show content after hydration */
+          body:not(.hydrated) {
+            opacity: 0.99;
+          }
+        `}</style>
         
         
         {/* Security headers via meta tags */}

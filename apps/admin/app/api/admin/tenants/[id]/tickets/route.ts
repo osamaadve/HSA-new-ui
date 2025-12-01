@@ -24,13 +24,13 @@ const createTicketSchema = z.object({
 const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
-    search: z.string().optional(),
-    status: z.enum(['open', 'in_progress', 'pending', 'resolved', 'closed']).optional(),
-    priority_id: z.string().uuid().optional(),
-    category_id: z.string().uuid().optional(),
-    assignee_id: z.string().uuid().optional(),
-    team_id: z.string().uuid().optional(),
-    source: z.enum(['web', 'email', 'api', 'chat', 'phone']).optional(),
+    search: z.string().nullish(),
+    status: z.enum(['open', 'in_progress', 'pending', 'resolved', 'closed']).nullish(),
+    priority_id: z.string().uuid().nullish(),
+    category_id: z.string().uuid().nullish(),
+    assignee_id: z.string().uuid().nullish(),
+    team_id: z.string().uuid().nullish(),
+    source: z.enum(['web', 'email', 'api', 'chat', 'phone']).nullish(),
 })
 
 /**
