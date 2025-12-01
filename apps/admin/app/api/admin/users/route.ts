@@ -48,7 +48,7 @@ async function logAuditTrail(supabase: any, params: {
         table_name: 'users',
         record_id: params.userId,
         action: params.action,
-        performed_by: params.performedBy,
+        user_id: params.performedBy,
         changes: params.details,
         created_at: new Date().toISOString()
       })
@@ -79,7 +79,10 @@ export const GET = withSystemAdminContext(async (request, context) => {
     // Build filters object
     const filters: Record<string, any> = {}
     if (roleFilter) filters.role = roleFilter
-    if (statusFilter) filters.status = statusFilter
+    if (statusFilter) {
+      // Convert status filter to is_active boolean
+      filters.is_active = statusFilter === 'active' ? true : statusFilter === 'inactive' ? false : null
+    }
     if (tenantIdFilter) filters.tenant_id = tenantIdFilter
     if (sortBy) filters.sort_by = sortBy
     if (sortOrder) filters.sort_order = sortOrder
@@ -108,7 +111,7 @@ export const GET = withSystemAdminContext(async (request, context) => {
 
     // Combine data with auth user information
     const users = (result.users || []).map((user: any) => {
-      const authUser = authUsersMap.get(user.auth_user_id)
+      const authUser = authUsersMap.get(user.user_id)
       
       // Apply search filter on frontend (auth.users data not available in DB function)
       if (search) {
@@ -120,11 +123,11 @@ export const GET = withSystemAdminContext(async (request, context) => {
 
       return {
         id: user.id,
-        auth_user_id: user.auth_user_id,
+        auth_user_id: user.user_id,
         name: authUser?.user_metadata?.name || authUser?.email || 'Unknown',
         email: authUser?.email || '',
         role: user.role,
-        status: user.status,
+        status: user.is_active ? 'active' : 'inactive', // Map boolean to status string
         tenant_id: user.tenant_id,
         tenant_name: user.tenant_name,
         avatar_url: authUser?.user_metadata?.avatar_url || null,
@@ -228,7 +231,7 @@ export const POST = withSystemAdminContext(async (request, context) => {
     if (validatedData.tenant_id || validatedData.role !== 'system_admin') {
       const { data: mappingResult, error: mappingError } = await supabase.rpc('create_global_user_mapping', {
         p_requesting_user_id: context.userId,
-        p_auth_user_id: authUser.user.id,
+        p_user_id: authUser.user.id, // Fixed: was p_auth_user_id
         p_tenant_id: validatedData.tenant_id || null,
         p_role: validatedData.role
       })

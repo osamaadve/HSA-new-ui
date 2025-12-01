@@ -8,8 +8,8 @@ const createUserSchema = z.object({
   auth_user_id: z.string().uuid('Invalid auth user ID'),
   email: z.string().email('Invalid email address'),
   full_name: z.string().min(1, 'Full name is required').max(255).optional(),
-  role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin'], {
-    errorMap: () => ({ message: 'Invalid role' })
+  role: z.enum(['customer', 'support_agent', 'support_manager'], {
+    errorMap: () => ({ message: 'Role must be customer, support_agent, or support_manager' })
   }).default('customer'),
   team_id: z.string().uuid('Invalid team ID').optional().nullable(),
   avatar_url: z.string().url('Invalid avatar URL').optional().nullable(),
@@ -20,9 +20,9 @@ const createUserSchema = z.object({
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
-  search: z.string().optional(),
-  role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin']).optional(),
-  status: z.coerce.boolean().optional(),
+  search: z.string().nullish(),
+  role: z.enum(['customer', 'support_agent', 'support_manager']).nullish(),
+  status: z.coerce.boolean().nullish(),
 })
 
 /**
@@ -33,7 +33,7 @@ const querySchema = z.object({
  * - limit: number (1-100, default 50)
  * - offset: number (default 0)
  * - search: string (searches email and full_name)
- * - role: customer|support_agent|support_manager|system_admin
+ * - role: customer|support_agent|support_manager
  * - status: boolean (is_active filter)
  */
 export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
@@ -110,13 +110,13 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
 
 /**
  * POST /api/admin/tenants/[id]/users
- * Create a new user in tenant's isolated schema
+ * Create a new user in tenant's isolated schema and link to public.user_tenant_mapping
  * 
  * Body:
  * - auth_user_id: string (UUID from auth.users)
  * - email: string
  * - full_name: string (optional)
- * - role: customer|support_agent|support_manager|system_admin
+ * - role: customer|support_agent|support_manager (NOT system_admin - tenant users only)
  * - team_id: string UUID (optional)
  * - avatar_url: string URL (optional)
  * - is_active: boolean (default true)
@@ -133,7 +133,7 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
       tenantId,
       email: validated.email,
       role: validated.role,
-      admin: context.user?.email
+      adminId: context.userId
     })
     
     const supabase = createSupabaseAdminClient()

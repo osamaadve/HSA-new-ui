@@ -16,6 +16,12 @@ export function withRateLimit(
   config?: { limit: number; windowMs: number }
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
+    // Skip rate limiting in development mode
+    if (process.env.NODE_ENV === 'development') {
+      console.log('⚠️ Rate limiting skipped (development mode):', req.nextUrl.pathname)
+      return handler(req)
+    }
+
     const identifier = getRateLimitIdentifier(req, req.nextUrl.pathname)
     const rateLimitConfig = config || { limit: 60, windowMs: 60000 }
     const result = checkRateLimit(identifier, rateLimitConfig)
@@ -57,6 +63,12 @@ export function withCSRF(
   handler: (req: NextRequest) => Promise<NextResponse>
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
+    // Skip CSRF validation in development mode
+    if (process.env.NODE_ENV === 'development') {
+      console.log('⚠️ CSRF validation skipped (development mode):', req.nextUrl.pathname)
+      return handler(req)
+    }
+
     const validation = await validateCSRFForAPIRoute(req)
 
     if (!validation.valid) {
