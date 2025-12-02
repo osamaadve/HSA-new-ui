@@ -268,7 +268,7 @@ export default function TenantsPage() {
             </ModalDescription>
           </ModalHeader>
 
-          <div className="space-y-4">
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-2">
             <div className="grid gap-4 md:grid-cols-2">
               <Input
                 label="Tenant Name"
