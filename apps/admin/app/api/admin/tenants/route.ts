@@ -26,6 +26,7 @@ const createTenantSchema = z.object({
   owner_name: z.string().min(2).max(100),
   company_size: z.string().optional(),
   industry: z.string().optional(),
+  template_id: z.string().uuid().optional(),
 })
 
 /**
@@ -151,7 +152,7 @@ export const POST = withSystemAdminContext(async (request, context) => {
       ownerUserId = newUser.user.id
     }
 
-    // Call provisioning function
+    // Call provisioning function with optional template_id
     const { data: result, error } = await supabase
       .rpc('create_tenant_with_schema', {
         tenant_name_param: validatedData.name,
@@ -161,7 +162,8 @@ export const POST = withSystemAdminContext(async (request, context) => {
         owner_name_param: validatedData.owner_name,
         tenant_plan_param: validatedData.plan,
         company_size_param: validatedData.company_size,
-        industry_param: validatedData.industry
+        industry_param: validatedData.industry,
+        template_id_param: validatedData.template_id || null
       })
 
     if (error || !result?.success) {
