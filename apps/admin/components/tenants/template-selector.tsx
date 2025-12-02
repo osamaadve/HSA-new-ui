@@ -102,9 +102,10 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
   }
 
   return (
-    <div className={cn("space-y-3", className)}>
+    <div className={cn("space-y-2", className)}>
       <label className="text-sm font-medium">Select Template</label>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="max-h-[280px] overflow-y-auto rounded-lg border border-border/50 p-2">
+        <div className="grid gap-2 sm:grid-cols-2">
         {templates.map((template) => {
           const isSelected = value === template.id
           const colorClass = industryColors[template.industry] || industryColors.general
@@ -115,51 +116,40 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
               type="button"
               onClick={() => onChange(template.id)}
               className={cn(
-                "relative flex flex-col items-start gap-2 rounded-xl border-2 p-4 text-left transition-all hover:shadow-md",
+                "relative flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all hover:shadow-sm",
                 isSelected 
-                  ? "border-primary bg-primary/5 ring-2 ring-primary/20" 
-                  : "border-border hover:border-primary/50"
+                  ? "border-primary bg-primary/5" 
+                  : "border-border/50 hover:border-primary/50"
               )}
             >
               {/* Selection indicator */}
               {isSelected && (
-                <div className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Check className="h-3 w-3" />
+                <div className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="h-2.5 w-2.5" />
                 </div>
               )}
               
-              {/* Icon and title */}
-              <div className="flex items-center gap-3">
-                <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", colorClass)}>
-                  {iconMap[template.icon] || <Building2 className="h-6 w-6" />}
-                </div>
-                <div>
-                  <h4 className="font-medium">{template.name}</h4>
-                  <span className={cn(
-                    "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize",
-                    colorClass
-                  )}>
-                    {template.industry}
-                  </span>
-                </div>
+              {/* Icon */}
+              <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", colorClass)}>
+                {iconMap[template.icon] || <Building2 className="h-5 w-5" />}
               </div>
               
-              {/* Description */}
-              {template.description && (
-                <p className="line-clamp-2 text-xs text-muted-foreground">
-                  {template.description}
-                </p>
-              )}
-              
-              {/* Default badge */}
-              {template.is_default && (
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                  Default
-                </span>
-              )}
+              {/* Content */}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-medium truncate">{template.name}</h4>
+                  {template.is_default && (
+                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                      Default
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground capitalize">{template.industry}</p>
+              </div>
             </button>
           )
         })}
+        </div>
       </div>
     </div>
   )
