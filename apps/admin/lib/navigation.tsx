@@ -9,6 +9,7 @@ import {
   BarChart3,
   Users2,
   ClipboardList,
+  LayoutTemplate,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -22,6 +23,11 @@ export const systemAdminNavigation: NavigationItem[] = [
     label: "Tenants",
     href: "/tenants",
     icon: <Building2 className="h-4 w-4" />,
+  },
+  {
+    label: "Templates",
+    href: "/templates",
+    icon: <LayoutTemplate className="h-4 w-4" />,
   },
   {
     label: "Global Users",

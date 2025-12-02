@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Layers3, Plus, RefreshCw, Building2, Users, Ticket } from "lucide-react"
+import { Layers3, Plus, RefreshCw, Building2, Users, Ticket, LayoutTemplate } from "lucide-react"
 
 import { AppShell } from "@/components/layout/app-shell"
 import { StatCard } from "@/components/ui/card"
@@ -34,6 +34,7 @@ type DashboardStats = {
   totalTickets: number
   totalUsers: number
   avgResponseTime: string
+  totalTemplates: number
 }
 
 export default function DashboardPage() {
@@ -46,6 +47,7 @@ export default function DashboardPage() {
     totalTickets: 0,
     totalUsers: 0,
     avgResponseTime: "--",
+    totalTemplates: 0,
   })
   const [recentTenants, setRecentTenants] = useState<Tenant[]>([])
 
@@ -96,6 +98,17 @@ export default function DashboardPage() {
         setStats(prev => ({
           ...prev,
           totalUsers: usersData.totalCount || usersData.meta?.total || 0,
+        }))
+      }
+
+      // Fetch templates count
+      const templatesRes = await fetch('/api/admin/templates')
+      if (templatesRes.ok) {
+        const templatesData = await templatesRes.json()
+        const activeTemplates = (templatesData.templates || []).filter((t: any) => t.is_active)
+        setStats(prev => ({
+          ...prev,
+          totalTemplates: activeTemplates.length,
         }))
       }
 
@@ -156,6 +169,14 @@ export default function DashboardPage() {
       change: "Last 30 days", 
       positive: true, 
       trendValue: 12 
+    },
+    { 
+      title: "Templates", 
+      value: loading ? "--" : stats.totalTemplates.toString(), 
+      change: "Active templates", 
+      positive: true, 
+      trendValue: 0,
+      href: "/templates"
     },
   ]
 
