@@ -27,6 +27,7 @@ import { toast } from "@/components/ui/use-toast"
 import { systemAdminNavigation } from "@/lib/navigation"
 import { Tenant } from "@/lib/types/tenant"
 import { TenantsTable } from "@/components/tenants/tenants-table"
+import { TemplateSelector } from "@/components/tenants/template-selector"
 
 export default function TenantsPage() {
   const [query, setQuery] = useState("")
@@ -44,6 +45,7 @@ export default function TenantsPage() {
     subscription_tier: "professional",
     company_size: "",
     industry: "",
+    template_id: undefined as string | undefined,
   })
 
   // Fetch tenants on mount and when filters change
@@ -119,6 +121,7 @@ export default function TenantsPage() {
         subscription_tier: "professional",
         company_size: "",
         industry: "",
+        template_id: undefined,
       })
 
       // Refresh tenants list immediately
@@ -338,6 +341,16 @@ export default function TenantsPage() {
                 }
               />
             </div>
+            
+            {/* Template Selection */}
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <TemplateSelector
+                value={createFormData.template_id}
+                onChange={(templateId) =>
+                  setCreateFormData({ ...createFormData, template_id: templateId })
+                }
+              />
+            </div>
           </div>
 
           <ModalFooter>
@@ -353,6 +366,7 @@ export default function TenantsPage() {
                   subscription_tier: "professional",
                   company_size: "",
                   industry: "",
+                  template_id: undefined,
                 })
               }}
             >

@@ -24,6 +24,8 @@ export interface Tenant extends Record<string, unknown> {
     features?: TenantFeatures
     user_count?: number
     storage_usage?: number // in bytes
+    template_id?: string
+    template_name?: string
 }
 
 export interface CreateTenantRequest {
@@ -34,6 +36,7 @@ export interface CreateTenantRequest {
     plan: SubscriptionTier
     company_size?: string
     industry?: string
+    template_id?: string
 }
 
 export interface UpdateTenantRequest {
