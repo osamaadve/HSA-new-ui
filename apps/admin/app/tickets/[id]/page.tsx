@@ -14,7 +14,7 @@ import { formatDateTime, formatRelativeTime } from '@/lib/utils'
 interface TicketDetails {
   id: string
   ticket_number: string
-  title: string
+  subject: string
   description?: string
   status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
   source: string
@@ -22,66 +22,53 @@ interface TicketDetails {
   metadata?: Record<string, any>
   created_at: string
   updated_at: string
-  assigned_at?: string
   first_response_at?: string
   resolved_at?: string
   closed_at?: string
   sla_deadline?: string
-  priority: {
+  priority?: {
     id: string
     name: string
     level: number
     color: string
-    sla_hours: number
+    response_time_hours: number
   }
-  category: {
+  category?: {
     id: string
     name: string
     description?: string
-    color: string
   }
   assignee?: {
     id: string
-    name: string
+    full_name: string
     email: string
     avatar_url?: string
-    role: string
-    team_id?: string
   }
-  customer: {
+  requester?: {
     id: string
-    name: string
+    full_name: string
     email: string
     avatar_url?: string
-    phone?: string
-    settings?: Record<string, any>
   }
   team?: {
     id: string
     name: string
-    description?: string
-    settings?: Record<string, any>
-  }
-  sla_status?: {
-    status: string
-    time_remaining_minutes: number
-    is_breached: boolean
-    breach_severity: number
   }
 }
 
 interface TicketMessage {
   id: string
-  message: string
-  message_type: 'note' | 'reply'
+  ticket_id: string
+  sender_id: string
+  content: string
   is_internal: boolean
   created_at: string
-  user: {
+  sender?: {
     id: string
-    name: string
+    full_name: string
     email: string
     avatar_url?: string
-    role: string
+    role?: string
   }
   attachments?: any[]
 }
@@ -300,7 +287,7 @@ export default function TicketDetailPage() {
           
           <div>
             <h1 className="text-2xl font-bold">{ticket.ticket_number}</h1>
-            <p className="text-muted-foreground">{ticket.title}</p>
+            <p className="text-muted-foreground">{ticket.subject}</p>
           </div>
         </div>
 
@@ -342,14 +329,14 @@ export default function TicketDetailPage() {
                 <CardTitle>Ticket Details</CardTitle>
                 <div className="flex items-center space-x-2">
                   <StatusBadge status={ticket.status as any} />
-                  <PriorityBadge priority={ticket.priority.name as any} />
+                  <PriorityBadge priority={ticket.priority?.name as any} />
                 </div>
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <h3 className="font-semibold text-lg mb-2">{ticket.title}</h3>
+                  <h3 className="font-semibold text-lg mb-2">{ticket.subject}</h3>
                   {ticket.description && (
                     <div className="prose max-w-none">
                       <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
@@ -522,27 +509,24 @@ export default function TicketDetailPage() {
           {/* Customer Info */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Customer</CardTitle>
+              <CardTitle className="text-base">Requester</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-center space-x-3">
-                {ticket.customer.avatar_url ? (
+                {ticket.requester?.avatar_url ? (
                   <img
-                    src={ticket.customer.avatar_url}
-                    alt={ticket.customer.name}
+                    src={ticket.requester.avatar_url}
+                    alt={ticket.requester.full_name}
                     className="h-10 w-10 rounded-full"
                   />
                 ) : (
                   <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                    {ticket.customer.name.charAt(0)}
+                    {ticket.requester?.full_name?.charAt(0) || '?'}
                   </div>
                 )}
                 <div>
-                  <p className="font-medium">{ticket.customer.name}</p>
-                  <p className="text-sm text-muted-foreground">{ticket.customer.email}</p>
-                  {ticket.customer.phone && (
-                    <p className="text-sm text-muted-foreground">{ticket.customer.phone}</p>
-                  )}
+                  <p className="font-medium">{ticket.requester?.full_name}</p>
+                  <p className="text-sm text-muted-foreground">{ticket.requester?.email}</p>
                 </div>
               </div>
             </CardContent>
@@ -559,20 +543,17 @@ export default function TicketDetailPage() {
                   {ticket.assignee.avatar_url ? (
                     <img
                       src={ticket.assignee.avatar_url}
-                      alt={ticket.assignee.name}
+                      alt={ticket.assignee.full_name}
                       className="h-8 w-8 rounded-full"
                     />
                   ) : (
                     <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm">
-                      {ticket.assignee.name.charAt(0)}
+                      {ticket.assignee.full_name?.charAt(0) || '?'}
                     </div>
                   )}
                   <div>
-                    <p className="font-medium">{ticket.assignee.name}</p>
+                    <p className="font-medium">{ticket.assignee.full_name}</p>
                     <div className="flex items-center space-x-2">
-                      <Badge variant="outline" size="sm">
-                        {ticket.assignee.role.replace('_', ' ')}
-                      </Badge>
                       <UserOnlineStatus userId={ticket.assignee.id} showLastSeen />
                     </div>
                   </div>
@@ -599,13 +580,13 @@ export default function TicketDetailPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Priority:</span>
-                  <PriorityBadge priority={ticket.priority.name as any} />
+                  <PriorityBadge priority={ticket.priority?.name as any} />
                 </div>
                 
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Category:</span>
                   <Badge variant="outline" size="sm">
-                    {ticket.category.name}
+                    {ticket.category?.name || 'Uncategorized'}
                   </Badge>
                 </div>
                 

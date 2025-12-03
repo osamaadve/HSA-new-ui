@@ -83,7 +83,11 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: tickets.map(({ total_count, ...ticket }: any) => ticket),
+      data: tickets.map(({ total_count, ticket_id, ticket_status, ...ticket }: any) => ({
+        id: ticket_id,
+        status: ticket_status,
+        ...ticket
+      })),
       meta: {
         total,
         page,
@@ -109,11 +113,11 @@ export const POST = withAuthenticatedContext(async (request, context) => {
 
     const body = await request.json()
     const {
-      title,
+      subject,
       description,
       priority_id,
       category_id,
-      customer_id,
+      requester_id,
       assignee_id,
       team_id,
       source = 'web',
@@ -122,27 +126,27 @@ export const POST = withAuthenticatedContext(async (request, context) => {
     } = body
 
     // Validation
-    if (!title || !priority_id || !category_id) {
+    if (!subject || !priority_id || !category_id) {
       return NextResponse.json(
-        { error: 'Title, priority_id, and category_id are required' },
+        { error: 'Subject, priority_id, and category_id are required' },
         { status: 400 }
       )
     }
 
     // Check permissions
-    if (context.userRole === 'customer' && customer_id && customer_id !== context.userId) {
+    if (context.userRole === 'customer' && requester_id && requester_id !== context.userId) {
       return NextResponse.json(
         { error: 'Customers can only create tickets for themselves' },
         { status: 403 }
       )
     }
 
-    // Set customer_id if not provided
-    const finalCustomerId = customer_id || (context.userRole === 'customer' ? context.userId : null)
+    // Set requester_id if not provided
+    const finalRequesterId = requester_id || (context.userRole === 'customer' ? context.userId : null)
     
-    if (!finalCustomerId) {
+    if (!finalRequesterId) {
       return NextResponse.json(
-        { error: 'customer_id is required when creating tickets' },
+        { error: 'requester_id is required when creating tickets' },
         { status: 400 }
       )
     }
@@ -151,11 +155,11 @@ export const POST = withAuthenticatedContext(async (request, context) => {
     const { data, error } = await supabase.rpc('create_ticket', {
       p_tenant_id: context.tenantId,
       p_ticket_data: {
-        title: title.trim(),
+        subject: subject.trim(),
         description: description?.trim(),
         priority_id,
         category_id,
-        customer_id: finalCustomerId,
+        requester_id: finalRequesterId,
         assignee_id: assignee_id || null,
         team_id: team_id || null,
         source,
@@ -185,7 +189,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       }
       if (error.message?.includes('at least 5 characters')) {
         return NextResponse.json(
-          { error: 'Title must be at least 5 characters long' },
+          { error: 'Subject must be at least 5 characters long' },
           { status: 400 }
         )
       }

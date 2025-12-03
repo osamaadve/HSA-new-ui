@@ -17,7 +17,7 @@ import { formatRelativeTime, formatDateTime } from '@/lib/utils'
 interface Ticket {
   id: string
   ticket_number: string
-  title: string
+  subject: string
   description?: string
   status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
   source: string
@@ -25,33 +25,20 @@ interface Ticket {
   created_at: string
   updated_at: string
   sla_deadline?: string
-  priority: {
-    id: string
-    name: string
-    level: number
-    color: string
-  }
-  category: {
-    id: string
-    name: string
-    color: string
-  }
-  assignee?: {
-    id: string
-    name: string
-    email: string
-    avatar_url?: string
-  }
-  customer: {
-    id: string
-    name: string
-    email: string
-    avatar_url?: string
-  }
-  team?: {
-    id: string
-    name: string
-  }
+  priority_id?: string
+  priority_name?: string
+  priority_level?: number
+  priority_color?: string
+  category_id?: string
+  category_name?: string
+  assignee_id?: string
+  assignee_name?: string
+  assignee_email?: string
+  requester_id: string
+  requester_name?: string
+  requester_email?: string
+  team_id?: string
+  team_name?: string
 }
 
 export default function TicketsPage() {
@@ -376,7 +363,7 @@ export default function TicketsPage() {
                                     {ticket.ticket_number}
                                   </Badge>
                                   <StatusBadge status={ticket.status as any} />
-                                  <PriorityBadge priority={ticket.priority.name as any} />
+                                  <PriorityBadge priority={ticket.priority_name as any} />
                                 </div>
                                 
                                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
@@ -384,7 +371,7 @@ export default function TicketsPage() {
                                     onClick={() => router.push(`/tickets/${ticket.id}`)}
                                     className="hover:text-primary text-left"
                                   >
-                                    {ticket.title}
+                                    {ticket.subject}
                                   </button>
                                 </h3>
                                 
@@ -396,7 +383,7 @@ export default function TicketsPage() {
                                 
                                 <div className="flex items-center space-x-4 text-xs text-muted-foreground">
                                   <span>
-                                    Customer: {ticket.customer.name}
+                                    Customer: {ticket.requester_name}
                                   </span>
                                   <span>•</span>
                                   <span>
@@ -414,21 +401,13 @@ export default function TicketsPage() {
                               </div>
                               
                               <div className="flex items-center space-x-3 ml-4">
-                                {ticket.assignee ? (
+                                {ticket.assignee_id ? (
                                   <div className="flex items-center space-x-2">
-                                    {ticket.assignee.avatar_url ? (
-                                      <img
-                                        src={ticket.assignee.avatar_url}
-                                        alt={ticket.assignee.name}
-                                        className="h-6 w-6 rounded-full"
-                                      />
-                                    ) : (
-                                      <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs">
-                                        {ticket.assignee.name.charAt(0)}
-                                      </div>
-                                    )}
+                                    <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs">
+                                      {ticket.assignee_name?.charAt(0) || '?'}
+                                    </div>
                                     <span className="text-sm font-medium">
-                                      {ticket.assignee.name}
+                                      {ticket.assignee_name}
                                     </span>
                                   </div>
                                 ) : (

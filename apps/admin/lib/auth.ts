@@ -36,16 +36,35 @@ export interface SessionData {
 
 // Server-side authentication helpers
 export class AuthService {
-  private supabase = createSupabaseServerClient()
-  private helper = createSupabaseHelper(this.supabase)
+  private supabasePromise: ReturnType<typeof createSupabaseServerClient> | null = null
+  private helperPromise: Promise<ReturnType<typeof createSupabaseHelper>> | null = null
+
+  // Lazy initialization of supabase client
+  private async getSupabase() {
+    if (!this.supabasePromise) {
+      this.supabasePromise = createSupabaseServerClient()
+    }
+    return this.supabasePromise
+  }
+
+  // Lazy initialization of helper
+  private async getHelper() {
+    if (!this.helperPromise) {
+      this.helperPromise = this.getSupabase().then(client => createSupabaseHelper(client))
+    }
+    return this.helperPromise
+  }
 
   // Get current session with user data and tenant context
   async getSession(): Promise<SessionData> {
     try {
+      const supabase = await this.getSupabase()
+      const helper = await this.getHelper()
+      
       // Get enhanced session data from session manager
       const enhancedSession = await sessionManager.getEnhancedSessionData()
       
-      const { data: { session } } = await this.supabase.auth.getSession()
+      const { data: { session } } = await supabase.auth.getSession()
       
       if (!session?.user) {
         return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
@@ -65,7 +84,7 @@ export class AuthService {
         // Set tenant context in database if we have valid claims
         if (claims.schema_name) {
           try {
-            await this.helper.setTenantContext(claims.schema_name)
+            await helper.setTenantContext(claims.schema_name)
           } catch (contextError) {
             console.error('Failed to set tenant context:', contextError)
             return { user: null, tenant: null, claims: null, persistentSession: null, sessionValid: false }
@@ -74,7 +93,7 @@ export class AuthService {
       }
 
       // Get detailed user information from tenant schema (if context is set)
-      const userData = await this.helper.getCurrentUser()
+      const userData = await helper.getCurrentUser()
       
       if (!userData) {
         return { user: null, tenant: null, claims, persistentSession: enhancedSession.sessionData, sessionValid: false }
@@ -128,7 +147,8 @@ export class AuthService {
     
     if (!user) return false
     
-    return this.helper.checkPermission(user.id, action, resource)
+    const helper = await this.getHelper()
+    return helper.checkPermission(user.id, action, resource)
   }
 
   // Check if user has required role
@@ -166,7 +186,8 @@ export class AuthService {
   // Sign in with email and password
   async signIn(email: string, password: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const { error } = await this.supabase.auth.signInWithPassword({
+      const supabase = await this.getSupabase()
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password
       })
@@ -177,7 +198,7 @@ export class AuthService {
 
       // Update last login timestamp
       try {
-        await this.supabase
+        await supabase
           .from('users')
           .update({ last_login: new Date().toISOString() })
           .eq('email', email)
@@ -195,7 +216,8 @@ export class AuthService {
   // Sign out
   async signOut(): Promise<{ success: boolean; error?: string }> {
     try {
-      const { error } = await this.supabase.auth.signOut()
+      const supabase = await this.getSupabase()
+      const { error } = await supabase.auth.signOut()
       
       if (error) {
         return { success: false, error: error.message }
@@ -222,8 +244,10 @@ export class AuthService {
         return { success: false, error: 'Insufficient permissions' }
       }
 
+      const supabase = await this.getSupabase()
+      
       // Create auth user
-      const { data: authData, error: authError } = await this.supabase.auth.admin.createUser({
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: userData.email,
         password: userData.password || Math.random().toString(36).slice(-12),
         email_confirm: true
@@ -234,7 +258,7 @@ export class AuthService {
       }
 
       // Create user record in tenant schema
-      const { data: userRecord, error: userError } = await this.supabase
+      const { data: userRecord, error: userError } = await supabase
         .from('users')
         .insert({
           id: authData.user.id,
@@ -250,7 +274,7 @@ export class AuthService {
 
       if (userError || !userRecord) {
         // Clean up auth user if database insert fails
-        await this.supabase.auth.admin.deleteUser(authData.user.id)
+        await supabase.auth.admin.deleteUser(authData.user.id)
         return { success: false, error: userError?.message || 'Failed to create user record' }
       }
 
@@ -296,7 +320,8 @@ export class AuthService {
         return { success: false, error: 'Insufficient permissions' }
       }
 
-      const { error } = await this.supabase
+      const supabase = await this.getSupabase()
+      const { error } = await supabase
         .from('users')
         .update(updates)
         .eq('id', userId)
@@ -314,7 +339,8 @@ export class AuthService {
   // Reset password (admin only)
   async resetPassword(email: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const { error } = await this.supabase.auth.admin.generateLink({
+      const supabase = await this.getSupabase()
+      const { error } = await supabase.auth.admin.generateLink({
         type: 'recovery',
         email
       })

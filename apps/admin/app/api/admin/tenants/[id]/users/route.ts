@@ -3,9 +3,11 @@ import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
-// Validation schema for user creation
+// Validation schema for user creation - supports both "create new" and "assign existing"
 const createUserSchema = z.object({
-  auth_user_id: z.string().uuid('Invalid auth user ID'),
+  // When creating new user: auth_user_id is optional (will be created)
+  // When assigning existing: auth_user_id is required
+  auth_user_id: z.string().uuid('Invalid auth user ID').optional(),
   email: z.string().email('Invalid email address'),
   full_name: z.string().min(1, 'Full name is required').max(255).optional(),
   role: z.enum(['customer', 'support_agent', 'support_manager'], {
@@ -14,6 +16,9 @@ const createUserSchema = z.object({
   team_id: z.string().uuid('Invalid team ID').optional().nullable(),
   avatar_url: z.string().url('Invalid avatar URL').optional().nullable(),
   is_active: z.boolean().default(true),
+  // New fields for creating new users
+  password: z.string().min(8, 'Password must be at least 8 characters').optional(),
+  send_invite: z.boolean().default(true), // Send password reset email
 })
 
 // Validation schema for search/filter params
@@ -112,14 +117,20 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * POST /api/admin/tenants/[id]/users
  * Create a new user in tenant's isolated schema and link to public.user_tenant_mapping
  * 
+ * Supports two modes:
+ * 1. Assign existing user: Provide auth_user_id of an existing auth user
+ * 2. Create new user: Omit auth_user_id, provide email and optional password
+ * 
  * Body:
- * - auth_user_id: string (UUID from auth.users)
- * - email: string
+ * - auth_user_id: string (UUID from auth.users) - OPTIONAL, if omitted creates new auth user
+ * - email: string (required)
  * - full_name: string (optional)
  * - role: customer|support_agent|support_manager (NOT system_admin - tenant users only)
  * - team_id: string UUID (optional)
  * - avatar_url: string URL (optional)
  * - is_active: boolean (default true)
+ * - password: string (optional, only for creating new users, min 8 chars)
+ * - send_invite: boolean (default true, sends password reset email if no password provided)
  */
 export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
   try {
@@ -129,23 +140,107 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
     // Validate request body
     const validated = createUserSchema.parse(body)
     
-    console.log('➕ Creating tenant user:', {
-      tenantId,
-      email: validated.email,
-      role: validated.role,
-      adminId: context.userId
-    })
-    
     const supabase = createSupabaseAdminClient()
+    let authUserId = validated.auth_user_id
+    let createdNewAuthUser = false
     
-    // Call the database function
+    // If no auth_user_id provided, we need to create a new auth user
+    if (!authUserId) {
+      console.log('🆕 Creating new auth user for tenant:', {
+        tenantId,
+        email: validated.email,
+        role: validated.role,
+        adminId: context.userId
+      })
+      
+      // Check if email already exists in auth
+      const { data: { users: existingUsers } } = await supabase.auth.admin.listUsers()
+      const existingUser = existingUsers?.find(u => u.email?.toLowerCase() === validated.email.toLowerCase())
+      
+      if (existingUser) {
+        return NextResponse.json(
+          { error: 'A user with this email already exists. Use "Assign Existing User" to add them to this tenant.' },
+          { status: 409 }
+        )
+      }
+      
+      // Generate password if not provided
+      const password = validated.password || Math.random().toString(36).slice(-12) + 'A1!'
+      const shouldSendInvite = validated.send_invite && !validated.password
+      
+      // Create auth user
+      const { data: newAuthUser, error: authError } = await supabase.auth.admin.createUser({
+        email: validated.email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          name: validated.full_name || '',
+          full_name: validated.full_name || '',
+          avatar_url: validated.avatar_url || null
+        }
+      })
+      
+      if (authError || !newAuthUser.user) {
+        console.error('❌ Error creating auth user:', authError)
+        return NextResponse.json(
+          { error: 'Failed to create user account', details: authError?.message },
+          { status: 400 }
+        )
+      }
+      
+      authUserId = newAuthUser.user.id
+      createdNewAuthUser = true
+      
+      console.log('✅ Created auth user:', { authUserId, email: validated.email })
+      
+      // Send password reset email if no password was provided
+      if (shouldSendInvite) {
+        try {
+          await supabase.auth.resetPasswordForEmail(validated.email, {
+            redirectTo: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/auth/reset-password`
+          })
+          console.log('📧 Sent password reset email to:', validated.email)
+        } catch (emailError) {
+          console.error('⚠️ Failed to send password reset email:', emailError)
+          // Don't fail the request, just log the error
+        }
+      }
+    } else {
+      console.log('➕ Assigning existing user to tenant:', {
+        tenantId,
+        authUserId,
+        email: validated.email,
+        role: validated.role,
+        adminId: context.userId
+      })
+    }
+    
+    // Prepare user data for tenant creation
+    const userData = {
+      auth_user_id: authUserId,
+      email: validated.email,
+      full_name: validated.full_name || '',
+      role: validated.role,
+      team_id: validated.team_id || null,
+      avatar_url: validated.avatar_url || null,
+      is_active: validated.is_active
+    }
+    
+    // Call the database function to create tenant user
     const { data, error } = await supabase.rpc('admin_create_tenant_user', {
       tenant_id_param: tenantId,
-      user_data: validated as any,
+      user_data: userData as any,
     })
     
     if (error) {
       console.error('❌ Error creating tenant user:', error)
+      
+      // Cleanup: Delete auth user if we created one
+      if (createdNewAuthUser && authUserId) {
+        await supabase.auth.admin.deleteUser(authUserId)
+        console.log('🗑️ Cleaned up auth user after tenant user creation failure')
+      }
+      
       return NextResponse.json(
         { error: 'Failed to create user', details: error.message },
         { status: 500 }
@@ -153,6 +248,12 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
     }
     
     if (!data || !data.success) {
+      // Cleanup: Delete auth user if we created one
+      if (createdNewAuthUser && authUserId) {
+        await supabase.auth.admin.deleteUser(authUserId)
+        console.log('🗑️ Cleaned up auth user after tenant user creation failure')
+      }
+      
       const statusCode = data?.error?.includes('already exists') ? 409 : 400
       return NextResponse.json(
         { error: data?.error || 'Failed to create user' },
@@ -162,10 +263,14 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
     
     console.log('✅ Created tenant user:', {
       userId: data.user?.id,
-      email: validated.email
+      email: validated.email,
+      createdNewAuthUser
     })
     
-    return NextResponse.json(data, { status: 201 })
+    return NextResponse.json({
+      ...data,
+      created_new_auth_user: createdNewAuthUser
+    }, { status: 201 })
     
   } catch (error) {
     console.error('❌ Unexpected error in POST /api/admin/tenants/[id]/users:', error)

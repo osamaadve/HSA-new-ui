@@ -80,7 +80,37 @@ export function withSchemaContext(
       // Extract context from headers (set by middleware)
       let { tenantId, schemaName, userId, userRole } = getContextFromHeaders(request)
       
-      // For system admin routes, check system_admins table directly if no role in headers
+      // If we have a session but missing context, try to extract from JWT claims / session metadata
+      if (session?.user?.id && (!userId || !userRole || !tenantId)) {
+        const user = session.user
+        
+        // Try to get user info from session if not in headers
+        if (!userId) {
+          userId = user.id
+        }
+        
+        // Try to get role from JWT claims (app_metadata) or user_metadata
+        if (!userRole) {
+          userRole = user.app_metadata?.tenant_role || 
+                     user.user_metadata?.role || 
+                     null
+        }
+        
+        // Try to get tenant context from JWT claims
+        if (!tenantId) {
+          tenantId = user.app_metadata?.tenant_id || 
+                     user.user_metadata?.tenant_id || 
+                     null
+        }
+        
+        if (!schemaName) {
+          schemaName = user.app_metadata?.schema_name || 
+                       user.user_metadata?.schema_name || 
+                       null
+        }
+      }
+      
+      // For system admin routes, check system_admins table directly if no role found yet
       if (allowedRoles?.includes('system_admin') && !userRole && session?.user?.id) {
         const { data: adminCheck } = await supabase
           .from('system_admins')
@@ -94,6 +124,37 @@ export function withSchemaContext(
           userRole = 'system_admin'
           userId = session.user.id
           console.log(`✅ System admin verified in API route: ${session.user.email}`)
+        }
+      }
+      
+      // For non-system-admin users without role, check user_tenant_mapping
+      if (!userRole && session?.user?.id) {
+        // If we have tenantId, use it to filter
+        let query = supabase
+          .from('user_tenant_mapping')
+          .select('role, tenant_id, tenants!inner(schema_name)')
+          .eq('user_id', session.user.id)
+          .eq('is_active', true)
+        
+        if (tenantId) {
+          query = query.eq('tenant_id', tenantId)
+        }
+        
+        const { data: mapping } = await query.single()
+        
+        if (mapping) {
+          userRole = mapping.role
+          userId = session.user.id
+          
+          // Also set tenant context if not already set
+          if (!tenantId) {
+            tenantId = mapping.tenant_id
+          }
+          if (!schemaName && mapping.tenants) {
+            schemaName = (mapping.tenants as any).schema_name
+          }
+          
+          console.log(`✅ User role from tenant mapping: ${userRole}, tenant: ${tenantId}`)
         }
       }
 
@@ -161,8 +222,8 @@ export function withSchemaContext(
       const response = await handler(
         request,
         {
-          tenantId: tenantId || (isSystemAdmin ? null : ''),
-          schemaName: schemaName || (isSystemAdmin ? null : ''),
+          tenantId: tenantId || '',
+          schemaName: schemaName || '',
           userId: userId || undefined,
           userRole: userRole || undefined
         },
