@@ -1,54 +1,63 @@
 # 🎫 HSA - Help Desk Support Application
 
-**Multi-Tenant Support Ticketing System**  
-**Current Progress:** 42% Complete | Phase 2: 85%  
-**Last Updated:** November 30, 2024
+**Multi-Tenant Support Ticketing System with PostgreSQL Schema Isolation**  
+**Current Progress:** ~74% Complete  
+**Last Updated:** December 3, 2025
 
 ---
 
 ## 🚀 **Quick Start**
 
-### **For AI Agents & Developers:**
+### **For Developers:**
 
-📁 **[ai-context-dev-plan/](ai-context-dev-plan/)** ← **START HERE!**
+```bash
+# Install dependencies
+npm install
 
-- Complete context package for development
-- Current status, priorities, and roadmap
-- Authentication & architecture documentation
-- Task-specific reading lists
-- 15-45 minute onboarding
+# Start development server
+npm run dev
+
+# Access admin panel
+http://localhost:3000
+```
 
 ### **For Architecture Understanding:**
 
 📁 **[Doc/](Doc/)** ← Documentation Hub
 
-- Multi-tenancy architecture guides
-- SQL scripts and references
-- System design documentation
+- `Doc/DEVELOPMENT_PLAN/` - Implementation checklist and phases
+- `Doc/TENANT_ARCHITECTURE_VISUAL.md` - Multi-tenancy design
+- `Doc/AUTHENTICATION/` - Auth system documentation
 
 ---
 
 ## 📊 **Current Status**
 
-| Phase                    | Completion | Status         |
-| ------------------------ | ---------- | -------------- |
-| Phase 1: Foundation      | 100%       | ✅ Complete    |
-| Phase 2: Backend         | 85%        | 🟡 In Progress |
-| Phase 3: Admin Dashboard | 30%        | 🟡 In Progress |
+| Phase                    | Completion | Status              |
+| ------------------------ | ---------- | ------------------- |
+| Phase 1: Foundation      | 100%       | ✅ Complete         |
+| Phase 2: Backend         | 95%        | ✅ Complete         |
+| Phase 3: Admin Dashboard | 90%        | ✅ Complete         |
+| Phase 4: End-User Apps   | 100%       | ✅ Web UIs Complete |
+| Phase 5: Advanced        | 50%        | 🟡 In Progress      |
+| Phase 6: Production      | 10%        | 🟡 Pending          |
 
 **Key Accomplishments:**
 
-- ✅ Schema isolation (schema-per-tenant)
-- ✅ Authentication system (100% complete)
-- ✅ All 4 user roles implemented
-- ✅ System admin backend complete
-- ✅ Session management & monitoring
+- ✅ Schema isolation (schema-per-tenant) with 49 migrations
+- ✅ Authentication system with JWT tenant context
+- ✅ All 4 user roles (customer, agent, manager, admin)
+- ✅ Complete role-based web UIs
+- ✅ Real-time updates and notifications
+- ✅ AI chatbot edge function (GPT-4)
+- ✅ Auto-assignment algorithms
+- ✅ Arabic RTL support
 
-**Next Up:**
+**Remaining Work:**
 
-- Complete API layer (Teams, Users, Tickets)
-- Build System Admin UI
-- Enhance Tenant Management UI
+- AI chat widget UI integration
+- Full analytics API implementation
+- Production deployment setup
 
 ---
 
@@ -56,53 +65,69 @@
 
 ```
 HSA/
-├── ai-context-dev-plan/        ⭐ START HERE FOR CONTEXT
-│   ├── README.md              (Master guide)
-│   ├── CURRENT_DEVELOPMENT_STATUS.md
-│   ├── NEXT_STEPS_AND_PRIORITIES.md
-│   ├── TASK_TRACKER_2.1_2.3.md
-│   └── [Authentication docs...]
-│
-├── Doc/                        📚 ARCHITECTURE & GUIDES
-│   ├── INDEX.md               (Documentation hub)
-│   ├── TENANT_ARCHITECTURE_VISUAL.md
-│   └── [Other docs...]
-│
-├── apps/admin/                 💻 ADMIN APPLICATION
+├── apps/admin/                 💻 NEXT.JS ADMIN APPLICATION
 │   ├── app/
-│   │   ├── api/              (Backend API routes)
-│   │   ├── login/            (Auth UI)
-│   │   └── dashboard/        (Main dashboard)
-│   └── middleware.ts          (Request interceptor)
+│   │   ├── api/               (Backend API routes)
+│   │   ├── (agent)/           (Agent role pages)
+│   │   ├── (customer)/        (Customer role pages)
+│   │   ├── (manager)/         (Manager role pages)
+│   │   ├── dashboard/         (System admin dashboard)
+│   │   └── tenants/           (Tenant management)
+│   ├── components/
+│   │   ├── realtime/          (Live updates, notifications)
+│   │   ├── shared/            (Common components)
+│   │   └── tenants/           (Tenant UI components)
+│   ├── lib/
+│   │   ├── auth/              (Route config, auth helpers)
+│   │   └── api/               (API utilities)
+│   └── middleware.ts          (Auth, rate limiting)
 │
-├── supabase/migrations/        🗄️ DATABASE SCHEMA
-│   └── [Migration files...]
+├── supabase/
+│   ├── migrations/            🗄️ 49 SQL MIGRATIONS
+│   └── functions/             ⚡ EDGE FUNCTIONS
+│       ├── ai-chat/           (GPT-4 chatbot)
+│       ├── auto-assignment/   (Ticket routing)
+│       ├── sla-management/    (SLA tracking)
+│       └── notifications/     (Push notifications)
+│
+├── Doc/                        📚 DOCUMENTATION
+│   ├── DEVELOPMENT_PLAN/      (Implementation checklist)
+│   ├── AUTHENTICATION/        (Auth system docs)
+│   └── Database Architecture/ (Schema design)
 │
 └── scripts/                    🔧 SQL UTILITIES
-    └── [Tenant management scripts...]
 ```
 
 ---
 
-## 🎯 **For Different Audiences**
+## 🎯 **Role-Based Features**
 
-### **AI Agents / New Developers:**
+### **System Admin**
 
-1. Read [`ai-context-dev-plan/README.md`](ai-context-dev-plan/README.md)
-2. Follow the reading order provided
-3. Get complete context in 15-45 minutes
+- Tenant management (create, configure, users)
+- Global user management
+- System settings and templates
+- Cross-tenant analytics
 
-### **Architects / Understanding System:**
+### **Support Manager**
 
-1. Start with [`Doc/TENANT_QUICK_VISUAL.md`](Doc/TENANT_QUICK_VISUAL.md)
-2. Deep dive in [`Doc/TENANT_ARCHITECTURE_VISUAL.md`](Doc/TENANT_ARCHITECTURE_VISUAL.md)
-3. Review [`Doc/INDEX.md`](Doc/INDEX.md) for all docs
+- Team performance dashboards
+- SLA compliance monitoring
+- Agent workload management
+- Escalation handling
 
-### **DevOps / Database:**
+### **Support Agent**
 
-1. Check [`scripts/README.md`](scripts/README.md)
-2. Review migration files in `supabase/migrations/`
-3. Use tenant management scripts
+- Real-time ticket queue
+- Ticket claim and assignment
+- Customer communication
+- Knowledge base access
+
+### **Customer**
+
+- Submit and track tickets
+- Conversation thread with support
+- Ticket history and status
 
 ---
 
@@ -136,34 +161,31 @@ HSA/
 
 ## 📖 **Essential Documentation**
 
-### **Must Read:**
+### **Development:**
 
-- [`ai-context-dev-plan/README.md`](ai-context-dev-plan/README.md) - Start here
-- [`ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md`](ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md) - Current state
-- [`ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md`](ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md) - Roadmap
+- [`Doc/DEVELOPMENT_PLAN/IMPLEMENTATION_CHECKLIST.md`](Doc/DEVELOPMENT_PLAN/IMPLEMENTATION_CHECKLIST.md) - Progress tracker
+- [`Doc/DEVELOPMENT_PLAN/PROJECT_SUMMARY.md`](Doc/DEVELOPMENT_PLAN/PROJECT_SUMMARY.md) - Project overview
 
 ### **Architecture:**
 
 - [`Doc/TENANT_ARCHITECTURE_VISUAL.md`](Doc/TENANT_ARCHITECTURE_VISUAL.md) - Multi-tenancy design
+- [`Doc/SCHEMA_ISOLATION_IMPLEMENTATION.md`](Doc/SCHEMA_ISOLATION_IMPLEMENTATION.md) - Schema isolation
 - [`Doc/AUTH_TENANT_INTEGRATION.md`](Doc/AUTH_TENANT_INTEGRATION.md) - Auth integration
 
 ### **Reference:**
 
 - [`Doc/INDEX.md`](Doc/INDEX.md) - Complete documentation index
-- [`ai-context-dev-plan/DOCUMENTATION_CONSISTENCY_AUDIT.md`](ai-context-dev-plan/DOCUMENTATION_CONSISTENCY_AUDIT.md) - Doc verification (100%)
+- [`backend_specs/`](backend_specs/) - API specifications
 
 ---
 
 ## 🚀 **Getting Started**
 
-### **1. Understand the System (15-30 min):**
+### **1. Prerequisites:**
 
-```bash
-# Read these in order:
-1. ai-context-dev-plan/README.md
-2. ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md
-3. ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md
-```
+- Node.js 18+
+- Supabase account and project
+- Environment variables configured
 
 ### **2. Set Up Development Environment:**
 
@@ -171,51 +193,35 @@ HSA/
 # Install dependencies
 npm install
 
-# Set up environment variables
-cp .env.example .env
+# Copy environment template
+cp apps/admin/.env.example apps/admin/.env.local
 
-# Run database migrations
-npm run db:migrate
+# Configure Supabase credentials in .env.local
+# NEXT_PUBLIC_SUPABASE_URL=your-url
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=your-key
+# SUPABASE_SERVICE_ROLE_KEY=your-service-key
 
 # Start development server
 npm run dev
 ```
 
-### **3. Understand Architecture:**
+### **3. Access the Application:**
 
-```bash
-# Read architecture docs:
-Doc/TENANT_ARCHITECTURE_VISUAL.md
-Doc/TENANT_QUICK_VISUAL.md
-```
+- **Admin Panel:** http://localhost:3000
+- **Login:** Use Supabase Auth credentials
 
 ---
 
-## 💡 **Quick Answers**
+## 💡 **Technology Stack**
 
-### **"Where do I start?"**
-
-→ [`ai-context-dev-plan/README.md`](ai-context-dev-plan/README.md)
-
-### **"What's the current status?"**
-
-→ [`ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md`](ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md)
-
-### **"What should I work on?"**
-
-→ [`ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md`](ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md)
-
-### **"How does multi-tenancy work?"**
-
-→ [`Doc/TENANT_ARCHITECTURE_VISUAL.md`](Doc/TENANT_ARCHITECTURE_VISUAL.md)
-
-### **"How does authentication work?"**
-
-→ [`ai-context-dev-plan/AUTH_SCHEMA_ISOLATION_COMPLETE.md`](ai-context-dev-plan/AUTH_SCHEMA_ISOLATION_COMPLETE.md)
-
-### **"Are the docs accurate?"**
-
-→ Yes! [`ai-context-dev-plan/DOCUMENTATION_CONSISTENCY_AUDIT.md`](ai-context-dev-plan/DOCUMENTATION_CONSISTENCY_AUDIT.md) (100% verified)
+| Layer              | Technology                                |
+| ------------------ | ----------------------------------------- |
+| **Frontend**       | Next.js 14, React, TailwindCSS, shadcn/ui |
+| **Backend**        | Supabase (PostgreSQL, Auth, Realtime)     |
+| **Edge Functions** | Deno (AI chat, auto-assignment, SLA)      |
+| **Database**       | PostgreSQL with schema isolation          |
+| **Auth**           | Supabase Auth + JWT with tenant claims    |
+| **Monorepo**       | Turborepo                                 |
 
 ---
 
@@ -223,72 +229,46 @@ Doc/TENANT_QUICK_VISUAL.md
 
 ### **Completed** ✅
 
-- Schema isolation foundation
-- Authentication system (all flows)
-- All user roles & permissions
-- System admin backend
-- Session management
-- CSRF protection
+- Schema isolation with 49 migrations
+- Full authentication system
+- All 4 user roles with dedicated UIs
+- Real-time updates and notifications
+- AI chatbot edge function
+- Auto-assignment algorithms
+- Arabic RTL support
 
 ### **In Progress** 🟡
 
-- API layer completion (60%)
-- Tenant management UI
-- System admin UI
+- AI chat widget UI integration
+- Advanced analytics APIs
+- System admin analytics dashboard
 
 ### **Next** ⏳
 
-- Complete API routes
-- Build System Admin UI
-- Enhance Tenant UI
-- Ticket system UI
-
----
-
-## 🤝 **Contributing**
-
-### **Before Starting Any Task:**
-
-1. Read [`ai-context-dev-plan/README.md`](ai-context-dev-plan/README.md)
-2. Check [`ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md`](ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md)
-3. Understand the architecture
-4. Follow coding standards
-
-### **After Completing Any Task:**
-
-1. Update progress in [`ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md`](ai-context-dev-plan/CURRENT_DEVELOPMENT_STATUS.md)
-2. Update [`ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md`](ai-context-dev-plan/NEXT_STEPS_AND_PRIORITIES.md)
-3. Document new features
-4. Update task tracker
-
----
-
-## 📞 **Support & Resources**
-
-- **Documentation:** [`Doc/INDEX.md`](Doc/INDEX.md)
-- **AI Context:** [`ai-context-dev-plan/`](ai-context-dev-plan/)
-- **Scripts:** [`scripts/README.md`](scripts/README.md)
-- **Migrations:** `supabase/migrations/`
+- Production deployment setup
+- Monitoring and alerting
+- Performance optimization
 
 ---
 
 ## 📊 **Project Statistics**
 
-- **Lines of Documentation:** 200,000+
-- **Migration Files:** 15+
-- **API Routes:** 40+
-- **UI Components:** 50+
-- **Database Tables:** 20+
-- **Accuracy:** 100% (verified)
+| Metric              | Value |
+| ------------------- | ----- |
+| **Migration Files** | 49    |
+| **Edge Functions**  | 7     |
+| **API Routes**      | 40+   |
+| **UI Pages**        | 20+   |
+| **Components**      | 50+   |
+| **Progress**        | ~74%  |
 
 ---
 
 **Status:** 🟢 Active Development  
-**Phase:** 2 - Backend Infrastructure (85%)  
-**Next Milestone:** Complete API Layer (1 week)
+**Next Milestone:** AI Chat UI + Production Deployment
 
 ---
 
-**Built with:** Next.js, Supabase, TypeScript, TailwindCSS  
-**Architecture:** Multi-tenant, Schema-per-tenant, Microservices  
-**Security:** RBAC, Schema Isolation, CSRF Protection, Rate Limiting
+**Built with:** Next.js 14, Supabase, TypeScript, TailwindCSS, shadcn/ui  
+**Architecture:** Multi-tenant with PostgreSQL Schema Isolation  
+**Security:** RBAC, JWT Claims, Rate Limiting, Audit Logging
