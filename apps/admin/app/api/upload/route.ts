@@ -55,12 +55,12 @@ export const POST = withAuthenticatedContext(async (request, context) => {
     if (ticketId) {
       let accessQuery = supabase
         .from('tickets')
-        .select('id, customer_id, assignee_id, team_id')
+        .select('id, requester_id, assignee_id, team_id')
         .eq('id', ticketId)
 
       // Apply role-based access control
       if (context.userRole === 'customer') {
-        accessQuery = accessQuery.eq('customer_id', context.userId)
+        accessQuery = accessQuery.eq('requester_id', context.userId)
       } else if (context.userRole === 'support_agent') {
         accessQuery = accessQuery.or(`assignee_id.eq.${context.userId},team_id.in.(SELECT id FROM teams WHERE tenant_id='${context.tenantId})')`)
       }

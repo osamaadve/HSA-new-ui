@@ -7,7 +7,7 @@ interface SwitchTenantRequest {
 }
 
 interface UserTenantMapping {
-  tenant_role: string
+  role: string
   is_active: boolean
   created_at: string
   tenant: {
@@ -39,7 +39,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       )
     }
 
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
     
     // User is already authenticated via context wrapper
     const userId = context.userId
@@ -92,11 +92,11 @@ export const POST = withAuthenticatedContext(async (request, context) => {
             tenant_subdomain: tenant.subdomain,
             schema_name: tenant.schema_name,
             tenant_mode: tenant.mode,
-            tenant_role: userTenantMapping.tenant_role,
+            tenant_role: userTenantMapping.role,
             subscription_tier: tenant.subscription_tier,
             tenant_status: tenant.status,
             tenant_verified: true,
-            role_weight: getRoleWeight(userTenantMapping.tenant_role),
+            role_weight: getRoleWeight(userTenantMapping.role),
             last_context_switch: new Date().toISOString()
           }
         }
@@ -137,7 +137,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
               from_tenant: null, // We could track the previous tenant if needed
               to_tenant: tenant.id,
               tenant_name: tenant.name,
-              user_role: userTenantMapping.tenant_role,
+              user_role: userTenantMapping.role,
               timestamp: new Date().toISOString()
             }
           })
@@ -157,7 +157,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
           subscription_tier: tenant.subscription_tier,
           status: tenant.status
         },
-        userRole: userTenantMapping.tenant_role,
+        userRole: userTenantMapping.role,
         // Instruct client to refresh the JWT token
         requiresTokenRefresh: true
       })
@@ -186,7 +186,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
  */
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
     
     // User is already authenticated via context wrapper
     const userId = context.userId
@@ -195,7 +195,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const { data: userTenants, error }: { data: UserTenantMapping[] | null, error: any } = await supabase
       .from('user_tenant_mapping')
       .select(`
-        tenant_role,
+        role,
         is_active,
         created_at,
         tenant:tenants!inner(
@@ -231,7 +231,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
         subdomain: tenantInfo?.subdomain,
         mode: tenantInfo?.mode,
         subscriptionTier: tenantInfo?.subscription_tier,
-        userRole: mapping.tenant_role,
+        userRole: mapping.role,
         joinedAt: mapping.created_at,
         branding: tenantInfo?.settings?.branding || null
       }

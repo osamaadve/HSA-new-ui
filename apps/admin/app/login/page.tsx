@@ -12,6 +12,7 @@ import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { formatLockoutTime } from '@/lib/security/account-lockout'
+import { getDefaultPathForRole } from '@/lib/auth/route-config'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -81,7 +82,16 @@ export default function LoginPage() {
         }
       } else {
         showToast('You have been logged in successfully', 'success')
-        router.push(returnUrl)
+        
+        // ✅ ROLE-BASED REDIRECT: Use role to determine default redirect
+        const userRole = result.user?.role
+        
+        // Only use role-based redirect if no specific returnUrl was provided
+        const redirectTo = !searchParams.get('returnUrl') && userRole
+          ? getDefaultPathForRole(userRole)
+          : returnUrl
+        
+        router.push(redirectTo)
       }
     } catch (error) {
       showToast('An unexpected error occurred. Please try again.', 'error')

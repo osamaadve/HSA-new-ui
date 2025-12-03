@@ -15,7 +15,7 @@ import {
 // GET /api/teams - List teams with filtering and pagination
 export const GET = withAuthenticatedContext(async (request, context) => {
   try {
-    const supabase = createSupabaseServerClient()
+    const supabase = await createSupabaseServerClient()
 
     // Parse query parameters
     const { searchParams } = new URL(request.url)

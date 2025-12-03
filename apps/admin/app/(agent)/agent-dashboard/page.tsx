@@ -1,0 +1,223 @@
+/**
+ * Agent Dashboard Page
+ * 
+ * Overview dashboard for support agents showing:
+ * - KPI cards (assigned tickets, in progress, resolved today, SLA at risk)
+ * - Urgent tickets list
+ * - Ticket distribution chart
+ */
+
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { Ticket, Clock, CheckCircle, AlertTriangle, TrendingUp } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+
+interface DashboardStats {
+    assigned_tickets: number
+    in_progress: number
+    resolved_today: number
+    sla_at_risk: number
+    urgent_tickets: Array<{
+        id: string
+        ticket_number: string
+        subject: string
+        priority: { name: string; level: number; color: string } | null
+        sla_deadline: string | null
+        is_breached: boolean
+    }>
+    distribution: {
+        open: number
+        in_progress: number
+        pending: number
+        resolved: number
+    }
+}
+
+const defaultStats: DashboardStats = {
+    assigned_tickets: 0,
+    in_progress: 0,
+    resolved_today: 0,
+    sla_at_risk: 0,
+    urgent_tickets: [],
+    distribution: { open: 0, in_progress: 0, pending: 0, resolved: 0 }
+}
+
+export default function AgentDashboardPage() {
+    const router = useRouter()
+    const [stats, setStats] = useState<DashboardStats>(defaultStats)
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+        loadDashboard()
+
+        // Auto-refresh every 30 seconds
+        const interval = setInterval(loadDashboard, 30000)
+        return () => clearInterval(interval)
+    }, [])
+
+    const loadDashboard = async () => {
+        try {
+            const response = await fetch('/api/agent/dashboard')
+            if (!response.ok) throw new Error('Failed to load dashboard')
+
+            const data = await response.json()
+            // Merge with defaults to ensure all properties exist
+            setStats({ ...defaultStats, ...data.data })
+        } catch (error) {
+            console.error('Error loading dashboard:', error)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    if (loading) {
+        return (
+            <div className="flex justify-center py-12">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+        )
+    }
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div>
+                <h1 className="text-3xl font-bold">لوحة التحكم</h1>
+                <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">التذاكر المعينة</CardTitle>
+                        <Ticket className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stats.assigned_tickets}</div>
+                        <p className="text-xs text-muted-foreground">التذاكر المعينة لك</p>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">قيد المعالجة</CardTitle>
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stats.in_progress}</div>
+                        <p className="text-xs text-muted-foreground">تذاكر قيد العمل</p>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">تم حلها اليوم</CardTitle>
+                        <CheckCircle className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold text-green-600">{stats.resolved_today}</div>
+                        <p className="text-xs text-muted-foreground">تذاكر محلولة اليوم</p>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">خطر SLA</CardTitle>
+                        <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold text-red-600">{stats.sla_at_risk}</div>
+                        <p className="text-xs text-muted-foreground">تذاكر معرضة لخرق SLA</p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Urgent Tickets */}
+            <Card>
+                <CardHeader>
+                    <div className="flex items-center justify-between">
+                        <CardTitle>التذاكر العاجلة</CardTitle>
+                        <Button variant="outline" size="sm" onClick={() => router.push('/agent-queue')}>
+                            عرض الطابور
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    {!stats.urgent_tickets || stats.urgent_tickets.length === 0 ? (
+                        <p className="text-center text-muted-foreground">لا توجد تذاكر عاجلة</p>
+                    ) : (
+                        <div className="space-y-3">
+                            {stats.urgent_tickets.map((ticket) => (
+                                <div
+                                    key={ticket.id}
+                                    className="flex cursor-pointer items-center justify-between rounded-lg border p-3 transition hover:bg-muted/50"
+                                    onClick={() => router.push(`/agent-tickets/${ticket.id}`)}
+                                >
+                                    <div className="flex-1">
+                                        <div className="mb-1 flex items-center gap-2">
+                                            <span className="text-sm text-muted-foreground">
+                                                #{ticket.ticket_number}
+                                            </span>
+                                            <PriorityBadge priority={ticket.priority} />
+                                        </div>
+                                        <p className="font-medium">{ticket.subject}</p>
+                                    </div>
+                                    {ticket.sla_deadline && (
+                                        <SLACountdown
+                                            deadline={ticket.sla_deadline}
+                                            isBreached={ticket.is_breached}
+                                        />
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Ticket Distribution */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>توزيع التذاكر</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="h-3 w-3 rounded-full bg-blue-500" />
+                                <span>مفتوحة</span>
+                            </div>
+                            <span className="font-bold">{stats.distribution.open}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="h-3 w-3 rounded-full bg-yellow-500" />
+                                <span>قيد المعالجة</span>
+                            </div>
+                            <span className="font-bold">{stats.distribution.in_progress}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="h-3 w-3 rounded-full bg-orange-500" />
+                                <span>معلقة</span>
+                            </div>
+                            <span className="font-bold">{stats.distribution.pending}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="h-3 w-3 rounded-full bg-green-500" />
+                                <span>محلولة</span>
+                            </div>
+                            <span className="font-bold">{stats.distribution.resolved}</span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}

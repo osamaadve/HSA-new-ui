@@ -13,6 +13,10 @@ interface BreadcrumbProps {
 }
 
 export const Breadcrumb = ({ items, className }: BreadcrumbProps) => {
+  if (!items || items.length === 0) {
+    return null
+  }
+
   return (
     <nav aria-label="Breadcrumb" className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
       {items.map((item, index) => {

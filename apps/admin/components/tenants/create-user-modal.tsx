@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { Loader2 } from "lucide-react"
+import { Loader2, UserPlus, UserCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -32,11 +32,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
-const formSchema = z.object({
+// Schema for assigning existing user
+const assignUserSchema = z.object({
     auth_user_id: z.string().uuid("Must be a valid UUID"),
     email: z.string().email("Invalid email address"),
     full_name: z.string().min(2, "Name must be at least 2 characters").optional(),
@@ -45,6 +48,19 @@ const formSchema = z.object({
     avatar_url: z.string().url("Must be a valid URL").optional().nullable(),
     is_active: z.boolean().optional(),
 })
+
+// Schema for creating new user
+const createNewUserSchema = z.object({
+    email: z.string().email("Invalid email address"),
+    full_name: z.string().min(2, "Name must be at least 2 characters"),
+    role: z.enum(["customer", "support_agent", "support_manager"]),
+    team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
+    password: z.string().min(8, "Password must be at least 8 characters").optional().or(z.literal("")),
+    send_invite: z.boolean(),
+})
+
+type CreateNewUserFormValues = z.infer<typeof createNewUserSchema>
+type AssignUserFormValues = z.infer<typeof assignUserSchema>
 
 interface CreateUserModalProps {
     tenant: Tenant
@@ -61,8 +77,9 @@ export function CreateUserModal({
 }: CreateUserModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [mode, setMode] = useState<"create" | "assign">("create")
     
-    // Auth users search
+    // Auth users search (for assign mode)
     const [authUsers, setAuthUsers] = useState<ComboboxOption[]>([])
     const [authUsersLoading, setAuthUsersLoading] = useState(false)
     const [authUserQuery, setAuthUserQuery] = useState("")
@@ -72,8 +89,22 @@ export function CreateUserModal({
     const [teamsLoading, setTeamsLoading] = useState(false)
     const [teamQuery, setTeamQuery] = useState("")
 
-    const form = useForm<z.infer<typeof formSchema>>({
-        resolver: zodResolver(formSchema),
+    // Form for creating new user
+    const createForm = useForm<CreateNewUserFormValues>({
+        resolver: zodResolver(createNewUserSchema),
+        defaultValues: {
+            email: "",
+            full_name: "",
+            role: "customer",
+            team_id: null,
+            password: "",
+            send_invite: true,
+        },
+    })
+    
+    // Form for assigning existing user
+    const assignForm = useForm<AssignUserFormValues>({
+        resolver: zodResolver(assignUserSchema),
         defaultValues: {
             auth_user_id: "",
             email: "",
@@ -162,19 +193,19 @@ export function CreateUserModal({
         return () => clearTimeout(timer)
     }, [teamQuery])
     
-    // Auto-fill email when auth user is selected
+    // Auto-fill email when auth user is selected (assign mode)
     useEffect(() => {
-        const authUserId = form.watch("auth_user_id")
+        const authUserId = assignForm.watch("auth_user_id")
         if (authUserId) {
             const selectedUser = authUsers.find(u => u.value === authUserId)
             if (selectedUser) {
-                form.setValue("email", selectedUser.label)
+                assignForm.setValue("email", selectedUser.label)
                 if (selectedUser.subtitle) {
-                    form.setValue("full_name", selectedUser.subtitle)
+                    assignForm.setValue("full_name", selectedUser.subtitle)
                 }
             }
         }
-    }, [form.watch("auth_user_id"), authUsers])
+    }, [assignForm.watch("auth_user_id"), authUsers])
     
     // Load initial teams when modal opens
     useEffect(() => {
@@ -182,14 +213,30 @@ export function CreateUserModal({
             searchTeams("")
         }
     }, [open])
+    
+    // Reset forms when modal closes
+    useEffect(() => {
+        if (!open) {
+            createForm.reset()
+            assignForm.reset()
+            setMode("create")
+        }
+    }, [open])
 
-    const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    const onCreateSubmit = async (values: CreateNewUserFormValues) => {
         try {
             setLoading(true)
             const response = await fetch(`/api/admin/tenants/${tenant.id}/users`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(values),
+                body: JSON.stringify({
+                    email: values.email,
+                    full_name: values.full_name,
+                    role: values.role,
+                    team_id: values.team_id,
+                    password: values.password || undefined,
+                    send_invite: values.send_invite,
+                }),
             })
 
             if (!response.ok) {
@@ -197,11 +244,15 @@ export function CreateUserModal({
                 throw new Error(error.error || "Failed to create user")
             }
 
+            const data = await response.json()
+            
             toast({
                 title: "Success",
-                description: "User created successfully",
+                description: data.created_new_auth_user 
+                    ? `User created successfully${values.send_invite && !values.password ? '. A password reset email has been sent.' : ''}`
+                    : "User created successfully",
             })
-            form.reset()
+            createForm.reset()
             onSuccess()
             onOpenChange(false)
         } catch (error) {
@@ -215,141 +266,318 @@ export function CreateUserModal({
             setLoading(false)
         }
     }
+    
+    const onAssignSubmit = async (values: AssignUserFormValues) => {
+        try {
+            setLoading(true)
+            const response = await fetch(`/api/admin/tenants/${tenant.id}/users`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(values),
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || "Failed to assign user")
+            }
+
+            toast({
+                title: "Success",
+                description: "User assigned to tenant successfully",
+            })
+            assignForm.reset()
+            onSuccess()
+            onOpenChange(false)
+        } catch (error) {
+            console.error("Error assigning user:", error)
+            toast({
+                title: "Error",
+                description: error instanceof Error ? error.message : "Failed to assign user",
+                variant: "destructive",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Create User</DialogTitle>
+                    <DialogTitle>Add User to {tenant.name}</DialogTitle>
                     <DialogDescription>
-                        Add a new user to {tenant.name}.
+                        Create a new user or assign an existing user to this tenant.
                     </DialogDescription>
                 </DialogHeader>
 
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <FormField
-                            control={form.control}
-                            name="auth_user_id"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Search Auth User</FormLabel>
-                                    <FormControl>
-                                        <Combobox
-                                            options={authUsers}
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                            onSearch={setAuthUserQuery}
-                                            placeholder="Search by email..."
-                                            searchPlaceholder="Type email to search..."
-                                            emptyText="Type at least 2 characters to search"
-                                            loading={authUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        Search for existing auth users by email
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                <Tabs value={mode} onValueChange={(v) => setMode(v as "create" | "assign")}>
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="create" className="flex items-center gap-2">
+                            <UserPlus className="h-4 w-4" />
+                            Create New
+                        </TabsTrigger>
+                        <TabsTrigger value="assign" className="flex items-center gap-2">
+                            <UserCheck className="h-4 w-4" />
+                            Assign Existing
+                        </TabsTrigger>
+                    </TabsList>
+                    
+                    {/* Create New User Tab */}
+                    <TabsContent value="create" className="mt-4">
+                        <Form {...createForm}>
+                            <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="space-y-4">
+                                <FormField
+                                    control={createForm.control}
+                                    name="email"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Email *</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="john@example.com" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                        <FormField
-                            control={form.control}
-                            name="email"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Email</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="john@example.com" {...field} disabled />
-                                    </FormControl>
-                                    <FormDescription>
-                                        Auto-filled from selected user
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                                <FormField
+                                    control={createForm.control}
+                                    name="full_name"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Full Name *</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="John Doe" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                        <FormField
-                            control={form.control}
-                            name="full_name"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Full Name (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="John Doe" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                                <FormField
+                                    control={createForm.control}
+                                    name="role"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Role *</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a role" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="customer">Customer</SelectItem>
+                                                    <SelectItem value="support_agent">Support Agent</SelectItem>
+                                                    <SelectItem value="support_manager">Support Manager</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                        <FormField
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Role</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a role" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value="customer">Customer</SelectItem>
-                                            <SelectItem value="support_agent">Support Agent</SelectItem>
-                                            <SelectItem value="support_manager">Support Manager</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                                <FormField
+                                    control={createForm.control}
+                                    name="team_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Team (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Combobox
+                                                    options={teams}
+                                                    value={field.value || ""}
+                                                    onValueChange={field.onChange}
+                                                    onSearch={setTeamQuery}
+                                                    placeholder="Select a team..."
+                                                    searchPlaceholder="Search teams..."
+                                                    emptyText="No teams found"
+                                                    loading={teamsLoading}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                
+                                <FormField
+                                    control={createForm.control}
+                                    name="password"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Password (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" placeholder="Leave empty to auto-generate" {...field} />
+                                            </FormControl>
+                                            <FormDescription>
+                                                If left empty, a password reset email will be sent
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                
+                                <FormField
+                                    control={createForm.control}
+                                    name="send_invite"
+                                    render={({ field }) => (
+                                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                            <div className="space-y-0.5">
+                                                <FormLabel>Send Invite Email</FormLabel>
+                                                <FormDescription>
+                                                    Send password reset email to the user
+                                                </FormDescription>
+                                            </div>
+                                            <FormControl>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )}
+                                />
 
-                        <FormField
-                            control={form.control}
-                            name="team_id"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Team (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Combobox
-                                            options={teams}
-                                            value={field.value || ""}
-                                            onValueChange={field.onChange}
-                                            onSearch={setTeamQuery}
-                                            placeholder="Search by team name..."
-                                            searchPlaceholder="Type team name to search..."
-                                            emptyText="No teams found"
-                                            loading={teamsLoading}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        Search and assign user to a team
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                                <DialogFooter>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => onOpenChange(false)}
+                                        disabled={loading}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" disabled={loading}>
+                                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Create User
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    </TabsContent>
+                    
+                    {/* Assign Existing User Tab */}
+                    <TabsContent value="assign" className="mt-4">
+                        <Form {...assignForm}>
+                            <form onSubmit={assignForm.handleSubmit(onAssignSubmit)} className="space-y-4">
+                                <FormField
+                                    control={assignForm.control}
+                                    name="auth_user_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Search Existing User *</FormLabel>
+                                            <FormControl>
+                                                <Combobox
+                                                    options={authUsers}
+                                                    value={field.value}
+                                                    onValueChange={field.onChange}
+                                                    onSearch={setAuthUserQuery}
+                                                    placeholder="Search by email..."
+                                                    searchPlaceholder="Type email to search..."
+                                                    emptyText="Type at least 2 characters to search"
+                                                    loading={authUsersLoading}
+                                                />
+                                            </FormControl>
+                                            <FormDescription>
+                                                Search for users in the system by their email
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                                disabled={loading}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Create User
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
+                                <FormField
+                                    control={assignForm.control}
+                                    name="email"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Email</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="Auto-filled from selection" {...field} disabled />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={assignForm.control}
+                                    name="full_name"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Full Name (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="John Doe" {...field} value={field.value || ""} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={assignForm.control}
+                                    name="role"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Role *</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a role" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="customer">Customer</SelectItem>
+                                                    <SelectItem value="support_agent">Support Agent</SelectItem>
+                                                    <SelectItem value="support_manager">Support Manager</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={assignForm.control}
+                                    name="team_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Team (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Combobox
+                                                    options={teams}
+                                                    value={field.value || ""}
+                                                    onValueChange={field.onChange}
+                                                    onSearch={setTeamQuery}
+                                                    placeholder="Select a team..."
+                                                    searchPlaceholder="Search teams..."
+                                                    emptyText="No teams found"
+                                                    loading={teamsLoading}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <DialogFooter>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => onOpenChange(false)}
+                                        disabled={loading}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" disabled={loading}>
+                                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Assign User
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    </TabsContent>
+                </Tabs>
             </DialogContent>
         </Dialog>
     )

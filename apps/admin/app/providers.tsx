@@ -55,6 +55,7 @@ interface AuthContextType {
     requires_verification?: boolean
     email?: string
     message?: string
+    user?: { id: string; email: string; name?: string; role?: string; tenant_id?: string }
   }>
   signOut: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<void>
@@ -143,13 +144,18 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: { session } } = await supabase.auth.getSession()
       
       if (session?.user) {
+        // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
+        const userRole = session.user.app_metadata?.tenant_role || 
+                         session.user.user_metadata?.role || 
+                         'customer'
+        
         const userData = {
           id: session.user.id,
           email: session.user.email || '',
           name: session.user.user_metadata?.name || '',
-          role: session.user.user_metadata?.role || 'customer',
+          role: userRole,
           is_system_admin: session.user.app_metadata?.is_system_admin || false,
-          tenant_id: session.user.user_metadata?.tenant_id || null,
+          tenant_id: session.user.app_metadata?.tenant_id || session.user.user_metadata?.tenant_id || null,
           avatar_url: session.user.user_metadata?.avatar_url,
           settings: session.user.user_metadata?.settings
         }
@@ -170,13 +176,18 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
+          // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
+          const userRole = session.user.app_metadata?.tenant_role || 
+                           session.user.user_metadata?.role || 
+                           'customer'
+          
           const userData = {
             id: session.user.id,
             email: session.user.email || '',
             name: session.user.user_metadata?.name || '',
-            role: session.user.user_metadata?.role || 'customer',
+            role: userRole,
             is_system_admin: session.user.app_metadata?.is_system_admin || false,
-            tenant_id: session.user.user_metadata?.tenant_id || null,
+            tenant_id: session.user.app_metadata?.tenant_id || session.user.user_metadata?.tenant_id || null,
             avatar_url: session.user.user_metadata?.avatar_url,
             settings: session.user.user_metadata?.settings
           }
@@ -263,7 +274,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       const info = await sessionManager.getSessionInfo()
       setSessionInfo(info)
 
-      return {}
+      // Return user for role-based redirect
+      return { user: result.user }
     } catch (error) {
       console.error('Sign in error:', error)
       return { error: 'An unexpected error occurred' }

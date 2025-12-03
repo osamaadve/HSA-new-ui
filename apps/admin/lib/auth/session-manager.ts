@@ -5,7 +5,7 @@
 // persistence and restoration capabilities
 // =====================================================
 
-import { createSupabaseServerClient, createSupabaseAdminClient } from '../supabase'
+import { createSupabaseAdminClient } from '../supabase'
 import { getTenantClaims, type TenantClaims } from './jwt-claims'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
@@ -41,7 +41,7 @@ export interface DeviceInfo {
 }
 
 export class SessionManager {
-  private supabase = createSupabaseServerClient()
+  // Note: Only admin client needed for session management (service role operations)
   private supabaseAdmin = createSupabaseAdminClient()
   
   private static readonly COOKIE_NAME = 'hsa_session_id'
@@ -123,7 +123,7 @@ export class SessionManager {
       }
 
       // Restore session from database
-      const { data: sessionResult, error: sessionError } = await this.supabase
+      const { data: sessionResult, error: sessionError } = await this.supabaseAdmin
         .rpc('restore_persistent_session', {
           session_id_param: targetSessionId,
           refresh_activity: true
@@ -173,7 +173,7 @@ export class SessionManager {
         return { success: false, error: 'No session ID found' }
       }
 
-      const { data: result, error } = await this.supabase
+      const { data: result, error } = await this.supabaseAdmin
         .rpc('extend_session_expiry', {
           session_id_param: targetSessionId,
           extend_by_hours: extendByHours

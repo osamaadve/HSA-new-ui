@@ -53,67 +53,70 @@ export const systemAdminNavigation: NavigationItem[] = [
 
 export const supportManagerNavigation: NavigationItem[] = [
   {
-    label: "Dashboard",
-    href: "/dashboard",
+    label: "لوحة التحكم",
+    href: "/manager-dashboard",
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
-    label: "Tickets",
+    label: "التذاكر",
     href: "/tickets",
     icon: <Ticket className="h-4 w-4" />,
-    badge: "12",
   },
   {
-    label: "Teams",
-    href: "/teams",
+    label: "الفريق",
+    href: "/manager-team",
     icon: <Users2 className="h-4 w-4" />,
   },
   {
-    label: "Users",
-    href: "/users",
-    icon: <Users className="h-4 w-4" />,
+    label: "التصعيدات",
+    href: "/manager-escalations",
+    icon: <Shield className="h-4 w-4" />,
   },
   {
-    label: "Analytics",
-    href: "/analytics",
+    label: "التحليلات",
+    href: "/manager-analytics",
     icon: <BarChart3 className="h-4 w-4" />,
-  },
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: <Settings className="h-4 w-4" />,
   },
 ]
 
 export const supportAgentNavigation: NavigationItem[] = [
   {
-    label: "My Tickets",
-    href: "/tickets",
+    label: "لوحة التحكم",
+    href: "/agent-dashboard",
+    icon: <LayoutDashboard className="h-4 w-4" />,
+  },
+  {
+    label: "الطابور",
+    href: "/agent-queue",
+    icon: <ClipboardList className="h-4 w-4" />,
+  },
+  {
+    label: "تذاكري",
+    href: "/agent-tickets",
     icon: <Ticket className="h-4 w-4" />,
-    badge: "5",
   },
   {
-    label: "Teams",
-    href: "/teams",
-    icon: <Users2 className="h-4 w-4" />,
-  },
-  {
-    label: "Knowledge Base",
-    href: "/knowledge",
+    label: "قاعدة المعرفة",
+    href: "/agent-knowledge",
     icon: <ClipboardList className="h-4 w-4" />,
   },
 ]
 
 export const customerNavigation: NavigationItem[] = [
   {
-    label: "My Tickets",
-    href: "/tickets",
+    label: "تذاكري",
+    href: "/my-tickets",
     icon: <Ticket className="h-4 w-4" />,
   },
   {
-    label: "Create Ticket",
-    href: "/tickets/new",
+    label: "طلب جديد",
+    href: "/my-tickets/new",
     icon: <Upload className="h-4 w-4" />,
+  },
+  {
+    label: "الملف الشخصي",
+    href: "/my-profile",
+    icon: <Users className="h-4 w-4" />,
   },
 ]
 
