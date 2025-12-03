@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
+import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect } from '@/lib/auth/route-config'
 
 export async function middleware(req: NextRequest) {
   // ✅ SECURITY: Rate limiting check
@@ -134,8 +135,47 @@ export async function middleware(req: NextRequest) {
       }
 
       if (session && isAuthRoute) {
-        url.pathname = '/dashboard'
+        // Redirect to role-appropriate default path
+        let userRole: string = 'customer'
+        
+        if (isSystemAdmin) {
+          userRole = 'system_admin'
+        } else if (jwtClaims?.tenant_role) {
+          userRole = jwtClaims.tenant_role
+        } else if (session.user?.app_metadata?.tenant_role) {
+          userRole = session.user.app_metadata.tenant_role
+        } else if (session.user?.user_metadata?.role) {
+          userRole = session.user.user_metadata.role
+        }
+        
+        url.pathname = getDefaultPathForRole(userRole)
         return NextResponse.redirect(url)
+      }
+
+      // ✅ RBAC: Route-based access control for authenticated users
+      if (session) {
+        // Determine user role from: system_admin check, JWT claims, or session metadata
+        let userRole: string = 'customer'
+        
+        if (isSystemAdmin) {
+          userRole = 'system_admin'
+        } else if (jwtClaims?.tenant_role) {
+          userRole = jwtClaims.tenant_role
+        } else if (session.user?.app_metadata?.tenant_role) {
+          userRole = session.user.app_metadata.tenant_role
+        } else if (session.user?.user_metadata?.role) {
+          userRole = session.user.user_metadata.role
+        }
+        
+        console.log(`[RBAC] User ${session.user.email} has role: ${userRole}`)
+        
+        // Check if user can access this route
+        if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
+          const redirectPath = getUnauthorizedRedirect(userRole, req.nextUrl.pathname)
+          console.warn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
+          url.pathname = redirectPath
+          return NextResponse.redirect(url)
+        }
       }
 
       return res
@@ -282,6 +322,14 @@ export async function middleware(req: NextRequest) {
           // Set user context headers
           res.headers.set('x-user-id', userAccess.id)
           res.headers.set('x-user-role', userAccess.role)
+
+          // ✅ RBAC: Route-based access control for tenant users
+          if (!canAccessRoute(userAccess.role, req.nextUrl.pathname)) {
+            const redirectPath = getUnauthorizedRedirect(userAccess.role, req.nextUrl.pathname)
+            console.warn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
+            url.pathname = redirectPath
+            return NextResponse.redirect(url)
+          }
 
         } catch (userError) {
           console.error('Error checking user access:', userError)

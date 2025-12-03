@@ -155,7 +155,7 @@ async function handleLogin(request: NextRequest) {
       // ✅ EDGE CASE: Handle multiple mappings - get first active one
       const { data: mappings, error: mappingError } = await supabase
         .from('user_tenant_mapping')
-        .select('tenant_id, tenant_role')
+        .select('tenant_id, role')
         .eq('user_id', user.id)
         .eq('is_active', true)
         .limit(1)
@@ -166,7 +166,7 @@ async function handleLogin(request: NextRequest) {
 
       if (mappings && mappings.length > 0) {
         tenantId = mappings[0].tenant_id
-        userRole = mappings[0].tenant_role
+        userRole = mappings[0].role
       }
     }
 

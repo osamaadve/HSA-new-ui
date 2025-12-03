@@ -172,14 +172,15 @@ class SchemaContextManager {
       // Check if tenant exists and is active
       const { data: tenant, error: tenantError } = await supabase
         .from('tenants')
-        .select('id, name, subdomain, schema_name, is_active')
+        .select('id, name, subdomain, schema_name, status')
         .eq('id', tenantId)
         .single()
 
       if (tenantError || !tenant) {
+        console.error('Tenant validation error:', tenantError)
         errors.push(`Tenant ${tenantId} not found`)
-      } else if (!tenant.is_active) {
-        errors.push(`Tenant ${tenantId} is not active`)
+      } else if (tenant.status !== 'active') {
+        errors.push(`Tenant ${tenantId} is not active (status: ${tenant.status})`)
       } else if (tenant.schema_name !== schemaName) {
         errors.push(`Schema name mismatch: expected ${tenant.schema_name}, got ${schemaName}`)
       }
