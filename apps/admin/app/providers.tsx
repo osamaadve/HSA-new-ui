@@ -8,6 +8,7 @@ import { getSessionManager, formatTimeLeft } from '@/lib/security/session-manage
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { toast as shadcnToast } from "@/components/ui/use-toast"
+import { ThemeProvider } from 'next-themes'
 
 // Load Toaster client-side only to avoid hydration mismatch
 const Toaster = dynamic(
@@ -46,7 +47,7 @@ export function useSupabase() {
 interface AuthContextType {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ 
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{
     error?: string
     locked?: boolean
     timeLeft?: number
@@ -108,12 +109,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     // Check if we're on a public page
     const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email']
     const isPublicPage = publicPaths.some(path => window.location.pathname.startsWith(path))
-    
+
     // Don't start session monitoring on public pages
     if (isPublicPage) {
       return
     }
-    
+
     // Only start monitoring if user is logged in
     if (!user && !loading) {
       return
@@ -142,13 +143,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const getInitialSession = async () => {
       const { data: { session } } = await supabase.auth.getSession()
-      
+
       if (session?.user) {
         // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
-        const userRole = session.user.app_metadata?.tenant_role || 
-                         session.user.user_metadata?.role || 
-                         'customer'
-        
+        const userRole = session.user.app_metadata?.tenant_role ||
+          session.user.user_metadata?.role ||
+          'customer'
+
         const userData = {
           id: session.user.id,
           email: session.user.email || '',
@@ -159,14 +160,14 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           avatar_url: session.user.user_metadata?.avatar_url,
           settings: session.user.user_metadata?.settings
         }
-        
+
         setUser(userData)
 
         // ✅ SESSION: Get session info
         const info = await sessionManager.getSessionInfo()
         setSessionInfo(info)
       }
-      
+
       setLoading(false)
     }
 
@@ -177,10 +178,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
           // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
-          const userRole = session.user.app_metadata?.tenant_role || 
-                           session.user.user_metadata?.role || 
-                           'customer'
-          
+          const userRole = session.user.app_metadata?.tenant_role ||
+            session.user.user_metadata?.role ||
+            'customer'
+
           const userData = {
             id: session.user.id,
             email: session.user.email || '',
@@ -191,12 +192,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             avatar_url: session.user.user_metadata?.avatar_url,
             settings: session.user.user_metadata?.settings
           }
-          
+
           setUser(userData)
         } else if (event === 'SIGNED_OUT') {
           setUser(null)
         }
-        
+
         setLoading(false)
       }
     )
@@ -239,7 +240,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       })
 
       const result = await response.json()
-      
+
       // Add detailed error logging
       if (!response.ok) {
         console.error('Login failed:', {
@@ -285,7 +286,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     // ✅ SESSION: End session properly
     await sessionManager.endSession()
-    
+
     // ✅ API: Call logout endpoint for proper server-side cleanup
     try {
       const response = await fetch('/api/auth/logout', {
@@ -295,7 +296,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           'X-CSRF-Token': csrfToken || ''
         }
       })
-      
+
       if (!response.ok) {
         console.error('Logout API failed:', await response.text())
       }
@@ -303,13 +304,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Logout API error:', apiError)
       // Continue with client-side logout even if API fails
     }
-    
+
     // ✅ CLIENT: Sign out from Supabase (client-side)
     const { error } = await supabase.auth.signOut()
     if (error) {
       console.error('Sign out error:', error)
     }
-    
+
     setUser(null)
     setSessionInfo(null)
   }
@@ -394,101 +395,7 @@ function ToastProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-// Theme Provider
-function ThemeProvider({ 
-  children, 
-  attribute = 'class',
-  defaultTheme = 'system',
-  enableSystem = true,
-  disableTransitionOnChange = false
-}: {
-  children: React.ReactNode
-  attribute?: string
-  defaultTheme?: string
-  enableSystem?: boolean
-  disableTransitionOnChange?: boolean
-}) {
-  const [theme, setThemeState] = useState<string>(() => {
-    // Initialize from localStorage to match blocking script
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('theme') || defaultTheme
-    }
-    return defaultTheme
-  })
-  const [mounted, setMounted] = useState(false)
 
-  // Handle theme changes
-  const setTheme = (newTheme: string) => {
-    setThemeState(newTheme)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('theme', newTheme)
-      
-      const isDark = newTheme === 'dark' || (newTheme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-      
-      if (disableTransitionOnChange) {
-        document.documentElement.classList.add('[&_*]:!transition-none')
-      }
-      
-      if (isDark) {
-        document.documentElement.classList.add('dark')
-      } else {
-        document.documentElement.classList.remove('dark')
-      }
-      
-      if (disableTransitionOnChange) {
-        setTimeout(() => {
-          document.documentElement.classList.remove('[&_*]:!transition-none')
-        }, 0)
-      }
-    }
-  }
-
-  // Initialize theme on mount
-  useEffect(() => {
-    setMounted(true)
-    
-    if (enableSystem && typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('theme') || defaultTheme
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-      
-      const applyTheme = () => {
-        const currentTheme = localStorage.getItem('theme') || 'system'
-        const isDark = currentTheme === 'dark' || (currentTheme === 'system' && mediaQuery.matches)
-        
-        if (isDark) {
-          document.documentElement.classList.add('dark')
-        } else {
-          document.documentElement.classList.remove('dark')
-        }
-      }
-      
-      // Apply theme immediately
-      applyTheme()
-      
-      // Listen for system theme changes
-      const handleChange = () => {
-        if (theme === 'system') {
-          applyTheme()
-        }
-      }
-      
-      mediaQuery.addEventListener('change', handleChange)
-      
-      return () => mediaQuery.removeEventListener('change', handleChange)
-    }
-  }, [theme, enableSystem, defaultTheme])
-
-  // Prevent hydration mismatch by not rendering until mounted
-  if (!mounted) {
-    return <>{children}</>
-  }
-
-  return (
-    <div data-theme={theme}>
-      {children}
-    </div>
-  )
-}
 
 // Loading Context
 interface LoadingContextType {

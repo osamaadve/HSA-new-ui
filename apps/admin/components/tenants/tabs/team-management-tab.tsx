@@ -20,6 +20,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantTeam } from "@/lib/types/tenant"
 import { CreateTeamModal } from "../create-team-modal"
 import { EditTeamModal } from "../edit-team-modal"
+import { TeamMembersPanel } from "../team-members-panel"
 import { Input } from "@/components/ui/input"
 import {
     Select,
@@ -39,8 +40,10 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const [loading, setLoading] = useState(true)
     const [createModalOpen, setCreateModalOpen] = useState(false)
     const [editModalOpen, setEditModalOpen] = useState(false)
+    const [membersPanelOpen, setMembersPanelOpen] = useState(false)
     const [selectedTeam, setSelectedTeam] = useState<TenantTeam | null>(null)
-    
+    const [teamForMembers, setTeamForMembers] = useState<TenantTeam | null>(null)
+
     // Filters and pagination
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<string>("")
@@ -51,18 +54,18 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const fetchTeams = async () => {
         try {
             setLoading(true)
-            
+
             // Build query params
             const params = new URLSearchParams()
             params.set('limit', limit.toString())
             params.set('offset', ((page - 1) * limit).toString())
             if (search) params.set('search', search)
             if (statusFilter) params.set('status', statusFilter)
-            
+
             const response = await fetch(`/api/admin/tenants/${tenant.id}/teams?${params}`)
             if (!response.ok) throw new Error("Failed to fetch teams")
             const data = await response.json()
-            
+
             // New API returns { success, teams, total }
             if (data.success && data.teams) {
                 setTeams(data.teams || [])
@@ -90,6 +93,11 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const handleEdit = (team: TenantTeam) => {
         setSelectedTeam(team)
         setEditModalOpen(true)
+    }
+
+    const handleManageMembers = (team: TenantTeam) => {
+        setTeamForMembers(team)
+        setMembersPanelOpen(true)
     }
 
     const clearFilters = () => {
@@ -199,7 +207,11 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                 Copy ID
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => handleManageMembers(team)}>
+                                Manage Members
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleEdit(team)}>Edit Settings</DropdownMenuItem>
+                            <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDelete(team.id)}
@@ -307,6 +319,19 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                 onOpenChange={setEditModalOpen}
                 onSuccess={fetchTeams}
             />
+
+            {teamForMembers && (
+                <TeamMembersPanel
+                    tenant={tenant}
+                    team={teamForMembers}
+                    open={membersPanelOpen}
+                    onClose={() => {
+                        setMembersPanelOpen(false)
+                        setTeamForMembers(null)
+                    }}
+                    onUpdate={fetchTeams}
+                />
+            )}
         </div>
     )
 }
