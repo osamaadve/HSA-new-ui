@@ -53,11 +53,23 @@ export const GET = withManagerContext(async (request, context) => {
     }
 
     return NextResponse.json({
-      data: {
-        agents,
-        totals,
-        period_days: daysBack
-      }
+      data: agents.map((agent: any) => ({
+        id: agent.agent_id,
+        name: agent.agent_name || 'غير معروف',
+        email: agent.email || '',
+        avatar_url: agent.avatar_url,
+        stats: {
+          assigned: agent.current_workload || 0,
+          in_progress: agent.current_workload || 0, // Same as current workload
+          resolved_today: agent.tickets_resolved || 0,
+          avg_response_time: agent.avg_response_minutes 
+            ? `${Math.round(agent.avg_response_minutes)}m` 
+            : '0m'
+        },
+        status: 'online' as const // TODO: Implement real online status
+      })),
+      totals,
+      period_days: daysBack
     })
 
   } catch (error) {

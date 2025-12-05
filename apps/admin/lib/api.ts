@@ -59,14 +59,14 @@ export class ApiClient {
   ): Promise<ApiResponse<T>> {
     try {
       const result = await operation()
-      
+
       if (result.error) {
         if (retryOnFailure && this.retryCount < MAX_RETRY_ATTEMPTS && this.shouldRetry(result.error)) {
           this.retryCount++
           await this.delay(RETRY_DELAY * this.retryCount)
           return this.handleRequest(operation, false)
         }
-        
+
         this.retryCount = 0
         return {
           error: result.error.message || 'An error occurred',
@@ -90,8 +90,8 @@ export class ApiClient {
   private shouldRetry(error: any): boolean {
     // Retry on network errors, timeouts, or server errors
     return error?.code === 'PGRST301' || // Connection error
-           error?.code === 'PGRST116' || // Timeout
-           (error?.status >= 500 && error?.status < 600) // Server errors
+      error?.code === 'PGRST116' || // Timeout
+      (error?.status >= 500 && error?.status < 600) // Server errors
   }
 
   private delay(ms: number): Promise<void> {
@@ -405,7 +405,7 @@ export const api = {
       customer:users!tickets_customer_id_fkey(id, name, email, avatar_url),
       team:teams(id, name)
     `),
-    
+
     getById: (id: string) => getApiClient().getById('tickets', id, `
       *, 
       priority:ticket_priorities(*),
@@ -414,29 +414,29 @@ export const api = {
       customer:users!tickets_customer_id_fkey(*),
       team:teams(*)
     `),
-    
+
     create: (data: any) => getApiClient().create('tickets', data),
     update: (id: string, data: any) => getApiClient().update('tickets', id, data),
     delete: (id: string) => getApiClient().delete('tickets', id),
-    
-    assign: (ticketId: string, assigneeId: string) => 
-      getApiClient().executeRpc('auto_assign_ticket', { 
-        ticket_id: ticketId, 
-        assignee_id: assigneeId 
+
+    assign: (ticketId: string, assigneeId: string) =>
+      getApiClient().executeRpc('auto_assign_ticket', {
+        ticket_id: ticketId,
+        assignee_id: assigneeId
       }),
-    
-    getMessages: (ticketId: string, params?: QueryParams) => 
-      getApiClient().list('ticket_messages', { 
-        ...params, 
-        ticket_id: ticketId 
+
+    getMessages: (ticketId: string, params?: QueryParams) =>
+      getApiClient().list('ticket_messages', {
+        ...params,
+        ticket_id: ticketId
       }, `
         *, 
         user:users(id, name, email, avatar_url, role)
       `),
-    
+
     addMessage: (data: any) => getApiClient().create('ticket_messages', data),
-    
-    search: (searchTerm: string, params?: QueryParams) => 
+
+    search: (searchTerm: string, params?: QueryParams) =>
       getApiClient().search('tickets', searchTerm, ['title', 'description', 'ticket_number'], params)
   },
 
@@ -446,17 +446,17 @@ export const api = {
       id, name, email, role, status, avatar_url, phone, last_login, created_at,
       team:teams(id, name)
     `),
-    
+
     getById: (id: string) => getApiClient().getById('users', id, `
       *, 
       team:teams(*)
     `),
-    
+
     create: (data: any) => getApiClient().create('users', data),
     update: (id: string, data: any) => getApiClient().update('users', id, data),
     delete: (id: string) => getApiClient().delete('users', id),
-    
-    search: (searchTerm: string, params?: QueryParams) => 
+
+    search: (searchTerm: string, params?: QueryParams) =>
       getApiClient().search('users', searchTerm, ['name', 'email'], params)
   },
 
@@ -466,12 +466,12 @@ export const api = {
       id, name, description, settings, is_active, created_at,
       members:users(count)
     `),
-    
+
     getById: (id: string) => getApiClient().getById('teams', id, `
       *,
       members:users(id, name, email, role, status)
     `),
-    
+
     create: (data: any) => getApiClient().create('teams', data),
     update: (id: string, data: any) => getApiClient().update('teams', id, data),
     delete: (id: string) => getApiClient().delete('teams', id)
@@ -481,28 +481,113 @@ export const api = {
   files: {
     upload: (bucket: string, path: string, file: File, options?: any) =>
       getApiClient().uploadFile(bucket, path, file, options),
-    
+
     delete: (bucket: string, path: string) =>
       getApiClient().deleteFile(bucket, path),
-    
+
     list: (bucket: string, path?: string, options?: any) =>
       getApiClient().listFiles(bucket, path, options)
   },
 
   // Analytics API
   analytics: {
+    // Legacy RPC calls (kept for backward compatibility)
     getTicketStats: () => getApiClient().executeRpc('get_ticket_statistics'),
     getUserStats: () => getApiClient().executeRpc('get_user_statistics'),
     getSLAStats: () => getApiClient().executeRpc('get_sla_statistics'),
-    getPerformanceMetrics: (timeframe?: string) => 
-      getApiClient().executeRpc('get_performance_metrics', { timeframe })
+    getPerformanceMetrics: (timeframe?: string) =>
+      getApiClient().executeRpc('get_performance_metrics', { timeframe }),
+
+    // New API endpoints
+    getTicketAnalytics: async (params?: { start_date?: string; end_date?: string; tenant_id?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.start_date) searchParams.set('start_date', params.start_date)
+      if (params?.end_date) searchParams.set('end_date', params.end_date)
+      if (params?.tenant_id) searchParams.set('tenant_id', params.tenant_id)
+
+      const response = await fetch(`/api/analytics/tickets?${searchParams.toString()}`)
+      return response.json()
+    },
+
+    getTimeSeries: async (params: {
+      metric: string;
+      interval?: string;
+      start_date?: string;
+      end_date?: string;
+      tenant_id?: string
+    }) => {
+      const searchParams = new URLSearchParams()
+      searchParams.set('metric', params.metric)
+      if (params.interval) searchParams.set('interval', params.interval)
+      if (params.start_date) searchParams.set('start_date', params.start_date)
+      if (params.end_date) searchParams.set('end_date', params.end_date)
+      if (params.tenant_id) searchParams.set('tenant_id', params.tenant_id)
+
+      const response = await fetch(`/api/analytics/time-series?${searchParams.toString()}`)
+      return response.json()
+    },
+
+    getAgentPerformance: async (params?: { start_date?: string; end_date?: string; tenant_id?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.start_date) searchParams.set('start_date', params.start_date)
+      if (params?.end_date) searchParams.set('end_date', params.end_date)
+      if (params?.tenant_id) searchParams.set('tenant_id', params.tenant_id)
+
+      const response = await fetch(`/api/analytics/agents?${searchParams.toString()}`)
+      return response.json()
+    },
+
+    exportReport: async (params: {
+      report_type: 'tickets' | 'agents' | 'sla' | 'satisfaction' | 'category_matrix';
+      format?: 'csv' | 'json';
+      start_date?: string;
+      end_date?: string;
+      tenant_id?: string;
+    }) => {
+      const response = await fetch('/api/analytics/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params)
+      })
+
+      // If CSV, return blob for download
+      if (params.format === 'csv') {
+        const blob = await response.blob()
+        return { success: true, data: blob }
+      }
+
+      return response.json()
+    },
+
+    // Dashboard stats (using new RPC functions)
+    getManagerDashboard: (tenantId: string) =>
+      getApiClient().executeRpc('get_manager_dashboard_stats', { p_tenant_id: tenantId }),
+
+    getAgentDashboard: (tenantId: string, agentId: string) =>
+      getApiClient().executeRpc('get_agent_dashboard_stats', { p_tenant_id: tenantId, p_agent_id: agentId }),
+
+    getTeamPerformance: (tenantId: string, daysBack?: number) =>
+      getApiClient().executeRpc('get_team_performance', { p_tenant_id: tenantId, p_days_back: daysBack || 7 }),
+
+    getCategoryMatrix: (tenantId: string, daysBack?: number) =>
+      getApiClient().executeRpc('get_category_priority_matrix', { p_tenant_id: tenantId, p_days_back: daysBack || 30 }),
+
+    getSLACompliance: async (params?: { start_date?: string; end_date?: string; tenant_id?: string }) => {
+      const tenantId = params?.tenant_id
+      if (!tenantId) return { error: 'Tenant ID required' }
+      return getApiClient().executeRpc('get_sla_compliance_report', {
+        p_tenant_id: tenantId,
+        p_start_date: params?.start_date,
+        p_end_date: params?.end_date
+      })
+    }
   },
 
   // System API
   system: {
     getHealth: () => getApiClient().executeRpc('get_system_health'),
     validateDeployment: () => getApiClient().executeRpc('validate_deployment'),
-    getTenantStats: (tenantId?: string) => 
+    getTenantStats: (tenantId?: string) =>
       getApiClient().executeRpc('get_tenant_health', { tenant_id_input: tenantId })
   }
 }

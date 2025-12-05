@@ -59,7 +59,7 @@ export const supportManagerNavigation: NavigationItem[] = [
   },
   {
     label: "التذاكر",
-    href: "/tickets",
+    href: "/manager-tickets",
     icon: <Ticket className="h-4 w-4" />,
   },
   {
