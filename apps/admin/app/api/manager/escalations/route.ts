@@ -48,7 +48,7 @@ export const GET = withManagerContext(async (request, context) => {
         id: t.id,
         ticket_id: t.id,
         ticket_number: t.ticket_number,
-        subject: t.title,
+        subject: t.subject,
         reason: t.escalation_reason || 'SLA breach',
         escalated_at: t.escalated_at || t.updated_at,
         escalated_by: {

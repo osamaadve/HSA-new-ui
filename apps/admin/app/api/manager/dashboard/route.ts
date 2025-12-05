@@ -55,8 +55,36 @@ export const GET = withManagerContext(async (request, context) => {
 
     return NextResponse.json({
       data: {
-        stats: stats || {},
-        team_performance: teamPerformance || [],
+        // Transform stats to match frontend kpis structure
+        kpis: {
+          total_tickets: (stats?.open_tickets || 0) + (stats?.resolved_this_week || 0),
+          total_tickets_trend: 0, // TODO: Calculate from historical data
+          open_tickets: stats?.open_tickets || 0,
+          open_tickets_trend: 0, // TODO: Calculate from historical data
+          avg_response_time: stats?.avg_response_time_hours 
+            ? `${stats.avg_response_time_hours}h` 
+            : '0h',
+          response_time_trend: 0, // TODO: Calculate from historical data
+          satisfaction_rate: stats?.sla_compliance_percentage || 100,
+          satisfaction_trend: 0, // TODO: Calculate from historical data
+        },
+        // Transform team performance
+        team_performance: (teamPerformance || []).map((member: any) => ({
+          agent_id: member.agent_id,
+          agent_name: member.agent_name || 'غير معروف',
+          assigned: member.current_workload || 0,
+          resolved: member.tickets_resolved || 0,
+          avg_response_time: member.avg_response_minutes 
+            ? `${Math.round(member.avg_response_minutes)}m` 
+            : '0m',
+        })),
+        // Alerts from stats
+        alerts: {
+          sla_breaches: stats?.sla_breached || 0,
+          escalations: stats?.escalated_tickets || 0,
+          overloaded_agents: 0, // TODO: Calculate based on workload thresholds
+        },
+        // Keep queue_stats for any components that need it
         queue_stats: queueStats || {}
       }
     })

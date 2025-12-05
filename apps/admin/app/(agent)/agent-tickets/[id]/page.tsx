@@ -2,6 +2,7 @@
  * Agent Ticket Handler Page
  * 
  * Full ticket management interface for agents with:
+ * - Enhanced conversation UI
  * - Message thread (public + internal notes)
  * - Response composer with canned responses
  * - Status changer
@@ -14,12 +15,12 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, Send, Lock, AlertCircle, UserX, X } from 'lucide-react'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { ConversationPanel, ConversationMessage } from '@/components/shared/conversation'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -33,6 +34,11 @@ interface Message {
         role: string
         avatar_url?: string
     }
+    attachments?: Array<{
+        file_name: string
+        file_path: string
+        file_type?: string
+    }>
     created_at: string
 }
 
@@ -52,6 +58,30 @@ interface TicketDetail {
     updated_at: string
 }
 
+// Sample canned responses for agents
+const CANNED_RESPONSES = [
+    {
+        id: '1',
+        title: 'تحية وترحيب',
+        content: 'مرحباً بك! شكراً لتواصلك معنا. أنا سعيد بمساعدتك اليوم. كيف يمكنني مساعدتك؟'
+    },
+    {
+        id: '2',
+        title: 'طلب معلومات إضافية',
+        content: 'شكراً لتواصلك. لكي أتمكن من مساعدتك بشكل أفضل، هل يمكنك إرسال المزيد من التفاصيل حول المشكلة؟'
+    },
+    {
+        id: '3',
+        title: 'تأكيد حل المشكلة',
+        content: 'تم حل المشكلة بنجاح. في حال واجهتك أي مشكلة أخرى، لا تتردد في التواصل معنا. نتمنى لك يوماً سعيداً!'
+    },
+    {
+        id: '4',
+        title: 'إحالة للدعم الفني',
+        content: 'سأقوم بتحويل طلبك إلى فريق الدعم الفني المختص للمساعدة. سيتواصل معك أحد المختصين قريباً.'
+    }
+]
+
 export default function AgentTicketHandlerPage() {
     const router = useRouter()
     const params = useParams()
@@ -61,10 +91,7 @@ export default function AgentTicketHandlerPage() {
     const [ticket, setTicket] = useState<TicketDetail | null>(null)
     const [messages, setMessages] = useState<Message[]>([])
     const [loading, setLoading] = useState(true)
-
-    const [replyContent, setReplyContent] = useState('')
-    const [isInternal, setIsInternal] = useState(false)
-    const [sending, setSending] = useState(false)
+    const [currentUserId, setCurrentUserId] = useState<string>('')
 
     const [selectedStatus, setSelectedStatus] = useState<string>('')
     const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -86,6 +113,11 @@ export default function AgentTicketHandlerPage() {
             setTicket(data.data.ticket)
             setMessages(data.data.messages || [])
             setSelectedStatus(data.data.ticket.status)
+
+            // Get current user ID from assignee or first agent message
+            if (data.data.ticket.assignee?.id) {
+                setCurrentUserId(data.data.ticket.assignee.id)
+            }
         } catch (error) {
             console.error('Error loading ticket:', error)
             toast({
@@ -98,20 +130,16 @@ export default function AgentTicketHandlerPage() {
         }
     }
 
-    const handleSendReply = async (e: React.FormEvent) => {
-        e.preventDefault()
-
-        if (!replyContent.trim()) return
+    const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
+        if (!data.content.trim()) return
 
         try {
-            setSending(true)
-
             const response = await fetch(`/api/agent/tickets/${ticketId}/respond`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    content: replyContent,
-                    is_internal: isInternal,
+                    content: data.content,
+                    is_internal: data.is_internal,
                 }),
             })
 
@@ -119,12 +147,10 @@ export default function AgentTicketHandlerPage() {
 
             const result = await response.json()
             setMessages(prev => [...prev, result.data])
-            setReplyContent('')
-            setIsInternal(false)
 
             toast({
                 title: 'تم إرسال الرد',
-                description: isInternal ? 'تمت إضافة ملاحظة داخلية' : 'تم إرسال الرد للعميل',
+                description: data.is_internal ? 'تمت إضافة ملاحظة داخلية' : 'تم إرسال الرد للعميل',
             })
         } catch (error) {
             toast({
@@ -132,8 +158,7 @@ export default function AgentTicketHandlerPage() {
                 description: 'حدث خطأ أثناء إرسال الرد',
                 variant: 'destructive',
             })
-        } finally {
-            setSending(false)
+            throw error
         }
     }
 
@@ -168,6 +193,23 @@ export default function AgentTicketHandlerPage() {
         }
     }
 
+    // Transform messages for conversation panel
+    const conversationMessages: ConversationMessage[] = messages.map(msg => ({
+        id: msg.id,
+        content: msg.content,
+        is_internal: msg.is_internal,
+        type: msg.is_internal ? 'note' : 'reply',
+        sender: {
+            id: msg.sender.id,
+            name: msg.sender.name,
+            role: msg.sender.role as ConversationMessage['sender']['role'],
+            avatar_url: msg.sender.avatar_url
+        },
+        attachments: msg.attachments,
+        created_at: msg.created_at,
+        status: 'sent'
+    }))
+
     if (loading) {
         return (
             <div className="flex justify-center py-12">
@@ -179,34 +221,40 @@ export default function AgentTicketHandlerPage() {
     if (!ticket) return null
 
     return (
-        <div className="space-y-6">
+        <div className="h-[calc(100vh-120px)] flex flex-col gap-4">
             {/* Header */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 shrink-0">
                 <Button variant="ghost" size="icon" onClick={() => router.back()}>
                     <ArrowRight className="h-5 w-5" />
                 </Button>
                 <div className="flex-1">
-                    <h1 className="text-2xl font-bold">{ticket.subject}</h1>
-                    <p className="text-sm text-muted-foreground">#{ticket.ticket_number}</p>
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-xl font-bold">{ticket.subject}</h1>
+                        <span className="text-sm text-muted-foreground">#{ticket.ticket_number}</span>
+                    </div>
                     {ticket.sla_deadline && (
                         <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} />
                     )}
                 </div>
+                <Button variant="outline" size="sm" onClick={loadTicketDetails}>
+                    <RefreshCw className="h-4 w-4 ml-1" />
+                    تحديث
+                </Button>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                {/* Main Content - Messages */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Ticket Info */}
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="flex flex-wrap items-center gap-4">
-                                <div>
-                                    <span className="text-sm text-muted-foreground">الحالة:</span>
+            <div className="flex-1 grid gap-4 lg:grid-cols-3 min-h-0">
+                {/* Main Content - Conversation */}
+                <div className="lg:col-span-2 flex flex-col gap-4 min-h-0">
+                    {/* Ticket Info Bar */}
+                    <Card className="shrink-0">
+                        <CardContent className="p-3">
+                            <div className="flex flex-wrap items-center gap-4 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-muted-foreground">الحالة:</span>
                                     <select
                                         value={selectedStatus}
                                         onChange={(e) => setSelectedStatus(e.target.value)}
-                                        className="mr-2 rounded-md border px-2 py-1"
+                                        className="rounded-md border px-2 py-1 text-sm bg-background"
                                     >
                                         <option value="open">مفتوحة</option>
                                         <option value="in_progress">قيد المعالجة</option>
@@ -220,145 +268,107 @@ export default function AgentTicketHandlerPage() {
                                             variant="outline"
                                             onClick={handleStatusChange}
                                             disabled={updatingStatus}
+                                            className="h-7"
                                         >
                                             حفظ
                                         </Button>
                                     )}
                                 </div>
                                 {ticket.priority && (
-                                    <div>
-                                        <span className="text-sm text-muted-foreground">الأولوية:</span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">الأولوية:</span>
                                         <PriorityBadge priority={ticket.priority} />
                                     </div>
                                 )}
                                 {ticket.category && (
-                                    <div>
-                                        <span className="text-sm text-muted-foreground">التصنيف:</span>
-                                        <span className="mr-2 font-medium">{ticket.category.name}</span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">التصنيف:</span>
+                                        <span className="font-medium">{ticket.category.name}</span>
                                     </div>
                                 )}
                             </div>
                         </CardContent>
                     </Card>
 
-                    {/* Messages */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>المحادثة</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {/* Initial message */}
-                            <div className="flex gap-3">
-                                <Avatar>
-                                    <AvatarFallback>{ticket.requester?.full_name?.charAt(0) || '?'}</AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1">
-                                    <div className="rounded-lg bg-muted p-4">
-                                        <p className="whitespace-pre-wrap">{ticket.description}</p>
-                                    </div>
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                        {ticket.requester?.full_name || 'غير معروف'} • {new Date(ticket.created_at).toLocaleString('ar-SA')}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Message list */}
-                            {messages.map((message) => (
-                                <div key={message.id} className="flex gap-3">
-                                    <Avatar>
-                                        <AvatarImage src={message.sender.avatar_url} />
-                                        <AvatarFallback>{message.sender.name.charAt(0)}</AvatarFallback>
-                                    </Avatar>
-                                    <div className="flex-1">
-                                        <div
-                                            className={cn(
-                                                'rounded-lg p-4',
-                                                message.is_internal
-                                                    ? 'bg-amber-50 border border-amber-200'
-                                                    : 'bg-primary text-primary-foreground'
-                                            )}
-                                        >
-                                            {message.is_internal && (
-                                                <div className="mb-2 flex items-center gap-1 text-sm text-amber-700">
-                                                    <Lock className="h-3 w-3" />
-                                                    <span>ملاحظة داخلية</span>
-                                                </div>
-                                            )}
-                                            <p className="whitespace-pre-wrap">{message.content}</p>
-                                        </div>
-                                        <p className="mt-1 text-xs text-muted-foreground">
-                                            {message.sender.name} ({message.sender.role}) • {new Date(message.created_at).toLocaleString('ar-SA')}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
-                        </CardContent>
-                    </Card>
-
-                    {/* Reply Input */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>إضافة رد</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={handleSendReply} className="space-y-4">
-                                <Textarea
-                                    value={replyContent}
-                                    onChange={(e) => setReplyContent(e.target.value)}
-                                    placeholder="اكتب ردك هنا..."
-                                    rows={4}
-                                    disabled={sending}
-                                />
-
-                                <div className="flex items-center justify-between">
-                                    <label className="flex items-center gap-2">
-                                        <input
-                                            type="checkbox"
-                                            checked={isInternal}
-                                            onChange={(e) => setIsInternal(e.target.checked)}
-                                            className="h-4 w-4"
-                                        />
-                                        <Lock className="h-3 w-3" />
-                                        <span className="text-sm">ملاحظة داخلية (العميل لن يراها)</span>
-                                    </label>
-
-                                    <Button type="submit" disabled={sending || !replyContent.trim()}>
-                                        {sending ? 'جارٍ الإرسال...' : (
-                                            <>
-                                                <Send className="ml-2 h-4 w-4" />
-                                                إرسال
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
+                    {/* Conversation Panel */}
+                    <ConversationPanel
+                        messages={conversationMessages}
+                        currentUserId={currentUserId}
+                        onSendMessage={handleSendMessage}
+                        loading={loading}
+                        title="المحادثة"
+                        showInternalToggle={true}
+                        showCannedResponses={true}
+                        cannedResponses={CANNED_RESPONSES}
+                        disabled={ticket.status === 'closed'}
+                        className="flex-1 min-h-0"
+                        initialMessage={{
+                            content: ticket.description,
+                            sender: {
+                                id: ticket.requester?.id || 'unknown',
+                                name: ticket.requester?.full_name || 'عميل',
+                                role: 'customer',
+                                avatar_url: ticket.requester?.avatar_url
+                            },
+                            created_at: ticket.created_at
+                        }}
+                    />
                 </div>
 
                 {/* Sidebar - Customer Info & Actions */}
-                <div className="space-y-6">
+                <div className="space-y-4 overflow-y-auto">
                     {/* Customer Info */}
                     <Card>
-                        <CardHeader>
-                            <CardTitle>معلومات العميل</CardTitle>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">معلومات العميل</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
-                            <div>
-                                <p className="text-sm text-muted-foreground">الاسم</p>
-                                <p className="font-medium">{ticket.requester?.full_name || 'غير معروف'}</p>
+                            <div className="flex items-center gap-3">
+                                <Avatar>
+                                    <AvatarImage src={ticket.requester?.avatar_url} />
+                                    <AvatarFallback>
+                                        {ticket.requester?.full_name?.charAt(0) || '?'}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <p className="font-medium">{ticket.requester?.full_name || 'غير معروف'}</p>
+                                    <p className="text-sm text-muted-foreground">{ticket.requester?.email || '-'}</p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-sm text-muted-foreground">البريد الإلكتروني</p>
-                                <p className="text-sm">{ticket.requester?.email || '-'}</p>
+                        </CardContent>
+                    </Card>
+
+                    {/* Ticket Details */}
+                    <Card>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">تفاصيل التذكرة</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">رقم التذكرة</span>
+                                <span className="font-mono">#{ticket.ticket_number}</span>
                             </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">تاريخ الإنشاء</span>
+                                <span>{new Date(ticket.created_at).toLocaleDateString('ar-SA')}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">آخر تحديث</span>
+                                <span>{new Date(ticket.updated_at).toLocaleDateString('ar-SA')}</span>
+                            </div>
+                            {ticket.assignee && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">المُسند إليه</span>
+                                    <span>{ticket.assignee.full_name}</span>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 
                     {/* Quick Actions */}
                     <Card>
-                        <CardHeader>
-                            <CardTitle>إجراءات سريعة</CardTitle>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">إجراءات سريعة</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2">
                             <Button variant="outline" className="w-full justify-start">
@@ -369,7 +379,7 @@ export default function AgentTicketHandlerPage() {
                                 <UserX className="ml-2 h-4 w-4" />
                                 تحويل
                             </Button>
-                            <Button variant="outline" className="w-full justify-start text-destructive">
+                            <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive">
                                 <X className="ml-2 h-4 w-4" />
                                 إغلاق التذكرة
                             </Button>

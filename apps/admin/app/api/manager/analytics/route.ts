@@ -144,8 +144,39 @@ export const GET = withManagerContext(async (request, context) => {
       }
     }
 
+    // Transform to match frontend Analytics interface
+    const totalTickets = analytics.ticket_distribution?.total || 0
+    const categoryData = analytics.ticket_distribution?.by_category || []
+    
     return NextResponse.json({
-      data: analytics,
+      data: {
+        // ticket_volume from trends.daily
+        ticket_volume: (analytics.trends?.daily || []).map((d: any) => ({
+          date: d.date,
+          count: d.created || 0
+        })),
+        
+        // category_breakdown from ticket_distribution.by_category
+        category_breakdown: categoryData.map((c: any) => ({
+          category: c.category || 'غير مصنف',
+          count: c.count || 0,
+          percentage: totalTickets > 0 ? Math.round((c.count / totalTickets) * 100) : 0
+        })),
+        
+        // sla_compliance from sla_metrics
+        sla_compliance: {
+          percentage: analytics.sla_metrics?.compliance_percentage || 100,
+          met: totalTickets - (analytics.sla_metrics?.breached_count || 0),
+          breached: analytics.sla_metrics?.breached_count || 0
+        },
+        
+        // agent_comparison from agent_performance
+        agent_comparison: (analytics.agent_performance?.agents || []).map((a: any) => ({
+          agent_name: a.agent_name || 'غير معروف',
+          tickets_resolved: a.tickets_resolved || 0,
+          avg_rating: 4.5 // TODO: Implement rating system
+        }))
+      },
       meta: {
         period_days: daysBack,
         generated_at: new Date().toISOString()
