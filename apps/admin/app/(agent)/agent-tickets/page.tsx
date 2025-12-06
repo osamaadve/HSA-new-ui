@@ -15,6 +15,7 @@ import { Ticket, Filter, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface AgentTicket {
     id: string
@@ -55,6 +56,9 @@ export default function AgentTicketsPage() {
     const [tickets, setTickets] = useState<AgentTicket[]>([])
     const [loading, setLoading] = useState(true)
     const [statusFilter, setStatusFilter] = useState('all')
+
+    // Real-time subscription for ticket updates
+    useTicketListRealtime(() => loadTickets())
 
     useEffect(() => {
         loadTickets()

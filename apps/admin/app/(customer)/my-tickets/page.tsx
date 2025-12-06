@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { TicketStatusBadge, PriorityBadge } from '@/components/shared/ticket-badges'
 import { useAuth } from '@/app/providers'
+import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface CustomerTicket {
     id: string
@@ -47,6 +48,9 @@ export default function CustomerTicketsPage() {
     const [loading, setLoading] = useState(true)
     const [searchQuery, setSearchQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
+
+    // Real-time updates - auto-refresh on ticket changes
+    useTicketListRealtime(() => loadTickets())
 
     useEffect(() => {
         loadTickets()
