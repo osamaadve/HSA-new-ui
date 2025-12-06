@@ -19,11 +19,14 @@ export const SESSION_CONFIG = {
   // Warning shown before session expires (5 minutes before)
   warningBefore: 5 * 60 * 1000, // 5 minutes in milliseconds
   
-  // Check for activity every minute
-  checkInterval: 60 * 1000, // 1 minute
+  // Check for activity every 5 minutes (was 1 minute - reduced to prevent excessive API calls)
+  checkInterval: 5 * 60 * 1000, // 5 minutes
   
   // Refresh token when this much time is left
   refreshThreshold: 10 * 60 * 1000, // 10 minutes
+  
+  // Cache session info for this long before re-fetching
+  sessionCacheDuration: 30 * 1000, // 30 seconds
 } as const
 
 /**
@@ -109,6 +112,8 @@ export class SessionManager {
   private sessionCheckInterval: NodeJS.Timeout | null = null
   private warningCallbacks: ((timeLeft: number) => void)[] = []
   private expiryCallbacks: (() => void)[] = []
+  private cachedSession: { data: any; timestamp: number } | null = null
+  private isMonitoring = false
 
   constructor() {
     this.activityTracker = new ActivityTracker()
@@ -118,16 +123,26 @@ export class SessionManager {
    * Start session monitoring
    */
   startMonitoring() {
+    // Prevent multiple monitoring instances
+    if (this.isMonitoring) {
+      console.log('Session monitoring already active, skipping...')
+      return
+    }
+    
+    this.isMonitoring = true
+    
     // Monitor user activity
     this.activityTracker.startMonitoring()
 
-    // Check session validity periodically
+    // Check session validity periodically (every 5 minutes)
     this.sessionCheckInterval = setInterval(async () => {
       await this.checkSession()
     }, SESSION_CONFIG.checkInterval)
 
-    // Check session immediately
+    // Check session immediately (once)
     this.checkSession()
+    
+    console.log('Session monitoring started (interval: 5 min)')
   }
 
   /**
@@ -135,11 +150,17 @@ export class SessionManager {
    */
   stopMonitoring() {
     this.activityTracker.stopMonitoring()
+    this.isMonitoring = false
+    this.cachedSession = null
     
     if (this.sessionCheckInterval) {
       clearInterval(this.sessionCheckInterval)
       this.sessionCheckInterval = null
     }
+    
+    // Clear callbacks to prevent memory leaks
+    this.warningCallbacks = []
+    this.expiryCallbacks = []
   }
 
   /**
@@ -255,21 +276,27 @@ export class SessionManager {
   }
 
   /**
-   * Get current session info
+   * Get current session info (with caching to prevent excessive API calls)
    */
   async getSessionInfo() {
+    // Return cached session if still valid
+    const now = Date.now()
+    if (this.cachedSession && (now - this.cachedSession.timestamp) < SESSION_CONFIG.sessionCacheDuration) {
+      return this.cachedSession.data
+    }
+    
     const { data: { session } } = await this.supabase.auth.getSession()
     
     if (!session) {
+      this.cachedSession = null
       return null
     }
 
     const expiresAt = session.expires_at ? session.expires_at * 1000 : 0
-    const now = Date.now()
     const timeLeft = expiresAt - now
     const idleTime = this.activityTracker.getIdleTime()
 
-    return {
+    const sessionInfo = {
       expiresAt: new Date(expiresAt),
       timeLeft,
       isExpiringSoon: timeLeft < SESSION_CONFIG.warningBefore,
@@ -277,6 +304,11 @@ export class SessionManager {
       idleTime,
       isIdle: this.activityTracker.isIdle()
     }
+    
+    // Cache the result
+    this.cachedSession = { data: sessionInfo, timestamp: now }
+
+    return sessionInfo
   }
 
   /**

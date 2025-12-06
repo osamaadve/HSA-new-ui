@@ -46,6 +46,14 @@ enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 
+[auth.rate_limit]
+email_sent = 1000
+sms_sent = 1000
+verify = 1000
+token_refresh = 1000
+sso = 1000
+link_email_sent = 1000
+
 # JWT configuration is handled automatically by Supabase
 # Removed custom JWT settings to avoid warnings
 

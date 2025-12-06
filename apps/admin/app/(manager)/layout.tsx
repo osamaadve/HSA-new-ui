@@ -4,17 +4,19 @@
  * Main layout for support manager pages.
  * - Restricts access to support_manager and system_admin roles
  * - Provides manager-specific navigation
- * - Tenant context display
+ * - Displays tenant/company name in header
  */
 
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { supportManagerNavigation } from '@/lib/navigation'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
+import { getTenantClaims } from '@/lib/auth/jwt-claims'
+import { Building2 } from 'lucide-react'
 
 export default function ManagerLayout({
     children,
@@ -23,17 +25,49 @@ export default function ManagerLayout({
 }) {
     const { user, loading } = useAuth()
     const router = useRouter()
+    const [tenantName, setTenantName] = useState<string>('')
 
     useEffect(() => {
         if (!loading && user) {
             const allowedRoles = ['support_manager', 'system_admin']
 
             if (!allowedRoles.includes(user.role)) {
-                // Redirect non-managers to their role-appropriate dashboard
                 router.replace(getDefaultPathForRole(user.role))
             }
+
+            // Fetch tenant name from JWT claims
+            fetchTenantName()
         }
     }, [user, loading, router])
+
+    const fetchTenantName = async () => {
+        try {
+            // Try to get from JWT claims first
+            const claims = await getTenantClaims()
+            if (claims?.tenant_name) {
+                setTenantName(claims.tenant_name)
+                return
+            }
+
+            // Fallback: Fetch from API
+            const response = await fetch('/api/tenant/info')
+            if (response.ok) {
+                const data = await response.json()
+                if (data.name) {
+                    setTenantName(data.name)
+                    return
+                }
+            }
+
+            // Last resort: Try user context
+            const userWithTenant = user as typeof user & { tenant_name?: string }
+            if (userWithTenant?.tenant_name) {
+                setTenantName(userWithTenant.tenant_name)
+            }
+        } catch (error) {
+            console.error('Error fetching tenant name:', error)
+        }
+    }
 
     if (loading) {
         return (
@@ -53,6 +87,14 @@ export default function ManagerLayout({
             title="لوحة الإدارة"
             description="إدارة الفريق والأداء والإعدادات"
             breadcrumbs={[]}
+            headerExtra={
+                tenantName ? (
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 text-primary">
+                        <Building2 className="h-4 w-4" />
+                        <span className="text-sm font-medium">{tenantName}</span>
+                    </div>
+                ) : null
+            }
         >
             {children}
         </AppShell>

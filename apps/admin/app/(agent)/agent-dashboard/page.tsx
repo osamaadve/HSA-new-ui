@@ -9,12 +9,13 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Ticket, Clock, CheckCircle, AlertTriangle, TrendingUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface DashboardStats {
     assigned_tickets: number
@@ -51,15 +52,7 @@ export default function AgentDashboardPage() {
     const [stats, setStats] = useState<DashboardStats>(defaultStats)
     const [loading, setLoading] = useState(true)
 
-    useEffect(() => {
-        loadDashboard()
-
-        // Auto-refresh every 30 seconds
-        const interval = setInterval(loadDashboard, 30000)
-        return () => clearInterval(interval)
-    }, [])
-
-    const loadDashboard = async () => {
+    const loadDashboard = useCallback(async () => {
         try {
             const response = await fetch('/api/agent/dashboard')
             if (!response.ok) throw new Error('Failed to load dashboard')
@@ -72,7 +65,18 @@ export default function AgentDashboardPage() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [])
+
+    // Realtime updates for ticket changes
+    useTicketListRealtime(() => loadDashboard())
+
+    useEffect(() => {
+        loadDashboard()
+
+        // Auto-refresh every 30 seconds as backup
+        const interval = setInterval(loadDashboard, 30000)
+        return () => clearInterval(interval)
+    }, [loadDashboard])
 
     if (loading) {
         return (

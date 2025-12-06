@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
-import { TicketDetailView } from "../../../../../../components/tenants/ticket-detail-view"
-import { Skeleton } from "../../../../../../components/ui/skeleton"
+import { TicketDetailView } from "@/components/tenants/ticket-detail-view"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface TicketDetailPageProps {
     params: {

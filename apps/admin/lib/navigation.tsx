@@ -10,6 +10,7 @@ import {
   Users2,
   ClipboardList,
   LayoutTemplate,
+  MessageSquare,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -66,6 +67,11 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "الفريق",
     href: "/manager-team",
     icon: <Users2 className="h-4 w-4" />,
+  },
+  {
+    label: "المحادثات",
+    href: "/manager-conversations",
+    icon: <MessageSquare className="h-4 w-4" />,
   },
   {
     label: "التصعيدات",

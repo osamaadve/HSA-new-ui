@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation"
 
 interface TicketActionsProps {
     ticket: Ticket
-  on Update: () => void
+    onUpdate: () => void
 }
 
 export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {

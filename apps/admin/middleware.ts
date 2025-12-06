@@ -176,6 +176,43 @@ export async function middleware(req: NextRequest) {
           url.pathname = redirectPath
           return NextResponse.redirect(url)
         }
+        
+        // ✅ TENANT: For localhost development, lookup tenant from user's JWT claims
+        const userTenantId = jwtClaims?.tenant_id || session.user?.app_metadata?.tenant_id || session.user?.user_metadata?.tenant_id
+        
+        if (userTenantId && !isSystemAdmin) {
+          const { data: userTenant } = await supabase
+            .from('tenants')
+            .select(`
+              id,
+              name,
+              schema_name,
+              status,
+              mode,
+              subscription_tier,
+              settings,
+              features,
+              limits
+            `)
+            .eq('id', userTenantId)
+            .eq('status', 'active')
+            .single()
+          
+          if (userTenant) {
+            console.log(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
+            
+            // Set tenant context headers for realtime and other features
+            // Use encodeURIComponent for non-ASCII characters (like Arabic names)
+            res.headers.set('x-tenant-id', userTenant.id)
+            res.headers.set('x-tenant-name', encodeURIComponent(userTenant.name || ''))
+            res.headers.set('x-tenant-schema', userTenant.schema_name)
+            res.headers.set('x-tenant-mode', userTenant.mode || 'single')
+            res.headers.set('x-tenant-tier', userTenant.subscription_tier || 'basic')
+            res.headers.set('x-tenant-settings', encodeURIComponent(JSON.stringify(userTenant.settings || {})))
+            res.headers.set('x-tenant-features', encodeURIComponent(JSON.stringify(userTenant.features || {})))
+            res.headers.set('x-tenant-limits', encodeURIComponent(JSON.stringify(userTenant.limits || {})))
+          }
+        }
       }
 
       return res
@@ -244,14 +281,15 @@ export async function middleware(req: NextRequest) {
     }
 
     // Set tenant context headers for the application
+    // Use encodeURIComponent for non-ASCII characters (like Arabic names)
     res.headers.set('x-tenant-id', tenant.id)
-    res.headers.set('x-tenant-name', tenant.name)
+    res.headers.set('x-tenant-name', encodeURIComponent(tenant.name || ''))
     res.headers.set('x-tenant-schema', tenant.schema_name)
     res.headers.set('x-tenant-mode', tenant.mode)
     res.headers.set('x-tenant-tier', tenant.subscription_tier)
-    res.headers.set('x-tenant-settings', JSON.stringify(tenant.settings))
-    res.headers.set('x-tenant-features', JSON.stringify(tenant.features))
-    res.headers.set('x-tenant-limits', JSON.stringify(tenant.limits))
+    res.headers.set('x-tenant-settings', encodeURIComponent(JSON.stringify(tenant.settings || {})))
+    res.headers.set('x-tenant-features', encodeURIComponent(JSON.stringify(tenant.features || {})))
+    res.headers.set('x-tenant-limits', encodeURIComponent(JSON.stringify(tenant.limits || {})))
 
     // Set JWT claims headers if available
     if (jwtClaims) {

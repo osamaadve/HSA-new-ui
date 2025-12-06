@@ -1,16 +1,10 @@
 import { createSupabaseClient } from './supabase'
+import { RealtimeChannel } from '@supabase/supabase-js'
 import { useTenant } from './tenant-context'
 import { useAuth } from '@/app/providers'
 import { useEffect, useRef, useState } from 'react'
 
-export interface RealtimeChannel {
-  id: string
-  name: string
-  subscribe: () => Promise<'SUBSCRIBED' | 'TIMED_OUT' | 'CLOSED'>
-  unsubscribe: () => Promise<'UNSUBSCRIBED'>
-  on: (event: string, callback: (payload: any) => void) => RealtimeChannel
-  send: (event: string, payload: any) => void
-}
+
 
 export interface RealtimeSubscription {
   channel: RealtimeChannel
@@ -67,47 +61,56 @@ export class RealtimeManager {
 
     const channelName = `${this.tenantSchema}:${table}:${this.userId}`
     
+    // Debug: uncomment to trace subscriptions
+    // console.log('🔌 Realtime: Creating subscription', { channelName, table, event })
+    
     // Create channel for the tenant schema
     const channel = this.supabase.channel(channelName, {
       config: {
         broadcast: { self: true },
-        presence: { key: this.userId }
+        presence: { key: this.userId ?? undefined }
       }
     })
 
-    // Subscribe to postgres changes
-    channel.on('postgres_changes', {
-      event,
-      schema: this.tenantSchema,
-      table,
-      filter: this.buildRoleBasedFilter(table, filter)
-    }, (payload: any) => {
-      // Additional client-side filtering based on user role
-      if (this.hasAccessToRecord(table, payload)) {
-        callback({
-          eventType: payload.eventType,
-          new: payload.new,
-          old: payload.old,
-          errors: payload.errors,
-          schema: payload.schema,
-          table: payload.table,
-          commit_timestamp: payload.commit_timestamp
-        })
-      }
-    })
-
-    // Handle channel errors
-    channel.on('system', { event: 'error' }, (error) => {
-      console.error(`Realtime error on ${channelName}:`, error)
-      onError?.(error)
-    })
-
-    // Subscribe to the channel
-    const subscriptionPromise = channel.subscribe()
+    // Subscribe to postgres changes using the correct API
+    channel
+      .on(
+        'postgres_changes' as any,
+        {
+          event,
+          schema: this.tenantSchema ?? undefined,
+          table,
+          filter: this.buildRoleBasedFilter(table, filter)
+        },
+        (payload: any) => {
+          // Debug: log received events
+          console.log('📥 Realtime payload:', table, payload.eventType, payload.new?.id || payload.old?.id)
+          
+          // Additional client-side filtering based on user role
+          const hasAccess = this.hasAccessToRecord(table, payload)
+          console.log('📥 Access check:', table, hasAccess, this.userRole)
+          
+          if (hasAccess) {
+            callback({
+              eventType: payload.eventType,
+              new: payload.new,
+              old: payload.old,
+              errors: payload.errors,
+              schema: payload.schema,
+              table: payload.table,
+              commit_timestamp: payload.commit_timestamp
+            })
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log('📡 Subscription status:', channelName, status)
+      })
     
     const subscription: RealtimeSubscription = {
       channel,
       unsubscribe: () => {
+        // Unsubscribing from channel
         this.subscriptions.delete(channelName)
         return channel.unsubscribe()
       }
@@ -152,7 +155,7 @@ export class RealtimeManager {
     const channelName = `presence:${this.tenantSchema}`
     
     const channel = this.supabase.channel(channelName, {
-      config: { presence: { key: this.userId } }
+      config: { presence: { key: this.userId ?? undefined } }
     })
 
     // Track user presence
@@ -225,7 +228,15 @@ export class RealtimeManager {
         
       case 'support_agent':
         if (table === 'tickets') {
-          roleFilter = `or(assignee_id.eq.${this.userId},and(team_id.eq.${this.getUserTeamId()},assignee_id.is.null))`
+          // Agents can see: 1) tickets assigned to them, 2) unassigned tickets (queue)
+          const teamId = this.getUserTeamId()
+          if (teamId) {
+            // If agent has a team, also include unassigned team tickets
+            roleFilter = `or(assignee_id.eq.${this.userId},and(team_id.eq.${teamId},assignee_id.is.null),assignee_id.is.null)`
+          } else {
+            // No team - see assigned tickets and all unassigned tickets
+            roleFilter = `or(assignee_id.eq.${this.userId},assignee_id.is.null)`
+          }
         }
         break
         
@@ -255,12 +266,28 @@ export class RealtimeManager {
         if (table === 'tickets') {
           return record?.customer_id === this.userId
         }
+        // For ticket_messages, we already filter by ticket_id in the subscription
+        // The ticket ownership is verified when setting up the subscription
+        if (table === 'ticket_messages') {
+          // Allow all messages for tickets the customer has subscribed to
+          // (subscription filter already ensures it's their ticket)
+          return true
+        }
         break
         
       case 'support_agent':
         if (table === 'tickets') {
-          return record?.assignee_id === this.userId || 
-                 (record?.team_id === this.getUserTeamId() && !record?.assignee_id)
+          // Agent can see: assigned to them OR unassigned (queue)
+          const isAssignedToAgent = record?.assignee_id === this.userId
+          const isUnassigned = !record?.assignee_id
+          const teamId = this.getUserTeamId()
+          const isTeamTicket = Boolean(teamId && record?.team_id === teamId)
+          
+          return isAssignedToAgent || isUnassigned || isTeamTicket
+        }
+        // For ticket_messages, agent can see messages for tickets they're assigned to
+        if (table === 'ticket_messages') {
+          return true // Already filtered by ticket_id in subscription
         }
         break
         
@@ -269,7 +296,9 @@ export class RealtimeManager {
         return true
     }
 
-    return false
+    // For tables not explicitly handled, allow if we have a filter
+    // This prevents blocking when subscription already has appropriate filters
+    return true
   }
 
   private getUserTeamId(): string | null {
@@ -294,38 +323,86 @@ export class RealtimeManager {
     if (channels.length === 0) return 'CLOSED'
     
     // Check first channel status as representative
-    return channels[0].channel.state
+    const state = channels[0].channel.state
+    
+    if (state === 'joined') return 'OPEN'
+    if (state === 'joining') return 'CONNECTING'
+    return 'CLOSED'
   }
 }
+
+// Global manager instance to survive React Strict Mode double-renders
+let globalManager: RealtimeManager | null = null
+let globalManagerKey: string | null = null
 
 // React hooks for realtime functionality
 export function useRealtime() {
   const { tenant } = useTenant()
   const { user } = useAuth()
-  const managerRef = useRef<RealtimeManager | null>(null)
+  const [manager, setManager] = useState<RealtimeManager | null>(null)
+  const mountedRef = useRef(true)
 
   useEffect(() => {
+    mountedRef.current = true
+    
     if (tenant && user) {
-      if (!managerRef.current) {
-        managerRef.current = new RealtimeManager(
-          tenant.schema_name,
-          user.id,
-          user.role
-        )
-      } else {
-        managerRef.current.setContext(tenant.schema_name, user.id, user.role)
+      const key = `${tenant.schema_name}:${user.id}`
+      
+      // Reuse existing manager if context matches
+      if (globalManager && globalManagerKey === key) {
+        console.log('🔌 Realtime: Reusing existing manager for', key)
+        if (mountedRef.current) {
+          setManager(globalManager)
+        }
+        return
       }
+      
+      // Clean up old manager if context changed
+      if (globalManager && globalManagerKey !== key) {
+        console.log('🔌 Realtime: Context changed, cleaning old manager')
+        globalManager.cleanup()
+        globalManager = null
+        globalManagerKey = null
+      }
+      
+      console.log('🔌 Realtime: Creating manager for tenant:', tenant.schema_name, 'user:', user.id, 'role:', user.role)
+      
+      const newManager = new RealtimeManager(
+        tenant.schema_name,
+        user.id,
+        user.role
+      )
+      globalManager = newManager
+      globalManagerKey = key
+      
+      if (mountedRef.current) {
+        setManager(newManager)
+      }
+      console.log('🔌 Realtime: Manager created successfully')
     }
 
     return () => {
-      if (managerRef.current) {
-        managerRef.current.cleanup()
-        managerRef.current = null
-      }
+      mountedRef.current = false
+      // Don't clean up the global manager on effect cleanup
+      // It will be cleaned up when context truly changes or on page unload
     }
   }, [tenant, user])
 
-  return managerRef.current
+  // Clean up on window unload
+  useEffect(() => {
+    const handleUnload = () => {
+      if (globalManager) {
+        globalManager.cleanup()
+        globalManager = null
+        globalManagerKey = null
+      }
+    }
+    
+    window.addEventListener('beforeunload', handleUnload)
+    return () => window.removeEventListener('beforeunload', handleUnload)
+  }, [])
+
+  return manager
 }
 
 // Hook for subscribing to table changes
@@ -341,20 +418,35 @@ export function useRealtimeSubscription(
   const realtime = useRealtime()
   const { enabled = true, ...subscriptionOptions } = options || {}
   const subscriptionRef = useRef<RealtimeSubscription | null>(null)
+  const callbackRef = useRef(callback)
+  
+  // Keep callback ref updated
+  callbackRef.current = callback
 
   useEffect(() => {
-    if (!realtime || !enabled) return
+    // Subscription hook for table
+    
+    if (!realtime) {
+      // Manager not ready yet
+      return
+    }
+    
+    if (!enabled) {
+      // Subscription disabled
+      return
+    }
 
+    // Creating subscription
     subscriptionRef.current = realtime.subscribeToTable(table, {
       ...subscriptionOptions,
-      callback
+      callback: (payload) => callbackRef.current(payload)
     })
 
     return () => {
       subscriptionRef.current?.unsubscribe()
       subscriptionRef.current = null
     }
-  }, [realtime, table, enabled, callback])
+  }, [realtime, table, enabled]) // Removed callback from deps, using ref instead
 
   return subscriptionRef.current
 }

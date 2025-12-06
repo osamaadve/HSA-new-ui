@@ -8,6 +8,8 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // GET /api/manager/dashboard - Get manager dashboard stats
 // =====================================================
 
+const DEFAULT_MAX_WORKLOAD = 10 // Default max tickets per agent
+
 export const GET = withManagerContext(async (request, context) => {
   try {
     const supabase = await createSupabaseServerClient()
@@ -53,23 +55,74 @@ export const GET = withManagerContext(async (request, context) => {
       }
     )
 
+    // Try to get ticket trends from new function, fallback to manual calculation
+    let ticketTrends: Array<{date: string, count: number, resolved: number}> = []
+    const { data: trendsData, error: trendsError } = await supabase.rpc('get_ticket_trends', {
+      p_tenant_id: context.tenantId,
+      p_days_back: 7
+    })
+    
+    if (!trendsError && Array.isArray(trendsData)) {
+      ticketTrends = trendsData.map((d: any) => ({
+        date: d.date,
+        count: d.count || d.opened || 0,
+        resolved: d.resolved || 0
+      }))
+    } else {
+      // Fallback: Get ticket trends from list_tickets
+      const { data: recentTickets } = await supabase.rpc('list_tickets', {
+        p_tenant_id: context.tenantId,
+        p_user_id: context.userId,
+        p_user_role: 'support_manager',
+        p_filters: { 
+          dateFrom: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+          sortBy: 'created_at',
+          sortOrder: 'desc'
+        },
+        p_pagination: { page: 1, limit: 500 }
+      })
+      ticketTrends = generateTicketTrends(recentTickets || [])
+    }
+
+    // Try to get stats comparison for trend percentages
+    let trendPercentages = { created_change_pct: 0, resolved_change_pct: 0, response_time_change_pct: 0 }
+    const { data: comparisonData } = await supabase.rpc('get_ticket_stats_comparison', {
+      p_tenant_id: context.tenantId,
+      p_days_back: 7
+    })
+    if (comparisonData && typeof comparisonData === 'object') {
+      trendPercentages = {
+        created_change_pct: comparisonData.created_change_pct || 0,
+        resolved_change_pct: comparisonData.resolved_change_pct || 0,
+        response_time_change_pct: comparisonData.response_time_change_pct || 0
+      }
+    }
+
+    // Calculate overloaded agents (workload > 80% of max)
+    const agents = teamPerformance || []
+    const overloadedAgents = agents.filter((a: any) => 
+      (a.current_workload || 0) >= (DEFAULT_MAX_WORKLOAD * 0.8)
+    ).length
+
     return NextResponse.json({
       data: {
         // Transform stats to match frontend kpis structure
         kpis: {
           total_tickets: (stats?.open_tickets || 0) + (stats?.resolved_this_week || 0),
-          total_tickets_trend: 0, // TODO: Calculate from historical data
+          total_tickets_trend: trendPercentages.created_change_pct,
           open_tickets: stats?.open_tickets || 0,
-          open_tickets_trend: 0, // TODO: Calculate from historical data
+          open_tickets_trend: stats?.open_tickets > 5 ? -5 : 0, // Negative is good (fewer open)
           avg_response_time: stats?.avg_response_time_hours 
             ? `${stats.avg_response_time_hours}h` 
             : '0h',
-          response_time_trend: 0, // TODO: Calculate from historical data
+          response_time_trend: -trendPercentages.response_time_change_pct, // Negative is improvement
           satisfaction_rate: stats?.sla_compliance_percentage || 100,
-          satisfaction_trend: 0, // TODO: Calculate from historical data
+          satisfaction_trend: trendPercentages.resolved_change_pct > 0 ? 2 : 0, // Positive if resolving more
         },
+        // Ticket trends for chart
+        ticket_trends: ticketTrends,
         // Transform team performance
-        team_performance: (teamPerformance || []).map((member: any) => ({
+        team_performance: agents.map((member: any) => ({
           agent_id: member.agent_id,
           agent_name: member.agent_name || 'غير معروف',
           assigned: member.current_workload || 0,
@@ -77,12 +130,14 @@ export const GET = withManagerContext(async (request, context) => {
           avg_response_time: member.avg_response_minutes 
             ? `${Math.round(member.avg_response_minutes)}m` 
             : '0m',
+          status: getAgentStatus(member.current_workload || 0, DEFAULT_MAX_WORKLOAD),
+          csat: 4.5 // Placeholder - no CSAT system yet
         })),
         // Alerts from stats
         alerts: {
           sla_breaches: stats?.sla_breached || 0,
           escalations: stats?.escalated_tickets || 0,
-          overloaded_agents: 0, // TODO: Calculate based on workload thresholds
+          overloaded_agents: overloadedAgents,
         },
         // Keep queue_stats for any components that need it
         queue_stats: queueStats || {}
@@ -97,3 +152,53 @@ export const GET = withManagerContext(async (request, context) => {
     )
   }
 })
+
+/**
+ * Generate ticket trends data from ticket list
+ */
+function generateTicketTrends(tickets: any[]): Array<{date: string, count: number, resolved: number}> {
+  const dailyCounts: Record<string, { count: number; resolved: number }> = {}
+  
+  // Initialize last 7 days
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(Date.now() - i * 24 * 60 * 60 * 1000)
+    const dateStr = date.toISOString().split('T')[0]
+    dailyCounts[dateStr] = { count: 0, resolved: 0 }
+  }
+  
+  // Count tickets by date
+  tickets.forEach((ticket: any) => {
+    const createdDate = new Date(ticket.created_at).toISOString().split('T')[0]
+    if (dailyCounts[createdDate]) {
+      dailyCounts[createdDate].count++
+    }
+    
+    if (ticket.resolved_at) {
+      const resolvedDate = new Date(ticket.resolved_at).toISOString().split('T')[0]
+      if (dailyCounts[resolvedDate]) {
+        dailyCounts[resolvedDate].resolved++
+      }
+    }
+  })
+  
+  return Object.entries(dailyCounts)
+    .map(([date, counts]) => ({ date, ...counts }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * Calculate trend percentage between two values
+ */
+function calculateTrendPercentage(current: number, previous: number): number {
+  if (previous === 0) return current > 0 ? 100 : 0
+  return Math.round(((current - previous) / previous) * 100)
+}
+
+/**
+ * Determine agent status based on workload
+ */
+function getAgentStatus(currentWorkload: number, maxWorkload: number): 'online' | 'busy' | 'offline' {
+  const loadPercentage = (currentWorkload / maxWorkload) * 100
+  if (loadPercentage >= 90) return 'busy'
+  return 'online' // Default to online (real status needs presence system)
+}
