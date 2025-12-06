@@ -7,7 +7,7 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { ArrowRight, Send, Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { TicketStatusBadge, PriorityBadge } from '@/components/shared/ticket-badges'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
+import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface Message {
     id: string
@@ -66,14 +67,10 @@ export default function CustomerTicketDetailPage() {
     const [loading, setLoading] = useState(true)
     const [replyContent, setReplyContent] = useState('')
     const [sending, setSending] = useState(false)
+    const messagesEndRef = useRef<HTMLDivElement>(null)
 
-    useEffect(() => {
-        if (ticketId) {
-            loadTicketDetails()
-        }
-    }, [ticketId])
-
-    const loadTicketDetails = async () => {
+    // Define loadTicketDetails first so callbacks can reference it
+    const loadTicketDetails = useCallback(async () => {
         try {
             setLoading(true)
             const response = await fetch(`/api/customer/tickets/${ticketId}`)
@@ -109,7 +106,29 @@ export default function CustomerTicketDetailPage() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [ticketId, toast, router])
+
+    // Memoized callbacks for realtime - now properly reference loadTicketDetails
+    const handleTicketUpdate = useCallback(() => {
+        loadTicketDetails()
+    }, [loadTicketDetails])
+
+    const handleNewMessage = useCallback(() => {
+        loadTicketDetails()
+        // Auto-scroll to new message
+        setTimeout(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+        }, 100)
+    }, [loadTicketDetails])
+
+    // Real-time subscription for this ticket
+    useTicketDetailRealtime(ticketId, handleTicketUpdate, handleNewMessage)
+
+    useEffect(() => {
+        if (ticketId) {
+            loadTicketDetails()
+        }
+    }, [ticketId, loadTicketDetails])
 
     const handleSendReply = async (e: React.FormEvent) => {
         e.preventDefault()

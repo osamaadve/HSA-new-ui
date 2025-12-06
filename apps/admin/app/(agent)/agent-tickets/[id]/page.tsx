@@ -13,9 +13,9 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, AlertCircle, UserX, X, RefreshCw } from 'lucide-react'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -23,6 +23,16 @@ import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/sha
 import { ConversationPanel, ConversationMessage } from '@/components/shared/conversation'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
+import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
 
 interface Message {
     id: string
@@ -96,13 +106,12 @@ export default function AgentTicketHandlerPage() {
     const [selectedStatus, setSelectedStatus] = useState<string>('')
     const [updatingStatus, setUpdatingStatus] = useState(false)
 
-    useEffect(() => {
-        if (ticketId) {
-            loadTicketDetails()
-        }
-    }, [ticketId])
+    // Escalation dialog state
+    const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
+    const [escalateReason, setEscalateReason] = useState('')
+    const [escalating, setEscalating] = useState(false)
 
-    const loadTicketDetails = async () => {
+    const loadTicketDetails = useCallback(async () => {
         try {
             setLoading(true)
             const response = await fetch(`/api/agent/tickets/${ticketId}`)
@@ -128,7 +137,19 @@ export default function AgentTicketHandlerPage() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [ticketId, toast])
+
+    // Realtime updates for ticket and message changes
+    useTicketDetailRealtime(ticketId, {
+        onTicketUpdate: () => loadTicketDetails(),
+        onNewMessage: () => loadTicketDetails()
+    })
+
+    useEffect(() => {
+        if (ticketId) {
+            loadTicketDetails()
+        }
+    }, [ticketId, loadTicketDetails])
 
     const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
         if (!data.content.trim()) return
@@ -190,6 +211,49 @@ export default function AgentTicketHandlerPage() {
             })
         } finally {
             setUpdatingStatus(false)
+        }
+    }
+
+    const handleEscalate = async () => {
+        if (!escalateReason.trim()) {
+            toast({
+                title: 'مطلوب',
+                description: 'يرجى إدخال سبب التصعيد',
+                variant: 'destructive',
+            })
+            return
+        }
+
+        try {
+            setEscalating(true)
+
+            const response = await fetch(`/api/agent/tickets/${ticketId}/escalate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    reason: escalateReason,
+                    type: 'manual'
+                }),
+            })
+
+            if (!response.ok) throw new Error('Failed to escalate')
+
+            toast({
+                title: 'تم التصعيد',
+                description: 'تم تصعيد التذكرة للمدير بنجاح',
+            })
+
+            setEscalateDialogOpen(false)
+            setEscalateReason('')
+            loadTicketDetails()
+        } catch (error) {
+            toast({
+                title: 'فشل التصعيد',
+                description: 'حدث خطأ أثناء تصعيد التذكرة',
+                variant: 'destructive',
+            })
+        } finally {
+            setEscalating(false)
         }
     }
 
@@ -371,7 +435,11 @@ export default function AgentTicketHandlerPage() {
                             <CardTitle className="text-base">إجراءات سريعة</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2">
-                            <Button variant="outline" className="w-full justify-start">
+                            <Button 
+                                variant="outline" 
+                                className="w-full justify-start"
+                                onClick={() => setEscalateDialogOpen(true)}
+                            >
                                 <AlertCircle className="ml-2 h-4 w-4" />
                                 تصعيد
                             </Button>
@@ -387,6 +455,42 @@ export default function AgentTicketHandlerPage() {
                     </Card>
                 </div>
             </div>
+
+            {/* Escalation Dialog */}
+            <Dialog open={escalateDialogOpen} onOpenChange={setEscalateDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>تصعيد التذكرة</DialogTitle>
+                        <DialogDescription>
+                            سيتم إرسال هذه التذكرة إلى مدير الدعم للمراجعة
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        <Textarea
+                            placeholder="سبب التصعيد..."
+                            value={escalateReason}
+                            onChange={(e) => setEscalateReason(e.target.value)}
+                            rows={3}
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setEscalateDialogOpen(false)}
+                            disabled={escalating}
+                        >
+                            إلغاء
+                        </Button>
+                        <Button
+                            onClick={handleEscalate}
+                            disabled={escalating || !escalateReason.trim()}
+                        >
+                            {escalating && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            تصعيد
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

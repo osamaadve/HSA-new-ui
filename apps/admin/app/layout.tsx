@@ -33,16 +33,16 @@ export default function RootLayout({
   const tenantFeatures = headersList.get('x-tenant-features')
   const tenantLimits = headersList.get('x-tenant-limits')
 
-  // Parse tenant data
+  // Parse tenant data (headers are URL-encoded to support non-ASCII characters)
   const tenantData = tenantId ? {
     id: tenantId,
-    name: tenantName || '',
+    name: tenantName ? decodeURIComponent(tenantName) : '',
     schema_name: tenantSchema || '',
     mode: tenantMode as 'single' | 'multi' || 'single',
     subscription_tier: tenantTier || 'basic',
-    settings: tenantSettings ? JSON.parse(tenantSettings) : {},
-    features: tenantFeatures ? JSON.parse(tenantFeatures) : {},
-    limits: tenantLimits ? JSON.parse(tenantLimits) : {},
+    settings: tenantSettings ? JSON.parse(decodeURIComponent(tenantSettings)) : {},
+    features: tenantFeatures ? JSON.parse(decodeURIComponent(tenantFeatures)) : {},
+    limits: tenantLimits ? JSON.parse(decodeURIComponent(tenantLimits)) : {},
   } : null
 
   // Dynamic metadata based on tenant

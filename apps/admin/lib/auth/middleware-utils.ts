@@ -43,16 +43,22 @@ export function getTenantContextFromHeaders(): MiddlewareTenantContext | null {
     const tenantId = headersList.get('x-tenant-id')
     if (!tenantId) return null
 
-    const tenantName = headersList.get('x-tenant-name') || ''
+    // Tenant name may contain non-ASCII characters (e.g., Arabic)
+    const rawTenantName = headersList.get('x-tenant-name') || ''
+    const tenantName = rawTenantName ? decodeURIComponent(rawTenantName) : ''
+    
     const tenantSchema = headersList.get('x-tenant-schema') || ''
     const tenantMode = headersList.get('x-tenant-mode') as 'single' | 'multi' || 'single'
     const tenantTier = headersList.get('x-tenant-tier') || 'basic'
     
-    // Parse JSON headers safely
+    // Parse JSON headers safely - they are URL-encoded for non-ASCII support
     const parseJsonHeader = (headerName: string, defaultValue: Record<string, any> = {}) => {
       try {
         const value = headersList.get(headerName)
-        return value ? JSON.parse(value) : defaultValue
+        if (!value) return defaultValue
+        // Decode URL-encoded value before parsing JSON
+        const decoded = decodeURIComponent(value)
+        return JSON.parse(decoded)
       } catch {
         return defaultValue
       }
@@ -124,7 +130,7 @@ export function hasRequiredRoleFromHeaders(requiredRoles: string[]): boolean {
   
   // Check both user role and tenant role
   return requiredRoles.includes(user.role) || 
-         (user.tenantRole && requiredRoles.includes(user.tenantRole))
+         Boolean(user.tenantRole && requiredRoles.includes(user.tenantRole))
 }
 
 /**

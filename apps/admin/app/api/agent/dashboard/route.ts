@@ -58,8 +58,15 @@ export const GET = withAgentContext(async (request, context) => {
     const dashboardData = {
       assigned_tickets: stats?.assigned_tickets || 0,
       in_progress: stats?.in_progress || 0,
+      pending: stats?.pending || 0,
       resolved_today: stats?.resolved_today || 0,
+      resolved_this_week: stats?.resolved_this_week || 0,
       sla_at_risk: stats?.sla_at_risk || 0,
+      sla_breached: stats?.sla_breached || 0,
+      avg_response_time: stats?.avg_response_time_minutes 
+        ? `${stats.avg_response_time_minutes}m` 
+        : '0m',
+      avg_response_time_minutes: stats?.avg_response_time_minutes || 0,
       urgent_tickets: urgentTickets || [],
       distribution: distribution || { open: 0, in_progress: 0, pending: 0, resolved: 0 }
     }

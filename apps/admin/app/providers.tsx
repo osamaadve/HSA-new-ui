@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, ReactNode, useState, useEffect } from 'react'
+import React, { createContext, useContext, ReactNode, useState, useEffect, useRef } from 'react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CSRFProvider, useSecureFetch } from '@/lib/security/csrf-provider'
@@ -104,7 +104,9 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchCSRFToken()
   }, [])
 
-  // ✅ SESSION: Initialize session manager (only on authenticated pages)
+  // ✅ SESSION: Initialize session manager (only once on mount for authenticated pages)
+  const sessionMonitoringStarted = useRef(false)
+  
   useEffect(() => {
     // Check if we're on a public page
     const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email']
@@ -115,18 +117,19 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       return
     }
 
-    // Only start monitoring if user is logged in
-    if (!user && !loading) {
+    // Only start monitoring if user is logged in AND we haven't started yet
+    if (!user || loading || sessionMonitoringStarted.current) {
       return
     }
 
+    sessionMonitoringStarted.current = true
+    
     // Start session monitoring
     sessionManager.startMonitoring()
 
     // Handle session warnings (5 min before expiry)
     sessionManager.onWarning((timeLeft) => {
       console.log(`Session expiring in ${formatTimeLeft(timeLeft)}`)
-      // You can show a toast notification here
     })
 
     // Handle session expiry
@@ -137,35 +140,50 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       sessionManager.stopMonitoring()
+      sessionMonitoringStarted.current = false
     }
-  }, [sessionManager, router, user, loading])
+  }, [user, loading]) // Removed sessionManager and router from deps - they don't change
 
   useEffect(() => {
     const getInitialSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-
-      if (session?.user) {
-        // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
-        const userRole = session.user.app_metadata?.tenant_role ||
-          session.user.user_metadata?.role ||
-          'customer'
-
-        const userData = {
-          id: session.user.id,
-          email: session.user.email || '',
-          name: session.user.user_metadata?.name || '',
-          role: userRole,
-          is_system_admin: session.user.app_metadata?.is_system_admin || false,
-          tenant_id: session.user.app_metadata?.tenant_id || session.user.user_metadata?.tenant_id || null,
-          avatar_url: session.user.user_metadata?.avatar_url,
-          settings: session.user.user_metadata?.settings
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        
+        // If there's an error (like invalid refresh token), sign out to clear stale cookies
+        if (error) {
+          console.error('Session error, clearing stale session:', error.message)
+          await supabase.auth.signOut()
+          setLoading(false)
+          return
         }
 
-        setUser(userData)
+        if (session?.user) {
+          // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
+          const userRole = session.user.app_metadata?.tenant_role ||
+            session.user.user_metadata?.role ||
+            'customer'
 
-        // ✅ SESSION: Get session info
-        const info = await sessionManager.getSessionInfo()
-        setSessionInfo(info)
+          const userData = {
+            id: session.user.id,
+            email: session.user.email || '',
+            name: session.user.user_metadata?.name || '',
+            role: userRole,
+            is_system_admin: session.user.app_metadata?.is_system_admin || false,
+            tenant_id: session.user.app_metadata?.tenant_id || session.user.user_metadata?.tenant_id || null,
+            avatar_url: session.user.user_metadata?.avatar_url,
+            settings: session.user.user_metadata?.settings
+          }
+
+          setUser(userData)
+
+          // ✅ SESSION: Get session info
+          const info = await sessionManager.getSessionInfo()
+          setSessionInfo(info)
+        }
+      } catch (err) {
+        console.error('Failed to get session, clearing:', err)
+        // Clear any stale session data
+        await supabase.auth.signOut()
       }
 
       setLoading(false)
@@ -176,6 +194,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        console.log('Auth state change:', event, session ? 'has session' : 'no session')
+        
         if (event === 'SIGNED_IN' && session?.user) {
           // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
           const userRole = session.user.app_metadata?.tenant_role ||
@@ -194,8 +214,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           setUser(userData)
-        } else if (event === 'SIGNED_OUT') {
+        } else if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' && !session) {
+          // Clear user state when signed out or token refresh fails
           setUser(null)
+          
+          // Stop session monitoring to prevent further refresh attempts
+          sessionManager.stopMonitoring()
+          sessionMonitoringStarted.current = false
         }
 
         setLoading(false)

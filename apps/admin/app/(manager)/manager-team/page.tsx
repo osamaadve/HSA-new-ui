@@ -1,142 +1,648 @@
 /**
- * Team Management Page
+ * Enhanced Manager Team Page
  * 
- * View and manage support team members:
- * - Active agents list with stats
- * - Workload distribution
- * - Performance metrics
- * - Assign/reassign tickets
+ * Team management with workload visualization:
+ * - Team member cards with performance stats
+ * - Workload progress bars
+ * - Agent details modal
+ * - Status and workload filtering
+ * - Group by team functionality
+ * - Real-time updates
  */
 
 'use client'
 
-import { useState, useEffect } from 'react'
-import { User2, Mail, BarChart3 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+    Users2, Search, RefreshCw, Monitor, Coffee, Clock,
+    Filter, ChevronDown, Star, MessageSquare, CheckCircle2,
+    XCircle, TrendingUp, Award, MoreHorizontal, Phone, Mail,
+    Loader2, AlertTriangle
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Progress } from '@/components/ui/progress'
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
+import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface TeamMember {
     id: string
     name: string
     email: string
     avatar_url?: string
+    role: string
+    status: 'online' | 'offline' | 'busy' | 'break'
+    team_id?: string
+    team_name?: string
     stats: {
         assigned: number
-        in_progress: number
         resolved_today: number
+        resolved_week: number
         avg_response_time: string
+        avg_resolution_time: string
+        csat_score: number
+        rating: number
+        current_load: number
+        max_load: number
     }
-    status: 'online' | 'offline' | 'busy'
+    achievements?: string[]
+    recent_activity?: Array<{
+        type: string
+        description: string
+        time: string
+    }>
 }
 
-export default function TeamManagementPage() {
-    const [team, setTeam] = useState<TeamMember[]>([])
+// Status configuration
+const statusConfig = {
+    online: { label: 'متصل', color: 'bg-emerald-500', icon: Monitor, textColor: 'text-emerald-600' },
+    busy: { label: 'مشغول', color: 'bg-amber-500', icon: AlertTriangle, textColor: 'text-amber-600' },
+    break: { label: 'استراحة', color: 'bg-purple-500', icon: Coffee, textColor: 'text-purple-600' },
+    offline: { label: 'غير متصل', color: 'bg-slate-400', icon: XCircle, textColor: 'text-slate-600' }
+}
+
+// Workload levels
+const workloadLevels = {
+    low: { label: 'منخفض', color: 'bg-emerald-500', range: [0, 40] },
+    medium: { label: 'متوسط', color: 'bg-amber-500', range: [41, 70] },
+    high: { label: 'مرتفع', color: 'bg-orange-500', range: [71, 90] },
+    overloaded: { label: 'مُحمّل', color: 'bg-rose-500', range: [91, 100] }
+}
+
+function getWorkloadLevel(percentage: number) {
+    if (percentage <= 40) return workloadLevels.low
+    if (percentage <= 70) return workloadLevels.medium
+    if (percentage <= 90) return workloadLevels.high
+    return workloadLevels.overloaded
+}
+
+// Animation variants
+const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: { opacity: 1, transition: { staggerChildren: 0.05 } }
+}
+
+const cardVariants = {
+    hidden: { opacity: 0, y: 20, scale: 0.95 },
+    visible: { opacity: 1, y: 0, scale: 1 }
+}
+
+export default function ManagerTeamPage() {
+    const [members, setMembers] = useState<TeamMember[]>([])
     const [loading, setLoading] = useState(true)
+    const [refreshing, setRefreshing] = useState(false)
+    const [searchQuery, setSearchQuery] = useState('')
+    const [selectedStatus, setSelectedStatus] = useState<string>('')
+    const [selectedWorkload, setSelectedWorkload] = useState<string>('')
+    const [selectedTeam, setSelectedTeam] = useState<string>('')
+    const [groupByTeam, setGroupByTeam] = useState(false)
+    const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null)
 
-    useEffect(() => {
-        loadTeam()
-    }, [])
-
-    const loadTeam = async () => {
+    const loadMembers = useCallback(async (isRefresh = false) => {
         try {
+            if (isRefresh) setRefreshing(true)
+            else setLoading(true)
+
             const response = await fetch('/api/manager/team')
             if (!response.ok) throw new Error('Failed to load team')
 
-            const data = await response.json()
-            setTeam(data.data || [])
+            const result = await response.json()
+            setMembers(result.data || [])
         } catch (error) {
             console.error('Error loading team:', error)
         } finally {
             setLoading(false)
+            setRefreshing(false)
         }
+    }, [])
+
+    // Real-time updates
+    useTicketListRealtime(() => loadMembers())
+
+    useEffect(() => {
+        loadMembers()
+    }, [loadMembers])
+
+    // Filter members
+    const filteredMembers = useMemo(() => {
+        return members.filter(member => {
+            // Search filter
+            const matchesSearch = !searchQuery ||
+                member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                member.email.toLowerCase().includes(searchQuery.toLowerCase())
+
+            // Status filter
+            const matchesStatus = !selectedStatus || member.status === selectedStatus
+
+            // Team filter
+            const matchesTeam = !selectedTeam || member.team_id === selectedTeam
+
+            // Workload filter
+            let matchesWorkload = true
+            if (selectedWorkload && member.stats) {
+                const workloadPercent = ((member.stats.current_load || 0) / (member.stats.max_load || 1)) * 100
+                const level = getWorkloadLevel(workloadPercent)
+                matchesWorkload = Object.entries(workloadLevels).find(([key]) =>
+                    level === workloadLevels[key as keyof typeof workloadLevels]
+                )?.[0] === selectedWorkload
+            }
+
+            return matchesSearch && matchesStatus && matchesTeam && matchesWorkload
+        })
+    }, [members, searchQuery, selectedStatus, selectedTeam, selectedWorkload])
+
+    // Group members by team
+    const groupedMembers = useMemo(() => {
+        if (!groupByTeam) return { 'الكل': filteredMembers }
+
+        return filteredMembers.reduce((acc, member) => {
+            const team = member.team_name || 'بدون فريق'
+            if (!acc[team]) acc[team] = []
+            acc[team].push(member)
+            return acc
+        }, {} as Record<string, TeamMember[]>)
+    }, [filteredMembers, groupByTeam])
+
+    // Stats summary
+    const stats = useMemo(() => {
+        const online = members.filter(m => m.status === 'online').length
+        const busy = members.filter(m => m.status === 'busy').length
+        const avgCsat = members.length > 0
+            ? members.reduce((sum, m) => sum + (m.stats?.csat_score || 0), 0) / members.length
+            : 0
+        const totalResolved = members.reduce((sum, m) => sum + (m.stats?.resolved_today || 0), 0)
+        return { online, busy, avgCsat: avgCsat.toFixed(1), totalResolved }
+    }, [members])
+
+    // Unique teams
+    const teams = useMemo(() => {
+        const teamSet = new Set<string>()
+        members.forEach(m => {
+            if (m.team_id && m.team_name) {
+                teamSet.add(JSON.stringify({ id: m.team_id, name: m.team_name }))
+            }
+        })
+        return Array.from(teamSet).map(t => JSON.parse(t))
+    }, [members])
+
+    const clearFilters = () => {
+        setSearchQuery('')
+        setSelectedStatus('')
+        setSelectedWorkload('')
+        setSelectedTeam('')
     }
 
-    if (loading) {
-        return (
-            <div className="flex justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-        )
-    }
+    const hasActiveFilters = searchQuery || selectedStatus || selectedWorkload || selectedTeam
 
     return (
-        <div className="space-y-6">
+        <motion.div
+            className="space-y-6 p-1"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+        >
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">إدارة الفريق</h1>
-                    <p className="text-muted-foreground">عرض ومراقبة أداء فريق الدعم</p>
+                    <h1 className="text-3xl font-bold tracking-tight">إدارة الفريق</h1>
+                    <p className="text-muted-foreground">
+                        {members.length} عضو • {stats.online} متصل • {stats.totalResolved} تذكرة محلولة اليوم
+                    </p>
                 </div>
-                <div className="text-center">
-                    <div className="text-2xl font-bold">{team.length}</div>
-                    <p className="text-sm text-muted-foreground">عضو نشط</p>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant={groupByTeam ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setGroupByTeam(!groupByTeam)}
+                        className="gap-2"
+                    >
+                        <Users2 className="h-4 w-4" />
+                        تجميع حسب الفريق
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => loadMembers(true)}
+                        disabled={refreshing}
+                        className="gap-2"
+                    >
+                        <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+                        تحديث
+                    </Button>
                 </div>
             </div>
 
-            {/* Team Grid */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {team.map((member) => (
-                    <Card key={member.id}>
-                        <CardHeader>
-                            <div className="flex items-center gap-3">
-                                <Avatar className="h-12 w-12">
-                                    <AvatarImage src={member.avatar_url} />
-                                    <AvatarFallback>
-                                        <User2 className="h-6 w-6" />
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1">
-                                    <p className="font-semibold">{member.name}</p>
-                                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                                        <Mail className="h-3 w-3" />
-                                        <span>{member.email}</span>
+            {/* Stats Cards */}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
+                    <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="text-xs text-muted-foreground">متصلين</p>
+                                <p className="text-2xl font-bold text-emerald-600">{stats.online}</p>
+                            </div>
+                            <Monitor className="h-8 w-8 text-emerald-500/50" />
+                        </div>
+                    </CardContent>
+                </Card>
+                <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                    <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="text-xs text-muted-foreground">مشغولين</p>
+                                <p className="text-2xl font-bold text-amber-600">{stats.busy}</p>
+                            </div>
+                            <AlertTriangle className="h-8 w-8 text-amber-500/50" />
+                        </div>
+                    </CardContent>
+                </Card>
+                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                    <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="text-xs text-muted-foreground">رضا العملاء</p>
+                                <p className="text-2xl font-bold text-blue-600">{stats.avgCsat}</p>
+                            </div>
+                            <Star className="h-8 w-8 text-blue-500/50" />
+                        </div>
+                    </CardContent>
+                </Card>
+                <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-200/50">
+                    <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <p className="text-xs text-muted-foreground">محلولة اليوم</p>
+                                <p className="text-2xl font-bold text-purple-600">{stats.totalResolved}</p>
+                            </div>
+                            <CheckCircle2 className="h-8 w-8 text-purple-500/50" />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Filters */}
+            <Card>
+                <CardContent className="p-4">
+                    <div className="flex flex-wrap items-center gap-4">
+                        <div className="relative flex-1 min-w-[200px]">
+                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="بحث عن عضو..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pr-10"
+                            />
+                        </div>
+
+                        {/* Team filter */}
+                        {teams.length > 0 && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" className="gap-2">
+                                        <Users2 className="h-4 w-4" />
+                                        {selectedTeam ? teams.find(t => t.id === selectedTeam)?.name : 'الفريق'}
+                                        <ChevronDown className="h-4 w-4" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => setSelectedTeam('')}>
+                                        كل الفرق
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {teams.map((team) => (
+                                        <DropdownMenuItem
+                                            key={team.id}
+                                            onClick={() => setSelectedTeam(team.id)}
+                                        >
+                                            {team.name}
+                                        </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
+
+                        {/* Status filter */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" className="gap-2">
+                                    <Monitor className="h-4 w-4" />
+                                    {selectedStatus ? statusConfig[selectedStatus as keyof typeof statusConfig]?.label : 'الحالة'}
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => setSelectedStatus('')}>
+                                    كل الحالات
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                {Object.entries(statusConfig).map(([key, config]) => (
+                                    <DropdownMenuItem
+                                        key={key}
+                                        onClick={() => setSelectedStatus(key)}
+                                    >
+                                        <span className={cn('mr-2 h-2 w-2 rounded-full', config.color)} />
+                                        {config.label}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* Workload filter */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" className="gap-2">
+                                    <TrendingUp className="h-4 w-4" />
+                                    {selectedWorkload ? workloadLevels[selectedWorkload as keyof typeof workloadLevels]?.label : 'عبء العمل'}
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => setSelectedWorkload('')}>
+                                    كل المستويات
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                {Object.entries(workloadLevels).map(([key, level]) => (
+                                    <DropdownMenuItem
+                                        key={key}
+                                        onClick={() => setSelectedWorkload(key)}
+                                    >
+                                        <span className={cn('mr-2 h-2 w-2 rounded-full', level.color)} />
+                                        {level.label}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {hasActiveFilters && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={clearFilters}
+                                className="text-muted-foreground"
+                            >
+                                مسح الفلاتر
+                            </Button>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Members Grid */}
+            {loading ? (
+                <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            ) : filteredMembers.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Users2 className="mb-4 h-12 w-12 text-muted-foreground/50" />
+                    <p className="font-medium">لا يوجد أعضاء</p>
+                    <p className="text-sm text-muted-foreground">
+                        {hasActiveFilters ? 'جرب تغيير الفلاتر' : 'ستظهر بيانات الفريق هنا'}
+                    </p>
+                </div>
+            ) : (
+                Object.entries(groupedMembers).map(([teamName, teamMembers]) => (
+                    <div key={teamName} className="space-y-4">
+                        {groupByTeam && (
+                            <h2 className="flex items-center gap-2 text-lg font-semibold">
+                                <Users2 className="h-5 w-5 text-primary" />
+                                {teamName} ({teamMembers.length})
+                            </h2>
+                        )}
+
+                        <motion.div
+                            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                            variants={containerVariants}
+                            initial="hidden"
+                            animate="visible"
+                        >
+                            {teamMembers.map((member) => {
+                                const workloadPercent = (member.stats?.max_load || 0) > 0
+                                    ? ((member.stats?.current_load || 0) / (member.stats?.max_load || 1)) * 100
+                                    : 0
+                                const workloadLevel = getWorkloadLevel(workloadPercent)
+                                const statusCfg = statusConfig[member.status]
+                                const StatusIcon = statusCfg.icon
+
+                                return (
+                                    <motion.div
+                                        key={member.id}
+                                        variants={cardVariants}
+                                        layout
+                                    >
+                                        <Card className="group relative overflow-hidden transition-all hover:shadow-lg">
+                                            <CardContent className="p-5">
+                                                {/* Status indicator */}
+                                                <div className={cn(
+                                                    'absolute left-0 top-0 h-full w-1',
+                                                    statusCfg.color
+                                                )} />
+
+                                                {/* Header */}
+                                                <div className="flex items-start justify-between">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="relative">
+                                                            <Avatar className="h-12 w-12">
+                                                                <AvatarImage src={member.avatar_url} />
+                                                                <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                                                                    {member.name.charAt(0)}
+                                                                </AvatarFallback>
+                                                            </Avatar>
+                                                            <span className={cn(
+                                                                'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
+                                                                statusCfg.color
+                                                            )}>
+                                                                <StatusIcon className="h-2.5 w-2.5 text-white" />
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <p className="font-semibold">{member.name}</p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {member.team_name || 'بدون فريق'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100">
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem onClick={() => setSelectedMember(member)}>
+                                                                <Users2 className="ml-2 h-4 w-4" />
+                                                                عرض التفاصيل
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem>
+                                                                <Mail className="ml-2 h-4 w-4" />
+                                                                إرسال رسالة
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem>
+                                                                <Phone className="ml-2 h-4 w-4" />
+                                                                اتصال
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
+
+                                                {/* Workload */}
+                                                <div className="mt-4">
+                                                    <div className="flex items-center justify-between text-xs mb-1.5">
+                                                        <span className="text-muted-foreground">عبء العمل</span>
+                                                        <span className={cn('font-medium', workloadLevel.color.replace('bg-', 'text-'))}>
+                                                            {workloadLevel.label} ({member.stats?.current_load ?? 0}/{member.stats?.max_load ?? 0})
+                                                        </span>
+                                                    </div>
+                                                    <Progress
+                                                        value={workloadPercent}
+                                                        className="h-2"
+                                                    />
+                                                </div>
+
+                                                {/* Stats */}
+                                                <div className="mt-4 grid grid-cols-3 gap-2">
+                                                    <div className="rounded-lg bg-muted/50 p-2 text-center">
+                                                        <p className="text-lg font-bold text-primary">{member.stats?.assigned ?? 0}</p>
+                                                        <p className="text-[10px] text-muted-foreground">معينة</p>
+                                                    </div>
+                                                    <div className="rounded-lg bg-muted/50 p-2 text-center">
+                                                        <p className="text-lg font-bold text-emerald-600">{member.stats?.resolved_today ?? 0}</p>
+                                                        <p className="text-[10px] text-muted-foreground">محلولة اليوم</p>
+                                                    </div>
+                                                    <div className="rounded-lg bg-muted/50 p-2 text-center">
+                                                        <p className="flex items-center justify-center gap-0.5 text-lg font-bold text-amber-600">
+                                                            <Star className="h-3 w-3 fill-current" />
+                                                            {(member.stats?.csat_score ?? 0).toFixed(1)}
+                                                        </p>
+                                                        <p className="text-[10px] text-muted-foreground">رضا</p>
+                                                    </div>
+                                                </div>
+
+                                                {/* Response time */}
+                                                <div className="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                                                    <Clock className="h-3 w-3" />
+                                                    <span>متوسط الاستجابة: {member.stats?.avg_response_time ?? '-'}</span>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    </motion.div>
+                                )
+                            })}
+                        </motion.div>
+                    </div>
+                ))
+            )}
+
+            {/* Agent Details Modal */}
+            <Dialog open={!!selectedMember} onOpenChange={() => setSelectedMember(null)}>
+                <DialogContent className="sm:max-w-[500px]">
+                    {selectedMember && (
+                        <>
+                            <DialogHeader>
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="h-14 w-14">
+                                        <AvatarImage src={selectedMember.avatar_url} />
+                                        <AvatarFallback className="bg-primary/10 text-primary text-lg font-semibold">
+                                            {selectedMember.name.charAt(0)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <DialogTitle>{selectedMember.name}</DialogTitle>
+                                        <p className="text-sm text-muted-foreground mt-1">
+                                            {selectedMember.email}
+                                        </p>
                                     </div>
                                 </div>
-                                <div
-                                    className={`h-3 w-3 rounded-full ${member.status === 'online'
-                                            ? 'bg-green-500'
-                                            : member.status === 'busy'
-                                                ? 'bg-yellow-500'
-                                                : 'bg-gray-300'
-                                        }`}
-                                />
-                            </div>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {/* Stats */}
-                            <div className="grid grid-cols-3 gap-2 text-center">
-                                <div>
-                                    <p className="text-2xl font-bold">{member.stats.assigned}</p>
-                                    <p className="text-xs text-muted-foreground">معين</p>
-                                </div>
-                                <div>
-                                    <p className="text-2xl font-bold">{member.stats.in_progress}</p>
-                                    <p className="text-xs text-muted-foreground">قيد العمل</p>
-                                </div>
-                                <div>
-                                    <p className="text-2xl font-bold text-green-600">
-                                        {member.stats.resolved_today}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">محلول اليوم</p>
-                                </div>
-                            </div>
+                            </DialogHeader>
 
-                            {/* Response Time */}
-                            <div className="rounded-lg bg-muted p-3 text-center">
-                                <p className="text-sm text-muted-foreground">متوسط وقت الاستجابة</p>
-                                <p className="text-lg font-bold">{member.stats.avg_response_time}</p>
-                            </div>
+                            <Tabs defaultValue="overview" className="mt-4">
+                                <TabsList className="grid w-full grid-cols-2">
+                                    <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
+                                    <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
+                                </TabsList>
 
-                            {/* Actions */}
-                            <Button variant="outline" size="sm" className="w-full">
-                                <BarChart3 className="ml-2 h-4 w-4" />
-                                عرض التفاصيل
-                            </Button>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
-        </div>
+                                <TabsContent value="overview" className="mt-4 space-y-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="rounded-lg border p-3">
+                                            <p className="text-xs text-muted-foreground">الفريق</p>
+                                            <p className="font-medium">{selectedMember.team_name || 'بدون فريق'}</p>
+                                        </div>
+                                        <div className="rounded-lg border p-3">
+                                            <p className="text-xs text-muted-foreground">الحالة</p>
+                                            <Badge className={statusConfig[selectedMember.status].color}>
+                                                {statusConfig[selectedMember.status].label}
+                                            </Badge>
+                                        </div>
+                                    </div>
+
+                                    {selectedMember.achievements && selectedMember.achievements.length > 0 && (
+                                        <div>
+                                            <h4 className="flex items-center gap-2 text-sm font-medium mb-2">
+                                                <Award className="h-4 w-4 text-amber-500" />
+                                                الإنجازات
+                                            </h4>
+                                            <div className="flex flex-wrap gap-2">
+                                                {selectedMember.achievements.map((achievement, i) => (
+                                                    <Badge key={i} variant="outline">{achievement}</Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </TabsContent>
+
+                                <TabsContent value="stats" className="mt-4">
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between rounded-lg border p-3">
+                                            <span className="text-muted-foreground">تذاكر معينة</span>
+                                            <span className="font-bold">{selectedMember.stats?.assigned ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between rounded-lg border p-3">
+                                            <span className="text-muted-foreground">محلولة اليوم</span>
+                                            <span className="font-bold text-emerald-600">{selectedMember.stats?.resolved_today ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between rounded-lg border p-3">
+                                            <span className="text-muted-foreground">محلولة هذا الأسبوع</span>
+                                            <span className="font-bold">{selectedMember.stats?.resolved_week ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between rounded-lg border p-3">
+                                            <span className="text-muted-foreground">متوسط وقت الاستجابة</span>
+                                            <span className="font-bold">{selectedMember.stats?.avg_response_time ?? '-'}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between rounded-lg border p-3">
+                                            <span className="text-muted-foreground">رضا العملاء</span>
+                                            <span className="flex items-center gap-1 font-bold text-amber-600">
+                                                <Star className="h-4 w-4 fill-current" />
+                                                {(selectedMember.stats?.csat_score ?? 0).toFixed(1)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </TabsContent>
+                            </Tabs>
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </motion.div>
     )
 }

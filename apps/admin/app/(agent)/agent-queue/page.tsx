@@ -10,13 +10,14 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Clock, User2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { useToast } from '@/components/ui/use-toast'
+import { useQueueRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface QueueTicket {
     id: string
@@ -52,15 +53,8 @@ export default function AgentQueuePage() {
     const [loading, setLoading] = useState(true)
     const [claiming, setClaiming] = useState<string | null>(null)
 
-    useEffect(() => {
-        loadQueue()
-
-        // Real-time updates every 10 seconds
-        const interval = setInterval(loadQueue, 10000)
-        return () => clearInterval(interval)
-    }, [])
-
-    const loadQueue = async () => {
+    // Define loadQueue first with useCallback
+    const loadQueue = useCallback(async () => {
         try {
             const response = await fetch('/api/agent/queue')
             if (!response.ok) throw new Error('Failed to load queue')
@@ -73,7 +67,14 @@ export default function AgentQueuePage() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [])
+
+    // Real-time subscription for queue updates
+    useQueueRealtime(loadQueue)
+
+    useEffect(() => {
+        loadQueue()
+    }, [loadQueue])
 
     const handleClaim = async (ticketId: string) => {
         try {
