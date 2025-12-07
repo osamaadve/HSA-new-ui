@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS knowledge_embeddings (
     chunk_index INTEGER NOT NULL,
     chunk_text TEXT NOT NULL,
     chunk_tokens INTEGER,
-    embedding vector(1536),
+    embedding vector(768),
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     role VARCHAR(20) NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
     content TEXT NOT NULL,
     sources JSONB,
-    embedding vector(1536),
+    embedding vector(768),
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -197,7 +197,7 @@ $$;
 -- Search Knowledge Base (Vector Similarity)
 CREATE OR REPLACE FUNCTION search_knowledge_base(
     p_tenant_id UUID,
-    p_query_embedding vector(1536),
+    p_query_embedding vector(768),
     p_match_count INTEGER DEFAULT 5,
     p_match_threshold FLOAT DEFAULT 0.7
 )
@@ -510,7 +510,7 @@ BEGIN
             chunk_index INTEGER NOT NULL,
             chunk_text TEXT NOT NULL,
             chunk_tokens INTEGER,
-            embedding vector(1536),
+            embedding vector(768),
             metadata JSONB DEFAULT ''{}'',
             created_at TIMESTAMPTZ DEFAULT NOW()
         )', v_schema, v_schema);
@@ -536,7 +536,7 @@ BEGIN
             role VARCHAR(20) NOT NULL CHECK (role IN (''user'', ''assistant'', ''system'')),
             content TEXT NOT NULL,
             sources JSONB,
-            embedding vector(1536),
+            embedding vector(768),
             metadata JSONB DEFAULT ''{}'',
             created_at TIMESTAMPTZ DEFAULT NOW()
         )', v_schema, v_schema);

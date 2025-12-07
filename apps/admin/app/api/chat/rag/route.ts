@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSchemaContext } from '@/lib/api/with-schema-context'
+
+// =====================================================
+// RAG Chat API
+// POST /api/chat/rag - Chat with knowledge base context
+// =====================================================
+
+export const POST = withSchemaContext(async (request, context) => {
+  try {
+    const supabase = createSupabaseAdminClient()
+
+    if (!context.tenantId || !context.userId) {
+      return NextResponse.json(
+        { error: 'Tenant and user context required' },
+        { status: 400 }
+      )
+    }
+
+    const { message, session_id, ticket_id } = await request.json()
+
+    if (!message) {
+      return NextResponse.json(
+        { error: 'Message required' },
+        { status: 400 }
+      )
+    }
+
+    // Call RAG-enhanced chat edge function
+    const { data, error } = await supabase.functions.invoke('ai-chat-rag', {
+      body: {
+        message,
+        tenant_id: context.tenantId,
+        session_id,
+        ticket_id,
+        user_id: context.userId,
+        context: {
+          user_role: context.userRole,
+        },
+      },
+    })
+
+    if (error) {
+      console.error('RAG chat error:', error)
+      return NextResponse.json(
+        { error: error.message },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json(data)
+
+  } catch (error: any) {
+    console.error('Chat API error:', error)
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}, {
+  requireContext: true,
+  validate: false,
+  allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
+})

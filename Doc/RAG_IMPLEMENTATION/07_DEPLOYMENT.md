@@ -24,7 +24,7 @@
 
 ```bash
 # Set via CLI
-supabase secrets set OPENAI_API_KEY=sk-your-openai-key
+supabase secrets set GEMINI_API_KEY=your-gemini-api-key
 supabase secrets set DOCLING_SERVICE_URL=https://your-docling.railway.app
 ```
 
@@ -224,17 +224,17 @@ WHERE is_processing = true OR processing_error IS NOT NULL;
 
 ## Cost Monitoring
 
-### OpenAI Usage
+### Gemini Usage
 
-Track in [platform.openai.com/usage](https://platform.openai.com/usage):
+Track in [aistudio.google.com](https://aistudio.google.com):
 
 - Embedding tokens used
-- GPT-4 tokens used
+- Gemini tokens used
 - Daily/monthly costs
 
 ### Set Spending Limits
 
-1. OpenAI Dashboard → Billing → Usage Limits
+1. Google AI Studio → Billing → Usage Limits
 2. Set monthly limit (e.g., $50)
 3. Set email alert threshold
 
@@ -273,7 +273,7 @@ SELECT COUNT(*) FROM tenant_xxx.knowledge_embeddings;
 
 ### Issue: Chat response too slow
 
-1. Check OpenAI API status
+1. Check Gemini API status
 2. Reduce `match_count` (3 instead of 5)
 3. Limit conversation history (5 instead of 10)
 
@@ -346,5 +346,5 @@ You've successfully implemented RAG for your multi-tenant ticketing system!
 For questions or issues, check:
 
 - Supabase Edge Function logs
-- OpenAI API dashboard
+- Gemini API dashboard
 - Docling service logs
