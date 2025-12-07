@@ -55,7 +55,7 @@
                     (Manager uploads documentation)
 
    ┌─────────┐    ┌──────────────┐    ┌──────────────┐    ┌─────────────────┐
-   │ Upload  │───▶│   Supabase   │───▶│   DOCLING    │───▶│ OpenAI Embed    │
+   │ Upload  │───▶│   Supabase   │───▶│   DOCLING    │───▶│ Gemini Embed    │
    │ PDF/DOC │    │   Storage    │    │  PDF → MD    │    │ text → vector   │
    └─────────┘    └──────────────┘    └──────────────┘    └────────┬────────┘
                                                                    │
@@ -69,8 +69,8 @@
                     (Customer asks question)
 
    ┌──────────┐    ┌──────────────┐    ┌──────────────┐    ┌────────────────┐
-   │ Customer │───▶│ Embed Query  │───▶│  pgvector    │───▶│ GPT-4 + Context│
-   │ Question │    │              │    │  Search      │    │                │
+   │ Customer │───▶│ Embed Query  │───▶│  pgvector    │───▶│Gemini + Context│
+   │ Question │    │   (Gemini)   │    │  Search      │    │                │
    └──────────┘    └──────────────┘    └──────────────┘    └───────┬────────┘
                                                                    │
                                                                    ▼
@@ -86,7 +86,7 @@
 ### 1. Vector Database (pgvector)
 
 - Built into Supabase Pro
-- Stores 1536-dimension embeddings
+- Stores 768-dimension embeddings (Gemini)
 - Per-tenant schema isolation
 
 ### 2. Document Parser (Docling)
@@ -95,17 +95,17 @@
 - Self-hosted Python service
 - OCR support for scanned documents
 
-### 3. Embedding Model (OpenAI)
+### 3. Embedding Model (Gemini)
 
-- `text-embedding-3-small`
+- `text-embedding-004` (768 dimensions)
 - Converts text → vectors
 - $0.02 / 1M tokens
 
-### 4. LLM (OpenAI GPT-4)
+### 4. LLM (Gemini 1.5 Flash)
 
 - Generates responses with context
-- Your existing `ai-chat` function
-- Enhanced with retrieved knowledge
+- Your existing `ai-chat` function enhanced
+- Used with retrieved knowledge
 
 ---
 
@@ -155,10 +155,10 @@
                                          │
                                          ▼
 ┌────────────────────────────────────────────────────────────────┐
-│                   OPENAI EMBEDDINGS                             │
+│                   GEMINI EMBEDDINGS                             │
 │                                                                 │
-│  Model: text-embedding-3-small                                  │
-│  Dimensions: 1536                                               │
+│  Model: text-embedding-004                                  │
+│  Dimensions: 768                                               │
 │                                                                 │
 │  "To begin using..." → [0.0231, -0.0142, 0.0089, ...]          │
 └────────────────────────────────────────┬───────────────────────┘
@@ -190,10 +190,10 @@ Customer: "How do I reset my password?"
 │  "How do I reset my password?"                                 │
 │              │                                                 │
 │              ▼                                                 │
-│  OpenAI text-embedding-3-small                                 │
+│  Gemini text-embedding-004                                      │
 │              │                                                 │
 │              ▼                                                 │
-│  [0.0312, -0.0198, 0.0267, ...] (1536 dims)                    │
+│  [0.0312, -0.0198, 0.0267, ...] (768 dims)                    │
 └────────────────────────────────────────┬───────────────────────┘
                                          │
                                          ▼
@@ -232,7 +232,7 @@ Customer: "How do I reset my password?"
                                          │
                                          ▼
 ┌────────────────────────────────────────────────────────────────┐
-│ STEP 4: GPT-4 RESPONSE                                         │
+│ STEP 4: GEMINI RESPONSE                                         │
 │                                                                │
 │  "To reset your password:                                      │
 │   1. Go to login page                                          │
@@ -251,18 +251,18 @@ Customer: "How do I reset my password?"
 
 ## 💰 Cost Analysis
 
-| Service               | Cost             | Notes                  |
-| --------------------- | ---------------- | ---------------------- |
-| **Supabase Pro**      | $25/mo           | Includes pgvector      |
-| **OpenAI Embeddings** | ~$0.02/1M tokens | ~$0.10 for 5000 chunks |
-| **OpenAI GPT-4**      | $10/1M input     | ~$0.01 per chat        |
-| **Docling Host**      | $5-10/mo         | Railway/Render         |
-| **Total Estimated**   | **~$35-45/mo**   | For moderate usage     |
+| Service               | Cost                | Notes                 |
+| --------------------- | ------------------- | --------------------- |
+| **Supabase Pro**      | $25/mo              | Includes pgvector     |
+| **Gemini Embeddings** | Free tier           | Included in API quota |
+| **Gemini 1.5 Flash**  | Free tier available | Included in API quota |
+| **Docling Host**      | $5-10/mo            | Railway/Render        |
+| **Total Estimated**   | **~$35-45/mo**      | For moderate usage    |
 
 ### Cost Optimization Tips
 
 1. **Cache embeddings** - Don't re-embed unchanged content
-2. **Use GPT-3.5** for simple queries
+2. **Use Gemini Flash** for simple queries
 3. **Limit history** to last 10 messages
 4. **Batch embedding requests**
 
