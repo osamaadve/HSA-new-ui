@@ -22,37 +22,34 @@ export const GET = withAgentContext(async (request, context) => {
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const search = searchParams.get('search')
+    const category = searchParams.get('category')
+    const limit = parseInt(searchParams.get('limit') || '50')
 
-    // TODO: When knowledge_base table exists, query it here
-    // For now, return placeholder data structure
-    // This allows the UI to work without errors
+    // Use the real RPC function
+    const { data: articles, error } = await supabase.rpc('list_knowledge_articles', {
+      p_tenant_id: context.tenantId,
+      p_category: category,
+      p_search: search,
+      p_include_unpublished: false, // Agents only see published articles
+      p_limit: limit,
+      p_offset: 0,
+    })
 
-    // Placeholder: Check if knowledge_articles table exists
-    // If it does, query it; otherwise return empty data
-    
-    let articles: any[] = []
-    let popular: any[] = []
-
-    try {
-      // Try to query knowledge articles if table exists
-      const { data, error } = await supabase.rpc('list_knowledge_articles', {
-        p_tenant_id: context.tenantId,
-        p_search: search || null,
-        p_pagination: { page: 1, limit: 50 }
+    if (error) {
+      console.error('Knowledge base query error:', error)
+      // Return empty data on error for graceful degradation
+      return NextResponse.json({
+        data: {
+          articles: [],
+          popular: []
+        }
       })
-
-      if (!error && data) {
-        articles = data
-      }
-    } catch (e) {
-      // Table/function doesn't exist yet, return empty
-      console.log('Knowledge base not yet implemented')
     }
 
     return NextResponse.json({
       data: {
-        articles,
-        popular: popular.length > 0 ? popular : articles.slice(0, 5)
+        articles: articles || [],
+        popular: (articles || []).slice(0, 5)
       }
     })
 
@@ -64,3 +61,4 @@ export const GET = withAgentContext(async (request, context) => {
     )
   }
 })
+

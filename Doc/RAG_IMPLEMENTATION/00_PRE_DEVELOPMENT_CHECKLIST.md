@@ -71,9 +71,9 @@ data_tables TEXT[] := ARRAY['ticket_priorities', 'ticket_categories'];
 □ 2. Verify Supabase Pro plan (required for pgvector)
      □ Check: Dashboard → Settings → Subscription
 
-□ 3. Get OpenAI API key
-     □ Create at: platform.openai.com/api-keys
-     □ Enable models: text-embedding-3-small, gpt-4-turbo-preview
+□ 3. Get Gemini API key
+     □ Create at: aistudio.google.com/apikey
+     □ Enable models: text-embedding-004, gemini-1.5-flash
 
 □ 4. Prepare Docling hosting
      □ Create Railway/Render account
@@ -84,7 +84,7 @@ data_tables TEXT[] := ARRAY['ticket_priorities', 'ticket_categories'];
 
 ```
 □ 5. Set Supabase secrets:
-     supabase secrets set OPENAI_API_KEY=sk-...
+     supabase secrets set GEMINI_API_KEY=your-gemini-key
      supabase secrets set DOCLING_SERVICE_URL=https://...
 
 □ 6. Create storage bucket:
@@ -215,7 +215,7 @@ Week 2:
 Your current `ai-chat/index.ts`:
 
 - ✅ Has correct CORS pattern
-- ✅ Has GPT-4 integration
+- ✅ Has Gemini integration
 - ✅ Has conversation context
 - ❌ Uses non-existent `chat_messages` table
 - ❌ No knowledge base search
@@ -225,7 +225,7 @@ Your current `ai-chat/index.ts`:
 The new `ai-chat-rag` function:
 
 - ✅ Vector similarity search on knowledge base
-- ✅ Retrieves relevant chunks before GPT call
+- ✅ Retrieves relevant chunks before Gemini call
 - ✅ Adds source citations to responses
 - ✅ Uses proper tenant-scoped tables
 - ✅ Preserves conversation history
@@ -238,7 +238,7 @@ Once you've:
 
 1. ✅ Reviewed this checklist
 2. ✅ Decided on chat table strategy
-3. ✅ Set up Supabase Pro + OpenAI API key
+3. ✅ Set up Supabase Pro + Gemini API key
 4. ✅ Created storage bucket
 
 **Proceed to:** `01_DATABASE.md` → Apply the migration

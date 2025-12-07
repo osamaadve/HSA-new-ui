@@ -21,7 +21,7 @@
 
 Your project already has these edge functions:
 
-- `ai-chat` - Basic GPT-4 chat (will extend this pattern)
+- `ai-chat` - Basic Gemini chat (will extend this pattern)
 - `auto-assignment` - Ticket auto-assignment
 - `sla-management` - SLA tracking
 - `provision-tenant` - Tenant provisioning
@@ -55,7 +55,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -67,28 +67,56 @@ serve(async (req) => {
     if (!text) throw new Error("Text required");
 
     const isArray = Array.isArray(text);
-    const input = isArray ? text : [text];
+    const texts = isArray ? text : [text];
 
-    const response = await fetch("https://api.openai.com/v1/embeddings", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "text-embedding-3-small",
-        input: input,
-      }),
-    });
+    // Gemini embedding API endpoint
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "models/text-embedding-004",
+          content: { parts: [{ text: texts[0] }] },
+        }),
+      }
+    );
 
     if (!response.ok) throw new Error(await response.text());
 
     const data = await response.json();
-    const result = isArray
-      ? { embeddings: data.data.map((d: any) => d.embedding) }
-      : { embedding: data.data[0].embedding };
 
-    return new Response(JSON.stringify(result), {
+    // For single text
+    if (!isArray) {
+      return new Response(
+        JSON.stringify({
+          embedding: data.embedding.values,
+          dimensions: 768,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // For batch - make multiple requests
+    const embeddings = await Promise.all(
+      texts.map(async (t: string) => {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "models/text-embedding-004",
+              content: { parts: [{ text: t }] },
+            }),
+          }
+        );
+        const d = await res.json();
+        return d.embedding.values;
+      })
+    );
+
+    return new Response(JSON.stringify({ embeddings, dimensions: 768 }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
@@ -111,7 +139,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
 const DOCLING_SERVICE_URL = Deno.env.get("DOCLING_SERVICE_URL")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -205,25 +233,25 @@ serve(async (req) => {
     // 4. Chunk the markdown
     const chunks = chunkMarkdown(markdown);
 
-    // 5. Generate embeddings
+    // 5. Generate embeddings using Gemini
     const embeddings = await Promise.all(
       chunks.map(async (chunk, index) => {
-        const resp = await fetch("https://api.openai.com/v1/embeddings", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${OPENAI_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "text-embedding-3-small",
-            input: chunk,
-          }),
-        });
-        const { data } = await resp.json();
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "models/text-embedding-004",
+              content: { parts: [{ text: chunk }] },
+            }),
+          }
+        );
+        const data = await resp.json();
         return {
           chunk_index: index,
           chunk_text: chunk,
-          embedding: JSON.stringify(data[0].embedding),
+          embedding: JSON.stringify(data.embedding.values),
           chunk_tokens: Math.ceil(chunk.length / 4),
         };
       })
@@ -274,7 +302,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
@@ -291,20 +319,20 @@ serve(async (req) => {
       match_threshold = 0.7,
     } = await req.json();
 
-    // Generate query embedding
-    const embResponse = await fetch("https://api.openai.com/v1/embeddings", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "text-embedding-3-small",
-        input: query,
-      }),
-    });
-    const { data } = await embResponse.json();
-    const queryEmbedding = data[0].embedding;
+    // Generate query embedding using Gemini
+    const embResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "models/text-embedding-004",
+          content: { parts: [{ text: query }] },
+        }),
+      }
+    );
+    const embData = await embResponse.json();
+    const queryEmbedding = embData.embedding.values;
 
     // Search knowledge base
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -342,7 +370,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY")!;
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
@@ -434,25 +462,32 @@ INSTRUCTIONS:
       { role: "user", content: message },
     ];
 
-    // 8. Generate response
-    const gptResponse = await fetch(
-      "https://api.openai.com/v1/chat/completions",
+    // 8. Generate response using Gemini
+    const geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${OPENAI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gpt-4-turbo-preview",
-          messages,
-          max_tokens: 1000,
-          temperature: 0.7,
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [
+            ...(history?.map((h: any) => ({
+              role: h.role === "user" ? "user" : "model",
+              parts: [{ text: h.content }],
+            })) || []),
+            { role: "user", parts: [{ text: message }] },
+          ],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 1000,
+          },
         }),
       }
     );
-    const { choices } = await gptResponse.json();
-    const assistantMessage = choices[0].message.content;
+    const geminiData = await geminiResponse.json();
+    const assistantMessage =
+      geminiData.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "Sorry, I could not generate a response.";
 
     // 9. Store messages
     const sources = matches?.map((m: any) => ({
@@ -502,7 +537,7 @@ INSTRUCTIONS:
 
 ```bash
 # Set secrets
-supabase secrets set OPENAI_API_KEY=sk-...
+supabase secrets set GEMINI_API_KEY=sk-...
 supabase secrets set DOCLING_SERVICE_URL=https://your-docling.railway.app
 
 # Deploy all functions
