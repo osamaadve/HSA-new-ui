@@ -264,4 +264,48 @@ export function useEscalationsRealtime(onRefresh: () => void) {
   })
 }
 
+// Hook for manager conversations page with debouncing
+export function useConversationsRealtime(onRefresh: () => void) {
+  const lastRefreshRef = useRef<number>(0)
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  const handleRefresh = useCallback(() => {
+    const now = Date.now()
+    
+    // Debounce: prevent refreshing more than once every 2 seconds
+    if (now - lastRefreshRef.current < 2000) {
+      // Schedule a delayed refresh if not already scheduled
+      if (!debounceTimeoutRef.current) {
+        debounceTimeoutRef.current = setTimeout(() => {
+          console.log('💬 Conversations: Debounced refresh triggered')
+          lastRefreshRef.current = Date.now()
+          debounceTimeoutRef.current = null
+          onRefresh()
+        }, 2000)
+      }
+      return
+    }
+    
+    console.log('💬 Conversations: Activity detected, refreshing...')
+    lastRefreshRef.current = now
+    onRefresh()
+  }, [onRefresh])
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  return useTicketRealtime({
+    onTicketUpdate: handleRefresh,
+    onNewMessage: handleRefresh,
+    onStatusChange: handleRefresh,
+    enableToasts: false  // Disable toasts to avoid noise in conversation monitoring
+  })
+}
+
 export default useTicketRealtime

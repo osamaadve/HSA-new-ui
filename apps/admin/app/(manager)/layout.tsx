@@ -9,7 +9,7 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
@@ -26,6 +26,7 @@ export default function ManagerLayout({
     const { user, loading } = useAuth()
     const router = useRouter()
     const [tenantName, setTenantName] = useState<string>('')
+    const hasFetchedTenant = useRef(false)
 
     useEffect(() => {
         if (!loading && user) {
@@ -35,10 +36,13 @@ export default function ManagerLayout({
                 router.replace(getDefaultPathForRole(user.role))
             }
 
-            // Fetch tenant name from JWT claims
-            fetchTenantName()
+            // Fetch tenant name only once
+            if (!hasFetchedTenant.current && !tenantName) {
+                hasFetchedTenant.current = true
+                fetchTenantName()
+            }
         }
-    }, [user, loading, router])
+    }, [user, loading, router, tenantName])
 
     const fetchTenantName = async () => {
         try {

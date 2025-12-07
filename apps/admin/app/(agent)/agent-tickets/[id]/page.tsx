@@ -139,10 +139,70 @@ export default function AgentTicketHandlerPage() {
         }
     }, [ticketId, toast])
 
+    // Fetch a single message with sender info
+    const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
+        try {
+            const response = await fetch(`/api/agent/tickets/${ticketId}/messages/${messageId}`)
+            if (!response.ok) return null
+            const data = await response.json()
+            return data.data
+        } catch {
+            return null
+        }
+    }, [ticketId])
+
+    // Realtime update handlers
+    const handleTicketUpdate = useCallback(() => {
+        // Only refresh ticket info, not messages
+        fetch(`/api/agent/tickets/${ticketId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.data?.ticket) {
+                    setTicket(data.data.ticket)
+                    setSelectedStatus(data.data.ticket.status)
+                }
+            })
+            .catch(console.error)
+    }, [ticketId])
+
+    const handleNewMessage = useCallback(async (rawMessage: any) => {
+        // Skip own messages (already added when sent) and duplicates
+        if (messages.some(m => m.id === rawMessage.id)) return
+        if (rawMessage.sender_id === currentUserId) return
+
+        // Try to fetch full message with sender info
+        const fullMessage = await fetchMessageWithSender(rawMessage.id)
+        
+        if (fullMessage) {
+            setMessages(prev => {
+                if (prev.some(m => m.id === fullMessage.id)) return prev
+                return [...prev, fullMessage]
+            })
+        } else {
+            // Fallback: create message from raw data
+            setMessages(prev => {
+                if (prev.some(m => m.id === rawMessage.id)) return prev
+                return [...prev, {
+                    id: rawMessage.id,
+                    content: rawMessage.content,
+                    is_internal: rawMessage.is_internal || false,
+                    sender: {
+                        id: rawMessage.sender_id,
+                        name: 'عميل',
+                        role: 'customer',
+                        avatar_url: undefined
+                    },
+                    attachments: [],
+                    created_at: rawMessage.created_at || new Date().toISOString()
+                }]
+            })
+        }
+    }, [messages, currentUserId, fetchMessageWithSender])
+
     // Realtime updates for ticket and message changes
     useTicketDetailRealtime(ticketId, {
-        onTicketUpdate: () => loadTicketDetails(),
-        onNewMessage: () => loadTicketDetails()
+        onTicketUpdate: handleTicketUpdate,
+        onNewMessage: handleNewMessage
     })
 
     useEffect(() => {

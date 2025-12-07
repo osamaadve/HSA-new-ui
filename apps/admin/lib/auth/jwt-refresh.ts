@@ -156,6 +156,21 @@ class JWTRefreshManager {
       if (error) {
         console.error('Token refresh error:', error)
         
+        // Check for fatal refresh token errors - don't retry these
+        const errorCode = (error as any)?.code || ''
+        const errorMessage = error.message?.toLowerCase() || ''
+        const isFatalTokenError = 
+          errorCode === 'refresh_token_not_found' ||
+          errorMessage.includes('refresh token not found') ||
+          errorMessage.includes('invalid refresh token') ||
+          errorMessage.includes('refresh token expired')
+        
+        if (isFatalTokenError) {
+          console.warn('Refresh token is invalid, not retrying')
+          this.handleRefreshFailure(error)
+          return false
+        }
+        
         if (this.state.retryCount < this.config.maxRetries) {
           this.state.retryCount++
           console.log(`Retrying token refresh (${this.state.retryCount}/${this.config.maxRetries})`)

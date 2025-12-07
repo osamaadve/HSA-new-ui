@@ -1,10 +1,25 @@
 import { createClientComponentClient, createServerComponentClient } from '@supabase/auth-helpers-nextjs'
 import { createClient } from '@supabase/supabase-js'
 
-// Client-side Supabase client
+// Singleton client instance - shared across all modules to prevent duplicate token refresh
+let clientInstance: ReturnType<typeof createClientComponentClient> | null = null
+
+// Client-side Supabase client (singleton pattern)
 export const createSupabaseClient = () => {
-  return createClientComponentClient()
+  if (typeof window === 'undefined') {
+    // Server-side: always create new instance (no singleton needed)
+    return createClientComponentClient()
+  }
+  
+  // Client-side: use cached singleton to prevent multiple token refresh calls
+  if (!clientInstance) {
+    clientInstance = createClientComponentClient()
+  }
+  return clientInstance
 }
+
+// Get the singleton client (alias for clarity)
+export const getSupabaseClient = createSupabaseClient
 
 // Server-side Supabase client
 export const createSupabaseServerClient = async () => {
