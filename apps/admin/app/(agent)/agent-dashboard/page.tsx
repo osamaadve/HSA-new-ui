@@ -36,6 +36,10 @@ interface DashboardStats {
         pending: number
         resolved: number
     }
+    // Agent info
+    agent_name?: string
+    team_name?: string | null
+    team_id?: string | null
 }
 
 const defaultStats: DashboardStats = {
@@ -44,7 +48,10 @@ const defaultStats: DashboardStats = {
     resolved_today: 0,
     sla_at_risk: 0,
     urgent_tickets: [],
-    distribution: { open: 0, in_progress: 0, pending: 0, resolved: 0 }
+    distribution: { open: 0, in_progress: 0, pending: 0, resolved: 0 },
+    agent_name: '',
+    team_name: null,
+    team_id: null
 }
 
 export default function AgentDashboardPage() {
@@ -89,9 +96,22 @@ export default function AgentDashboardPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div>
-                <h1 className="text-3xl font-bold">لوحة التحكم</h1>
-                <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-3xl font-bold">لوحة التحكم</h1>
+                    <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
+                </div>
+                {stats.team_name && (
+                    <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2 text-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                        <span className="text-sm font-medium">{stats.team_name}</span>
+                    </div>
+                )}
             </div>
 
             {/* KPI Cards */}

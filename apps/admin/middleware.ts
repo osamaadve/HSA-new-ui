@@ -3,7 +3,50 @@ import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
 import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect } from '@/lib/auth/route-config'
 
+// Helper to determine user role from various sources (avoids duplication)
+function getUserRole(
+  isSystemAdmin: boolean,
+  jwtClaims: JWTClaims | null,
+  session: any
+): string {
+  if (isSystemAdmin) return 'system_admin'
+  if (jwtClaims?.tenant_role) return jwtClaims.tenant_role
+  if (session?.user?.app_metadata?.tenant_role) return session.user.app_metadata.tenant_role
+  if (session?.user?.user_metadata?.role) return session.user.user_metadata.role
+  return 'customer'
+}
+
 export async function middleware(req: NextRequest) {
+  // Skip middleware for static files and Next.js internals FIRST
+  // This prevents creating a Supabase client (which triggers token refresh) for every asset
+  const pathname = req.nextUrl.pathname
+  
+  if (
+    pathname.startsWith('/_next/static') ||
+    pathname.startsWith('/_next/image') ||
+    pathname.startsWith('/_next/webpack') ||
+    pathname.startsWith('/_next/') ||
+    pathname.startsWith('/favicon') ||
+    pathname.startsWith('/images/') ||
+    pathname.startsWith('/api/') ||
+    pathname.match(/\.(ico|png|jpg|jpeg|svg|css|js|woff|woff2|ttf|eot|json|webp|gif)$/)
+  ) {
+    return NextResponse.next()
+  }
+  
+  // For public auth pages, skip token refresh entirely when no session cookie present
+  // This prevents "Invalid Refresh Token" errors on login/signup pages
+  const isPublicAuthPage = ['/login', '/signup', '/forgot-password', '/auth/callback'].some(
+    p => pathname === p || pathname.startsWith(p)
+  )
+  const hasSessionCookie = req.cookies.has('sb-access-token') || 
+    Array.from(req.cookies.getAll()).some(c => c.name.includes('supabase') || c.name.includes('sb-'))
+  
+  // If it's a public auth page AND user has no session cookies, skip expensive auth check
+  if (isPublicAuthPage && !hasSessionCookie) {
+    return NextResponse.next()
+  }
+
   // ✅ SECURITY: Rate limiting check
   const rateLimitIdentifier = getRateLimitIdentifier(req, req.nextUrl.pathname)
   const rateLimitConfig = getRateLimitConfig(req.nextUrl.pathname)
@@ -41,20 +84,6 @@ export async function middleware(req: NextRequest) {
 
   // Extract subdomain
   const subdomain = hostname.split('.')[0]
-
-  // Skip middleware for static files and Next.js internals
-  if (
-    req.nextUrl.pathname.startsWith('/_next/static') ||
-    req.nextUrl.pathname.startsWith('/_next/image') ||
-    req.nextUrl.pathname.startsWith('/_next/webpack') ||
-    req.nextUrl.pathname.startsWith('/_next/') ||
-    req.nextUrl.pathname.startsWith('/favicon') ||
-    req.nextUrl.pathname.startsWith('/images/') ||
-    req.nextUrl.pathname.startsWith('/api/') ||
-    req.nextUrl.pathname.match(/\.(ico|png|jpg|jpeg|svg|css|js|woff|woff2|ttf|eot)$/)
-  ) {
-    return res
-  }
 
   try {
     // Get current session with JWT claims
@@ -136,18 +165,7 @@ export async function middleware(req: NextRequest) {
 
       if (session && isAuthRoute) {
         // Redirect to role-appropriate default path
-        let userRole: string = 'customer'
-        
-        if (isSystemAdmin) {
-          userRole = 'system_admin'
-        } else if (jwtClaims?.tenant_role) {
-          userRole = jwtClaims.tenant_role
-        } else if (session.user?.app_metadata?.tenant_role) {
-          userRole = session.user.app_metadata.tenant_role
-        } else if (session.user?.user_metadata?.role) {
-          userRole = session.user.user_metadata.role
-        }
-        
+        const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
         url.pathname = getDefaultPathForRole(userRole)
         return NextResponse.redirect(url)
       }
@@ -155,17 +173,7 @@ export async function middleware(req: NextRequest) {
       // ✅ RBAC: Route-based access control for authenticated users
       if (session) {
         // Determine user role from: system_admin check, JWT claims, or session metadata
-        let userRole: string = 'customer'
-        
-        if (isSystemAdmin) {
-          userRole = 'system_admin'
-        } else if (jwtClaims?.tenant_role) {
-          userRole = jwtClaims.tenant_role
-        } else if (session.user?.app_metadata?.tenant_role) {
-          userRole = session.user.app_metadata.tenant_role
-        } else if (session.user?.user_metadata?.role) {
-          userRole = session.user.user_metadata.role
-        }
+        const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
         
         console.log(`[RBAC] User ${session.user.email} has role: ${userRole}`)
         
@@ -250,8 +258,8 @@ export async function middleware(req: NextRequest) {
       if (!isValidClaim) {
         console.warn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
 
-        // Clear invalid session and redirect to login
-        await supabase.auth.signOut()
+        // Redirect to login with error - don't call signOut() as it adds more API calls
+        // The invalid session will be cleared when user logs in again
         url.pathname = '/login'
         url.searchParams.set('error', 'invalid_tenant_access')
         return NextResponse.redirect(url)
@@ -350,8 +358,8 @@ export async function middleware(req: NextRequest) {
           if (!userAccess) {
             console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
 
-            // Clear session and redirect to login
-            await supabase.auth.signOut()
+            // Redirect to login with error - don't call signOut() to avoid API rate limiting
+            // The session will be cleared when user logs in again
             url.pathname = '/login'
             url.searchParams.set('error', 'access_denied')
             return NextResponse.redirect(url)

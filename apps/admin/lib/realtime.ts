@@ -73,6 +73,9 @@ export class RealtimeManager {
     })
 
     // Subscribe to postgres changes using the correct API
+    const finalFilter = this.buildRoleBasedFilter(table, filter)
+    console.log('🔌 Realtime: Subscribing to', table, 'schema:', this.tenantSchema, 'filter:', finalFilter, 'role:', this.userRole)
+    
     channel
       .on(
         'postgres_changes' as any,
@@ -80,7 +83,7 @@ export class RealtimeManager {
           event,
           schema: this.tenantSchema ?? undefined,
           table,
-          filter: this.buildRoleBasedFilter(table, filter)
+          filter: finalFilter
         },
         (payload: any) => {
           // Debug: log received events
@@ -219,10 +222,11 @@ export class RealtimeManager {
     switch (this.userRole) {
       case 'customer':
         if (table === 'tickets') {
-          roleFilter = `customer_id=eq.${this.userId}`
+          roleFilter = `requester_id=eq.${this.userId}`
         } else if (table === 'ticket_messages') {
-          // Would need to join with tickets, simplified here
-          roleFilter = customFilter || ''
+          // For ticket_messages, customers just use the ticket_id filter
+          // No additional role-based filter needed - ticket ownership verified on ticket subscription
+          return customFilter
         }
         break
         
@@ -237,14 +241,16 @@ export class RealtimeManager {
             // No team - see assigned tickets and all unassigned tickets
             roleFilter = `or(assignee_id.eq.${this.userId},assignee_id.is.null)`
           }
+        } else if (table === 'ticket_messages') {
+          // For ticket_messages, agents just use the ticket_id filter
+          return customFilter
         }
         break
         
       case 'support_manager':
       case 'system_admin':
         // Managers and admins can see all records
-        roleFilter = customFilter || ''
-        break
+        return customFilter
     }
 
     // Combine role filter with custom filter
@@ -264,7 +270,7 @@ export class RealtimeManager {
     switch (this.userRole) {
       case 'customer':
         if (table === 'tickets') {
-          return record?.customer_id === this.userId
+          return record?.requester_id === this.userId
         }
         // For ticket_messages, we already filter by ticket_id in the subscription
         // The ticket ownership is verified when setting up the subscription

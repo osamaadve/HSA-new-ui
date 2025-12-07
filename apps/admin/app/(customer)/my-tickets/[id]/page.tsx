@@ -9,7 +9,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, Send, Paperclip } from 'lucide-react'
+import { ArrowRight, Send, Paperclip, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -67,6 +67,7 @@ export default function CustomerTicketDetailPage() {
     const [loading, setLoading] = useState(true)
     const [replyContent, setReplyContent] = useState('')
     const [sending, setSending] = useState(false)
+    const [reopening, setReopening] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
     // Define loadTicketDetails first so callbacks can reference it
@@ -108,18 +109,69 @@ export default function CustomerTicketDetailPage() {
         }
     }, [ticketId, toast, router])
 
-    // Memoized callbacks for realtime - now properly reference loadTicketDetails
-    const handleTicketUpdate = useCallback(() => {
-        loadTicketDetails()
-    }, [loadTicketDetails])
+    // Fetch a single message with sender info
+    const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
+        try {
+            const response = await fetch(`/api/customer/tickets/${ticketId}/messages/${messageId}`)
+            if (!response.ok) return null
+            const data = await response.json()
+            return data.data
+        } catch {
+            return null
+        }
+    }, [ticketId])
 
-    const handleNewMessage = useCallback(() => {
-        loadTicketDetails()
+    // Memoized callbacks for realtime
+    const handleTicketUpdate = useCallback(() => {
+        // Only reload ticket info, not messages
+        fetch(`/api/customer/tickets/${ticketId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.data) {
+                    const { messages: _, ...ticketInfo } = data.data
+                    setTicket(ticketInfo)
+                }
+            })
+            .catch(console.error)
+    }, [ticketId])
+
+    const handleNewMessage = useCallback(async (rawMessage: any) => {
+        // Skip if message already exists (avoid duplicates)
+        if (messages.some(m => m.id === rawMessage.id)) return
+
+        // Try to fetch full message with sender info
+        const fullMessage = await fetchMessageWithSender(rawMessage.id)
+        
+        if (fullMessage) {
+            setMessages(prev => {
+                // Check again for duplicates
+                if (prev.some(m => m.id === fullMessage.id)) return prev
+                return [...prev, fullMessage]
+            })
+        } else {
+            // Fallback: create message from raw data
+            setMessages(prev => {
+                if (prev.some(m => m.id === rawMessage.id)) return prev
+                return [...prev, {
+                    id: rawMessage.id,
+                    content: rawMessage.content,
+                    is_from_customer: false, // Agent message
+                    sender: {
+                        id: rawMessage.sender_id,
+                        name: 'الدعم الفني',
+                        avatar_url: undefined
+                    },
+                    attachments: [],
+                    created_at: rawMessage.created_at || new Date().toISOString()
+                }]
+            })
+        }
+
         // Auto-scroll to new message
         setTimeout(() => {
             messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
         }, 100)
-    }, [loadTicketDetails])
+    }, [messages, fetchMessageWithSender])
 
     // Real-time subscription for this ticket
     useTicketDetailRealtime(ticketId, handleTicketUpdate, handleNewMessage)
@@ -352,6 +404,61 @@ export default function CustomerTicketDetailPage() {
                 <Card>
                     <CardContent className="p-6 text-center text-muted-foreground">
                         <p>هذه التذكرة مغلقة. لا يمكن إضافة ردود جديدة.</p>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* Reopen Button for Resolved Tickets */}
+            {ticket.status === 'resolved' && (
+                <Card className="border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-900/20">
+                    <CardContent className="p-6">
+                        <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
+                            <div>
+                                <p className="font-medium">هل المشكلة ما زالت قائمة؟</p>
+                                <p className="text-sm text-muted-foreground">
+                                    إذا لم يتم حل المشكلة، يمكنك إعادة فتح التذكرة
+                                </p>
+                            </div>
+                            <Button
+                                variant="outline"
+                                className="border-yellow-400 hover:bg-yellow-100"
+                                disabled={reopening}
+                                onClick={async () => {
+                                    try {
+                                        setReopening(true)
+                                        const response = await fetch(`/api/customer/tickets/${ticketId}/reopen`, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ reason: 'المشكلة لم تُحل' })
+                                        })
+                                        if (!response.ok) {
+                                            const error = await response.json()
+                                            throw new Error(error.error || 'Failed to reopen')
+                                        }
+                                        toast({
+                                            title: 'تم إعادة فتح التذكرة',
+                                            description: 'سيتم مراجعة المشكلة مرة أخرى'
+                                        })
+                                        loadTicketDetails()
+                                    } catch (error: any) {
+                                        toast({
+                                            title: 'فشل في إعادة الفتح',
+                                            description: error.message || 'حدث خطأ',
+                                            variant: 'destructive'
+                                        })
+                                    } finally {
+                                        setReopening(false)
+                                    }
+                                }}
+                            >
+                                {reopening ? (
+                                    <RefreshCw className="ml-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <RefreshCw className="ml-2 h-4 w-4" />
+                                )}
+                                إعادة فتح التذكرة
+                            </Button>
+                        </div>
                     </CardContent>
                 </Card>
             )}

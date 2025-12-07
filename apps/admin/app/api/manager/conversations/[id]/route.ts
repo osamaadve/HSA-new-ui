@@ -47,6 +47,9 @@ export const GET = withManagerContext(async (
       )
     }
 
+    // Debug logging
+    console.log('📩 Raw messages from DB:', JSON.stringify(messages, null, 2))
+
     // Transform messages to expected format
     const formattedMessages = (messages || []).map((msg: any) => ({
       id: msg.id,
