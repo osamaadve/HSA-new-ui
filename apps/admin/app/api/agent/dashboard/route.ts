@@ -54,6 +54,15 @@ export const GET = withAgentContext(async (request, context) => {
       }
     )
 
+    // Get agent info (including team)
+    const { data: agentInfo } = await supabase.rpc(
+      'get_user_with_team',
+      {
+        p_tenant_id: context.tenantId,
+        p_user_id: context.userId
+      }
+    )
+
     // Build response in format expected by dashboard page
     const dashboardData = {
       assigned_tickets: stats?.assigned_tickets || 0,
@@ -68,11 +77,17 @@ export const GET = withAgentContext(async (request, context) => {
         : '0m',
       avg_response_time_minutes: stats?.avg_response_time_minutes || 0,
       urgent_tickets: urgentTickets || [],
-      distribution: distribution || { open: 0, in_progress: 0, pending: 0, resolved: 0 }
+      distribution: distribution || { open: 0, in_progress: 0, pending: 0, resolved: 0 },
+      // Agent info
+      agent_name: agentInfo?.full_name || agentInfo?.email || '',
+      team_name: agentInfo?.team_name || null,
+      team_id: agentInfo?.team_id || null
     }
 
     console.log('📊 Agent dashboard data:', {
       agentId: context.userId,
+      agentName: dashboardData.agent_name,
+      teamName: dashboardData.team_name,
       assigned: dashboardData.assigned_tickets,
       inProgress: dashboardData.in_progress,
       urgentCount: dashboardData.urgent_tickets.length

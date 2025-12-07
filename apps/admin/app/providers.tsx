@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, ReactNode, useState, useEffect, useRef } from 'react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js' // Used in context typing
 import { CSRFProvider, useSecureFetch } from '@/lib/security/csrf-provider'
 import { getSessionManager, formatTimeLeft } from '@/lib/security/session-manager'
 import { useRouter } from 'next/navigation'
@@ -83,10 +83,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [sessionInfo, setSessionInfo] = useState<any>(null)
-  const supabase = createClientComponentClient()
+  // Use the shared Supabase client from context to prevent duplicate token refresh calls
+  const supabase = useSupabase()
   const [csrfToken, setCsrfToken] = useState<string | null>(null)
   const [sessionManager] = useState(() => getSessionManager())
   const router = useRouter()
+
+  // Initialize session manager with shared Supabase client
+  useEffect(() => {
+    sessionManager.setSupabaseClient(supabase)
+  }, [supabase, sessionManager])
 
   // Fetch CSRF token on mount
   useEffect(() => {
@@ -214,7 +220,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           setUser(userData)
-        } else if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' && !session) {
+        } else if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) {
           // Clear user state when signed out or token refresh fails
           setUser(null)
           

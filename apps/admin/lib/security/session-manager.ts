@@ -4,7 +4,7 @@
 // Handles session timeout, idle detection, and session security
 // =====================================================
 
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Session timeout configuration
@@ -27,6 +27,9 @@ export const SESSION_CONFIG = {
   
   // Cache session info for this long before re-fetching
   sessionCacheDuration: 30 * 1000, // 30 seconds
+  
+  // Minimum time between refresh attempts (debounce)
+  refreshDebounceMs: 5000, // 5 seconds
 } as const
 
 /**
@@ -107,16 +110,35 @@ export class ActivityTracker {
  * Session manager for handling session lifecycle
  */
 export class SessionManager {
-  private supabase = createClientComponentClient()
+  private supabase: SupabaseClient | null = null
   private activityTracker: ActivityTracker
   private sessionCheckInterval: NodeJS.Timeout | null = null
   private warningCallbacks: ((timeLeft: number) => void)[] = []
   private expiryCallbacks: (() => void)[] = []
   private cachedSession: { data: any; timestamp: number } | null = null
   private isMonitoring = false
+  private lastRefreshAttempt: number = 0
+  private refreshInProgress: boolean = false
 
   constructor() {
     this.activityTracker = new ActivityTracker()
+  }
+  
+  /**
+   * Set the Supabase client instance (must be called before other methods)
+   */
+  setSupabaseClient(client: SupabaseClient) {
+    this.supabase = client
+  }
+  
+  /**
+   * Check if Supabase client is set
+   */
+  private ensureClient(): SupabaseClient {
+    if (!this.supabase) {
+      throw new Error('SessionManager: Supabase client not set. Call setSupabaseClient first.')
+    }
+    return this.supabase
   }
 
   /**
@@ -168,7 +190,8 @@ export class SessionManager {
    */
   private async checkSession() {
     try {
-      const { data: { session } } = await this.supabase.auth.getSession()
+      const client = this.ensureClient()
+      const { data: { session } } = await client.auth.getSession()
       
       if (!session) {
         this.handleSessionExpiry()
@@ -201,11 +224,26 @@ export class SessionManager {
   }
 
   /**
-   * Refresh the session
+   * Refresh the session (with debouncing to prevent rate limiting)
    */
   async refreshSession(): Promise<boolean> {
+    // Debounce: prevent multiple refresh attempts in quick succession
+    const now = Date.now()
+    if (this.refreshInProgress) {
+      console.log('Session refresh already in progress, skipping...')
+      return false
+    }
+    if (now - this.lastRefreshAttempt < SESSION_CONFIG.refreshDebounceMs) {
+      console.log('Session refresh debounced, too soon since last attempt')
+      return false
+    }
+    
+    this.refreshInProgress = true
+    this.lastRefreshAttempt = now
+    
     try {
-      const { data, error } = await this.supabase.auth.refreshSession()
+      const client = this.ensureClient()
+      const { data, error } = await client.auth.refreshSession()
       
       if (error || !data.session) {
         console.error('Session refresh failed:', error)
@@ -218,6 +256,8 @@ export class SessionManager {
     } catch (error) {
       console.error('Session refresh error:', error)
       return false
+    } finally {
+      this.refreshInProgress = false
     }
   }
 
@@ -228,7 +268,8 @@ export class SessionManager {
     console.log('User has been idle for too long')
     
     // Sign out due to inactivity
-    await this.supabase.auth.signOut()
+    const client = this.ensureClient()
+    await client.auth.signOut()
     
     this.handleSessionExpiry()
     
@@ -285,7 +326,8 @@ export class SessionManager {
       return this.cachedSession.data
     }
     
-    const { data: { session } } = await this.supabase.auth.getSession()
+    const client = this.ensureClient()
+    const { data: { session } } = await client.auth.getSession()
     
     if (!session) {
       this.cachedSession = null
@@ -326,7 +368,9 @@ export class SessionManager {
    * End session (sign out)
    */
   async endSession() {
-    await this.supabase.auth.signOut()
+    if (this.supabase) {
+      await this.supabase.auth.signOut()
+    }
     this.stopMonitoring()
     
     if (typeof window !== 'undefined') {

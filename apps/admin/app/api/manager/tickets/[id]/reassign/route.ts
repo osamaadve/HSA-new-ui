@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseServerClient } from '@/lib/supabase'
+import { withManagerContext } from '@/lib/api/with-schema-context'
+
+// =====================================================
+// Manager Ticket Force Reassign API
+// =====================================================
+// POST /api/manager/tickets/[id]/reassign
+// =====================================================
+
+export const POST = withManagerContext(async (request, context, params) => {
+  try {
+    const supabase = await createSupabaseServerClient()
+    const ticketId = params?.params?.id
+
+    if (!context.tenantId || !context.userId) {
+      return NextResponse.json(
+        { error: 'Tenant and user context required' },
+        { status: 400 }
+      )
+    }
+
+    if (!ticketId) {
+      return NextResponse.json(
+        { error: 'Ticket ID is required' },
+        { status: 400 }
+      )
+    }
+
+    const body = await request.json()
+    const { assignee_id, reason } = body
+
+    if (!assignee_id) {
+      return NextResponse.json(
+        { error: 'assignee_id is required' },
+        { status: 400 }
+      )
+    }
+
+    // Call the force_reassign function
+    const { data, error } = await supabase.rpc('force_reassign', {
+      p_tenant_id: context.tenantId,
+      p_ticket_id: ticketId,
+      p_new_assignee_id: assignee_id,
+      p_reason: reason || 'إعادة إسناد فوري من قبل المدير',
+      p_user_id: context.userId
+    })
+
+    if (error) {
+      console.error('Error force reassigning:', error)
+      return NextResponse.json(
+        { error: 'Failed to reassign ticket' },
+        { status: 500 }
+      )
+    }
+
+    if (data && !data.success) {
+      return NextResponse.json(
+        { error: data.error || 'Failed to reassign ticket' },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: data?.message || 'تم إعادة إسناد التذكرة بنجاح',
+      data: data?.ticket
+    })
+
+  } catch (error) {
+    console.error('Force reassign API error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+})

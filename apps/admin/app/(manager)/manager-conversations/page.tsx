@@ -38,6 +38,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { useConversationsRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface Conversation {
     id: string
@@ -114,6 +115,9 @@ export default function ConversationMonitoringPage() {
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
+    // Real-time updates for conversations
+    useConversationsRealtime(() => loadConversations(true))
+
     useEffect(() => {
         loadConversations()
     }, [])
@@ -137,21 +141,15 @@ export default function ConversationMonitoringPage() {
             if (isRefresh) setRefreshing(true)
             else setLoading(true)
 
-            try {
-                const response = await fetch('/api/manager/conversations')
-                if (response.ok) {
-                    const data = await response.json()
-                    setConversations(data.data || [])
-                    return
-                }
-            } catch {
-                // API not implemented
+            const response = await fetch('/api/manager/conversations')
+            if (!response.ok) {
+                throw new Error('Failed to load conversations')
             }
-
-            setConversations(generateMockConversations())
+            const data = await response.json()
+            setConversations(data.data || [])
         } catch (error) {
             console.error('Error loading conversations:', error)
-            setConversations(generateMockConversations())
+            setConversations([])
         } finally {
             setLoading(false)
             setRefreshing(false)
@@ -161,21 +159,15 @@ export default function ConversationMonitoringPage() {
     const loadMessages = async (conversationId: string) => {
         setLoadingMessages(true)
         try {
-            try {
-                const response = await fetch(`/api/manager/conversations/${conversationId}`)
-                if (response.ok) {
-                    const data = await response.json()
-                    setMessages(data.messages || [])
-                    return
-                }
-            } catch {
-                // API not implemented
+            const response = await fetch(`/api/manager/conversations/${conversationId}`)
+            if (!response.ok) {
+                throw new Error('Failed to load messages')
             }
-
-            setMessages(generateMockMessages())
+            const data = await response.json()
+            setMessages(data.messages || [])
         } catch (error) {
             console.error('Error loading messages:', error)
-            setMessages(generateMockMessages())
+            setMessages([])
         } finally {
             setLoadingMessages(false)
         }
@@ -704,103 +696,4 @@ export default function ConversationMonitoringPage() {
             </Dialog>
         </motion.div>
     )
-}
-
-// Generate mock conversations
-function generateMockConversations(): Conversation[] {
-    const teams = ['فريق الدعم الفني', 'فريق المبيعات', 'فريق الاستفسارات']
-    const agents = ['أحمد محمد', 'سارة علي', 'محمد خالد', 'فاطمة أحمد']
-    const customers = ['عبدالله السعيد', 'نورة الأحمد', 'خالد العتيبي', 'مريم الشمري', 'سعود الدوسري', 'هند المالكي', 'فيصل القحطاني', 'لمياء السبيعي']
-    const subjects = [
-        'مشكلة في تسجيل الدخول',
-        'استفسار عن الفاتورة',
-        'طلب استرداد مبلغ',
-        'مشكلة تقنية في التطبيق',
-        'تحديث بيانات الحساب',
-        'استفسار عن الخدمات',
-        'شكوى من جودة الخدمة',
-        'طلب ترقية الاشتراك'
-    ]
-    const lastMessages = [
-        'شكراً لتواصلكم، سأتحقق من المشكلة',
-        'تم حل المشكلة، هل تحتاج مساعدة أخرى؟',
-        'أرجو إرسال رقم الطلب للتحقق',
-        'تم إرسال رابط إعادة تعيين كلمة المرور',
-        'سأقوم بتحويل طلبك للقسم المختص',
-        'مرحباً، كيف يمكنني مساعدتك؟',
-        'هل يمكنك تزويدي بمزيد من التفاصيل؟',
-        'تم معالجة طلبك بنجاح'
-    ]
-
-    return Array.from({ length: 12 }, (_, i) => ({
-        id: `conv-${i + 1}`,
-        ticket_id: `ticket-${i + 1}`,
-        ticket_number: `TKT-${1000 + i}`,
-        subject: subjects[i % subjects.length],
-        status: (['active', 'active', 'active', 'pending', 'pending', 'resolved'] as const)[i % 6],
-        customer: {
-            id: `customer-${i}`,
-            name: customers[i % customers.length],
-            email: `customer${i}@example.com`
-        },
-        assignee: {
-            id: `agent-${i % agents.length}`,
-            name: agents[i % agents.length],
-            team_name: teams[i % teams.length]
-        },
-        team_name: teams[i % teams.length],
-        last_message: lastMessages[i % lastMessages.length],
-        last_message_at: new Date(Date.now() - i * 1800000 * (i + 1)).toISOString(),
-        message_count: 3 + Math.floor(Math.random() * 12),
-        has_unread: i < 4,
-        priority: (['low', 'medium', 'medium', 'high', 'critical'] as const)[i % 5]
-    }))
-}
-
-// Generate mock messages
-function generateMockMessages(): Message[] {
-    return [
-        {
-            id: 'msg-1',
-            content: 'مرحباً، لدي مشكلة في تسجيل الدخول للنظام. حاولت عدة مرات لكن لا تعمل. أرجو المساعدة.',
-            is_internal: false,
-            sender: { id: 'customer-1', name: 'عبدالله السعيد', role: 'customer' },
-            created_at: new Date(Date.now() - 3600000 * 2).toISOString()
-        },
-        {
-            id: 'msg-2',
-            content: 'أهلاً وسهلاً عبدالله، أنا أحمد من فريق الدعم الفني. سأكون سعيداً بمساعدتك. هل يمكنك إخباري برسالة الخطأ التي تظهر لك؟',
-            is_internal: false,
-            sender: { id: 'agent-1', name: 'أحمد محمد', role: 'agent' },
-            created_at: new Date(Date.now() - 3600000 * 1.5).toISOString()
-        },
-        {
-            id: 'msg-3',
-            content: 'تم التحقق من الحساب في النظام - هذا عميل VIP ويجب إعطاء أولوية عالية. حسابه مفعل وليس هناك مشاكل من طرفنا.',
-            is_internal: true,
-            sender: { id: 'agent-1', name: 'أحمد محمد', role: 'agent' },
-            created_at: new Date(Date.now() - 3600000 * 1.4).toISOString()
-        },
-        {
-            id: 'msg-4',
-            content: 'تظهر رسالة "كلمة المرور غير صحيحة" رغم أنني متأكد تماماً من كلمة المرور. استخدمتها أمس بدون مشاكل.',
-            is_internal: false,
-            sender: { id: 'customer-1', name: 'عبدالله السعيد', role: 'customer' },
-            created_at: new Date(Date.now() - 3600000).toISOString()
-        },
-        {
-            id: 'msg-5',
-            content: 'شكراً لتوضيحك. قمت بإرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني المسجل. يرجى التحقق من البريد الوارد والبريد المزعج، وإعلامي فور استلامه.',
-            is_internal: false,
-            sender: { id: 'agent-1', name: 'أحمد محمد', role: 'agent' },
-            created_at: new Date(Date.now() - 1800000).toISOString()
-        },
-        {
-            id: 'msg-6',
-            content: 'تم إرسال الرابط بنجاح. في انتظار رد العميل.',
-            is_internal: true,
-            sender: { id: 'agent-1', name: 'أحمد محمد', role: 'agent' },
-            created_at: new Date(Date.now() - 1700000).toISOString()
-        }
-    ]
 }

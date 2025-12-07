@@ -35,6 +35,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useEscalationsRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useToast } from '@/components/ui/use-toast'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 
 interface Escalation {
     id: string
@@ -74,13 +85,20 @@ const typeConfig = {
     auto: { label: 'تلقائي', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', icon: AlertTriangle }
 }
 
-// Status configuration
-const statusConfig = {
+// Status configuration (includes both escalation and ticket statuses)
+const statusConfig: Record<string, { label: string; color: string }> = {
+    // Escalation statuses
     pending: { label: 'معلق', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
     in_progress: { label: 'قيد المعالجة', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
     resolved: { label: 'تم الحل', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
-    dismissed: { label: 'مرفوض', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
+    dismissed: { label: 'مرفوض', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+    // Ticket statuses (can appear in escalation views)
+    open: { label: 'جديد', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
+    closed: { label: 'مغلق', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
 }
+
+// Default status config for unknown statuses
+const defaultStatusCfg = { label: 'غير معروف', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
 
 // Animation variants
 const containerVariants = {
@@ -159,15 +177,77 @@ export default function ManagerEscalationsPage() {
         return { total, slaBreaches, manualEscalations, critical }
     }, [escalations])
 
-    const handleOverride = async (escalationId: string) => {
-        console.log('Override escalation', escalationId)
+    const { toast } = useToast()
+    const [overrideDialogOpen, setOverrideDialogOpen] = useState(false)
+    const [reassignDialogOpen, setReassignDialogOpen] = useState(false)
+    const [selectedEscalation, setSelectedEscalation] = useState<Escalation | null>(null)
+    const [actionLoading, setActionLoading] = useState(false)
+    const [overrideReason, setOverrideReason] = useState('')
+    const [reassignReason, setReassignReason] = useState('')
+    const [newDeadlineHours, setNewDeadlineHours] = useState(4)
+
+    const openOverrideDialog = (escalation: Escalation) => {
+        setSelectedEscalation(escalation)
+        setOverrideReason('')
+        setNewDeadlineHours(4)
+        setOverrideDialogOpen(true)
     }
 
-    const handleReassign = async (escalationId: string) => {
-        console.log('Force reassign', escalationId)
+    const openReassignDialog = (escalation: Escalation) => {
+        setSelectedEscalation(escalation)
+        setReassignReason('')
+        setReassignDialogOpen(true)
+    }
+
+    const handleOverride = async () => {
+        if (!selectedEscalation) return
+        try {
+            setActionLoading(true)
+            const newDeadline = new Date(Date.now() + newDeadlineHours * 60 * 60 * 1000).toISOString()
+            const response = await fetch(`/api/manager/tickets/${selectedEscalation.ticket_id}/override-sla`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    new_deadline: newDeadline,
+                    reason: overrideReason || `تمديد ${newDeadlineHours} ساعات`
+                })
+            })
+            if (!response.ok) throw new Error('Failed to override SLA')
+            toast({ title: 'تم تجاوز SLA', description: `تم تمديد الموعد النهائي ${newDeadlineHours} ساعات` })
+            setOverrideDialogOpen(false)
+            loadEscalations(true)
+        } catch (error) {
+            toast({ title: 'فشل في تجاوز SLA', variant: 'destructive' })
+        } finally {
+            setActionLoading(false)
+        }
+    }
+
+    const handleReassign = async (newAssigneeId: string) => {
+        if (!selectedEscalation) return
+        try {
+            setActionLoading(true)
+            const response = await fetch(`/api/manager/tickets/${selectedEscalation.ticket_id}/reassign`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    assignee_id: newAssigneeId,
+                    reason: reassignReason || 'إعادة إسناد فوري'
+                })
+            })
+            if (!response.ok) throw new Error('Failed to reassign')
+            toast({ title: 'تم إعادة الإسناد', description: 'تم إعادة إسناد التذكرة بنجاح' })
+            setReassignDialogOpen(false)
+            loadEscalations(true)
+        } catch (error) {
+            toast({ title: 'فشل في إعادة الإسناد', variant: 'destructive' })
+        } finally {
+            setActionLoading(false)
+        }
     }
 
     return (
+        <>
         <motion.div
             className="space-y-6 p-1"
             initial={{ opacity: 0 }}
@@ -345,7 +425,7 @@ export default function ManagerEscalationsPage() {
                             {filteredEscalations.map((escalation) => {
                                 const urgency = getUrgencyLevel(escalation.sla_hours_remaining)
                                 const typeCfg = typeConfig[escalation.type]
-                                const statusCfg = statusConfig[escalation.status]
+                                const statusCfg = statusConfig[escalation.status] || defaultStatusCfg
                                 const TypeIcon = typeCfg.icon
 
                                 return (
@@ -455,11 +535,11 @@ export default function ManagerEscalationsPage() {
                                                     <ArrowUpRight className="ml-2 h-4 w-4" />
                                                     عرض التذكرة
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleOverride(escalation.id)}>
+                                                <DropdownMenuItem onClick={() => openOverrideDialog(escalation)}>
                                                     <Shield className="ml-2 h-4 w-4" />
                                                     تجاوز SLA
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleReassign(escalation.id)}>
+                                                <DropdownMenuItem onClick={() => openReassignDialog(escalation)}>
                                                     <UserPlus className="ml-2 h-4 w-4" />
                                                     إعادة إسناد فوري
                                                 </DropdownMenuItem>
@@ -482,5 +562,80 @@ export default function ManagerEscalationsPage() {
                 </CardContent>
             </Card>
         </motion.div>
+            {/* SLA Override Dialog */}
+            <Dialog open={overrideDialogOpen} onOpenChange={setOverrideDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>تجاوز SLA</DialogTitle>
+                        <DialogDescription>
+                            تمديد الموعد النهائي للتذكرة {selectedEscalation?.ticket_number}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label>تمديد بـ (ساعات)</Label>
+                            <Input
+                                type="number"
+                                min={1}
+                                max={168}
+                                value={newDeadlineHours}
+                                onChange={(e) => setNewDeadlineHours(parseInt(e.target.value) || 4)}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>سبب التمديد</Label>
+                            <Textarea
+                                value={overrideReason}
+                                onChange={(e) => setOverrideReason(e.target.value)}
+                                placeholder="سبب تمديد الموعد النهائي..."
+                                rows={3}
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setOverrideDialogOpen(false)} disabled={actionLoading}>
+                            إلغاء
+                        </Button>
+                        <Button onClick={handleOverride} disabled={actionLoading}>
+                            {actionLoading ? 'جاري التطبيق...' : 'تطبيق'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Reassign Dialog */}
+            <Dialog open={reassignDialogOpen} onOpenChange={setReassignDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>إعادة إسناد فوري</DialogTitle>
+                        <DialogDescription>
+                            إعادة إسناد التذكرة {selectedEscalation?.ticket_number} لوكيل آخر
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label>سبب إعادة الإسناد</Label>
+                            <Textarea
+                                value={reassignReason}
+                                onChange={(e) => setReassignReason(e.target.value)}
+                                placeholder="سبب إعادة الإسناد..."
+                                rows={3}
+                            />
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                            سيتم اختيار الوكيل المتاح تلقائياً بناءً على حجم العمل الحالي.
+                        </p>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setReassignDialogOpen(false)} disabled={actionLoading}>
+                            إلغاء
+                        </Button>
+                        <Button onClick={() => handleReassign('auto')} disabled={actionLoading}>
+                            {actionLoading ? 'جاري الإسناد...' : 'إسناد تلقائي'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     )
 }
