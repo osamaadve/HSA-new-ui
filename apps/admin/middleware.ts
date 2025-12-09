@@ -20,7 +20,7 @@ export async function middleware(req: NextRequest) {
   // Skip middleware for static files and Next.js internals FIRST
   // This prevents creating a Supabase client (which triggers token refresh) for every asset
   const pathname = req.nextUrl.pathname
-  
+
   if (
     pathname.startsWith('/_next/static') ||
     pathname.startsWith('/_next/image') ||
@@ -33,15 +33,15 @@ export async function middleware(req: NextRequest) {
   ) {
     return NextResponse.next()
   }
-  
+
   // For public auth pages, skip token refresh entirely when no session cookie present
   // This prevents "Invalid Refresh Token" errors on login/signup pages
   const isPublicAuthPage = ['/login', '/signup', '/forgot-password', '/auth/callback'].some(
     p => pathname === p || pathname.startsWith(p)
   )
-  const hasSessionCookie = req.cookies.has('sb-access-token') || 
+  const hasSessionCookie = req.cookies.has('sb-access-token') ||
     Array.from(req.cookies.getAll()).some(c => c.name.includes('supabase') || c.name.includes('sb-'))
-  
+
   // If it's a public auth page AND user has no session cookies, skip expensive auth check
   if (isPublicAuthPage && !hasSessionCookie) {
     return NextResponse.next()
@@ -155,7 +155,7 @@ export async function middleware(req: NextRequest) {
 
       // Handle authentication for protected routes
       const isAuthRoute = req.nextUrl.pathname.startsWith('/auth/')
-      const isPublicRoute = ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
+      const isPublicRoute = checkPublicRoute(req.nextUrl.pathname) || ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
 
       if (!session && !isAuthRoute && !isPublicRoute) {
         url.pathname = '/login'
@@ -174,9 +174,9 @@ export async function middleware(req: NextRequest) {
       if (session) {
         // Determine user role from: system_admin check, JWT claims, or session metadata
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
-        
+
         console.log(`[RBAC] User ${session.user.email} has role: ${userRole}`)
-        
+
         // Check if user can access this route
         if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
           const redirectPath = getUnauthorizedRedirect(userRole, req.nextUrl.pathname)
@@ -184,10 +184,10 @@ export async function middleware(req: NextRequest) {
           url.pathname = redirectPath
           return NextResponse.redirect(url)
         }
-        
+
         // ✅ TENANT: For localhost development, lookup tenant from user's JWT claims
         const userTenantId = jwtClaims?.tenant_id || session.user?.app_metadata?.tenant_id || session.user?.user_metadata?.tenant_id
-        
+
         if (userTenantId && !isSystemAdmin) {
           const { data: userTenant } = await supabase
             .from('tenants')
@@ -205,10 +205,10 @@ export async function middleware(req: NextRequest) {
             .eq('id', userTenantId)
             .eq('status', 'active')
             .single()
-          
+
           if (userTenant) {
             console.log(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
-            
+
             // Set tenant context headers for realtime and other features
             // Use encodeURIComponent for non-ASCII characters (like Arabic names)
             res.headers.set('x-tenant-id', userTenant.id)

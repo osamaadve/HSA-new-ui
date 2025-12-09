@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { Loader2 } from "lucide-react"
+import { Loader2, AlertTriangle, UserPlus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -35,10 +35,12 @@ import {
 } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
 const formSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters"),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل"),
     description: z.string().optional(),
+    manager_id: z.string().uuid("يجب اختيار مدير الفريق"),
     distribution_method: z.enum(["round_robin", "load_balanced", "manual"]).default("manual"),
     max_active_tickets_per_user: z.string().optional(),
 })
@@ -48,6 +50,7 @@ interface CreateTeamModalProps {
     open: boolean
     onOpenChange: (open: boolean) => void
     onSuccess: () => void
+    onCreateManager?: () => void
 }
 
 export function CreateTeamModal({
@@ -55,19 +58,72 @@ export function CreateTeamModal({
     open,
     onOpenChange,
     onSuccess,
+    onCreateManager,
 }: CreateTeamModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [managers, setManagers] = useState<ComboboxOption[]>([])
+    const [managersLoading, setManagersLoading] = useState(false)
+    const [managerQuery, setManagerQuery] = useState("")
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             name: "",
             description: "",
+            manager_id: "",
             distribution_method: "manual",
             max_active_tickets_per_user: "",
         },
     })
+
+    // Fetch managers (support_manager role)
+    const fetchManagers = async (query: string = "") => {
+        try {
+            setManagersLoading(true)
+            const params = new URLSearchParams({ limit: '20', role: 'support_manager' })
+            if (query) {
+                params.set('search', query)
+            }
+
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/users?${params}`
+            )
+            if (!response.ok) throw new Error("Failed to fetch managers")
+
+            const data = await response.json()
+            if (data.success && data.users) {
+                setManagers(
+                    data.users.map((user: any) => ({
+                        value: user.id,
+                        label: user.full_name || user.email,
+                        subtitle: user.email
+                    }))
+                )
+            }
+        } catch (error) {
+            console.error("Error fetching managers:", error)
+        } finally {
+            setManagersLoading(false)
+        }
+    }
+
+    // Load managers when modal opens
+    useEffect(() => {
+        if (open) {
+            fetchManagers("")
+        }
+    }, [open])
+
+    // Debounce manager search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (managerQuery) {
+                fetchManagers(managerQuery)
+            }
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [managerQuery])
 
     const onSubmit = async (values: z.infer<typeof formSchema>) => {
         try {
@@ -76,6 +132,7 @@ export function CreateTeamModal({
             const payload = {
                 name: values.name,
                 description: values.description,
+                manager_id: values.manager_id,
                 settings: {
                     distribution_method: values.distribution_method,
                     max_active_tickets_per_user: values.max_active_tickets_per_user
@@ -93,12 +150,12 @@ export function CreateTeamModal({
             const data = await response.json()
 
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "Failed to create team")
+                throw new Error(data.error || "فشل إنشاء الفريق")
             }
 
             toast({
-                title: "Success",
-                description: "Team created successfully",
+                title: "نجاح",
+                description: "تم إنشاء الفريق بنجاح",
             })
             form.reset()
             onSuccess()
@@ -106,8 +163,8 @@ export function CreateTeamModal({
         } catch (error) {
             console.error("Error creating team:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to create team",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل إنشاء الفريق",
                 variant: "destructive",
             })
         } finally {
@@ -119,11 +176,40 @@ export function CreateTeamModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Create Team</DialogTitle>
+                    <DialogTitle>إنشاء فريق</DialogTitle>
                     <DialogDescription>
-                        Add a new team to {tenant.name}.
+                        إضافة فريق جديد إلى {tenant.name}.
                     </DialogDescription>
                 </DialogHeader>
+
+                {/* Warning if no managers exist */}
+                {!managersLoading && managers.length === 0 && (
+                    <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
+                        <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                                لا يوجد مديري فرق متاحين
+                            </p>
+                            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                                يجب إنشاء مدير فريق قبل إنشاء الفريق.
+                            </p>
+                            {onCreateManager && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="mt-3"
+                                    onClick={() => {
+                                        onOpenChange(false)
+                                        onCreateManager()
+                                    }}
+                                >
+                                    <UserPlus className="mr-2 h-4 w-4" />
+                                    إنشاء مدير فريق
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                )}
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -132,9 +218,9 @@ export function CreateTeamModal({
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Team Name</FormLabel>
+                                    <FormLabel>اسم الفريق *</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Level 1 Support" {...field} />
+                                        <Input placeholder="فريق الدعم المستوى الأول" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -146,10 +232,36 @@ export function CreateTeamModal({
                             name="description"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Description</FormLabel>
+                                    <FormLabel>الوصف</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Handles general inquiries..." {...field} />
+                                        <Textarea placeholder="يتعامل مع الاستفسارات العامة..." {...field} />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="manager_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>مدير الفريق *</FormLabel>
+                                    <FormControl>
+                                        <Combobox
+                                            options={managers}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                            onSearch={setManagerQuery}
+                                            placeholder="اختر مدير الفريق..."
+                                            searchPlaceholder="ابحث عن المديرين..."
+                                            emptyText="لا يوجد مديرين"
+                                            loading={managersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        المسؤول عن إدارة هذا الفريق
+                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
@@ -161,21 +273,21 @@ export function CreateTeamModal({
                                 name="distribution_method"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Distribution Method</FormLabel>
+                                        <FormLabel>طريقة التوزيع</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select method" />
+                                                    <SelectValue placeholder="اختر الطريقة" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="manual">Manual Assignment</SelectItem>
-                                                <SelectItem value="round_robin">Round Robin</SelectItem>
-                                                <SelectItem value="load_balanced">Load Balanced</SelectItem>
+                                                <SelectItem value="manual">التعيين اليدوي</SelectItem>
+                                                <SelectItem value="round_robin">التوزيع الدوري</SelectItem>
+                                                <SelectItem value="load_balanced">التوزيع المتوازن</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormDescription>
-                                            How tickets are assigned.
+                                            كيفية تعيين التذاكر.
                                         </FormDescription>
                                         <FormMessage />
                                     </FormItem>
@@ -187,12 +299,12 @@ export function CreateTeamModal({
                                 name="max_active_tickets_per_user"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Max Active Tickets</FormLabel>
+                                        <FormLabel>الحد الأقصى للتذاكر</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="Optional" {...field} />
+                                            <Input type="number" placeholder="اختياري" {...field} />
                                         </FormControl>
                                         <FormDescription>
-                                            Limit per agent.
+                                            الحد الأقصى لكل وكيل.
                                         </FormDescription>
                                         <FormMessage />
                                     </FormItem>
@@ -207,11 +319,14 @@ export function CreateTeamModal({
                                 onClick={() => onOpenChange(false)}
                                 disabled={loading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
-                            <Button type="submit" disabled={loading}>
+                            <Button
+                                type="submit"
+                                disabled={loading || managers.length === 0}
+                            >
                                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Create Team
+                                إنشاء الفريق
                             </Button>
                         </DialogFooter>
                     </form>

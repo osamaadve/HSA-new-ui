@@ -16,11 +16,11 @@ import { format } from "date-fns"
 import { LucideIcon } from "lucide-react"
 
 const FEATURE_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
-    sso: { label: "SSO Integration", icon: Shield },
-    api_access: { label: "API Access", icon: Server },
-    custom_domain: { label: "Custom Domain", icon: Database },
-    audit_logs: { label: "Audit Logs", icon: Activity },
-    white_label: { label: "White Labeling", icon: Building2 },
+    sso: { label: "تكامل SSO", icon: Shield },
+    api_access: { label: "وصول API", icon: Server },
+    custom_domain: { label: "نطاق مخصص", icon: Database },
+    audit_logs: { label: "سجلات المراجعة", icon: Activity },
+    white_label: { label: "العلامة البيضاء", icon: Building2 },
 }
 
 import { AppShell } from "@/components/layout/app-shell"
@@ -60,8 +60,8 @@ export default function TenantDetailPage() {
         } catch (error) {
             console.error("Error fetching tenant:", error)
             toast({
-                title: "Error",
-                description: "Failed to load tenant details",
+                title: "خطأ",
+                description: "فشل تحميل تفاصيل المستأجر",
                 variant: "destructive",
             })
         } finally {
@@ -83,7 +83,7 @@ export default function TenantDetailPage() {
 
     if (loading) {
         return (
-            <AppShell navigation={systemAdminNavigation} title="Loading..." breadcrumbs={[]}>
+            <AppShell navigation={systemAdminNavigation} title="جاري التحميل..." breadcrumbs={[]}>
                 <div className="flex h-[50vh] items-center justify-center">
                     <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                 </div>
@@ -93,12 +93,12 @@ export default function TenantDetailPage() {
 
     if (!tenant) {
         return (
-            <AppShell navigation={systemAdminNavigation} title="Not Found" breadcrumbs={[]}>
+            <AppShell navigation={systemAdminNavigation} title="غير موجود" breadcrumbs={[]}>
                 <div className="flex flex-col items-center justify-center py-12">
-                    <h2 className="text-xl font-semibold">Tenant not found</h2>
+                    <h2 className="text-xl font-semibold">المستأجر غير موجود</h2>
                     <Button variant="link" onClick={() => router.push("/tenants")}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Tenants
+                        العودة للمستأجرين
                     </Button>
                 </div>
             </AppShell>
@@ -112,8 +112,8 @@ export default function TenantDetailPage() {
                 title={tenant.name}
                 description={`${tenant.subdomain}.yourdomain.com`}
                 breadcrumbs={[
-                    { label: "Dashboard", href: "/dashboard" },
-                    { label: "Tenants", href: "/tenants" },
+                    { label: "لوحة التحكم", href: "/dashboard" },
+                    { label: "المستأجرين", href: "/tenants" },
                     { label: tenant.name },
                 ]}
                 activeHref="/tenants"
@@ -128,7 +128,7 @@ export default function TenantDetailPage() {
                     <div className="grid gap-4 md:grid-cols-3">
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Status</CardTitle>
+                                <CardTitle className="text-sm font-medium">الحالة</CardTitle>
                                 <Activity className="h-4 w-4 text-muted-foreground" />
                             </CardHeader>
                             <CardContent>
@@ -137,7 +137,7 @@ export default function TenantDetailPage() {
                         </Card>
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Plan</CardTitle>
+                                <CardTitle className="text-sm font-medium">الخطة</CardTitle>
                                 <Building2 className="h-4 w-4 text-muted-foreground" />
                             </CardHeader>
                             <CardContent>
@@ -146,7 +146,7 @@ export default function TenantDetailPage() {
                         </Card>
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Users</CardTitle>
+                                <CardTitle className="text-sm font-medium">المستخدمون</CardTitle>
                                 <Users className="h-4 w-4 text-muted-foreground" />
                             </CardHeader>
                             <CardContent>
@@ -158,48 +158,48 @@ export default function TenantDetailPage() {
                     {/* Tabs for detailed views */}
                     <Tabs defaultValue="overview" className="space-y-4">
                         <TabsList>
-                            <TabsTrigger value="overview">Overview</TabsTrigger>
-                            <TabsTrigger value="users">Users</TabsTrigger>
-                            <TabsTrigger value="teams">Teams</TabsTrigger>
-                            <TabsTrigger value="tickets">Tickets</TabsTrigger>
-                            <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
-                            <TabsTrigger value="integrations">Integrations</TabsTrigger>
-                            <TabsTrigger value="notifications">Notifications</TabsTrigger>
-                            <TabsTrigger value="settings">Settings</TabsTrigger>
+                            <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
+                            <TabsTrigger value="users">المستخدمون</TabsTrigger>
+                            <TabsTrigger value="teams">الفرق</TabsTrigger>
+                            <TabsTrigger value="tickets">التذاكر</TabsTrigger>
+                            <TabsTrigger value="knowledge">قاعدة المعرفة</TabsTrigger>
+                            <TabsTrigger value="integrations">التكاملات</TabsTrigger>
+                            <TabsTrigger value="notifications">الإشعارات</TabsTrigger>
+                            <TabsTrigger value="settings">الإعدادات</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-4">
                             <div className="grid gap-4 md:grid-cols-2">
                                 <Card>
                                     <CardHeader>
-                                        <CardTitle>Details</CardTitle>
-                                        <CardDescription>Tenant configuration details</CardDescription>
+                                        <CardTitle>التفاصيل</CardTitle>
+                                        <CardDescription>تفاصيل إعدادات المستأجر</CardDescription>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Tenant ID</p>
+                                                <p className="text-sm font-medium text-muted-foreground">معرف المستأجر</p>
                                                 <p className="font-mono text-sm">{tenant.id}</p>
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Schema</p>
+                                                <p className="text-sm font-medium text-muted-foreground">المخطط</p>
                                                 <p className="font-mono text-sm">{tenant.schema_name}</p>
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Created At</p>
+                                                <p className="text-sm font-medium text-muted-foreground">تاريخ الإنشاء</p>
                                                 <p className="text-sm">{format(new Date(tenant.created_at), "PPpp")}</p>
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Subscription</p>
+                                                <p className="text-sm font-medium text-muted-foreground">الاشتراك</p>
                                                 <p className="text-sm capitalize">{tenant.subscription_tier}</p>
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Company Size</p>
-                                                <p className="text-sm">{tenant.settings?.company_size || "N/A"}</p>
+                                                <p className="text-sm font-medium text-muted-foreground">حجم الشركة</p>
+                                                <p className="text-sm">{tenant.settings?.company_size || "غير محدد"}</p>
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-muted-foreground">Industry</p>
-                                                <p className="text-sm">{tenant.settings?.industry || "N/A"}</p>
+                                                <p className="text-sm font-medium text-muted-foreground">الصناعة</p>
+                                                <p className="text-sm">{tenant.settings?.industry || "غير محدد"}</p>
                                             </div>
                                         </div>
                                     </CardContent>
@@ -207,8 +207,8 @@ export default function TenantDetailPage() {
 
                                 <Card>
                                     <CardHeader>
-                                        <CardTitle>Features</CardTitle>
-                                        <CardDescription>Enabled features for this tenant</CardDescription>
+                                        <CardTitle>الميزات</CardTitle>
+                                        <CardDescription>الميزات المفعلة لهذا المستأجر</CardDescription>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="space-y-2">
@@ -224,13 +224,13 @@ export default function TenantDetailPage() {
                                                                 <Icon className="h-4 w-4 text-primary" />
                                                                 <span className="text-sm font-medium capitalize">{config.label}</span>
                                                             </div>
-                                                            <Badge variant="outline">Enabled</Badge>
+                                                            <Badge variant="outline">مفعل</Badge>
                                                         </div>
                                                     )
                                                 })
                                             ) : (
                                                 <div className="text-sm text-muted-foreground text-center py-4">
-                                                    No features enabled
+                                                    لا توجد ميزات مفعلة
                                                 </div>
                                             )}
                                         </div>
@@ -239,83 +239,83 @@ export default function TenantDetailPage() {
                             </div>
                         </TabsContent>
 
-            <TabsContent value="users">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Users</CardTitle>
-                        <CardDescription>
-                            Manage users for this tenant.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <UserManagementTab tenant={tenant} />
-                    </CardContent>
-                </Card>
-            </TabsContent>
+                        <TabsContent value="users">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>المستخدمون</CardTitle>
+                                    <CardDescription>
+                                        إدارة مستخدمي هذا المستأجر.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <UserManagementTab tenant={tenant} />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
 
-            <TabsContent value="teams">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Teams</CardTitle>
-                        <CardDescription>
-                            Manage teams and ticket distribution.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <TeamManagementTab tenant={tenant} />
-                    </CardContent>
-                </Card>
-            </TabsContent>
+                        <TabsContent value="teams">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>الفرق</CardTitle>
+                                    <CardDescription>
+                                        إدارة الفرق وتوزيع التذاكر.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <TeamManagementTab tenant={tenant} />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
 
-            <TabsContent value="tickets">
-                <TicketSettingsTab tenant={tenant} />
-            </TabsContent>
+                        <TabsContent value="tickets">
+                            <TicketSettingsTab tenant={tenant} />
+                        </TabsContent>
 
-            <TabsContent value="knowledge">
-                <KnowledgeBaseTab tenant={tenant} />
-            </TabsContent>
+                        <TabsContent value="knowledge">
+                            <KnowledgeBaseTab tenant={tenant} />
+                        </TabsContent>
 
-            <TabsContent value="integrations">
-                <IntegrationsTab tenant={tenant} />
-            </TabsContent>
+                        <TabsContent value="integrations">
+                            <IntegrationsTab tenant={tenant} />
+                        </TabsContent>
 
-            <TabsContent value="notifications">
-                <NotificationSettingsTab tenantId={tenant.id} />
-            </TabsContent>
+                        <TabsContent value="notifications">
+                            <NotificationSettingsTab tenantId={tenant.id} />
+                        </TabsContent>
 
-            <TabsContent value="settings">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Settings</CardTitle>
-                        <CardDescription>
-                            Configure tenant-specific settings.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex h-[200px] items-center justify-center text-muted-foreground">
-                            Tenant settings coming soon...
-                        </div>
-                    </CardContent>
-                </Card>
-            </TabsContent>
+                        <TabsContent value="settings">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>الإعدادات</CardTitle>
+                                    <CardDescription>
+                                        تكوين إعدادات خاصة بالمستأجر.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="flex h-[200px] items-center justify-center text-muted-foreground">
+                                        إعدادات المستأجر قريباً...
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
                     </Tabs>
                 </div>
             </AppShell>
 
-        <EditTenantModal
-            tenant={tenant}
-            open={editModalOpen}
-            onOpenChange={(open) => {
-                setEditModalOpen(open)
-                if (!open) {
-                    // Remove edit param from URL
-                    const newSearchParams = new URLSearchParams(searchParams.toString())
-                    newSearchParams.delete("edit")
-                    router.replace(`/tenants/${tenant.id}?${newSearchParams.toString()}`)
-                }
-            }}
-            onSuccess={fetchTenant}
-        />
+            <EditTenantModal
+                tenant={tenant}
+                open={editModalOpen}
+                onOpenChange={(open) => {
+                    setEditModalOpen(open)
+                    if (!open) {
+                        // Remove edit param from URL
+                        const newSearchParams = new URLSearchParams(searchParams.toString())
+                        newSearchParams.delete("edit")
+                        router.replace(`/tenants/${tenant.id}?${newSearchParams.toString()}`)
+                    }
+                }}
+                onSuccess={fetchTenant}
+            />
         </>
     )
 }

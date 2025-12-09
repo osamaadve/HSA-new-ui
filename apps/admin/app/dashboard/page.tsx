@@ -59,7 +59,7 @@ export default function DashboardPage() {
   const fetchDashboardData = async () => {
     try {
       setLoading(true)
-      
+
       // Fetch tenants (using RPC-based API)
       const tenantsRes = await fetch('/api/admin/tenants?limit=5&sort=created_at&order=desc')
       if (tenantsRes.ok) {
@@ -67,7 +67,7 @@ export default function DashboardPage() {
         console.log('📊 Dashboard tenants data:', tenantsData)
         const tenants = tenantsData.tenants || []
         setRecentTenants(tenants)
-        
+
         // Calculate tenant stats
         const activeTenants = tenants.filter((t: Tenant) => t.status === 'active').length
         const total = tenantsData.pagination?.totalCount || tenantsData.meta?.total || tenants.length
@@ -128,53 +128,53 @@ export default function DashboardPage() {
     }
   }
   const dashboardMetrics = [
-    { 
-      title: "Total Tenants", 
-      value: loading ? "--" : stats.totalTenants.toString(), 
-      change: `${stats.activeTenants} active`, 
-      positive: true, 
-      trendValue: 5 
+    {
+      title: "إجمالي المستأجرين",
+      value: loading ? "--" : stats.totalTenants.toString(),
+      change: `${stats.activeTenants} نشط`,
+      positive: true,
+      trendValue: 5
     },
-    { 
-      title: "Active Tenants", 
-      value: loading ? "--" : stats.activeTenants.toString(), 
-      change: "Online now", 
-      positive: true, 
-      trendValue: 2 
+    {
+      title: "المستأجرون النشطون",
+      value: loading ? "--" : stats.activeTenants.toString(),
+      change: "متصلين الآن",
+      positive: true,
+      trendValue: 2
     },
-    { 
-      title: "Inactive Tenants", 
-      value: loading ? "--" : stats.inactiveTenants.toString(), 
-      change: "Suspended or pending", 
-      positive: stats.inactiveTenants === 0, 
-      trendValue: 0 
+    {
+      title: "المستأجرون غير النشطين",
+      value: loading ? "--" : stats.inactiveTenants.toString(),
+      change: "معلق أو قيد الانتظار",
+      positive: stats.inactiveTenants === 0,
+      trendValue: 0
     },
-    { 
-      title: "Total Tickets", 
-      value: loading ? "--" : stats.totalTickets.toLocaleString(), 
-      change: "All time", 
-      positive: true, 
-      trendValue: 3 
+    {
+      title: "إجمالي التذاكر",
+      value: loading ? "--" : stats.totalTickets.toLocaleString(),
+      change: "كل الوقت",
+      positive: true,
+      trendValue: 3
     },
-    { 
-      title: "Total Users", 
-      value: loading ? "--" : stats.totalUsers.toString(), 
-      change: "Across all tenants", 
-      positive: true, 
-      trendValue: 4 
+    {
+      title: "إجمالي المستخدمين",
+      value: loading ? "--" : stats.totalUsers.toString(),
+      change: "عبر جميع المستأجرين",
+      positive: true,
+      trendValue: 4
     },
-    { 
-      title: "Avg Response Time", 
-      value: stats.avgResponseTime, 
-      change: "Last 30 days", 
-      positive: true, 
-      trendValue: 12 
+    {
+      title: "متوسط وقت الاستجابة",
+      value: stats.avgResponseTime,
+      change: "آخر 30 يوم",
+      positive: true,
+      trendValue: 12
     },
-    { 
-      title: "Templates", 
-      value: loading ? "--" : stats.totalTemplates.toString(), 
-      change: "Active templates", 
-      positive: true, 
+    {
+      title: "القوالب",
+      value: loading ? "--" : stats.totalTemplates.toString(),
+      change: "القوالب النشطة",
+      positive: true,
       trendValue: 0,
       href: "/templates"
     },
@@ -183,7 +183,7 @@ export default function DashboardPage() {
   const columns: TableColumn<Tenant>[] = [
     {
       key: "name",
-      label: "Tenant Name",
+      label: "اسم المستأجر",
       sortable: true,
       render: (_, row) => (
         <div className="space-y-1">
@@ -196,7 +196,7 @@ export default function DashboardPage() {
     },
     {
       key: "subscription_tier",
-      label: "Subscription",
+      label: "الاشتراك",
       render: (value) => (
         <Badge variant={value === "enterprise" ? "default" : "secondary"} size="sm">
           {String(value).charAt(0).toUpperCase() + String(value).slice(1)}
@@ -205,7 +205,7 @@ export default function DashboardPage() {
     },
     {
       key: "status",
-      label: "Status",
+      label: "الحالة",
       render: (value) => (
         <Badge variant={value === "active" ? "success" : "warning"} size="sm">
           {String(value).charAt(0).toUpperCase() + String(value).slice(1)}
@@ -214,7 +214,7 @@ export default function DashboardPage() {
     },
     {
       key: "created_at",
-      label: "Created",
+      label: "تاريخ الإنشاء",
       render: (value) => <span>{new Date(String(value)).toLocaleDateString()}</span>,
     },
   ]
@@ -222,22 +222,22 @@ export default function DashboardPage() {
   return (
     <AppShell
       navigation={systemAdminNavigation}
-      title="Dashboard"
-      description="Comprehensive overview of all tenants, tickets, and system performance."
+      title="لوحة التحكم"
+      description="نظرة عامة شاملة على جميع المستأجرين والتذاكر وأداء النظام."
       breadcrumbs={[
-        { label: "Dashboard", href: "/dashboard" },
-        { label: "Overview" }
+        { label: "لوحة التحكم", href: "/dashboard" },
+        { label: "نظرة عامة" }
       ]}
       activeHref="/dashboard"
       actions={
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="sm" onClick={fetchDashboardData} disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            تحديث
           </Button>
           <Button size="sm" onClick={() => router.push('/tickets?create=true')}>
             <Plus className="h-4 w-4" />
-            Create Ticket
+            إنشاء تذكرة
           </Button>
         </div>
       }
@@ -270,10 +270,10 @@ export default function DashboardPage() {
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card-soft">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-lg font-semibold">Monthly Tickets Trend</p>
-              <p className="text-sm text-muted-foreground">Quick view of the last 6 months</p>
+              <p className="text-lg font-semibold">اتجاه التذاكر الشهري</p>
+              <p className="text-sm text-muted-foreground">نظرة سريعة على الـ 6 أشهر الأخيرة</p>
             </div>
-            <Badge variant="outline">Live Data</Badge>
+            <Badge variant="outline">بيانات حية</Badge>
           </div>
           <div className="flex items-end gap-4">
             {ticketsTrend.map((item) => (
@@ -301,11 +301,11 @@ export default function DashboardPage() {
         <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6 shadow-card-soft">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-lg font-semibold">Recent Tenants</p>
-              <p className="text-sm text-muted-foreground">Latest tenant onboarding</p>
+              <p className="text-lg font-semibold">المستأجرون الأخيرون</p>
+              <p className="text-sm text-muted-foreground">آخر عمليات التسجيل</p>
             </div>
             <Button variant="link" className="px-0" onClick={() => router.push('/tenants')}>
-              View All
+              عرض الكل
             </Button>
           </div>
           {loading ? (
@@ -324,7 +324,7 @@ export default function DashboardPage() {
             />
           ) : (
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              No tenants found
+              لا يوجد مستأجرون
             </div>
           )}
         </div>
@@ -333,7 +333,7 @@ export default function DashboardPage() {
         <div className="space-y-6">
           {/* Quick Actions Card */}
           <div className="rounded-2xl border border-border bg-card p-6 shadow-card-soft">
-            <p className="mb-4 text-lg font-semibold">Quick Actions</p>
+            <p className="mb-4 text-lg font-semibold">إجراءات سريعة</p>
             <div className="space-y-3">
               {quickActions.map((action) => (
                 <button
@@ -351,8 +351,8 @@ export default function DashboardPage() {
           {/* AI Insights Card */}
           <div className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card-soft">
             <div className="flex items-center justify-between">
-              <p className="text-lg font-semibold">AI Insights</p>
-              <Badge variant="success">Active</Badge>
+              <p className="text-lg font-semibold">رؤى الذكاء الاصطناعي</p>
+              <Badge variant="success">نشط</Badge>
             </div>
             <ul className="space-y-3">
               {aiInsights.map((insight) => (

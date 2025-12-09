@@ -59,15 +59,15 @@ function ProfileContent() {
 
       addToast({
         type: 'success',
-        title: 'Profile Updated',
-        description: 'Your profile has been updated successfully.'
+        title: 'تم تحديث الملف الشخصي',
+        description: 'تم تحديث ملفك الشخصي بنجاح.'
       })
       setIsEditing(false)
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Update Failed',
-        description: 'Failed to update profile. Please try again.'
+        title: 'فشل التحديث',
+        description: 'فشل تحديث الملف الشخصي. يرجى المحاولة مرة أخرى.'
       })
     } finally {
       setLoading(false)
@@ -80,8 +80,8 @@ function ProfileContent() {
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       addToast({
         type: 'error',
-        title: 'Password Mismatch',
-        description: 'New password and confirmation do not match.'
+        title: 'كلمات المرور غير متطابقة',
+        description: 'كلمة المرور الجديدة والتأكيد غير متطابقين.'
       })
       return
     }
@@ -89,8 +89,8 @@ function ProfileContent() {
     if (passwordData.newPassword.length < 8) {
       addToast({
         type: 'error',
-        title: 'Password Too Short',
-        description: 'Password must be at least 8 characters long.'
+        title: 'كلمة المرور قصيرة',
+        description: 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.'
       })
       return
     }
@@ -102,10 +102,10 @@ function ProfileContent() {
       // For now, just show success
       addToast({
         type: 'success',
-        title: 'Password Changed',
-        description: 'Your password has been changed successfully.'
+        title: 'تم تغيير كلمة المرور',
+        description: 'تم تغيير كلمة المرور بنجاح.'
       })
-      
+
       setPasswordData({
         currentPassword: '',
         newPassword: '',
@@ -114,8 +114,8 @@ function ProfileContent() {
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Password Change Failed',
-        description: 'Failed to change password. Please try again.'
+        title: 'فشل تغيير كلمة المرور',
+        description: 'فشل تغيير كلمة المرور. يرجى المحاولة مرة أخرى.'
       })
     } finally {
       setLoading(false)
@@ -134,12 +134,12 @@ function ProfileContent() {
       {/* Profile Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Profile Settings</h1>
-          <p className="text-muted-foreground">Manage your account settings and preferences</p>
+          <h1 className="text-3xl font-bold">إعدادات الملف الشخصي</h1>
+          <p className="text-muted-foreground">إدارة إعدادات حسابك وتفضيلاتك</p>
         </div>
         {tenant && (
           <div className="text-right">
-            <p className="text-sm text-muted-foreground">Current Tenant</p>
+            <p className="text-sm text-muted-foreground">المستأجر الحالي</p>
             <p className="font-medium">{tenant.name}</p>
           </div>
         )}
@@ -158,7 +158,7 @@ function ProfileContent() {
                     className="h-24 w-24 rounded-full object-cover mx-auto"
                   />
                 ) : (
-                  <div 
+                  <div
                     className="h-24 w-24 rounded-full flex items-center justify-center text-white font-bold text-2xl mx-auto"
                     style={{ backgroundColor: primaryColor }}
                   >
@@ -175,16 +175,16 @@ function ProfileContent() {
             <CardContent>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Status:</span>
-                  <Badge variant="success">Active</Badge>
+                  <span className="text-muted-foreground">الحالة:</span>
+                  <Badge variant="success">نشط</Badge>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Last Login:</span>
-                  <span>{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Never'}</span>
+                  <span className="text-muted-foreground">آخر دخول:</span>
+                  <span>{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'لم يسجل'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Member Since:</span>
-                  <span>Jan 2024</span>
+                  <span className="text-muted-foreground">عضو منذ:</span>
+                  <span>يناير 2024</span>
                 </div>
               </div>
             </CardContent>
@@ -198,14 +198,14 @@ function ProfileContent() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>Personal Information</CardTitle>
-                  <CardDescription>Update your personal details</CardDescription>
+                  <CardTitle>المعلومات الشخصية</CardTitle>
+                  <CardDescription>تحديث بياناتك الشخصية</CardDescription>
                 </div>
                 <Button
                   variant={isEditing ? "outline" : "default"}
                   onClick={() => setIsEditing(!isEditing)}
                 >
-                  {isEditing ? 'Cancel' : 'Edit'}
+                  {isEditing ? 'إلغاء' : 'تعديل'}
                 </Button>
               </div>
             </CardHeader>
@@ -213,42 +213,42 @@ function ProfileContent() {
               <form onSubmit={handleProfileUpdate} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input
-                    label="Full Name"
+                    label="الاسم الكامل"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     disabled={!isEditing}
                   />
                   <Input
-                    label="Email Address"
+                    label="البريد الإلكتروني"
                     type="email"
                     value={formData.email}
                     disabled={true} // Email typically can't be changed
-                    helperText="Contact admin to change email"
+                    helperText="تواصل مع المسؤول لتغيير البريد"
                   />
                   <Input
-                    label="Phone Number"
+                    label="رقم الهاتف"
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     disabled={!isEditing}
                   />
                   <Input
-                    label="Avatar URL"
+                    label="رابط الصورة الشخصية"
                     type="url"
                     value={formData.avatar_url}
                     onChange={(e) => setFormData({ ...formData, avatar_url: e.target.value })}
                     disabled={!isEditing}
-                    helperText="Link to your profile image"
+                    helperText="رابط صورة ملفك الشخصي"
                   />
                 </div>
 
                 {isEditing && (
                   <div className="flex justify-end space-x-2">
                     <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
-                      Cancel
+                      إلغاء
                     </Button>
                     <Button type="submit" loading={loading}>
-                      Save Changes
+                      حفظ التغييرات
                     </Button>
                   </div>
                 )}
@@ -259,44 +259,44 @@ function ProfileContent() {
           {/* Preferences */}
           <Card>
             <CardHeader>
-              <CardTitle>Preferences</CardTitle>
-              <CardDescription>Customize your experience</CardDescription>
+              <CardTitle>التفضيلات</CardTitle>
+              <CardDescription>تخصيص تجربتك</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleProfileUpdate} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-sm font-medium">Theme</label>
+                    <label className="text-sm font-medium">السمة</label>
                     <select
                       className="w-full mt-1 px-3 py-2 border border-input rounded-md"
                       value={formData.theme}
                       onChange={(e) => setFormData({ ...formData, theme: e.target.value })}
                       disabled={!isEditing}
                     >
-                      <option value="system">System</option>
-                      <option value="light">Light</option>
-                      <option value="dark">Dark</option>
+                      <option value="system">النظام</option>
+                      <option value="light">فاتح</option>
+                      <option value="dark">داكن</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Language</label>
+                    <label className="text-sm font-medium">اللغة</label>
                     <select
                       className="w-full mt-1 px-3 py-2 border border-input rounded-md"
                       value={formData.language}
                       onChange={(e) => setFormData({ ...formData, language: e.target.value })}
                       disabled={!isEditing}
                     >
-                      <option value="en">English</option>
+                      <option value="en">الإنجليزية</option>
                       <option value="ar">العربية</option>
-                      <option value="es">Español</option>
-                      <option value="fr">Français</option>
+                      <option value="es">الإسبانية</option>
+                      <option value="fr">الفرنسية</option>
                     </select>
                   </div>
                 </div>
 
                 {/* Notification Preferences */}
                 <div>
-                  <label className="text-sm font-medium mb-3 block">Notification Preferences</label>
+                  <label className="text-sm font-medium mb-3 block">تفضيلات الإشعارات</label>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
                       <input
@@ -310,7 +310,7 @@ function ProfileContent() {
                         disabled={!isEditing}
                         className="rounded border-input"
                       />
-                      <label htmlFor="email-notifications" className="text-sm">Email notifications</label>
+                      <label htmlFor="email-notifications" className="text-sm">إشعارات البريد الإلكتروني</label>
                     </div>
                     <div className="flex items-center space-x-2">
                       <input
@@ -324,7 +324,7 @@ function ProfileContent() {
                         disabled={!isEditing}
                         className="rounded border-input"
                       />
-                      <label htmlFor="push-notifications" className="text-sm">Push notifications</label>
+                      <label htmlFor="push-notifications" className="text-sm">الإشعارات الفورية</label>
                     </div>
                     <div className="flex items-center space-x-2">
                       <input
@@ -338,7 +338,7 @@ function ProfileContent() {
                         disabled={!isEditing}
                         className="rounded border-input"
                       />
-                      <label htmlFor="sms-notifications" className="text-sm">SMS notifications</label>
+                      <label htmlFor="sms-notifications" className="text-sm">إشعارات SMS</label>
                     </div>
                   </div>
                 </div>
@@ -349,32 +349,32 @@ function ProfileContent() {
           {/* Security */}
           <Card>
             <CardHeader>
-              <CardTitle>Security</CardTitle>
-              <CardDescription>Change your password and security settings</CardDescription>
+              <CardTitle>الأمان</CardTitle>
+              <CardDescription>تغيير كلمة المرور وإعدادات الأمان</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handlePasswordChange} className="space-y-4">
                 <PasswordInput
-                  label="Current Password"
+                  label="كلمة المرور الحالية"
                   value={passwordData.currentPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
                   required
                 />
                 <PasswordInput
-                  label="New Password"
+                  label="كلمة المرور الجديدة"
                   value={passwordData.newPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                   required
-                  helperText="Must be at least 8 characters long"
+                  helperText="يجب أن تكون 8 أحرف على الأقل"
                 />
                 <PasswordInput
-                  label="Confirm New Password"
+                  label="تأكيد كلمة المرور الجديدة"
                   value={passwordData.confirmPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                   required
                 />
                 <Button type="submit" loading={loading}>
-                  Change Password
+                  تغيير كلمة المرور
                 </Button>
               </form>
             </CardContent>

@@ -82,15 +82,15 @@ async function fallbackToListTickets(supabase: any, context: any) {
 
   // Transform list_tickets flat fields to expected format
   const tickets = Array.isArray(data) ? data : []
-  
+
   return tickets
-    .filter((t: any) => t.is_escalated === true || 
+    .filter((t: any) => t.is_escalated === true ||
       (t.sla_deadline && new Date(t.sla_deadline) < new Date()))
     .map((t: any) => {
       const slaDeadline = t.sla_deadline ? new Date(t.sla_deadline) : null
       const now = new Date()
-      const hoursRemaining = slaDeadline 
-        ? (slaDeadline.getTime() - now.getTime()) / (1000 * 60 * 60) 
+      const hoursRemaining = slaDeadline
+        ? (slaDeadline.getTime() - now.getTime()) / (1000 * 60 * 60)
         : null
 
       return {
@@ -101,8 +101,8 @@ async function fallbackToListTickets(supabase: any, context: any) {
         description: t.description,
         status: t.status,
         type: slaDeadline && slaDeadline < now ? 'sla_breach' : 'auto',
-        reason: slaDeadline && slaDeadline < now 
-          ? 'خرق SLA - تجاوز الموعد النهائي' 
+        reason: slaDeadline && slaDeadline < now
+          ? 'خرق SLA - تجاوز الموعد النهائي'
           : 'تصعيد تلقائي',
         sla_deadline: t.sla_deadline,
         sla_hours_remaining: hoursRemaining ? Math.round(hoursRemaining * 10) / 10 : null,

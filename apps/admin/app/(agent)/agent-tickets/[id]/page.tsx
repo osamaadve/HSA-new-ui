@@ -24,6 +24,10 @@ import { ConversationPanel, ConversationMessage } from '@/components/shared/conv
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
 import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useAssignment } from '@/lib/hooks/use-assignment'
+import { useAuth } from '@/app/providers'
+import { CheckCircle2, UserPlus } from 'lucide-react'
+import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
 import {
     Dialog,
     DialogContent,
@@ -110,6 +114,25 @@ export default function AgentTicketHandlerPage() {
     const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
     const [escalateReason, setEscalateReason] = useState('')
     const [escalating, setEscalating] = useState(false)
+    const [assignDialogOpen, setAssignDialogOpen] = useState(false)
+
+    // Assignment Logic
+    const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
+        ticketId,
+        onAssign: () => {
+            loadTicketDetails()
+        }
+    })
+
+    const handleClaim = async () => {
+        try {
+            await claimTicket()
+        } catch (error) {
+            // Error handled in hook
+        }
+    }
+
+    const { user } = useAuth()
 
     const loadTicketDetails = useCallback(async () => {
         try {
@@ -172,7 +195,7 @@ export default function AgentTicketHandlerPage() {
 
         // Try to fetch full message with sender info
         const fullMessage = await fetchMessageWithSender(rawMessage.id)
-        
+
         if (fullMessage) {
             setMessages(prev => {
                 if (prev.some(m => m.id === fullMessage.id)) return prev
@@ -495,8 +518,36 @@ export default function AgentTicketHandlerPage() {
                             <CardTitle className="text-base">إجراءات سريعة</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2">
-                            <Button 
-                                variant="outline" 
+                            {/* Assignment Actions */}
+                            {!ticket.assignee && (
+                                <Button
+                                    className="w-full justify-start bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    onClick={handleClaim}
+                                    disabled={loadingAssignment}
+                                >
+                                    {loadingAssignment ? (
+                                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <CheckCircle2 className="ml-2 h-4 w-4" />
+                                    )}
+                                    استلام التذكرة
+                                </Button>
+                            )}
+
+                            {/* Manager Actions (Assign) - Only for managers/admins */}
+                            {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
+                                <Button
+                                    variant="outline"
+                                    className="w-full justify-start"
+                                    onClick={() => setAssignDialogOpen(true)}
+                                >
+                                    <UserPlus className="ml-2 h-4 w-4" />
+                                    تعيين موظف
+                                </Button>
+                            )}
+
+                            <Button
+                                variant="outline"
                                 className="w-full justify-start"
                                 onClick={() => setEscalateDialogOpen(true)}
                             >
@@ -551,6 +602,15 @@ export default function AgentTicketHandlerPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            {/* Assignment Dialog */}
+            <TicketAssignmentDialog
+                open={assignDialogOpen}
+                onOpenChange={setAssignDialogOpen}
+                onAssign={async (assigneeId) => {
+                    await assignTicket(assigneeId, null)
+                }}
+                currentAssigneeId={ticket.assignee?.id}
+            />
         </div>
     )
 }
