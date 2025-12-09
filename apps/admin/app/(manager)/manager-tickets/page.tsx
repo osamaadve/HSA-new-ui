@@ -3,8 +3,8 @@
  * 
  * Advanced ticket management for support managers:
  * - Server-side filtering and pagination
+ * - Table view with sortable columns
  * - Bulk actions (assign, change priority, escalate)
- * - Quick action dropdowns
  * - Visual priority/status indicators
  * - SLA status highlighting
  * - Real-time updates
@@ -13,28 +13,28 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import {
-    RefreshCw, Search, Filter, MoreHorizontal,
-    UserPlus, AlertTriangle, ArrowUpRight, Clock,
+    RefreshCw, Search, Filter,
+    UserPlus, AlertTriangle, Clock,
     CheckCircle2, XCircle, Loader2, ChevronDown,
-    Users, Tag, Calendar
+    Tag
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { TicketsTable } from '@/components/shared/tickets-table'
+import { AdvancedFilters } from '@/components/shared/advanced-filters'
 
 interface Ticket {
     id: string
@@ -74,29 +74,22 @@ const priorityConfig = {
     low: { label: 'منخفض', color: 'bg-slate-400 text-white', ring: 'ring-slate-400' },
 }
 
-// Animation variants
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.05 } }
-}
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 10 },
-    visible: { opacity: 1, y: 0 }
-}
-
 export default function ManagerTicketsPage() {
     const router = useRouter()
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
-    const [selectedStatus, setSelectedStatus] = useState<string>('')
-    const [selectedPriority, setSelectedPriority] = useState<string>('')
+    const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
+    const [selectedPriorities, setSelectedPriorities] = useState<string[]>([])
+    const [selectedAgent, setSelectedAgent] = useState<string>('')
+    const [agents, setAgents] = useState<{ id: string; name: string; email?: string }[]>([])
     const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(20)
     const [totalPages, setTotalPages] = useState(0)
     const [totalCount, setTotalCount] = useState(0)
-    const [selectedTickets, setSelectedTickets] = useState<Set<string>>(new Set())
+    const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
+    const [loadingPriorities, setLoadingPriorities] = useState(true)
 
     const loadTickets = useCallback(async (isRefresh = false) => {
         try {
@@ -106,10 +99,12 @@ export default function ManagerTicketsPage() {
             // Build query params
             const params = new URLSearchParams()
             params.set('page', currentPage.toString())
-            params.set('limit', '20')
+            params.set('limit', pageSize.toString())
             if (searchQuery) params.set('search', searchQuery)
-            if (selectedStatus) params.set('status', selectedStatus)
-            if (selectedPriority) params.set('priority', selectedPriority)
+            // Handle multi-select filters
+            if (selectedStatuses.length > 0) params.set('status', selectedStatuses.join(','))
+            if (selectedPriorities.length > 0) params.set('priority', selectedPriorities.join(','))
+            if (selectedAgent) params.set('assignee', selectedAgent)
 
             const response = await fetch(`/api/manager/tickets?${params.toString()}`)
 
@@ -127,7 +122,51 @@ export default function ManagerTicketsPage() {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [currentPage, searchQuery, selectedStatus, selectedPriority])
+    }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent])
+
+    // Load priorities from database
+    useEffect(() => {
+        const loadPriorities = async () => {
+            try {
+                setLoadingPriorities(true)
+                const response = await fetch('/api/manager/priorities')
+                if (response.ok) {
+                    const result = await response.json()
+                    setPriorities((result.data || []).map((p: any) => ({
+                        id: p.id,
+                        name: p.name,
+                        level: p.level,
+                        color: p.color
+                    })))
+                }
+            } catch (error) {
+                console.error('Error loading priorities:', error)
+            } finally {
+                setLoadingPriorities(false)
+            }
+        }
+        loadPriorities()
+    }, [])
+
+    // Load agents list
+    useEffect(() => {
+        const loadAgents = async () => {
+            try {
+                const response = await fetch('/api/manager/team')
+                if (response.ok) {
+                    const result = await response.json()
+                    setAgents((result.data || []).map((agent: any) => ({
+                        id: agent.id,
+                        name: agent.full_name || agent.email,
+                        email: agent.email
+                    })))
+                }
+            } catch (error) {
+                console.error('Error loading agents:', error)
+            }
+        }
+        loadAgents()
+    }, [])
 
     // Realtime updates for ticket changes
     useTicketListRealtime(() => loadTickets())
@@ -145,42 +184,20 @@ export default function ManagerTicketsPage() {
         return () => clearTimeout(timer)
     }, [searchQuery])
 
-    const handleEscalate = async (ticketId: string) => {
-        console.log('Escalate ticket', ticketId)
-    }
-
-    const toggleTicketSelection = (ticketId: string) => {
-        const newSelection = new Set(selectedTickets)
-        if (newSelection.has(ticketId)) {
-            newSelection.delete(ticketId)
-        } else {
-            newSelection.add(ticketId)
-        }
-        setSelectedTickets(newSelection)
+    const handlePageSizeChange = (newSize: number) => {
+        setPageSize(newSize)
+        setCurrentPage(1) // Reset to first page when changing page size
     }
 
     const clearFilters = () => {
         setSearchQuery('')
-        setSelectedStatus('')
-        setSelectedPriority('')
+        setSelectedStatuses([])
+        setSelectedPriorities([])
+        setSelectedAgent('')
         setCurrentPage(1)
     }
 
-    const hasActiveFilters = searchQuery || selectedStatus || selectedPriority
-
-    // Calculate SLA status
-    const getSlaStatus = (deadline?: string) => {
-        if (!deadline) return null
-        const now = new Date()
-        const slaDate = new Date(deadline)
-        const diff = slaDate.getTime() - now.getTime()
-        const hours = diff / (1000 * 60 * 60)
-
-        if (hours < 0) return { status: 'breached', label: 'تم الخرق', color: 'text-rose-600' }
-        if (hours < 2) return { status: 'critical', label: 'حرج', color: 'text-orange-600' }
-        if (hours < 8) return { status: 'warning', label: 'قريب', color: 'text-amber-600' }
-        return { status: 'ok', label: 'طبيعي', color: 'text-emerald-600' }
-    }
+    const hasActiveFilters = searchQuery || selectedStatuses.length > 0 || selectedPriorities.length > 0 || selectedAgent !== ''
 
     // Stats summary
     const stats = useMemo(() => {
@@ -267,12 +284,12 @@ export default function ManagerTicketsPage() {
                 </Card>
             </div>
 
-            {/* Filters */}
+            {/* Search & Advanced Filters */}
             <Card>
                 <CardContent className="p-4">
-                    <div className="flex flex-wrap items-center gap-4">
-                        {/* Search */}
-                        <div className="relative flex-1 min-w-[200px]">
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
+                        {/* Search - Takes more space */}
+                        <div className="relative flex-1">
                             <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث في التذاكر..."
@@ -282,265 +299,58 @@ export default function ManagerTicketsPage() {
                             />
                         </div>
 
-                        {/* Status Filter */}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="gap-2">
-                                    <Filter className="h-4 w-4" />
-                                    {selectedStatus ? statusConfig[selectedStatus as keyof typeof statusConfig]?.label : 'الحالة'}
-                                    <ChevronDown className="h-4 w-4" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setSelectedStatus('')}>
-                                    كل الحالات
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                {Object.entries(statusConfig).map(([key, config]) => (
-                                    <DropdownMenuItem
-                                        key={key}
-                                        onClick={() => setSelectedStatus(key)}
-                                    >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', config.color.split(' ')[0])} />
-                                        {config.label}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-
-                        {/* Priority Filter */}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="gap-2">
-                                    <Tag className="h-4 w-4" />
-                                    {selectedPriority ? priorityConfig[selectedPriority as keyof typeof priorityConfig]?.label : 'الأولوية'}
-                                    <ChevronDown className="h-4 w-4" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setSelectedPriority('')}>
-                                    كل الأولويات
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                {Object.entries(priorityConfig).map(([key, config]) => (
-                                    <DropdownMenuItem
-                                        key={key}
-                                        onClick={() => setSelectedPriority(key)}
-                                    >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', config.color.split(' ')[0])} />
-                                        {config.label}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-
-                        {/* Clear Filters */}
-                        {hasActiveFilters && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={clearFilters}
-                                className="text-muted-foreground"
-                            >
-                                مسح الفلاتر
-                            </Button>
-                        )}
+                        {/* Advanced Filters - Auto width */}
+                        <div className="lg:flex-none">
+                            <AdvancedFilters
+                                selectedStatuses={selectedStatuses}
+                                onStatusChange={setSelectedStatuses}
+                                statusOptions={Object.entries(statusConfig).map(([value, config]) => ({
+                                    value,
+                                    label: config.label,
+                                    color: config.color.split(' ')[0]
+                                }))}
+                                selectedPriorities={selectedPriorities}
+                                onPriorityChange={setSelectedPriorities}
+                                priorityOptions={priorities.map(p => ({
+                                    value: p.name.toLowerCase(),
+                                    label: (() => {
+                                        // Map priority names to Arabic labels
+                                        const labels: Record<string, string> = {
+                                            'critical': 'حرج',
+                                            'high': 'عالي',
+                                            'medium': 'متوسط',
+                                            'low': 'منخفض'
+                                        }
+                                        return labels[p.name.toLowerCase()] || p.name
+                                    })(),
+                                    color: p.color || 'bg-slate-500'
+                                }))}
+                                selectedAgent={selectedAgent}
+                                onAgentChange={setSelectedAgent}
+                                agents={agents}
+                                onClearAll={clearFilters}
+                            />
+                        </div>
                     </div>
                 </CardContent>
             </Card>
 
-            {/* Tickets List */}
+            {/* Tickets Table */}
             <Card>
-                <CardHeader className="border-b">
-                    <div className="flex items-center justify-between">
-                        <CardTitle>قائمة التذاكر</CardTitle>
-                        {selectedTickets.size > 0 && (
-                            <div className="flex items-center gap-2">
-                                <span className="text-sm text-muted-foreground">
-                                    {selectedTickets.size} محددة
-                                </span>
-                                <Button variant="outline" size="sm">إجراء جماعي</Button>
-                            </div>
-                        )}
-                    </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                    {loading ? (
-                        <div className="flex items-center justify-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                        </div>
-                    ) : tickets.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-12 text-center">
-                            <Clock className="mb-4 h-12 w-12 text-muted-foreground/50" />
-                            <p className="font-medium">لا توجد تذاكر</p>
-                            <p className="text-sm text-muted-foreground">
-                                {hasActiveFilters ? 'جرب تغيير الفلاتر' : 'ستظهر التذاكر هنا عند إنشائها'}
-                            </p>
-                        </div>
-                    ) : (
-                        <motion.div
-                            className="divide-y"
-                            variants={containerVariants}
-                            initial="hidden"
-                            animate="visible"
-                        >
-                            {tickets.map((ticket) => {
-                                const sla = getSlaStatus(ticket.sla_deadline)
-                                const statusCfg = statusConfig[ticket.status]
-                                const StatusIcon = statusCfg?.icon || Clock
-                                const priorityCfg = ticket.priority_name
-                                    ? priorityConfig[ticket.priority_name.toLowerCase() as keyof typeof priorityConfig]
-                                    : null
-
-                                return (
-                                    <motion.div
-                                        key={ticket.id}
-                                        variants={itemVariants}
-                                        className={cn(
-                                            'group flex items-center gap-4 p-4 transition-colors hover:bg-muted/30',
-                                            ticket.is_escalated && 'bg-rose-50/50 dark:bg-rose-900/10'
-                                        )}
-                                    >
-                                        {/* Selection checkbox */}
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedTickets.has(ticket.id)}
-                                            onChange={() => toggleTicketSelection(ticket.id)}
-                                            className="h-4 w-4 rounded border-gray-300"
-                                        />
-
-                                        {/* Main content */}
-                                        <div
-                                            className="flex-1 cursor-pointer"
-                                            onClick={() => router.push(`/tickets/${ticket.id}`)}
-                                        >
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <Badge variant="outline" className="text-xs font-mono">
-                                                    {ticket.ticket_number}
-                                                </Badge>
-                                                <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', statusCfg?.color)}>
-                                                    <StatusIcon className="h-3 w-3" />
-                                                    {statusCfg?.label}
-                                                </span>
-                                                {priorityCfg && (
-                                                    <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', priorityCfg.color)}>
-                                                        {priorityCfg.label}
-                                                    </span>
-                                                )}
-                                                {ticket.is_escalated && (
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
-                                                        <AlertTriangle className="h-3 w-3" />
-                                                        تصعيد
-                                                    </span>
-                                                )}
-                                                {sla && sla.status !== 'ok' && (
-                                                    <span className={cn('text-xs font-medium', sla.color)}>
-                                                        SLA: {sla.label}
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            <h3 className="font-semibold line-clamp-1 mb-1">
-                                                {ticket.subject}
-                                            </h3>
-
-                                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                                                {ticket.requester_name && (
-                                                    <span>العميل: {ticket.requester_name}</span>
-                                                )}
-                                                <span>•</span>
-                                                <span>{new Date(ticket.created_at).toLocaleDateString('ar-SA')}</span>
-                                                {ticket.category_name && (
-                                                    <>
-                                                        <span>•</span>
-                                                        <span>{ticket.category_name}</span>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        {/* Assignee */}
-                                        <div className="flex items-center gap-2">
-                                            {ticket.assignee_id ? (
-                                                <div className="flex items-center gap-2">
-                                                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-medium text-primary">
-                                                        {ticket.assignee_name?.charAt(0) || '?'}
-                                                    </div>
-                                                    <span className="hidden text-sm lg:block">{ticket.assignee_name}</span>
-                                                </div>
-                                            ) : (
-                                                <Badge variant="outline" className="border-orange-300 text-orange-600">
-                                                    غير مسند
-                                                </Badge>
-                                            )}
-                                        </div>
-
-                                        {/* Actions */}
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100">
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem onClick={() => router.push(`/tickets/${ticket.id}`)}>
-                                                    <ArrowUpRight className="ml-2 h-4 w-4" />
-                                                    عرض التفاصيل
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem>
-                                                    <UserPlus className="ml-2 h-4 w-4" />
-                                                    إسناد سريع
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem>
-                                                    <Tag className="ml-2 h-4 w-4" />
-                                                    تغيير الأولوية
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className="text-rose-600"
-                                                    onClick={() => handleEscalate(ticket.id)}
-                                                >
-                                                    <AlertTriangle className="ml-2 h-4 w-4" />
-                                                    تصعيد
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </motion.div>
-                                )
-                            })}
-                        </motion.div>
-                    )}
+                <CardContent className="p-6">
+                    <TicketsTable
+                        tickets={tickets}
+                        loading={loading}
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        pageSize={pageSize}
+                        totalCount={totalCount}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={handlePageSizeChange}
+                        onTicketClick={(id) => router.push(`/tickets/${id}`)}
+                    />
                 </CardContent>
             </Card>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-4">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={currentPage === 1}
-                        onClick={() => setCurrentPage(prev => prev - 1)}
-                    >
-                        السابق
-                    </Button>
-
-                    <span className="text-sm text-muted-foreground">
-                        صفحة {currentPage} من {totalPages}
-                    </span>
-
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={currentPage === totalPages}
-                        onClick={() => setCurrentPage(prev => prev + 1)}
-                    >
-                        التالي
-                    </Button>
-                </div>
-            )}
         </motion.div>
     )
 }

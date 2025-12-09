@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Bell, LogOut, User } from "lucide-react"
+import { LogOut, User } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/breadcrumb"
@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/app/providers"
+import { NotificationBell } from "@/components/realtime/notification-bell"
 
 interface HeaderProps {
   title: string
@@ -51,14 +52,14 @@ export const AppHeader = ({
     try {
       // Call signOut from auth provider
       await signOut()
-      
+
       // Clear any local storage data
       if (typeof window !== 'undefined') {
         localStorage.removeItem('user')
         localStorage.removeItem('session')
         // Clear any other app-specific storage if needed
       }
-      
+
       // Force redirect to login page
       router.push('/login')
       router.refresh()
@@ -99,10 +100,8 @@ export const AppHeader = ({
             <div className="flex items-center gap-2">
               {actions}
               <ThemeToggle />
-              <Button variant="ghost" size="icon" aria-label="Notifications">
-                <Bell className="h-5 w-5" />
-              </Button>
-              
+              <NotificationBell />
+
               {/* User Profile Dropdown */}
               {loading ? (
                 <Avatar>
@@ -113,9 +112,9 @@ export const AppHeader = ({
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="relative h-10 w-10 rounded-full p-0">
                       <Avatar>
-                        <AvatarImage 
-                          src={user.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${user.name || user.email}`} 
-                          alt={user.name || user.email} 
+                        <AvatarImage
+                          src={user.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${user.name || user.email}`}
+                          alt={user.name || user.email}
                         />
                         <AvatarFallback>{getUserInitials()}</AvatarFallback>
                       </Avatar>

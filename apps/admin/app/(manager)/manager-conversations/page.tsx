@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
     MessageSquare, Search, RefreshCw, ChevronDown,
     User, Clock, Lock, Send, ArrowRight, UserPlus, AlertTriangle,
-    Users, Eye, PenLine, X, ArrowLeft, Filter, MessageCircle
+    Users, Eye, PenLine, X, ArrowLeft, Filter, MessageCircle, Tag
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -112,6 +112,18 @@ export default function ConversationMonitoringPage() {
     // Internal Note
     const [noteContent, setNoteContent] = useState('')
     const [sendingNote, setSendingNote] = useState(false)
+
+    // Reassignment Dialog
+    const [reassignDialogOpen, setReassignDialogOpen] = useState(false)
+    const [agents, setAgents] = useState<{ id: string; name: string; email: string; ticket_count: number }[]>([])
+    const [loadingAgents, setLoadingAgents] = useState(false)
+    const [reassigning, setReassigning] = useState(false)
+
+    // Priority Change Dialog
+    const [priorityDialogOpen, setPriorityDialogOpen] = useState(false)
+    const [priorities, setPriorities] = useState<{ id: string; name: string; color: string; level: number }[]>([])
+    const [loadingPriorities, setLoadingPriorities] = useState(false)
+    const [changingPriority, setChangingPriority] = useState(false)
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -216,6 +228,123 @@ export default function ConversationMonitoringPage() {
             }
         } finally {
             setSendingNote(false)
+        }
+    }
+
+    const loadAgents = async () => {
+        setLoadingAgents(true)
+        try {
+            const response = await fetch('/api/manager/team')
+            if (response.ok) {
+                const data = await response.json()
+                // Get ticket counts for each agent
+                const agentsWithCounts = await Promise.all(
+                    (data.data || []).map(async (agent: any) => {
+                        try {
+                            const countResponse = await fetch(`/api/manager/tickets?assignee=${agent.id}&page=1&limit=1`)
+                            const countData = await countResponse.json()
+                            return {
+                                id: agent.id,
+                                name: agent.full_name || agent.email,
+                                email: agent.email,
+                                ticket_count: countData.meta?.total || 0
+                            }
+                        } catch {
+                            return {
+                                id: agent.id,
+                                name: agent.full_name || agent.email,
+                                email: agent.email,
+                                ticket_count: 0
+                            }
+                        }
+                    })
+                )
+                setAgents(agentsWithCounts.sort((a, b) => a.ticket_count - b.ticket_count))
+            }
+        } catch (error) {
+            console.error('Error loading agents:', error)
+        } finally {
+            setLoadingAgents(false)
+        }
+    }
+
+    const loadPriorities = async () => {
+        setLoadingPriorities(true)
+        try {
+            const response = await fetch('/api/manager/priorities')
+            if (response.ok) {
+                const data = await response.json()
+                setPriorities(data.data || [])
+            }
+        } catch (error) {
+            console.error('Error loading priorities:', error)
+        } finally {
+            setLoadingPriorities(false)
+        }
+    }
+
+    const reassignTicket = async (agentId: string) => {
+        if (!selectedConversation) return
+
+        setReassigning(true)
+        try {
+            // TODO: Implement actual API call
+            await new Promise(resolve => setTimeout(resolve, 1000))
+            setReassignDialogOpen(false)
+            loadConversations(true)
+        } catch (error) {
+            console.error('Error reassigning ticket:', error)
+        } finally {
+            setReassigning(false)
+        }
+    }
+
+    const changePriority = async (priorityId: string) => {
+        if (!selectedConversation) return
+
+        // Get old and new priority names for the message
+        const oldPriority = selectedConversation.priority
+        const newPriority = priorities.find(p => p.id === priorityId)
+
+        if (!newPriority) return
+
+        setChangingPriority(true)
+        try {
+            // TODO: Implement actual API call
+            await new Promise(resolve => setTimeout(resolve, 1000))
+
+            // Add system message to conversation showing priority change
+            const priorityLabels: Record<string, string> = {
+                'critical': 'حرج',
+                'high': 'عالي',
+                'medium': 'متوسط',
+                'low': 'منخفض'
+            }
+
+            const oldPriorityLabel = priorityLabels[oldPriority?.toLowerCase()] || oldPriority
+            const newPriorityLabel = priorityLabels[newPriority.name.toLowerCase()] || newPriority.name
+
+            const systemMessage: Message = {
+                id: `priority_change_${Date.now()}`,
+                content: `تم تغيير الأولوية من "${oldPriorityLabel}" إلى "${newPriorityLabel}"`,
+                is_internal: false,
+                sender: {
+                    id: 'system',
+                    name: 'النظام',
+                    role: 'manager',
+                },
+                created_at: new Date().toISOString()
+            }
+
+            // Add the system message to the messages list
+            setMessages(prev => [...prev, systemMessage])
+
+            setPriorityDialogOpen(false)
+            loadConversations(true)
+        } catch (error) {
+            console.error('Error changing priority:', error)
+        } finally {
+            setChangingPriority(false)
         }
     }
 
@@ -564,21 +693,27 @@ export default function ConversationMonitoringPage() {
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuLabel>إجراءات المدير</DropdownMenuLabel>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => {
+                                                    if (selectedConversation) {
+                                                        window.open(`/tickets/${selectedConversation.ticket_id}`, '_blank')
+                                                    }
+                                                }}>
                                                     <Eye className="ml-2 h-4 w-4" />
                                                     عرض التذكرة
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => {
+                                                    setReassignDialogOpen(true)
+                                                    loadAgents()
+                                                }}>
                                                     <UserPlus className="ml-2 h-4 w-4" />
                                                     إعادة تعيين
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem>
-                                                    <ArrowRight className="ml-2 h-4 w-4" />
-                                                    تولي المحادثة
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem className="text-orange-600">
-                                                    <AlertTriangle className="ml-2 h-4 w-4" />
-                                                    تصعيد
+                                                <DropdownMenuItem onClick={() => {
+                                                    setPriorityDialogOpen(true)
+                                                    loadPriorities()
+                                                }}>
+                                                    <Tag className="ml-2 h-4 w-4" />
+                                                    تغيير الأولوية
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -594,58 +729,85 @@ export default function ConversationMonitoringPage() {
                                     </div>
                                 ) : (
                                     <>
-                                        {messages.map((message) => (
-                                            <motion.div
-                                                key={message.id}
-                                                initial={{ opacity: 0, y: 10 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                className={cn(
-                                                    'flex gap-3',
-                                                    message.sender.role === 'customer' ? 'flex-row' : 'flex-row-reverse'
-                                                )}
-                                            >
-                                                <Avatar className="h-10 w-10 shrink-0">
-                                                    <AvatarImage src={message.sender.avatar_url} />
-                                                    <AvatarFallback className={cn(
-                                                        'text-sm',
-                                                        message.sender.role === 'customer'
-                                                            ? 'bg-muted text-muted-foreground'
-                                                            : 'bg-primary/10 text-primary'
-                                                    )}>
-                                                        {message.sender.name.charAt(0)}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                                <div className={cn(
-                                                    'max-w-[70%]',
-                                                    message.sender.role !== 'customer' && 'text-left'
-                                                )}>
+                                        {messages.map((message) => {
+                                            // Check if this is a system message (priority change, etc.)
+                                            const isSystemMessage = message.sender.id === 'system'
+
+                                            // Render system messages as dividers
+                                            if (isSystemMessage) {
+                                                return (
+                                                    <motion.div
+                                                        key={message.id}
+                                                        initial={{ opacity: 0, y: 10 }}
+                                                        animate={{ opacity: 1, y: 0 }}
+                                                        className="flex items-center gap-3 my-4"
+                                                    >
+                                                        <div className="flex-1 border-t border-muted" />
+                                                        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-blue-100 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
+                                                            <Tag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                                                            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                                                                {message.content}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex-1 border-t border-muted" />
+                                                    </motion.div>
+                                                )
+                                            }
+
+                                            // Regular messages
+                                            return (
+                                                <motion.div
+                                                    key={message.id}
+                                                    initial={{ opacity: 0, y: 10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    className={cn(
+                                                        'flex gap-3',
+                                                        message.sender.role === 'customer' ? 'flex-row' : 'flex-row-reverse'
+                                                    )}
+                                                >
+                                                    <Avatar className="h-10 w-10 shrink-0">
+                                                        <AvatarImage src={message.sender.avatar_url} />
+                                                        <AvatarFallback className={cn(
+                                                            'text-sm',
+                                                            message.sender.role === 'customer'
+                                                                ? 'bg-muted text-muted-foreground'
+                                                                : 'bg-primary/10 text-primary'
+                                                        )}>
+                                                            {message.sender.name.charAt(0)}
+                                                        </AvatarFallback>
+                                                    </Avatar>
                                                     <div className={cn(
-                                                        'rounded-2xl p-4',
-                                                        message.is_internal
-                                                            ? 'bg-amber-100 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700'
-                                                            : message.sender.role === 'customer'
-                                                                ? 'bg-white dark:bg-card shadow-sm'
-                                                                : 'bg-primary text-primary-foreground'
+                                                        'max-w-[70%]',
+                                                        message.sender.role !== 'customer' && 'text-left'
                                                     )}>
-                                                        {message.is_internal && (
-                                                            <div className="flex items-center gap-1 mb-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
-                                                                <Lock className="h-3 w-3" />
-                                                                <span>ملاحظة داخلية - لا يراها العميل</span>
-                                                            </div>
-                                                        )}
-                                                        <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
+                                                        <div className={cn(
+                                                            'rounded-2xl p-4',
+                                                            message.is_internal
+                                                                ? 'bg-amber-100 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700'
+                                                                : message.sender.role === 'customer'
+                                                                    ? 'bg-white dark:bg-card shadow-sm'
+                                                                    : 'bg-primary text-primary-foreground'
+                                                        )}>
+                                                            {message.is_internal && (
+                                                                <div className="flex items-center gap-1 mb-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
+                                                                    <Lock className="h-3 w-3" />
+                                                                    <span>ملاحظة داخلية - لا يراها العميل</span>
+                                                                </div>
+                                                            )}
+                                                            <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
+                                                        </div>
+                                                        <div className={cn(
+                                                            'flex items-center gap-2 mt-2 text-xs text-muted-foreground px-2',
+                                                            message.sender.role !== 'customer' && 'justify-start'
+                                                        )}>
+                                                            <span className="font-medium">{message.sender.name}</span>
+                                                            <span>•</span>
+                                                            <span>{formatTime(message.created_at)}</span>
+                                                        </div>
                                                     </div>
-                                                    <div className={cn(
-                                                        'flex items-center gap-2 mt-2 text-xs text-muted-foreground px-2',
-                                                        message.sender.role !== 'customer' && 'justify-start'
-                                                    )}>
-                                                        <span className="font-medium">{message.sender.name}</span>
-                                                        <span>•</span>
-                                                        <span>{formatTime(message.created_at)}</span>
-                                                    </div>
-                                                </div>
-                                            </motion.div>
-                                        ))}
+                                                </motion.div>
+                                            )
+                                        })}
                                         <div ref={messagesEndRef} />
                                     </>
                                 )}
@@ -692,6 +854,115 @@ export default function ConversationMonitoringPage() {
                             </div>
                         </>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Reassignment Dialog */}
+            <Dialog open={reassignDialogOpen} onOpenChange={setReassignDialogOpen}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>إعادة تعيين التذكرة</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        {loadingAgents ? (
+                            <div className="flex items-center justify-center py-8">
+                                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                            </div>
+                        ) : agents.length === 0 ? (
+                            <div className="text-center py-8 text-muted-foreground">
+                                لا يوجد موظفون متاحون
+                            </div>
+                        ) : (
+                            <div className="grid gap-3 max-h-[400px] overflow-y-auto">
+                                {agents.map((agent) => (
+                                    <button
+                                        key={agent.id}
+                                        onClick={() => reassignTicket(agent.id)}
+                                        disabled={reassigning}
+                                        className={cn(
+                                            "flex items-center justify-between p-4 rounded-lg border-2 transition-all",
+                                            "hover:border-primary hover:bg-primary/5",
+                                            "disabled:opacity-50 disabled:cursor-not-allowed"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
+                                                {agent.name.charAt(0)}
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="font-medium">{agent.name}</p>
+                                                <p className="text-sm text-muted-foreground">{agent.email}</p>
+                                            </div>
+                                        </div>
+                                        <div className="text-left">
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant={agent.ticket_count > 10 ? "destructive" : agent.ticket_count > 5 ? "secondary" : "default"}>
+                                                    {agent.ticket_count} تذكرة
+                                                </Badge>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                {agent.ticket_count === 0 ? 'متاح' : agent.ticket_count < 5 ? 'حمل منخفض' : agent.ticket_count < 10 ? 'حمل متوسط' : 'حمل مرتفع'}
+                                            </p>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Priority Change Dialog */}
+            <Dialog open={priorityDialogOpen} onOpenChange={setPriorityDialogOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>تغيير الأولوية</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-3">
+                        {loadingPriorities ? (
+                            <div className="flex items-center justify-center py-8">
+                                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                            </div>
+                        ) : priorities.length === 0 ? (
+                            <div className="text-center py-8 text-muted-foreground">
+                                لا توجد أولويات متاحة
+                            </div>
+                        ) : (
+                            priorities.map((priority) => {
+                                const labels: Record<string, string> = {
+                                    'critical': 'حرج',
+                                    'high': 'عالي',
+                                    'medium': 'متوسط',
+                                    'low': 'منخفض'
+                                }
+                                const label = labels[priority.name.toLowerCase()] || priority.name
+
+                                return (
+                                    <button
+                                        key={priority.id}
+                                        onClick={() => changePriority(priority.id)}
+                                        disabled={changingPriority}
+                                        className={cn(
+                                            "w-full flex items-center justify-between p-4 rounded-lg border-2 transition-all",
+                                            "hover:border-primary hover:bg-primary/5",
+                                            "disabled:opacity-50 disabled:cursor-not-allowed"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div
+                                                className={cn("h-4 w-4 rounded-full")}
+                                                style={{ backgroundColor: priority.color || '#64748b' }}
+                                            />
+                                            <span className="font-medium">{label}</span>
+                                        </div>
+                                        <Badge variant="outline">
+                                            مستوى {priority.level}
+                                        </Badge>
+                                    </button>
+                                )
+                            })
+                        )}
+                    </div>
                 </DialogContent>
             </Dialog>
         </motion.div>

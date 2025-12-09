@@ -57,7 +57,7 @@ export default function TeamsPage() {
   const [selectedTeams, setSelectedTeams] = useState<Set<string>>(new Set())
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingTeam, setEditingTeam] = useState<Team | null>(null)
-  
+
   const [createForm, setCreateForm] = useState<CreateTeamForm>({
     name: '',
     description: '',
@@ -69,7 +69,7 @@ export default function TeamsPage() {
   })
 
   // Check permissions
-  const canManageTeams = canAccess('teams', user?.role) && 
+  const canManageTeams = canAccess('teams', user?.role) &&
     ['system_admin', 'support_manager'].includes(user?.role || '')
 
   useEffect(() => {
@@ -97,8 +97,8 @@ export default function TeamsPage() {
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Failed to load teams',
-        description: 'Please try again later'
+        title: 'فشل تحميل الفرق',
+        description: 'يرجى المحاولة مرة أخرى لاحقاً'
       })
     } finally {
       setLoading(false)
@@ -107,12 +107,12 @@ export default function TeamsPage() {
 
   const createTeam = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!createForm.name) {
       addToast({
         type: 'error',
-        title: 'Validation Error',
-        description: 'Team name is required'
+        title: 'خطأ في التحقق',
+        description: 'اسم الفريق مطلوب'
       })
       return
     }
@@ -134,14 +134,14 @@ export default function TeamsPage() {
       }
 
       const response = await api.teams.create(teamData)
-      
+
       if (response.data) {
         addToast({
           type: 'success',
-          title: 'Team created',
-          description: `${response.data.name} has been created successfully`
+          title: 'تم إنشاء الفريق',
+          description: `تم إنشاء ${response.data.name} بنجاح`
         })
-        
+
         setShowCreateForm(false)
         resetForm()
         loadTeams()
@@ -149,8 +149,8 @@ export default function TeamsPage() {
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Failed to create team',
-        description: 'Please check the information and try again'
+        title: 'فشل إنشاء الفريق',
+        description: 'يرجى التحقق من المعلومات والمحاولة مرة أخرى'
       })
     }
   }
@@ -158,22 +158,22 @@ export default function TeamsPage() {
   const updateTeam = async (teamId: string, updates: any) => {
     try {
       const response = await api.teams.update(teamId, updates)
-      
+
       if (response.data) {
         addToast({
           type: 'success',
-          title: 'Team updated',
-          description: 'Team has been updated successfully'
+          title: 'تم تحديث الفريق',
+          description: 'تم تحديث الفريق بنجاح'
         })
-        
+
         setEditingTeam(null)
         loadTeams()
       }
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Failed to update team',
-        description: 'Please try again'
+        title: 'فشل تحديث الفريق',
+        description: 'يرجى المحاولة مرة أخرى'
       })
     }
   }
@@ -182,8 +182,8 @@ export default function TeamsPage() {
     if (selectedTeams.size === 0) {
       addToast({
         type: 'warning',
-        title: 'No teams selected',
-        description: 'Please select teams to perform bulk actions'
+        title: 'لم يتم تحديد فرق',
+        description: 'يرجى تحديد الفرق لتنفيذ إجراءات جماعية'
       })
       return
     }
@@ -204,11 +204,11 @@ export default function TeamsPage() {
       }
 
       await api.teams.update('bulk', { team_ids: teamIds, updates })
-      
+
       addToast({
         type: 'success',
-        title: 'Bulk action completed',
-        description: `Updated ${teamIds.length} teams`
+        title: 'تم تنفيذ الإجراء',
+        description: `تم تحديث ${teamIds.length} فريق`
       })
 
       setSelectedTeams(new Set())
@@ -216,8 +216,8 @@ export default function TeamsPage() {
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Bulk action failed',
-        description: 'Please try again'
+        title: 'فشل الإجراء الجماعي',
+        description: 'يرجى المحاولة مرة أخرى'
       })
     }
   }
@@ -268,7 +268,7 @@ export default function TeamsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (editingTeam) {
       const updates = {
         name: createForm.name.trim(),
@@ -294,19 +294,19 @@ export default function TeamsPage() {
   if (!canManageTeams) {
     return (
       <AppShell
-        title="Access Denied"
-        description="You don't have permission to access this resource"
+        title="رفض الوصول"
+        description="ليس لديك صلاحية الوصول إلى هذا المورد"
         breadcrumbs={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Teams" }
+          { label: "لوحة التحكم", href: "/dashboard" },
+          { label: "الفرق" }
         ]}
         activeHref="/teams"
       >
         <Card>
           <CardContent className="flex items-center justify-center py-16">
             <div className="text-center">
-              <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
-              <p className="text-muted-foreground">You don't have permission to manage teams.</p>
+              <h2 className="text-xl font-semibold mb-2">رفض الوصول</h2>
+              <p className="text-muted-foreground">ليس لديك صلاحية إدارة الفرق.</p>
             </div>
           </CardContent>
         </Card>
@@ -316,18 +316,18 @@ export default function TeamsPage() {
 
   return (
     <AppShell
-      title="Team Management"
-      description="Organize and manage support teams"
+      title="إدارة الفرق"
+      description="تنظيم وإدارة فرق الدعم"
       breadcrumbs={[
-        { label: "Dashboard", href: "/dashboard" },
-        { label: "Teams" }
+        { label: "لوحة التحكم", href: "/dashboard" },
+        { label: "الفرق" }
       ]}
       activeHref="/teams"
       actions={
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => loadTeams()}>
             <RefreshCw className="h-4 w-4" />
-            Refresh
+            تحديث
           </Button>
           <Button size="sm" onClick={() => {
             setEditingTeam(null)
@@ -335,323 +335,323 @@ export default function TeamsPage() {
             setShowCreateForm(true)
           }}>
             <Plus className="h-4 w-4" />
-            Create Team
+            إنشاء فريق
           </Button>
         </div>
       }
     >
       <div className="space-y-6">
 
-      {/* Create/Edit Team Form */}
-      {showCreateForm && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>{editingTeam ? 'Edit Team' : 'Create New Team'}</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setShowCreateForm(false)
-                  setEditingTeam(null)
-                  resetForm()
-                }}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Team Name"
-                  value={createForm.name}
-                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  required
-                />
-                
-                <Input
-                  label="Description"
-                  value={createForm.description}
-                  onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                />
-                
-                <div>
-                  <label className="text-sm font-medium">Distribution Method</label>
-                  <select
-                    value={createForm.distribution_method}
-                    onChange={(e) => setCreateForm({ ...createForm, distribution_method: e.target.value })}
-                    className="w-full mt-1 px-3 py-2 border border-input rounded-md"
-                  >
-                    <option value="round_robin">Round Robin</option>
-                    <option value="load_balanced">Load Balanced</option>
-                    <option value="skill_based">Skill Based</option>
-                  </select>
-                </div>
-
-                <Input
-                  label="Max Tickets per Agent"
-                  type="number"
-                  min="1"
-                  max="100"
-                  value={createForm.max_tickets_per_agent}
-                  onChange={(e) => setCreateForm({ ...createForm, max_tickets_per_agent: parseInt(e.target.value) })}
-                />
-                
-                <Input
-                  label="Working Hours Start"
-                  type="time"
-                  value={createForm.working_hours_start}
-                  onChange={(e) => setCreateForm({ ...createForm, working_hours_start: e.target.value })}
-                />
-                
-                <Input
-                  label="Working Hours End"
-                  type="time"
-                  value={createForm.working_hours_end}
-                  onChange={(e) => setCreateForm({ ...createForm, working_hours_end: e.target.value })}
-                />
-              </div>
-              
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="auto_assign"
-                  checked={createForm.auto_assign}
-                  onChange={(e) => setCreateForm({ ...createForm, auto_assign: e.target.checked })}
-                />
-                <label htmlFor="auto_assign" className="text-sm">
-                  Enable automatic ticket assignment
-                </label>
-              </div>
-              
-              <div className="flex justify-end space-x-2">
+        {/* Create/Edit Team Form */}
+        {showCreateForm && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>{editingTeam ? 'تعديل الفريق' : 'إنشاء فريق جديد'}</CardTitle>
                 <Button
-                  type="button"
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setShowCreateForm(false)
                     setEditingTeam(null)
                     resetForm()
                   }}
                 >
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  {editingTeam ? 'Update Team' : 'Create Team'}
+                  <X className="h-4 w-4" />
                 </Button>
               </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="اسم الفريق"
+                    value={createForm.name}
+                    onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                    required
+                  />
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <SearchInput
-              placeholder="Search teams..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 border border-input rounded-md"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+                  <Input
+                    label="الوصف"
+                    value={createForm.description}
+                    onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+                  />
 
-            <div /> {/* Empty div for grid alignment */}
-          </div>
-        </CardContent>
-      </Card>
+                  <div>
+                    <label className="text-sm font-medium">طريقة التوزيع</label>
+                    <select
+                      value={createForm.distribution_method}
+                      onChange={(e) => setCreateForm({ ...createForm, distribution_method: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 border border-input rounded-md"
+                    >
+                      <option value="round_robin">دوراني</option>
+                      <option value="load_balanced">موزع الحمل</option>
+                      <option value="skill_based">حسب المهارة</option>
+                    </select>
+                  </div>
 
-      {/* Bulk Actions */}
-      {selectedTeams.size > 0 && (
-        <Card className="border-l-4 border-l-blue-500">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">
-                {selectedTeams.size} team{selectedTeams.size > 1 ? 's' : ''} selected
-              </span>
-              
-              <div className="flex items-center space-x-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleBulkAction('activate')}
-                >
-                  Activate
-                </Button>
-                
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleBulkAction('deactivate')}
-                >
-                  Deactivate
-                </Button>
-                
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setSelectedTeams(new Set())}
-                >
-                  Clear Selection
-                </Button>
-              </div>
+                  <Input
+                    label="أقصى عدد تذاكر للوكيل"
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={createForm.max_tickets_per_agent}
+                    onChange={(e) => setCreateForm({ ...createForm, max_tickets_per_agent: parseInt(e.target.value) })}
+                  />
+
+                  <Input
+                    label="بداية ساعات العمل"
+                    type="time"
+                    value={createForm.working_hours_start}
+                    onChange={(e) => setCreateForm({ ...createForm, working_hours_start: e.target.value })}
+                  />
+
+                  <Input
+                    label="نهاية ساعات العمل"
+                    type="time"
+                    value={createForm.working_hours_end}
+                    onChange={(e) => setCreateForm({ ...createForm, working_hours_end: e.target.value })}
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="auto_assign"
+                    checked={createForm.auto_assign}
+                    onChange={(e) => setCreateForm({ ...createForm, auto_assign: e.target.checked })}
+                  />
+                  <label htmlFor="auto_assign" className="text-sm">
+                    تفعيل التعيين التلقائي للتذاكر
+                  </label>
+                </div>
+
+                <div className="flex justify-end space-x-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setShowCreateForm(false)
+                      setEditingTeam(null)
+                      resetForm()
+                    }}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button type="submit">
+                    {editingTeam ? 'تحديث الفريق' : 'إنشاء فريق'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Filters */}
+        <Card>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <SearchInput
+                placeholder="البحث في الفرق..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="px-3 py-2 border border-input rounded-md"
+              >
+                <option value="">جميع الحالات</option>
+                <option value="active">نشط</option>
+                <option value="inactive">غير نشط</option>
+              </select>
+
+              <div /> {/* Empty div for grid alignment */}
             </div>
           </CardContent>
         </Card>
-      )}
 
-      {/* Teams List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {loading ? (
-          <div className="col-span-full text-center py-8 text-muted-foreground">
-            Loading teams...
-          </div>
-        ) : teams.length === 0 ? (
-          <div className="col-span-full text-center py-8 text-muted-foreground">
-            No teams found
-          </div>
-        ) : (
-          teams.map((team) => (
-            <Card key={team.id} className={`relative ${selectedTeams.has(team.id) ? 'ring-2 ring-primary' : ''}`}>
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedTeams.has(team.id)}
-                      onChange={(e) => handleTeamSelect(team.id, e.target.checked)}
-                    />
-                    <div>
-                      <CardTitle className="text-lg">{team.name}</CardTitle>
-                      {team.description && (
-                        <CardDescription className="mt-1">
-                          {team.description}
-                        </CardDescription>
-                      )}
-                    </div>
-                  </div>
-                  <Badge variant={team.is_active ? 'success' : 'secondary'}>
-                    {team.is_active ? 'Active' : 'Inactive'}
-                  </Badge>
+        {/* Bulk Actions */}
+        {selectedTeams.size > 0 && (
+          <Card className="border-l-4 border-l-blue-500">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">
+                  {selectedTeams.size} فريق محدد
+                </span>
+
+                <div className="flex items-center space-x-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleBulkAction('activate')}
+                  >
+                    تفعيل
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleBulkAction('deactivate')}
+                  >
+                    إلغاء التفعيل
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedTeams(new Set())}
+                  >
+                    مسح التحديد
+                  </Button>
                 </div>
-              </CardHeader>
-              
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Members:</span>
-                    <span>{team.members?.[0]?.count || 0}</span>
-                  </div>
-                  
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Active Tickets:</span>
-                    <span>{team.active_tickets?.[0]?.count || 0}</span>
-                  </div>
-                  
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Distribution:</span>
-                    <Badge variant="outline" size="sm">
-                      {team.settings.distribution_method.replace('_', ' ')}
-                    </Badge>
-                  </div>
-                  
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Max Tickets/Agent:</span>
-                    <span>{team.settings.max_tickets_per_agent}</span>
-                  </div>
-                  
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Working Hours:</span>
-                    <span>
-                      {team.settings.working_hours.start} - {team.settings.working_hours.end}
-                    </span>
-                  </div>
-                  
-                  <div className="pt-3 border-t">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Created {formatRelativeTime(team.created_at)}</span>
-                      <div className="flex items-center space-x-2">
-                        {team.settings.auto_assign && (
-                          <Badge variant="outline" size="sm">Auto-assign</Badge>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Teams List */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {loading ? (
+            <div className="col-span-full text-center py-8 text-muted-foreground">
+              جاري تحميل الفرق...
+            </div>
+          ) : teams.length === 0 ? (
+            <div className="col-span-full text-center py-8 text-muted-foreground">
+              لا توجد فرق
+            </div>
+          ) : (
+            teams.map((team) => (
+              <Card key={team.id} className={`relative ${selectedTeams.has(team.id) ? 'ring-2 ring-primary' : ''}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center space-x-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedTeams.has(team.id)}
+                        onChange={(e) => handleTeamSelect(team.id, e.target.checked)}
+                      />
+                      <div>
+                        <CardTitle className="text-lg">{team.name}</CardTitle>
+                        {team.description && (
+                          <CardDescription className="mt-1">
+                            {team.description}
+                          </CardDescription>
                         )}
                       </div>
                     </div>
+                    <Badge variant={team.is_active ? 'success' : 'secondary'}>
+                      {team.is_active ? 'نشط' : 'غير نشط'}
+                    </Badge>
                   </div>
-                  
-                  <div className="flex space-x-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => startEdit(team)}
-                      className="flex-1"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => window.location.href = `/teams/${team.id}`}
-                      className="flex-1"
-                    >
-                      View Details
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+                </CardHeader>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center space-x-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage(prev => prev - 1)}
-          >
-            Previous
-          </Button>
-          
-          <div className="flex items-center space-x-1">
-            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-              const pageNum = i + 1
-              return (
-                <Button
-                  key={pageNum}
-                  variant={currentPage === pageNum ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setCurrentPage(pageNum)}
-                >
-                  {pageNum}
-                </Button>
-              )
-            })}
-          </div>
-          
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage(prev => prev + 1)}
-          >
-            Next
-          </Button>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">الأعضاء:</span>
+                      <span>{team.members?.[0]?.count || 0}</span>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">التذاكر النشطة:</span>
+                      <span>{team.active_tickets?.[0]?.count || 0}</span>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">التوزيع:</span>
+                      <Badge variant="outline" size="sm">
+                        {team.settings.distribution_method.replace('_', ' ')}
+                      </Badge>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">أقصى تذاكر/وكيل:</span>
+                      <span>{team.settings.max_tickets_per_agent}</span>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">ساعات العمل:</span>
+                      <span>
+                        {team.settings.working_hours.start} - {team.settings.working_hours.end}
+                      </span>
+                    </div>
+
+                    <div className="pt-3 border-t">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>تم الإنشاء {formatRelativeTime(team.created_at)}</span>
+                        <div className="flex items-center space-x-2">
+                          {team.settings.auto_assign && (
+                            <Badge variant="outline" size="sm">تعيين تلقائي</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex space-x-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => startEdit(team)}
+                        className="flex-1"
+                      >
+                        تعديل
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => window.location.href = `/teams/${team.id}`}
+                        className="flex-1"
+                      >
+                        عرض التفاصيل
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
         </div>
-      )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(prev => prev - 1)}
+            >
+              السابق
+            </Button>
+
+            <div className="flex items-center space-x-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                const pageNum = i + 1
+                return (
+                  <Button
+                    key={pageNum}
+                    variant={currentPage === pageNum ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCurrentPage(pageNum)}
+                  >
+                    {pageNum}
+                  </Button>
+                )
+              })}
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(prev => prev + 1)}
+            >
+              التالي
+            </Button>
+          </div>
+        )}
       </div>
     </AppShell>
   )

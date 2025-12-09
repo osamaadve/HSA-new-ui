@@ -137,24 +137,24 @@ export default function TenantsPage() {
 
   const stats = [
     {
-      title: "Total Tenants",
+      title: "إجمالي المستأجرين",
       value: tenants.length.toString(),
-      delta: `${tenants.filter(t => t.status === "active").length} active`,
+      delta: `${tenants.filter(t => t.status === "active").length} نشط`,
     },
     {
-      title: "Total Users",
+      title: "إجمالي المستخدمين",
       value: tenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
-      delta: "Across all tenants",
+      delta: "عبر جميع المستأجرين",
     },
     {
-      title: "Professional",
+      title: "الاحترافي",
       value: tenants.filter(t => t.subscription_tier === "professional").length.toString(),
-      delta: "Active subscriptions",
+      delta: "الاشتراكات النشطة",
     },
     {
-      title: "Enterprise",
+      title: "المؤسسي",
       value: tenants.filter(t => t.subscription_tier === "enterprise").length.toString(),
-      delta: "Premium tier",
+      delta: "الفئة المميزة",
     },
   ]
 
@@ -162,22 +162,22 @@ export default function TenantsPage() {
     <>
       <AppShell
         navigation={systemAdminNavigation}
-        title="Tenant Management"
-        description="Monitor and control multi-tenant settings and provisioning."
+        title="إدارة المستأجرين"
+        description="مراقبة والتحكم في إعدادات المستأجرين والتوفير."
         breadcrumbs={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Tenant Management" },
+          { label: "لوحة التحكم", href: "/dashboard" },
+          { label: "إدارة المستأجرين" },
         ]}
         activeHref="/tenants"
         actions={
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={fetchTenants}>
               <RefreshCw className="h-4 w-4" />
-              Refresh
+              تحديث
             </Button>
             <Button size="sm" onClick={() => setCreateModalOpen(true)}>
               <Plus className="h-4 w-4" />
-              Create Tenant
+              إنشاء مستأجر
             </Button>
           </div>
         }
@@ -200,9 +200,9 @@ export default function TenantsPage() {
         <section className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card-soft">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-lg font-semibold">Tenants Table</p>
+              <p className="text-lg font-semibold">جدول المستأجرين</p>
               <p className="text-sm text-muted-foreground">
-                Complete control over access, users, and settings.
+                التحكم الكامل في الوصول والمستخدمين والإعدادات.
               </p>
             </div>
             <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
@@ -214,10 +214,10 @@ export default function TenantsPage() {
                   placeholder="Status"
                   className="w-[130px]"
                 >
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="suspended">Suspended</SelectItem>
-                  <SelectItem value="provisioning">Provisioning</SelectItem>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
+                  <SelectItem value="active">نشط</SelectItem>
+                  <SelectItem value="suspended">معلق</SelectItem>
+                  <SelectItem value="provisioning">قيد التوفير</SelectItem>
                 </SelectField>
 
                 <SelectField
@@ -227,15 +227,15 @@ export default function TenantsPage() {
                   placeholder="Plan"
                   className="w-[130px]"
                 >
-                  <SelectItem value="all">All Plans</SelectItem>
-                  <SelectItem value="professional">Professional</SelectItem>
-                  <SelectItem value="enterprise">Enterprise</SelectItem>
+                  <SelectItem value="all">جميع الخطط</SelectItem>
+                  <SelectItem value="professional">الاحترافي</SelectItem>
+                  <SelectItem value="enterprise">المؤسسي</SelectItem>
                 </SelectField>
               </div>
 
               <Input
                 label=""
-                placeholder="Search tenants..."
+                placeholder="البحث في المستأجرين..."
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 leftIcon={<Search className="h-4 w-4" />}
@@ -243,7 +243,7 @@ export default function TenantsPage() {
               />
               <Button onClick={() => setCreateModalOpen(true)}>
                 <Plus className="h-4 w-4" />
-                Create Tenant
+                إنشاء مستأجر
               </Button>
             </div>
           </div>
@@ -262,24 +262,24 @@ export default function TenantsPage() {
       <Modal open={createModalOpen} onOpenChange={setCreateModalOpen}>
         <ModalContent className="max-w-2xl">
           <ModalHeader>
-            <ModalTitle>Create New Tenant</ModalTitle>
+            <ModalTitle>إنشاء مستأجر جديد</ModalTitle>
             <ModalDescription>
-              Provision a new tenant with complete setup
+              توفير مستأجر جديد مع إعداد كامل
             </ModalDescription>
           </ModalHeader>
 
           <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-2">
             <div className="grid gap-4 md:grid-cols-2">
               <Input
-                label="Tenant Name"
-                placeholder="Acme Corporation"
+                label="اسم المستأجر"
+                placeholder="شركة الأكمي"
                 value={createFormData.name}
                 onChange={(e) =>
                   setCreateFormData({ ...createFormData, name: e.target.value })
                 }
               />
               <Input
-                label="Subdomain"
+                label="النطاق الفرعي"
                 placeholder="acme"
                 value={createFormData.subdomain}
                 onChange={(e) =>
@@ -293,7 +293,7 @@ export default function TenantsPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <Input
-                label="Owner Email"
+                label="بريد المالك"
                 type="email"
                 placeholder="admin@acme.com"
                 value={createFormData.owner_email}
@@ -302,8 +302,8 @@ export default function TenantsPage() {
                 }
               />
               <Input
-                label="Owner Name"
-                placeholder="John Doe"
+                label="اسم المالك"
+                placeholder="محمد أحمد"
                 value={createFormData.owner_name}
                 onChange={(e) =>
                   setCreateFormData({ ...createFormData, owner_name: e.target.value })
@@ -313,18 +313,18 @@ export default function TenantsPage() {
 
             <div className="grid gap-4 md:grid-cols-3">
               <SelectField
-                label="Subscription Tier"
+                label="فئة الاشتراك"
                 value={createFormData.subscription_tier}
                 onValueChange={(value) =>
                   setCreateFormData({ ...createFormData, subscription_tier: value })
                 }
               >
-                <SelectItem value="professional">Professional</SelectItem>
-                <SelectItem value="enterprise">Enterprise</SelectItem>
+                <SelectItem value="professional">الاحترافي</SelectItem>
+                <SelectItem value="enterprise">المؤسسي</SelectItem>
               </SelectField>
 
               <Input
-                label="Company Size (optional)"
+                label="حجم الشركة (اختياري)"
                 placeholder="50-200"
                 value={createFormData.company_size}
                 onChange={(e) =>
@@ -333,15 +333,15 @@ export default function TenantsPage() {
               />
 
               <Input
-                label="Industry (optional)"
-                placeholder="Technology"
+                label="الصناعة (اختياري)"
+                placeholder="التكنولوجيا"
                 value={createFormData.industry}
                 onChange={(e) =>
                   setCreateFormData({ ...createFormData, industry: e.target.value })
                 }
               />
             </div>
-            
+
             {/* Template Selection */}
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <TemplateSelector
@@ -371,11 +371,11 @@ export default function TenantsPage() {
               }}
             >
               <X className="h-4 w-4" />
-              Cancel
+              إلغاء
             </Button>
             <Button onClick={handleCreate}>
               <Save className="h-4 w-4" />
-              Create Tenant
+              إنشاء المستأجر
             </Button>
           </ModalFooter>
         </ModalContent>

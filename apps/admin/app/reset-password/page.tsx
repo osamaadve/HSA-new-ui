@@ -17,12 +17,12 @@ export default function ResetPasswordPage() {
   const [validatingToken, setValidatingToken] = useState(true)
   const [tokenValid, setTokenValid] = useState(false)
   const [resetComplete, setResetComplete] = useState(false)
-  
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
   const type = searchParams.get('type')
-  
+
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
@@ -41,7 +41,7 @@ export default function ResetPasswordPage() {
   const validateResetToken = async () => {
     try {
       setValidatingToken(true)
-      
+
       // For Supabase, we can validate by attempting to verify the session
       // The token validation is handled by Supabase's auth system
       const response = await fetch('/api/auth/validate-reset-token', {
@@ -51,10 +51,10 @@ export default function ResetPasswordPage() {
         },
         body: JSON.stringify({ token, type }),
       })
-      
+
       const data = await response.json()
       setTokenValid(response.ok && data.valid)
-      
+
       if (!response.ok || !data.valid) {
         showToast(data.message || 'This reset link is invalid or has expired.', 'error')
       }
@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Validation
     if (!password || !confirmPassword) {
       showToast('Please fill in both password fields', 'error')
@@ -89,7 +89,7 @@ export default function ResetPasswordPage() {
     const hasUpperCase = /[A-Z]/.test(password)
     const hasLowerCase = /[a-z]/.test(password)
     const hasNumbers = /\d/.test(password)
-    
+
     if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
       showToast('Password must contain uppercase, lowercase, and numbers', 'error')
       return
@@ -104,16 +104,16 @@ export default function ResetPasswordPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ 
-          token, 
+        body: JSON.stringify({
+          token,
           password,
           confirmPassword,
-          type 
+          type
         }),
       })
 
       const result = await response.json()
-      
+
       if (response.ok && result.success) {
         setResetComplete(true)
         showToast('Your password has been updated successfully.', 'success')
@@ -136,7 +136,7 @@ export default function ResetPasswordPage() {
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                Validating reset link...
+                جاري التحقق من رابط إعادة التعيين...
               </p>
             </div>
           </CardContent>
@@ -159,16 +159,16 @@ export default function ResetPasswordPage() {
                 alt={companyName}
               />
             ) : (
-              <div 
+              <div
                 className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
                 style={{ backgroundColor: primaryColor }}
               >
                 {companyName.charAt(0).toUpperCase()}
               </div>
             )}
-            
+
             <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-              Password Reset Complete
+              تم إعادة تعيين كلمة المرور
             </h2>
           </div>
 
@@ -180,18 +180,18 @@ export default function ResetPasswordPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              
+
               <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                Password Updated Successfully
+                تم تحديث كلمة المرور بنجاح
               </h3>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                Your password has been updated. You can now sign in with your new password.
+                تم تحديث كلمة المرور الخاصة بك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
               </p>
 
               <Link href="/login">
                 <Button className="w-full" style={{ backgroundColor: primaryColor }}>
-                  Continue to Login
+                  المتابعة لتسجيل الدخول
                 </Button>
               </Link>
             </CardContent>
@@ -200,7 +200,7 @@ export default function ResetPasswordPage() {
           {/* Footer */}
           <div className="text-center">
             <p className="text-xs text-gray-500">
-              Powered by HSA System - Multi-tenant Support Platform
+              مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
             </p>
             {tenant && (
               <p className="text-xs text-gray-400 mt-1">
@@ -226,16 +226,16 @@ export default function ResetPasswordPage() {
                 alt={companyName}
               />
             ) : (
-              <div 
+              <div
                 className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
                 style={{ backgroundColor: primaryColor }}
               >
                 {companyName.charAt(0).toUpperCase()}
               </div>
             )}
-            
+
             <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-              Invalid Reset Link
+              رابط إعادة التعيين غير صالح
             </h2>
           </div>
 
@@ -246,26 +246,26 @@ export default function ResetPasswordPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
-              
+
               <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                Reset Link Expired
+                انتهت صلاحية الرابط
               </h3>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                This password reset link is invalid or has expired. 
-                Please request a new reset link.
+                رابط إعادة تعيين كلمة المرور غير صالح أو انتهت صلاحيته.
+                يرجى طلب رابط إعادة تعيين جديد.
               </p>
 
               <div className="space-y-3">
                 <Link href="/forgot-password">
                   <Button className="w-full" style={{ backgroundColor: primaryColor }}>
-                    Request New Reset Link
+                    طلب رابط إعادة تعيين جديد
                   </Button>
                 </Link>
-                
+
                 <Link href="/login">
                   <Button variant="outline" className="w-full">
-                    Back to Login
+                    العودة لتسجيل الدخول
                   </Button>
                 </Link>
               </div>
@@ -288,49 +288,49 @@ export default function ResetPasswordPage() {
               alt={companyName}
             />
           ) : (
-            <div 
+            <div
               className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
-          
+
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-            Reset Your Password
+            إعادة تعيين كلمة المرور
           </h2>
-          
+
           <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-            Enter your new password below
+            أدخل كلمة المرور الجديدة أدناه
           </p>
         </div>
 
         {/* Reset Form */}
         <Card>
           <CardHeader>
-            <CardTitle>Create New Password</CardTitle>
+            <CardTitle>إنشاء كلمة مرور جديدة</CardTitle>
             <CardDescription>
-              Choose a strong password for your account
+              اختر كلمة مرور قوية لحسابك
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <PasswordInput
-                label="New Password"
+                label="كلمة المرور الجديدة"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter new password"
+                placeholder="أدخل كلمة المرور الجديدة"
                 required
                 autoComplete="new-password"
                 minLength={8}
-                helperText="Password must be at least 8 characters with uppercase, lowercase, and numbers"
+                helperText="يجب أن تكون 8 أحرف على الأقل مع أحرف كبيرة وصغيرة وأرقام"
               />
 
               <PasswordInput
-                label="Confirm New Password"
+                label="تأكيد كلمة المرور الجديدة"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Confirm your new password"
+                placeholder="أكد كلمة المرور الجديدة"
                 required
                 autoComplete="new-password"
               />
@@ -339,24 +339,24 @@ export default function ResetPasswordPage() {
               {password && (
                 <div className="space-y-2">
                   <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Password Requirements:
+                    متطلبات كلمة المرور:
                   </div>
                   <div className="space-y-1 text-xs">
                     <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-green-600' : 'text-gray-400'}`}>
                       <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
-                      <span>At least 8 characters</span>
+                      <span>8 أحرف على الأقل</span>
                     </div>
                     <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
                       <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                      <span>One uppercase letter</span>
+                      <span>حرف كبير واحد</span>
                     </div>
                     <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
                       <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                      <span>One lowercase letter</span>
+                      <span>حرف صغير واحد</span>
                     </div>
                     <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
                       <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
-                      <span>One number</span>
+                      <span>رقم واحد</span>
                     </div>
                   </div>
                 </div>
@@ -369,17 +369,17 @@ export default function ResetPasswordPage() {
                 style={{ backgroundColor: primaryColor }}
                 disabled={!password || !confirmPassword || password !== confirmPassword}
               >
-                Update Password
+                تحديث كلمة المرور
               </Button>
             </form>
 
             {/* Footer Links */}
             <div className="mt-6 text-center">
-              <Link 
-                href="/login" 
+              <Link
+                href="/login"
                 className="text-sm font-medium text-primary hover:text-primary/80"
               >
-                ← Back to Login
+                → العودة لتسجيل الدخول
               </Link>
             </div>
           </CardContent>
@@ -388,7 +388,7 @@ export default function ResetPasswordPage() {
         {/* Footer */}
         <div className="text-center">
           <p className="text-xs text-gray-500">
-            Powered by HSA System - Multi-tenant Support Platform
+            مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
           </p>
           {tenant && (
             <p className="text-xs text-gray-400 mt-1">

@@ -22,13 +22,13 @@ export default function LoginPage() {
   const [lockoutInfo, setLockoutInfo] = useState<{ locked: boolean; timeLeft?: number; message?: string } | null>(null)
   const [attemptsWarning, setAttemptsWarning] = useState<string | null>(null)
   const [emailNotVerified, setEmailNotVerified] = useState<{ show: boolean; email?: string } | null>(null)
-  
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const returnUrl = searchParams.get('returnUrl') || '/dashboard'
   const error = searchParams.get('error')
   const message = searchParams.get('message')
-  
+
   const { signIn } = useAuth()
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
@@ -36,7 +36,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!email || !password) {
       showToast('Please enter both email and password', 'error')
       return
@@ -49,7 +49,7 @@ export default function LoginPage() {
 
     try {
       const result = await signIn(email, password, rememberMe)
-      
+
       // ✅ SECURITY: Handle account lockout
       if (result.locked) {
         setLockoutInfo({
@@ -60,7 +60,7 @@ export default function LoginPage() {
         showToast(result.error || 'Your account has been temporarily locked', 'error')
         return
       }
-      
+
       // ✅ EDGE CASE: Handle email not verified
       if (result.requires_verification) {
         setEmailNotVerified({
@@ -70,10 +70,10 @@ export default function LoginPage() {
         showToast(result.message || 'Please verify your email address', 'error')
         return
       }
-      
+
       if (result.error) {
         showToast(result.error, 'error')
-        
+
         // ✅ SECURITY: Show remaining attempts warning
         if (result.attemptsRemaining !== undefined && result.attemptsRemaining <= 2) {
           setAttemptsWarning(
@@ -82,15 +82,15 @@ export default function LoginPage() {
         }
       } else {
         showToast('You have been logged in successfully', 'success')
-        
+
         // ✅ ROLE-BASED REDIRECT: Use role to determine default redirect
         const userRole = result.user?.role
-        
+
         // Only use role-based redirect if no specific returnUrl was provided
         const redirectTo = !searchParams.get('returnUrl') && userRole
           ? getDefaultPathForRole(userRole)
           : returnUrl
-        
+
         router.push(redirectTo)
       }
     } catch (error) {
@@ -103,14 +103,14 @@ export default function LoginPage() {
   // Resend verification email
   const resendVerification = async () => {
     if (!emailNotVerified?.email) return
-    
+
     try {
       const response = await fetch('/api/auth/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: emailNotVerified.email })
       })
-      
+
       if (response.ok) {
         showToast('Verification email sent! Please check your inbox.', 'success')
       } else {
@@ -131,7 +131,7 @@ export default function LoginPage() {
         session_idle: 'You were logged out due to inactivity',
         invalid_tenant: 'Invalid tenant or tenant not found'
       }
-      
+
       const errorMessage = errorMessages[error as keyof typeof errorMessages] || 'An error occurred'
       showToast(errorMessage, 'error')
     }
@@ -139,7 +139,7 @@ export default function LoginPage() {
     if (message === 'registration_success') {
       showToast('Your account has been created successfully! Please log in.', 'success')
     }
-    
+
     if (message === 'email_verified') {
       showToast('Email verified successfully! You can now log in.', 'success')
     }
@@ -149,7 +149,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/5 via-background to-background px-4 py-16">
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
-      
+
       <Card className="relative w-full max-w-md border-border/80 shadow-2xl shadow-primary/5">
         <CardHeader className="space-y-3 text-center">
           {/* Logo */}
@@ -160,7 +160,7 @@ export default function LoginPage() {
               alt={companyName}
             />
           ) : (
-            <div 
+            <div
               className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-xl shadow-lg"
               style={{ backgroundColor: primaryColor }}
             >
@@ -169,12 +169,12 @@ export default function LoginPage() {
           )}
 
           <CardTitle className="text-2xl font-bold tracking-tight">
-            Sign in to your account
+            تسجيل الدخول إلى حسابك
           </CardTitle>
-          
+
           {tenant && (
             <CardDescription className="text-base">
-              Welcome to <span className="font-semibold text-foreground">{companyName}</span>
+              مرحباً بك في <span className="font-semibold text-foreground">{companyName}</span>
             </CardDescription>
           )}
         </CardHeader>
@@ -182,7 +182,7 @@ export default function LoginPage() {
         <CardContent className="space-y-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
-              label="Email address"
+              label="البريد الإلكتروني"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -198,7 +198,7 @@ export default function LoginPage() {
             />
 
             <PasswordInput
-              label="Password"
+              label="كلمة المرور"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -212,12 +212,12 @@ export default function LoginPage() {
                 <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
                 <div className="flex-1 space-y-1">
                   <h3 className="text-sm font-semibold text-destructive">
-                    Account Temporarily Locked
+                    الحساب مقفل مؤقتاً
                   </h3>
                   <p className="text-sm text-destructive/90">{lockoutInfo.message}</p>
                   {lockoutInfo.timeLeft && (
                     <p className="text-sm font-medium text-destructive">
-                      Try again in: {formatLockoutTime(lockoutInfo.timeLeft)}
+                      حاول مرة أخرى بعد: {formatLockoutTime(lockoutInfo.timeLeft)}
                     </p>
                   )}
                 </div>
@@ -231,10 +231,10 @@ export default function LoginPage() {
                 <div className="flex-1 space-y-2">
                   <div>
                     <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-300">
-                      Email Not Verified
+                      البريد الإلكتروني غير مُتحقق منه
                     </h3>
                     <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
-                      Please verify your email address before logging in.
+                      يرجى التحقق من بريدك الإلكتروني قبل تسجيل الدخول.
                     </p>
                   </div>
                   <Button
@@ -243,7 +243,7 @@ export default function LoginPage() {
                     size="sm"
                     className="text-xs"
                   >
-                    Resend Verification Email
+                    إعادة إرسال رابط التحقق
                   </Button>
                 </div>
               </div>
@@ -261,19 +261,19 @@ export default function LoginPage() {
 
             <div className="flex items-center justify-between gap-3 text-sm">
               <label className="flex items-center gap-2 cursor-pointer">
-                <Checkbox 
-                  id="remember-me" 
+                <Checkbox
+                  id="remember-me"
                   checked={rememberMe}
                   onCheckedChange={(checked) => setRememberMe(checked as boolean)}
                 />
-                <span className="text-muted-foreground">Remember me (7 days)</span>
+                <span className="text-muted-foreground">تذكرني (7 أيام)</span>
               </label>
 
-              <Link 
-                href="/forgot-password" 
+              <Link
+                href="/forgot-password"
                 className="font-medium text-primary hover:text-primary/80 transition"
               >
-                Forgot password?
+                نسيت كلمة المرور؟
               </Link>
             </div>
 
@@ -284,7 +284,7 @@ export default function LoginPage() {
               style={{ backgroundColor: primaryColor }}
             >
               <LogIn className="h-4 w-4" />
-              Sign in
+              تسجيل الدخول
             </Button>
           </form>
 
@@ -295,19 +295,19 @@ export default function LoginPage() {
             </div>
             <div className="relative flex justify-center text-sm">
               <span className="bg-card px-2 text-muted-foreground">
-                Need help?
+                تحتاج مساعدة؟
               </span>
             </div>
           </div>
 
           {/* Additional Info */}
           <div className="text-center text-sm text-muted-foreground">
-            Don't have an account?{' '}
-            <Link 
-              href="/contact" 
+            ليس لديك حساب؟{' '}
+            <Link
+              href="/contact"
               className="font-medium text-primary hover:text-primary/80 transition"
             >
-              Contact your administrator
+              تواصل مع المسؤول
             </Link>
           </div>
         </CardContent>
@@ -316,7 +316,7 @@ export default function LoginPage() {
       {/* Footer */}
       <div className="absolute bottom-4 left-0 right-0 text-center">
         <p className="text-xs text-muted-foreground">
-          Powered by HSA System - Multi-tenant Support Platform
+          مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
         </p>
         {tenant && (
           <p className="text-xs text-muted-foreground/70 mt-1">

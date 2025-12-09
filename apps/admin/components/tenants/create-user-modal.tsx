@@ -38,26 +38,40 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
+
 // Schema for assigning existing user
 const assignUserSchema = z.object({
-    auth_user_id: z.string().uuid("Must be a valid UUID"),
-    email: z.string().email("Invalid email address"),
-    full_name: z.string().min(2, "Name must be at least 2 characters").optional(),
+    auth_user_id: z.string().uuid("يجب أن يكون معرفاً صالحاً"),
+    email: z.string().email("البريد الإلكتروني غير صالح"),
+    full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").optional(),
     role: z.enum(["customer", "support_agent", "support_manager"]),
-    team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
-    avatar_url: z.string().url("Must be a valid URL").optional().nullable(),
+    team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
+    avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
     is_active: z.boolean().optional(),
-})
+}).refine(
+    (data) => data.role !== "support_agent" || (data.team_id && data.team_id.length > 0),
+    {
+        message: "يجب تعيين الوكيل إلى فريق",
+        path: ["team_id"],
+    }
+)
 
 // Schema for creating new user
 const createNewUserSchema = z.object({
-    email: z.string().email("Invalid email address"),
-    full_name: z.string().min(2, "Name must be at least 2 characters"),
+    email: z.string().email("البريد الإلكتروني غير صالح"),
+    full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل"),
     role: z.enum(["customer", "support_agent", "support_manager"]),
-    team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
-    password: z.string().min(8, "Password must be at least 8 characters").optional().or(z.literal("")),
+    team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
+    password: z.string().min(8, "يجب أن تكون كلمة المرور 8 أحرف على الأقل").optional().or(z.literal("")),
     send_invite: z.boolean(),
-})
+}).refine(
+    (data) => data.role !== "support_agent" || (data.team_id && data.team_id.length > 0),
+    {
+        message: "يجب تعيين الوكيل إلى فريق",
+        path: ["team_id"],
+    }
+)
+
 
 type CreateNewUserFormValues = z.infer<typeof createNewUserSchema>
 type AssignUserFormValues = z.infer<typeof assignUserSchema>
@@ -78,12 +92,12 @@ export function CreateUserModal({
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
     const [mode, setMode] = useState<"create" | "assign">("create")
-    
+
     // Auth users search (for assign mode)
     const [authUsers, setAuthUsers] = useState<ComboboxOption[]>([])
     const [authUsersLoading, setAuthUsersLoading] = useState(false)
     const [authUserQuery, setAuthUserQuery] = useState("")
-    
+
     // Teams search
     const [teams, setTeams] = useState<ComboboxOption[]>([])
     const [teamsLoading, setTeamsLoading] = useState(false)
@@ -101,7 +115,7 @@ export function CreateUserModal({
             send_invite: true,
         },
     })
-    
+
     // Form for assigning existing user
     const assignForm = useForm<AssignUserFormValues>({
         resolver: zodResolver(assignUserSchema),
@@ -115,19 +129,19 @@ export function CreateUserModal({
             is_active: true,
         },
     })
-    
+
     // Search auth users by email
     const searchAuthUsers = async (query: string) => {
         if (query.length < 2) {
             setAuthUsers([])
             return
         }
-        
+
         try {
             setAuthUsersLoading(true)
             const response = await fetch(`/api/admin/auth-users/search?q=${encodeURIComponent(query)}`)
             if (!response.ok) throw new Error("Failed to search users")
-            
+
             const data = await response.json()
             setAuthUsers(
                 data.users?.map((user: any) => ({
@@ -142,7 +156,7 @@ export function CreateUserModal({
             setAuthUsersLoading(false)
         }
     }
-    
+
     // Search teams by name
     const searchTeams = async (query: string) => {
         try {
@@ -151,12 +165,12 @@ export function CreateUserModal({
             if (query) {
                 params.set('search', query)
             }
-            
+
             const response = await fetch(
                 `/api/admin/tenants/${tenant.id}/teams?${params}`
             )
             if (!response.ok) throw new Error("Failed to search teams")
-            
+
             const data = await response.json()
             if (data.success && data.teams) {
                 setTeams(
@@ -173,7 +187,7 @@ export function CreateUserModal({
             setTeamsLoading(false)
         }
     }
-    
+
     // Debounce search functions
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -183,7 +197,7 @@ export function CreateUserModal({
         }, 300)
         return () => clearTimeout(timer)
     }, [authUserQuery])
-    
+
     useEffect(() => {
         const timer = setTimeout(() => {
             if (teamQuery) {
@@ -192,7 +206,7 @@ export function CreateUserModal({
         }, 300)
         return () => clearTimeout(timer)
     }, [teamQuery])
-    
+
     // Auto-fill email when auth user is selected (assign mode)
     useEffect(() => {
         const authUserId = assignForm.watch("auth_user_id")
@@ -206,14 +220,14 @@ export function CreateUserModal({
             }
         }
     }, [assignForm.watch("auth_user_id"), authUsers])
-    
+
     // Load initial teams when modal opens
     useEffect(() => {
         if (open) {
             searchTeams("")
         }
     }, [open])
-    
+
     // Reset forms when modal closes
     useEffect(() => {
         if (!open) {
@@ -245,10 +259,10 @@ export function CreateUserModal({
             }
 
             const data = await response.json()
-            
+
             toast({
                 title: "Success",
-                description: data.created_new_auth_user 
+                description: data.created_new_auth_user
                     ? `User created successfully${values.send_invite && !values.password ? '. A password reset email has been sent.' : ''}`
                     : "User created successfully",
             })
@@ -266,7 +280,7 @@ export function CreateUserModal({
             setLoading(false)
         }
     }
-    
+
     const onAssignSubmit = async (values: AssignUserFormValues) => {
         try {
             setLoading(true)
@@ -321,7 +335,7 @@ export function CreateUserModal({
                             Assign Existing
                         </TabsTrigger>
                     </TabsList>
-                    
+
                     {/* Create New User Tab */}
                     <TabsContent value="create" className="mt-4">
                         <Form {...createForm}>
@@ -380,26 +394,37 @@ export function CreateUserModal({
                                 <FormField
                                     control={createForm.control}
                                     name="team_id"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Team (Optional)</FormLabel>
-                                            <FormControl>
-                                                <Combobox
-                                                    options={teams}
-                                                    value={field.value || ""}
-                                                    onValueChange={field.onChange}
-                                                    onSearch={setTeamQuery}
-                                                    placeholder="Select a team..."
-                                                    searchPlaceholder="Search teams..."
-                                                    emptyText="No teams found"
-                                                    loading={teamsLoading}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
+                                    render={({ field }) => {
+                                        const selectedRole = createForm.watch("role")
+                                        const isAgentRole = selectedRole === "support_agent"
+                                        return (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    الفريق {isAgentRole ? "*" : "(اختياري)"}
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Combobox
+                                                        options={teams}
+                                                        value={field.value || ""}
+                                                        onValueChange={field.onChange}
+                                                        onSearch={setTeamQuery}
+                                                        placeholder="اختر الفريق..."
+                                                        searchPlaceholder="ابحث عن الفرق..."
+                                                        emptyText="لا توجد فرق"
+                                                        loading={teamsLoading}
+                                                    />
+                                                </FormControl>
+                                                {isAgentRole && (
+                                                    <FormDescription className="text-amber-600">
+                                                        يجب تعيين الوكيل إلى فريق
+                                                    </FormDescription>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )
+                                    }}
                                 />
-                                
+
                                 <FormField
                                     control={createForm.control}
                                     name="password"
@@ -416,7 +441,7 @@ export function CreateUserModal({
                                         </FormItem>
                                     )}
                                 />
-                                
+
                                 <FormField
                                     control={createForm.control}
                                     name="send_invite"
@@ -455,7 +480,7 @@ export function CreateUserModal({
                             </form>
                         </Form>
                     </TabsContent>
-                    
+
                     {/* Assign Existing User Tab */}
                     <TabsContent value="assign" className="mt-4">
                         <Form {...assignForm}>
@@ -540,24 +565,35 @@ export function CreateUserModal({
                                 <FormField
                                     control={assignForm.control}
                                     name="team_id"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Team (Optional)</FormLabel>
-                                            <FormControl>
-                                                <Combobox
-                                                    options={teams}
-                                                    value={field.value || ""}
-                                                    onValueChange={field.onChange}
-                                                    onSearch={setTeamQuery}
-                                                    placeholder="Select a team..."
-                                                    searchPlaceholder="Search teams..."
-                                                    emptyText="No teams found"
-                                                    loading={teamsLoading}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
+                                    render={({ field }) => {
+                                        const selectedRole = assignForm.watch("role")
+                                        const isAgentRole = selectedRole === "support_agent"
+                                        return (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    الفريق {isAgentRole ? "*" : "(اختياري)"}
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Combobox
+                                                        options={teams}
+                                                        value={field.value || ""}
+                                                        onValueChange={field.onChange}
+                                                        onSearch={setTeamQuery}
+                                                        placeholder="اختر الفريق..."
+                                                        searchPlaceholder="ابحث عن الفرق..."
+                                                        emptyText="لا توجد فرق"
+                                                        loading={teamsLoading}
+                                                    />
+                                                </FormControl>
+                                                {isAgentRole && (
+                                                    <FormDescription className="text-amber-600">
+                                                        يجب تعيين الوكيل إلى فريق
+                                                    </FormDescription>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )
+                                    }}
                                 />
 
                                 <DialogFooter>
