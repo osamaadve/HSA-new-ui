@@ -15,7 +15,7 @@ import { useAuth } from '@/app/providers'
 interface TicketRealtimeOptions {
   // For single ticket pages (detail view)
   ticketId?: string
-  
+
   // Callbacks for different events
   onTicketUpdate?: (ticket: any) => void
   onStatusChange?: (ticket: any, oldStatus: string, newStatus: string) => void
@@ -23,7 +23,7 @@ interface TicketRealtimeOptions {
   onAssignment?: (ticket: any) => void
   onNewTicket?: (ticket: any) => void
   onEscalation?: (ticket: any) => void
-  
+
   // Options
   enableToasts?: boolean
   enabled?: boolean
@@ -71,7 +71,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
       case 'INSERT':
         // New ticket created
         onNewTicket?.(ticket)
-        
+
         // Toast for new queue tickets (agents)
         if (enableToasts && !ticket.assignee_id && user?.role === 'support_agent') {
           toast({
@@ -88,7 +88,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
         // Status change detection
         if (oldTicket?.status !== ticket.status) {
           onStatusChange?.(ticket, oldTicket?.status || '', ticket.status)
-          
+
           if (enableToasts) {
             const statusLabels: Record<string, string> = {
               open: 'مفتوحة',
@@ -107,7 +107,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
         // Assignment detection
         if (oldTicket?.assignee_id !== ticket.assignee_id && ticket.assignee_id === user?.id) {
           onAssignment?.(ticket)
-          
+
           if (enableToasts) {
             toast({
               title: 'تم تعيين تذكرة لك',
@@ -119,7 +119,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
         // Escalation detection
         if (!oldTicket?.is_escalated && ticket.is_escalated) {
           onEscalation?.(ticket)
-          
+
           if (enableToasts && (user?.role === 'support_manager' || user?.role === 'system_admin')) {
             toast({
               title: 'تصعيد جديد',
@@ -230,8 +230,8 @@ export function useQueueRealtime(onRefresh: () => void) {
 // Supports both positional args and options object
 export function useTicketDetailRealtime(
   ticketId: string,
-  optionsOrOnTicketUpdate?: { onTicketUpdate?: () => void; onNewMessage?: () => void } | (() => void),
-  onNewMessage?: () => void
+  optionsOrOnTicketUpdate?: { onTicketUpdate?: (ticket?: any) => void; onNewMessage?: (message?: any) => void } | ((ticket?: any) => void),
+  onNewMessage?: (message?: any) => void
 ) {
   // Handle both calling conventions
   const options = typeof optionsOrOnTicketUpdate === 'function'
@@ -271,7 +271,7 @@ export function useConversationsRealtime(onRefresh: () => void) {
 
   const handleRefresh = useCallback(() => {
     const now = Date.now()
-    
+
     // Debounce: prevent refreshing more than once every 2 seconds
     if (now - lastRefreshRef.current < 2000) {
       // Schedule a delayed refresh if not already scheduled
@@ -285,7 +285,7 @@ export function useConversationsRealtime(onRefresh: () => void) {
       }
       return
     }
-    
+
     console.log('💬 Conversations: Activity detected, refreshing...')
     lastRefreshRef.current = now
     onRefresh()

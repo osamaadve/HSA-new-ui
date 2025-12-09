@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
-  
+
   const router = useRouter()
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!email) {
       showToast('Please enter your email address', 'error')
       return
@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
       })
 
       const result = await response.json()
-      
+
       if (response.ok) {
         setEmailSent(true)
         showToast('If an account with that email exists, you will receive a password reset link.', 'success')
@@ -79,16 +79,16 @@ export default function ForgotPasswordPage() {
                 alt={companyName}
               />
             ) : (
-              <div 
+              <div
                 className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
                 style={{ backgroundColor: primaryColor }}
               >
                 {companyName.charAt(0).toUpperCase()}
               </div>
             )}
-            
+
             <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-              Check Your Email
+              تحقق من بريدك الإلكتروني
             </h2>
           </div>
 
@@ -100,14 +100,14 @@ export default function ForgotPasswordPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 19v-8.93a2 2 0 01.89-1.664l7-4.666a2 2 0 012.22 0l7 4.666A2 2 0 0121 10.07V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.75-4.5M21 19l-6.75-4.5M12 12v7" />
                 </svg>
               </div>
-              
+
               <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                Reset Link Sent
+                تم إرسال رابط إعادة التعيين
               </h3>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                If an account with <span className="font-medium">{email}</span> exists, 
-                you will receive a password reset link shortly.
+                إذا كان هناك حساب باستخدام <span className="font-medium">{email}</span>،
+                ستتلقى رابط إعادة تعيين كلمة المرور قريباً.
               </p>
 
               <div className="space-y-3">
@@ -119,12 +119,12 @@ export default function ForgotPasswordPage() {
                   variant="outline"
                   className="w-full"
                 >
-                  Send Another Email
+                  إرسال بريد آخر
                 </Button>
-                
+
                 <Link href="/login">
                   <Button className="w-full" style={{ backgroundColor: primaryColor }}>
-                    Back to Login
+                    العودة لتسجيل الدخول
                   </Button>
                 </Link>
               </div>
@@ -142,14 +142,14 @@ export default function ForgotPasswordPage() {
                 </div>
                 <div className="ml-3">
                   <h3 className="text-sm font-medium text-blue-800 dark:text-blue-200">
-                    Didn't receive the email?
+                    لم تستلم البريد؟
                   </h3>
                   <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
                     <ul className="list-disc list-inside space-y-1">
-                      <li>Check your spam/junk folder</li>
-                      <li>Make sure you entered the correct email</li>
-                      <li>Wait a few minutes for delivery</li>
-                      <li>Contact support if you still need help</li>
+                      <li>تحقق من مجلد البريد العشوائي/غير المرغوب</li>
+                      <li>تأكد من إدخال البريد الصحيح</li>
+                      <li>انتظر بضع دقائق للتسليم</li>
+                      <li>تواصل مع الدعم إذا كنت لا تزال بحاجة للمساعدة</li>
                     </ul>
                   </div>
                 </div>
@@ -160,7 +160,7 @@ export default function ForgotPasswordPage() {
           {/* Footer */}
           <div className="text-center">
             <p className="text-xs text-gray-500">
-              Powered by HSA System - Multi-tenant Support Platform
+              مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
             </p>
             {tenant && (
               <p className="text-xs text-gray-400 mt-1">
@@ -185,39 +185,39 @@ export default function ForgotPasswordPage() {
               alt={companyName}
             />
           ) : (
-            <div 
+            <div
               className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
-          
+
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-            Forgot Your Password?
+            نسيت كلمة المرور؟
           </h2>
-          
+
           <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-            Enter your email address and we'll send you a link to reset your password.
+            أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.
           </p>
         </div>
 
         {/* Reset Form */}
         <Card>
           <CardHeader>
-            <CardTitle>Reset Password</CardTitle>
+            <CardTitle>إعادة تعيين كلمة المرور</CardTitle>
             <CardDescription>
-              We'll send a secure link to your email address
+              سنرسل رابطاً آمناً إلى بريدك الإلكتروني
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
               <Input
-                label="Email Address"
+                label="البريد الإلكتروني"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
+                placeholder="أدخل بريدك الإلكتروني"
                 required
                 autoComplete="email"
                 autoFocus
@@ -234,26 +234,26 @@ export default function ForgotPasswordPage() {
                 loading={loading}
                 style={{ backgroundColor: primaryColor }}
               >
-                Send Reset Link
+                إرسال رابط إعادة التعيين
               </Button>
             </form>
 
             {/* Footer Links */}
             <div className="mt-6 text-center space-y-2">
-              <Link 
-                href="/login" 
+              <Link
+                href="/login"
                 className="text-sm font-medium text-primary hover:text-primary/80"
               >
-                ← Back to Login
+                → العودة لتسجيل الدخول
               </Link>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                Remember your password?{' '}
-                <Link 
-                  href="/login" 
+                تتذكر كلمة المرور؟{' '}
+                <Link
+                  href="/login"
                   className="font-medium text-primary hover:text-primary/80"
                 >
-                  Sign in here
+                  سجل دخولك هنا
                 </Link>
               </p>
             </div>
@@ -271,11 +271,11 @@ export default function ForgotPasswordPage() {
               </div>
               <div className="ml-3">
                 <h3 className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                  Security Notice
+                  ملاحظة أمنية
                 </h3>
                 <div className="mt-1 text-sm text-amber-700 dark:text-amber-300">
-                  For security reasons, we don't confirm whether an email address 
-                  exists in our system. You'll only receive an email if your account exists.
+                  لأسباب أمنية، لا نؤكد ما إذا كان البريد الإلكتروني
+                  موجوداً في نظامنا. ستتلقى بريداً إلكترونياً فقط إذا كان حسابك موجوداً.
                 </div>
               </div>
             </div>

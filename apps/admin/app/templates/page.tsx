@@ -103,15 +103,15 @@ export default function TemplatesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_default: true }),
       })
-      
+
       if (!response.ok) throw new Error('Failed to update template')
-      
+
       toast({
         title: "Success",
         description: "Default template updated",
         variant: "success",
       })
-      
+
       fetchTemplates()
     } catch (error) {
       toast({
@@ -124,23 +124,23 @@ export default function TemplatesPage() {
 
   const handleDelete = async (templateId: string) => {
     if (!confirm('Are you sure you want to deactivate this template?')) return
-    
+
     try {
       const response = await fetch(`/api/admin/templates/${templateId}`, {
         method: 'DELETE',
       })
-      
+
       if (!response.ok) {
         const data = await response.json()
         throw new Error(data.error || 'Failed to delete template')
       }
-      
+
       toast({
         title: "Success",
         description: "Template deactivated",
         variant: "success",
       })
-      
+
       fetchTemplates()
     } catch (error: any) {
       toast({
@@ -151,53 +151,53 @@ export default function TemplatesPage() {
     }
   }
 
-  const filteredTemplates = templates.filter(t => 
+  const filteredTemplates = templates.filter(t =>
     t.name.toLowerCase().includes(query.toLowerCase()) ||
     t.industry.toLowerCase().includes(query.toLowerCase())
   )
 
   const stats = [
     {
-      title: "Total Templates",
+      title: "إجمالي القوالب",
       value: templates.length.toString(),
-      delta: `${templates.filter(t => t.is_active).length} active`,
+      delta: `${templates.filter(t => t.is_active).length} نشط`,
     },
     {
-      title: "Industries",
+      title: "الصناعات",
       value: Array.from(new Set(templates.map(t => t.industry))).length.toString(),
-      delta: "Unique categories",
+      delta: "الفئات الفريدة",
     },
     {
-      title: "Tenants Using",
+      title: "المستأجرون المستخدمون",
       value: templates.reduce((sum, t) => sum + (t.tenant_count || 0), 0).toString(),
-      delta: "Total deployments",
+      delta: "إجمالي النشر",
     },
     {
-      title: "Default",
-      value: templates.find(t => t.is_default)?.name || "None",
-      delta: "Primary template",
+      title: "الافتراضي",
+      value: templates.find(t => t.is_default)?.name || "لا يوجد",
+      delta: "القالب الرئيسي",
     },
   ]
 
   return (
     <AppShell
       navigation={systemAdminNavigation}
-      title="Template Management"
-      description="Manage industry-specific templates for tenant provisioning."
+      title="إدارة القوالب"
+      description="إدارة قوالب خاصة بالصناعة لتوفير المستأجرين."
       breadcrumbs={[
-        { label: "Dashboard", href: "/dashboard" },
-        { label: "Templates" },
+        { label: "لوحة التحكم", href: "/dashboard" },
+        { label: "القوالب" },
       ]}
       activeHref="/templates"
       actions={
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="sm" onClick={fetchTemplates}>
             <RefreshCw className="h-4 w-4" />
-            Refresh
+            تحديث
           </Button>
           <Button size="sm" onClick={() => setCreateModalOpen(true)}>
             <Plus className="h-4 w-4" />
-            Create Template
+            إنشاء قالب
           </Button>
         </div>
       }
@@ -220,14 +220,14 @@ export default function TemplatesPage() {
       <section className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card-soft">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-lg font-semibold">Templates</p>
+            <p className="text-lg font-semibold">القوالب</p>
             <p className="text-sm text-muted-foreground">
-              Industry-specific configurations for new tenants.
+              إعدادات خاصة بالصناعة للمستأجرين الجدد.
             </p>
           </div>
           <Input
             label=""
-            placeholder="Search templates..."
+            placeholder="البحث في القوالب..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             leftIcon={<Search className="h-4 w-4" />}
@@ -243,14 +243,14 @@ export default function TemplatesPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filteredTemplates.map((template) => {
               const colorClass = industryColors[template.industry] || industryColors.general
-              
+
               return (
                 <div
                   key={template.id}
                   className={cn(
                     "relative rounded-xl border-2 p-5 transition-all hover:shadow-md",
-                    template.is_default 
-                      ? "border-primary bg-primary/5" 
+                    template.is_default
+                      ? "border-primary bg-primary/5"
                       : "border-border"
                   )}
                 >
@@ -267,7 +267,7 @@ export default function TemplatesPage() {
                         </Badge>
                       </div>
                     </div>
-                    
+
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
@@ -282,32 +282,32 @@ export default function TemplatesPage() {
                           }}
                         >
                           <Pencil className="mr-2 h-4 w-4" />
-                          Edit
+                          تعديل
                         </DropdownMenuItem>
                         {!template.is_default && (
                           <DropdownMenuItem onClick={() => handleSetDefault(template.id)}>
                             <Check className="mr-2 h-4 w-4" />
-                            Set as Default
+                            تعيين كافتراضي
                           </DropdownMenuItem>
                         )}
                         {!template.is_default && (
-                          <DropdownMenuItem 
+                          <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => handleDelete(template.id)}
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
-                            Deactivate
+                            إلغاء التفعيل
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  
+
                   {/* Description */}
                   <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
-                    {template.description || "No description available."}
+                    {template.description || "لا يوجد وصف متاح."}
                   </p>
-                  
+
                   {/* Footer */}
                   <div className="mt-4 flex items-center justify-between">
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -316,11 +316,11 @@ export default function TemplatesPage() {
                     <div className="flex items-center gap-2">
                       {template.is_default && (
                         <Badge className="bg-primary text-primary-foreground">
-                          Default
+                          افتراضي
                         </Badge>
                       )}
                       <span className="text-xs text-muted-foreground">
-                        {template.tenant_count || 0} tenants
+                        {template.tenant_count || 0} مستأجر
                       </span>
                     </div>
                   </div>
@@ -333,9 +333,9 @@ export default function TemplatesPage() {
         {!loading && filteredTemplates.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <LayoutTemplate className="h-12 w-12 text-muted-foreground/50" />
-            <p className="mt-4 text-lg font-medium">No templates found</p>
+            <p className="mt-4 text-lg font-medium">لا توجد قوالب</p>
             <p className="text-sm text-muted-foreground">
-              {query ? "Try a different search term." : "Templates will appear here once created."}
+              {query ? "جرب مصطلح بحث مختلف." : "ستظهر القوالب هنا عند إنشائها."}
             </p>
           </div>
         )}

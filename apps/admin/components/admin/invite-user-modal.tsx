@@ -47,16 +47,22 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!formData.email || !formData.name || !formData.role) {
-      showToast('Please fill in all required fields', 'error')
+      showToast('يرجى ملء جميع الحقول المطلوبة', 'error')
       return
     }
 
     // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(formData.email)) {
-      showToast('Please enter a valid email address', 'error')
+      showToast('يرجى إدخال بريد إلكتروني صالح', 'error')
+      return
+    }
+
+    // Agent must have a team
+    if (formData.role === 'support_agent' && !formData.team_id) {
+      showToast('يجب تعيين الوكيل إلى فريق', 'error')
       return
     }
 
@@ -72,13 +78,13 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
       })
 
       const result = await response.json()
-      
+
       if (response.ok && result.success) {
         setInvitationDetails(result.invitation)
         setStep('success')
-        
+
         showToast(`Invitation has been sent to ${formData.email}`, 'success')
-        
+
         onSuccess()
       } else {
         showToast(result.error || 'Failed to send invitation', 'error')
@@ -149,7 +155,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                       placeholder="Enter full name"
                       required
                     />
-                    
+
                     <Input
                       label="Email Address*"
                       type="email"
@@ -186,19 +192,25 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                     {teams.length > 0 && (
                       <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          Team (Optional)
+                          الفريق {formData.role === 'support_agent' ? '*' : '(اختياري)'}
                         </label>
                         <Select
                           value={formData.team_id}
                           onChange={(e) => setFormData({ ...formData, team_id: e.target.value })}
+                          required={formData.role === 'support_agent'}
                         >
-                          <option value="">No team assigned</option>
+                          <option value="">بدون فريق</option>
                           {teams.map((team) => (
                             <option key={team.id} value={team.id}>
                               {team.name}
                             </option>
                           ))}
                         </Select>
+                        {formData.role === 'support_agent' && (
+                          <p className="mt-1 text-xs text-amber-600">
+                            يجب تعيين الوكيل إلى فريق
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -245,11 +257,11 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
-                  
+
                   <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                     Invitation Sent Successfully!
                   </h3>
-                  
+
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                     An invitation email has been sent to <span className="font-medium">{formData.email}</span>
                   </p>
@@ -265,7 +277,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                             {roleOptions.find(r => r.value === formData.role)?.label}
                           </Badge>
                         </div>
-                        
+
                         <div className="text-left space-y-2 text-sm text-gray-600 dark:text-gray-400">
                           <div>
                             <strong>Code:</strong> {invitationDetails.invitation_code}
