@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { Loader2 } from "lucide-react"
+import { Loader2, Eye, EyeOff } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -43,6 +43,7 @@ const formSchema = z.object({
     team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
     avatar_url: z.string().url("Must be a valid URL").optional().nullable(),
     is_active: z.boolean().optional(),
+    password: z.string().min(6, "Password must be at least 6 characters").optional().or(z.literal('')),
 })
 
 interface EditUserModalProps {
@@ -62,6 +63,7 @@ export function EditUserModal({
 }: EditUserModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [showPassword, setShowPassword] = useState(false)
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -72,6 +74,7 @@ export function EditUserModal({
             team_id: null,
             avatar_url: null,
             is_active: true,
+            password: "",
         },
     })
 
@@ -84,7 +87,8 @@ export function EditUserModal({
                 role: user.role,
                 team_id: user.team_id || null,
                 avatar_url: user.avatar_url || null,
-                is_active: user.is_active ?? true,
+                is_active: user.status ?? true,
+                password: "",
             })
         }
     }, [user, open, form])
@@ -94,7 +98,7 @@ export function EditUserModal({
 
         try {
             setLoading(true)
-            
+
             // Only send fields that have changed
             const updates: any = {}
             if (values.email && values.email !== user.email) updates.email = values.email
@@ -104,6 +108,9 @@ export function EditUserModal({
             if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
             if (values.is_active !== undefined && values.is_active !== user.is_active) {
                 updates.is_active = values.is_active
+            }
+            if (values.password && values.password.trim() !== '') {
+                updates.password = values.password
             }
 
             const response = await fetch(`/api/admin/tenants/${tenant.id}/users/${user.id}`, {
@@ -118,7 +125,7 @@ export function EditUserModal({
             }
 
             const data = await response.json()
-            
+
             if (!data.success) {
                 throw new Error(data.error || "Failed to update user")
             }
@@ -212,9 +219,9 @@ export function EditUserModal({
                                 <FormItem>
                                     <FormLabel>Team ID (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input 
-                                            placeholder="UUID of team" 
-                                            {...field} 
+                                        <Input
+                                            placeholder="UUID of team"
+                                            {...field}
                                             value={field.value || ""}
                                         />
                                     </FormControl>
@@ -233,12 +240,48 @@ export function EditUserModal({
                                 <FormItem>
                                     <FormLabel>Avatar URL (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input 
-                                            placeholder="https://example.com/avatar.jpg" 
-                                            {...field} 
+                                        <Input
+                                            placeholder="https://example.com/avatar.jpg"
+                                            {...field}
                                             value={field.value || ""}
                                         />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>New Password (Optional)</FormLabel>
+                                    <FormControl>
+                                        <div className="relative">
+                                            <Input
+                                                type={showPassword ? "text" : "password"}
+                                                placeholder="Leave empty to keep current password"
+                                                {...field}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                                                onClick={() => setShowPassword(!showPassword)}
+                                            >
+                                                {showPassword ? (
+                                                    <EyeOff className="h-4 w-4 text-muted-foreground" />
+                                                ) : (
+                                                    <Eye className="h-4 w-4 text-muted-foreground" />
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </FormControl>
+                                    <FormDescription>
+                                        Enter a new password only if you want to change it
+                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
