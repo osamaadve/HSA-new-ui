@@ -11,6 +11,7 @@ const updateUserSchema = z.object({
     team_id: z.string().uuid('Invalid team ID').nullable().optional(),
     avatar_url: z.string().url('Invalid avatar URL').nullable().optional(),
     is_active: z.boolean().optional(),
+    password: z.string().min(6, 'Password must be at least 6 characters').optional(),
 })
 
 /**
@@ -21,13 +22,13 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
     try {
         const tenantId = params.id
         const userId = params.userId
-        
+
         console.log('🔍 Fetching tenant user:', {
             tenantId,
             userId,
             adminUserId: context.userId
         })
-        
+
         const supabase = createSupabaseAdminClient()
 
         const { data, error } = await supabase.rpc('admin_get_tenant_user_by_id', {
@@ -80,15 +81,56 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
             tenantId,
             userId,
             updates: Object.keys(validated),
-            admin: context.user?.email
+            adminUserId: context.userId
         })
 
         const supabase = createSupabaseAdminClient()
 
+        // Handle password update separately using auth.admin API
+        const hasPasswordUpdate = validated.password && validated.password.trim().length >= 6
+        if (hasPasswordUpdate) {
+            // First, get the user's auth_user_id from the tenant schema
+            const { data: tenantUser } = await supabase.rpc('admin_get_tenant_user_by_id', {
+                tenant_id_param: tenantId,
+                user_id_param: userId
+            })
+
+            if (tenantUser?.success && tenantUser.user?.auth_user_id) {
+                // Update password using Supabase Auth Admin API
+                const { error: passwordError } = await supabase.auth.admin.updateUserById(
+                    tenantUser.user.auth_user_id,
+                    { password: validated.password }
+                )
+
+                if (passwordError) {
+                    console.error('❌ Error updating password:', passwordError)
+                    return NextResponse.json(
+                        { error: 'Failed to update password', details: passwordError.message },
+                        { status: 500 }
+                    )
+                }
+
+                console.log('✅ Password updated successfully for user:', userId)
+            }
+        }
+
+        // Remove password from validated data before sending to RPC
+        const { password, ...userDataWithoutPassword } = validated as any
+
+        // If only password was updated and no other fields, return success
+        if (hasPasswordUpdate && Object.keys(userDataWithoutPassword).length === 0) {
+            console.log('✅ Only password was updated, no other fields to update')
+            return NextResponse.json({
+                success: true,
+                message: 'Password updated successfully'
+            })
+        }
+
+        // Update other user fields if present
         const { data, error } = await supabase.rpc('admin_update_tenant_user', {
             tenant_id_param: tenantId,
             user_id_param: userId,
-            user_data: validated as any
+            user_data: userDataWithoutPassword
         })
 
         if (error) {
