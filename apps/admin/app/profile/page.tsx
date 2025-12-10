@@ -8,6 +8,7 @@ import { Badge, RoleBadge } from '@/components/ui/badge'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { ProtectedRoute } from '@/components/auth/protected-route'
+import { NotificationPreferencesForm } from '@/components/notifications/notification-preferences-form'
 
 function ProfileContent() {
   const { user, updateUser } = useAuth()
@@ -256,95 +257,8 @@ function ProfileContent() {
             </CardContent>
           </Card>
 
-          {/* Preferences */}
-          <Card>
-            <CardHeader>
-              <CardTitle>التفضيلات</CardTitle>
-              <CardDescription>تخصيص تجربتك</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleProfileUpdate} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium">السمة</label>
-                    <select
-                      className="w-full mt-1 px-3 py-2 border border-input rounded-md"
-                      value={formData.theme}
-                      onChange={(e) => setFormData({ ...formData, theme: e.target.value })}
-                      disabled={!isEditing}
-                    >
-                      <option value="system">النظام</option>
-                      <option value="light">فاتح</option>
-                      <option value="dark">داكن</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium">اللغة</label>
-                    <select
-                      className="w-full mt-1 px-3 py-2 border border-input rounded-md"
-                      value={formData.language}
-                      onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                      disabled={!isEditing}
-                    >
-                      <option value="en">الإنجليزية</option>
-                      <option value="ar">العربية</option>
-                      <option value="es">الإسبانية</option>
-                      <option value="fr">الفرنسية</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Notification Preferences */}
-                <div>
-                  <label className="text-sm font-medium mb-3 block">تفضيلات الإشعارات</label>
-                  <div className="space-y-2">
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id="email-notifications"
-                        checked={formData.notifications.email}
-                        onChange={(e) => setFormData({
-                          ...formData,
-                          notifications: { ...formData.notifications, email: e.target.checked }
-                        })}
-                        disabled={!isEditing}
-                        className="rounded border-input"
-                      />
-                      <label htmlFor="email-notifications" className="text-sm">إشعارات البريد الإلكتروني</label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id="push-notifications"
-                        checked={formData.notifications.push}
-                        onChange={(e) => setFormData({
-                          ...formData,
-                          notifications: { ...formData.notifications, push: e.target.checked }
-                        })}
-                        disabled={!isEditing}
-                        className="rounded border-input"
-                      />
-                      <label htmlFor="push-notifications" className="text-sm">الإشعارات الفورية</label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="checkbox"
-                        id="sms-notifications"
-                        checked={formData.notifications.sms}
-                        onChange={(e) => setFormData({
-                          ...formData,
-                          notifications: { ...formData.notifications, sms: e.target.checked }
-                        })}
-                        disabled={!isEditing}
-                        className="rounded border-input"
-                      />
-                      <label htmlFor="sms-notifications" className="text-sm">إشعارات SMS</label>
-                    </div>
-                  </div>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
+          {/* Notification Preferences */}
+          <NotificationPreferencesForm />
 
           {/* Security */}
           <Card>

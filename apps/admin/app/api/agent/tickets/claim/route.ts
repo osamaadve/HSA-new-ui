@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Agent Claim Ticket API
@@ -50,6 +51,25 @@ export const POST = withAgentContext(async (request, context) => {
         { error: data?.error || 'Failed to claim ticket' },
         { status: 409 } // Conflict - ticket already claimed
       )
+    }
+
+    // Send notification to the agent about the assignment
+    if (data?.data) {
+      try {
+        await createNotification({
+          userId: context.userId,
+          ...NotificationTemplates.ticketAssigned(
+            data.data.ticket_number || 'N/A',
+            data.data.subject || 'Ticket'
+          ),
+          data: {
+            ticket_id: ticket_id,
+            ticket_number: data.data.ticket_number
+          }
+        })
+      } catch (notificationError) {
+        console.warn('Failed to send claim notification:', notificationError)
+      }
     }
 
     return NextResponse.json({

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Manager Ticket Force Reassign API
@@ -59,6 +60,25 @@ export const POST = withManagerContext(async (request, context, params) => {
         { error: data.error || 'Failed to reassign ticket' },
         { status: 400 }
       )
+    }
+
+    // Send notification to the new assignee
+    if (data?.ticket) {
+      try {
+        await createNotification({
+          userId: assignee_id,
+          ...NotificationTemplates.ticketAssigned(
+            data.ticket.ticket_number || 'N/A',
+            data.ticket.subject || 'Ticket'
+          ),
+          data: {
+            ticket_id: ticketId,
+            ticket_number: data.ticket.ticket_number
+          }
+        })
+      } catch (notificationError) {
+        console.warn('Failed to send reassignment notification:', notificationError)
+      }
     }
 
     return NextResponse.json({

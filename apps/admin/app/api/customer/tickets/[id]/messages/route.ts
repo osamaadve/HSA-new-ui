@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Customer Ticket Messages API
@@ -168,6 +169,33 @@ export const POST = withAuthenticatedContext(async (request, context, params) =>
         { error: 'Failed to send message' },
         { status: 500 }
       )
+    }
+
+    // Send notification to assigned agent about customer reply
+    if (ticket.assignee?.id) {
+      try {
+        // Get customer name for notification
+        const { data: customer } = await supabase
+          .schema('template')
+          .from('users')
+          .select('full_name')
+          .eq('id', context.userId)
+          .single()
+
+        await createNotification({
+          userId: ticket.assignee.id,
+          ...NotificationTemplates.messageReceived(
+            ticket.ticket_number || 'N/A',
+            customer?.full_name || 'العميل'
+          ),
+          data: {
+            ticket_id: ticketId,
+            message_id: data?.id
+          }
+        })
+      } catch (notificationError) {
+        console.warn('Failed to send customer reply notification:', notificationError)
+      }
     }
 
     return NextResponse.json(

@@ -4,6 +4,7 @@ import {
   withAuthenticatedContext,
   withSystemAdminContext 
 } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Tickets Individual API using Database Functions
@@ -97,6 +98,18 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
       )
     }
 
+    // If priority is being changed, get current ticket for comparison
+    let oldTicket = null
+    if (allowedUpdates.priority_id) {
+      const { data: ticketData } = await supabase.rpc('get_ticket', {
+        p_tenant_id: context.tenantId,
+        p_ticket_id: ticketId,
+        p_user_id: context.userId,
+        p_user_role: context.userRole
+      })
+      oldTicket = ticketData
+    }
+
     // Call RPC function
     const { data, error } = await supabase.rpc('update_ticket', {
       p_tenant_id: context.tenantId,
@@ -117,6 +130,37 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
         { error: 'Failed to update ticket' },
         { status: 500 }
       )
+    }
+
+    // Send notification if priority was changed
+    if (allowedUpdates.priority_id && oldTicket && oldTicket.priority?.id !== allowedUpdates.priority_id) {
+      try {
+        // Get new priority name
+        const { data: priority } = await supabase
+          .schema('template')
+          .from('ticket_priorities')
+          .select('name')
+          .eq('id', allowedUpdates.priority_id)
+          .single()
+
+        // Notify assignee (if exists and not the one making the change)
+        if (oldTicket.assignee?.id && oldTicket.assignee.id !== context.userId) {
+          await createNotification({
+            userId: oldTicket.assignee.id,
+            ...NotificationTemplates.priorityChanged(
+              oldTicket.ticket_number || 'N/A',
+              priority?.name || 'Unknown'
+            ),
+            data: {
+              ticket_id: ticketId,
+              old_priority: oldTicket.priority?.name,
+              new_priority: priority?.name
+            }
+          })
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send priority change notification:', notificationError)
+      }
     }
 
     return NextResponse.json({ data })
