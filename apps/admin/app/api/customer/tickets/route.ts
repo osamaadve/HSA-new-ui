@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSchemaContext } from '@/lib/api/with-schema-context'
+import { createBatchNotifications, getTeamMemberIds, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Customer Tickets API
@@ -168,6 +169,29 @@ export const POST = withSchemaContext(async (request, context) => {
         { error: 'Failed to create ticket' },
         { status: 500 }
       )
+    }
+
+    // Send notifications to team members about new ticket
+    if (data?.id && data?.team_id) {
+      try {
+        const teamMemberIds = await getTeamMemberIds(data.team_id)
+        if (teamMemberIds.length > 0) {
+          await createBatchNotifications({
+            userIds: teamMemberIds,
+            ...NotificationTemplates.ticketCreated(
+              data.ticket_number || 'NEW',
+              data.subject || subject
+            ),
+            data: {
+              ticket_id: data.id,
+              ticket_number: data.ticket_number
+            }
+          })
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send ticket creation notifications:', notificationError)
+        // Don't fail the request if notifications fail
+      }
     }
 
     return NextResponse.json(

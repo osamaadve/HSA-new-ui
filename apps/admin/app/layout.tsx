@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { Providers } from './providers'
 import { TenantProvider } from '@/lib/tenant-context'
+import { NotificationPermissionBanner } from '@/components/notifications/notification-permission-banner'
 
 export const metadata: Metadata = {
   title: 'HSA Admin Dashboard',
@@ -130,6 +131,7 @@ export default function RootLayout({
         <Providers>
           <TenantProvider initialTenant={tenantData}>
             {children}
+            <NotificationPermissionBanner />
           </TenantProvider>
         </Providers>
       </body>

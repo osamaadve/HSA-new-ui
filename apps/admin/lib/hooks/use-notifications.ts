@@ -228,18 +228,46 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
     }
 }
 
-// Helper: Play notification sound
+// Helper: Play notification sound using Web Audio API
 function playNotificationSound(priority: string) {
     try {
-        const audio = new Audio(
-            priority === 'urgent' ? '/sounds/urgent.mp3' : '/sounds/notification.mp3'
-        )
-        audio.volume = 0.3
-        audio.play().catch(() => {
-            // Ignore errors if sound can't play
-        })
+        if (typeof window === 'undefined' || !window.AudioContext) return
+
+        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+        const oscillator = audioContext.createOscillator()
+        const gainNode = audioContext.createGain()
+
+        oscillator.connect(gainNode)
+        gainNode.connect(audioContext.destination)
+
+        // Different sounds for different priorities
+        if (priority === 'urgent') {
+            // Urgent: three quick high beeps
+            oscillator.frequency.value = 880
+            oscillator.type = 'sine'
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime)
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3)
+            oscillator.start(audioContext.currentTime)
+            oscillator.stop(audioContext.currentTime + 0.3)
+        } else if (priority === 'high') {
+            // High: two medium beeps
+            oscillator.frequency.value = 660
+            oscillator.type = 'sine'
+            gainNode.gain.setValueAtTime(0.08, audioContext.currentTime)
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.25)
+            oscillator.start(audioContext.currentTime)
+            oscillator.stop(audioContext.currentTime + 0.25)
+        } else {
+            // Normal: soft single tone
+            oscillator.frequency.value = 440
+            oscillator.type = 'sine'
+            gainNode.gain.setValueAtTime(0.05, audioContext.currentTime)
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15)
+            oscillator.start(audioContext.currentTime)
+            oscillator.stop(audioContext.currentTime + 0.15)
+        }
     } catch (error) {
-        // Ignore sound errors
+        // Ignore sound errors - audio may not be available
     }
 }
 

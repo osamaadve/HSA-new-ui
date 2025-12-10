@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Agent Ticket Status API
@@ -39,6 +40,23 @@ export const PATCH = withAgentContext(async (request, context, params) => {
       )
     }
 
+    // Get ticket before update to compare status and get requester
+    const { data: ticket, error: ticketError } = await supabase.rpc('get_ticket', {
+      p_tenant_id: context.tenantId,
+      p_ticket_id: ticketId,
+      p_user_id: context.userId,
+      p_user_role: context.userRole
+    })
+
+    if (ticketError || !ticket) {
+      return NextResponse.json(
+        { error: 'Ticket not found' },
+        { status: 404 }
+      )
+    }
+
+    const oldStatus = ticket.status
+
     // Update ticket status
     const { data, error } = await supabase.rpc('update_ticket', {
       p_tenant_id: context.tenantId,
@@ -56,6 +74,45 @@ export const PATCH = withAgentContext(async (request, context, params) => {
         { error: 'Failed to update ticket status' },
         { status: 500 }
       )
+    }
+
+    // Send notifications about status change
+    if (oldStatus !== status) {
+      try {
+        // Notify assignee (if not the one making the change)
+        if (ticket.assignee?.id && ticket.assignee.id !== context.userId) {
+          await createNotification({
+            userId: ticket.assignee.id,
+            ...NotificationTemplates.ticketStatusChanged(
+              ticket.ticket_number || 'N/A',
+              oldStatus,
+              status
+            ),
+            data: {
+              ticket_id: ticketId,
+              old_status: oldStatus,
+              new_status: status
+            }
+          })
+        }
+
+        // Notify customer if ticket is resolved or closed
+        if ((status === 'resolved' || status === 'closed') && ticket.requester?.id) {
+          await createNotification({
+            userId: ticket.requester.id,
+            type: 'ticket_updated',
+            title: `تذكرة ${ticket.ticket_number} ${status === 'resolved' ? 'تم حلها' : 'مغلقة'}`,
+            content: `تم ${status === 'resolved' ? 'حل' : 'إغلاق'} تذكرتك "${ticket.subject || 'Ticket'}"`,
+            priority: 'medium',
+            data: {
+              ticket_id: ticketId,
+              new_status: status
+            }
+          })
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send status change notifications:', notificationError)
+      }
     }
 
     return NextResponse.json({

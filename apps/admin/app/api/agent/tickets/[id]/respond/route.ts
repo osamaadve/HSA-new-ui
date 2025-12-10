@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Agent Respond to Ticket API
@@ -109,6 +110,33 @@ export const POST = withAgentContext(async (request, context, params) => {
         p_updates: { first_response_at: new Date().toISOString() },
         p_user_id: context.userId
       })
+    }
+
+    // Send notification to customer for public replies (not internal notes)
+    if (!is_internal && ticket.requester?.id && ticket.requester.id !== context.userId) {
+      try {
+        // Get agent name for notification
+        const { data: agent } = await supabase
+          .schema('template')
+          .from('users')
+          .select('full_name')
+          .eq('id', context.userId)
+          .single()
+
+        await createNotification({
+          userId: ticket.requester.id,
+          ...NotificationTemplates.messageReceived(
+            ticket.ticket_number || 'N/A',
+            agent?.full_name || 'الدعم الفني'
+          ),
+          data: {
+            ticket_id: ticketId,
+            message_id: message?.id
+          }
+        })
+      } catch (notificationError) {
+        console.warn('Failed to send message notification:', notificationError)
+      }
     }
 
     return NextResponse.json({
