@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
     try {
-        const supabase = createClient()
+        const supabase = await createSupabaseServerClient()
 
         // Get current user
         const { data: { user }, error: authError } = await supabase.auth.getUser()
