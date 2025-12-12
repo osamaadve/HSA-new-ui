@@ -135,26 +135,18 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
     // Send notification if priority was changed
     if (allowedUpdates.priority_id && oldTicket && oldTicket.priority?.id !== allowedUpdates.priority_id) {
       try {
-        // Get new priority name
-        const { data: priority } = await supabase
-          .schema('template')
-          .from('ticket_priorities')
-          .select('name')
-          .eq('id', allowedUpdates.priority_id)
-          .single()
-
         // Notify assignee (if exists and not the one making the change)
         if (oldTicket.assignee?.id && oldTicket.assignee.id !== context.userId) {
           await createNotification({
+            tenantId: context.tenantId,
             userId: oldTicket.assignee.id,
             ...NotificationTemplates.priorityChanged(
               oldTicket.ticket_number || 'N/A',
-              priority?.name || 'Unknown'
+              'تم التحديث'
             ),
             data: {
               ticket_id: ticketId,
-              old_priority: oldTicket.priority?.name,
-              new_priority: priority?.name
+              old_priority: oldTicket.priority?.name
             }
           })
         }

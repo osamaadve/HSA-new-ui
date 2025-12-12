@@ -1,59 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/notifications/mark-all-read
- * Marks all unread notifications as read for the current user
+ * Marks all notifications as read for the current user
  */
-export async function POST(request: NextRequest) {
+export const POST = withAuthenticatedContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            )
-        }
-
-        // Get user from template schema
-        const { data: schemaUser, error: userError } = await supabase
-            .schema('template')
-            .from('users')
-            .select('id')
-            .eq('auth_user_id', user.id)
-            .single()
-
-        if (userError || !schemaUser) {
-            return NextResponse.json(
-                { error: 'User not found in tenant schema' },
-                { status: 404 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
         // Mark all as read using RPC function
-        const { data: updatedCount, error: updateError } = await supabase
-            .schema('template')
-            .rpc('mark_all_notifications_read', {
-                p_user_id: schemaUser.id
-            })
+        const { data: updatedCount, error: updateError } = await supabase.rpc(
+            'mark_all_notifications_read_for_user',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId
+            }
+        )
 
         if (updateError) {
-            console.error('Error marking all notifications as read:', updateError)
+            console.error('Error marking all as read:', updateError)
             return NextResponse.json(
-                { error: 'Failed to mark all notifications as read' },
+                { error: 'Failed to mark all as read' },
                 { status: 500 }
             )
         }
 
         return NextResponse.json({
             success: true,
-            updated_count: updatedCount || 0,
-            message: `Marked ${updatedCount || 0} notifications as read`
+            updated: updatedCount || 0
         })
 
     } catch (error) {
@@ -63,4 +48,4 @@ export async function POST(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})

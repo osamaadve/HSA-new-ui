@@ -49,16 +49,19 @@ export default function CustomerTicketsPage() {
     const [searchQuery, setSearchQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
 
-    // Real-time updates - auto-refresh on ticket changes
-    useTicketListRealtime(() => loadTickets())
+    // Real-time updates - silent refresh (no loading spinner)
+    useTicketListRealtime(() => loadTickets(true))
 
     useEffect(() => {
         loadTickets()
     }, [statusFilter])
 
-    const loadTickets = async () => {
+    const loadTickets = async (silentRefresh = false) => {
         try {
-            setLoading(true)
+            // Only show loading spinner on initial load, not on background refreshes
+            if (!silentRefresh) {
+                setLoading(true)
+            }
             const params = new URLSearchParams()
             if (statusFilter !== 'all') params.append('status', statusFilter)
             if (searchQuery) params.append('search', searchQuery)
@@ -71,7 +74,9 @@ export default function CustomerTicketsPage() {
         } catch (error) {
             console.error('Error loading tickets:', error)
         } finally {
-            setLoading(false)
+            if (!silentRefresh) {
+                setLoading(false)
+            }
         }
     }
 

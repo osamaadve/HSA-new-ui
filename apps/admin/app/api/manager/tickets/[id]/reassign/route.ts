@@ -66,6 +66,7 @@ export const POST = withManagerContext(async (request, context, params) => {
     if (data?.ticket) {
       try {
         await createNotification({
+          tenantId: context.tenantId,
           userId: assignee_id,
           ...NotificationTemplates.ticketAssigned(
             data.ticket.ticket_number || 'N/A',

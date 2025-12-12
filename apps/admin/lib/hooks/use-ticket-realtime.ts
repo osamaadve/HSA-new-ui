@@ -195,13 +195,48 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
 // Specialized hooks for specific use cases
 // =====================================================
 
-// Hook for ticket list pages (Customer/Agent My Tickets)
+// Hook for ticket list pages (Customer/Agent My Tickets) with debouncing
 export function useTicketListRealtime(onRefresh: () => void) {
+  const lastRefreshRef = useRef<number>(0)
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const { user } = useAuth()
+
+  const handleRefresh = useCallback(() => {
+    const now = Date.now()
+
+    // Debounce: prevent refreshing more than once every 3 seconds
+    if (now - lastRefreshRef.current < 3000) {
+      // Schedule a delayed refresh if not already scheduled
+      if (!debounceTimeoutRef.current) {
+        debounceTimeoutRef.current = setTimeout(() => {
+          console.log('🎫 Ticket list: Debounced refresh triggered')
+          lastRefreshRef.current = Date.now()
+          debounceTimeoutRef.current = null
+          onRefresh()
+        }, 3000)
+      }
+      return
+    }
+
+    console.log('🎫 Ticket list: Refreshing...')
+    lastRefreshRef.current = now
+    onRefresh()
+  }, [onRefresh])
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current)
+      }
+    }
+  }, [])
+
   return useTicketRealtime({
-    onTicketUpdate: onRefresh,
-    onStatusChange: onRefresh,
-    onAssignment: onRefresh,
-    enableToasts: true
+    onTicketUpdate: handleRefresh,
+    onStatusChange: handleRefresh,
+    onAssignment: handleRefresh,
+    enableToasts: false  // Disable toasts here - let NotificationToastProvider handle it
   })
 }
 

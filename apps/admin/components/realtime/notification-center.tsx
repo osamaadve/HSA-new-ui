@@ -2,14 +2,16 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useNotifications } from '@/lib/hooks/use-notifications'
+import { useAuth } from '@/app/providers'
 import { formatRelativeTime } from '@/lib/utils'
 import { 
   X, Bell, CheckCheck, Plus, User, Edit3, MessageSquare, 
-  AlertTriangle, Clock, Settings, Sparkles 
+  AlertTriangle, Clock, Settings, Sparkles, Trash2, ExternalLink
 } from 'lucide-react'
 
 interface NotificationCenterProps {
@@ -18,13 +20,15 @@ interface NotificationCenterProps {
 
 export function NotificationCenter({ onClose }: NotificationCenterProps) {
   const router = useRouter()
+  const { user } = useAuth()
   const {
     notifications,
     unreadCount,
     loading,
     error,
     markAsRead,
-    markAllAsRead
+    markAllAsRead,
+    deleteNotification
   } = useNotifications({ limit: 50 })
 
   // Request notification permission on mount
@@ -47,6 +51,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
       priority_changed: <AlertTriangle className={iconClasses} />,
       sla_breach: <AlertTriangle className={iconClasses} />,
       sla_warning: <Clock className={iconClasses} />,
+      escalated: <AlertTriangle className={iconClasses} />,
       system: <Settings className={iconClasses} />
     }
 
@@ -84,17 +89,37 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
     return styles[priority] || styles.medium
   }
 
+  // Get role-specific ticket path
+  const getTicketPath = (ticketId: string) => {
+    switch (user?.role) {
+      case 'customer':
+        return `/my-tickets/${ticketId}`
+      case 'support_agent':
+        return `/agent-tickets/${ticketId}`
+      case 'support_manager':
+      case 'system_admin':
+        return `/manager-tickets/${ticketId}`
+      default:
+        return `/tickets/${ticketId}`
+    }
+  }
+
   const handleNotificationClick = async (notification: typeof notifications[0]) => {
     // Mark as read
     if (!notification.is_read) {
       await markAsRead(notification.id)
     }
 
-    // Navigate to related item
+    // Navigate to related item with role-specific path
     if (notification.data?.ticket_id) {
-      router.push(`/tickets/${notification.data.ticket_id}`)
+      router.push(getTicketPath(notification.data.ticket_id))
       onClose?.()
     }
+  }
+
+  const handleDelete = async (e: React.MouseEvent, notificationId: string) => {
+    e.stopPropagation() // Prevent triggering the notification click
+    await deleteNotification(notificationId)
   }
 
   return (
@@ -123,6 +148,18 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
           </div>
           
           <div className="flex items-center gap-1">
+            {/* Settings link */}
+            <Link href="/profile#notifications" onClick={() => onClose?.()}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 hover:bg-primary/10 text-muted-foreground hover:text-primary"
+                title="إعدادات الإشعارات"
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            </Link>
+            
             {unreadCount > 0 && (
               <Button
                 variant="ghost"
@@ -210,9 +247,22 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                         `}>
                           {notification.title}
                         </p>
-                        {!notification.is_read && (
-                          <span className="h-2 w-2 rounded-full bg-primary flex-shrink-0 mt-1.5 animate-pulse" />
-                        )}
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {!notification.is_read && (
+                            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                          )}
+                          {/* Delete button - shows on hover */}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity
+                              hover:bg-destructive/10 hover:text-destructive"
+                            onClick={(e) => handleDelete(e, notification.id)}
+                            title="حذف الإشعار"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </div>
 
                       <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
@@ -231,9 +281,14 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                            notification.priority === 'medium' ? 'متوسط' : 'منخفض'}
                         </Badge>
 
-                        <span className="text-[11px] text-muted-foreground/70">
-                          {formatRelativeTime(notification.created_at)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-muted-foreground/70">
+                            {formatRelativeTime(notification.created_at)}
+                          </span>
+                          {notification.data?.ticket_id && (
+                            <ExternalLink className="h-3 w-3 text-muted-foreground/50" />
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>

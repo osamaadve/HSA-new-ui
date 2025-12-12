@@ -115,19 +115,12 @@ export const POST = withAgentContext(async (request, context, params) => {
     // Send notification to customer for public replies (not internal notes)
     if (!is_internal && ticket.requester?.id && ticket.requester.id !== context.userId) {
       try {
-        // Get agent name for notification
-        const { data: agent } = await supabase
-          .schema('template')
-          .from('users')
-          .select('full_name')
-          .eq('id', context.userId)
-          .single()
-
         await createNotification({
+          tenantId: context.tenantId,
           userId: ticket.requester.id,
           ...NotificationTemplates.messageReceived(
             ticket.ticket_number || 'N/A',
-            agent?.full_name || 'الدعم الفني'
+            'الدعم الفني'
           ),
           data: {
             ticket_id: ticketId,

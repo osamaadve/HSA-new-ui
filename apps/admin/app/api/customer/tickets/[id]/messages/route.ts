@@ -174,19 +174,12 @@ export const POST = withAuthenticatedContext(async (request, context, params) =>
     // Send notification to assigned agent about customer reply
     if (ticket.assignee?.id) {
       try {
-        // Get customer name for notification
-        const { data: customer } = await supabase
-          .schema('template')
-          .from('users')
-          .select('full_name')
-          .eq('id', context.userId)
-          .single()
-
         await createNotification({
+          tenantId: context.tenantId,
           userId: ticket.assignee.id,
           ...NotificationTemplates.messageReceived(
             ticket.ticket_number || 'N/A',
-            customer?.full_name || 'العميل'
+            'العميل'
           ),
           data: {
             ticket_id: ticketId,
