@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -8,16 +9,14 @@ export const dynamic = 'force-dynamic'
  * Lists notifications for the current user
  * Query params: limit, offset, unread_only
  */
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
@@ -27,35 +26,17 @@ export async function GET(request: NextRequest) {
         const offset = parseInt(searchParams.get('offset') || '0')
         const unreadOnly = searchParams.get('unread_only') === 'true'
 
-        // Get user from template schema
-        const { data: schemaUser, error: userError } = await supabase
-            .schema('template')
-            .from('users')
-            .select('id')
-            .eq('auth_user_id', user.id)
-            .single()
-
-        if (userError || !schemaUser) {
-            return NextResponse.json(
-                { error: 'User not found in tenant schema' },
-                { status: 404 }
-            )
-        }
-
-        // Build query
-        let query = supabase
-            .schema('template')
-            .from('notifications')
-            .select('*', { count: 'exact' })
-            .eq('user_id', schemaUser.id)
-            .order('created_at', { ascending: false })
-            .range(offset, offset + limit - 1)
-
-        if (unreadOnly) {
-            query = query.eq('is_read', false)
-        }
-
-        const { data: notifications, error: notificationsError, count } = await query
+        // Get notifications using RPC function
+        const { data: notifications, error: notificationsError } = await supabase.rpc(
+            'get_user_notifications',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId,
+                p_limit: limit,
+                p_offset: offset,
+                p_unread_only: unreadOnly
+            }
+        )
 
         if (notificationsError) {
             console.error('Error fetching notifications:', notificationsError)
@@ -68,7 +49,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
             data: notifications || [],
             meta: {
-                total: count || 0,
                 limit,
                 offset
             }
@@ -81,37 +61,20 @@ export async function GET(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})
 
 /**
  * POST /api/notifications
  * Creates a test notification (for development/testing)
  */
-export async function POST(request: NextRequest) {
+export const POST = withAuthenticatedContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            )
-        }
-
-        // Get user from template schema
-        const { data: schemaUser, error: userError } = await supabase
-            .schema('template')
-            .from('users')
-            .select('id')
-            .eq('auth_user_id', user.id)
-            .single()
-
-        if (userError || !schemaUser) {
-            return NextResponse.json(
-                { error: 'User not found in tenant schema' },
-                { status: 404 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
@@ -126,16 +89,18 @@ export async function POST(request: NextRequest) {
         } = body
 
         // Create notification using RPC function
-        const { data: notificationId, error: createError } = await supabase
-            .schema('template')
-            .rpc('create_notification', {
-                p_user_id: schemaUser.id,
+        const { data: notificationId, error: createError } = await supabase.rpc(
+            'create_notification_for_user',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId,
                 p_type: type,
                 p_title: title,
                 p_content: content,
                 p_priority: priority,
                 p_data: data
-            })
+            }
+        )
 
         if (createError) {
             console.error('Error creating notification:', createError)
@@ -145,25 +110,9 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Fetch the created notification
-        const { data: notification, error: fetchError } = await supabase
-            .schema('template')
-            .from('notifications')
-            .select('*')
-            .eq('id', notificationId)
-            .single()
-
-        if (fetchError) {
-            console.error('Error fetching created notification:', fetchError)
-            return NextResponse.json(
-                { error: 'Notification created but failed to fetch' },
-                { status: 500 }
-            )
-        }
-
         return NextResponse.json({
             success: true,
-            data: notification
+            data: { id: notificationId }
         }, { status: 201 })
 
     } catch (error) {
@@ -173,4 +122,4 @@ export async function POST(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})
