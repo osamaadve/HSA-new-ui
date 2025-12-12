@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -7,40 +8,25 @@ export const dynamic = 'force-dynamic'
  * GET /api/notifications/unread-count
  * Returns the count of unread notifications for the current user
  */
-export async function GET(request: NextRequest) {
+export const GET = withAuthenticatedContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
-            )
-        }
-
-        // Get user from template schema
-        const { data: schemaUser, error: userError } = await supabase
-            .schema('template')
-            .from('users')
-            .select('id')
-            .eq('auth_user_id', user.id)
-            .single()
-
-        if (userError || !schemaUser) {
-            return NextResponse.json(
-                { error: 'User not found in tenant schema' },
-                { status: 404 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
         // Get unread count using RPC function
-        const { data: count, error: countError } = await supabase
-            .schema('template')
-            .rpc('get_unread_notification_count', {
-                p_user_id: schemaUser.id
-            })
+        const { data: count, error: countError } = await supabase.rpc(
+            'get_unread_notification_count_for_user',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId
+            }
+        )
 
         if (countError) {
             console.error('Error getting unread count:', countError)
@@ -61,4 +47,4 @@ export async function GET(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})

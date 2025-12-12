@@ -16,6 +16,12 @@ const Toaster = dynamic(
   { ssr: false }
 )
 
+// Load NotificationToastProvider client-side only
+const NotificationToastProvider = dynamic(
+  () => import("@/components/realtime/notification-toast-provider").then(mod => mod.NotificationToastProvider),
+  { ssr: false }
+)
+
 // Types
 interface User {
   id: string
@@ -492,7 +498,9 @@ export function Providers({ children }: ProvidersProps) {
           <LoadingProvider>
             <ToastProvider>
               <AuthProvider>
-                {children}
+                <NotificationToastProvider>
+                  {children}
+                </NotificationToastProvider>
               </AuthProvider>
             </ToastProvider>
           </LoadingProvider>

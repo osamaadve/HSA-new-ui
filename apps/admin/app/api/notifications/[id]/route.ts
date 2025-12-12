@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
+import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -7,49 +8,52 @@ export const dynamic = 'force-dynamic'
  * PATCH /api/notifications/[id]
  * Marks a notification as read
  */
-export async function PATCH(
-    request: NextRequest,
-    { params }: { params: { id: string } }
-) {
+export const PATCH = withAuthenticatedContext(async (request, context, params) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
-        const notificationId = params.id
+        const notificationId = params?.params?.id
+        if (!notificationId) {
+            return NextResponse.json(
+                { error: 'Notification ID is required' },
+                { status: 400 }
+            )
+        }
 
         // Mark as read using RPC function
-        const { data: success, error: updateError } = await supabase
-            .schema('template')
-            .rpc('mark_notification_as_read', {
+        const { data: success, error: updateError } = await supabase.rpc(
+            'mark_notification_read_for_user',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId,
                 p_notification_id: notificationId
-            })
+            }
+        )
 
         if (updateError) {
-            console.error('Error marking notification as read:', updateError)
+            console.error('Error marking as read:', updateError)
             return NextResponse.json(
-                { error: 'Failed to mark notification as read' },
+                { error: 'Failed to mark as read' },
                 { status: 500 }
             )
         }
 
         if (!success) {
             return NextResponse.json(
-                { error: 'Notification not found or already read' },
+                { error: 'Notification not found or access denied' },
                 { status: 404 }
             )
         }
 
         return NextResponse.json({
-            success: true,
-            message: 'Notification marked as read'
+            success: true
         })
 
     } catch (error) {
@@ -59,52 +63,40 @@ export async function PATCH(
             { status: 500 }
         )
     }
-}
+})
 
 /**
  * DELETE /api/notifications/[id]
  * Deletes a notification
  */
-export async function DELETE(
-    request: NextRequest,
-    { params }: { params: { id: string } }
-) {
+export const DELETE = withAuthenticatedContext(async (request, context, params) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
+        if (!context.tenantId || !context.userId) {
             return NextResponse.json(
-                { error: 'Unauthorized' },
-                { status: 401 }
+                { error: 'Tenant and user context required' },
+                { status: 400 }
             )
         }
 
-        // Get user from template schema
-        const { data: schemaUser, error: userError } = await supabase
-            .schema('template')
-            .from('users')
-            .select('id')
-            .eq('auth_user_id', user.id)
-            .single()
-
-        if (userError || !schemaUser) {
+        const notificationId = params?.params?.id
+        if (!notificationId) {
             return NextResponse.json(
-                { error: 'User not found in tenant schema' },
-                { status: 404 }
+                { error: 'Notification ID is required' },
+                { status: 400 }
             )
         }
 
-        const notificationId = params.id
-
-        // Delete notification (only if owned by user)
-        const { error: deleteError } = await supabase
-            .schema('template')
-            .from('notifications')
-            .delete()
-            .eq('id', notificationId)
-            .eq('user_id', schemaUser.id)
+        // Delete using RPC function
+        const { data: success, error: deleteError } = await supabase.rpc(
+            'delete_notification_for_user',
+            {
+                p_tenant_id: context.tenantId,
+                p_user_id: context.userId,
+                p_notification_id: notificationId
+            }
+        )
 
         if (deleteError) {
             console.error('Error deleting notification:', deleteError)
@@ -114,9 +106,15 @@ export async function DELETE(
             )
         }
 
+        if (!success) {
+            return NextResponse.json(
+                { error: 'Notification not found or access denied' },
+                { status: 404 }
+            )
+        }
+
         return NextResponse.json({
-            success: true,
-            message: 'Notification deleted'
+            success: true
         })
 
     } catch (error) {
@@ -126,4 +124,4 @@ export async function DELETE(
             { status: 500 }
         )
     }
-}
+})

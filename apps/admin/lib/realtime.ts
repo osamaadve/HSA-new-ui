@@ -249,8 +249,20 @@ export class RealtimeManager {
         
       case 'support_manager':
       case 'system_admin':
-        // Managers and admins can see all records
+        // Managers and admins can see all records EXCEPT notifications (still user-specific)
+        if (table === 'notifications') {
+          return customFilter ? `and(user_id=eq.${this.userId},${customFilter})` : `user_id=eq.${this.userId}`
+        }
         return customFilter
+    }
+
+    // Handle notifications for all roles - everyone only sees their own notifications
+    if (table === 'notifications') {
+      const notificationFilter = `user_id=eq.${this.userId}`
+      if (customFilter) {
+        return `and(${notificationFilter},${customFilter})`
+      }
+      return notificationFilter
     }
 
     // Combine role filter with custom filter

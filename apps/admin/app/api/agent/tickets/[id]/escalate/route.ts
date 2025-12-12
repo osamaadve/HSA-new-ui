@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
+import { createNotification } from '@/lib/notifications'
 
 // =====================================================
 // Agent Escalate Ticket API
@@ -62,6 +63,40 @@ export const POST = withAgentContext(async (
       agentId: context.userId,
       reason
     })
+
+    // Send notification to managers about escalation
+    if (data?.ticket) {
+      try {
+        // Get managers for notification (using RPC to get team managers)
+        const { data: managers } = await supabase.rpc(
+          'get_managers_for_notification',
+          { p_tenant_id: context.tenantId }
+        )
+
+        // Notify each manager about the escalation
+        if (managers && managers.length > 0) {
+          for (const manager of managers) {
+            await createNotification({
+              tenantId: context.tenantId,
+              userId: manager.id,
+              type: 'escalated' as any,
+              title: `تصعيد تذكرة: ${data.ticket.ticket_number || ticketId}`,
+              content: `تم تصعيد تذكرة: ${reason}`,
+              priority: 'high',
+              data: {
+                ticket_id: ticketId,
+                ticket_number: data.ticket.ticket_number,
+                escalation_reason: reason,
+                escalation_type: escalationType
+              }
+            })
+          }
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send escalation notification:', notificationError)
+        // Don't fail the request if notification fails
+      }
+    }
 
     return NextResponse.json({
       success: true,

@@ -57,6 +57,7 @@ export const POST = withAgentContext(async (request, context) => {
     if (data?.data) {
       try {
         await createNotification({
+          tenantId: context.tenantId,
           userId: context.userId,
           ...NotificationTemplates.ticketAssigned(
             data.data.ticket_number || 'N/A',

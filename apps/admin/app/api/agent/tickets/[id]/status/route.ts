@@ -82,6 +82,7 @@ export const PATCH = withAgentContext(async (request, context, params) => {
         // Notify assignee (if not the one making the change)
         if (ticket.assignee?.id && ticket.assignee.id !== context.userId) {
           await createNotification({
+            tenantId: context.tenantId,
             userId: ticket.assignee.id,
             ...NotificationTemplates.ticketStatusChanged(
               ticket.ticket_number || 'N/A',
@@ -99,6 +100,7 @@ export const PATCH = withAgentContext(async (request, context, params) => {
         // Notify customer if ticket is resolved or closed
         if ((status === 'resolved' || status === 'closed') && ticket.requester?.id) {
           await createNotification({
+            tenantId: context.tenantId,
             userId: ticket.requester.id,
             type: 'ticket_updated',
             title: `تذكرة ${ticket.ticket_number} ${status === 'resolved' ? 'تم حلها' : 'مغلقة'}`,

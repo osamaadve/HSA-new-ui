@@ -174,9 +174,10 @@ export const POST = withSchemaContext(async (request, context) => {
     // Send notifications to team members about new ticket
     if (data?.id && data?.team_id) {
       try {
-        const teamMemberIds = await getTeamMemberIds(data.team_id)
+        const teamMemberIds = await getTeamMemberIds(context.tenantId, data.team_id)
         if (teamMemberIds.length > 0) {
           await createBatchNotifications({
+            tenantId: context.tenantId,
             userIds: teamMemberIds,
             ...NotificationTemplates.ticketCreated(
               data.ticket_number || 'NEW',
