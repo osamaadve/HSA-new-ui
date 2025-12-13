@@ -38,6 +38,14 @@ export const POST = withManagerContext(async (request, context, params) => {
       )
     }
 
+    // Get current ticket to capture old assignee for notification
+    const { data: oldTicket } = await supabase.rpc('get_ticket', {
+      p_tenant_id: context.tenantId,
+      p_ticket_id: ticketId,
+      p_user_id: context.userId,
+      p_user_role: 'support_manager'
+    })
+
     // Call the force_reassign function
     const { data, error } = await supabase.rpc('force_reassign', {
       p_tenant_id: context.tenantId,
@@ -77,6 +85,22 @@ export const POST = withManagerContext(async (request, context, params) => {
             ticket_number: data.ticket.ticket_number
           }
         })
+
+        // Notify old assignee that they've been unassigned (if different from new assignee)
+        if (oldTicket?.assignee?.id && oldTicket.assignee.id !== assignee_id) {
+          await createNotification({
+            tenantId: context.tenantId,
+            userId: oldTicket.assignee.id,
+            ...NotificationTemplates.ticketUnassigned(
+              data.ticket.ticket_number || 'N/A',
+              data.ticket.subject || 'Ticket'
+            ),
+            data: {
+              ticket_id: ticketId,
+              new_assignee_id: assignee_id
+            }
+          })
+        }
       } catch (notificationError) {
         console.warn('Failed to send reassignment notification:', notificationError)
       }
