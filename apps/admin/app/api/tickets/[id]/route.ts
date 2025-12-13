@@ -4,7 +4,7 @@ import {
   withAuthenticatedContext,
   withSystemAdminContext 
 } from '@/lib/api/with-schema-context'
-import { createNotification, NotificationTemplates } from '@/lib/notifications'
+import { createNotification, createBatchNotifications, getTeamMemberIds, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Tickets Individual API using Database Functions
@@ -98,9 +98,9 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
       )
     }
 
-    // If priority is being changed, get current ticket for comparison
+    // If priority, team, or category is being changed, get current ticket for comparison
     let oldTicket = null
-    if (allowedUpdates.priority_id) {
+    if (allowedUpdates.priority_id || allowedUpdates.team_id || allowedUpdates.category_id) {
       const { data: ticketData } = await supabase.rpc('get_ticket', {
         p_tenant_id: context.tenantId,
         p_ticket_id: ticketId,
@@ -152,6 +152,68 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
         }
       } catch (notificationError) {
         console.warn('Failed to send priority change notification:', notificationError)
+      }
+    }
+
+    // Send notification if team was changed
+    if (allowedUpdates.team_id && oldTicket && oldTicket.team?.id !== allowedUpdates.team_id) {
+      try {
+        // Notify all members of the new team
+        const newTeamMemberIds = await getTeamMemberIds(context.tenantId, allowedUpdates.team_id)
+        if (newTeamMemberIds.length > 0) {
+          await createBatchNotifications({
+            tenantId: context.tenantId,
+            userIds: newTeamMemberIds,
+            ...NotificationTemplates.teamChanged(
+              oldTicket.ticket_number || 'N/A',
+              oldTicket.subject || 'Ticket'
+            ),
+            data: {
+              ticket_id: ticketId,
+              old_team_id: oldTicket.team?.id
+            }
+          })
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send team change notification:', notificationError)
+      }
+    }
+
+    // Send notification if category was changed
+    if (allowedUpdates.category_id && oldTicket && oldTicket.category?.id !== allowedUpdates.category_id) {
+      try {
+        // Notify assignee about category change (if exists and not the one making the change)
+        if (oldTicket.assignee?.id && oldTicket.assignee.id !== context.userId) {
+          // Get the new category name
+          let categoryName = 'جديد'
+          try {
+            const { data: categoryData } = await supabase.rpc('get_category_by_id', {
+              p_tenant_id: context.tenantId,
+              p_category_id: allowedUpdates.category_id
+            })
+            if (categoryData?.name) {
+              categoryName = categoryData.name
+            }
+          } catch {
+            // Use default category name if fetch fails
+          }
+
+          await createNotification({
+            tenantId: context.tenantId,
+            userId: oldTicket.assignee.id,
+            ...NotificationTemplates.categoryChanged(
+              oldTicket.ticket_number || 'N/A',
+              categoryName
+            ),
+            data: {
+              ticket_id: ticketId,
+              old_category_id: oldTicket.category?.id,
+              new_category_id: allowedUpdates.category_id
+            }
+          })
+        }
+      } catch (notificationError) {
+        console.warn('Failed to send category change notification:', notificationError)
       }
     }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
-import { createNotification } from '@/lib/notifications'
+import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
 // Agent Escalate Ticket API
@@ -91,6 +91,21 @@ export const POST = withAgentContext(async (
               }
             })
           }
+        }
+
+        // Notify customer about escalation (so they know their issue is being prioritized)
+        if (data.ticket.requester?.id) {
+          await createNotification({
+            tenantId: context.tenantId,
+            userId: data.ticket.requester.id,
+            ...NotificationTemplates.escalationNotice(
+              data.ticket.ticket_number || 'N/A'
+            ),
+            data: {
+              ticket_id: ticketId,
+              ticket_number: data.ticket.ticket_number
+            }
+          })
         }
       } catch (notificationError) {
         console.warn('Failed to send escalation notification:', notificationError)

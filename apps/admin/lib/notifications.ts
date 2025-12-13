@@ -225,6 +225,36 @@ export const NotificationTemplates = {
         title: `تحذير SLA: ${ticketNumber}`,
         content: `موعد SLA ينتهي خلال ${minutesRemaining} دقيقة`,
         priority: 'high' as NotificationPriority
+    }),
+
+    // New templates for additional notification scenarios
+
+    teamChanged: (ticketNumber: string, ticketTitle: string) => ({
+        type: 'team_assignment' as NotificationType,
+        title: `تذكرة جديدة للفريق: ${ticketNumber}`,
+        content: `تم إسناد تذكرة "${ticketTitle}" إلى فريقك`,
+        priority: 'medium' as NotificationPriority
+    }),
+
+    categoryChanged: (ticketNumber: string, newCategory: string) => ({
+        type: 'ticket_updated' as NotificationType,
+        title: `تغيير التصنيف: ${ticketNumber}`,
+        content: `تم تغيير تصنيف التذكرة إلى "${newCategory}"`,
+        priority: 'low' as NotificationPriority
+    }),
+
+    ticketUnassigned: (ticketNumber: string, ticketTitle: string) => ({
+        type: 'ticket_updated' as NotificationType,
+        title: `تم إلغاء إسناد التذكرة: ${ticketNumber}`,
+        content: `لم تعد مسؤولاً عن تذكرة "${ticketTitle}"`,
+        priority: 'medium' as NotificationPriority
+    }),
+
+    escalationNotice: (ticketNumber: string) => ({
+        type: 'ticket_updated' as NotificationType,
+        title: `تصعيد التذكرة: ${ticketNumber}`,
+        content: `تم تصعيد تذكرتك للحصول على معالجة أسرع`,
+        priority: 'medium' as NotificationPriority
     })
 }
 
