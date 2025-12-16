@@ -476,16 +476,55 @@ className = "bg-[#0066CC] text-white";
 
 ## Features Included
 
-✅ Floating chat bubble  
-✅ Expandable chat window  
-✅ Real-time message display  
-✅ Source citations from KB  
-✅ Loading states  
-✅ Session persistence  
-✅ Ticket context support  
-✅ Keyboard shortcuts (Enter to send)  
-✅ Auto-scroll to latest message  
-✅ Mobile responsive
+### Original Features ✅
+
+- Floating chat bubble
+- Expandable chat window
+- Real-time message display
+- Source citations from KB
+- Loading states
+- Session persistence
+- Ticket context support
+- Keyboard shortcuts (Enter to send)
+- Auto-scroll to latest message
+- Mobile responsive
+
+### New Enhancements (Dec 2025) ✅
+
+| Feature                 | File                                   |
+| ----------------------- | -------------------------------------- |
+| **Streaming Responses** | `api/chat/rag/stream/route.ts`         |
+| **Markdown Rendering**  | `chat-message.tsx`                     |
+| **Syntax Highlighting** | Uses `react-syntax-highlighter`        |
+| **Message Feedback**    | 👍/👎 buttons with `api/chat/feedback` |
+| **Suggested Questions** | `suggestion-chips.tsx`                 |
+| **Typing Indicator**    | `typing-indicator.tsx`                 |
+| **Talk to Human**       | Handoff with `api/chat/handoff`        |
+| **Create Ticket**       | `create-ticket-dialog.tsx`             |
+| **File Attachments**    | `file-upload.tsx`                      |
+| **Sound Notifications** | Toggle in widget header                |
+
+### Dependencies Added
+
+```bash
+npm install react-markdown remark-gfm react-syntax-highlighter @radix-ui/react-tooltip
+npm install -D @types/react-syntax-highlighter
+```
+
+---
+
+## 📁 Current Component Structure
+
+```
+apps/admin/components/chat/
+├── chat-widget.tsx         # Main widget (streaming, handoff, tickets)
+├── chat-message.tsx        # Markdown rendering + feedback
+├── typing-indicator.tsx    # Animated dots
+├── suggestion-chips.tsx    # Clickable questions
+├── file-upload.tsx         # Attachments
+├── create-ticket-dialog.tsx # Create ticket from chat
+└── agent-kb-search.tsx     # Agent KB search panel
+```
 
 ---
 

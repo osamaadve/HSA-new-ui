@@ -1,0 +1,274 @@
+"use client"
+
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
+import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism"
+import { cn } from "@/lib/utils"
+import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy } from "lucide-react"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
+interface Source {
+  title: string
+  article_id: string
+  similarity: number
+}
+
+interface ChatMessageProps {
+  id: string
+  role: "user" | "assistant"
+  content: string
+  sources?: Source[]
+  feedback?: "positive" | "negative" | null
+  createdAt: string
+  onFeedback?: (messageId: string, feedback: "positive" | "negative") => void
+  isStreaming?: boolean
+}
+
+export function ChatMessage({
+  id,
+  role,
+  content,
+  sources,
+  feedback,
+  createdAt,
+  onFeedback,
+  isStreaming = false,
+}: ChatMessageProps) {
+  const [copiedCode, setCopiedCode] = useState<string | null>(null)
+
+  const copyToClipboard = async (code: string) => {
+    await navigator.clipboard.writeText(code)
+    setCopiedCode(code)
+    setTimeout(() => setCopiedCode(null), 2000)
+  }
+
+  return (
+    <div className={cn("flex gap-3", role === "user" && "flex-row-reverse")}>
+      {/* Avatar */}
+      <div
+        className={cn(
+          "flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium",
+          role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"
+        )}
+      >
+        {role === "user" ? "You" : "AI"}
+      </div>
+
+      {/* Content */}
+      <div
+        className={cn(
+          "flex flex-col gap-1 max-w-[85%]",
+          role === "user" && "items-end"
+        )}
+      >
+        <div
+          className={cn(
+            "rounded-lg px-3 py-2 text-sm",
+            role === "user"
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted"
+          )}
+        >
+          {role === "user" ? (
+            <p className="whitespace-pre-wrap">{content}</p>
+          ) : (
+            <div className="prose prose-sm dark:prose-invert max-w-none">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  code({ node, className, children, ...props }) {
+                    const match = /language-(\w+)/.exec(className || "")
+                    const codeString = String(children).replace(/\n$/, "")
+                    
+                    if (match) {
+                      return (
+                        <div className="relative group my-2">
+                          <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 bg-background/80"
+                              onClick={() => copyToClipboard(codeString)}
+                            >
+                              {copiedCode === codeString ? (
+                                <Check className="h-3 w-3 text-green-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
+                          <SyntaxHighlighter
+                            style={oneDark}
+                            language={match[1]}
+                            PreTag="div"
+                            className="rounded-md !mt-0 !mb-0"
+                            customStyle={{ fontSize: "12px" }}
+                          >
+                            {codeString}
+                          </SyntaxHighlighter>
+                        </div>
+                      )
+                    }
+                    
+                    return (
+                      <code
+                        className="bg-muted-foreground/20 px-1 py-0.5 rounded text-xs"
+                        {...props}
+                      >
+                        {children}
+                      </code>
+                    )
+                  },
+                  p({ children }) {
+                    return <p className="mb-2 last:mb-0">{children}</p>
+                  },
+                  ul({ children }) {
+                    return <ul className="list-disc pl-4 mb-2">{children}</ul>
+                  },
+                  ol({ children }) {
+                    return <ol className="list-decimal pl-4 mb-2">{children}</ol>
+                  },
+                  li({ children }) {
+                    return <li className="mb-1">{children}</li>
+                  },
+                  a({ href, children }) {
+                    return (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {children}
+                      </a>
+                    )
+                  },
+                  blockquote({ children }) {
+                    return (
+                      <blockquote className="border-l-2 border-muted-foreground/50 pl-3 italic">
+                        {children}
+                      </blockquote>
+                    )
+                  },
+                  table({ children }) {
+                    return (
+                      <div className="overflow-x-auto my-2">
+                        <table className="min-w-full divide-y divide-border">
+                          {children}
+                        </table>
+                      </div>
+                    )
+                  },
+                  th({ children }) {
+                    return (
+                      <th className="px-2 py-1 text-left text-xs font-medium bg-muted">
+                        {children}
+                      </th>
+                    )
+                  },
+                  td({ children }) {
+                    return (
+                      <td className="px-2 py-1 text-xs border-t">
+                        {children}
+                      </td>
+                    )
+                  },
+                }}
+              >
+                {content}
+              </ReactMarkdown>
+              {isStreaming && (
+                <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ml-0.5" />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sources */}
+        {sources && sources.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1">
+            <TooltipProvider>
+              {sources.slice(0, 3).map((source, i) => (
+                <Tooltip key={i}>
+                  <TooltipTrigger asChild>
+                    <button className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground bg-muted/50 px-2 py-0.5 rounded">
+                      <ExternalLink className="h-3 w-3" />
+                      <span className="truncate max-w-[100px]">
+                        {source.title}
+                      </span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{source.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {Math.round(source.similarity * 100)}% match
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+            </TooltipProvider>
+          </div>
+        )}
+
+        {/* Feedback & Timestamp */}
+        <div className="flex items-center gap-2 mt-1">
+          {/* Feedback buttons for assistant messages */}
+          {role === "assistant" && onFeedback && !isStreaming && (
+            <div className="flex items-center gap-1">
+              {feedback ? (
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  {feedback === "positive" ? (
+                    <>
+                      <ThumbsUp className="h-3 w-3 text-green-500" />
+                      Thanks!
+                    </>
+                  ) : (
+                    <>
+                      <ThumbsDown className="h-3 w-3 text-red-500" />
+                      Noted
+                    </>
+                  )}
+                </span>
+              ) : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 hover:text-green-500"
+                    onClick={() => onFeedback(id, "positive")}
+                  >
+                    <ThumbsUp className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 hover:text-red-500"
+                    onClick={() => onFeedback(id, "negative")}
+                  >
+                    <ThumbsDown className="h-3 w-3" />
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Timestamp */}
+          <span className="text-[10px] text-muted-foreground">
+            {new Date(createdAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}

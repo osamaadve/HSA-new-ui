@@ -11,6 +11,7 @@ import {
   ClipboardList,
   LayoutTemplate,
   MessageSquare,
+  BookOpen,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -67,6 +68,11 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "الفريق",
     href: "/manager-team",
     icon: <Users2 className="h-4 w-4" />,
+  },
+  {
+    label: "قاعدة المعرفة",
+    href: "/knowledge-base",
+    icon: <BookOpen className="h-4 w-4" />,
   },
   {
     label: "المحادثات",

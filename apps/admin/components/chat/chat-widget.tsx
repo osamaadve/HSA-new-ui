@@ -1,17 +1,16 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import { Send, Loader2, Bot, X, MessageCircle, ExternalLink } from "lucide-react"
+import { useState, useRef, useEffect, useCallback } from "react"
+import { Send, Bot, X, MessageCircle, Volume2, VolumeX, UserPlus, Ticket, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { ChatMessage } from "./chat-message"
+import { TypingIndicator } from "./typing-indicator"
+import { SuggestionChips } from "./suggestion-chips"
+import { CreateTicketDialog } from "./create-ticket-dialog"
+import { useToast } from "@/components/ui/use-toast"
 
 interface Source {
   title: string
@@ -24,7 +23,13 @@ interface Message {
   role: "user" | "assistant"
   content: string
   sources?: Source[]
+  feedback?: "positive" | "negative" | null
   created_at: string
+}
+
+interface Suggestion {
+  id: string
+  question: string
 }
 
 interface ChatWidgetProps {
@@ -37,16 +42,39 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+  const [streaming, setStreaming] = useState(false)
+  const [streamingContent, setStreamingContent] = useState("")
   const [sessionId, setSessionId] = useState<string>()
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [showTicketDialog, setShowTicketDialog] = useState(false)
+  const [handoffPending, setHandoffPending] = useState(false)
+  const [handoffRequested, setHandoffRequested] = useState(false)
+  
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const { toast } = useToast()
+
+  // Load sound preference from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem("chat-sound-enabled")
+    setSoundEnabled(saved === "true")
+  }, [])
+
+  // Fetch suggestions on open
+  useEffect(() => {
+    if (isOpen && suggestions.length === 0 && messages.length === 0) {
+      fetchSuggestions()
+    }
+  }, [isOpen])
 
   // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
-  }, [messages])
+  }, [messages, streamingContent])
 
   // Focus input on open
   useEffect(() => {
@@ -55,10 +83,141 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
   }, [isOpen])
 
-  const sendMessage = async () => {
-    if (!input.trim() || loading) return
+  const fetchSuggestions = async () => {
+    setSuggestionsLoading(true)
+    try {
+      const res = await fetch("/api/chat/suggestions")
+      const data = await res.json()
+      if (data.suggestions) {
+        setSuggestions(data.suggestions)
+      }
+    } catch {
+      // Silently fail - suggestions are optional
+    } finally {
+      setSuggestionsLoading(false)
+    }
+  }
 
-    const userMessage = input.trim()
+  const playNotificationSound = useCallback(() => {
+    if (soundEnabled) {
+      try {
+        // Create a simple notification sound using Web Audio API
+        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+        const oscillator = audioContext.createOscillator()
+        const gainNode = audioContext.createGain()
+        
+        oscillator.connect(gainNode)
+        gainNode.connect(audioContext.destination)
+        
+        oscillator.frequency.value = 800
+        oscillator.type = 'sine'
+        gainNode.gain.value = 0.1
+        
+        oscillator.start()
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.2)
+        oscillator.stop(audioContext.currentTime + 0.2)
+      } catch {
+        // Audio not supported
+      }
+    }
+  }, [soundEnabled])
+
+  const toggleSound = () => {
+    const newValue = !soundEnabled
+    setSoundEnabled(newValue)
+    localStorage.setItem("chat-sound-enabled", String(newValue))
+  }
+
+  const handleRequestHandoff = async () => {
+    if (!sessionId || handoffRequested) return
+
+    setHandoffPending(true)
+    try {
+      const res = await fetch("/api/chat/handoff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          summary: messages.length > 0 ? messages[0].content : undefined,
+          priority: "normal",
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to request handoff")
+      }
+
+      setHandoffRequested(true)
+      toast({
+        title: "Request sent!",
+        description: "An agent will be with you shortly.",
+      })
+
+      // Add system message
+      const systemMsg: Message = {
+        id: `system-${Date.now()}`,
+        role: "assistant",
+        content: "🙋 Your request to speak with a human agent has been sent. An agent will join this conversation shortly.",
+        created_at: new Date().toISOString(),
+      }
+      setMessages((prev) => [...prev, systemMsg])
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to request handoff",
+        variant: "destructive",
+      })
+    } finally {
+      setHandoffPending(false)
+    }
+  }
+
+  const handleTicketCreated = (ticketId: string) => {
+    // Add confirmation message
+    const systemMsg: Message = {
+      id: `system-${Date.now()}`,
+      role: "assistant",
+      content: `✅ A support ticket has been created. Our team will follow up with you soon.`,
+      created_at: new Date().toISOString(),
+    }
+    setMessages((prev) => [...prev, systemMsg])
+  }
+
+  const handleFeedback = async (messageId: string, feedback: "positive" | "negative") => {
+    try {
+      const res = await fetch("/api/chat/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message_id: messageId, feedback }),
+      })
+
+      if (res.ok) {
+        // Update local state
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === messageId ? { ...msg, feedback } : msg
+          )
+        )
+        toast({
+          title: feedback === "positive" ? "Thanks for your feedback!" : "Feedback noted",
+          description: "Your feedback helps us improve.",
+        })
+      }
+    } catch {
+      toast({
+        title: "Error",
+        description: "Failed to submit feedback",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const sendMessage = async (messageText?: string) => {
+    const userMessage = (messageText || input).trim()
+    if (!userMessage || loading || streaming) return
+
     setInput("")
 
     // Add user message immediately
@@ -70,9 +229,12 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
     setMessages((prev) => [...prev, tempUserMsg])
     setLoading(true)
+    setStreaming(true)
+    setStreamingContent("")
 
     try {
-      const res = await fetch("/api/chat/rag", {
+      // Use streaming endpoint
+      const res = await fetch("/api/chat/rag/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -82,24 +244,73 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         }),
       })
 
-      const data = await res.json()
-
-      if (!res.ok) throw new Error(data.error)
-
-      // Update session ID
-      if (!sessionId && data.session_id) {
-        setSessionId(data.session_id)
+      if (!res.ok) {
+        throw new Error("Failed to get response")
       }
 
-      // Add assistant response
+      const reader = res.body?.getReader()
+      const decoder = new TextDecoder()
+      let finalMessage = ""
+      let sources: Source[] = []
+      let newSessionId = sessionId
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          const chunk = decoder.decode(value)
+          const lines = chunk.split("\n")
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              try {
+                const data = JSON.parse(line.slice(6))
+                
+                if (data.error) {
+                  throw new Error(data.error)
+                }
+
+                if (data.text) {
+                  setStreamingContent(data.text)
+                  finalMessage = data.text
+                }
+
+                if (data.sources) {
+                  sources = data.sources
+                }
+
+                if (data.session_id) {
+                  newSessionId = data.session_id
+                }
+
+                if (data.done) {
+                  // Streaming complete
+                  playNotificationSound()
+                }
+              } catch {
+                // Ignore parse errors for incomplete chunks
+              }
+            }
+          }
+        }
+      }
+
+      // Update session ID
+      if (newSessionId && !sessionId) {
+        setSessionId(newSessionId)
+      }
+
+      // Add final assistant message
       const assistantMsg: Message = {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: data.message,
-        sources: data.sources,
+        content: finalMessage || "Sorry, I could not generate a response.",
+        sources,
         created_at: new Date().toISOString(),
       }
       setMessages((prev) => [...prev, assistantMsg])
+
     } catch (error: any) {
       // Add error message
       const errorMsg: Message = {
@@ -111,6 +322,8 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       setMessages((prev) => [...prev, errorMsg])
     } finally {
       setLoading(false)
+      setStreaming(false)
+      setStreamingContent("")
     }
   }
 
@@ -119,6 +332,10 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       e.preventDefault()
       sendMessage()
     }
+  }
+
+  const handleSuggestionSelect = (question: string) => {
+    sendMessage(question)
   }
 
   const positionClasses = {
@@ -136,7 +353,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
             position === "bottom-right" ? "bottom-24 right-6" : "bottom-24 left-6"
           )}
         >
-          <div className="w-[380px] h-[500px] bg-background border rounded-lg shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-[400px] h-[550px] bg-background border rounded-lg shadow-2xl flex flex-col overflow-hidden">
             {/* Header */}
             <div className="px-4 py-3 border-b bg-primary text-primary-foreground flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -146,95 +363,112 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   <p className="text-xs opacity-80">Powered by Knowledge Base</p>
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsOpen(false)}
-                className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                {/* Talk to Human */}
+                {sessionId && !handoffRequested && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleRequestHandoff}
+                    disabled={handoffPending}
+                    className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
+                    title="Talk to Human"
+                  >
+                    {handoffPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                  </Button>
+                )}
+                {/* Create Ticket */}
+                {sessionId && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowTicketDialog(true)}
+                    className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
+                    title="Create Ticket"
+                  >
+                    <Ticket className="h-4 w-4" />
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleSound}
+                  className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" />
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setIsOpen(false)}
+                  className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
 
             {/* Messages */}
             <ScrollArea ref={scrollRef} className="flex-1 p-4">
               {messages.length === 0 ? (
-                <div className="text-center py-8">
-                  <Bot className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    Hi! How can I help you today?
-                  </p>
+                <div className="space-y-6">
+                  <div className="text-center py-4">
+                    <Bot className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Hi! How can I help you today?
+                    </p>
+                  </div>
+                  
+                  {/* Suggestions in empty state */}
+                  <SuggestionChips
+                    suggestions={suggestions}
+                    onSelect={handleSuggestionSelect}
+                    loading={suggestionsLoading}
+                  />
                 </div>
               ) : (
                 <div className="space-y-4">
                   {messages.map((msg) => (
-                    <div
+                    <ChatMessage
                       key={msg.id}
-                      className={cn("flex gap-3", msg.role === "user" && "flex-row-reverse")}
-                    >
-                      {/* Avatar */}
-                      <div
-                        className={cn(
-                          "flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center",
-                          msg.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"
-                        )}
-                      >
-                        {msg.role === "user" ? (
-                          <span className="text-xs font-medium">You</span>
-                        ) : (
-                          <Bot className="h-4 w-4" />
-                        )}
-                      </div>
-
-                      {/* Content */}
-                      <div className={cn("flex flex-col gap-1 max-w-[80%]", msg.role === "user" && "items-end")}>
-                        <div
-                          className={cn(
-                            "rounded-lg px-3 py-2 text-sm",
-                            msg.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"
-                          )}
-                        >
-                          <p className="whitespace-pre-wrap">{msg.content}</p>
-                        </div>
-
-                        {/* Sources */}
-                        {msg.sources && msg.sources.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            <TooltipProvider>
-                              {msg.sources.slice(0, 3).map((source, i) => (
-                                <Tooltip key={i}>
-                                  <TooltipTrigger asChild>
-                                    <button className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground bg-muted/50 px-2 py-0.5 rounded">
-                                      <ExternalLink className="h-3 w-3" />
-                                      <span className="truncate max-w-[100px]">{source.title}</span>
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>{source.title}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {Math.round(source.similarity * 100)}% match
-                                    </p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              ))}
-                            </TooltipProvider>
-                          </div>
-                        )}
-
-                        {/* Timestamp */}
-                        <span className="text-[10px] text-muted-foreground">
-                          {new Date(msg.created_at).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                    </div>
+                      id={msg.id}
+                      role={msg.role}
+                      content={msg.content}
+                      sources={msg.sources}
+                      feedback={msg.feedback}
+                      createdAt={msg.created_at}
+                      onFeedback={handleFeedback}
+                    />
                   ))}
-                  {loading && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span className="text-sm">Thinking...</span>
+                  
+                  {/* Streaming message */}
+                  {streaming && streamingContent && (
+                    <ChatMessage
+                      id="streaming"
+                      role="assistant"
+                      content={streamingContent}
+                      createdAt={new Date().toISOString()}
+                      isStreaming={true}
+                    />
+                  )}
+                  
+                  {/* Loading indicator */}
+                  {loading && !streamingContent && (
+                    <div className="flex gap-3">
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                        <Bot className="h-4 w-4" />
+                      </div>
+                      <div className="bg-muted rounded-lg px-3 py-2">
+                        <TypingIndicator />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -250,10 +484,14 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Type your message..."
-                  disabled={loading}
+                  disabled={loading || streaming}
                   className="flex-1"
                 />
-                <Button onClick={sendMessage} disabled={!input.trim() || loading} size="icon">
+                <Button 
+                  onClick={() => sendMessage()} 
+                  disabled={!input.trim() || loading || streaming} 
+                  size="icon"
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
@@ -274,6 +512,17 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       >
         {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
       </Button>
+
+      {/* Create Ticket Dialog */}
+      {sessionId && (
+        <CreateTicketDialog
+          open={showTicketDialog}
+          onOpenChange={setShowTicketDialog}
+          sessionId={sessionId}
+          initialSubject={messages.find(m => m.role === "user")?.content?.slice(0, 100)}
+          onSuccess={handleTicketCreated}
+        />
+      )}
     </>
   )
 }
