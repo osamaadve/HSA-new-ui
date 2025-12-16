@@ -10,7 +10,7 @@ import { UploadDialog } from "@/components/knowledge/upload-dialog"
 import Link from "next/link"
 
 interface Article {
-  id: string
+  article_id: string
   title: string
   category: string | null
   tags: string[]
@@ -115,7 +115,7 @@ export default function KnowledgeBasePage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {articles.map((article) => (
-            <Link key={article.id} href={`/knowledge-base/${article.id}`}>
+            <Link key={article.article_id} href={`/knowledge-base/${article.article_id}`}>
               <Card className="hover:border-primary transition-colors cursor-pointer h-full">
                 <CardHeader>
                   <div className="flex items-start justify-between">

@@ -5,16 +5,21 @@
  * - Restricts access to support_agent, support_manager, and system_admin roles
  * - Provides agent-specific navigation
  * - Real-time notification support
+ * - Knowledge Base search widget
  */
 
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { supportAgentNavigation } from '@/lib/navigation'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
+import { AgentKbSearch } from '@/components/chat/agent-kb-search'
+import { BookOpen, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export default function AgentLayout({
     children,
@@ -23,6 +28,7 @@ export default function AgentLayout({
 }) {
     const { user, loading } = useAuth()
     const router = useRouter()
+    const [showKbSearch, setShowKbSearch] = useState(false)
 
     useEffect(() => {
         if (!loading && user) {
@@ -55,6 +61,39 @@ export default function AgentLayout({
             breadcrumbs={[]}
         >
             {children}
+
+            {/* Knowledge Base Search Floating Panel */}
+            <div className={cn(
+                "fixed bottom-20 right-6 z-40 transition-all duration-200",
+                showKbSearch 
+                    ? "w-80 h-auto bg-background border rounded-lg shadow-lg p-4"
+                    : "w-auto h-auto"
+            )}>
+                {showKbSearch ? (
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">بحث قاعدة المعرفة</span>
+                            <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-6 w-6"
+                                onClick={() => setShowKbSearch(false)}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+                        <AgentKbSearch />
+                    </div>
+                ) : (
+                    <Button
+                        onClick={() => setShowKbSearch(true)}
+                        className="rounded-full h-12 w-12 shadow-lg"
+                        title="بحث قاعدة المعرفة"
+                    >
+                        <BookOpen className="h-5 w-5" />
+                    </Button>
+                )}
+            </div>
         </AppShell>
     )
 }

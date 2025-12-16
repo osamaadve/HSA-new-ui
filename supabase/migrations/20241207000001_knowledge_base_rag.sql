@@ -12,7 +12,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- TEMPLATE SCHEMA TABLES (will be cloned per tenant)
 -- ============================================================================
 
-SET search_path TO template;
+SET search_path TO template, public;
 
 -- Knowledge Articles - Main document storage
 CREATE TABLE IF NOT EXISTS knowledge_articles (
@@ -527,15 +527,21 @@ DECLARE
     v_results JSONB := '[]'::jsonb;
     v_result JSONB;
 BEGIN
-    -- Process all tenant schemas
+    -- Process all tenant schemas (only if schema actually exists)
     FOR v_schema IN 
-        SELECT schema_name FROM public.tenants WHERE status = 'active'
+        SELECT t.schema_name 
+        FROM public.tenants t
+        WHERE t.status = 'active'
+        AND EXISTS (
+            SELECT 1 FROM information_schema.schemata s 
+            WHERE s.schema_name = t.schema_name
+        )
     LOOP
         v_result := add_rag_tables_to_schema(v_schema.schema_name);
         v_results := v_results || jsonb_build_array(v_result);
     END LOOP;
 
-    -- Process industry templates
+    -- Process industry templates (only if schema exists)
     FOR v_schema IN 
         SELECT schema_name FROM (VALUES 
             ('template_hospital'), ('template_hotel'), ('template_software'),

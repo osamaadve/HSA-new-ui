@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSchemaContext } from '@/lib/api/with-schema-context'
+
+// =====================================================
+// RAG Chat Streaming API
+// POST /api/chat/rag/stream - Stream chat responses via SSE
+// =====================================================
+
+export const POST = withSchemaContext(async (request, context) => {
+  const supabase = createSupabaseAdminClient()
+
+  if (!context.tenantId || !context.userId) {
+    return NextResponse.json(
+      { error: 'Tenant and user context required' },
+      { status: 400 }
+    )
+  }
+
+  const { message, session_id, ticket_id } = await request.json()
+
+  if (!message) {
+    return NextResponse.json(
+      { error: 'Message required' },
+      { status: 400 }
+    )
+  }
+
+  // Create a TransformStream for SSE
+  const encoder = new TextEncoder()
+  const stream = new TransformStream()
+  const writer = stream.writable.getWriter()
+
+  // Helper to send SSE events
+  const sendEvent = async (data: object) => {
+    await writer.write(encoder.encode(`data: ${JSON.stringify(data)}\n\n`))
+  }
+
+  // Process in background
+  const processChat = async () => {
+    try {
+      // Call the streaming edge function
+      const { data, error } = await supabase.functions.invoke('ai-chat-rag', {
+        body: {
+          message,
+          tenant_id: context.tenantId,
+          session_id,
+          ticket_id,
+          user_id: context.userId,
+          stream: true, // Request streaming response
+          context: {
+            user_role: context.userRole,
+          },
+        },
+      })
+
+      if (error) {
+        await sendEvent({ error: error.message, done: true })
+        await writer.close()
+        return
+      }
+
+      // If the edge function returns a full response (non-streaming fallback)
+      if (data?.message) {
+        // Simulate streaming by sending words progressively
+        const words = data.message.split(' ')
+        let currentText = ''
+        
+        for (let i = 0; i < words.length; i++) {
+          currentText += (i > 0 ? ' ' : '') + words[i]
+          await sendEvent({
+            text: currentText,
+            done: false,
+          })
+          // Small delay to simulate streaming
+          await new Promise(resolve => setTimeout(resolve, 30))
+        }
+
+        // Send final event with sources
+        await sendEvent({
+          text: data.message,
+          sources: data.sources,
+          session_id: data.session_id,
+          done: true,
+        })
+      }
+
+      await writer.close()
+    } catch (err: any) {
+      console.error('Stream error:', err)
+      try {
+        await sendEvent({ error: err.message, done: true })
+        await writer.close()
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
+
+  // Start processing
+  processChat()
+
+  // Return the stream response - cast to NextResponse for type compatibility
+  // SSE responses use the same underlying Response interface
+  return new NextResponse(stream.readable, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+    },
+  })
+}, {
+  requireContext: true,
+  validate: false,
+  allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
+})

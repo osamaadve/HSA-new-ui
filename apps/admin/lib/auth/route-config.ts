@@ -55,6 +55,12 @@ export const routeConfig: RouteConfig[] = [
 
   // ========== MANAGER + ADMIN ROUTES ==========
   {
+    path: '/knowledge-base',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
     path: '/team',
     allowedRoles: ['system_admin', 'support_manager'],
     requiresTenant: true,
