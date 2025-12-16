@@ -15,7 +15,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2 } from 'lucide-react'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -28,6 +28,7 @@ import { useAssignment } from '@/lib/hooks/use-assignment'
 import { useAuth } from '@/app/providers'
 import { CheckCircle2, UserPlus } from 'lucide-react'
 import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
+import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import {
     Dialog,
     DialogContent,
@@ -70,6 +71,7 @@ interface TicketDetail {
     is_breached: boolean
     created_at: string
     updated_at: string
+    chat_session_id?: string | null
 }
 
 // Sample canned responses for agents
@@ -115,6 +117,7 @@ export default function AgentTicketHandlerPage() {
     const [escalateReason, setEscalateReason] = useState('')
     const [escalating, setEscalating] = useState(false)
     const [assignDialogOpen, setAssignDialogOpen] = useState(false)
+    const [showChatHistory, setShowChatHistory] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -511,6 +514,32 @@ export default function AgentTicketHandlerPage() {
                             )}
                         </CardContent>
                     </Card>
+
+                    {/* Chat History (if ticket came from chat) */}
+                    {ticket.chat_session_id && (
+                        <Card>
+                            <CardHeader className="py-3">
+                                <CardTitle className="text-base flex items-center justify-between">
+                                    <span className="flex items-center gap-2">
+                                        <MessageSquare className="h-4 w-4" />
+                                        سجل المحادثة
+                                    </span>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setShowChatHistory(!showChatHistory)}
+                                    >
+                                        {showChatHistory ? 'إخفاء' : 'عرض'}
+                                    </Button>
+                                </CardTitle>
+                            </CardHeader>
+                            {showChatHistory && (
+                                <CardContent>
+                                    <ChatHistoryTab ticketId={ticketId} />
+                                </CardContent>
+                            )}
+                        </Card>
+                    )}
 
                     {/* Quick Actions */}
                     <Card>
