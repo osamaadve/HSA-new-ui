@@ -2,61 +2,47 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 
+/**
+ * GET /api/admin/tenants/[id]/priorities/[priorityId]/dependencies
+ * Get categories and tickets using this priority
+ */
 export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
         const tenantId = params.id
         const priorityId = params.priorityId
         const supabase = createSupabaseAdminClient()
 
-        console.log('Fetching dependencies for priority:', { tenantId, priorityId })
+        const { data, error } = await supabase.rpc('admin_get_priority_dependencies', {
+            p_tenant_id: tenantId,
+            p_priority_id: priorityId
+        })
 
-        // 1. Get Priority Details
-        const { data: priority, error: pError } = await supabase
-            .from(`tenant_${tenantId}.ticket_priorities`)
-            .select('name')
-            .eq('id', priorityId)
-            .single()
-
-        if (pError || !priority) {
-            return NextResponse.json({ error: 'Priority not found' }, { status: 404 })
+        if (error) {
+            console.error('Error fetching priority dependencies:', error)
+            // Return empty if function doesn't exist
+            if (error.code === '42883') {
+                return NextResponse.json({
+                    priority_id: priorityId,
+                    priority_name: 'Unknown',
+                    category_count: 0,
+                    categories: [],
+                    active_ticket_count: 0
+                })
+            }
+            return NextResponse.json({ error: 'Failed to fetch dependencies' }, { status: 500 })
         }
 
-        // 2. Count Categories using this priority
-        const { data: categories, error: cError } = await supabase
-            .from(`tenant_${tenantId}.ticket_categories`)
-            .select('id, name, parent_id')
-            .eq('default_priority_id', priorityId)
-
-        if (cError) {
-            return NextResponse.json({ error: 'Failed to fetch category dependencies' }, { status: 500 })
+        if (!data?.success) {
+            return NextResponse.json({ error: data?.error || 'Priority not found' }, { status: 404 })
         }
 
-        // 3. Count Active Tickets using this priority
-        // Using count header
-        const { count: ticketCount, error: tError } = await supabase
-            .from(`tenant_${tenantId}.tickets`)
-            .select('*', { count: 'exact', head: true })
-            .eq('priority_id', priorityId)
-            .in('status', ['open', 'in_progress', 'pending', 'new']) // Assuming standard statuses
-
-        if (tError) {
-            console.error('Failed to count tickets:', tError)
-            // Non-blocking, return 0 if fails or table missing
-        }
-
-        const response = {
-            priority_id: priorityId,
-            priority_name: priority.name,
-            category_count: categories.length,
-            categories: categories.map(c => ({
-                id: c.id,
-                name: c.name,
-                parent_id: c.parent_id
-            })),
-            active_ticket_count: ticketCount || 0
-        }
-
-        return NextResponse.json(response)
+        return NextResponse.json({
+            priority_id: data.priority_id,
+            priority_name: data.priority_name,
+            category_count: data.category_count,
+            categories: data.categories,
+            active_ticket_count: data.active_ticket_count
+        })
 
     } catch (error) {
         console.error('API Error:', error)
