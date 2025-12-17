@@ -22,25 +22,32 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
         const tenantId = params.id
         const supabase = createSupabaseAdminClient()
 
-        console.log('Fetching ticket settings for:', tenantId)
-
-        const { data, error } = await supabase
-            .from(`tenant_${tenantId}.ticket_settings`)
-            .select('*')
-            .single()
+        const { data, error } = await supabase.rpc('admin_get_tenant_ticket_settings', {
+            p_tenant_id: tenantId
+        })
 
         if (error) {
-            if (error.code === 'PGRST116') {
-                // Return defaults if not found
+            console.error('Error fetching ticket settings:', error)
+            // Return defaults if function doesn't exist or fails
+            if (error.code === '42883') {
                 return NextResponse.json({
                     priority_mode: 'auto',
-                    require_category_selection: true
+                    require_category_selection: true,
+                    show_sla_preview: true,
+                    auto_assign_on_create: true
                 })
             }
             return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 })
         }
 
-        return NextResponse.json(data)
+        if (!data?.success) {
+            return NextResponse.json({ error: data?.error || 'Failed to fetch settings' }, { status: 404 })
+        }
+
+        return NextResponse.json(data.data || {
+            priority_mode: 'auto',
+            require_category_selection: true
+        })
 
     } catch (error) {
         console.error('API Error:', error)
@@ -56,32 +63,21 @@ export const PUT = withSystemAdminContext(async (request: NextRequest, context, 
 
         const supabase = createSupabaseAdminClient()
 
-        // Upsert logic using id lookup
-        const { data: existing } = await supabase
-            .from(`tenant_${tenantId}.ticket_settings`)
-            .select('id')
-            .single()
+        const { data, error } = await supabase.rpc('admin_update_tenant_ticket_settings', {
+            p_tenant_id: tenantId,
+            p_settings: validated
+        })
 
-        let updateError;
-        if (existing) {
-            const { error: updErr } = await supabase
-                .from(`tenant_${tenantId}.ticket_settings`)
-                .update(validated)
-                .eq('id', existing.id)
-            updateError = updErr
-        } else {
-            const { error: insErr } = await supabase
-                .from(`tenant_${tenantId}.ticket_settings`)
-                .insert(validated)
-            updateError = insErr
-        }
-
-        if (updateError) {
-            console.error('Error updating ticket settings:', updateError)
+        if (error) {
+            console.error('Error updating ticket settings:', error)
             return NextResponse.json({ error: 'Failed to update settings' }, { status: 500 })
         }
 
-        return NextResponse.json({ success: true })
+        if (!data?.success) {
+            return NextResponse.json({ error: data?.error || 'Failed to update settings' }, { status: 400 })
+        }
+
+        return NextResponse.json({ success: true, data: data.data })
 
     } catch (error) {
         console.error('API Error:', error)
