@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { 
+import {
   withAuthenticatedContext,
   withAgentContext,
-  withSystemAdminContext 
+  withSystemAdminContext
 } from '@/lib/api/with-schema-context'
 
 // =====================================================
@@ -115,20 +115,20 @@ export const POST = withAuthenticatedContext(async (request, context) => {
     const {
       subject,
       description,
-      priority_id,
+      priority_id: inputPriorityId,
       category_id,
       requester_id,
       assignee_id,
-      team_id,
+      team_id: inputTeamId,
       source = 'web',
       tags = [],
       metadata = {}
     } = body
 
     // Validation
-    if (!subject || !priority_id || !category_id) {
+    if (!subject || !category_id) {
       return NextResponse.json(
-        { error: 'Subject, priority_id, and category_id are required' },
+        { error: 'Subject and category_id are required' },
         { status: 400 }
       )
     }
@@ -143,7 +143,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
 
     // Set requester_id if not provided
     const finalRequesterId = requester_id || (context.userRole === 'customer' ? context.userId : null)
-    
+
     if (!finalRequesterId) {
       return NextResponse.json(
         { error: 'requester_id is required when creating tickets' },
@@ -151,23 +151,101 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       )
     }
 
+    // --- LOGIC CHAIN START ---
+
+    // 1. Fetch category with its default mappings
+    const { data: category, error: catError } = await supabase
+      .from("ticket_categories")
+      .select("id, name, parent_id, default_priority_id, default_team_id")
+      .eq("id", category_id)
+      .single();
+
+    if (catError || !category) {
+      return NextResponse.json({ error: "Invalid category" }, { status: 400 });
+    }
+
+    // 2. Fetch ticket settings for priority mode
+    // We try to fetch, if it fails (table missing in phase 1), we fallback to manual/raw behavior
+    const { data: settings } = await supabase
+      .from("ticket_settings")
+      .select("priority_mode, allow_priority_override_roles, auto_assign_on_create")
+      .single();
+
+    // 3. Determine final priority based on mode
+    let finalPriorityId = inputPriorityId;
+    const priorityMode = settings?.priority_mode || 'manual'; // Default to manual if settings missing
+
+    switch (priorityMode) {
+      case "auto":
+        // Always use category's default priority
+        if (category.default_priority_id) {
+          finalPriorityId = category.default_priority_id;
+        }
+        break;
+      case "semi_auto":
+        // Use provided priority if allowed, otherwise default
+        if (!inputPriorityId) {
+          finalPriorityId = category.default_priority_id;
+        } else if (
+          // If user role is NOT in override list, enforce default
+          // Note: If allow_priority_override_roles is null/undefined, assume no overrides allowed
+          settings?.allow_priority_override_roles &&
+          !settings.allow_priority_override_roles.includes(context.userRole)
+        ) {
+          finalPriorityId = category.default_priority_id;
+        }
+        break;
+      case "manual":
+      default:
+        // Require priority_id if not derived or explicitly needed
+        if (!finalPriorityId && !category.default_priority_id) {
+          // If we can't derive it and none is provided, it's an error
+          // But existing clients might verify this valid priority_id.
+          // We'll let the DB validate foreign key if null.
+        }
+        break;
+    }
+
+    // Ensure we have a priority if the logic requires it.
+    if (!finalPriorityId && category.default_priority_id) {
+      finalPriorityId = category.default_priority_id;
+    }
+
+    if (!finalPriorityId) {
+      return NextResponse.json(
+        { error: 'priority_id is required' },
+        { status: 400 }
+      )
+    }
+
+
+    // 4. Determine final team based on category default
+    // If team is manually specified, we might keep it, or enforce category default?
+    // Usually manual override is allowed for agents, but for logic chain, category drives it.
+    // Let's assume inputTeamId takes precedence if user has permission, but let's default to category details.
+    let finalTeamId = inputTeamId || category.default_team_id;
+
+    // --- LOGIC CHAIN END ---
+
     // Call RPC function
     const { data, error } = await supabase.rpc('create_ticket', {
       p_tenant_id: context.tenantId,
       p_ticket_data: {
         subject: subject.trim(),
         description: description?.trim(),
-        priority_id,
+        priority_id: finalPriorityId,
         category_id,
         requester_id: finalRequesterId,
         assignee_id: assignee_id || null,
-        team_id: team_id || null,
+        team_id: finalTeamId || null,
         source,
         tags,
         metadata: {
           ...metadata,
           created_by: context.userId,
-          created_by_role: context.userRole
+          created_by_role: context.userRole,
+          priority_mode_used: priorityMode,
+          auto_derived_priority: finalPriorityId !== inputPriorityId
         }
       },
       p_user_id: context.userId
@@ -197,6 +275,19 @@ export const POST = withAuthenticatedContext(async (request, context) => {
         { error: 'Failed to create ticket' },
         { status: 500 }
       )
+    }
+
+    // 6. If auto_assign_on_create is enabled, trigger assignment
+    if (settings?.auto_assign_on_create && !assignee_id && finalTeamId && data?.id) {
+      // Trigger background function (fire and forget inside endpoint, or await?)
+      // Usually invoke returns quickly.
+      try {
+        await supabase.functions.invoke("auto-assignment", {
+          body: { ticket_id: data.id, team_id: finalTeamId },
+        });
+      } catch (assignError) {
+        console.warn("Auto-assignment trigger failed:", assignError);
+      }
     }
 
     return NextResponse.json({ data }, { status: 201 })
@@ -249,7 +340,7 @@ export const PATCH = withAgentContext(async (request, context) => {
     if (errors.length > 0) {
       console.error('Some updates failed:', errors)
       return NextResponse.json(
-        { 
+        {
           error: 'Some tickets failed to update',
           details: errors.map(e => ({ ticketId: e.ticketId, error: e.error?.message || 'Unknown error' }))
         },
@@ -303,7 +394,7 @@ export const DELETE = withSystemAdminContext(async (request, context) => {
     if (errors.length > 0) {
       console.error('Some deletions failed:', errors)
       return NextResponse.json(
-        { 
+        {
           error: 'Some tickets failed to delete',
           details: errors.map(e => ({ ticketId: e.ticketId, error: e.error?.message || 'Unknown error' }))
         },

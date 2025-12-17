@@ -9,6 +9,8 @@ const updateCategorySchema = z.object({
     description: z.string().optional(),
     parent_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
     is_active: z.boolean().optional(),
+    default_priority_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+    default_team_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
 })
 
 /**

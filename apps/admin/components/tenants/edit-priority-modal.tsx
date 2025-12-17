@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { AlertTriangle, Loader2 } from "lucide-react"
 
 import {
     Dialog,
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 const editPrioritySchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters").max(50).optional(),
@@ -55,6 +57,12 @@ interface EditPriorityModalProps {
     onSuccess: () => void
 }
 
+interface PriorityDependencies {
+    category_count: number
+    categories: Array<{ id: string; name: string }>
+    active_ticket_count: number
+}
+
 export function EditPriorityModal({
     tenant,
     priority,
@@ -64,6 +72,8 @@ export function EditPriorityModal({
 }: EditPriorityModalProps) {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(false)
+    const [dependencies, setDependencies] = useState<PriorityDependencies | null>(null)
+    const [isLoadingDeps, setIsLoadingDeps] = useState(false)
 
     const form = useForm<EditPriorityFormValues>({
         resolver: zodResolver(editPrioritySchema),
@@ -85,8 +95,31 @@ export function EditPriorityModal({
                 response_time_hours: priority.response_time_hours,
                 is_default: priority.is_default,
             })
+
+            // Fetch dependencies
+            const fetchDeps = async () => {
+                try {
+                    setIsLoadingDeps(true)
+                    const res = await fetch(`/api/admin/tenants/${tenant.id}/priorities/${priority.id}/dependencies`)
+                    if (res.ok) {
+                        const data = await res.json()
+                        setDependencies(data)
+                    } else {
+                        console.error("Failed to fetch dependencies")
+                        setDependencies(null)
+                    }
+                } catch (e) {
+                    console.error("Error fetching dependencies", e)
+                    setDependencies(null)
+                } finally {
+                    setIsLoadingDeps(false)
+                }
+            }
+            fetchDeps()
+        } else {
+            setDependencies(null)
         }
-    }, [priority, open, form])
+    }, [priority, open, form, tenant.id])
 
     const onSubmit = async (data: EditPriorityFormValues) => {
         if (!priority) return
@@ -156,6 +189,35 @@ export function EditPriorityModal({
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        {/* Dependency Warning */}
+                        {dependencies && (dependencies.category_count > 0 || dependencies.active_ticket_count > 0) && (
+                            <Alert variant="destructive">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Attention</AlertTitle>
+                                <AlertDescription>
+                                    This priority is currently used by:
+                                    <ul className="list-disc list-inside mt-1 text-xs">
+                                        {dependencies.category_count > 0 && (
+                                            <li>
+                                                {dependencies.category_count} Categories
+                                                <span className="text-muted-foreground ml-1">
+                                                    (e.g., {dependencies.categories.slice(0, 3).map(c => c.name).join(", ")})
+                                                </span>
+                                            </li>
+                                        )}
+                                        {dependencies.active_ticket_count > 0 && (
+                                            <li>{dependencies.active_ticket_count} Active Tickets</li>
+                                        )}
+                                    </ul>
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                        {isLoadingDeps && !dependencies && (
+                            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                <span>Checking dependencies...</span>
+                            </div>
+                        )}
                         <FormField
                             control={form.control}
                             name="name"

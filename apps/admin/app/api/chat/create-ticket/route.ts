@@ -63,15 +63,47 @@ export const POST = withSchemaContext(async (request, context) => {
     // Combine description with transcript
     const fullDescription = (description || '') + (additional_context || '') + transcript
 
+    // --- LOGIC CHAIN START ---
+
+    // 1. Fetch category defaults
+    const { data: category } = await supabase
+      .from("ticket_categories")
+      .select("default_priority_id, default_team_id")
+      .eq("id", category_id)
+      .single();
+
+    // 2. Fetch settings
+    const { data: settings } = await supabase
+      .from("ticket_settings")
+      .select("priority_mode, auto_assign_on_create")
+      .single();
+
+    let finalPriorityId = priority_id;
+    // For chat, we honor the LLM's suggested priority if provided? 
+    // Or if Mode is Auto, we strictly use category?
+    // Let's assume: If LLM (via chat) provides it, treat it like "Manual" input.
+    // But if Priority Mode is strictly Auto, we override it.
+    if (settings?.priority_mode === 'auto' && category?.default_priority_id) {
+      finalPriorityId = category.default_priority_id;
+    } else if (!finalPriorityId && category?.default_priority_id) {
+      finalPriorityId = category.default_priority_id;
+    }
+
+    const finalTeamId = category?.default_team_id || null;
+
+    // --- LOGIC CHAIN END ---
+
+
     // Create ticket using existing RPC
     const { data, error } = await serverSupabase.rpc('create_ticket', {
       p_tenant_id: context.tenantId,
       p_ticket_data: {
         subject: subject.trim(),
         description: fullDescription.trim(),
-        priority_id,
+        priority_id: finalPriorityId,
         category_id,
         requester_id: context.userId,
+        team_id: finalTeamId,
         source: 'chat',
         chat_session_id: session_id,
         metadata: {
@@ -89,6 +121,17 @@ export const POST = withSchemaContext(async (request, context) => {
         { error: error.message || 'Failed to create ticket' },
         { status: 500 }
       )
+    }
+
+    // Trigger auto-assignment if enabled
+    if (settings?.auto_assign_on_create && finalTeamId && data?.id) {
+      try {
+        await supabase.functions.invoke("auto-assignment", {
+          body: { ticket_id: data.id, team_id: finalTeamId },
+        });
+      } catch (assignError) {
+        console.warn("Auto-assignment trigger failed:", assignError);
+      }
     }
 
     return NextResponse.json({

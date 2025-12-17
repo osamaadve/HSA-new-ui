@@ -9,7 +9,18 @@ const createCategorySchema = z.object({
     description: z.string().optional(),
     parent_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
     is_active: z.boolean().optional(),
-})
+    default_priority_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+    default_team_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+}).refine((data) => {
+    // If parent_id is provided (subcategory), default_priority_id is required
+    if (data.parent_id && !data.default_priority_id) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Subcategories must have a default priority",
+    path: ["default_priority_id"],
+});
 
 /**
  * GET /api/admin/tenants/[id]/categories
