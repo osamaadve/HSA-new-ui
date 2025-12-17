@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { AlertTriangle } from "lucide-react"
 
 import {
     Dialog,
@@ -35,12 +36,24 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 const editCategorySchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters").max(100).optional(),
     description: z.string().optional(),
     parent_id: z.string().uuid("Invalid parent category").optional().nullable(),
     is_active: z.boolean().optional(),
+    default_priority_id: z.string().uuid("Priority is required").optional().nullable(),
+    default_team_id: z.string().uuid("Invalid team").optional().nullable(),
+}).refine((data) => {
+    // If it's a subcategory (has parent_id), priority is required
+    if (data.parent_id && data.parent_id !== 'none' && !data.default_priority_id) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Default priority is required for subcategories",
+    path: ["default_priority_id"]
 })
 
 type EditCategoryFormValues = z.infer<typeof editCategorySchema>
@@ -52,6 +65,8 @@ interface TenantCategory {
     parent_id: string | null
     parent_name: string | null
     is_active: boolean
+    default_priority_id?: string | null
+    default_team_id?: string | null
 }
 
 interface EditCategoryModalProps {
@@ -73,6 +88,9 @@ export function EditCategoryModal({
 }: EditCategoryModalProps) {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(false)
+    const [priorities, setPriorities] = useState<any[]>([])
+    const [teams, setTeams] = useState<any[]>([])
+    const [showDependencyWarning, setShowDependencyWarning] = useState(false)
 
     const form = useForm<EditCategoryFormValues>({
         resolver: zodResolver(editCategorySchema),
@@ -81,6 +99,8 @@ export function EditCategoryModal({
             description: "",
             parent_id: null,
             is_active: true,
+            default_priority_id: null,
+            default_team_id: null,
         },
     })
 
@@ -91,9 +111,59 @@ export function EditCategoryModal({
                 description: category.description || "",
                 parent_id: category.parent_id,
                 is_active: category.is_active,
+                default_priority_id: category.default_priority_id || null,
+                default_team_id: category.default_team_id || null,
             })
+            // Reset warning
+            setShowDependencyWarning(false)
         }
     }, [category, open, form])
+
+    // Fetch Priorities and Teams when modal opens
+    useEffect(() => {
+        if (open) {
+            const fetchData = async () => {
+                try {
+                    // Fetch Priorities
+                    const pRes = await fetch(`/api/admin/tenants/${tenant.id}/priorities`)
+                    if (pRes.ok) {
+                        const pData = await pRes.json()
+                        setPriorities(Array.isArray(pData) ? pData : (pData.data || []))
+                    }
+
+                    // Fetch Teams
+                    const tRes = await fetch(`/api/admin/tenants/${tenant.id}/teams?limit=100`)
+                    if (tRes.ok) {
+                        const tData = await tRes.json()
+                        setTeams(tData.teams || tData.data || [])
+                    }
+                } catch (e) {
+                    console.error("Failed to fetch dependencies", e)
+                }
+            }
+            fetchData()
+        }
+    }, [open, tenant.id])
+
+    // Detect if critical fields changed to show warning
+    const watchedPriority = form.watch("default_priority_id")
+    const watchedTeam = form.watch("default_team_id")
+
+    useEffect(() => {
+        if (category) {
+            const priorityChanged = watchedPriority !== (category.default_priority_id || null)
+            const teamChanged = watchedTeam !== (category.default_team_id || null)
+
+            // If critical fields changed, verify if we should warn
+            if (priorityChanged || teamChanged) {
+                // Ideally we check if there are active tickets. 
+                // For now, we assume if it's an existing category, it might have tickets.
+                setShowDependencyWarning(true)
+            } else {
+                setShowDependencyWarning(false)
+            }
+        }
+    }, [watchedPriority, watchedTeam, category])
 
     const onSubmit = async (data: EditCategoryFormValues) => {
         if (!category) return
@@ -101,12 +171,29 @@ export function EditCategoryModal({
         try {
             setIsLoading(true)
 
+            // Normalize 'none' values
+            const payload = {
+                ...data,
+                parent_id: data.parent_id === 'none' ? null : data.parent_id,
+                default_team_id: data.default_team_id === 'none' ? null : data.default_team_id,
+            }
+
             // Only send changed fields
             const changedFields: Partial<EditCategoryFormValues> = {}
-            Object.keys(data).forEach((key) => {
+            Object.keys(payload).forEach((key) => {
                 const fieldKey = key as keyof EditCategoryFormValues
-                if (data[fieldKey] !== undefined && data[fieldKey] !== category[fieldKey]) {
-                    changedFields[fieldKey] = data[fieldKey] as any
+                // Simple comparison
+                if (payload[fieldKey] !== category[fieldKey as keyof TenantCategory]) {
+                    // Check for undefined/null/none equivalence
+                    const val = payload[fieldKey]
+                    const orig = category[fieldKey as keyof TenantCategory]
+
+                    // If both falsy (null vs undefined vs ""), skip
+                    if (!val && !orig) return;
+
+                    if (val !== orig) {
+                        changedFields[fieldKey] = val as any
+                    }
                 }
             })
 
@@ -203,7 +290,7 @@ export function EditCategoryModal({
                                 <FormItem>
                                     <FormLabel>Parent Category</FormLabel>
                                     <Select
-                                        onValueChange={(value) => 
+                                        onValueChange={(value) =>
                                             field.onChange(value === "none" ? null : value)
                                         }
                                         defaultValue={field.value || "none"}
@@ -229,6 +316,94 @@ export function EditCategoryModal({
                                 </FormItem>
                             )}
                         />
+
+                        {showDependencyWarning && (
+                            <Alert variant="destructive" className="mb-4">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Warning</AlertTitle>
+                                <AlertDescription>
+                                    Changing defaults will affect how future tickets are assigned. Existing active tickets will not be updated.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                        {/* Priority and Team Fields */}
+                        {form.watch("parent_id") && form.watch("parent_id") !== "none" && (
+                            <>
+                                <FormField
+                                    control={form.control}
+                                    name="default_priority_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Default Priority *</FormLabel>
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value || undefined}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select default priority" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {priorities.map((priority) => (
+                                                        <SelectItem key={priority.id} value={priority.id}>
+                                                            <div className="flex items-center gap-2">
+                                                                <div
+                                                                    className="h-3 w-3 rounded-full"
+                                                                    style={{ backgroundColor: priority.color || '#ccc' }}
+                                                                />
+                                                                <span>{priority.name}</span>
+                                                                {priority.response_time_hours ? (
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        ({priority.response_time_hours}h)
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="flex items-center gap-1 text-xs text-amber-600">
+                                                                        <AlertTriangle className="h-3 w-3" />
+                                                                        <span>No SLA</span>
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={form.control}
+                                    name="default_team_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Default Team</FormLabel>
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value || undefined}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select default team (Optional)" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="none">No default team</SelectItem>
+                                                    {teams.map((team) => (
+                                                        <SelectItem key={team.id} value={team.id}>
+                                                            {team.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </>
+                        )}
 
                         <FormField
                             control={form.control}

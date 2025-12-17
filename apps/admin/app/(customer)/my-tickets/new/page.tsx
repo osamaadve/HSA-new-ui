@@ -2,30 +2,41 @@
  * Create New Ticket Page
  * 
  * Form for customers to submit new support tickets.
- * Includes validation, category selection, priority, and file attachments.
+ * Includes validation, category selection, priority modes, SLA preview, and file attachments.
  */
 
 'use client'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Upload, X } from 'lucide-react'
+import { ArrowRight, Upload, X, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/use-toast'
 
 interface Category {
     id: string
     name: string
+    parent_id?: string | null
+    default_priority_id?: string | null
 }
 
 interface Priority {
     id: string
     name: string
     level: number
+    response_time_hours?: number
+    color?: string
+}
+
+interface TicketSettings {
+    priority_mode: 'auto' | 'semi_auto' | 'manual'
+    allow_customer_priority_selection: boolean
+    show_sla_preview: boolean
 }
 
 export default function NewTicketPage() {
@@ -34,6 +45,7 @@ export default function NewTicketPage() {
 
     const [categories, setCategories] = useState<Category[]>([])
     const [priorities, setPriorities] = useState<Priority[]>([])
+    const [ticketSettings, setTicketSettings] = useState<TicketSettings | null>(null)
     const [loading, setLoading] = useState(false)
     const [submitting, setSubmitting] = useState(false)
 
@@ -54,10 +66,11 @@ export default function NewTicketPage() {
     const loadFormData = async () => {
         try {
             setLoading(true)
-            // Load categories and priorities
-            const [categoriesRes, prioritiesRes] = await Promise.all([
+            // Load categories, priorities, and ticket settings
+            const [categoriesRes, prioritiesRes, settingsRes] = await Promise.all([
                 fetch('/api/customer/categories'),
                 fetch('/api/customer/priorities'),
+                fetch('/api/customer/ticket-settings'),
             ])
 
             if (categoriesRes.ok) {
@@ -68,17 +81,53 @@ export default function NewTicketPage() {
             if (prioritiesRes.ok) {
                 const priData = await prioritiesRes.json()
                 setPriorities(priData.data || [])
-                // Set default priority (normal/medium)
+                // Set default priority (normal/medium) only if manual mode or not loaded yet
                 const normalPriority = priData.data?.find((p: Priority) => p.level === 2)
                 if (normalPriority) {
                     setFormData(prev => ({ ...prev, priority_id: normalPriority.id }))
                 }
+            }
+
+            if (settingsRes.ok) {
+                const settingsData = await settingsRes.json()
+                setTicketSettings(settingsData)
             }
         } catch (error) {
             console.error('Error loading form data:', error)
         } finally {
             setLoading(false)
         }
+    }
+
+    // Handle category change - auto-populate priority based on mode
+    const handleCategoryChange = (categoryId: string) => {
+        setFormData(prev => ({ ...prev, category_id: categoryId }))
+
+        const selectedCategory = categories.find(c => c.id === categoryId)
+
+        // Auto-populate priority from category's default if applicable
+        if (
+            selectedCategory?.default_priority_id &&
+            (ticketSettings?.priority_mode === 'auto' || ticketSettings?.priority_mode === 'semi_auto')
+        ) {
+            setFormData(prev => ({ ...prev, priority_id: selectedCategory.default_priority_id! }))
+        }
+    }
+
+    // Get current selected priority info
+    const selectedPriority = priorities.find(p => p.id === formData.priority_id)
+
+    // Determine if priority field should be shown
+    const shouldShowPrioritySelector = () => {
+        if (!ticketSettings) return true // Default: show
+        if (ticketSettings.allow_customer_priority_selection) return true
+        if (ticketSettings.priority_mode === 'manual') return true
+        return false
+    }
+
+    // Determine if priority suggestion should be shown (semi-auto mode)
+    const shouldShowPrioritySuggestion = () => {
+        return ticketSettings?.priority_mode === 'semi_auto' && !ticketSettings?.allow_customer_priority_selection
     }
 
     const validate = () => {
@@ -94,6 +143,11 @@ export default function NewTicketPage() {
 
         if (!formData.description || formData.description.length < 20) {
             newErrors.description = 'الوصف يجب أن يكون 20 حرف على الأقل'
+        }
+
+        // Priority validation only in manual mode
+        if (ticketSettings?.priority_mode === 'manual' && !formData.priority_id) {
+            newErrors.priority_id = 'يرجى اختيار الأولوية'
         }
 
         setErrors(newErrors)
@@ -208,7 +262,7 @@ export default function NewTicketPage() {
                             <select
                                 id="category"
                                 value={formData.category_id}
-                                onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
+                                onChange={(e) => handleCategoryChange(e.target.value)}
                                 className={`w-full rounded-md border ${errors.category_id ? 'border-destructive' : 'border-input'
                                     } bg-background px-3 py-2`}
                             >
@@ -224,27 +278,72 @@ export default function NewTicketPage() {
                             )}
                         </div>
 
-                        {/* Priority */}
-                        <div className="space-y-2">
-                            <Label>الأولوية</Label>
-                            <div className="flex gap-4">
-                                {priorities.map((priority) => (
-                                    <label key={priority.id} className="flex items-center gap-2">
-                                        <input
-                                            type="radio"
-                                            name="priority"
-                                            value={priority.id}
-                                            checked={formData.priority_id === priority.id}
-                                            onChange={(e) =>
-                                                setFormData({ ...formData, priority_id: e.target.value })
-                                            }
-                                            className="h-4 w-4"
-                                        />
-                                        <span>{priority.name}</span>
-                                    </label>
-                                ))}
+                        {/* Priority - Conditional Rendering Based on Mode */}
+                        {shouldShowPrioritySelector() && (
+                            <div className="space-y-2">
+                                <Label>
+                                    الأولوية
+                                    {ticketSettings?.priority_mode === 'manual' && (
+                                        <span className="text-destructive"> *</span>
+                                    )}
+                                </Label>
+                                <div className="flex gap-4 flex-wrap">
+                                    {priorities.map((priority) => (
+                                        <label key={priority.id} className="flex items-center gap-2 cursor-pointer">
+                                            <input
+                                                type="radio"
+                                                name="priority"
+                                                value={priority.id}
+                                                checked={formData.priority_id === priority.id}
+                                                onChange={(e) =>
+                                                    setFormData({ ...formData, priority_id: e.target.value })
+                                                }
+                                                className="h-4 w-4"
+                                            />
+                                            <span
+                                                className="flex items-center gap-1"
+                                                style={{ color: priority.color }}
+                                            >
+                                                {priority.name}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                                {errors.priority_id && (
+                                    <p className="text-sm text-destructive">{errors.priority_id}</p>
+                                )}
                             </div>
-                        </div>
+                        )}
+
+                        {/* Priority Suggestion (Semi-Auto Mode) */}
+                        {shouldShowPrioritySuggestion() && selectedPriority && (
+                            <div className="rounded-lg border bg-muted/50 p-3">
+                                <p className="text-sm text-muted-foreground mb-2">
+                                    الأولوية المقترحة بناءً على نوع المشكلة:
+                                </p>
+                                <Badge
+                                    variant="outline"
+                                    style={{ borderColor: selectedPriority.color, color: selectedPriority.color }}
+                                >
+                                    {selectedPriority.name}
+                                </Badge>
+                            </div>
+                        )}
+
+                        {/* SLA Preview */}
+                        {ticketSettings?.show_sla_preview && formData.category_id && selectedPriority?.response_time_hours && (
+                            <Card className="bg-muted/30 border-dashed">
+                                <CardContent className="p-4">
+                                    <h4 className="font-medium mb-2 flex items-center gap-2">
+                                        <Clock className="h-4 w-4 text-muted-foreground" />
+                                        الوقت المتوقع للرد
+                                    </h4>
+                                    <p className="text-sm text-muted-foreground">
+                                        خلال <span className="font-semibold text-foreground">{selectedPriority.response_time_hours}</span> ساعة عمل
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        )}
 
                         {/* Description */}
                         <div className="space-y-2">
@@ -332,3 +431,4 @@ export default function NewTicketPage() {
         </div>
     )
 }
+

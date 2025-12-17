@@ -138,15 +138,63 @@ export const POST = withSchemaContext(async (request, context) => {
       )
     }
 
+    // --- LOGIC CHAIN START ---
+
+    // 1. Fetch category defaults
+    const { data: category, error: catError } = await supabase
+      .from("ticket_categories")
+      .select("default_priority_id, default_team_id")
+      .eq("id", category_id)
+      .single();
+
+    if (catError || !category) {
+      return NextResponse.json({ error: 'Invalid category selected' }, { status: 400 })
+    }
+
+    // 2. Fetch ticket settings
+    const { data: settings } = await supabase
+      .from("ticket_settings")
+      .select("allow_customer_priority_selection, allow_customer_team_selection, auto_assign_on_create")
+      .single();
+
+    // 3. Determine Priority
+    let finalPriorityId = priority_id;
+    // If customers are NOT allowed to select priority, OR if they didn't select one, use default
+    if (!settings?.allow_customer_priority_selection || !finalPriorityId) {
+      finalPriorityId = category.default_priority_id;
+    }
+
+    // Fail if still no priority
+    if (!finalPriorityId) {
+      // Fallback: If no default and not allowed to select, we have a problem. 
+      // But usually categories MUST have default priority (enforced in DB).
+      // If the user sent nothing and we have nothing, we can't proceed unless we pick a global default?
+      // Let's assume the DB will catch it or we error.
+      if (settings?.allow_customer_priority_selection) {
+        return NextResponse.json({ error: 'Priority is required' }, { status: 400 })
+      } else {
+        return NextResponse.json({ error: 'System configuration error: Category has no default priority' }, { status: 500 })
+      }
+    }
+
+    // 4. Determine Team
+    let finalTeamId = null; // Customers typically don't send team_id, but if they did?
+    // We don't read team_id from body currently (destructured above: { subject, description, priority_id, category_id })
+    // So we just use category default.
+    finalTeamId = category.default_team_id;
+
+    // --- LOGIC CHAIN END ---
+
     // Create ticket using existing function
     const { data, error } = await supabase.rpc('create_ticket', {
       p_tenant_id: context.tenantId,
       p_ticket_data: {
         subject: subject.trim(),
         description: description.trim(),
-        priority_id: priority_id || null,
-        category_id: category_id || null,
+        priority_id: finalPriorityId,
+        category_id,
         requester_id: context.userId,
+        team_id: finalTeamId, // Assign derived team
         source: 'web',
         metadata: {
           created_via: 'customer_portal'
@@ -157,18 +205,30 @@ export const POST = withSchemaContext(async (request, context) => {
 
     if (error) {
       console.error('Error creating ticket:', error)
-      
+
       if (error.message?.includes('Invalid priority')) {
         return NextResponse.json({ error: 'Invalid priority selected' }, { status: 400 })
       }
       if (error.message?.includes('Invalid or inactive category')) {
         return NextResponse.json({ error: 'Invalid category selected' }, { status: 400 })
       }
-      
+
       return NextResponse.json(
         { error: 'Failed to create ticket' },
         { status: 500 }
       )
+    }
+
+    // 5. Trigger auto-assignment if enabled
+    // Only if we found a team and auto-assign is on
+    if (settings?.auto_assign_on_create && finalTeamId && data?.id) {
+      try {
+        await supabase.functions.invoke("auto-assignment", {
+          body: { ticket_id: data.id, team_id: finalTeamId },
+        });
+      } catch (assignError) {
+        console.warn("Auto-assignment trigger failed:", assignError);
+      }
     }
 
     // Send notifications to team members about new ticket
@@ -196,9 +256,9 @@ export const POST = withSchemaContext(async (request, context) => {
     }
 
     return NextResponse.json(
-      { 
-        data, 
-        message: 'تم إنشاء التذكرة بنجاح' 
+      {
+        data,
+        message: 'تم إنشاء التذكرة بنجاح'
       },
       { status: 201 }
     )
