@@ -2,7 +2,8 @@
 -- HSA TENANT SCHEMA REFERENCE FOR AI CONTEXT
 -- =====================================================
 -- Generated from: tenant_nojomarwa (production-verified schema)
--- Last Updated: December 2024
+-- Last Updated: December 17, 2025
+-- Phase 1 Updates: Added category defaults, business_settings, ticket_settings
 -- 
 -- PURPOSE: This file serves as the canonical reference for AI assistants
 -- when building new features, writing queries, or understanding the 
@@ -81,7 +82,8 @@ CREATE TABLE tenant_{name}.ticket_priorities (
   name character varying NOT NULL UNIQUE,
   level integer NOT NULL UNIQUE,                 -- Lower = higher priority
   color character varying,                       -- Hex color for UI
-  response_time_hours integer NOT NULL DEFAULT 4,
+  response_time_hours integer NOT NULL DEFAULT 4,  -- SLA: First response deadline
+  resolution_time_hours integer NOT NULL DEFAULT 24, -- SLA: Full resolution deadline (NEW)
   is_default boolean NOT NULL DEFAULT false,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   
@@ -98,12 +100,19 @@ CREATE TABLE tenant_{name}.ticket_categories (
   description text,
   parent_id uuid,                                -- Self-referencing for hierarchy
   is_active boolean NOT NULL DEFAULT true,
+  default_priority_id uuid,                      -- Auto-assign priority for subcategories (NEW)
+  default_team_id uuid,                          -- Auto-route to team for subcategories (NEW)
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   
   CONSTRAINT ticket_categories_pkey PRIMARY KEY (id),
   CONSTRAINT ticket_categories_parent_id_fkey FOREIGN KEY (parent_id) 
-    REFERENCES tenant_{name}.ticket_categories(id)
+    REFERENCES tenant_{name}.ticket_categories(id),
+  CONSTRAINT ticket_categories_priority_fkey FOREIGN KEY (default_priority_id)
+    REFERENCES tenant_{name}.ticket_priorities(id) ON DELETE SET NULL,
+  CONSTRAINT ticket_categories_team_fkey FOREIGN KEY (default_team_id)
+    REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL
 );
+-- NOTE: Subcategories (parent_id IS NOT NULL) should have default_priority_id set
 
 -- =====================================================
 -- TICKETS TABLE
@@ -443,6 +452,77 @@ CREATE TABLE tenant_{name}.widget_config (
 );
 
 -- =====================================================
+-- BUSINESS SETTINGS TABLE (NEW - Phase 1)
+-- Working hours, timezone, holidays, escalation config
+-- =====================================================
+CREATE TABLE tenant_{name}.business_settings (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  
+  -- Working Hours Configuration
+  working_days integer[] NOT NULL DEFAULT ARRAY[0,1,2,3,4], -- 0=Sun, 1=Mon, etc. (Arabic week: Sun-Thu)
+  working_hours_start time NOT NULL DEFAULT '08:00',
+  working_hours_end time NOT NULL DEFAULT '17:00',
+  timezone character varying NOT NULL DEFAULT 'Asia/Riyadh',
+  
+  -- Holiday Management
+  holiday_dates date[] DEFAULT ARRAY[]::date[],
+  holiday_names text[] DEFAULT ARRAY[]::text[],
+  
+  -- Escalation Thresholds (percentage of SLA time elapsed)
+  escalation_thresholds jsonb NOT NULL DEFAULT '{"warning_percent": 50, "critical_percent": 80, "auto_escalate_percent": 100}'::jsonb,
+  
+  -- Auto-escalation Settings
+  auto_escalate_enabled boolean NOT NULL DEFAULT true,
+  escalate_to_manager boolean NOT NULL DEFAULT true,
+  escalate_notify_requester boolean NOT NULL DEFAULT false,
+  
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT business_settings_pkey PRIMARY KEY (id)
+);
+-- NOTE: Singleton table - only one row per tenant (enforced by unique index)
+
+-- =====================================================
+-- TICKET SETTINGS TABLE (NEW - Phase 1)
+-- Priority mode, auto-assignment, customer portal config
+-- =====================================================
+CREATE TABLE tenant_{name}.ticket_settings (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  
+  -- Priority Mode Control
+  -- 'auto': Priority always derived from subcategory (customer can't change)
+  -- 'semi_auto': Priority suggested from subcategory, authorized roles can override
+  -- 'manual': Priority must be selected manually
+  priority_mode character varying NOT NULL DEFAULT 'auto'
+    CHECK (priority_mode IN ('auto', 'semi_auto', 'manual')),
+  
+  -- Role-based Override Permissions (for semi_auto mode)
+  allow_priority_override_roles character varying[] DEFAULT ARRAY['support_manager', 'system_admin'],
+  
+  -- UX Controls
+  require_category_selection boolean NOT NULL DEFAULT true,
+  show_sla_preview boolean NOT NULL DEFAULT true,
+  show_priority_to_customer boolean NOT NULL DEFAULT false,
+  
+  -- Ticket Defaults
+  default_source character varying DEFAULT 'web',
+  auto_assign_on_create boolean NOT NULL DEFAULT true,
+  require_description boolean NOT NULL DEFAULT true,
+  min_description_length integer DEFAULT 20,
+  
+  -- Customer Portal Settings
+  allow_customer_priority_selection boolean NOT NULL DEFAULT false,
+  allow_customer_team_selection boolean NOT NULL DEFAULT false,
+  
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT ticket_settings_pkey PRIMARY KEY (id)
+);
+-- NOTE: Singleton table - only one row per tenant (enforced by unique index)
+
+-- =====================================================
 -- TABLE RELATIONSHIPS SUMMARY
 -- =====================================================
 -- users → teams (many-to-one)
@@ -457,6 +537,10 @@ CREATE TABLE tenant_{name}.widget_config (
 -- chat_attachments → chat_messages, chat_sessions
 -- chat_handoff_requests → chat_sessions, users
 -- knowledge_embeddings → knowledge_articles
+-- ticket_categories → ticket_priorities (default_priority_id) [NEW]
+-- ticket_categories → teams (default_team_id) [NEW]
+-- business_settings: singleton config table [NEW]
+-- ticket_settings: singleton config table [NEW]
 -- =====================================================
 
 -- =====================================================

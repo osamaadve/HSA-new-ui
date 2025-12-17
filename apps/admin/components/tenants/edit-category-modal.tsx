@@ -317,90 +317,141 @@ export function EditCategoryModal({
                             )}
                         />
 
-                        {showDependencyWarning && (
-                            <Alert variant="destructive" className="mb-4">
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>Warning</AlertTitle>
-                                <AlertDescription>
-                                    Changing defaults will affect how future tickets are assigned. Existing active tickets will not be updated.
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
                         {/* Priority and Team Fields */}
                         {form.watch("parent_id") && form.watch("parent_id") !== "none" && (
                             <>
+                                {/* Declarative Impact Preview */}
+                                <Alert className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
+                                    <AlertTriangle className="h-4 w-4 text-blue-600" />
+                                    <AlertTitle className="text-blue-800 dark:text-blue-200">Automation Rules</AlertTitle>
+                                    <AlertDescription className="text-blue-700 dark:text-blue-300 text-sm">
+                                        When a customer selects this subcategory:
+                                        <ul className="list-disc list-inside mt-1 space-y-1">
+                                            <li>Priority will be <strong>automatically assigned</strong> based on your selection below</li>
+                                            <li>SLA deadline will be <strong>calculated</strong> based on the priority&apos;s response time</li>
+                                            {form.watch("default_team_id") && form.watch("default_team_id") !== "none" && (
+                                                <li>Ticket will be <strong>auto-routed</strong> to the selected team</li>
+                                            )}
+                                        </ul>
+                                    </AlertDescription>
+                                </Alert>
+
+                                {showDependencyWarning && (
+                                    <Alert variant="destructive">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        <AlertTitle>Change Warning</AlertTitle>
+                                        <AlertDescription>
+                                            Changing defaults will affect how <strong>future tickets</strong> are assigned. 
+                                            Existing active tickets will maintain their current priority and assignment.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+
                                 <FormField
                                     control={form.control}
                                     name="default_priority_id"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Default Priority *</FormLabel>
-                                            <Select
-                                                onValueChange={field.onChange}
-                                                defaultValue={field.value || undefined}
-                                            >
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select default priority" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    {priorities.map((priority) => (
-                                                        <SelectItem key={priority.id} value={priority.id}>
-                                                            <div className="flex items-center gap-2">
-                                                                <div
-                                                                    className="h-3 w-3 rounded-full"
-                                                                    style={{ backgroundColor: priority.color || '#ccc' }}
-                                                                />
-                                                                <span>{priority.name}</span>
-                                                                {priority.response_time_hours ? (
-                                                                    <span className="text-xs text-muted-foreground">
-                                                                        ({priority.response_time_hours}h)
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="flex items-center gap-1 text-xs text-amber-600">
-                                                                        <AlertTriangle className="h-3 w-3" />
-                                                                        <span>No SLA</span>
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
+                                    render={({ field }) => {
+                                        const selectedPriority = priorities.find(p => p.id === field.value)
+                                        return (
+                                            <FormItem>
+                                                <FormLabel>Default Priority *</FormLabel>
+                                                <Select
+                                                    onValueChange={field.onChange}
+                                                    defaultValue={field.value || undefined}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select default priority" />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        {priorities.map((priority) => (
+                                                            <SelectItem key={priority.id} value={priority.id}>
+                                                                <div className="flex items-center gap-2">
+                                                                    <div
+                                                                        className="h-3 w-3 rounded-full"
+                                                                        style={{ backgroundColor: priority.color || '#ccc' }}
+                                                                    />
+                                                                    <span>{priority.name}</span>
+                                                                    {priority.response_time_hours ? (
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            ({priority.response_time_hours}h SLA)
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className="flex items-center gap-1 text-xs text-amber-600">
+                                                                            <AlertTriangle className="h-3 w-3" />
+                                                                            <span>No SLA defined</span>
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {/* Impact Preview for selected priority */}
+                                                {selectedPriority && (
+                                                    <div className="mt-2 p-2 rounded-md bg-muted text-xs">
+                                                        <strong>Impact:</strong> New tickets will have{' '}
+                                                        {selectedPriority.response_time_hours ? (
+                                                            <span className="text-green-600 font-medium">
+                                                                {selectedPriority.response_time_hours}h response SLA
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-amber-600 font-medium">
+                                                                no SLA deadline (configure in Priority Settings)
+                                                            </span>
+                                                        )}
+                                                        {selectedPriority.resolution_time_hours && (
+                                                            <span> and {selectedPriority.resolution_time_hours}h resolution target</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )
+                                    }}
                                 />
 
                                 <FormField
                                     control={form.control}
                                     name="default_team_id"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Default Team</FormLabel>
-                                            <Select
-                                                onValueChange={field.onChange}
-                                                defaultValue={field.value || undefined}
-                                            >
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select default team (Optional)" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="none">No default team</SelectItem>
-                                                    {teams.map((team) => (
-                                                        <SelectItem key={team.id} value={team.id}>
-                                                            {team.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
+                                    render={({ field }) => {
+                                        const selectedTeam = teams.find(t => t.id === field.value)
+                                        return (
+                                            <FormItem>
+                                                <FormLabel>Default Team</FormLabel>
+                                                <Select
+                                                    onValueChange={field.onChange}
+                                                    defaultValue={field.value || undefined}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="Select default team (Optional)" />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">No default team</SelectItem>
+                                                        {teams.map((team) => (
+                                                            <SelectItem key={team.id} value={team.id}>
+                                                                {team.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {/* Impact Preview for selected team */}
+                                                {selectedTeam && (
+                                                    <div className="mt-2 p-2 rounded-md bg-muted text-xs">
+                                                        <strong>Impact:</strong> New tickets will be{' '}
+                                                        <span className="text-green-600 font-medium">
+                                                            automatically routed to {selectedTeam.name}
+                                                        </span>
+                                                        {' '}and assigned via {selectedTeam.distribution_type || 'round_robin'}
+                                                    </div>
+                                                )}
+                                                <FormMessage />
+                                            </FormItem>
+                                        )
+                                    }}
                                 />
                             </>
                         )}

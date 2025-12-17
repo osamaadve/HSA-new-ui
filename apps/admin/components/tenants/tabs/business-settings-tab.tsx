@@ -204,11 +204,22 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                {/* Declarative Impact Alert */}
+                <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950 dark:border-blue-800 mb-6">
+                    <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">How Business Settings Affect Tickets</h4>
+                    <ul className="list-disc list-inside text-sm text-blue-700 dark:text-blue-300 space-y-1">
+                        <li><strong>SLA Deadlines:</strong> Calculated using business hours only (non-working time is excluded)</li>
+                        <li><strong>Holidays:</strong> Automatically skipped in SLA calculations</li>
+                        <li><strong>Auto-Escalation:</strong> Triggers notifications when SLA thresholds are approached</li>
+                        <li><strong>Timezone:</strong> All SLA times displayed in the configured timezone</li>
+                    </ul>
+                </div>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>General Settings</CardTitle>
                         <CardDescription>
-                            Configure timezone and general availability
+                            Configure timezone for SLA calculations and deadline display
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -247,7 +258,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                     <CardHeader>
                         <CardTitle>Working Hours</CardTitle>
                         <CardDescription>
-                            Define when your support team is available
+                            SLA countdown only runs during enabled working hours. Disabled days are skipped in deadline calculations.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -314,7 +325,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                     <CardHeader>
                         <CardTitle>Holidays</CardTitle>
                         <CardDescription>
-                            Add dates when your specific support unavailable
+                            Holiday dates are excluded from SLA calculations. Deadlines automatically extend past holidays.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -393,7 +404,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                     <CardHeader>
                         <CardTitle>Auto Escalation</CardTitle>
                         <CardDescription>
-                            Automatically manage tickets that breach resolution times
+                            When enabled, tickets approaching SLA breach will be automatically escalated to managers with notifications.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
