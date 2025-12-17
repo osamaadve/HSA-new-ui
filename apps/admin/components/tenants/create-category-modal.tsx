@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { AlertTriangle, Loader2 } from "lucide-react"
 
 import {
     Dialog,
@@ -35,12 +36,24 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 const createCategorySchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters").max(100),
     description: z.string().optional(),
     parent_id: z.string().uuid("Invalid parent category").optional().nullable(),
     is_active: z.boolean().default(true),
+    default_priority_id: z.string().uuid("Priority is required").optional().nullable(),
+    default_team_id: z.string().uuid("Invalid team").optional().nullable(),
+}).refine((data) => {
+    // If it's a subcategory (has parent_id), priority is required
+    if (data.parent_id && data.parent_id !== 'none' && !data.default_priority_id) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Default priority is required for subcategories",
+    path: ["default_priority_id"]
 })
 
 type CreateCategoryFormValues = z.infer<typeof createCategorySchema>
@@ -62,6 +75,8 @@ export function CreateCategoryModal({
 }: CreateCategoryModalProps) {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(false)
+    const [priorities, setPriorities] = useState<any[]>([])
+    const [teams, setTeams] = useState<any[]>([])
 
     const form = useForm<CreateCategoryFormValues>({
         resolver: zodResolver(createCategorySchema),
@@ -70,17 +85,53 @@ export function CreateCategoryModal({
             description: "",
             parent_id: null,
             is_active: true,
+            default_priority_id: null,
+            default_team_id: null,
         },
     })
+
+    // Fetch Priorities and Teams when modal opens
+    useEffect(() => {
+        if (open) {
+            const fetchData = async () => {
+                try {
+                    // Fetch Priorities
+                    const pRes = await fetch(`/api/admin/tenants/${tenant.id}/priorities`)
+                    if (pRes.ok) {
+                        const pData = await pRes.json()
+                        // Handle different response structures (list vs object wrapper)
+                        setPriorities(Array.isArray(pData) ? pData : (pData.data || []))
+                    }
+
+                    // Fetch Teams
+                    const tRes = await fetch(`/api/admin/tenants/${tenant.id}/teams?limit=100`)
+                    if (tRes.ok) {
+                        const tData = await tRes.json()
+                        setTeams(tData.teams || tData.data || [])
+                    }
+                } catch (e) {
+                    console.error("Failed to fetch dependencies", e)
+                }
+            }
+            fetchData()
+        }
+    }, [open, tenant.id])
 
     const onSubmit = async (data: CreateCategoryFormValues) => {
         try {
             setIsLoading(true)
 
+            // Clean up 'none' values to null
+            const payload = {
+                ...data,
+                parent_id: data.parent_id === 'none' ? null : data.parent_id,
+                default_team_id: data.default_team_id === 'none' ? null : data.default_team_id,
+            }
+
             const response = await fetch(`/api/admin/tenants/${tenant.id}/categories`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
+                body: JSON.stringify(payload),
             })
 
             const result = await response.json()
@@ -187,6 +238,92 @@ export function CreateCategoryModal({
                                 </FormItem>
                             )}
                         />
+
+                        {/* Show Priority/Team only if it's a subcategory (parent selected) OR logic allows root to have defaults */}
+                        {/* The logic chain says Subcategory drives it. Root categories might be abstract buckets. */}
+                        {/* But let's allow it for all, but ENFORCE for subcategories via schema. */}
+                        {form.watch("parent_id") && form.watch("parent_id") !== "none" && (
+                            <>
+                                <FormField
+                                    control={form.control}
+                                    name="default_priority_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Default Priority *</FormLabel>
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value || undefined}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select default priority" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {priorities.map((priority) => (
+                                                        <SelectItem key={priority.id} value={priority.id}>
+                                                            <div className="flex items-center gap-2">
+                                                                <div
+                                                                    className="h-3 w-3 rounded-full"
+                                                                    style={{ backgroundColor: priority.color || '#ccc' }}
+                                                                />
+                                                                <span>{priority.name}</span>
+                                                                {priority.response_time_hours ? (
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        ({priority.response_time_hours}h)
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="flex items-center gap-1 text-xs text-amber-600">
+                                                                        <AlertTriangle className="h-3 w-3" />
+                                                                        <span>No SLA</span>
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormDescription>
+                                                Auto-assigned to tickets in this subcategory
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={form.control}
+                                    name="default_team_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Default Team</FormLabel>
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value || undefined}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select default team (Optional)" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="none">No default team</SelectItem>
+                                                    {teams.map((team) => (
+                                                        <SelectItem key={team.id} value={team.id}>
+                                                            {team.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormDescription>
+                                                Tickets will be auto-routed to this team
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </>
+                        )}
 
                         <FormField
                             control={form.control}

@@ -40,6 +40,7 @@ import { TicketSettingsTab } from "@/components/tenants/tabs/ticket-settings-tab
 import { KnowledgeBaseTab } from "@/components/tenants/tabs/knowledge-base-tab"
 import { IntegrationsTab } from "@/components/tenants/tabs/integrations-tab"
 import { NotificationSettingsTab } from "@/components/tenants/tabs/notification-settings-tab"
+import { BusinessSettingsTab } from "@/components/tenants/tabs/business-settings-tab"
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -283,18 +284,21 @@ export default function TenantDetailPage() {
                             <NotificationSettingsTab tenantId={tenant.id} />
                         </TabsContent>
 
+                        import {BusinessSettingsTab} from "@/components/tenants/tabs/business-settings-tab"
+
+                        // ... imports ...
+
+                        // ... inside component ...
                         <TabsContent value="settings">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>الإعدادات</CardTitle>
+                                    <CardTitle>إعدادات العمل</CardTitle>
                                     <CardDescription>
-                                        تكوين إعدادات خاصة بالمستأجر.
+                                        إدارة ساعات العمل والعطلات وقواعد التصعيد
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <div className="flex h-[200px] items-center justify-center text-muted-foreground">
-                                        إعدادات المستأجر قريباً...
-                                    </div>
+                                    <BusinessSettingsTab tenant={tenant} />
                                 </CardContent>
                             </Card>
                         </TabsContent>
