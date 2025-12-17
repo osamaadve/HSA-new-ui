@@ -15,15 +15,15 @@ export const GET = withAuthenticatedContext(async (request, context) => {
 
         const supabase = createSupabaseAdminClient()
 
-        // Fetch ticket_settings from tenant's schema using RPC or direct query
-        const { data: settings, error: settingsError } = await supabase
-            .from(`${context.schemaName}.ticket_settings`)
-            .select('priority_mode, allow_customer_priority_selection, show_sla_preview')
-            .single()
+        // Use raw SQL query to fetch from tenant schema (Supabase client doesn't support schema-qualified names)
+        const { data: settings, error: settingsError } = await supabase.rpc('get_ticket_settings', {
+            p_tenant_id: context.tenantId
+        })
 
         if (settingsError) {
-            // Return defaults if settings not found
-            if (settingsError.code === 'PGRST116' || settingsError.code === '42P01') {
+            // Return defaults if settings not found or function doesn't exist
+            if (settingsError.code === 'PGRST116' || settingsError.code === '42883' || settingsError.code === '42P01') {
+                console.log('Ticket settings not found, returning defaults')
                 return NextResponse.json({
                     priority_mode: 'auto',
                     allow_customer_priority_selection: false,
