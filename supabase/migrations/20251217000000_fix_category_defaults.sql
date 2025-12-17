@@ -4,23 +4,33 @@ DECLARE
     t RECORD;
     schema_name_text TEXT;
 BEGIN
-    -- 1. Update template_schema
+    -- Update template_schema if present
     IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'template_schema') THEN
         EXECUTE 'ALTER TABLE template_schema.ticket_categories ADD COLUMN IF NOT EXISTS default_priority_id UUID REFERENCES template_schema.ticket_priorities(id) ON DELETE SET NULL';
         EXECUTE 'ALTER TABLE template_schema.ticket_categories ADD COLUMN IF NOT EXISTS default_team_id UUID REFERENCES template_schema.teams(id) ON DELETE SET NULL';
     END IF;
 
-    -- 2. Update all existing tenant schemas
+    -- Update all existing tenant schemas, skipping missing ones
     FOR t IN SELECT schema_name FROM public.tenants LOOP
         schema_name_text := t.schema_name;
-        
-        -- Add columns if they don't exist
-        EXECUTE FORMAT('ALTER TABLE %I.ticket_categories ADD COLUMN IF NOT EXISTS default_priority_id UUID REFERENCES %I.ticket_priorities(id) ON DELETE SET NULL', schema_name_text, schema_name_text);
-        EXECUTE FORMAT('ALTER TABLE %I.ticket_categories ADD COLUMN IF NOT EXISTS default_team_id UUID REFERENCES %I.teams(id) ON DELETE SET NULL', schema_name_text, schema_name_text);
-        
+        IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = schema_name_text) THEN
+            BEGIN
+                EXECUTE FORMAT('ALTER TABLE %I.ticket_categories ADD COLUMN IF NOT EXISTS default_priority_id UUID REFERENCES %I.ticket_priorities(id) ON DELETE SET NULL', schema_name_text, schema_name_text);
+            EXCEPTION WHEN undefined_table THEN
+                RAISE NOTICE 'Skipping % due to missing ticket_categories table', schema_name_text;
+            END;
+            BEGIN
+                EXECUTE FORMAT('ALTER TABLE %I.ticket_categories ADD COLUMN IF NOT EXISTS default_team_id UUID REFERENCES %I.teams(id) ON DELETE SET NULL', schema_name_text, schema_name_text);
+            EXCEPTION WHEN undefined_table THEN
+                RAISE NOTICE 'Skipping % due to missing ticket_categories table', schema_name_text;
+            END;
+        ELSE
+            RAISE NOTICE 'Skipping missing schema: %', schema_name_text;
+        END IF;
     END LOOP;
 END
 $$;
+
 
 -- Update admin_get_tenant_categories to return the new columns (including resolved names)
 CREATE OR REPLACE FUNCTION admin_get_tenant_categories(

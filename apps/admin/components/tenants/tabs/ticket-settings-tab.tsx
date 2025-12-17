@@ -128,7 +128,7 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
             </Badge>
         ),
     },
-        // ... actions column ...
+]
 
 const globalSettingsSchema = z.object({
         priority_mode: z.enum(['auto', 'semi_auto', 'manual']),
@@ -560,12 +560,39 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="auto">Automatic (Based on SLA/Category)</SelectItem>
-                                                        <SelectItem value="semi_auto">Semi-Automatic (Suggest but allow override)</SelectItem>
-                                                        <SelectItem value="manual">Manual Selection</SelectItem>
+                                                        <SelectItem value="auto">Automatic (Based on Subcategory)</SelectItem>
+                                                        <SelectItem value="semi_auto">Semi-Automatic (Suggest with Override)</SelectItem>
+                                                        <SelectItem value="manual">Manual Selection Required</SelectItem>
                                                     </SelectContent>
                                                 </Select>
-                                                <FormDescription>Determines how ticket priority is initially set.</FormDescription>
+                                                {/* Declarative Impact Preview */}
+                                                <div className="mt-2 p-3 rounded-md bg-muted text-sm">
+                                                    <strong className="text-foreground">What will happen:</strong>
+                                                    {field.value === 'auto' && (
+                                                        <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
+                                                            <li>Priority is <strong className="text-foreground">hidden</strong> from the customer form</li>
+                                                            <li>Priority is <strong className="text-foreground">automatically set</strong> based on the selected subcategory</li>
+                                                            <li>SLA deadline is calculated immediately upon ticket creation</li>
+                                                            <li>Customers see only the expected response time (if preview enabled)</li>
+                                                        </ul>
+                                                    )}
+                                                    {field.value === 'semi_auto' && (
+                                                        <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
+                                                            <li>Priority is <strong className="text-foreground">suggested</strong> based on subcategory</li>
+                                                            <li>Agents can <strong className="text-foreground">override</strong> the suggested priority</li>
+                                                            <li>Customers see the suggested priority (read-only unless override allowed)</li>
+                                                            <li>Ideal for guided prioritization with expert override</li>
+                                                        </ul>
+                                                    )}
+                                                    {field.value === 'manual' && (
+                                                        <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
+                                                            <li>Priority <strong className="text-foreground">must be selected</strong> by the user/agent</li>
+                                                            <li>No automatic priority assignment from subcategory</li>
+                                                            <li>Full control but requires manual triaging</li>
+                                                            <li>Higher risk of inconsistent prioritization</li>
+                                                        </ul>
+                                                    )}
+                                                </div>
                                             </FormItem>
                                         )}
                                     />
