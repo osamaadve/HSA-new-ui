@@ -11,6 +11,7 @@ interface AssignmentRequest {
   assignment_method?: 'round_robin' | 'load_balanced' | 'skill_based' | 'manual'
   preferred_assignee_id?: string
   team_id?: string
+  tenant_schema?: string  // For fetching category default_team_id
 }
 
 interface Agent {
@@ -33,7 +34,7 @@ serve(async (req) => {
   }
 
   try {
-    const { ticket_id, assignment_method = 'round_robin', preferred_assignee_id, team_id }: AssignmentRequest = await req.json()
+    const { ticket_id, assignment_method = 'round_robin', preferred_assignee_id, team_id, tenant_schema }: AssignmentRequest = await req.json()
     
     if (!ticket_id) {
       return new Response(
@@ -57,13 +58,13 @@ serve(async (req) => {
       }
     )
 
-    // Get ticket details
+    // Get ticket details with category's default_team_id
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from('tickets')
       .select(`
-        id, title, description, status, customer_id, team_id,
+        id, title, description, status, customer_id, team_id, category_id,
         priority:ticket_priorities(name, level, sla_hours),
-        category:ticket_categories(name, description),
+        category:ticket_categories(id, name, description, default_team_id),
         assignee_id
       `)
       .eq('id', ticket_id)
@@ -192,7 +193,20 @@ serve(async (req) => {
     }
 
     // Get available agents for automatic assignment
-    const targetTeamId = team_id || ticket.team_id
+    // Priority: explicit team_id > ticket.team_id > category.default_team_id
+    let targetTeamId = team_id || ticket.team_id
+    
+    // If no team specified, try to get from category's default_team_id
+    if (!targetTeamId && ticket.category?.default_team_id) {
+      targetTeamId = ticket.category.default_team_id
+      console.log(`Using category default_team_id: ${targetTeamId}`)
+      
+      // Update ticket with the category's default team
+      await supabaseAdmin
+        .from('tickets')
+        .update({ team_id: targetTeamId })
+        .eq('id', ticket_id)
+    }
 
     let agentsQuery = supabaseAdmin
       .from('users')

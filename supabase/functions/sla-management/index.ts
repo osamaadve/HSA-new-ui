@@ -11,6 +11,20 @@ interface SLARequest {
   ticket_id?: string
   priority_id?: string
   created_at?: string
+  tenant_schema?: string  // Required for business hours lookup
+}
+
+interface BusinessSettings {
+  working_days: number[]
+  working_hours_start: string
+  working_hours_end: string
+  timezone: string
+  holiday_dates: string[]
+  escalation_thresholds: {
+    warning_percent: number
+    critical_percent: number
+    auto_escalate_percent: number
+  }
 }
 
 interface SLAStatus {
@@ -29,7 +43,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, ticket_id, priority_id, created_at }: SLARequest = await req.json()
+    const { action, ticket_id, priority_id, created_at, tenant_schema }: SLARequest = await req.json()
     
     if (!action) {
       return new Response(
@@ -55,7 +69,7 @@ serve(async (req) => {
 
     switch (action) {
       case 'calculate':
-        return await calculateSLADeadline(supabaseAdmin, ticket_id, priority_id, created_at)
+        return await calculateSLADeadline(supabaseAdmin, ticket_id, priority_id, created_at, tenant_schema)
       
       case 'check_breaches':
         return await checkSLABreaches(supabaseAdmin)
@@ -91,8 +105,22 @@ serve(async (req) => {
   }
 })
 
-async function calculateSLADeadline(supabase: any, ticket_id?: string, priority_id?: string, created_at?: string) {
+async function calculateSLADeadline(supabase: any, ticket_id?: string, priority_id?: string, created_at?: string, tenant_schema?: string) {
   try {
+    // Fetch business settings if tenant_schema provided
+    let businessSettings: BusinessSettings | null = null
+    if (tenant_schema) {
+      try {
+        const { data: settings } = await supabase
+          .from(`${tenant_schema}.business_settings`)
+          .select('*')
+          .single()
+        businessSettings = settings
+      } catch (e) {
+        console.log('Could not fetch business settings, using simple calculation')
+      }
+    }
+
     if (ticket_id) {
       // Get ticket details
       const { data: ticket, error: ticketError } = await supabase
@@ -117,7 +145,11 @@ async function calculateSLADeadline(supabase: any, ticket_id?: string, priority_
         )
       }
 
-      const deadline = calculateDeadline(ticket.created_at, ticket.priority.sla_hours)
+      const deadline = calculateDeadlineWithBusinessHours(
+        ticket.created_at, 
+        ticket.priority.sla_hours,
+        businessSettings
+      )
       
       // Update ticket with SLA deadline
       const { error: updateError } = await supabase
@@ -165,7 +197,7 @@ async function calculateSLADeadline(supabase: any, ticket_id?: string, priority_
         )
       }
 
-      const deadline = calculateDeadline(created_at, priority.sla_hours)
+      const deadline = calculateDeadlineWithBusinessHours(created_at, priority.sla_hours, businessSettings)
 
       return new Response(
         JSON.stringify({
@@ -378,7 +410,7 @@ async function updateAllDeadlines(supabase: any) {
 
     for (const ticket of tickets || []) {
       if (ticket.priority?.sla_hours) {
-        const deadline = calculateDeadline(ticket.created_at, ticket.priority.sla_hours)
+        const deadline = calculateDeadlineWithBusinessHours(ticket.created_at, ticket.priority.sla_hours, null)
         
         const { error: updateError } = await supabase
           .from('tickets')
@@ -530,14 +562,125 @@ async function getSLAStatus(supabase: any, ticket_id?: string) {
 }
 
 // Helper functions
-function calculateDeadline(createdAt: string, slaHours: number): string {
+function calculateDeadlineWithBusinessHours(
+  createdAt: string, 
+  slaHours: number,
+  settings: BusinessSettings | null
+): string {
   const created = new Date(createdAt)
   
-  // Add business hours logic here if needed
-  // For now, simple addition of hours
-  const deadline = new Date(created.getTime() + (slaHours * 60 * 60 * 1000))
-  
+  // If no business settings, use simple calculation
+  if (!settings) {
+    const deadline = new Date(created.getTime() + (slaHours * 60 * 60 * 1000))
+    return deadline.toISOString()
+  }
+
+  const {
+    working_days,
+    working_hours_start,
+    working_hours_end,
+    timezone,
+    holiday_dates = []
+  } = settings
+
+  // Parse working hours
+  const [startHour, startMin] = working_hours_start.split(':').map(Number)
+  const [endHour, endMin] = working_hours_end.split(':').map(Number)
+  const workingMinutesPerDay = (endHour * 60 + endMin) - (startHour * 60 + startMin)
+
+  let deadline = new Date(created)
+  let remainingMinutes = slaHours * 60
+
+  // Move to next business minute if currently outside business hours
+  deadline = moveToNextBusinessMinute(deadline, working_days, startHour, startMin, endHour, endMin, holiday_dates)
+
+  while (remainingMinutes > 0) {
+    const currentDay = deadline.getDay()
+    const currentHour = deadline.getHours()
+    const currentMin = deadline.getMinutes()
+    const currentDateStr = deadline.toISOString().split('T')[0]
+
+    // Check if current time is within business hours and not a holiday
+    if (
+      working_days.includes(currentDay) &&
+      !holiday_dates.includes(currentDateStr) &&
+      (currentHour > startHour || (currentHour === startHour && currentMin >= startMin)) &&
+      (currentHour < endHour || (currentHour === endHour && currentMin < endMin))
+    ) {
+      // Calculate minutes remaining in current business day
+      const minutesLeftToday = (endHour * 60 + endMin) - (currentHour * 60 + currentMin)
+      
+      if (remainingMinutes <= minutesLeftToday) {
+        // Deadline is within today
+        deadline = new Date(deadline.getTime() + remainingMinutes * 60 * 1000)
+        remainingMinutes = 0
+      } else {
+        // Move to end of business day and continue
+        remainingMinutes -= minutesLeftToday
+        deadline.setHours(endHour, endMin, 0, 0)
+        // Move to next business day
+        deadline = moveToNextBusinessMinute(
+          new Date(deadline.getTime() + 60000), // Add 1 minute to move past end of day
+          working_days, startHour, startMin, endHour, endMin, holiday_dates
+        )
+      }
+    } else {
+      // Move to next business minute
+      deadline = moveToNextBusinessMinute(deadline, working_days, startHour, startMin, endHour, endMin, holiday_dates)
+    }
+  }
+
   return deadline.toISOString()
+}
+
+function moveToNextBusinessMinute(
+  date: Date,
+  workingDays: number[],
+  startHour: number,
+  startMin: number,
+  endHour: number,
+  endMin: number,
+  holidays: string[]
+): Date {
+  let result = new Date(date)
+  let iterations = 0
+  const maxIterations = 365 * 24 * 60 // Prevent infinite loop
+
+  while (iterations < maxIterations) {
+    const day = result.getDay()
+    const hour = result.getHours()
+    const min = result.getMinutes()
+    const dateStr = result.toISOString().split('T')[0]
+
+    // Check if it's a working day and not a holiday
+    if (workingDays.includes(day) && !holidays.includes(dateStr)) {
+      // Check if within working hours
+      const currentMinutes = hour * 60 + min
+      const startMinutes = startHour * 60 + startMin
+      const endMinutes = endHour * 60 + endMin
+
+      if (currentMinutes >= startMinutes && currentMinutes < endMinutes) {
+        return result // Within business hours
+      } else if (currentMinutes < startMinutes) {
+        // Before business hours, move to start
+        result.setHours(startHour, startMin, 0, 0)
+        return result
+      }
+      // After business hours, move to next day
+    }
+
+    // Move to next day at start of business hours
+    result.setDate(result.getDate() + 1)
+    result.setHours(startHour, startMin, 0, 0)
+    iterations++
+  }
+
+  return result
+}
+
+// Legacy function for backwards compatibility
+function calculateDeadline(createdAt: string, slaHours: number): string {
+  return calculateDeadlineWithBusinessHours(createdAt, slaHours, null)
 }
 
 function getTimeRemaining(deadline: string): number {
