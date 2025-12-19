@@ -38,6 +38,7 @@ import { CreatePriorityModal } from "../create-priority-modal"
 import { EditPriorityModal } from "../edit-priority-modal"
 import { CreateCategoryModal } from "../create-category-modal"
 import { EditCategoryModal } from "../edit-category-modal"
+import { HierarchicalCategoriesView } from "../hierarchical-categories-view"
 
 interface TenantPriority {
     id: string
@@ -63,6 +64,9 @@ interface TenantCategory {
     default_priority_name?: string | null
     default_team_id?: string | null
     default_team_name?: string | null
+    priority_color?: string | null
+    response_time_hours?: number | null
+    resolution_time_hours?: number | null
 }
 
 interface TicketSettingsTabProps {
@@ -131,12 +135,12 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
 ]
 
 const globalSettingsSchema = z.object({
-        priority_mode: z.enum(['auto', 'semi_auto', 'manual']),
-        require_category_selection: z.boolean(),
-        show_sla_preview: z.boolean(),
-        allow_customer_priority_selection: z.boolean(),
-        auto_assign_on_create: z.boolean(),
-    })
+    priority_mode: z.enum(['auto', 'semi_auto', 'manual']),
+    require_category_selection: z.boolean(),
+    show_sla_preview: z.boolean(),
+    allow_customer_priority_selection: z.boolean(),
+    auto_assign_on_create: z.boolean(),
+})
 
 type GlobalSettingsFormValues = z.infer<typeof globalSettingsSchema>
 
@@ -527,10 +531,13 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                             </div>
                         </CardHeader>
                         <CardContent>
-                            <DataTable
-                                columns={categoryColumns}
-                                data={categories}
-                                searchKey="name"
+                            <HierarchicalCategoriesView
+                                categories={categories}
+                                onEdit={(category) => {
+                                    setSelectedCategory(category)
+                                    setEditCategoryOpen(true)
+                                }}
+                                onDelete={handleDeleteCategory}
                                 loading={loadingCategories}
                             />
                         </CardContent>
