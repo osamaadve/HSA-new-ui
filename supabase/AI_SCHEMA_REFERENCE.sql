@@ -150,7 +150,11 @@ CREATE TABLE tenant_{name}.tickets (
   first_response_at timestamp with time zone,
   resolved_at timestamp with time zone,
   closed_at timestamp with time zone,
-  sla_deadline timestamp with time zone,
+  
+  -- DUAL SLA DEADLINES (Phase 1.1-1.2)
+  sla_deadline timestamp with time zone,         -- Primary deadline (backward compat, usually = resolution_due_at)
+  response_due_at timestamp with time zone,      -- First response deadline (calculated from priority.response_time_hours)
+  resolution_due_at timestamp with time zone,    -- Full resolution deadline (calculated from priority.resolution_time_hours)
   
   -- Escalation tracking
   is_escalated boolean NOT NULL DEFAULT false,
@@ -523,6 +527,35 @@ CREATE TABLE tenant_{name}.ticket_settings (
 -- NOTE: Singleton table - only one row per tenant (enforced by unique index)
 
 -- =====================================================
+-- SLA EXTENSION REQUESTS TABLE [NEW - Phase 2.1]
+-- Tracks agent extension requests requiring manager approval
+-- =====================================================
+CREATE TABLE tenant_{name}.sla_extension_requests (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                       -- FK to tickets
+  requested_by uuid NOT NULL,                    -- FK to users (agent)
+  extension_type character varying NOT NULL      -- 'response' or 'resolution'
+    CHECK (extension_type IN ('response', 'resolution')),
+  original_deadline timestamp with time zone NOT NULL,
+  requested_deadline timestamp with time zone NOT NULL,
+  extension_hours integer NOT NULL,
+  reason text NOT NULL,
+  status character varying NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+  reviewed_by uuid,                              -- FK to users (manager)
+  review_notes text,
+  reviewed_at timestamp with time zone,
+  request_number integer NOT NULL DEFAULT 1,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT sla_extension_requests_pkey PRIMARY KEY (id),
+  CONSTRAINT sla_extension_requests_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+  CONSTRAINT sla_extension_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT sla_extension_requests_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES tenant_{name}.users(id)
+);
+
+-- =====================================================
 -- TABLE RELATIONSHIPS SUMMARY
 -- =====================================================
 -- users → teams (many-to-one)
@@ -541,6 +574,7 @@ CREATE TABLE tenant_{name}.ticket_settings (
 -- ticket_categories → teams (default_team_id) [NEW]
 -- business_settings: singleton config table [NEW]
 -- ticket_settings: singleton config table [NEW]
+-- sla_extension_requests → tickets, users [NEW]
 -- =====================================================
 
 -- =====================================================
