@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { AlertTriangle, Loader2 } from "lucide-react"
+import { AlertTriangle, Loader2, FolderTree, Folder } from "lucide-react"
 
 import {
     Dialog,
@@ -34,6 +34,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Label } from "@/components/ui/label"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -41,13 +43,23 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 const createCategorySchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters").max(100),
     description: z.string().optional(),
+    category_type: z.enum(["root", "subcategory"]).default("root"),
     parent_id: z.string().uuid("Invalid parent category").optional().nullable(),
     is_active: z.boolean().default(true),
     default_priority_id: z.string().uuid("Priority is required").optional().nullable(),
     default_team_id: z.string().uuid("Invalid team").optional().nullable(),
 }).refine((data) => {
-    // If it's a subcategory (has parent_id), priority is required
-    if (data.parent_id && data.parent_id !== 'none' && !data.default_priority_id) {
+    // If it's a subcategory, parent_id is required
+    if (data.category_type === 'subcategory' && !data.parent_id) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Parent category is required for subcategories",
+    path: ["parent_id"]
+}).refine((data) => {
+    // If it's a subcategory, priority is required
+    if (data.category_type === 'subcategory' && !data.default_priority_id) {
         return false;
     }
     return true;
@@ -83,6 +95,7 @@ export function CreateCategoryModal({
         defaultValues: {
             name: "",
             description: "",
+            category_type: "root",
             parent_id: null,
             is_active: true,
             default_priority_id: null,
@@ -121,11 +134,16 @@ export function CreateCategoryModal({
         try {
             setIsLoading(true)
 
-            // Clean up 'none' values to null
+            // Clean up values for submission
             const payload = {
-                ...data,
-                parent_id: data.parent_id === 'none' ? null : data.parent_id,
-                default_team_id: data.default_team_id === 'none' ? null : data.default_team_id,
+                name: data.name,
+                description: data.description,
+                // If root category, parent_id should be null
+                parent_id: data.category_type === 'root' ? null : data.parent_id,
+                is_active: data.is_active,
+                // Root categories don't need priority/team
+                default_priority_id: data.category_type === 'root' ? null : data.default_priority_id,
+                default_team_id: data.category_type === 'root' ? null : (data.default_team_id === 'none' ? null : data.default_team_id),
             }
 
             const response = await fetch(`/api/admin/tenants/${tenant.id}/categories`, {
@@ -207,41 +225,102 @@ export function CreateCategoryModal({
                             )}
                         />
 
+                        {/* Category Type Toggle - Explicit choice between Root and Subcategory */}
                         <FormField
                             control={form.control}
-                            name="parent_id"
+                            name="category_type"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Parent Category</FormLabel>
-                                    <Select
-                                        onValueChange={field.onChange}
-                                        defaultValue={field.value || undefined}
-                                    >
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="None (Root category)" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value="none">None (Root category)</SelectItem>
-                                            {availableParents.map((category) => (
-                                                <SelectItem key={category.id} value={category.id}>
-                                                    {category.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <FormDescription>
-                                        Create a subcategory under an existing category
-                                    </FormDescription>
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Category Type *</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={(value) => {
+                                                field.onChange(value)
+                                                // Reset parent when switching to root
+                                                if (value === 'root') {
+                                                    form.setValue('parent_id', null)
+                                                    form.setValue('default_priority_id', null)
+                                                    form.setValue('default_team_id', null)
+                                                }
+                                            }}
+                                            defaultValue={field.value}
+                                            className="grid grid-cols-2 gap-4"
+                                        >
+                                            <div>
+                                                <RadioGroupItem
+                                                    value="root"
+                                                    id="root"
+                                                    className="peer sr-only"
+                                                />
+                                                <Label
+                                                    htmlFor="root"
+                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                                                >
+                                                    <Folder className="mb-2 h-6 w-6" />
+                                                    <span className="text-sm font-medium">Root Category</span>
+                                                    <span className="text-xs text-muted-foreground text-center mt-1">
+                                                        Top-level category that contains subcategories
+                                                    </span>
+                                                </Label>
+                                            </div>
+                                            <div>
+                                                <RadioGroupItem
+                                                    value="subcategory"
+                                                    id="subcategory"
+                                                    className="peer sr-only"
+                                                />
+                                                <Label
+                                                    htmlFor="subcategory"
+                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                                                >
+                                                    <FolderTree className="mb-2 h-6 w-6" />
+                                                    <span className="text-sm font-medium">Subcategory</span>
+                                                    <span className="text-xs text-muted-foreground text-center mt-1">
+                                                        Under a parent with auto-priority &amp; SLA
+                                                    </span>
+                                                </Label>
+                                            </div>
+                                        </RadioGroup>
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
 
-                        {/* Show Priority/Team only if it's a subcategory (parent selected) */}
-                        {form.watch("parent_id") && form.watch("parent_id") !== "none" && (
+                        {/* Show Parent selector and Priority/Team only for subcategories */}
+                        {form.watch("category_type") === "subcategory" && (
                             <>
+                                <FormField
+                                    control={form.control}
+                                    name="parent_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Parent Category *</FormLabel>
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                defaultValue={field.value || undefined}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select parent category" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {availableParents.map((category) => (
+                                                        <SelectItem key={category.id} value={category.id}>
+                                                            {category.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormDescription>
+                                                This subcategory will appear under the selected parent
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
                                 {/* Declarative Impact Preview */}
                                 <Alert className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
                                     <AlertTriangle className="h-4 w-4 text-blue-600" />
