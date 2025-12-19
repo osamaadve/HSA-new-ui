@@ -12,6 +12,8 @@ import {
   LayoutTemplate,
   MessageSquare,
   BookOpen,
+  Clock,
+  Timer,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -83,6 +85,16 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "التصعيدات",
     href: "/manager-escalations",
     icon: <Shield className="h-4 w-4" />,
+  },
+  {
+    label: "إعدادات SLA",
+    href: "/manager-sla-settings",
+    icon: <Clock className="h-4 w-4" />,
+  },
+  {
+    label: "تحليلات SLA",
+    href: "/manager-sla-analytics",
+    icon: <Timer className="h-4 w-4" />,
   },
   {
     label: "التحليلات",
