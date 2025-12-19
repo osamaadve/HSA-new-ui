@@ -1,9 +1,9 @@
 # Enterprise Ticketing System - Comprehensive Task Tracker
 
-**Document Version:** 2.0  
+**Document Version:** 2.1  
 **Created:** December 16, 2025
 **Based on:** Enterprise Ticketing System Design Document  
-**Last Updated:** December 17, 2025
+**Last Updated:** December 19, 2025
 
 ---
 
@@ -20,14 +20,34 @@
 | Phase 7: Testing          | 3         | 3      | 100%     | ✅ Complete |
 | **TOTAL**                 | **26**    | **26** | **100%** | ✅ Complete |
 
-### Recent Changes (December 17, 2025)
+### Recent Changes (December 19, 2025)
+
+**Category Management Fixes (All Critical Issues Resolved):**
+
+- `20251219180000_category_validation_constraints.sql` - CHECK constraint, RPC validation
+- `20251219190000_priority_deletion_protection.sql` - FK RESTRICT, delete protection
+- Updated `create-category-modal.tsx` and `edit-category-modal.tsx` with explicit Root/Subcategory toggle
+- New `radio-group.tsx` UI component
+- Priority deletion API now returns 409 Conflict if dependencies exist
+
+**Dual SLA System:**
+
+- `20251219200000_dual_sla_deadlines.sql` - Separate response/resolution tracking
+- `20251219200001_sla_notification_types.sql` - New notification types
+- `20251219200002_update_template_for_dual_sla.sql` - Template schema update
+- `20251219210000_sla_extension_requests_table.sql` - Extension workflow
+- `20251219210001_sla_extension_rpc_functions.sql` - Extension RPCs
+- `20251219220000_sla_analytics_rpc_functions.sql` - Analytics functions
+- New SLA components in `apps/admin/components/sla/`
+
+### Previous Changes (December 17, 2025)
 
 **Migrations Added:**
 
 - `20251217000000_fix_category_defaults.sql` - Added `default_priority_id` and `default_team_id` to categories
 - `20251217000001_update_list_categories_for_phase5.sql` - Updated `list_ticket_categories` function
-- `20251217100000_complete_phase1_schema.sql` - **NEW** Tasks 1.3, 1.4, 1.5 (resolution_time, business_settings, ticket_settings)
-- `20251217100001_update_template_schema_function.sql` - **NEW** Task 6.1 (updated create_template_schema)
+- `20251217100000_complete_phase1_schema.sql` - Tasks 1.3, 1.4, 1.5 (resolution_time, business_settings, ticket_settings)
+- `20251217100001_update_template_schema_function.sql` - Task 6.1 (updated create_template_schema)
 
 **Phase 1 Status:** ✅ COMPLETE
 
@@ -38,6 +58,10 @@
 - ✅ `resolution_time_hours` added to ticket_priorities
 - ✅ `create_template_schema` function updated with new tables/columns
 - ✅ `AI_SCHEMA_REFERENCE.sql` updated with new schema
+- ✅ Category management data integrity (CHECK constraint, API validation, RPC validation)
+- ✅ Priority deletion protection (ON DELETE RESTRICT + API checks)
+- ✅ Dual SLA tracking (response_due_at, resolution_due_at)
+- ✅ SLA extension workflow with manager approval
 
 ---
 
@@ -49,22 +73,24 @@ This document provides a comprehensive task tracker for implementing the **Subca
 
 ## Current System Analysis
 
-### Existing Architecture Components
+### Existing Architecture Components (Updated December 19, 2025)
 
 | Component             | Current State                                            | File Location              |
 | --------------------- | -------------------------------------------------------- | -------------------------- |
-| **Ticket Categories** | Hierarchical (parent/child) but no priority/team mapping | `ticket_categories` table  |
-| **Ticket Priorities** | Independent, only `response_time_hours` for SLA          | `ticket_priorities` table  |
-| **Teams**             | Has distribution settings but not linked to categories   | `teams` table              |
-| **SLA Calculation**   | Simple hour addition, no business hours                  | `sla-management/index.ts`  |
-| **Auto-Assignment**   | Works but not category-driven                            | `auto-assignment/index.ts` |
-| **Ticket Creation**   | Requires manual priority + category selection            | `api/tickets/route.ts`     |
-| **Customer Form**     | Shows all priorities, no auto-selection                  | `my-tickets/new/page.tsx`  |
+| **Ticket Categories** | ✅ Hierarchical with priority/team mapping + constraints | `ticket_categories` table  |
+| **Ticket Priorities** | ✅ Response + Resolution SLA times                       | `ticket_priorities` table  |
+| **Teams**             | ✅ Linked to categories via `default_team_id`            | `teams` table              |
+| **SLA Calculation**   | ✅ Dual SLA (response + resolution) with business hours  | `sla-management/index.ts`  |
+| **Auto-Assignment**   | ✅ Category-driven routing                               | `auto-assignment/index.ts` |
+| **Ticket Creation**   | ✅ Auto-priority from subcategory selection              | `api/tickets/route.ts`     |
+| **Customer Form**     | ✅ Auto-selects priority based on subcategory            | `my-tickets/new/page.tsx`  |
+| **SLA Extensions**    | ✅ Agent request → Manager approval workflow             | `sla_extension_requests`   |
+| **SLA Analytics**     | ✅ Compliance dashboards for managers                    | `manager-sla-analytics`    |
 
-### Current Database Schema Status
+### Current Database Schema Status (Updated December 19, 2025)
 
 ```sql
--- UPDATED ticket_categories table structure (Dec 17, 2024)
+-- ticket_categories table - COMPLETE
 CREATE TABLE tenant_{name}.ticket_categories (
   id UUID PRIMARY KEY,
   name VARCHAR NOT NULL,
@@ -72,23 +98,36 @@ CREATE TABLE tenant_{name}.ticket_categories (
   parent_id UUID,
   is_active BOOLEAN,
   created_at TIMESTAMPTZ,
-  default_priority_id UUID,     -- ✅ ADDED via migration
-  default_team_id UUID          -- ✅ ADDED via migration
+  default_priority_id UUID REFERENCES ticket_priorities(id) ON DELETE RESTRICT, -- ✅
+  default_team_id UUID REFERENCES teams(id) ON DELETE SET NULL,                  -- ✅
+  CONSTRAINT subcategory_requires_priority
+    CHECK (parent_id IS NULL OR default_priority_id IS NOT NULL)                 -- ✅
 );
 
--- CURRENT ticket_priorities table structure (UNCHANGED)
+-- ticket_priorities table - COMPLETE
 CREATE TABLE tenant_{name}.ticket_priorities (
   id UUID PRIMARY KEY,
   name VARCHAR NOT NULL,
   level INTEGER NOT NULL,
   color VARCHAR,
-  response_time_hours INTEGER,
+  response_time_hours INTEGER NOT NULL DEFAULT 4,   -- ✅ For Response SLA
+  resolution_time_hours INTEGER NOT NULL DEFAULT 24, -- ✅ For Resolution SLA
   is_default BOOLEAN
-  -- ❌ STILL MISSING: resolution_time_hours
 );
 
--- ❌ STILL MISSING: business_settings table
--- ❌ STILL MISSING: ticket_settings table (API exists but table doesn't!)
+-- tickets table - DUAL SLA SUPPORT
+CREATE TABLE tenant_{name}.tickets (
+  -- ... other columns ...
+  sla_deadline TIMESTAMPTZ,        -- ✅ Backward compat (= resolution_due_at)
+  response_due_at TIMESTAMPTZ,     -- ✅ First response deadline
+  resolution_due_at TIMESTAMPTZ,   -- ✅ Full resolution deadline
+  first_response_at TIMESTAMPTZ,   -- ✅ Tracks response compliance
+  resolved_at TIMESTAMPTZ          -- ✅ Tracks resolution compliance
+);
+
+-- ✅ business_settings table - COMPLETE
+-- ✅ ticket_settings table - COMPLETE
+-- ✅ sla_extension_requests table - COMPLETE
 ```
 
 ---
@@ -165,7 +204,7 @@ CREATE INDEX idx_ticket_categories_priority ON tenant_{name}.ticket_categories(d
 - [x] Constraint prevents subcategory creation without priority (enforced in API layer)
 - [x] Existing categories remain unaffected
 
-**⚠️ Note:** Constraint is enforced via API validation (Zod schema), not database-level constraint.
+**✅ Note:** Constraint is now enforced at ALL layers: Database CHECK constraint, RPC functions, and API validation (Zod schema). See migration `20251219180000_category_validation_constraints.sql`.
 
 ---
 

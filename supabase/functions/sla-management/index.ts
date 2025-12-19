@@ -12,6 +12,7 @@ interface SLARequest {
   priority_id?: string
   created_at?: string
   tenant_schema?: string  // Required for business hours lookup
+  tenant_id?: string      // For fetching business settings via RPC
 }
 
 interface BusinessSettings {
@@ -31,9 +32,30 @@ interface SLAStatus {
   ticket_id: string
   deadline: string
   time_remaining: number // in minutes
-  status: 'on_track' | 'at_risk' | 'breached'
+  status: 'on_track' | 'warning' | 'critical' | 'breached'
   breach_time?: string
   escalation_level: number
+}
+
+interface DualSLAStatus {
+  response: {
+    deadline: string | null
+    status: 'pending' | 'met' | 'missed' | 'warning'
+    time_remaining_minutes: number | null
+    first_response_at: string | null
+  }
+  resolution: {
+    deadline: string | null
+    status: 'on_track' | 'warning' | 'critical' | 'breached' | 'met'
+    time_remaining_minutes: number | null
+  }
+}
+
+// Default thresholds if not configured in business_settings
+const DEFAULT_THRESHOLDS = {
+  warning_percent: 50,
+  critical_percent: 80,
+  auto_escalate_percent: 100
 }
 
 serve(async (req) => {
@@ -43,7 +65,7 @@ serve(async (req) => {
   }
 
   try {
-    const { action, ticket_id, priority_id, created_at, tenant_schema }: SLARequest = await req.json()
+    const { action, ticket_id, priority_id, created_at, tenant_schema, tenant_id }: SLARequest = await req.json()
     
     if (!action) {
       return new Response(
@@ -72,7 +94,7 @@ serve(async (req) => {
         return await calculateSLADeadline(supabaseAdmin, ticket_id, priority_id, created_at, tenant_schema)
       
       case 'check_breaches':
-        return await checkSLABreaches(supabaseAdmin)
+        return await checkSLABreaches(supabaseAdmin, tenant_schema, tenant_id)
       
       case 'update_deadlines':
         return await updateAllDeadlines(supabaseAdmin)
@@ -235,21 +257,66 @@ async function calculateSLADeadline(supabase: any, ticket_id?: string, priority_
   }
 }
 
-async function checkSLABreaches(supabase: any) {
+async function checkSLABreaches(supabase: any, tenant_schema?: string, tenant_id?: string) {
   try {
     const now = new Date().toISOString()
     
-    // Get all active tickets with SLA deadlines
-    const { data: tickets, error: ticketsError } = await supabase
-      .from('tickets')
+    // =========================================================
+    // FETCH ESCALATION THRESHOLDS FROM BUSINESS_SETTINGS
+    // =========================================================
+    let thresholds = { ...DEFAULT_THRESHOLDS }
+    
+    if (tenant_id) {
+      try {
+        const { data: settings } = await supabase.rpc('admin_get_tenant_business_settings', {
+          p_tenant_id: tenant_id
+        })
+        
+        if (settings?.data?.escalation_thresholds) {
+          thresholds = {
+            ...DEFAULT_THRESHOLDS,
+            ...settings.data.escalation_thresholds
+          }
+          console.log('Using escalation thresholds from business_settings:', thresholds)
+        }
+      } catch (e) {
+        console.log('Could not fetch business settings, using default thresholds:', e)
+      }
+    } else if (tenant_schema) {
+      // Fallback: try direct table query if tenant_id not provided
+      try {
+        const { data: settings } = await supabase
+          .from(`${tenant_schema}.business_settings`)
+          .select('escalation_thresholds')
+          .single()
+        
+        if (settings?.escalation_thresholds) {
+          thresholds = {
+            ...DEFAULT_THRESHOLDS,
+            ...settings.escalation_thresholds
+          }
+        }
+      } catch (e) {
+        console.log('Could not fetch business settings via schema, using defaults')
+      }
+    }
+    
+    // =========================================================
+    // GET ALL ACTIVE TICKETS WITH DUAL SLA DEADLINES
+    // =========================================================
+    const ticketQuery = tenant_schema 
+      ? supabase.from(`${tenant_schema}.tickets`)
+      : supabase.from('tickets')
+    
+    const { data: tickets, error: ticketsError } = await ticketQuery
       .select(`
         id, title, status, sla_deadline, created_at,
-        priority:ticket_priorities(name, level, sla_hours),
+        response_due_at, resolution_due_at, first_response_at,
+        priority:ticket_priorities(name, level, response_time_hours, resolution_time_hours),
         assignee:users(id, name, email),
         customer:users!tickets_customer_id_fkey(name, email)
       `)
       .in('status', ['open', 'in_progress', 'pending'])
-      .not('sla_deadline', 'is', null)
 
     if (ticketsError) {
       return new Response(
@@ -265,102 +332,242 @@ async function checkSLABreaches(supabase: any) {
     }
 
     const slaStatuses: SLAStatus[] = []
-    const breachedTickets = []
-    const atRiskTickets = []
+    
+    // Separate tracking for response and resolution breaches
+    const responseBreachedTickets: any[] = []
+    const responseAtRiskTickets: any[] = []
+    const resolutionBreachedTickets: any[] = []
+    const resolutionWarningTickets: any[] = []
+    const resolutionCriticalTickets: any[] = []
 
     for (const ticket of tickets || []) {
-      const deadline = new Date(ticket.sla_deadline)
-      const timeRemaining = Math.floor((deadline.getTime() - new Date().getTime()) / (1000 * 60))
-      
-      let status: 'on_track' | 'at_risk' | 'breached' = 'on_track'
-      let escalationLevel = 0
-
-      if (timeRemaining < 0) {
-        status = 'breached'
-        escalationLevel = Math.floor(Math.abs(timeRemaining) / 60) + 1 // Escalation level based on hours overdue
-        breachedTickets.push(ticket)
-      } else if (timeRemaining <= 60) { // At risk if less than 1 hour remaining
-        status = 'at_risk'
-        atRiskTickets.push(ticket)
+      // =========================================================
+      // CHECK RESPONSE SLA (first response required)
+      // =========================================================
+      if (ticket.response_due_at && !ticket.first_response_at) {
+        const responseDeadline = new Date(ticket.response_due_at)
+        const responseCreated = new Date(ticket.created_at)
+        const responseTotalMinutes = (responseDeadline.getTime() - responseCreated.getTime()) / (1000 * 60)
+        const responseElapsedMinutes = (new Date().getTime() - responseCreated.getTime()) / (1000 * 60)
+        const responsePercentElapsed = (responseElapsedMinutes / responseTotalMinutes) * 100
+        const responseTimeRemaining = Math.floor((responseDeadline.getTime() - new Date().getTime()) / (1000 * 60))
+        
+        if (responsePercentElapsed >= 100 || responseTimeRemaining < 0) {
+          responseBreachedTickets.push({
+            ...ticket,
+            breach_type: 'response',
+            overdue_minutes: Math.abs(responseTimeRemaining)
+          })
+        } else if (responsePercentElapsed >= thresholds.critical_percent) {
+          responseAtRiskTickets.push({
+            ...ticket,
+            time_remaining_minutes: responseTimeRemaining
+          })
+        }
       }
+      
+      // =========================================================
+      // CHECK RESOLUTION SLA (ticket must be resolved)
+      // =========================================================
+      const resolutionDeadline = ticket.resolution_due_at || ticket.sla_deadline
+      if (resolutionDeadline) {
+        const deadline = new Date(resolutionDeadline)
+        const created = new Date(ticket.created_at)
+        const totalSlaMinutes = (deadline.getTime() - created.getTime()) / (1000 * 60)
+        const elapsedMinutes = (new Date().getTime() - created.getTime()) / (1000 * 60)
+        const percentElapsed = (elapsedMinutes / totalSlaMinutes) * 100
+        const timeRemaining = Math.floor((deadline.getTime() - new Date().getTime()) / (1000 * 60))
+        
+        let status: 'on_track' | 'warning' | 'critical' | 'breached' = 'on_track'
+        let escalationLevel = 0
 
-      slaStatuses.push({
-        ticket_id: ticket.id,
-        deadline: ticket.sla_deadline,
-        time_remaining: timeRemaining,
-        status,
-        breach_time: timeRemaining < 0 ? now : undefined,
-        escalation_level: escalationLevel
-      })
+        if (percentElapsed >= 100 || timeRemaining < 0) {
+          status = 'breached'
+          escalationLevel = Math.floor(Math.abs(timeRemaining) / 60) + 1
+          resolutionBreachedTickets.push(ticket)
+        } else if (percentElapsed >= thresholds.critical_percent) {
+          status = 'critical'
+          resolutionCriticalTickets.push(ticket)
+        } else if (percentElapsed >= thresholds.warning_percent) {
+          status = 'warning'
+          resolutionWarningTickets.push(ticket)
+        }
+
+        slaStatuses.push({
+          ticket_id: ticket.id,
+          deadline: resolutionDeadline,
+          time_remaining: timeRemaining,
+          status,
+          breach_time: timeRemaining < 0 ? now : undefined,
+          escalation_level: escalationLevel
+        })
+      }
     }
 
-    // Send notifications for breached tickets
-    if (breachedTickets.length > 0) {
+    // =========================================================
+    // SEND NOTIFICATIONS FOR RESPONSE SLA BREACHES
+    // =========================================================
+    if (responseBreachedTickets.length > 0) {
       try {
         await supabase.functions.invoke('notifications', {
           body: {
-            type: 'sla_breach',
-            tickets: breachedTickets.map(t => ({
+            type: 'response_sla_breach',
+            tickets: responseBreachedTickets.map(t => ({
               id: t.id,
               title: t.title,
               assignee_email: t.assignee?.email,
               customer_email: t.customer?.email,
               priority: t.priority?.name,
+              breach_type: 'response',
+              overdue_minutes: t.overdue_minutes,
               breach_time: now
             }))
           }
         })
       } catch (notificationError) {
-        console.error('Failed to send breach notifications:', notificationError)
+        console.error('Failed to send response breach notifications:', notificationError)
       }
     }
-
-    // Send warnings for at-risk tickets
-    if (atRiskTickets.length > 0) {
+    
+    // Send warnings for response at-risk tickets
+    if (responseAtRiskTickets.length > 0) {
       try {
         await supabase.functions.invoke('notifications', {
           body: {
-            type: 'sla_warning',
-            tickets: atRiskTickets.map(t => ({
+            type: 'response_sla_warning',
+            tickets: responseAtRiskTickets.map(t => ({
               id: t.id,
               title: t.title,
               assignee_email: t.assignee?.email,
-              deadline: t.sla_deadline,
-              time_remaining: Math.floor((new Date(t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
+              deadline: t.response_due_at,
+              time_remaining: t.time_remaining_minutes
             }))
           }
         })
       } catch (notificationError) {
-        console.error('Failed to send warning notifications:', notificationError)
+        console.error('Failed to send response warning notifications:', notificationError)
+      }
+    }
+
+    // =========================================================
+    // SEND NOTIFICATIONS FOR RESOLUTION SLA BREACHES
+    // =========================================================
+    if (resolutionBreachedTickets.length > 0) {
+      try {
+        await supabase.functions.invoke('notifications', {
+          body: {
+            type: 'resolution_sla_breach',
+            tickets: resolutionBreachedTickets.map(t => ({
+              id: t.id,
+              title: t.title,
+              assignee_email: t.assignee?.email,
+              customer_email: t.customer?.email,
+              priority: t.priority?.name,
+              breach_type: 'resolution',
+              breach_time: now
+            }))
+          }
+        })
+      } catch (notificationError) {
+        console.error('Failed to send resolution breach notifications:', notificationError)
+      }
+    }
+
+    // Send warnings for resolution critical tickets
+    if (resolutionCriticalTickets.length > 0) {
+      try {
+        await supabase.functions.invoke('notifications', {
+          body: {
+            type: 'resolution_sla_critical',
+            tickets: resolutionCriticalTickets.map(t => ({
+              id: t.id,
+              title: t.title,
+              assignee_email: t.assignee?.email,
+              deadline: t.resolution_due_at || t.sla_deadline,
+              time_remaining: Math.floor((new Date(t.resolution_due_at || t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
+            }))
+          }
+        })
+      } catch (notificationError) {
+        console.error('Failed to send resolution critical notifications:', notificationError)
+      }
+    }
+    
+    // Send warnings for resolution warning tickets
+    if (resolutionWarningTickets.length > 0) {
+      try {
+        await supabase.functions.invoke('notifications', {
+          body: {
+            type: 'resolution_sla_warning',
+            tickets: resolutionWarningTickets.map(t => ({
+              id: t.id,
+              title: t.title,
+              assignee_email: t.assignee?.email,
+              deadline: t.resolution_due_at || t.sla_deadline,
+              time_remaining: Math.floor((new Date(t.resolution_due_at || t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
+            }))
+          }
+        })
+      } catch (notificationError) {
+        console.error('Failed to send resolution warning notifications:', notificationError)
       }
     }
 
     return new Response(
       JSON.stringify({
         success: true,
+        thresholds_used: thresholds,
         summary: {
           total_active_tickets: tickets?.length || 0,
-          breached_tickets: breachedTickets.length,
-          at_risk_tickets: atRiskTickets.length,
-          on_track_tickets: (tickets?.length || 0) - breachedTickets.length - atRiskTickets.length
+          response_breached: responseBreachedTickets.length,
+          response_at_risk: responseAtRiskTickets.length,
+          resolution_breached: resolutionBreachedTickets.length,
+          resolution_critical: resolutionCriticalTickets.length,
+          resolution_warning: resolutionWarningTickets.length,
+          on_track: (tickets?.length || 0) - resolutionBreachedTickets.length - resolutionCriticalTickets.length - resolutionWarningTickets.length
         },
         sla_statuses: slaStatuses,
-        breached_tickets: breachedTickets.map(t => ({
-          id: t.id,
-          title: t.title,
-          assignee: t.assignee?.name,
-          customer: t.customer?.name,
-          priority: t.priority?.name,
-          deadline: t.sla_deadline,
-          hours_overdue: Math.floor(Math.abs((new Date(t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60 * 60)))
-        })),
-        at_risk_tickets: atRiskTickets.map(t => ({
-          id: t.id,
-          title: t.title,
-          assignee: t.assignee?.name,
-          deadline: t.sla_deadline,
-          minutes_remaining: Math.floor((new Date(t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
-        }))
+        breached_tickets: {
+          response: responseBreachedTickets.map(t => ({
+            id: t.id,
+            title: t.title,
+            assignee: t.assignee?.name,
+            deadline: t.response_due_at,
+            minutes_overdue: t.overdue_minutes
+          })),
+          resolution: resolutionBreachedTickets.map(t => ({
+            id: t.id,
+            title: t.title,
+            assignee: t.assignee?.name,
+            customer: t.customer?.name,
+            priority: t.priority?.name,
+            deadline: t.resolution_due_at || t.sla_deadline,
+            hours_overdue: Math.floor(Math.abs((new Date(t.resolution_due_at || t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60 * 60)))
+          }))
+        },
+        at_risk_tickets: {
+          response: responseAtRiskTickets.map(t => ({
+            id: t.id,
+            title: t.title,
+            assignee: t.assignee?.name,
+            deadline: t.response_due_at,
+            minutes_remaining: t.time_remaining_minutes
+          })),
+          resolution_critical: resolutionCriticalTickets.map(t => ({
+            id: t.id,
+            title: t.title,
+            assignee: t.assignee?.name,
+            deadline: t.resolution_due_at || t.sla_deadline,
+            minutes_remaining: Math.floor((new Date(t.resolution_due_at || t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
+          })),
+          resolution_warning: resolutionWarningTickets.map(t => ({
+            id: t.id,
+            title: t.title,
+            assignee: t.assignee?.name,
+            deadline: t.resolution_due_at || t.sla_deadline,
+            minutes_remaining: Math.floor((new Date(t.resolution_due_at || t.sla_deadline).getTime() - new Date().getTime()) / (1000 * 60))
+          }))
+        }
       }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -465,7 +672,8 @@ async function getSLAStatus(supabase: any, ticket_id?: string) {
       .from('tickets')
       .select(`
         id, title, status, sla_deadline, created_at, first_response_at, resolved_at,
-        priority:ticket_priorities(name, level, sla_hours)
+        response_due_at, resolution_due_at,
+        priority:ticket_priorities(name, level, response_time_hours, resolution_time_hours)
       `)
       .eq('id', ticket_id)
       .single()
@@ -483,41 +691,79 @@ async function getSLAStatus(supabase: any, ticket_id?: string) {
       )
     }
 
-    if (!ticket.sla_deadline) {
-      return new Response(
-        JSON.stringify({
-          ticket_id: ticket.id,
-          title: ticket.title,
-          status: 'no_sla',
-          message: 'No SLA deadline set for this ticket'
-        }),
-        { 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      )
-    }
-
-    const deadline = new Date(ticket.sla_deadline)
     const now = new Date()
-    const timeRemaining = Math.floor((deadline.getTime() - now.getTime()) / (1000 * 60))
     
-    let status: 'on_track' | 'at_risk' | 'breached' | 'resolved' = 'on_track'
+    // =========================================================
+    // RESPONSE SLA STATUS (uses response_due_at from DB)
+    // =========================================================
+    let responseSlaStatus: 'pending' | 'met' | 'missed' | 'warning' = 'pending'
+    let responseTimeRemainingMinutes: number | null = null
     
-    if (ticket.resolved_at) {
-      const resolvedTime = new Date(ticket.resolved_at)
-      status = resolvedTime <= deadline ? 'resolved' : 'breached'
-    } else if (timeRemaining < 0) {
-      status = 'breached'
-    } else if (timeRemaining <= 60) {
-      status = 'at_risk'
+    if (ticket.first_response_at) {
+      // First response already made - check if it was within deadline
+      if (ticket.response_due_at) {
+        const responseDeadline = new Date(ticket.response_due_at)
+        const responseTime = new Date(ticket.first_response_at)
+        responseSlaStatus = responseTime <= responseDeadline ? 'met' : 'missed'
+      } else {
+        responseSlaStatus = 'met' // No deadline set, assume met
+      }
+    } else if (ticket.response_due_at) {
+      // No response yet - check if still within deadline
+      const responseDeadline = new Date(ticket.response_due_at)
+      responseTimeRemainingMinutes = Math.floor((responseDeadline.getTime() - now.getTime()) / (1000 * 60))
+      
+      if (responseTimeRemainingMinutes < 0) {
+        responseSlaStatus = 'missed'
+      } else if (responseTimeRemainingMinutes <= 30) { // Warning if less than 30 min
+        responseSlaStatus = 'warning'
+      }
+    }
+    
+    // =========================================================
+    // RESOLUTION SLA STATUS (uses resolution_due_at from DB)
+    // =========================================================
+    const resolutionDeadline = ticket.resolution_due_at || ticket.sla_deadline
+    let resolutionSlaStatus: 'on_track' | 'warning' | 'critical' | 'breached' | 'met' = 'on_track'
+    let resolutionTimeRemainingMinutes: number | null = null
+    
+    if (resolutionDeadline) {
+      const deadline = new Date(resolutionDeadline)
+      resolutionTimeRemainingMinutes = Math.floor((deadline.getTime() - now.getTime()) / (1000 * 60))
+      
+      if (ticket.resolved_at) {
+        const resolvedTime = new Date(ticket.resolved_at)
+        resolutionSlaStatus = resolvedTime <= deadline ? 'met' : 'breached'
+      } else if (resolutionTimeRemainingMinutes < 0) {
+        resolutionSlaStatus = 'breached'
+      } else {
+        // Calculate percentage elapsed for warning/critical thresholds
+        const created = new Date(ticket.created_at)
+        const totalMinutes = (deadline.getTime() - created.getTime()) / (1000 * 60)
+        const elapsedMinutes = (now.getTime() - created.getTime()) / (1000 * 60)
+        const percentElapsed = (elapsedMinutes / totalMinutes) * 100
+        
+        if (percentElapsed >= DEFAULT_THRESHOLDS.critical_percent) {
+          resolutionSlaStatus = 'critical'
+        } else if (percentElapsed >= DEFAULT_THRESHOLDS.warning_percent) {
+          resolutionSlaStatus = 'warning'
+        }
+      }
     }
 
-    // Calculate response time SLA
-    let responseStatus = 'pending'
-    if (ticket.first_response_at) {
-      const responseTime = new Date(ticket.first_response_at)
-      const responseDeadline = new Date(new Date(ticket.created_at).getTime() + (2 * 60 * 60 * 1000)) // 2 hours for first response
-      responseStatus = responseTime <= responseDeadline ? 'met' : 'missed'
+    // Build dual SLA response
+    const dualSlaStatus: DualSLAStatus = {
+      response: {
+        deadline: ticket.response_due_at,
+        status: responseSlaStatus,
+        time_remaining_minutes: responseTimeRemainingMinutes,
+        first_response_at: ticket.first_response_at
+      },
+      resolution: {
+        deadline: resolutionDeadline,
+        status: resolutionSlaStatus,
+        time_remaining_minutes: resolutionTimeRemainingMinutes
+      }
     }
 
     return new Response(
@@ -526,17 +772,27 @@ async function getSLAStatus(supabase: any, ticket_id?: string) {
         ticket_id: ticket.id,
         title: ticket.title,
         status: ticket.status,
-        sla_status: status,
-        sla_deadline: ticket.sla_deadline,
         priority: ticket.priority?.name,
-        sla_hours: ticket.priority?.sla_hours,
-        time_remaining_minutes: timeRemaining,
-        time_remaining_hours: Math.floor(timeRemaining / 60),
-        is_breached: status === 'breached',
-        breach_severity: timeRemaining < 0 ? Math.floor(Math.abs(timeRemaining) / 60) : 0,
+        
+        // Dual SLA status (new format)
+        sla: dualSlaStatus,
+        
+        // Legacy fields for backward compatibility
+        sla_status: resolutionSlaStatus,
+        sla_deadline: resolutionDeadline,
+        time_remaining_minutes: resolutionTimeRemainingMinutes,
+        time_remaining_hours: resolutionTimeRemainingMinutes ? Math.floor(resolutionTimeRemainingMinutes / 60) : null,
+        is_breached: resolutionSlaStatus === 'breached' || responseSlaStatus === 'missed',
+        breach_severity: resolutionTimeRemainingMinutes && resolutionTimeRemainingMinutes < 0 
+          ? Math.floor(Math.abs(resolutionTimeRemainingMinutes) / 60) 
+          : 0,
+        
+        // Detailed response SLA
         response_sla: {
-          status: responseStatus,
+          status: responseSlaStatus,
+          deadline: ticket.response_due_at,
           first_response_at: ticket.first_response_at,
+          time_remaining_minutes: responseTimeRemainingMinutes,
           response_time_hours: ticket.first_response_at 
             ? Math.floor((new Date(ticket.first_response_at).getTime() - new Date(ticket.created_at).getTime()) / (1000 * 60 * 60))
             : null
