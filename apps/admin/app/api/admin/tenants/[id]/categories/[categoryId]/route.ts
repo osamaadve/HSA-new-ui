@@ -16,6 +16,9 @@ const updateCategorySchema = z.object({
 /**
  * PATCH /api/admin/tenants/[id]/categories/[categoryId]
  * Update a category in tenant's isolated schema
+ * 
+ * VALIDATION: Subcategories (parent_id IS NOT NULL) MUST have a default_priority_id.
+ * This validation checks the RESULTING state after applying the update.
  */
 export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
@@ -34,6 +37,47 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
 
         const supabase = createSupabaseAdminClient()
 
+        // Step 1: Fetch existing category to compute resulting state
+        const { data: existingData, error: fetchError } = await supabase.rpc('admin_get_tenant_category_by_id', {
+            tenant_id_param: tenantId,
+            category_id_param: categoryId
+        })
+
+        if (fetchError || !existingData?.success) {
+            console.error('❌ Error fetching existing category:', fetchError || existingData?.error)
+            return NextResponse.json(
+                { error: existingData?.error || 'Category not found' },
+                { status: 404 }
+            )
+        }
+
+        const existingCategory = existingData.category
+
+        // Step 2: Compute resulting state (new value if provided, else existing)
+        const resultingParentId = validated.parent_id !== undefined 
+            ? validated.parent_id 
+            : existingCategory.parent_id
+
+        const resultingPriorityId = validated.default_priority_id !== undefined
+            ? validated.default_priority_id
+            : existingCategory.default_priority_id
+
+        // Step 3: Validate subcategory rule - subcategories MUST have priority
+        if (resultingParentId !== null && resultingPriorityId === null) {
+            console.warn('⚠️ Blocked invalid update: subcategory without priority', {
+                categoryId,
+                resultingParentId,
+                resultingPriorityId
+            })
+            return NextResponse.json({
+                error: 'Subcategories must have a default priority',
+                field: 'default_priority_id',
+                code: 'SUBCATEGORY_REQUIRES_PRIORITY',
+                details: 'Either provide a default_priority_id or remove the parent_id to make this a root category.'
+            }, { status: 400 })
+        }
+
+        // Step 4: Proceed with update
         const { data, error } = await supabase.rpc('admin_update_tenant_category', {
             tenant_id_param: tenantId,
             category_id_param: categoryId,
@@ -50,7 +94,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
 
         if (!data || !data.success) {
             return NextResponse.json(
-                { error: data?.error || 'Failed to update category' },
+                { error: data?.error || 'Failed to update category', code: data?.code, field: data?.field },
                 { status: 400 }
             )
         }

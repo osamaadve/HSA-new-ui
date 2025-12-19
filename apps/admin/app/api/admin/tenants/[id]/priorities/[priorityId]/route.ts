@@ -85,6 +85,8 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
 /**
  * DELETE /api/admin/tenants/[id]/priorities/[priorityId]
  * Delete a priority from tenant's isolated schema
+ * 
+ * Returns 409 Conflict if priority has dependencies (subcategories or active tickets)
  */
 export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
     try {
@@ -113,10 +115,30 @@ export const DELETE = withSystemAdminContext(async (request: NextRequest, contex
         }
 
         if (!data || !data.success) {
-            return NextResponse.json(
-                { error: data?.error || 'Failed to delete priority' },
-                { status: 400 }
-            )
+            // Check for dependency-related errors - return 409 Conflict
+            const dependencyErrorCodes = [
+                'PRIORITY_HAS_CATEGORY_DEPENDENCIES',
+                'PRIORITY_HAS_ACTIVE_TICKETS',
+                'CANNOT_DELETE_DEFAULT',
+                'FOREIGN_KEY_VIOLATION'
+            ]
+            
+            const statusCode = dependencyErrorCodes.includes(data?.code) ? 409 : 400
+            
+            console.warn('⚠️ Priority deletion blocked:', {
+                priorityId,
+                code: data?.code,
+                categoryCount: data?.category_count,
+                ticketCount: data?.active_ticket_count
+            })
+            
+            return NextResponse.json({
+                error: data?.error || 'Failed to delete priority',
+                code: data?.code,
+                category_count: data?.category_count,
+                categories: data?.categories,
+                active_ticket_count: data?.active_ticket_count
+            }, { status: statusCode })
         }
 
         console.log('✅ Deleted tenant priority:', { priorityId })

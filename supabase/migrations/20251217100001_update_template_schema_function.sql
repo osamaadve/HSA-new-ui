@@ -69,6 +69,7 @@ BEGIN
     -- =========================================
     -- TICKET CATEGORIES TABLE (UPDATED)
     -- Added: default_priority_id, default_team_id
+    -- Added: subcategory_requires_priority constraint
     -- =========================================
     EXECUTE format('
         CREATE TABLE %I.ticket_categories (
@@ -77,9 +78,10 @@ BEGIN
             description TEXT,
             parent_id UUID REFERENCES %I.ticket_categories(id),
             is_active BOOLEAN NOT NULL DEFAULT true,
-            default_priority_id UUID REFERENCES %I.ticket_priorities(id) ON DELETE SET NULL,
+            default_priority_id UUID REFERENCES %I.ticket_priorities(id) ON DELETE RESTRICT,
             default_team_id UUID REFERENCES %I.teams(id) ON DELETE SET NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            CONSTRAINT subcategory_requires_priority CHECK (parent_id IS NULL OR default_priority_id IS NOT NULL)
         )', schema_name, schema_name, schema_name, schema_name);
 
     -- =========================================
