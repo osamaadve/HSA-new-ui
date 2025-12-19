@@ -6,6 +6,7 @@ export interface TicketPriority {
     level: number
     color: string
     response_time_hours?: number
+    resolution_time_hours?: number
 }
 
 export interface TicketCategory {
@@ -68,7 +69,11 @@ export interface Ticket {
     resolved_at?: string
     closed_at?: string
     first_response_at?: string
-    sla_deadline?: string
+    
+    // SLA Fields (dual deadline tracking)
+    sla_deadline?: string           // Primary deadline (backward compat, usually = resolution_due_at)
+    response_due_at?: string        // First response deadline
+    resolution_due_at?: string      // Full resolution deadline
 
     // Counters
     message_count?: number
@@ -130,9 +135,70 @@ export interface UpdateTicketRequest {
 export interface TicketActivityEvent {
     id: string
     ticket_id: string
-    event_type: "created" | "status_changed" | "assigned" | "priority_changed" | "comment_added" | "resolved" | "closed"
+    event_type: "created" | "status_changed" | "assigned" | "priority_changed" | "comment_added" | "resolved" | "closed" | "extension_requested" | "extension_approved" | "extension_rejected"
     description: string
     created_by: string
     created_at: string
     metadata?: Record<string, any>
+}
+
+// =====================================================
+// SLA Types
+// =====================================================
+
+export type ResponseSLAStatus = 'pending' | 'met' | 'missed' | 'warning'
+export type ResolutionSLAStatus = 'on_track' | 'warning' | 'critical' | 'breached' | 'met'
+
+export interface ResponseSLA {
+    deadline: string | null
+    status: ResponseSLAStatus
+    time_remaining_minutes: number | null
+    first_response_at: string | null
+}
+
+export interface ResolutionSLA {
+    deadline: string | null
+    status: ResolutionSLAStatus
+    time_remaining_minutes: number | null
+}
+
+export interface DualSLAStatus {
+    response: ResponseSLA
+    resolution: ResolutionSLA
+}
+
+export interface SLAExtensionRequest {
+    id: string
+    ticket_id: string
+    requested_by: string
+    extension_type: 'response' | 'resolution'
+    original_deadline: string
+    requested_deadline: string
+    extension_hours: number
+    reason: string
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+    reviewed_by?: string
+    review_notes?: string
+    reviewed_at?: string
+    request_number: number
+    created_at: string
+    updated_at: string
+    
+    // Expanded relations
+    requester?: {
+        id: string
+        full_name: string
+        email: string
+    }
+    reviewer?: {
+        id: string
+        full_name: string
+        email: string
+    }
+}
+
+export interface EscalationThresholds {
+    warning_percent: number      // Default: 50
+    critical_percent: number     // Default: 80
+    auto_escalate_percent: number // Default: 100
 }
