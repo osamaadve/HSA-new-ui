@@ -11,6 +11,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useAuth } from '@/app/providers'
 import { motion } from 'framer-motion'
 import {
     Clock, Settings, AlertTriangle, Calendar, RefreshCw,
@@ -71,28 +72,35 @@ export default function ManagerSLASettingsPage() {
     const [priorities, setPriorities] = useState<Priority[]>([])
     const [pendingCount, setPendingCount] = useState(0)
     const { toast } = useToast()
+    const { user } = useAuth()
     const supabase = createSupabaseClient()
+    const tenantId = user?.tenant_id
 
     const loadSettings = async () => {
+        if (!tenantId) {
+            console.error('No tenant ID available')
+            setLoading(false)
+            return
+        }
+
         try {
             setLoading(true)
-            
-            // Load business settings
+
+            // Load business settings using admin function with tenant_id
             const { data: settingsData, error: settingsError } = await supabase
-                .rpc('admin_get_tenant_business_settings')
-            
+                .rpc('admin_get_tenant_business_settings', { p_tenant_id: tenantId })
+
             if (settingsError) throw settingsError
-            
+
             if (settingsData?.success) {
-                setBusinessSettings(settingsData.settings)
+                setBusinessSettings(settingsData.data)
             }
 
-            // Load priorities
-            const { data: prioritiesData, error: prioritiesError } = await supabase
-                .rpc('admin_get_tenant_priorities')
-            
-            if (!prioritiesError && prioritiesData?.success) {
-                setPriorities(prioritiesData.priorities || [])
+            // Load priorities using API route
+            const prioritiesResponse = await fetch(`/api/admin/tenants/${tenantId}/priorities`)
+            if (prioritiesResponse.ok) {
+                const prioritiesData = await prioritiesResponse.json()
+                setPriorities(prioritiesData.data || [])
             }
 
             // Load pending extension count
@@ -114,22 +122,26 @@ export default function ManagerSLASettingsPage() {
     }
 
     useEffect(() => {
-        loadSettings()
-    }, [])
+        if (tenantId) {
+            loadSettings()
+        }
+    }, [tenantId])
 
     const handleSaveBusinessSettings = async () => {
-        if (!businessSettings) return
+        if (!businessSettings || !tenantId) return
 
         try {
             setSaving(true)
-            
+
             const { data, error } = await supabase.rpc('admin_update_tenant_business_settings', {
-                p_working_days: businessSettings.working_days,
-                p_working_hours_start: businessSettings.working_hours_start,
-                p_working_hours_end: businessSettings.working_hours_end,
-                p_timezone: businessSettings.timezone,
-                p_holiday_dates: businessSettings.holiday_dates,
-                p_escalation_thresholds: businessSettings.escalation_thresholds
+                p_tenant_id: tenantId,
+                p_settings: {
+                    working_days: businessSettings.working_days,
+                    working_hours_start: businessSettings.working_hours_start,
+                    working_hours_end: businessSettings.working_hours_end,
+                    timezone: businessSettings.timezone,
+                    escalation_thresholds: businessSettings.escalation_thresholds
+                }
             })
 
             if (error) throw error
@@ -151,12 +163,12 @@ export default function ManagerSLASettingsPage() {
 
     const toggleWorkingDay = (day: number) => {
         if (!businessSettings) return
-        
+
         const currentDays = businessSettings.working_days
         const newDays = currentDays.includes(day)
             ? currentDays.filter(d => d !== day)
             : [...currentDays, day].sort()
-        
+
         setBusinessSettings({
             ...businessSettings,
             working_days: newDays
@@ -165,7 +177,7 @@ export default function ManagerSLASettingsPage() {
 
     const updateEscalationThreshold = (key: keyof BusinessSettings['escalation_thresholds'], value: number) => {
         if (!businessSettings) return
-        
+
         setBusinessSettings({
             ...businessSettings,
             escalation_thresholds: {
@@ -276,7 +288,7 @@ export default function ManagerSLASettingsPage() {
                                             className="py-2"
                                         />
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
-                                            <div 
+                                            <div
                                                 className="h-full bg-amber-500 transition-all"
                                                 style={{ width: `${businessSettings.escalation_thresholds.warning_percent}%` }}
                                             />
@@ -307,7 +319,7 @@ export default function ManagerSLASettingsPage() {
                                             className="py-2"
                                         />
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
-                                            <div 
+                                            <div
                                                 className="h-full bg-orange-500 transition-all"
                                                 style={{ width: `${businessSettings.escalation_thresholds.critical_percent}%` }}
                                             />
@@ -483,7 +495,7 @@ export default function ManagerSLASettingsPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        
+
                                         <div className="flex items-center gap-6 text-sm">
                                             <div className="text-center">
                                                 <div className="text-muted-foreground">الاستجابة</div>

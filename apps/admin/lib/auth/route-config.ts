@@ -170,6 +170,18 @@ export const routeConfig: RouteConfig[] = [
     requiresTenant: true,
     redirectTo: '/manager-dashboard'
   },
+  {
+    path: '/manager-sla-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-sla-analytics',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
 
   // ========== AGENT SPECIFIC ROUTES ==========
   {
