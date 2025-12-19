@@ -142,7 +142,8 @@ export function EditCategoryModal({
                     const pRes = await fetch(`/api/admin/tenants/${tenant.id}/priorities`)
                     if (pRes.ok) {
                         const pData = await pRes.json()
-                        setPriorities(Array.isArray(pData) ? pData : (pData.data || []))
+                        // API returns { success: true, priorities: [...] }
+                        setPriorities(Array.isArray(pData) ? pData : (pData.priorities || pData.data || []))
                     }
 
                     // Fetch Teams
@@ -414,7 +415,7 @@ export function EditCategoryModal({
                                         <AlertTriangle className="h-4 w-4" />
                                         <AlertTitle>Change Warning</AlertTitle>
                                         <AlertDescription>
-                                            Changing defaults will affect how <strong>future tickets</strong> are assigned. 
+                                            Changing defaults will affect how <strong>future tickets</strong> are assigned.
                                             Existing active tickets will maintain their current priority and assignment.
                                         </AlertDescription>
                                     </Alert>
