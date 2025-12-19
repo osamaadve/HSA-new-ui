@@ -112,8 +112,8 @@ export function CreateCategoryModal({
                     const pRes = await fetch(`/api/admin/tenants/${tenant.id}/priorities`)
                     if (pRes.ok) {
                         const pData = await pRes.json()
-                        // Handle different response structures (list vs object wrapper)
-                        setPriorities(Array.isArray(pData) ? pData : (pData.data || []))
+                        // API returns { success: true, priorities: [...] }
+                        setPriorities(Array.isArray(pData) ? pData : (pData.priorities || pData.data || []))
                     }
 
                     // Fetch Teams
