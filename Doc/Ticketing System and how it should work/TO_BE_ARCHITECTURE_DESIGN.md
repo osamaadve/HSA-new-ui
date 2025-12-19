@@ -1,7 +1,7 @@
 {
     #Prompt
     
-    Act as a Senior Enterprise System Architect.
+Act as a Senior Enterprise System Architect.
 
 Your task is to analyze the current system and propose a TO-BE logical architecture and workflow design for Team Management, Assignment, and Escalation, STRICTLY adhering to the following confirmed constraints and rules.
 
