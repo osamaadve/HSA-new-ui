@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
-import { createNotification, NotificationTemplates } from '@/lib/notifications'
+import { z } from 'zod'
 
 // =====================================================
 // Agent Escalate Ticket API
 // =====================================================
-// POST /api/agent/tickets/[id]/escalate - Escalate ticket to manager
+// POST /api/agent/tickets/[id]/escalate - Escalate ticket to another team
 // =====================================================
+
+const escalateSchema = z.object({
+  target_team_id: z.string().uuid('Invalid target team ID'),
+  reason: z.string().min(10, 'Reason must be at least 10 characters')
+})
 
 export const POST = withAgentContext(async (
   request: NextRequest,
@@ -29,25 +34,61 @@ export const POST = withAgentContext(async (
       )
     }
 
-    // Parse request body
+    // Parse and validate request body
     const body = await request.json().catch(() => ({}))
-    const reason = body.reason || 'تصعيد يدوي من الوكيل'
-    const escalationType = body.type || 'manual'
+    const validation = escalateSchema.safeParse(body)
+    
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: 'Validation failed', details: validation.error.flatten() },
+        { status: 400 }
+      )
+    }
 
-    // Call escalate_ticket function
-    const { data, error } = await supabase.rpc('escalate_ticket', {
-      p_tenant_id: context.tenantId,
-      p_ticket_id: ticketId,
-      p_reason: reason,
-      p_escalation_type: escalationType
-    })
+    const { target_team_id, reason } = validation.data
+
+    // Try request_escalation first (handles manager approval flow)
+    // Falls back to escalate_ticket if request_escalation doesn't exist
+    let data, error
+    
+    try {
+      const result = await supabase.rpc('request_escalation', {
+        p_ticket_id: ticketId,
+        p_target_team_id: target_team_id,
+        p_reason: reason
+      })
+      data = result.data
+      error = result.error
+    } catch (rpcError) {
+      // Fallback to direct escalation if request_escalation doesn't exist
+      const result = await supabase.rpc('escalate_ticket', {
+        p_ticket_id: ticketId,
+        p_target_team_id: target_team_id,
+        p_reason: reason
+      })
+      data = result.data
+      error = result.error
+    }
 
     if (error) {
-      console.error('Error escalating ticket:', error)
-      return NextResponse.json(
-        { error: 'Failed to escalate ticket' },
-        { status: 500 }
-      )
+      // If request_escalation doesn't exist, try escalate_ticket directly
+      if (error.code === '42883') {
+        const fallbackResult = await supabase.rpc('escalate_ticket', {
+          p_ticket_id: ticketId,
+          p_target_team_id: target_team_id,
+          p_reason: reason
+        })
+        data = fallbackResult.data
+        error = fallbackResult.error
+      }
+      
+      if (error) {
+        console.error('Error escalating ticket:', error)
+        return NextResponse.json(
+          { error: 'Failed to escalate ticket', details: error.message },
+          { status: 500 }
+        )
+      }
     }
 
     // Check if escalation was successful
@@ -58,65 +99,33 @@ export const POST = withAgentContext(async (
       )
     }
 
-    console.log('🚨 Ticket escalated:', {
+    // Check if this requires manager approval
+    const requiresApproval = data?.requires_approval === true
+
+    console.log('🚨 Ticket escalation:', {
       ticketId,
       agentId: context.userId,
-      reason
+      targetTeam: data?.to_team,
+      reason,
+      requiresApproval,
+      requestId: data?.request_id
     })
-
-    // Send notification to managers about escalation
-    if (data?.ticket) {
-      try {
-        // Get managers for notification (using RPC to get team managers)
-        const { data: managers } = await supabase.rpc(
-          'get_managers_for_notification',
-          { p_tenant_id: context.tenantId }
-        )
-
-        // Notify each manager about the escalation
-        if (managers && managers.length > 0) {
-          for (const manager of managers) {
-            await createNotification({
-              tenantId: context.tenantId,
-              userId: manager.id,
-              type: 'escalated' as any,
-              title: `تصعيد تذكرة: ${data.ticket.ticket_number || ticketId}`,
-              content: `تم تصعيد تذكرة: ${reason}`,
-              priority: 'high',
-              data: {
-                ticket_id: ticketId,
-                ticket_number: data.ticket.ticket_number,
-                escalation_reason: reason,
-                escalation_type: escalationType
-              }
-            })
-          }
-        }
-
-        // Notify customer about escalation (so they know their issue is being prioritized)
-        if (data.ticket.requester?.id) {
-          await createNotification({
-            tenantId: context.tenantId,
-            userId: data.ticket.requester.id,
-            ...NotificationTemplates.escalationNotice(
-              data.ticket.ticket_number || 'N/A'
-            ),
-            data: {
-              ticket_id: ticketId,
-              ticket_number: data.ticket.ticket_number
-            }
-          })
-        }
-      } catch (notificationError) {
-        console.warn('Failed to send escalation notification:', notificationError)
-        // Don't fail the request if notification fails
-      }
-    }
 
     return NextResponse.json({
       success: true,
-      message: 'تم تصعيد التذكرة بنجاح',
-      data: data?.ticket
+      requires_approval: requiresApproval,
+      message: data?.message || (requiresApproval 
+        ? 'تم إرسال طلب التصعيد للمدير للموافقة'
+        : 'Ticket escalated successfully'),
+      data: requiresApproval ? {
+        request_id: data?.request_id
+      } : {
+        ticket_id: data?.ticket_id,
+        escalation_number: data?.escalation_number,
+        from_team: data?.from_team,
+        to_team: data?.to_team,
+        pending_extensions_cancelled: data?.pending_extensions_cancelled
+      }
     })
 
   } catch (error) {

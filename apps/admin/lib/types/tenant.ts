@@ -80,16 +80,30 @@ export interface UpdateTenantUserRequest {
     avatar_url?: string
 }
 
+export interface EscalationSettings {
+    allow_agent_escalation?: boolean
+    allowed_target_teams?: string[]
+    require_manager_approval?: boolean
+    auto_assign_on_receive?: boolean
+    notify_on_incoming_escalation?: ('manager' | 'all_agents')[]
+}
+
 export interface TenantTeam {
     id: string
     name: string
     description?: string
+    manager_id?: string
+    manager_name?: string
+    manager_email?: string
     settings: {
         distribution_method?: 'round_robin' | 'load_balanced' | 'manual'
         max_active_tickets_per_user?: number
+        max_tickets_per_agent?: number
+        auto_assign?: boolean
         sla_escalation_enabled?: boolean
         [key: string]: any
     }
+    escalation_settings?: EscalationSettings
     is_active: boolean
     created_at: string
     updated_at: string
@@ -100,12 +114,17 @@ export interface TenantTeam {
 export interface CreateTenantTeamRequest {
     name: string
     description?: string
+    manager_id: string  // Now required
     settings?: TenantTeam['settings']
+    escalation_settings?: EscalationSettings
 }
 
 export interface UpdateTenantTeamRequest {
     name?: string
     description?: string
+    manager_id?: string
     settings?: TenantTeam['settings']
+    escalation_settings?: EscalationSettings
     is_active?: boolean
 }
+

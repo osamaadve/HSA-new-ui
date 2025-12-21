@@ -21,10 +21,16 @@ interface BusinessSettings {
   working_hours_end: string
   timezone: string
   holiday_dates: string[]
-  escalation_thresholds: {
+  // Note: escalation_thresholds moved to global_escalation_settings
+}
+
+interface EscalationSettings {
+  auto_escalation_enabled: boolean
+  auto_escalation_thresholds: {
     warning_percent: number
     critical_percent: number
-    auto_escalate_percent: number
+    response_threshold_hours: number
+    resolution_threshold_hours: number
   }
 }
 
@@ -262,42 +268,47 @@ async function checkSLABreaches(supabase: any, tenant_schema?: string, tenant_id
     const now = new Date().toISOString()
     
     // =========================================================
-    // FETCH ESCALATION THRESHOLDS FROM BUSINESS_SETTINGS
+    // FETCH ESCALATION THRESHOLDS FROM GLOBAL_ESCALATION_SETTINGS
     // =========================================================
     let thresholds = { ...DEFAULT_THRESHOLDS }
+    let autoEscalationEnabled = false
     
     if (tenant_id) {
       try {
-        const { data: settings } = await supabase.rpc('admin_get_tenant_business_settings', {
-          p_tenant_id: tenant_id
+        const { data: settings } = await supabase.rpc('admin_get_tenant_escalation_settings', {
+          tenant_id_param: tenant_id
         })
         
-        if (settings?.data?.escalation_thresholds) {
+        if (settings?.success && settings?.settings?.auto_escalation_thresholds) {
           thresholds = {
             ...DEFAULT_THRESHOLDS,
-            ...settings.data.escalation_thresholds
+            warning_percent: settings.settings.auto_escalation_thresholds.warning_percent || DEFAULT_THRESHOLDS.warning_percent,
+            critical_percent: settings.settings.auto_escalation_thresholds.critical_percent || DEFAULT_THRESHOLDS.critical_percent
           }
-          console.log('Using escalation thresholds from business_settings:', thresholds)
+          autoEscalationEnabled = settings.settings.auto_escalation_enabled || false
+          console.log('Using escalation thresholds from global_escalation_settings:', thresholds)
         }
       } catch (e) {
-        console.log('Could not fetch business settings, using default thresholds:', e)
+        console.log('Could not fetch escalation settings, using default thresholds:', e)
       }
     } else if (tenant_schema) {
       // Fallback: try direct table query if tenant_id not provided
       try {
         const { data: settings } = await supabase
-          .from(`${tenant_schema}.business_settings`)
-          .select('escalation_thresholds')
+          .from(`${tenant_schema}.global_escalation_settings`)
+          .select('auto_escalation_enabled, auto_escalation_thresholds')
           .single()
         
-        if (settings?.escalation_thresholds) {
+        if (settings?.auto_escalation_thresholds) {
           thresholds = {
             ...DEFAULT_THRESHOLDS,
-            ...settings.escalation_thresholds
+            warning_percent: settings.auto_escalation_thresholds.warning_percent || DEFAULT_THRESHOLDS.warning_percent,
+            critical_percent: settings.auto_escalation_thresholds.critical_percent || DEFAULT_THRESHOLDS.critical_percent
           }
+          autoEscalationEnabled = settings.auto_escalation_enabled || false
         }
       } catch (e) {
-        console.log('Could not fetch business settings via schema, using defaults')
+        console.log('Could not fetch escalation settings via schema, using defaults')
       }
     }
     

@@ -3,11 +3,32 @@ import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
+// Validation schema for escalation settings
+const escalationSettingsSchema = z.object({
+    allow_agent_escalation: z.boolean().optional(),
+    allowed_target_teams: z.array(z.string().uuid()).optional(),
+    require_manager_approval: z.boolean().optional(),
+    auto_assign_on_receive: z.boolean().optional(),
+    notify_on_incoming_escalation: z.array(z.enum(['manager', 'all_agents'])).optional(),
+})
+
 // Validation schema for creating a team
 const createTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255),
     description: z.string().optional(),
+    manager_id: z.string().uuid('Valid manager ID required'),
     settings: z.record(z.any()).optional(),
+    escalation_settings: escalationSettingsSchema.optional(),
+    is_active: z.boolean().optional(),
+})
+
+// Validation schema for updating a team (all fields optional except name validation)
+const updateTeamSchema = z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
+    description: z.string().optional(),
+    manager_id: z.string().uuid('Valid manager ID required').optional(),
+    settings: z.record(z.any()).optional(),
+    escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
 })
 
@@ -34,10 +55,10 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
         const tenantId = params.id
         const { searchParams } = new URL(request.url)
         
-        // Validate and parse query parameters
+        // Validate and parse query parameters (use undefined for missing values to trigger defaults)
         const queryParams = querySchema.parse({
-            limit: searchParams.get('limit'),
-            offset: searchParams.get('offset'),
+            limit: searchParams.get('limit') ?? undefined,
+            offset: searchParams.get('offset') ?? undefined,
             search: searchParams.get('search'),
             status: searchParams.get('status'),
         })
@@ -106,7 +127,15 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * Body:
  * - name: string (required, 2-255 chars)
  * - description: string (optional)
+ * - manager_id: string UUID (required, must be a support_manager)
  * - settings: object (optional)
+ * - escalation_settings: object (optional) {
+ *     allow_agent_escalation: boolean,
+ *     allowed_target_teams: string[],
+ *     require_manager_approval: boolean,
+ *     auto_assign_on_receive: boolean,
+ *     notify_on_incoming_escalation: ('manager' | 'all_agents')[]
+ *   }
  * - is_active: boolean (optional, default true)
  */
 export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {

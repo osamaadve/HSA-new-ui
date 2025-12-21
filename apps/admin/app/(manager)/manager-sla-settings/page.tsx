@@ -38,10 +38,16 @@ interface BusinessSettings {
     working_hours_end: string
     timezone: string
     holiday_dates: string[]
-    escalation_thresholds: {
+    // Note: escalation_thresholds moved to EscalationSettings
+}
+
+interface EscalationSettings {
+    auto_escalation_enabled: boolean
+    auto_escalation_thresholds: {
         warning_percent: number
         critical_percent: number
-        auto_escalate_percent: number
+        response_threshold_hours: number
+        resolution_threshold_hours: number
     }
 }
 
@@ -69,6 +75,7 @@ export default function ManagerSLASettingsPage() {
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [businessSettings, setBusinessSettings] = useState<BusinessSettings | null>(null)
+    const [escalationSettings, setEscalationSettings] = useState<EscalationSettings | null>(null)
     const [priorities, setPriorities] = useState<Priority[]>([])
     const [pendingCount, setPendingCount] = useState(0)
     const { toast } = useToast()
@@ -94,6 +101,24 @@ export default function ManagerSLASettingsPage() {
 
             if (settingsData?.success) {
                 setBusinessSettings(settingsData.data)
+            }
+
+            // Load escalation settings (thresholds moved here from business_settings)
+            const { data: escalationData, error: escalationError } = await supabase
+                .rpc('admin_get_tenant_escalation_settings', { tenant_id_param: tenantId })
+
+            if (escalationError) {
+                console.error('Failed to load escalation settings:', escalationError)
+            } else if (escalationData?.success) {
+                setEscalationSettings({
+                    auto_escalation_enabled: escalationData.settings.auto_escalation_enabled || false,
+                    auto_escalation_thresholds: escalationData.settings.auto_escalation_thresholds || {
+                        warning_percent: 50,
+                        critical_percent: 80,
+                        response_threshold_hours: 24,
+                        resolution_threshold_hours: 72
+                    }
+                })
             }
 
             // Load priorities using API route
@@ -139,8 +164,7 @@ export default function ManagerSLASettingsPage() {
                     working_days: businessSettings.working_days,
                     working_hours_start: businessSettings.working_hours_start,
                     working_hours_end: businessSettings.working_hours_end,
-                    timezone: businessSettings.timezone,
-                    escalation_thresholds: businessSettings.escalation_thresholds
+                    timezone: businessSettings.timezone
                 }
             })
 
@@ -175,16 +199,47 @@ export default function ManagerSLASettingsPage() {
         })
     }
 
-    const updateEscalationThreshold = (key: keyof BusinessSettings['escalation_thresholds'], value: number) => {
-        if (!businessSettings) return
+    const updateEscalationThreshold = (key: keyof EscalationSettings['auto_escalation_thresholds'], value: number) => {
+        if (!escalationSettings) return
 
-        setBusinessSettings({
-            ...businessSettings,
-            escalation_thresholds: {
-                ...businessSettings.escalation_thresholds,
+        setEscalationSettings({
+            ...escalationSettings,
+            auto_escalation_thresholds: {
+                ...escalationSettings.auto_escalation_thresholds,
                 [key]: value
             }
         })
+    }
+
+    const handleSaveEscalationSettings = async () => {
+        if (!escalationSettings || !tenantId) return
+
+        try {
+            setSaving(true)
+
+            const { data, error } = await supabase.rpc('admin_update_tenant_escalation_settings', {
+                tenant_id_param: tenantId,
+                p_settings: {
+                    auto_escalation_enabled: escalationSettings.auto_escalation_enabled,
+                    auto_escalation_thresholds: escalationSettings.auto_escalation_thresholds
+                }
+            })
+
+            if (error) throw error
+
+            toast({
+                title: 'تم الحفظ',
+                description: 'تم حفظ إعدادات التصعيد بنجاح'
+            })
+        } catch (error: any) {
+            toast({
+                title: 'خطأ',
+                description: error.message || 'فشل في حفظ الإعدادات',
+                variant: 'destructive'
+            })
+        } finally {
+            setSaving(false)
+        }
     }
 
     if (loading) {
@@ -264,8 +319,27 @@ export default function ManagerSLASettingsPage() {
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-8">
-                            {businessSettings && (
+                            {escalationSettings && (
                                 <>
+                                    {/* Auto-escalation toggle */}
+                                    <div className="flex items-center justify-between rounded-lg border p-4">
+                                        <div className="space-y-0.5">
+                                            <Label className="text-base">تفعيل التصعيد التلقائي</Label>
+                                            <p className="text-sm text-muted-foreground">
+                                                تصعيد التذاكر تلقائياً عند تجاوز الحدود الزمنية
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            checked={escalationSettings.auto_escalation_enabled}
+                                            onCheckedChange={(checked) =>
+                                                setEscalationSettings({
+                                                    ...escalationSettings,
+                                                    auto_escalation_enabled: checked,
+                                                })
+                                            }
+                                        />
+                                    </div>
+
                                     {/* Warning Threshold */}
                                     <div className="space-y-4">
                                         <div className="flex items-center justify-between">
@@ -276,11 +350,11 @@ export default function ManagerSLASettingsPage() {
                                                 </p>
                                             </div>
                                             <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                                                {businessSettings.escalation_thresholds.warning_percent}%
+                                                {escalationSettings.auto_escalation_thresholds.warning_percent}%
                                             </Badge>
                                         </div>
                                         <Slider
-                                            value={[businessSettings.escalation_thresholds.warning_percent]}
+                                            value={[escalationSettings.auto_escalation_thresholds.warning_percent]}
                                             onValueChange={([v]) => updateEscalationThreshold('warning_percent', v)}
                                             min={10}
                                             max={90}
@@ -290,7 +364,7 @@ export default function ManagerSLASettingsPage() {
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                                             <div
                                                 className="h-full bg-amber-500 transition-all"
-                                                style={{ width: `${businessSettings.escalation_thresholds.warning_percent}%` }}
+                                                style={{ width: `${escalationSettings.auto_escalation_thresholds.warning_percent}%` }}
                                             />
                                         </div>
                                     </div>
@@ -307,11 +381,11 @@ export default function ManagerSLASettingsPage() {
                                                 </p>
                                             </div>
                                             <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
-                                                {businessSettings.escalation_thresholds.critical_percent}%
+                                                {escalationSettings.auto_escalation_thresholds.critical_percent}%
                                             </Badge>
                                         </div>
                                         <Slider
-                                            value={[businessSettings.escalation_thresholds.critical_percent]}
+                                            value={[escalationSettings.auto_escalation_thresholds.critical_percent]}
                                             onValueChange={([v]) => updateEscalationThreshold('critical_percent', v)}
                                             min={50}
                                             max={99}
@@ -321,41 +395,13 @@ export default function ManagerSLASettingsPage() {
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                                             <div
                                                 className="h-full bg-orange-500 transition-all"
-                                                style={{ width: `${businessSettings.escalation_thresholds.critical_percent}%` }}
+                                                style={{ width: `${escalationSettings.auto_escalation_thresholds.critical_percent}%` }}
                                             />
                                         </div>
                                     </div>
 
-                                    <Separator />
-
-                                    {/* Auto-Escalate Threshold */}
-                                    <div className="space-y-4">
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <Label className="text-base">عتبة التصعيد التلقائي</Label>
-                                                <p className="text-sm text-muted-foreground">
-                                                    تصعيد تلقائي للمدير عند تجاوز هذه النسبة
-                                                </p>
-                                            </div>
-                                            <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                                                {businessSettings.escalation_thresholds.auto_escalate_percent}%
-                                            </Badge>
-                                        </div>
-                                        <Slider
-                                            value={[businessSettings.escalation_thresholds.auto_escalate_percent]}
-                                            onValueChange={([v]) => updateEscalationThreshold('auto_escalate_percent', v)}
-                                            min={80}
-                                            max={150}
-                                            step={5}
-                                            className="py-2"
-                                        />
-                                        <p className="text-xs text-muted-foreground">
-                                            * يمكن تعيين قيمة أكبر من 100% لتأخير التصعيد التلقائي حتى بعد انتهاء المهلة
-                                        </p>
-                                    </div>
-
                                     <div className="flex justify-end pt-4">
-                                        <Button onClick={handleSaveBusinessSettings} disabled={saving}>
+                                        <Button onClick={handleSaveEscalationSettings} disabled={saving}>
                                             {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
                                             <Save className="ml-2 h-4 w-4" />
                                             حفظ التغييرات

@@ -3,11 +3,22 @@ import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
+// Validation schema for escalation settings
+const escalationSettingsSchema = z.object({
+    allow_agent_escalation: z.boolean().optional(),
+    allowed_target_teams: z.array(z.string().uuid()).optional(),
+    require_manager_approval: z.boolean().optional(),
+    auto_assign_on_receive: z.boolean().optional(),
+    notify_on_incoming_escalation: z.array(z.enum(['manager', 'all_agents'])).optional(),
+})
+
 // Validation schema for updating a team
 const updateTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
     description: z.string().optional(),
+    manager_id: z.string().uuid('Valid manager ID required').optional(),
     settings: z.record(z.any()).optional(),
+    escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
 })
 

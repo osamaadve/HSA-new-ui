@@ -55,17 +55,10 @@ interface Holiday {
     name: string
 }
 
-interface EscalationSettings {
-    enabled: boolean
-    response_threshold_hours: number
-    resolution_threshold_hours: number
-}
-
 interface BusinessSettings {
     timezone: string
     working_hours: WorkingHours
     holidays: Holiday[]
-    auto_escalation: EscalationSettings
 }
 
 const DAYS = [
@@ -78,6 +71,7 @@ const DAYS = [
     { key: "sunday", label: "Sunday" },
 ] as const
 
+// Schema for business settings (NO escalation - that's in Escalation Settings tab)
 const businessSettingsSchema = z.object({
     timezone: z.string().min(1, "Timezone is required"),
     working_hours: z.record(z.object({
@@ -85,11 +79,6 @@ const businessSettingsSchema = z.object({
         start: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)"),
         end: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)"),
     })),
-    auto_escalation: z.object({
-        enabled: z.boolean(),
-        response_threshold_hours: z.coerce.number().min(1).max(168),
-        resolution_threshold_hours: z.coerce.number().min(1).max(720),
-    }),
 })
 
 type BusinessSettingsFormValues = z.infer<typeof businessSettingsSchema>
@@ -112,12 +101,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
             working_hours: DAYS.reduce((acc, day) => ({
                 ...acc,
                 [day.key]: { enabled: true, start: "09:00", end: "17:00" }
-            }), {}),
-            auto_escalation: {
-                enabled: false,
-                response_threshold_hours: 24,
-                resolution_threshold_hours: 72,
-            }
+            }), {})
         },
     })
 
@@ -128,17 +112,13 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                 const res = await fetch(`/api/admin/tenants/${tenant.id}/business-settings`)
                 if (res.ok) {
                     const data = await res.json()
-                    if (data.data) {
+                    // API returns flat data directly (not nested under data.data)
+                    if (data && !data.error) {
                         form.reset({
-                            timezone: data.data.timezone || "UTC",
-                            working_hours: data.data.working_hours || form.getValues().working_hours,
-                            auto_escalation: data.data.auto_escalation || {
-                                enabled: false,
-                                response_threshold_hours: 24,
-                                resolution_threshold_hours: 72,
-                            },
+                            timezone: data.timezone || "UTC",
+                            working_hours: data.working_hours || form.getValues().working_hours,
                         })
-                        setHolidays(data.data.holidays || [])
+                        setHolidays(data.holidays || [])
                     }
                 }
             } catch (e) {
@@ -210,7 +190,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                     <ul className="list-disc list-inside text-sm text-blue-700 dark:text-blue-300 space-y-1">
                         <li><strong>SLA Deadlines:</strong> Calculated using business hours only (non-working time is excluded)</li>
                         <li><strong>Holidays:</strong> Automatically skipped in SLA calculations</li>
-                        <li><strong>Auto-Escalation:</strong> Triggers notifications when SLA thresholds are approached</li>
+                        <li><strong>Auto-Escalation:</strong> Configure in the Escalation Settings tab</li>
                         <li><strong>Timezone:</strong> All SLA times displayed in the configured timezone</li>
                     </ul>
                 </div>
@@ -397,70 +377,6 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 </div>
                             )}
                         </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Auto Escalation</CardTitle>
-                        <CardDescription>
-                            When enabled, tickets approaching SLA breach will be automatically escalated to managers with notifications.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <FormField
-                            control={form.control}
-                            name="auto_escalation.enabled"
-                            render={({ field }) => (
-                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                        <FormLabel>Enable Auto Escalation</FormLabel>
-                                        <FormDescription>
-                                            Escalate tickets to managers when thresholds are met
-                                        </FormDescription>
-                                    </div>
-                                    <FormControl>
-                                        <Switch
-                                            checked={field.value}
-                                            onCheckedChange={field.onChange}
-                                        />
-                                    </FormControl>
-                                </FormItem>
-                            )}
-                        />
-
-                        {form.watch("auto_escalation.enabled") && (
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <FormField
-                                    control={form.control}
-                                    name="auto_escalation.response_threshold_hours"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Response Threshold (Hours)</FormLabel>
-                                            <FormControl>
-                                                <Input type="number" {...field} />
-                                            </FormControl>
-                                            <FormDescription>Max time before escalation for no response</FormDescription>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="auto_escalation.resolution_threshold_hours"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Resolution Threshold (Hours)</FormLabel>
-                                            <FormControl>
-                                                <Input type="number" {...field} />
-                                            </FormControl>
-                                            <FormDescription>Max time before escalation for unresolved tickets</FormDescription>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            </div>
-                        )}
                     </CardContent>
                 </Card>
 
