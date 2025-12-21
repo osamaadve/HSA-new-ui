@@ -2,8 +2,10 @@
 -- HSA TENANT SCHEMA REFERENCE FOR AI CONTEXT
 -- =====================================================
 -- Generated from: tenant_nojomarwa (production-verified schema)
--- Last Updated: December 17, 2025
+-- Last Updated: December 21, 2025
 -- Phase 1 Updates: Added category defaults, business_settings, ticket_settings
+-- Team Escalation Updates: Added manager_id to teams, global_escalation_settings table,
+--   ticket escalation tracking fields, ticket_escalation_history table
 -- 
 -- PURPOSE: This file serves as the canonical reference for AI assistants
 -- when building new features, writing queries, or understanding the 
@@ -56,22 +58,56 @@ CREATE TABLE tenant_{name}.users (
 -- =====================================================
 -- TEAMS TABLE
 -- Support team organization with auto-assignment settings
+-- Added: manager_id (required FK to users) and escalation_settings
 -- =====================================================
 CREATE TABLE tenant_{name}.teams (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   name character varying NOT NULL,
   description text,
+  manager_id uuid NOT NULL,                        -- FK to users (support_manager) - team owner
   settings jsonb NOT NULL DEFAULT '{
     "auto_assign": true, 
     "distribution_method": "round_robin", 
     "max_tickets_per_agent": 20
   }'::jsonb,
+  escalation_settings jsonb NOT NULL DEFAULT '{    -- Team escalation configuration
+    "allow_agent_escalation": false,
+    "allowed_target_teams": [],
+    "require_manager_approval": false,
+    "auto_assign_on_receive": true,
+    "notify_on_incoming_escalation": ["manager"]
+  }'::jsonb,
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   
-  CONSTRAINT teams_pkey PRIMARY KEY (id)
+  CONSTRAINT teams_pkey PRIMARY KEY (id),
+  CONSTRAINT teams_manager_id_fkey FOREIGN KEY (manager_id) 
+    REFERENCES tenant_{name}.users(id)
 );
+-- TRIGGER: tr_validate_team_manager ensures manager_id is a support_manager
+
+-- =====================================================
+-- GLOBAL ESCALATION SETTINGS TABLE (NEW)
+-- Singleton table for admin-level escalation configuration
+-- =====================================================
+CREATE TABLE tenant_{name}.global_escalation_settings (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  escalation_enabled boolean NOT NULL DEFAULT true,
+  allowed_escalation_matrix jsonb NOT NULL DEFAULT '{
+    "allowed_paths": [],
+    "deny_all_except_listed": true
+  }'::jsonb,
+  require_escalation_reason boolean NOT NULL DEFAULT true,
+  notify_source_manager_on_escalation boolean NOT NULL DEFAULT true,
+  max_escalations_per_ticket integer NOT NULL DEFAULT 3,
+  escalation_cooldown_hours integer NOT NULL DEFAULT 1,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT global_escalation_settings_pkey PRIMARY KEY (id)
+);
+-- NOTE: Singleton constraint ensures only one row per schema
 
 -- =====================================================
 -- TICKET PRIORITIES TABLE
@@ -156,11 +192,22 @@ CREATE TABLE tenant_{name}.tickets (
   response_due_at timestamp with time zone,      -- First response deadline (calculated from priority.response_time_hours)
   resolution_due_at timestamp with time zone,    -- Full resolution deadline (calculated from priority.resolution_time_hours)
   
-  -- Escalation tracking
+  -- Legacy escalation tracking (SLA breach alerts)
   is_escalated boolean NOT NULL DEFAULT false,
   escalation_reason text,
   escalation_type character varying DEFAULT 'auto'::character varying,
   escalated_at timestamp with time zone,
+  
+  -- Cross-team escalation tracking (NEW)
+  escalated_from_team_id uuid,                   -- Previous team before escalation (prevents circular escalation)
+  escalated_by_user_id uuid,                     -- User who initiated the escalation
+  escalation_count integer NOT NULL DEFAULT 0,   -- Total escalation count (for max limit enforcement)
+  
+  -- Manager review fields (intra-team escalation) (NEW)
+  needs_manager_review boolean NOT NULL DEFAULT false,
+  manager_review_reason text,
+  manager_review_requested_at timestamp with time zone,
+  manager_review_requested_by uuid,
   
   -- Chat integration
   chat_session_id uuid,                          -- FK to chat_sessions
@@ -174,7 +221,47 @@ CREATE TABLE tenant_{name}.tickets (
   CONSTRAINT tickets_priority_id_fkey FOREIGN KEY (priority_id) REFERENCES tenant_{name}.ticket_priorities(id),
   CONSTRAINT tickets_requester_id_fkey FOREIGN KEY (requester_id) REFERENCES tenant_{name}.users(id),
   CONSTRAINT tickets_team_id_fkey FOREIGN KEY (team_id) REFERENCES tenant_{name}.teams(id),
-  CONSTRAINT tickets_chat_session_id_fkey FOREIGN KEY (chat_session_id) REFERENCES tenant_{name}.chat_sessions(id)
+  CONSTRAINT tickets_chat_session_id_fkey FOREIGN KEY (chat_session_id) REFERENCES tenant_{name}.chat_sessions(id),
+  CONSTRAINT tickets_escalated_from_team_fkey FOREIGN KEY (escalated_from_team_id) REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL,
+  CONSTRAINT tickets_escalated_by_fkey FOREIGN KEY (escalated_by_user_id) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL,
+  CONSTRAINT tickets_manager_review_by_fkey FOREIGN KEY (manager_review_requested_by) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL
+);
+-- TRIGGER: tr_reset_sla_on_reassignment resets SLA deadlines when team_id or assignee_id changes
+
+-- =====================================================
+-- TICKET ESCALATION HISTORY TABLE (NEW)
+-- Audit trail for all cross-team escalation events
+-- =====================================================
+CREATE TABLE tenant_{name}.ticket_escalation_history (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                         -- FK to tickets
+  escalation_number integer NOT NULL,              -- 1, 2, 3... sequence
+  from_team_id uuid,                               -- Source team (nullable for first assignment)
+  from_team_name character varying,                -- Denormalized for history preservation
+  to_team_id uuid NOT NULL,                        -- Target team
+  to_team_name character varying,                  -- Denormalized for history preservation
+  escalated_by uuid NOT NULL,                      -- User who initiated
+  escalated_by_name character varying,             -- Denormalized
+  escalated_by_role character varying,             -- 'support_agent', 'support_manager', 'system_admin'
+  reason text NOT NULL,                            -- Required escalation reason
+  
+  -- SLA snapshot BEFORE escalation
+  previous_response_due_at timestamp with time zone,
+  previous_resolution_due_at timestamp with time zone,
+  previous_sla_status character varying,           -- 'on_track', 'warning', 'critical', 'breached'
+  
+  -- SLA snapshot AFTER escalation (new deadlines)
+  new_response_due_at timestamp with time zone,
+  new_resolution_due_at timestamp with time zone,
+  
+  was_pending_extension_cancelled boolean DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT ticket_escalation_history_pkey PRIMARY KEY (id),
+  CONSTRAINT ticket_escalation_history_ticket_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+  CONSTRAINT ticket_escalation_history_from_team_fkey FOREIGN KEY (from_team_id) REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL,
+  CONSTRAINT ticket_escalation_history_to_team_fkey FOREIGN KEY (to_team_id) REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL,
+  CONSTRAINT ticket_escalation_history_escalated_by_fkey FOREIGN KEY (escalated_by) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL
 );
 
 -- =====================================================
@@ -575,6 +662,75 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 -- business_settings: singleton config table [NEW]
 -- ticket_settings: singleton config table [NEW]
 -- sla_extension_requests → tickets, users [NEW]
+-- teams → users (manager_id) [NEW - Escalation]
+-- global_escalation_settings: singleton config table [NEW - Escalation]
+-- ticket_escalation_history → tickets, teams, users [NEW - Escalation]
+-- =====================================================
+
+-- =====================================================
+-- TRIGGERS REFERENCE [NEW - Escalation Phase 2]
+-- =====================================================
+-- tr_validate_team_manager: Ensures teams.manager_id is a support_manager
+-- tr_reset_sla_on_reassignment: Resets SLA on assignee_id/team_id change
+--   - Fires BEFORE UPDATE on tickets
+--   - Resets response_due_at (only if first_response_at IS NULL)
+--   - Always resets resolution_due_at and sla_deadline
+--   - Clears escalation flags (is_escalated, escalation_reason, escalated_at)
+--   - Clears manager_review flags on team change
+--   - Cancels pending SLA extension requests on team change
+-- =====================================================
+
+-- =====================================================
+-- RPC FUNCTIONS REFERENCE [NEW - Escalation]
+-- =====================================================
+-- Phase 2 - SLA Reset:
+-- {schema}.reset_ticket_sla(p_ticket_id, p_reset_response, p_reset_resolution, p_reason)
+--   - Manual SLA reset by managers
+--   - Only system_admin and support_manager can call
+--   - Returns previous and new deadlines
+--
+-- Phase 3 - Escalation:
+-- {schema}.escalate_ticket(p_ticket_id, p_target_team_id, p_reason)
+--   - Cross-team escalation with full validation
+--   - Validates permissions, guardrails, target teams
+--   - Triggers SLA reset, cancels pending extensions
+--   - Creates escalation history and notifications
+--
+-- {schema}.get_escalation_targets(p_source_team_id)
+--   - Returns allowed escalation targets for UI dropdown
+--   - Computes intersection of admin matrix and manager settings
+--   - Returns team details with manager name and member count
+--
+-- {schema}.get_global_escalation_settings()
+--   - Get global escalation configuration
+--   - Accessible by system_admin and support_manager
+--
+-- {schema}.update_global_escalation_settings(p_settings)
+--   - Update global escalation configuration
+--   - Only system_admin can modify
+--
+-- {schema}.get_team_escalation_settings(p_team_id)
+--   - Get team-specific escalation settings
+--   - Managers can only view their own teams
+--
+-- {schema}.update_team_escalation_settings(p_team_id, p_settings)
+--   - Update team escalation settings
+--   - Validates allowed_target_teams against admin matrix
+--
+-- {schema}.request_manager_review(p_ticket_id, p_reason)
+--   - Intra-team escalation (agent → manager)
+--   - Flags ticket for manager review without team change
+--   - Creates notification for team manager
+--
+-- {schema}.get_ticket_escalation_history(p_ticket_id)
+--   - Returns chronological escalation history
+--   - Includes SLA snapshots before/after each escalation
+--
+-- Admin RPCs:
+-- admin_create_tenant_team(tenant_id, team_data) - Creates team with manager_id
+-- admin_update_tenant_team(tenant_id, team_id, team_data) - Updates team
+-- admin_get_tenant_teams(tenant_id, ...) - Lists teams with manager info
+-- admin_delete_tenant_team(tenant_id, team_id) - Deletes team if safe
 -- =====================================================
 
 -- =====================================================

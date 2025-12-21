@@ -7,7 +7,8 @@ const corsHeaders = {
 }
 
 interface NotificationRequest {
-  type: 'ticket_created' | 'ticket_assigned' | 'ticket_updated' | 'sla_breach' | 'sla_warning' | 'message_received' | 'custom'
+  type: 'ticket_created' | 'ticket_assigned' | 'ticket_updated' | 'sla_breach' | 'sla_warning' | 'message_received' | 
+        'ticket_escalated' | 'escalation_received' | 'manager_review_requested' | 'escalation_cancelled' | 'custom'
   recipients?: string[] // User IDs
   ticket_id?: string
   message_id?: string
@@ -17,6 +18,13 @@ interface NotificationRequest {
   priority?: 'low' | 'medium' | 'high' | 'urgent'
   data?: Record<string, any>
   tickets?: any[] // For batch notifications like SLA breaches
+  // Escalation-specific fields
+  source_team_id?: string
+  target_team_id?: string
+  source_manager_id?: string
+  target_manager_id?: string
+  escalated_by?: string
+  reason?: string
 }
 
 interface NotificationTemplate {
@@ -163,8 +171,9 @@ serve(async (req) => {
         notificationData = { tickets }
         
         if (!recipients.length) {
-          // Notify all managers and affected agents
+          // Notify affected agents and their team managers (not all managers globally)
           const affectedUserIds = new Set<string>()
+          const processedTeams = new Set<string>()
           
           for (const ticket of tickets) {
             if (ticket.assignee_email) {
@@ -177,20 +186,88 @@ serve(async (req) => {
               
               if (user) affectedUserIds.add(user.id)
             }
+            
+            // Get team manager for each ticket's team (scope to team manager only)
+            if (ticket.team_id && !processedTeams.has(ticket.team_id)) {
+              processedTeams.add(ticket.team_id)
+              const { data: team } = await supabaseAdmin
+                .from('teams')
+                .select('manager_id')
+                .eq('id', ticket.team_id)
+                .single()
+              
+              if (team?.manager_id) {
+                affectedUserIds.add(team.manager_id)
+              }
+            }
           }
           
-          // Add all managers
-          const { data: managers } = await supabaseAdmin
-            .from('users')
-            .select('id')
-            .eq('role', 'support_manager')
-            .eq('status', 'active')
-          
-          if (managers) {
-            managers.forEach(manager => affectedUserIds.add(manager.id))
+          // Fallback: if no team managers found, notify all managers
+          if (processedTeams.size === 0) {
+            const { data: managers } = await supabaseAdmin
+              .from('users')
+              .select('id')
+              .eq('role', 'support_manager')
+              .eq('status', 'active')
+            
+            if (managers) {
+              managers.forEach(manager => affectedUserIds.add(manager.id))
+            }
           }
           
           targetRecipients = Array.from(affectedUserIds)
+        }
+        break
+
+      // Escalation notification types (Task 4.3)
+      case 'ticket_escalated':
+        // Notify source team manager that ticket left their team
+        notificationData = { ...data }
+        if (!recipients.length && data.source_manager_id) {
+          targetRecipients = [data.source_manager_id]
+        }
+        break
+
+      case 'escalation_received':
+        // Notify target team manager and optionally all agents
+        notificationData = { ...data }
+        if (!recipients.length) {
+          const recipientSet = new Set<string>()
+          
+          // Always notify target manager
+          if (data.target_manager_id) {
+            recipientSet.add(data.target_manager_id)
+          }
+          
+          // Check if team wants to notify all agents on incoming escalation
+          if (data.notify_agents && data.target_team_id) {
+            const { data: agents } = await supabaseAdmin
+              .from('users')
+              .select('id')
+              .eq('team_id', data.target_team_id)
+              .eq('role', 'support_agent')
+              .eq('is_active', true)
+            
+            agents?.forEach(agent => recipientSet.add(agent.id))
+          }
+          
+          targetRecipients = Array.from(recipientSet)
+        }
+        break
+
+      case 'manager_review_requested':
+        // Notify only the team's manager
+        notificationData = { ...data }
+        if (!recipients.length && data.manager_id) {
+          targetRecipients = [data.manager_id]
+        }
+        break
+
+      case 'escalation_cancelled':
+        // Notify the agent who requested the escalation
+        notificationData = { ...data }
+        if (!recipients.length && data.requested_by) {
+          targetRecipients = [data.requested_by]
         }
         break
     }
@@ -402,6 +479,35 @@ function generateNotificationTemplate(
       email_content: `${data.tickets?.length || 0} tickets are approaching their SLA deadlines.\n\n${data.tickets?.map((t: any) => `- ${t.id}: ${t.title} (${t.minutes_remaining} minutes remaining)`).join('\n')}`,
       push_content: `SLA warning: ${data.tickets?.length || 0} tickets at risk`,
       in_app_content: `${data.tickets?.length || 0} tickets are approaching their SLA deadlines`
+    }),
+
+    // Escalation notification templates (Task 4.3)
+    ticket_escalated: (data) => ({
+      subject: `تم تصعيد تذكرة | Ticket Escalated: #${data.ticket_number || 'N/A'}`,
+      email_content: `تم تصعيد التذكرة #${data.ticket_number} من فريقك إلى فريق ${data.to_team}.\n\nالسبب: ${data.reason || 'غير محدد'}\n\n---\n\nTicket #${data.ticket_number} has been escalated from your team to ${data.to_team}.\n\nReason: ${data.reason || 'Not specified'}`,
+      push_content: `تم تصعيد التذكرة #${data.ticket_number} إلى ${data.to_team}`,
+      in_app_content: `تم تصعيد التذكرة #${data.ticket_number} من فريقك إلى ${data.to_team}`
+    }),
+
+    escalation_received: (data) => ({
+      subject: `تذكرة جديدة من تصعيد | Escalation Received: #${data.ticket_number || 'N/A'}`,
+      email_content: `تم استلام التذكرة #${data.ticket_number} من فريق ${data.from_team}.\n\nالسبب: ${data.reason || 'غير محدد'}\n\n---\n\nTicket #${data.ticket_number} has been escalated from ${data.from_team} to your team.\n\nReason: ${data.reason || 'Not specified'}`,
+      push_content: `تذكرة جديدة من تصعيد: #${data.ticket_number}`,
+      in_app_content: `تم استلام التذكرة #${data.ticket_number} من فريق ${data.from_team}`
+    }),
+
+    manager_review_requested: (data) => ({
+      subject: `طلب مراجعة مدير | Manager Review: #${data.ticket_number || 'N/A'}`,
+      email_content: `طلب ${data.agent_name || 'أحد الموظفين'} مراجعتك للتذكرة #${data.ticket_number}.\n\nالسبب: ${data.reason || 'غير محدد'}\n\n---\n\n${data.agent_name || 'An agent'} has requested your review for ticket #${data.ticket_number}.\n\nReason: ${data.reason || 'Not specified'}`,
+      push_content: `طلب مراجعة للتذكرة #${data.ticket_number}`,
+      in_app_content: `طلب ${data.agent_name || 'موظف'} مراجعتك للتذكرة #${data.ticket_number}`
+    }),
+
+    escalation_cancelled: (data) => ({
+      subject: `تم إلغاء التصعيد | Escalation Cancelled: #${data.ticket_number || 'N/A'}`,
+      email_content: `تم إلغاء طلب التصعيد للتذكرة #${data.ticket_number}.\n\nالسبب: ${data.cancel_reason || 'غير محدد'}\n\n---\n\nThe escalation request for ticket #${data.ticket_number} has been cancelled.\n\nReason: ${data.cancel_reason || 'Not specified'}`,
+      push_content: `تم إلغاء تصعيد التذكرة #${data.ticket_number}`,
+      in_app_content: `تم إلغاء طلب التصعيد للتذكرة #${data.ticket_number}`
     })
   }
 

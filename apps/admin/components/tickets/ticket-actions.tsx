@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { MoreHorizontal, Eye, UserPlus, Edit, CheckCircle, XCircle } from "lucide-react"
+import { useState, useEffect } from "react"
+import { MoreHorizontal, Eye, UserPlus, Edit, CheckCircle, XCircle, ArrowUpRight, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
     DropdownMenu,
@@ -22,6 +22,8 @@ import {
 import { Ticket } from "@/lib/types/ticket"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
+import { EscalateTicketModal } from "./escalate-ticket-modal"
+import { RequestManagerReviewButton } from "./request-manager-review-button"
 
 interface TicketActionsProps {
     ticket: Ticket
@@ -30,9 +32,29 @@ interface TicketActionsProps {
 
 export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
     const [showCloseDialog, setShowCloseDialog] = useState(false)
+    const [showEscalateModal, setShowEscalateModal] = useState(false)
+    const [canEscalate, setCanEscalate] = useState(false)
     const [loading, setLoading] = useState(false)
     const { toast } = useToast()
     const router = useRouter()
+
+    // Check if user can escalate this ticket
+    useEffect(() => {
+        const checkEscalationPermission = async () => {
+            if (ticket.team_id && ticket.status !== 'closed' && ticket.status !== 'resolved') {
+                try {
+                    const response = await fetch(`/api/agent/tickets/${ticket.id}/escalation-targets`)
+                    if (response.ok) {
+                        const data = await response.json()
+                        setCanEscalate(data.can_escalate && data.targets?.length > 0)
+                    }
+                } catch (error) {
+                    console.error('Error checking escalation permission:', error)
+                }
+            }
+        }
+        checkEscalationPermission()
+    }, [ticket.id, ticket.team_id, ticket.status])
 
     const handleStatusChange = async (newStatus: string) => {
         try {
@@ -113,7 +135,7 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                         <Eye className="mr-2 h-4 w-4" />
                         View Details
                     </DropdownMenuItem>
-                    {!ticket.assigned_to_id && (
+                    {!ticket.assignee_id && (
                         <DropdownMenuItem onClick={handleAssignToMe}>
                             <UserPlus className="mr-2 h-4 w-4" />
                             Assign to Me
@@ -131,6 +153,15 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                             <XCircle className="mr-2 h-4 w-4" />
                             Close Ticket
                         </DropdownMenuItem>
+                    )}
+                    {canEscalate && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => setShowEscalateModal(true)}>
+                                <ArrowUpRight className="mr-2 h-4 w-4" />
+                                تصعيد إلى فريق آخر
+                            </DropdownMenuItem>
+                        </>
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -154,6 +185,19 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Escalate Modal */}
+            <EscalateTicketModal
+                ticket={{
+                    id: ticket.id,
+                    ticket_number: ticket.ticket_number,
+                    subject: ticket.subject,
+                    team_id: ticket.team_id,
+                }}
+                open={showEscalateModal}
+                onOpenChange={setShowEscalateModal}
+                onSuccess={onUpdate}
+            />
         </>
     )
 }

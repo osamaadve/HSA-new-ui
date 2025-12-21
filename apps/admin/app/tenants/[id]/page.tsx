@@ -41,6 +41,7 @@ import { KnowledgeBaseTab } from "@/components/tenants/tabs/knowledge-base-tab"
 import { IntegrationsTab } from "@/components/tenants/tabs/integrations-tab"
 import { NotificationSettingsTab } from "@/components/tenants/tabs/notification-settings-tab"
 import { BusinessSettingsTab } from "@/components/tenants/tabs/business-settings-tab"
+import { EscalationSettingsTab } from "@/components/tenants/tabs/escalation-settings-tab"
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -166,6 +167,7 @@ export default function TenantDetailPage() {
                             <TabsTrigger value="knowledge">قاعدة المعرفة</TabsTrigger>
                             <TabsTrigger value="integrations">التكاملات</TabsTrigger>
                             <TabsTrigger value="notifications">الإشعارات</TabsTrigger>
+                            <TabsTrigger value="escalation">التصعيد</TabsTrigger>
                             <TabsTrigger value="settings">الإعدادات</TabsTrigger>
                         </TabsList>
 
@@ -284,11 +286,10 @@ export default function TenantDetailPage() {
                             <NotificationSettingsTab tenantId={tenant.id} />
                         </TabsContent>
 
-                        import {BusinessSettingsTab} from "@/components/tenants/tabs/business-settings-tab"
+                        <TabsContent value="escalation">
+                            <EscalationSettingsTab tenantId={tenant.id} />
+                        </TabsContent>
 
-                        // ... imports ...
-
-                        // ... inside component ...
                         <TabsContent value="settings">
                             <Card>
                                 <CardHeader>

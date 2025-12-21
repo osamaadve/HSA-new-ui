@@ -12,6 +12,15 @@ interface AssignmentRequest {
   preferred_assignee_id?: string
   team_id?: string
   tenant_schema?: string  // For fetching category default_team_id
+  force_assign?: boolean  // Override team's auto_assign_on_receive setting
+}
+
+interface TeamEscalationSettings {
+  allow_agent_escalation: boolean
+  allowed_target_teams: string[]
+  require_manager_approval: boolean
+  auto_assign_on_receive: boolean
+  notify_on_incoming_escalation: string[]
 }
 
 interface Agent {
@@ -34,7 +43,7 @@ serve(async (req) => {
   }
 
   try {
-    const { ticket_id, assignment_method = 'round_robin', preferred_assignee_id, team_id, tenant_schema }: AssignmentRequest = await req.json()
+    const { ticket_id, assignment_method = 'round_robin', preferred_assignee_id, team_id, tenant_schema, force_assign = false }: AssignmentRequest = await req.json()
     
     if (!ticket_id) {
       return new Response(
@@ -58,14 +67,17 @@ serve(async (req) => {
       }
     )
 
-    // Get ticket details with category's default_team_id
+    // Get ticket details with category's default_team_id and team escalation settings
     const { data: ticket, error: ticketError } = await supabaseAdmin
       .from('tickets')
       .select(`
         id, title, description, status, customer_id, team_id, category_id,
-        priority:ticket_priorities(name, level, sla_hours),
+        priority:ticket_priorities(name, level, sla_hours, response_time_hours, resolution_time_hours),
         category:ticket_categories(id, name, description, default_team_id),
-        assignee_id
+        team:teams(id, name, escalation_settings, manager_id),
+        assignee_id,
+        escalated_from_team_id,
+        escalation_count
       `)
       .eq('id', ticket_id)
       .single()
@@ -100,6 +112,28 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         }
       )
+    }
+
+    // For escalated tickets, check if team wants auto-assign (Task 2.2)
+    if (ticket.escalated_from_team_id && ticket.team && !force_assign) {
+      const escalationSettings = ticket.team.escalation_settings as TeamEscalationSettings | null
+      
+      if (escalationSettings && !escalationSettings.auto_assign_on_receive) {
+        console.log(`Escalated ticket ${ticket_id}: team ${ticket.team.name} has auto_assign_on_receive=false, leaving in queue`)
+        
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: 'Escalated ticket left in queue per team settings',
+            assignment: null,
+            reason: 'Team has auto_assign_on_receive disabled for escalated tickets',
+            team_id: ticket.team.id,
+            team_name: ticket.team.name,
+            escalated_from_team_id: ticket.escalated_from_team_id
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
     }
 
     // Handle manual assignment

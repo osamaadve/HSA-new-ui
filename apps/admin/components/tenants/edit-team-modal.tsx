@@ -36,10 +36,12 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantTeam } from "@/lib/types/tenant"
+import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
 const formSchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters").max(255).optional(),
     description: z.string().optional(),
+    manager_id: z.string().uuid("Valid manager ID required").optional(),
     distribution_method: z.enum(["round_robin", "load_balanced", "manual"]).optional(),
     max_tickets_per_agent: z.coerce.number().int().min(1).max(100).optional(),
     auto_assign: z.boolean().optional(),
@@ -63,12 +65,16 @@ export function EditTeamModal({
 }: EditTeamModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [managers, setManagers] = useState<ComboboxOption[]>([])
+    const [managersLoading, setManagersLoading] = useState(false)
+    const [managerQuery, setManagerQuery] = useState("")
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             name: "",
             description: "",
+            manager_id: "",
             distribution_method: "round_robin",
             max_tickets_per_agent: 20,
             auto_assign: true,
@@ -76,12 +82,61 @@ export function EditTeamModal({
         },
     })
 
+    // Fetch managers (support_manager role)
+    const fetchManagers = async (query: string = "") => {
+        try {
+            setManagersLoading(true)
+            const params = new URLSearchParams({ limit: '20', role: 'support_manager' })
+            if (query) {
+                params.set('search', query)
+            }
+
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/users?${params}`
+            )
+            if (!response.ok) throw new Error("Failed to fetch managers")
+
+            const data = await response.json()
+            if (data.success && data.users) {
+                setManagers(
+                    data.users.map((user: any) => ({
+                        value: user.id,
+                        label: user.full_name || user.email,
+                        subtitle: user.email
+                    }))
+                )
+            }
+        } catch (error) {
+            console.error("Error fetching managers:", error)
+        } finally {
+            setManagersLoading(false)
+        }
+    }
+
+    // Load managers when modal opens
+    useEffect(() => {
+        if (open) {
+            fetchManagers("")
+        }
+    }, [open])
+
+    // Debounce manager search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (managerQuery) {
+                fetchManagers(managerQuery)
+            }
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [managerQuery])
+
     // Update form when team changes
     useEffect(() => {
         if (team && open) {
             form.reset({
                 name: team.name || "",
                 description: team.description || "",
+                manager_id: team.manager_id || "",
                 distribution_method: team.settings?.distribution_method || "round_robin",
                 max_tickets_per_agent: team.settings?.max_tickets_per_agent || 20,
                 auto_assign: team.settings?.auto_assign ?? true,
@@ -105,6 +160,10 @@ export function EditTeamModal({
             
             if (values.description !== undefined && values.description !== team.description) {
                 updates.description = values.description
+            }
+            
+            if (values.manager_id && values.manager_id !== team.manager_id) {
+                updates.manager_id = values.manager_id
             }
             
             if (values.is_active !== undefined && values.is_active !== team.is_active) {
@@ -198,6 +257,32 @@ export function EditTeamModal({
                                     <FormControl>
                                         <Textarea placeholder="Handles general inquiries..." {...field} />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="manager_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Team Manager</FormLabel>
+                                    <FormControl>
+                                        <Combobox
+                                            options={managers}
+                                            value={field.value || ""}
+                                            onValueChange={field.onChange}
+                                            onSearch={setManagerQuery}
+                                            placeholder="Select team manager..."
+                                            searchPlaceholder="Search managers..."
+                                            emptyText="No managers found"
+                                            loading={managersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        The manager responsible for this team
+                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
@@ -305,10 +390,18 @@ export function EditTeamModal({
                                         <span className="ml-2 font-medium">{team.member_count || 0}</span>
                                     </div>
                                     <div>
+                                        <span className="text-muted-foreground">Manager:</span>
+                                        <span className="ml-2 font-medium">{team.manager_name || 'Not assigned'}</span>
+                                    </div>
+                                    <div>
                                         <span className="text-muted-foreground">Created:</span>
                                         <span className="ml-2 font-medium">
                                             {team.created_at ? new Date(team.created_at).toLocaleDateString() : 'N/A'}
                                         </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-muted-foreground">Active Tickets:</span>
+                                        <span className="ml-2 font-medium">{team.active_tickets_count || 0}</span>
                                     </div>
                                 </div>
                             </div>
