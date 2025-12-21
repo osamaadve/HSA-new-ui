@@ -3,20 +3,28 @@ import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
-// Schema for updating business settings
+// Schema for working hours per day
+const workingDaySchema = z.object({
+    enabled: z.boolean(),
+    start: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Format must be HH:MM'),
+    end: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Format must be HH:MM'),
+})
+
+// Schema for updating business settings (NO escalation fields - those are in escalation-settings)
 const businessSettingsSchema = z.object({
+    // Working hours configuration
     working_days: z.array(z.number().min(0).max(6)).optional(),
     working_hours_start: z.string().regex(/^\d{2}:\d{2}$/, 'Format must be HH:MM').optional(),
     working_hours_end: z.string().regex(/^\d{2}:\d{2}$/, 'Format must be HH:MM').optional(),
+    working_hours: z.record(workingDaySchema).optional(),
+    // Timezone
     timezone: z.string().optional(),
-    escalation_thresholds: z.object({
-        warning_percent: z.number().min(0).max(100),
-        critical_percent: z.number().min(0).max(100),
-        auto_escalate_percent: z.number().min(0).max(100)
-    }).optional(),
-    auto_escalate_enabled: z.boolean().optional(),
-    escalate_to_manager: z.boolean().optional(),
-    escalate_notify_requester: z.boolean().optional(),
+    // Holidays
+    holidays: z.array(z.object({
+        date: z.string(),
+        name: z.string()
+    })).optional(),
+    holiday_dates: z.array(z.string()).optional(),
 })
 
 /**

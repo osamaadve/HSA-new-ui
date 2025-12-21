@@ -1,0 +1,291 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import * as z from "zod"
+import { Loader2, AlertTriangle, ArrowUpRight } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import {
+    Form,
+    FormControl,
+    FormDescription,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from "@/components/ui/form"
+import { Textarea } from "@/components/ui/textarea"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { useToast } from "@/components/ui/use-toast"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+
+const formSchema = z.object({
+    target_team_id: z.string().uuid("يجب اختيار الفريق المستهدف"),
+    reason: z.string().min(10, "يجب أن يكون السبب 10 أحرف على الأقل"),
+})
+
+interface EscalationTarget {
+    id: string
+    name: string
+    manager_name?: string
+    member_count?: number
+}
+
+interface EscalateTicketModalProps {
+    ticket: {
+        id: string
+        ticket_number?: string
+        subject?: string
+        team_id?: string
+    }
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onSuccess: () => void
+}
+
+export function EscalateTicketModal({
+    ticket,
+    open,
+    onOpenChange,
+    onSuccess,
+}: EscalateTicketModalProps) {
+    const { toast } = useToast()
+    const [loading, setLoading] = useState(false)
+    const [targets, setTargets] = useState<EscalationTarget[]>([])
+    const [targetsLoading, setTargetsLoading] = useState(false)
+    const [canEscalate, setCanEscalate] = useState(false)
+    const [noTargetsReason, setNoTargetsReason] = useState("")
+
+    const form = useForm<z.infer<typeof formSchema>>({
+        resolver: zodResolver(formSchema),
+        defaultValues: {
+            target_team_id: "",
+            reason: "",
+        },
+    })
+
+    // Fetch escalation targets when modal opens
+    useEffect(() => {
+        if (open && ticket.id) {
+            fetchEscalationTargets()
+        }
+    }, [open, ticket.id])
+
+    const fetchEscalationTargets = async () => {
+        try {
+            setTargetsLoading(true)
+            const response = await fetch(
+                `/api/agent/tickets/${ticket.id}/escalation-targets`
+            )
+            
+            if (!response.ok) {
+                throw new Error("Failed to fetch escalation targets")
+            }
+
+            const data = await response.json()
+            
+            if (data.success) {
+                setTargets(data.targets || [])
+                setCanEscalate(data.can_escalate && data.targets?.length > 0)
+                if (!data.can_escalate) {
+                    setNoTargetsReason(data.reason || "لا توجد فرق متاحة للتصعيد")
+                }
+            } else {
+                setCanEscalate(false)
+                setNoTargetsReason(data.error || "فشل في جلب الفرق المتاحة")
+            }
+        } catch (error) {
+            console.error("Error fetching escalation targets:", error)
+            setCanEscalate(false)
+            setNoTargetsReason("حدث خطأ أثناء جلب الفرق المتاحة")
+        } finally {
+            setTargetsLoading(false)
+        }
+    }
+
+    const onSubmit = async (values: z.infer<typeof formSchema>) => {
+        try {
+            setLoading(true)
+
+            const response = await fetch(`/api/agent/tickets/${ticket.id}/escalate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    target_team_id: values.target_team_id,
+                    reason: values.reason,
+                }),
+            })
+
+            const data = await response.json()
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || "فشل تصعيد التذكرة")
+            }
+
+            // Check if escalation requires manager approval
+            if (data.requires_approval) {
+                toast({
+                    title: "تم إرسال الطلب",
+                    description: "تم إرسال طلب التصعيد للمدير للموافقة",
+                    variant: "default",
+                })
+            } else {
+                toast({
+                    title: "نجاح",
+                    description: data.message || "تم تصعيد التذكرة بنجاح",
+                })
+            }
+            
+            form.reset()
+            onSuccess()
+            onOpenChange(false)
+        } catch (error) {
+            console.error("Error escalating ticket:", error)
+            toast({
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل تصعيد التذكرة",
+                variant: "destructive",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleClose = () => {
+        form.reset()
+        onOpenChange(false)
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={handleClose}>
+            <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <ArrowUpRight className="h-5 w-5" />
+                        تصعيد التذكرة {ticket.ticket_number ? `#${ticket.ticket_number}` : ""}
+                    </DialogTitle>
+                    <DialogDescription>
+                        نقل التذكرة إلى فريق آخر للمتابعة
+                    </DialogDescription>
+                </DialogHeader>
+
+                {/* SLA Reset Warning */}
+                <Alert variant="default" className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertDescription className="text-amber-800 dark:text-amber-200">
+                        تحذير: سيتم إعادة حساب مواعيد SLA عند التصعيد
+                    </AlertDescription>
+                </Alert>
+
+                {targetsLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                ) : !canEscalate ? (
+                    <Alert variant="destructive">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertDescription>
+                            {noTargetsReason}
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                            <FormField
+                                control={form.control}
+                                name="target_team_id"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>الفريق المستهدف *</FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="اختر الفريق..." />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {targets.map((target) => (
+                                                    <SelectItem key={target.id} value={target.id}>
+                                                        <div className="flex flex-col">
+                                                            <span>{target.name}</span>
+                                                            {target.manager_name && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    المدير: {target.manager_name}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormDescription>
+                                            التذكرة ستنتقل إلى قائمة انتظار الفريق المستهدف
+                                        </FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={form.control}
+                                name="reason"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>سبب التصعيد *</FormLabel>
+                                        <FormControl>
+                                            <Textarea 
+                                                placeholder="اشرح سبب تصعيد هذه التذكرة إلى فريق آخر..."
+                                                className="min-h-[100px]"
+                                                {...field} 
+                                            />
+                                        </FormControl>
+                                        <FormDescription>
+                                            يجب أن يكون السبب 10 أحرف على الأقل
+                                        </FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={handleClose}
+                                    disabled={loading}
+                                >
+                                    إلغاء
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="bg-orange-600 hover:bg-orange-700"
+                                >
+                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    <ArrowUpRight className="ml-2 h-4 w-4" />
+                                    تصعيد التذكرة
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                )}
+            </DialogContent>
+        </Dialog>
+    )
+}
