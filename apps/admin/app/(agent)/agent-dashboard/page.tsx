@@ -3,6 +3,7 @@
  * 
  * Overview dashboard for support agents showing:
  * - KPI cards (assigned tickets, in progress, resolved today, SLA at risk)
+ * - SLA compliance widget
  * - Urgent tickets list
  * - Ticket distribution chart
  */
@@ -15,6 +16,7 @@ import { Ticket, Clock, CheckCircle, AlertTriangle, TrendingUp } from 'lucide-re
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { SLAComplianceCard } from '@/components/dashboard/sla-compliance-card'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface DashboardStats {
@@ -36,6 +38,14 @@ interface DashboardStats {
         pending: number
         resolved: number
     }
+    sla_stats?: {
+        response_met: number
+        response_breached: number
+        response_compliance: number
+        resolution_met: number
+        resolution_breached: number
+        resolution_compliance: number
+    }
     // Agent info
     agent_name?: string
     team_name?: string | null
@@ -51,7 +61,8 @@ const defaultStats: DashboardStats = {
     distribution: { open: 0, in_progress: 0, pending: 0, resolved: 0 },
     agent_name: '',
     team_name: null,
-    team_id: null
+    team_id: null,
+    sla_stats: undefined
 }
 
 export default function AgentDashboardPage() {
@@ -204,44 +215,59 @@ export default function AgentDashboardPage() {
                 </CardContent>
             </Card>
 
-            {/* Ticket Distribution */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>توزيع التذاكر</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="h-3 w-3 rounded-full bg-blue-500" />
-                                <span>مفتوحة</span>
+            {/* Bottom Grid: SLA Compliance + Ticket Distribution */}
+            <div className="grid gap-4 md:grid-cols-2">
+                {/* SLA Compliance Widget */}
+                {stats.sla_stats && (
+                    <SLAComplianceCard
+                        responseCompliance={stats.sla_stats.response_compliance}
+                        resolutionCompliance={stats.sla_stats.resolution_compliance}
+                        responseMet={stats.sla_stats.response_met}
+                        responseBreached={stats.sla_stats.response_breached}
+                        resolutionMet={stats.sla_stats.resolution_met}
+                        resolutionBreached={stats.sla_stats.resolution_breached}
+                    />
+                )}
+
+                {/* Ticket Distribution */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>توزيع التذاكر</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <div className="h-3 w-3 rounded-full bg-blue-500" />
+                                    <span>مفتوحة</span>
+                                </div>
+                                <span className="font-bold">{stats.distribution.open}</span>
                             </div>
-                            <span className="font-bold">{stats.distribution.open}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="h-3 w-3 rounded-full bg-yellow-500" />
-                                <span>قيد المعالجة</span>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <div className="h-3 w-3 rounded-full bg-yellow-500" />
+                                    <span>قيد المعالجة</span>
+                                </div>
+                                <span className="font-bold">{stats.distribution.in_progress}</span>
                             </div>
-                            <span className="font-bold">{stats.distribution.in_progress}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="h-3 w-3 rounded-full bg-orange-500" />
-                                <span>معلقة</span>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <div className="h-3 w-3 rounded-full bg-orange-500" />
+                                    <span>معلقة</span>
+                                </div>
+                                <span className="font-bold">{stats.distribution.pending}</span>
                             </div>
-                            <span className="font-bold">{stats.distribution.pending}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <div className="h-3 w-3 rounded-full bg-green-500" />
-                                <span>محلولة</span>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <div className="h-3 w-3 rounded-full bg-green-500" />
+                                    <span>محلولة</span>
+                                </div>
+                                <span className="font-bold">{stats.distribution.resolved}</span>
                             </div>
-                            <span className="font-bold">{stats.distribution.resolved}</span>
                         </div>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
+            </div>
         </div>
     )
 }

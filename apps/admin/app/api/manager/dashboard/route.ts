@@ -98,6 +98,30 @@ export const GET = withManagerContext(async (request, context) => {
       }
     }
 
+    // Get SLA compliance stats
+    let slaStats = {
+      response_met: 0,
+      response_breached: 0,
+      response_compliance: 100,
+      resolution_met: 0,
+      resolution_breached: 0,
+      resolution_compliance: 100
+    }
+    const { data: slaData } = await supabase.rpc('get_sla_compliance_stats')
+    if (slaData?.success && slaData?.stats) {
+      const responseTotal = (slaData.stats.response_sla?.met || 0) + (slaData.stats.response_sla?.breached || 0)
+      const resolutionTotal = (slaData.stats.resolution_sla?.met || 0) + (slaData.stats.resolution_sla?.breached || 0)
+      
+      slaStats = {
+        response_met: slaData.stats.response_sla?.met || 0,
+        response_breached: slaData.stats.response_sla?.breached || 0,
+        response_compliance: slaData.stats.response_sla?.compliance_rate || (responseTotal > 0 ? 100 : 100),
+        resolution_met: slaData.stats.resolution_sla?.met || 0,
+        resolution_breached: slaData.stats.resolution_sla?.breached || 0,
+        resolution_compliance: slaData.stats.resolution_sla?.compliance_rate || (resolutionTotal > 0 ? 100 : 100)
+      }
+    }
+
     // Calculate overloaded agents (workload > 80% of max)
     const agents = teamPerformance || []
     const overloadedAgents = agents.filter((a: any) => 
@@ -140,7 +164,9 @@ export const GET = withManagerContext(async (request, context) => {
           overloaded_agents: overloadedAgents,
         },
         // Keep queue_stats for any components that need it
-        queue_stats: queueStats || {}
+        queue_stats: queueStats || {},
+        // SLA compliance stats for dashboard widget
+        sla_stats: slaStats
       }
     })
 
