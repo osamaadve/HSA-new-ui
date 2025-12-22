@@ -22,6 +22,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { KPICard } from '@/components/dashboard/kpi-card'
 import { AlertCard } from '@/components/dashboard/alert-card'
+import { SLAComplianceCard } from '@/components/dashboard/sla-compliance-card'
+import { SLATrendsChart } from '@/components/dashboard/sla-trends-chart'
 import { TeamPerformanceTable } from '@/components/dashboard/team-performance-table'
 import { BarChart } from '@/components/charts/bar-chart'
 import { useManagerDashboardRealtime } from '@/lib/hooks/use-ticket-realtime'
@@ -55,6 +57,14 @@ interface DashboardData {
         sla_breaches: number
         escalations: number
         overloaded_agents: number
+    }
+    sla_stats?: {
+        response_met: number
+        response_breached: number
+        response_compliance: number
+        resolution_met: number
+        resolution_breached: number
+        resolution_compliance: number
     }
 }
 
@@ -294,6 +304,19 @@ export default function ManagerDashboardPage() {
                         href="/manager-escalations"
                         delay={500}
                     />
+
+                    {/* SLA Compliance Widget */}
+                    {data.sla_stats && (
+                        <SLAComplianceCard
+                            responseCompliance={data.sla_stats.response_compliance}
+                            resolutionCompliance={data.sla_stats.resolution_compliance}
+                            responseMet={data.sla_stats.response_met}
+                            responseBreached={data.sla_stats.response_breached}
+                            resolutionMet={data.sla_stats.resolution_met}
+                            resolutionBreached={data.sla_stats.resolution_breached}
+                            delay={600}
+                        />
+                    )}
                 </motion.div>
             </div>
 
@@ -303,6 +326,9 @@ export default function ManagerDashboardPage() {
                 loading={loading}
                 onViewAll={() => router.push('/manager-team')}
             />
+
+            {/* SLA Trends Chart */}
+            <SLATrendsChart className="mt-6" />
 
             {/* Quick Actions */}
             <motion.div
