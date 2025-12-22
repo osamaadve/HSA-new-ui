@@ -63,6 +63,44 @@ export const GET = withAgentContext(async (request, context) => {
       }
     )
 
+    // Calculate SLA compliance for agent's assigned tickets
+    let slaStats = {
+      response_met: 0,
+      response_breached: 0,
+      response_compliance: 100,
+      resolution_met: 0,
+      resolution_breached: 0,
+      resolution_compliance: 100
+    }
+    
+    // Try to get agent-specific SLA stats from get_sla_performance_by_agent
+    const { data: slaData } = await supabase.rpc('get_sla_performance_by_agent')
+    if (slaData?.success && Array.isArray(slaData?.agents)) {
+      // Find this agent's stats
+      const agentStats = slaData.agents.find((a: any) => 
+        a.agent_id === context.userId || a.user_id === context.userId
+      )
+      if (agentStats) {
+        const responseMet = agentStats.response_sla_met || 0
+        const responseBreached = agentStats.response_sla_breached || 0
+        const resolutionMet = agentStats.resolution_sla_met || 0
+        const resolutionBreached = agentStats.resolution_sla_breached || 0
+        
+        slaStats = {
+          response_met: responseMet,
+          response_breached: responseBreached,
+          response_compliance: (responseMet + responseBreached) > 0 
+            ? Math.round((responseMet / (responseMet + responseBreached)) * 100)
+            : 100,
+          resolution_met: resolutionMet,
+          resolution_breached: resolutionBreached,
+          resolution_compliance: (resolutionMet + resolutionBreached) > 0
+            ? Math.round((resolutionMet / (resolutionMet + resolutionBreached)) * 100)
+            : 100
+        }
+      }
+    }
+
     // Build response in format expected by dashboard page
     const dashboardData = {
       assigned_tickets: stats?.assigned_tickets || 0,
@@ -81,7 +119,9 @@ export const GET = withAgentContext(async (request, context) => {
       // Agent info
       agent_name: agentInfo?.full_name || agentInfo?.email || '',
       team_name: agentInfo?.team_name || null,
-      team_id: agentInfo?.team_id || null
+      team_id: agentInfo?.team_id || null,
+      // SLA compliance stats
+      sla_stats: slaStats
     }
 
     console.log('📊 Agent dashboard data:', {
@@ -90,7 +130,8 @@ export const GET = withAgentContext(async (request, context) => {
       teamName: dashboardData.team_name,
       assigned: dashboardData.assigned_tickets,
       inProgress: dashboardData.in_progress,
-      urgentCount: dashboardData.urgent_tickets.length
+      urgentCount: dashboardData.urgent_tickets.length,
+      slaCompliance: slaStats.resolution_compliance
     })
 
     return NextResponse.json({ data: dashboardData })

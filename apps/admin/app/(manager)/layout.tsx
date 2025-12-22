@@ -5,6 +5,7 @@
  * - Restricts access to support_manager and system_admin roles
  * - Provides manager-specific navigation
  * - Displays tenant/company name in header
+ * - Shows pending extension requests badge
  */
 
 'use client'
@@ -17,6 +18,7 @@ import { supportManagerNavigation } from '@/lib/navigation'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
 import { getTenantClaims } from '@/lib/auth/jwt-claims'
 import { Building2 } from 'lucide-react'
+import { PendingExtensionsBadge } from '@/components/sla/pending-extensions-badge'
 
 export default function ManagerLayout({
     children,
@@ -91,16 +93,26 @@ export default function ManagerLayout({
             title="لوحة الإدارة"
             description="إدارة الفريق والأداء والإعدادات"
             breadcrumbs={[]}
-            headerExtra={
-                tenantName ? (
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 text-primary">
-                        <Building2 className="h-4 w-4" />
-                        <span className="text-sm font-medium">{tenantName}</span>
-                    </div>
-                ) : null
+            actions={
+                <div className="flex items-center gap-3">
+                    {/* Pending SLA Extension Requests Badge */}
+                    <PendingExtensionsBadge 
+                        showLabel
+                        onClick={() => router.push('/manager-sla-settings?tab=extensions')}
+                    />
+                    
+                    {/* Tenant Name */}
+                    {tenantName && (
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 text-primary">
+                            <Building2 className="h-4 w-4" />
+                            <span className="text-sm font-medium">{tenantName}</span>
+                        </div>
+                    )}
+                </div>
             }
         >
             {children}
         </AppShell>
     )
 }
+

@@ -323,6 +323,7 @@ async function checkSLABreaches(supabase: any, tenant_schema?: string, tenant_id
       .select(`
         id, title, status, sla_deadline, created_at,
         response_due_at, resolution_due_at, first_response_at,
+        team_id, is_escalated,
         priority:ticket_priorities(name, level, response_time_hours, resolution_time_hours),
         assignee:users(id, name, email),
         customer:users!tickets_customer_id_fkey(name, email)
@@ -524,10 +525,78 @@ async function checkSLABreaches(supabase: any, tenant_schema?: string, tenant_id
       }
     }
 
+    // =========================================================
+    // AUTO-ESCALATION ON SLA BREACH (if enabled)
+    // =========================================================
+    let autoEscalatedCount = 0
+    if (autoEscalationEnabled && resolutionBreachedTickets.length > 0) {
+      console.log(`Auto-escalation enabled. Processing ${resolutionBreachedTickets.length} breached tickets...`)
+      
+      for (const ticket of resolutionBreachedTickets) {
+        // Skip if already escalated
+        if (ticket.is_escalated) {
+          console.log(`Ticket ${ticket.id} already escalated, skipping`)
+          continue
+        }
+        
+        // Skip if no team assigned
+        if (!ticket.team_id) {
+          console.log(`Ticket ${ticket.id} has no team, skipping auto-escalation`)
+          continue
+        }
+        
+        try {
+          // Get escalation target team using tenant-aware RPC
+          const rpcName = tenant_schema 
+            ? `${tenant_schema}.get_escalation_targets`
+            : 'get_escalation_targets'
+          
+          const { data: targets, error: targetsError } = await supabase.rpc(rpcName, {
+            p_source_team_id: ticket.team_id
+          })
+          
+          if (targetsError) {
+            console.error(`Failed to get escalation targets for ticket ${ticket.id}:`, targetsError)
+            continue
+          }
+          
+          if (targets?.success && targets.targets?.length > 0) {
+            // Auto-escalate to first available target
+            const targetTeam = targets.targets[0]
+            const escalateRpcName = tenant_schema
+              ? `${tenant_schema}.escalate_ticket`
+              : 'escalate_ticket'
+            
+            const { data: escalationResult, error: escalationError } = await supabase.rpc(escalateRpcName, {
+              p_ticket_id: ticket.id,
+              p_target_team_id: targetTeam.team_id,
+              p_reason: `Auto-escalated: Resolution SLA breached (deadline was ${ticket.resolution_due_at || ticket.sla_deadline})`
+            })
+            
+            if (escalationError) {
+              console.error(`Failed to auto-escalate ticket ${ticket.id}:`, escalationError)
+            } else if (escalationResult?.success) {
+              console.log(`Successfully auto-escalated ticket ${ticket.id} to team ${targetTeam.team_name}`)
+              autoEscalatedCount++
+            } else {
+              console.log(`Auto-escalation failed for ticket ${ticket.id}:`, escalationResult?.error)
+            }
+          } else {
+            console.log(`No escalation targets available for ticket ${ticket.id}'s team`)
+          }
+        } catch (escalationError) {
+          console.error(`Error during auto-escalation of ticket ${ticket.id}:`, escalationError)
+        }
+      }
+      
+      console.log(`Auto-escalation complete. Escalated ${autoEscalatedCount} tickets.`)
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
         thresholds_used: thresholds,
+        auto_escalation_enabled: autoEscalationEnabled,
         summary: {
           total_active_tickets: tickets?.length || 0,
           response_breached: responseBreachedTickets.length,
@@ -535,6 +604,7 @@ async function checkSLABreaches(supabase: any, tenant_schema?: string, tenant_id
           resolution_breached: resolutionBreachedTickets.length,
           resolution_critical: resolutionCriticalTickets.length,
           resolution_warning: resolutionWarningTickets.length,
+          auto_escalated: autoEscalatedCount,
           on_track: (tickets?.length || 0) - resolutionBreachedTickets.length - resolutionCriticalTickets.length - resolutionWarningTickets.length
         },
         sla_statuses: slaStatuses,
