@@ -2,7 +2,7 @@
 -- HSA PRODUCTION SCHEMA FOR SUPABASE DEPLOYMENT
 -- =====================================================
 -- Generated from: tenant_nojomarwa (production-verified schema)
--- Last Updated: December 2024
+-- Last Updated: December 22, 2025
 -- 
 -- This is the production-ready version with:
 -- ✅ Full AI Chat & RAG Knowledge Base support
@@ -10,6 +10,9 @@
 -- ✅ Multi-channel messaging integration
 -- ✅ Chat handoff to human agents
 -- ✅ Complete schema isolation architecture
+-- ✅ Team escalation system with manager approval
+-- ✅ SLA management with dual deadlines
+-- ✅ Three-tier permission hierarchy (Admin → Manager → Agent)
 -- =====================================================
 
 -- Enable required extensions
@@ -91,8 +94,35 @@ CREATE TABLE tenant_{name}.teams (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR NOT NULL,
     description TEXT,
+    manager_id UUID REFERENCES tenant_{name}.users(id),
     settings JSONB DEFAULT '{"auto_assign": true, "distribution_method": "round_robin", "max_tickets_per_agent": 20}'::jsonb NOT NULL,
+    escalation_settings JSONB DEFAULT '{
+        "allow_agent_escalation": false,
+        "allowed_target_teams": [],
+        "require_manager_approval": false,
+        "auto_assign_on_receive": true,
+        "notify_on_incoming_escalation": ["manager"]
+    }'::jsonb NOT NULL,
     is_active BOOLEAN DEFAULT true NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- =====================================================
+-- GLOBAL ESCALATION SETTINGS TABLE
+-- Admin-level escalation configuration (singleton)
+-- =====================================================
+CREATE TABLE tenant_{name}.global_escalation_settings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    escalation_enabled BOOLEAN DEFAULT true NOT NULL,
+    allowed_escalation_matrix JSONB DEFAULT '{"allowed_paths": [], "deny_all_except_listed": true}'::jsonb NOT NULL,
+    require_escalation_reason BOOLEAN DEFAULT true NOT NULL,
+    notify_source_manager_on_escalation BOOLEAN DEFAULT true NOT NULL,
+    max_escalations_per_ticket INTEGER DEFAULT 3 NOT NULL,
+    escalation_cooldown_hours INTEGER DEFAULT 1 NOT NULL,
+    auto_escalation_enabled BOOLEAN DEFAULT false NOT NULL,
+    auto_escalation_thresholds JSONB DEFAULT '{"warning_percent": 50, "critical_percent": 80, "response_threshold_hours": 24, "resolution_threshold_hours": 72}'::jsonb NOT NULL,
+    notify_requester_on_escalation BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
@@ -106,6 +136,7 @@ CREATE TABLE tenant_{name}.ticket_priorities (
     level INTEGER NOT NULL UNIQUE,
     color VARCHAR,
     response_time_hours INTEGER DEFAULT 4 NOT NULL,
+    resolution_time_hours INTEGER DEFAULT 24 NOT NULL,
     is_default BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
@@ -118,6 +149,8 @@ CREATE TABLE tenant_{name}.ticket_categories (
     name VARCHAR NOT NULL,
     description TEXT,
     parent_id UUID REFERENCES tenant_{name}.ticket_categories(id),
+    default_priority_id UUID REFERENCES tenant_{name}.ticket_priorities(id),
+    default_team_id UUID REFERENCES tenant_{name}.teams(id),
     is_active BOOLEAN DEFAULT true NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
@@ -148,12 +181,24 @@ CREATE TABLE tenant_{name}.tickets (
     first_response_at TIMESTAMPTZ,
     resolved_at TIMESTAMPTZ,
     closed_at TIMESTAMPTZ,
+    -- Dual SLA deadlines
     sla_deadline TIMESTAMPTZ,
-    -- Escalation tracking
+    response_due_at TIMESTAMPTZ,
+    resolution_due_at TIMESTAMPTZ,
+    -- Escalation tracking (legacy - SLA breach alerts)
     is_escalated BOOLEAN DEFAULT false NOT NULL,
     escalation_reason TEXT,
     escalation_type VARCHAR DEFAULT 'auto',
     escalated_at TIMESTAMPTZ,
+    -- Cross-team escalation tracking
+    escalated_from_team_id UUID REFERENCES tenant_{name}.teams(id),
+    escalated_by_user_id UUID REFERENCES tenant_{name}.users(id),
+    escalation_count INTEGER DEFAULT 0 NOT NULL,
+    -- Manager review (intra-team escalation)
+    needs_manager_review BOOLEAN DEFAULT false NOT NULL,
+    manager_review_reason TEXT,
+    manager_review_requested_at TIMESTAMPTZ,
+    manager_review_requested_by UUID REFERENCES tenant_{name}.users(id),
     -- Chat integration
     chat_session_id UUID REFERENCES tenant_{name}.chat_sessions(id),
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
@@ -194,9 +239,15 @@ CREATE TABLE tenant_{name}.notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES tenant_{name}.users(id),
     type VARCHAR NOT NULL CHECK (type IN (
-        'ticket_created', 'ticket_assigned', 'ticket_updated', 
-        'ticket_status_changed', 'message_received', 'sla_breach', 
-        'sla_warning', 'team_assignment', 'priority_changed', 'system'
+        'ticket_created', 'ticket_assigned', 'ticket_updated', 'ticket_status_changed',
+        'message_received', 'sla_breach', 'sla_warning',
+        'response_sla_breach', 'response_sla_warning',
+        'resolution_sla_breach', 'resolution_sla_warning', 'resolution_sla_critical',
+        'extension_requested', 'extension_approved', 'extension_rejected',
+        'team_assignment', 'priority_changed',
+        'ticket_escalated', 'escalation_received', 'manager_review_requested', 'escalation_cancelled',
+        'mention', 'escalation', 'system',
+        'escalation_approval_required', 'escalation_approved', 'escalation_rejected', 'ticket_auto_assigned'
     )),
     title VARCHAR NOT NULL,
     content TEXT NOT NULL,
@@ -366,12 +417,129 @@ CREATE TABLE tenant_{name}.widget_config (
 );
 
 -- =====================================================
+-- BUSINESS SETTINGS TABLE
+-- Working hours, timezone, holidays (singleton)
+-- =====================================================
+CREATE TABLE tenant_{name}.business_settings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    working_days INTEGER[] DEFAULT ARRAY[0,1,2,3,4] NOT NULL,
+    working_hours_start TIME DEFAULT '08:00' NOT NULL,
+    working_hours_end TIME DEFAULT '17:00' NOT NULL,
+    timezone VARCHAR DEFAULT 'Asia/Riyadh' NOT NULL,
+    holiday_dates DATE[] DEFAULT ARRAY[]::DATE[],
+    holiday_names TEXT[] DEFAULT ARRAY[]::TEXT[],
+    working_hours JSONB DEFAULT '{
+        "friday": {"end": "17:00", "start": "09:00", "enabled": true},
+        "monday": {"end": "17:00", "start": "09:00", "enabled": true},
+        "sunday": {"end": "17:00", "start": "09:00", "enabled": false},
+        "tuesday": {"end": "17:00", "start": "09:00", "enabled": true},
+        "saturday": {"end": "17:00", "start": "09:00", "enabled": false},
+        "thursday": {"end": "17:00", "start": "09:00", "enabled": true},
+        "wednesday": {"end": "17:00", "start": "09:00", "enabled": true}
+    }'::jsonb,
+    holidays JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- =====================================================
+-- TICKET SETTINGS TABLE
+-- Priority mode, auto-assignment config (singleton)
+-- =====================================================
+CREATE TABLE tenant_{name}.ticket_settings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    priority_mode VARCHAR DEFAULT 'auto' NOT NULL CHECK (priority_mode IN ('auto', 'semi_auto', 'manual')),
+    allow_priority_override_roles TEXT[] DEFAULT ARRAY['support_manager', 'system_admin'],
+    require_category_selection BOOLEAN DEFAULT true NOT NULL,
+    show_sla_preview BOOLEAN DEFAULT true NOT NULL,
+    show_priority_to_customer BOOLEAN DEFAULT false NOT NULL,
+    default_source VARCHAR DEFAULT 'web',
+    auto_assign_on_create BOOLEAN DEFAULT true NOT NULL,
+    require_description BOOLEAN DEFAULT true NOT NULL,
+    min_description_length INTEGER DEFAULT 20,
+    allow_customer_priority_selection BOOLEAN DEFAULT false NOT NULL,
+    allow_customer_team_selection BOOLEAN DEFAULT false NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- =====================================================
+-- TICKET ESCALATION HISTORY TABLE
+-- Audit trail for cross-team escalations
+-- =====================================================
+CREATE TABLE tenant_{name}.ticket_escalation_history (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticket_id UUID NOT NULL REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+    escalation_number INTEGER NOT NULL,
+    from_team_id UUID REFERENCES tenant_{name}.teams(id),
+    from_team_name VARCHAR,
+    to_team_id UUID NOT NULL REFERENCES tenant_{name}.teams(id),
+    to_team_name VARCHAR,
+    escalated_by UUID NOT NULL REFERENCES tenant_{name}.users(id),
+    escalated_by_name VARCHAR,
+    escalated_by_role VARCHAR,
+    reason TEXT NOT NULL,
+    previous_response_due_at TIMESTAMPTZ,
+    previous_resolution_due_at TIMESTAMPTZ,
+    previous_sla_status VARCHAR,
+    new_response_due_at TIMESTAMPTZ,
+    new_resolution_due_at TIMESTAMPTZ,
+    was_pending_extension_cancelled BOOLEAN DEFAULT false,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- =====================================================
+-- PENDING ESCALATION REQUESTS TABLE
+-- Manager approval workflow for escalations
+-- =====================================================
+CREATE TABLE tenant_{name}.pending_escalation_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticket_id UUID NOT NULL REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+    from_team_id UUID NOT NULL REFERENCES tenant_{name}.teams(id),
+    to_team_id UUID NOT NULL REFERENCES tenant_{name}.teams(id),
+    requested_by UUID NOT NULL REFERENCES tenant_{name}.users(id),
+    reason TEXT NOT NULL,
+    status VARCHAR DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reviewed_by UUID REFERENCES tenant_{name}.users(id),
+    review_notes TEXT,
+    requested_at TIMESTAMPTZ DEFAULT NOW(),
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- =====================================================
+-- SLA EXTENSION REQUESTS TABLE
+-- Agent requests for SLA deadline extensions
+-- =====================================================
+CREATE TABLE tenant_{name}.sla_extension_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticket_id UUID NOT NULL REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+    requested_by UUID NOT NULL REFERENCES tenant_{name}.users(id),
+    extension_type VARCHAR NOT NULL CHECK (extension_type IN ('response', 'resolution')),
+    original_deadline TIMESTAMPTZ NOT NULL,
+    requested_deadline TIMESTAMPTZ NOT NULL,
+    extension_hours INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    status VARCHAR DEFAULT 'pending' NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    reviewed_by UUID REFERENCES tenant_{name}.users(id),
+    review_notes TEXT,
+    reviewed_at TIMESTAMPTZ,
+    request_number INTEGER DEFAULT 1 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- =====================================================
 -- TABLE RELATIONSHIPS SUMMARY
 -- =====================================================
 -- users → teams (many-to-one)
--- tickets → users (requester, assignee)
--- tickets → teams, ticket_priorities, ticket_categories
--- tickets → chat_sessions (optional, for chat-originated tickets)
+-- teams → users (manager_id)
+-- tickets → users (requester, assignee, escalated_by, manager_review_requested_by)
+-- tickets → teams (team_id, escalated_from_team_id)
+-- tickets → ticket_priorities, ticket_categories, chat_sessions
+-- ticket_categories → ticket_priorities (default_priority_id)
+-- ticket_categories → teams (default_team_id)
 -- ticket_messages → tickets, users
 -- attachments → tickets, ticket_messages, users
 -- notifications → users
@@ -380,26 +548,38 @@ CREATE TABLE tenant_{name}.widget_config (
 -- chat_attachments → chat_messages, chat_sessions
 -- chat_handoff_requests → chat_sessions, users
 -- knowledge_embeddings → knowledge_articles
+-- ticket_escalation_history → tickets, teams, users
+-- pending_escalation_requests → tickets, teams, users
+-- sla_extension_requests → tickets, users
+-- global_escalation_settings: singleton config
+-- business_settings: singleton config
+-- ticket_settings: singleton config
 -- =====================================================
 
 -- =====================================================
--- FULL TABLE LIST (16 tables per tenant)
+-- FULL TABLE LIST (23 tables per tenant)
 -- =====================================================
--- 1.  users                    - User management
--- 2.  teams                    - Support teams
--- 3.  ticket_priorities        - Priority levels
--- 4.  ticket_categories        - Ticket categories
--- 5.  tickets                  - Main tickets
--- 6.  ticket_messages          - Ticket conversations
--- 7.  attachments              - File attachments
--- 8.  notifications            - User notifications
--- 9.  chat_sessions            - AI chat sessions
--- 10. chat_messages            - Chat messages
--- 11. chat_attachments         - Chat file attachments
--- 12. chat_handoff_requests    - Agent handoff
--- 13. knowledge_articles       - KB articles
--- 14. knowledge_embeddings     - RAG vectors
--- 15. suggested_questions      - Widget questions
--- 16. messaging_channels       - Multi-channel config
--- 17. widget_config            - Chat widget settings
+-- 1.  users                        - User management
+-- 2.  teams                        - Support teams (with manager_id)
+-- 3.  global_escalation_settings   - Admin escalation config
+-- 4.  ticket_priorities            - Priority levels (with resolution_time)
+-- 5.  ticket_categories            - Categories (with defaults)
+-- 6.  tickets                      - Main tickets (with escalation tracking)
+-- 7.  ticket_messages              - Ticket conversations
+-- 8.  attachments                  - File attachments
+-- 9.  notifications                - User notifications (28 types)
+-- 10. chat_sessions                - AI chat sessions
+-- 11. chat_messages                - Chat messages
+-- 12. chat_attachments             - Chat file attachments
+-- 13. chat_handoff_requests        - Agent handoff
+-- 14. knowledge_articles           - KB articles
+-- 15. knowledge_embeddings         - RAG vectors
+-- 16. suggested_questions          - Widget questions
+-- 17. messaging_channels           - Multi-channel config
+-- 18. widget_config                - Chat widget settings
+-- 19. business_settings            - Working hours/holidays
+-- 20. ticket_settings              - Priority mode config
+-- 21. ticket_escalation_history    - Escalation audit trail
+-- 22. pending_escalation_requests  - Manager approval queue
+-- 23. sla_extension_requests       - SLA extension requests
 -- =====================================================

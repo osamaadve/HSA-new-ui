@@ -2,10 +2,12 @@
 -- HSA TENANT SCHEMA REFERENCE FOR AI CONTEXT
 -- =====================================================
 -- Generated from: tenant_nojomarwa (production-verified schema)
--- Last Updated: December 21, 2025
+-- Last Updated: December 22, 2025
 -- Phase 1 Updates: Added category defaults, business_settings, ticket_settings
+-- Phase 2 Updates: SLA extension requests, dual SLA deadlines
 -- Team Escalation Updates: Added manager_id to teams, global_escalation_settings table,
---   ticket escalation tracking fields, ticket_escalation_history table
+--   ticket escalation tracking fields, ticket_escalation_history table,
+--   pending_escalation_requests table (manager approval workflow)
 -- 
 -- PURPOSE: This file serves as the canonical reference for AI assistants
 -- when building new features, writing queries, or understanding the 
@@ -102,6 +104,14 @@ CREATE TABLE tenant_{name}.global_escalation_settings (
   notify_source_manager_on_escalation boolean NOT NULL DEFAULT true,
   max_escalations_per_ticket integer NOT NULL DEFAULT 3,
   escalation_cooldown_hours integer NOT NULL DEFAULT 1,
+  auto_escalation_enabled boolean NOT NULL DEFAULT false,
+  auto_escalation_thresholds jsonb NOT NULL DEFAULT '{
+    "warning_percent": 50,
+    "critical_percent": 80,
+    "response_threshold_hours": 24,
+    "resolution_threshold_hours": 72
+  }'::jsonb,
+  notify_requester_on_escalation boolean NOT NULL DEFAULT false,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   
@@ -265,6 +275,35 @@ CREATE TABLE tenant_{name}.ticket_escalation_history (
 );
 
 -- =====================================================
+-- PENDING ESCALATION REQUESTS TABLE (NEW)
+-- Manager approval workflow for escalations
+-- =====================================================
+CREATE TABLE tenant_{name}.pending_escalation_requests (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                         -- FK to tickets
+  from_team_id uuid NOT NULL,                      -- Source team
+  to_team_id uuid NOT NULL,                        -- Target team
+  requested_by uuid NOT NULL,                      -- Agent who requested
+  reason text NOT NULL,                            -- Escalation reason
+  status character varying DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  reviewed_by uuid,                                -- Manager who reviewed
+  review_notes text,                               -- Manager's notes
+  requested_at timestamp with time zone DEFAULT now(),
+  reviewed_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT pending_escalation_requests_pkey PRIMARY KEY (id),
+  CONSTRAINT pending_escalation_requests_ticket_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id) ON DELETE CASCADE,
+  CONSTRAINT pending_escalation_requests_from_team_fkey FOREIGN KEY (from_team_id) REFERENCES tenant_{name}.teams(id),
+  CONSTRAINT pending_escalation_requests_to_team_fkey FOREIGN KEY (to_team_id) REFERENCES tenant_{name}.teams(id),
+  CONSTRAINT pending_escalation_requests_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT pending_escalation_requests_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES tenant_{name}.users(id)
+);
+-- Used when teams.escalation_settings.require_manager_approval = true
+
+-- =====================================================
 -- TICKET MESSAGES TABLE
 -- Conversation threads on tickets (public & internal notes)
 -- =====================================================
@@ -311,16 +350,34 @@ CREATE TABLE tenant_{name}.notifications (
   user_id uuid NOT NULL,
   type character varying NOT NULL 
     CHECK (type::text = ANY (ARRAY[
-      'ticket_created'::character varying, 
-      'ticket_assigned'::character varying, 
-      'ticket_updated'::character varying, 
-      'ticket_status_changed'::character varying, 
-      'message_received'::character varying, 
-      'sla_breach'::character varying, 
-      'sla_warning'::character varying, 
-      'team_assignment'::character varying, 
-      'priority_changed'::character varying, 
-      'system'::character varying
+      'ticket_created'::character varying,
+      'ticket_assigned'::character varying,
+      'ticket_updated'::character varying,
+      'ticket_status_changed'::character varying,
+      'message_received'::character varying,
+      'sla_breach'::character varying,
+      'sla_warning'::character varying,
+      'response_sla_breach'::character varying,
+      'response_sla_warning'::character varying,
+      'resolution_sla_breach'::character varying,
+      'resolution_sla_warning'::character varying,
+      'resolution_sla_critical'::character varying,
+      'extension_requested'::character varying,
+      'extension_approved'::character varying,
+      'extension_rejected'::character varying,
+      'team_assignment'::character varying,
+      'priority_changed'::character varying,
+      'ticket_escalated'::character varying,
+      'escalation_received'::character varying,
+      'manager_review_requested'::character varying,
+      'escalation_cancelled'::character varying,
+      'mention'::character varying,
+      'escalation'::character varying,
+      'system'::character varying,
+      'escalation_approval_required'::character varying,
+      'escalation_approved'::character varying,
+      'escalation_rejected'::character varying,
+      'ticket_auto_assigned'::character varying
     ]::text[])),
   title character varying NOT NULL,
   content text NOT NULL,
@@ -543,29 +600,36 @@ CREATE TABLE tenant_{name}.widget_config (
 );
 
 -- =====================================================
--- BUSINESS SETTINGS TABLE (NEW - Phase 1)
--- Working hours, timezone, holidays, escalation config
+-- BUSINESS SETTINGS TABLE (Phase 1)
+-- Working hours, timezone, holidays
+-- NOTE: Escalation settings moved to global_escalation_settings
 -- =====================================================
 CREATE TABLE tenant_{name}.business_settings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   
-  -- Working Hours Configuration
+  -- Legacy Working Hours (backward compatibility)
   working_days integer[] NOT NULL DEFAULT ARRAY[0,1,2,3,4], -- 0=Sun, 1=Mon, etc. (Arabic week: Sun-Thu)
   working_hours_start time NOT NULL DEFAULT '08:00',
   working_hours_end time NOT NULL DEFAULT '17:00',
   timezone character varying NOT NULL DEFAULT 'Asia/Riyadh',
   
-  -- Holiday Management
+  -- Legacy Holiday Arrays (backward compatibility)
   holiday_dates date[] DEFAULT ARRAY[]::date[],
   holiday_names text[] DEFAULT ARRAY[]::text[],
   
-  -- Escalation Thresholds (percentage of SLA time elapsed)
-  escalation_thresholds jsonb NOT NULL DEFAULT '{"warning_percent": 50, "critical_percent": 80, "auto_escalate_percent": 100}'::jsonb,
+  -- Enhanced Working Hours (per-day configuration)
+  working_hours jsonb DEFAULT '{
+    "friday": {"end": "17:00", "start": "09:00", "enabled": true},
+    "monday": {"end": "17:00", "start": "09:00", "enabled": true},
+    "sunday": {"end": "17:00", "start": "09:00", "enabled": false},
+    "tuesday": {"end": "17:00", "start": "09:00", "enabled": true},
+    "saturday": {"end": "17:00", "start": "09:00", "enabled": false},
+    "thursday": {"end": "17:00", "start": "09:00", "enabled": true},
+    "wednesday": {"end": "17:00", "start": "09:00", "enabled": true}
+  }'::jsonb,
   
-  -- Auto-escalation Settings
-  auto_escalate_enabled boolean NOT NULL DEFAULT true,
-  escalate_to_manager boolean NOT NULL DEFAULT true,
-  escalate_notify_requester boolean NOT NULL DEFAULT false,
+  -- Enhanced Holidays (structured JSONB array)
+  holidays jsonb DEFAULT '[]'::jsonb,
   
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -573,6 +637,7 @@ CREATE TABLE tenant_{name}.business_settings (
   CONSTRAINT business_settings_pkey PRIMARY KEY (id)
 );
 -- NOTE: Singleton table - only one row per tenant (enforced by unique index)
+-- NOTE: Escalation settings are in global_escalation_settings table
 
 -- =====================================================
 -- TICKET SETTINGS TABLE (NEW - Phase 1)
@@ -665,6 +730,7 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 -- teams → users (manager_id) [NEW - Escalation]
 -- global_escalation_settings: singleton config table [NEW - Escalation]
 -- ticket_escalation_history → tickets, teams, users [NEW - Escalation]
+-- pending_escalation_requests → tickets, teams, users [NEW - Manager Approval]
 -- =====================================================
 
 -- =====================================================
