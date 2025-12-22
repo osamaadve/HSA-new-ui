@@ -5,7 +5,6 @@ import {
   ClipboardList,
   LayoutDashboard,
   LifeBuoy,
-  Settings,
   ShieldCheck,
   Users2,
   Ticket,
@@ -54,11 +53,6 @@ export const adminNavigation: NavigationItem[] = [
     label: "Analytics",
     href: "/analytics",
     icon: <BarChart3 className="h-4 w-4" />,
-  },
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: <Settings className="h-4 w-4" />,
   },
 ]
 
