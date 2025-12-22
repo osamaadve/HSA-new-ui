@@ -1,45 +1,23 @@
 # Python
-venv/
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Environment
-.env
-.venv
-env/
+venv/
+.venv/
 ENV/
+env/
 
 # IDE
-.idea/
 .vscode/
+.idea/
 *.swp
 *.swo
 
 # Logs
 *.log
 
-# Docling models cache (large files)
-.docling_cache/
-models/
-
 # Temp files
 *.tmp
-*.temp
+.DS_Store

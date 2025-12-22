@@ -431,7 +431,7 @@ CREATE TABLE tenant_{name}.chat_messages (
     ]::text[])),
   content text NOT NULL,
   sources jsonb,                                 -- Knowledge base sources used
-  embedding vector(1536),                        -- OpenAI embeddings for semantic search
+  embedding vector(768),                         -- Gemini text-embedding-004 for semantic search
   metadata jsonb DEFAULT '{}'::jsonb,
   feedback character varying 
     CHECK (feedback::text = ANY (ARRAY[
@@ -536,7 +536,7 @@ CREATE TABLE tenant_{name}.knowledge_embeddings (
   chunk_index integer NOT NULL,                  -- Order within article
   chunk_text text NOT NULL,
   chunk_tokens integer,                          -- Token count for context management
-  embedding vector(1536),                        -- OpenAI text-embedding-ada-002
+  embedding vector(768),                         -- Gemini text-embedding-004
   metadata jsonb DEFAULT '{}'::jsonb,
   created_at timestamp with time zone DEFAULT now(),
   

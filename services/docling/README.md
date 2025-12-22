@@ -1,71 +1,93 @@
 # Docling Document Parsing Service
 
-Local document parsing service for RAG knowledge base ingestion.
+A FastAPI service that converts PDF, DOCX, PPTX documents to Markdown for RAG ingestion.
 
-## Quick Start
+## Features
+
+- **Document Parsing**: PDF, DOCX, PPTX, HTML, images
+- **Markdown Export**: Clean markdown output for RAG chunking
+- **Health Check**: `/health` endpoint for monitoring
+
+## Local Development
 
 ```bash
-# Windows
-cd services/docling
-run.bat
-
-# Or manually:
+# Create virtual environment
 python -m venv venv
-venv\Scripts\activate
+venv\Scripts\activate  # Windows
+source venv/bin/activate  # Linux/Mac
+
+# Install dependencies
 pip install -r requirements.txt
-python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+# Run server
+python main.py
+# Or
+uvicorn main:app --reload --port 8000
 ```
 
-## Endpoints
+## Deploy to Render (Free Tier)
 
-| Endpoint  | Method | Description           |
-| --------- | ------ | --------------------- |
-| `/`       | GET    | Service info          |
-| `/health` | GET    | Health check          |
-| `/parse`  | POST   | Parse file → Markdown |
+### Option 1: Deploy from Dashboard
 
-## Usage
+1. Go to [render.com](https://render.com) and create an account
+2. Click **New** → **Web Service**
+3. Connect your GitHub repo (or use public repo URL)
+4. Configure:
+   - **Root Directory**: `services/docling`
+   - **Environment**: Docker
+   - **Plan**: Free
+5. Click **Create Web Service**
 
-### Health Check
+### Option 2: Deploy with Blueprint
 
-```bash
-curl http://localhost:8000/health
-```
+1. Push this code to a GitHub repository
+2. In Render dashboard, click **New** → **Blueprint**
+3. Connect your repo and select the `services/docling` directory
+4. Render will auto-detect `render.yaml`
+
+### After Deployment
+
+1. Copy your Render URL: `https://your-service.onrender.com`
+2. Set in Supabase:
+   ```bash
+   supabase secrets set DOCLING_SERVICE_URL=https://your-service.onrender.com
+   ```
+3. Redeploy edge functions to pick up the new secret
+   ```bash
+   supabase functions deploy ingest-document
+   ```
+
+## API Endpoints
+
+| Endpoint  | Method | Description                |
+| --------- | ------ | -------------------------- |
+| `/`       | GET    | Service info               |
+| `/health` | GET    | Health check               |
+| `/parse`  | POST   | Parse document to Markdown |
 
 ### Parse Document
 
 ```bash
-curl -X POST http://localhost:8000/parse -F "file=@document.pdf"
+curl -X POST https://your-service.onrender.com/parse \
+  -F "file=@document.pdf"
 ```
 
-### Response Example
+**Response:**
 
 ```json
 {
   "success": true,
-  "markdown": "# Document Title\n\nContent here...",
+  "markdown": "# Document Title\n\nContent...",
   "metadata": {
     "filename": "document.pdf",
     "file_type": "application/pdf",
-    "size_bytes": 12345,
-    "pages": 5
+    "size_bytes": 12345
   }
 }
 ```
 
-## Supported Formats
+## Notes
 
-- PDF (with OCR)
-- DOCX
-- PPTX
-- HTML
-- PNG/JPEG (OCR)
-- TXT/MD (passthrough)
-
-## Environment
-
-Set in your project:
-
-```
-DOCLING_SERVICE_URL=http://localhost:8000
-```
+- **Cold starts**: Free tier sleeps after 15 minutes of inactivity. First request may take ~30 seconds.
+- **Memory**: Docling requires significant memory. Very large documents may fail on free tier.
+- **Rate limits**: Free tier has limited bandwidth. For production, consider paid plans.
