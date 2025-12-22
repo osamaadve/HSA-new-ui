@@ -12,10 +12,20 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
 
-        if (!context.tenantId || !context.userId) {
+        // System admins operate at platform level without tenant context
+        if (!context.tenantId) {
+            console.log(`📬 [Notifications/Unread] User ${context.userId} (${context.userRole}) has no tenant context - returning count: 0`)
+            return NextResponse.json({ 
+                count: 0,
+                message: 'System administrators do not receive tenant-specific notifications'
+            })
+        }
+
+        if (!context.userId) {
+            console.warn('⚠️ [Notifications/Unread] Request missing userId in context')
             return NextResponse.json(
-                { error: 'Tenant and user context required' },
-                { status: 400 }
+                { error: 'User context required' },
+                { status: 401 }
             )
         }
 
