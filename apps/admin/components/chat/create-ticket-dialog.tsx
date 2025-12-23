@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { TicketPlus, Loader2 } from "lucide-react"
+import { Ticket, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -158,7 +158,7 @@ export function CreateTicketDialog({
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <TicketPlus className="h-5 w-5" />
+            <Ticket className="h-5 w-5" />
             Create Support Ticket
           </DialogTitle>
         </DialogHeader>
