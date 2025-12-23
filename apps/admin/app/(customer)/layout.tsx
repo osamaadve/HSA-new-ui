@@ -15,6 +15,7 @@ import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { customerNavigation } from '@/lib/navigation'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
+import { ChatWidget } from '@/components/chat/chat-widget'
 
 export default function CustomerLayout({
     children,
@@ -44,13 +45,16 @@ export default function CustomerLayout({
     }
 
     return (
-        <AppShell
-            navigation={customerNavigation}
-            title="مركز المساعدة"
-            description="تتبع طلبات الدعم الخاصة بك"
-            breadcrumbs={[]}
-        >
-            {children}
-        </AppShell>
+        <>
+            <AppShell
+                navigation={customerNavigation}
+                title="مركز المساعدة"
+                description="تتبع طلبات الدعم الخاصة بك"
+                breadcrumbs={[]}
+            >
+                {children}
+            </AppShell>
+            <ChatWidget position="bottom-right" />
+        </>
     )
 }
