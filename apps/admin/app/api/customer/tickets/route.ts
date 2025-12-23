@@ -140,22 +140,23 @@ export const POST = withSchemaContext(async (request, context) => {
 
     // --- LOGIC CHAIN START ---
 
-    // 1. Fetch category defaults
-    const { data: category, error: catError } = await supabase
-      .from("ticket_categories")
-      .select("default_priority_id, default_team_id")
-      .eq("id", category_id)
-      .single();
+    // 1. Fetch category defaults using RPC (respects tenant isolation)
+    const { data: categoryResult, error: catError } = await supabase.rpc(
+      'admin_get_tenant_category_by_id',
+      { tenant_id_param: context.tenantId, category_id_param: category_id }
+    );
 
-    if (catError || !category) {
+    const category = categoryResult?.category;
+    if (catError || !category || !categoryResult?.success) {
+      console.error('Error fetching category:', catError || categoryResult?.error);
       return NextResponse.json({ error: 'Invalid category selected' }, { status: 400 })
     }
 
-    // 2. Fetch ticket settings
-    const { data: settings } = await supabase
-      .from("ticket_settings")
-      .select("allow_customer_priority_selection, allow_customer_team_selection, auto_assign_on_create")
-      .single();
+    // 2. Fetch ticket settings using RPC (respects tenant isolation)
+    const { data: settings } = await supabase.rpc(
+      'get_ticket_settings',
+      { p_tenant_id: context.tenantId }
+    );
 
     // 3. Determine Priority
     let finalPriorityId = priority_id;
