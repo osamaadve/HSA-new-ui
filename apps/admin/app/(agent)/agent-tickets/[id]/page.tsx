@@ -30,6 +30,7 @@ import { CheckCircle2, UserPlus } from 'lucide-react'
 import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
 import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
+import { EscalationHistory } from '@/components/tickets/escalation-history'
 import {
     Dialog,
     DialogContent,
@@ -482,6 +483,9 @@ export default function AgentTicketHandlerPage() {
                             )}
                         </CardContent>
                     </Card>
+
+                    {/* Escalation History */}
+                    <EscalationHistory ticketId={ticketId} />
 
                     {/* Chat History (if ticket came from chat) */}
                     {ticket.chat_session_id && (
