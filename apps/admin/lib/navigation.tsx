@@ -87,6 +87,11 @@ export const supportManagerNavigation: NavigationItem[] = [
     icon: <Shield className="h-4 w-4" />,
   },
   {
+    label: "إعدادات التصعيد",
+    href: "/manager-escalation-settings",
+    icon: <Settings className="h-4 w-4" />,
+  },
+  {
     label: "إعدادات SLA",
     href: "/manager-sla-settings",
     icon: <Clock className="h-4 w-4" />,

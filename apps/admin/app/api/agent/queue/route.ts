@@ -12,9 +12,9 @@ export const GET = withAgentContext(async (request, context) => {
   try {
     const supabase = await createSupabaseServerClient()
 
-    if (!context.tenantId) {
+    if (!context.tenantId || !context.userId) {
       return NextResponse.json(
-        { error: 'Tenant context required' },
+        { error: 'Tenant and user context required' },
         { status: 400 }
       )
     }
@@ -22,7 +22,21 @@ export const GET = withAgentContext(async (request, context) => {
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
-    const teamId = searchParams.get('team_id') || null
+    let teamId = searchParams.get('team_id') || null
+    const showAll = searchParams.get('show_all') === 'true' // Allow override to see all
+
+    // If no team_id provided and not requesting all, get agent's team automatically
+    if (!teamId && !showAll) {
+      const { data: agent } = await supabase.rpc('get_user_by_id', {
+        p_tenant_id: context.tenantId,
+        p_user_id: context.userId
+      })
+      
+      if (agent?.team_id) {
+        teamId = agent.team_id
+        console.log(`📋 Agent queue filtered by team: ${agent.team_id}`)
+      }
+    }
 
     // Get queue tickets
     const { data: tickets, error: ticketsError } = await supabase.rpc(

@@ -7,6 +7,7 @@ import { z } from 'zod'
 // Agent Escalate Ticket API
 // =====================================================
 // POST /api/agent/tickets/[id]/escalate - Escalate ticket to another team
+// Uses PUBLIC wrapper RPC with tenant_id parameter
 // =====================================================
 
 const escalateSchema = z.object({
@@ -52,7 +53,9 @@ export const POST = withAgentContext(async (
     let data, error
     
     try {
+      // Try request_escalation with public wrapper (for manager approval flow)
       const result = await supabase.rpc('request_escalation', {
+        tenant_id_param: context.tenantId,
         p_ticket_id: ticketId,
         p_target_team_id: target_team_id,
         p_reason: reason
@@ -60,35 +63,27 @@ export const POST = withAgentContext(async (
       data = result.data
       error = result.error
     } catch (rpcError) {
-      // Fallback to direct escalation if request_escalation doesn't exist
-      const result = await supabase.rpc('escalate_ticket', {
+      // Ignore - will fallback below
+    }
+
+    // If request_escalation doesn't exist or failed, use escalate_ticket directly
+    if (error || !data) {
+      const fallbackResult = await supabase.rpc('escalate_ticket', {
+        tenant_id_param: context.tenantId,
         p_ticket_id: ticketId,
         p_target_team_id: target_team_id,
         p_reason: reason
       })
-      data = result.data
-      error = result.error
+      data = fallbackResult.data
+      error = fallbackResult.error
     }
 
     if (error) {
-      // If request_escalation doesn't exist, try escalate_ticket directly
-      if (error.code === '42883') {
-        const fallbackResult = await supabase.rpc('escalate_ticket', {
-          p_ticket_id: ticketId,
-          p_target_team_id: target_team_id,
-          p_reason: reason
-        })
-        data = fallbackResult.data
-        error = fallbackResult.error
-      }
-      
-      if (error) {
-        console.error('Error escalating ticket:', error)
-        return NextResponse.json(
-          { error: 'Failed to escalate ticket', details: error.message },
-          { status: 500 }
-        )
-      }
+      console.error('Error escalating ticket:', error)
+      return NextResponse.json(
+        { error: 'Failed to escalate ticket', details: error.message },
+        { status: 500 }
+      )
     }
 
     // Check if escalation was successful
