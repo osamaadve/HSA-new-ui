@@ -167,10 +167,6 @@ export const POST = withSchemaContext(async (request, context) => {
 
     // Fail if still no priority
     if (!finalPriorityId) {
-      // Fallback: If no default and not allowed to select, we have a problem. 
-      // But usually categories MUST have default priority (enforced in DB).
-      // If the user sent nothing and we have nothing, we can't proceed unless we pick a global default?
-      // Let's assume the DB will catch it or we error.
       if (settings?.allow_customer_priority_selection) {
         return NextResponse.json({ error: 'Priority is required' }, { status: 400 })
       } else {
@@ -179,10 +175,7 @@ export const POST = withSchemaContext(async (request, context) => {
     }
 
     // 4. Determine Team
-    let finalTeamId = null; // Customers typically don't send team_id, but if they did?
-    // We don't read team_id from body currently (destructured above: { subject, description, priority_id, category_id })
-    // So we just use category default.
-    finalTeamId = category.default_team_id;
+    let finalTeamId = category.default_team_id;
 
     // --- LOGIC CHAIN END ---
 
@@ -195,7 +188,7 @@ export const POST = withSchemaContext(async (request, context) => {
         priority_id: finalPriorityId,
         category_id,
         requester_id: context.userId,
-        team_id: finalTeamId, // Assign derived team
+        team_id: finalTeamId,
         source: 'web',
         metadata: {
           created_via: 'customer_portal'
@@ -215,7 +208,7 @@ export const POST = withSchemaContext(async (request, context) => {
       }
 
       return NextResponse.json(
-        { error: 'Failed to create ticket' },
+        { error: 'Failed to create ticket', details: error.message },
         { status: 500 }
       )
     }

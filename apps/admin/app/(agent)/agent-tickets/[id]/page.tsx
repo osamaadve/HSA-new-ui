@@ -29,6 +29,7 @@ import { useAuth } from '@/app/providers'
 import { CheckCircle2, UserPlus } from 'lucide-react'
 import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
 import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
+import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import {
     Dialog,
     DialogContent,
@@ -67,6 +68,7 @@ interface TicketDetail {
     category: { id: string; name: string } | null
     requester: { id: string; full_name: string; email: string; avatar_url?: string } | null
     assignee?: { id: string; full_name: string; email?: string } | null
+    team_id?: string
     sla_deadline: string | null
     is_breached: boolean
     created_at: string
@@ -112,9 +114,8 @@ export default function AgentTicketHandlerPage() {
     const [selectedStatus, setSelectedStatus] = useState<string>('')
     const [updatingStatus, setUpdatingStatus] = useState(false)
 
-    // Escalation dialog state
+    // Escalation modal state
     const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
-    const [escalateReason, setEscalateReason] = useState('')
     const [escalating, setEscalating] = useState(false)
     const [assignDialogOpen, setAssignDialogOpen] = useState(false)
     const [showChatHistory, setShowChatHistory] = useState(false)
@@ -300,47 +301,14 @@ export default function AgentTicketHandlerPage() {
         }
     }
 
-    const handleEscalate = async () => {
-        if (!escalateReason.trim()) {
-            toast({
-                title: 'مطلوب',
-                description: 'يرجى إدخال سبب التصعيد',
-                variant: 'destructive',
-            })
-            return
-        }
-
-        try {
-            setEscalating(true)
-
-            const response = await fetch(`/api/agent/tickets/${ticketId}/escalate`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    reason: escalateReason,
-                    type: 'manual'
-                }),
-            })
-
-            if (!response.ok) throw new Error('Failed to escalate')
-
-            toast({
-                title: 'تم التصعيد',
-                description: 'تم تصعيد التذكرة للمدير بنجاح',
-            })
-
-            setEscalateDialogOpen(false)
-            setEscalateReason('')
-            loadTicketDetails()
-        } catch (error) {
-            toast({
-                title: 'فشل التصعيد',
-                description: 'حدث خطأ أثناء تصعيد التذكرة',
-                variant: 'destructive',
-            })
-        } finally {
-            setEscalating(false)
-        }
+    const handleEscalateSuccess = () => {
+        toast({
+            title: 'تم التصعيد بنجاح',
+            description: 'تم تحويل التذكرة إلى الفريق المختص',
+            variant: 'success',
+        })
+        // Redirect to agent tickets list since ticket now belongs to another team
+        router.push('/agent-tickets')
     }
 
     // Transform messages for conversation panel
@@ -596,41 +564,18 @@ export default function AgentTicketHandlerPage() {
                 </div>
             </div>
 
-            {/* Escalation Dialog */}
-            <Dialog open={escalateDialogOpen} onOpenChange={setEscalateDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>تصعيد التذكرة</DialogTitle>
-                        <DialogDescription>
-                            سيتم إرسال هذه التذكرة إلى مدير الدعم للمراجعة
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <Textarea
-                            placeholder="سبب التصعيد..."
-                            value={escalateReason}
-                            onChange={(e) => setEscalateReason(e.target.value)}
-                            rows={3}
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setEscalateDialogOpen(false)}
-                            disabled={escalating}
-                        >
-                            إلغاء
-                        </Button>
-                        <Button
-                            onClick={handleEscalate}
-                            disabled={escalating || !escalateReason.trim()}
-                        >
-                            {escalating && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                            تصعيد
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {/* Escalation Modal - with team selection */}
+            <EscalateTicketModal
+                ticket={{
+                    id: ticket.id,
+                    ticket_number: ticket.ticket_number,
+                    subject: ticket.subject,
+                    team_id: ticket.team_id,
+                }}
+                open={escalateDialogOpen}
+                onOpenChange={setEscalateDialogOpen}
+                onSuccess={handleEscalateSuccess}
+            />
             {/* Assignment Dialog */}
             <TicketAssignmentDialog
                 open={assignDialogOpen}

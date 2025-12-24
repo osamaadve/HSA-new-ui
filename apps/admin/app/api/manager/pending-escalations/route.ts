@@ -15,8 +15,10 @@ export const GET = withManagerContext(async (
   try {
     const supabase = await createSupabaseServerClient()
 
-    // Call RPC to get pending requests
-    const { data, error } = await supabase.rpc('get_pending_escalation_requests')
+    // Call public wrapper RPC with tenant_id
+    const { data, error } = await supabase.rpc('get_pending_escalation_requests', {
+      tenant_id_param: context.tenantId
+    })
 
     if (error) {
       console.error('Error getting pending escalation requests:', error)
