@@ -28,9 +28,9 @@ import { useToast } from "@/components/ui/use-toast"
 import { AdminLevel } from "@/lib/types/system-admin"
 
 const formSchema = z.object({
-    full_name: z.string().min(2, "Name must be at least 2 characters"),
-    email: z.string().email("Invalid email address"),
-    password: z.string().min(8, "Password must be at least 8 characters").optional(),
+    full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل"),
+    email: z.string().email("البريد الإلكتروني غير صالح"),
+    password: z.string().min(8, "يجب أن تكون كلمة المرور 8 أحرف على الأقل").optional(),
     admin_level: z.enum(["super_admin", "admin", "support"] as [string, ...string[]]),
 })
 
@@ -72,8 +72,8 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
             }
 
             toast({
-                title: "Success",
-                description: "System admin created successfully",
+                title: "تم بنجاح",
+                description: "تم إنشاء مسؤول النظام بنجاح",
             })
 
             setOpen(false)
@@ -82,8 +82,8 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
         } catch (error) {
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: error instanceof Error ? error.message : "Something went wrong",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "حدث خطأ ما",
             })
         } finally {
             setLoading(false)
@@ -94,94 +94,96 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
         <Modal open={open} onOpenChange={setOpen}>
             <ModalTrigger asChild>
                 <Button>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add System Admin
+                    <Plus className="ml-2 h-4 w-4" />
+                    إضافة مسؤول نظام
                 </Button>
             </ModalTrigger>
-            <ModalContent>
+            <ModalContent className="sm:max-w-2xl">
                 <ModalHeader>
-                    <ModalTitle>Add System Admin</ModalTitle>
+                    <ModalTitle>إضافة مسؤول نظام</ModalTitle>
                     <ModalDescription>
-                        Create a new system administrator account.
+                        إنشاء حساب مسؤول نظام جديد.
                     </ModalDescription>
                 </ModalHeader>
 
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                    <div className="space-y-2">
-                        <label htmlFor="full_name" className="text-sm font-medium">
-                            Full Name
-                        </label>
-                        <Input
-                            id="full_name"
-                            placeholder="John Doe"
-                            {...form.register("full_name")}
-                        />
-                        {form.formState.errors.full_name && (
-                            <p className="text-sm text-red-500">
-                                {form.formState.errors.full_name.message}
-                            </p>
-                        )}
-                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <label htmlFor="full_name" className="text-sm font-medium">
+                                الاسم الكامل
+                            </label>
+                            <Input
+                                id="full_name"
+                                placeholder="محمد أحمد"
+                                {...form.register("full_name")}
+                            />
+                            {form.formState.errors.full_name && (
+                                <p className="text-sm text-red-500">
+                                    {form.formState.errors.full_name.message}
+                                </p>
+                            )}
+                        </div>
 
-                    <div className="space-y-2">
-                        <label htmlFor="email" className="text-sm font-medium">
-                            Email
-                        </label>
-                        <Input
-                            id="email"
-                            type="email"
-                            placeholder="john@example.com"
-                            {...form.register("email")}
-                        />
-                        {form.formState.errors.email && (
-                            <p className="text-sm text-red-500">
-                                {form.formState.errors.email.message}
-                            </p>
-                        )}
-                    </div>
+                        <div className="space-y-2">
+                            <label htmlFor="email" className="text-sm font-medium">
+                                البريد الإلكتروني
+                            </label>
+                            <Input
+                                id="email"
+                                type="email"
+                                placeholder="john@example.com"
+                                {...form.register("email")}
+                            />
+                            {form.formState.errors.email && (
+                                <p className="text-sm text-red-500">
+                                    {form.formState.errors.email.message}
+                                </p>
+                            )}
+                        </div>
 
-                    <div className="space-y-2">
-                        <label htmlFor="password" className="text-sm font-medium">
-                            Password (Optional)
-                        </label>
-                        <Input
-                            id="password"
-                            type="password"
-                            placeholder="Leave empty to auto-generate"
-                            {...form.register("password")}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            If left empty, a random password will be generated.
-                        </p>
-                        {form.formState.errors.password && (
-                            <p className="text-sm text-red-500">
-                                {form.formState.errors.password.message}
+                        <div className="space-y-2">
+                            <label htmlFor="password" className="text-sm font-medium">
+                                كلمة المرور (اختياري)
+                            </label>
+                            <Input
+                                id="password"
+                                type="password"
+                                placeholder="اتركه فارغاً للإنشاء التلقائي"
+                                {...form.register("password")}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                إذا ترك فارغاً، سيتم إنشاء كلمة مرور عشوائية.
                             </p>
-                        )}
-                    </div>
+                            {form.formState.errors.password && (
+                                <p className="text-sm text-red-500">
+                                    {form.formState.errors.password.message}
+                                </p>
+                            )}
+                        </div>
 
-                    <div className="space-y-2">
-                        <label htmlFor="admin_level" className="text-sm font-medium">
-                            Role
-                        </label>
-                        <Select
-                            onValueChange={(value) => form.setValue("admin_level", value as AdminLevel)}
-                            defaultValue={form.getValues("admin_level")}
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a role" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="super_admin">Super Admin</SelectItem>
-                                <SelectItem value="admin">Admin</SelectItem>
-                                <SelectItem value="support">Support</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        {form.formState.errors.admin_level && (
-                            <p className="text-sm text-red-500">
-                                {form.formState.errors.admin_level.message}
-                            </p>
-                        )}
+                        <div className="space-y-2">
+                            <label htmlFor="admin_level" className="text-sm font-medium">
+                                الدور
+                            </label>
+                            <Select
+                                onValueChange={(value) => form.setValue("admin_level", value as AdminLevel)}
+                                defaultValue={form.getValues("admin_level")}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="اختر الدور" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="super_admin">مسؤول أعلى</SelectItem>
+                                    <SelectItem value="admin">مسؤول</SelectItem>
+                                    <SelectItem value="support">دعم</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            {form.formState.errors.admin_level && (
+                                <p className="text-sm text-red-500">
+                                    {form.formState.errors.admin_level.message}
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     <ModalFooter>
@@ -191,11 +193,11 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                             onClick={() => setOpen(false)}
                             disabled={loading}
                         >
-                            Cancel
+                            إلغاء
                         </Button>
                         <Button type="submit" disabled={loading}>
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Create Admin
+                            {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            إنشاء المسؤول
                         </Button>
                     </ModalFooter>
                 </form>

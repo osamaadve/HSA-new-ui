@@ -50,8 +50,8 @@ export default function GlobalUsersPage() {
         } catch (error) {
             console.error("Error fetching users:", error)
             toast({
-                title: "Error",
-                description: "Failed to load users",
+                title: "خطأ",
+                description: "فشل في تحميل المستخدمين",
                 variant: "destructive",
             })
         } finally {
@@ -97,17 +97,17 @@ export default function GlobalUsersPage() {
         <>
             <AppShell
                 navigation={systemAdminNavigation}
-                title="Global User Management"
-                description="Manage users across all tenants"
+                title="إدارة المستخدمين"
+                description="إدارة المستخدمين عبر جميع المستأجرين"
                 breadcrumbs={[
-                    { label: "Dashboard", href: "/dashboard" },
-                    { label: "Global Users" },
+                    { label: "لوحة التحكم", href: "/dashboard" },
+                    { label: "المستخدمين" },
                 ]}
                 activeHref="/global-users"
                 actions={
                     <Button onClick={() => setFormModalOpen(true)}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Create User
+                        <Plus className="ml-2 h-4 w-4" />
+                        إنشاء مستخدم
                     </Button>
                 }
             >
@@ -115,13 +115,13 @@ export default function GlobalUsersPage() {
                     {/* Filters */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Filters</CardTitle>
-                            <CardDescription>Search and filter users across all tenants</CardDescription>
+                            <CardTitle>الفلاتر</CardTitle>
+                            <CardDescription>البحث والتصفية عبر جميع المستأجرين</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                                 <Input
-                                    placeholder="Search by name or email..."
+                                    placeholder="البحث بالاسم أو البريد..."
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
                                 />
@@ -129,32 +129,32 @@ export default function GlobalUsersPage() {
                                 <SelectField
                                     value={roleFilter}
                                     onValueChange={setRoleFilter}
-                                    placeholder="All Roles"
+                                    placeholder="جميع الأدوار"
                                 >
-                                    <SelectItem value="all">All Roles</SelectItem>
-                                    <SelectItem value="customer">Customer</SelectItem>
-                                    <SelectItem value="support_agent">Support Agent</SelectItem>
-                                    <SelectItem value="support_manager">Support Manager</SelectItem>
-                                    <SelectItem value="system_admin">System Admin</SelectItem>
+                                    <SelectItem value="all">جميع الأدوار</SelectItem>
+                                    <SelectItem value="customer">عميل</SelectItem>
+                                    <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                    <SelectItem value="support_manager">مدير دعم</SelectItem>
+                                    <SelectItem value="system_admin">مسؤول نظام</SelectItem>
                                 </SelectField>
 
                                 <SelectField
                                     value={statusFilter}
                                     onValueChange={setStatusFilter}
-                                    placeholder="All Statuses"
+                                    placeholder="جميع الحالات"
                                 >
-                                    <SelectItem value="all">All Statuses</SelectItem>
-                                    <SelectItem value="active">Active</SelectItem>
-                                    <SelectItem value="inactive">Inactive</SelectItem>
-                                    <SelectItem value="suspended">Suspended</SelectItem>
+                                    <SelectItem value="all">جميع الحالات</SelectItem>
+                                    <SelectItem value="active">نشط</SelectItem>
+                                    <SelectItem value="inactive">غير نشط</SelectItem>
+                                    <SelectItem value="suspended">معلق</SelectItem>
                                 </SelectField>
 
                                 <SelectField
                                     value={tenantFilter}
                                     onValueChange={setTenantFilter}
-                                    placeholder="All Tenants"
+                                    placeholder="جميع المستأجرين"
                                 >
-                                    <SelectItem value="all">All Tenants</SelectItem>
+                                    <SelectItem value="all">جميع المستأجرين</SelectItem>
                                     {tenants.map((tenant) => (
                                         <SelectItem key={tenant.id} value={tenant.id}>
                                             {tenant.name}
@@ -168,9 +168,9 @@ export default function GlobalUsersPage() {
                     {/* Users Table */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>All Users ({users.length})</CardTitle>
+                            <CardTitle>جميع المستخدمين ({users.length})</CardTitle>
                             <CardDescription>
-                                A list of all users in the system across all tenants
+                                قائمة بجميع المستخدمين في النظام عبر جميع المستأجرين
                             </CardDescription>
                         </CardHeader>
                         <CardContent>

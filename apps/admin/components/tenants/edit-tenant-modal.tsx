@@ -57,8 +57,8 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
             if (!response.ok) throw new Error("Failed to update tenant")
 
             toast({
-                title: "Saved",
-                description: `${formData.name} updated successfully`,
+                title: "تم الحفظ",
+                description: `تم تحديث ${formData.name} بنجاح`,
                 variant: "success",
             })
 
@@ -66,8 +66,8 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
             onSuccess()
         } catch (error) {
             toast({
-                title: "Error",
-                description: "Failed to update tenant",
+                title: "خطأ",
+                description: "فشل في تحديث المستأجر",
                 variant: "destructive",
             })
         } finally {
@@ -77,23 +77,23 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
 
     return (
         <Modal open={open} onOpenChange={onOpenChange}>
-            <ModalContent className="max-w-2xl">
+            <ModalContent className="sm:max-w-2xl">
                 <ModalHeader>
-                    <ModalTitle>Edit {tenant?.name}</ModalTitle>
-                    <ModalDescription>Update tenant information and settings</ModalDescription>
+                    <ModalTitle>تعديل {tenant?.name}</ModalTitle>
+                    <ModalDescription>تحديث معلومات وإعدادات المستأجر</ModalDescription>
                 </ModalHeader>
 
                 <div className="space-y-4">
                     <div className="grid gap-4 md:grid-cols-2">
                         <Input
-                            label="Tenant Name"
+                            label="اسم المستأجر"
                             value={formData.name}
                             onChange={(e) =>
                                 setFormData({ ...formData, name: e.target.value })
                             }
                         />
                         <Input
-                            label="Subdomain"
+                            label="النطاق الفرعي"
                             value={tenant?.subdomain || ""}
                             disabled
                         />
@@ -101,38 +101,38 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
 
                     <div className="grid gap-4 md:grid-cols-2">
                         <SelectField
-                            label="Status"
+                            label="الحالة"
                             value={formData.status}
                             onValueChange={(value) =>
                                 setFormData({ ...formData, status: value as any })
                             }
                         >
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="suspended">Suspended</SelectItem>
-                            <SelectItem value="inactive">Inactive</SelectItem>
+                            <SelectItem value="active">نشط</SelectItem>
+                            <SelectItem value="suspended">معلق</SelectItem>
+                            <SelectItem value="inactive">غير نشط</SelectItem>
                         </SelectField>
 
                         <SelectField
-                            label="Subscription Tier"
+                            label="مستوى الاشتراك"
                             value={formData.subscription_tier}
                             onValueChange={(value) =>
                                 setFormData({ ...formData, subscription_tier: value as any })
                             }
                         >
-                            <SelectItem value="professional">Professional</SelectItem>
-                            <SelectItem value="enterprise">Enterprise</SelectItem>
+                            <SelectItem value="professional">احترافي</SelectItem>
+                            <SelectItem value="enterprise">مؤسسي</SelectItem>
                         </SelectField>
                     </div>
 
                     {tenant && (
                         <div className="rounded-xl border border-border bg-muted/30 p-4">
-                            <p className="text-sm font-medium">Database Information</p>
+                            <p className="text-sm font-medium">معلومات قاعدة البيانات</p>
                             <div className="mt-2 space-y-1">
                                 <p className="text-xs text-muted-foreground">
-                                    Schema: <span className="font-mono">{tenant.schema_name}</span>
+                                    المخطط: <span className="font-mono">{tenant.schema_name}</span>
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    ID: <span className="font-mono">{tenant.id}</span>
+                                    المعرّف: <span className="font-mono">{tenant.id}</span>
                                 </p>
                             </div>
                         </div>
@@ -142,11 +142,11 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
                 <ModalFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
                         <X className="h-4 w-4" />
-                        Cancel
+                        إلغاء
                     </Button>
                     <Button onClick={handleSave} disabled={loading}>
                         <Save className="h-4 w-4" />
-                        Save Changes
+                        حفظ التغييرات
                     </Button>
                 </ModalFooter>
             </ModalContent>

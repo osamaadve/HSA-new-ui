@@ -87,8 +87,8 @@ export default function TemplatesPage() {
     } catch (error) {
       console.error('Error fetching templates:', error)
       toast({
-        title: "Error",
-        description: "Failed to load templates",
+        title: "خطأ",
+        description: "فشل في تحميل القوالب",
         variant: "destructive",
       })
     } finally {
@@ -107,23 +107,23 @@ export default function TemplatesPage() {
       if (!response.ok) throw new Error('Failed to update template')
 
       toast({
-        title: "Success",
-        description: "Default template updated",
+        title: "تم بنجاح",
+        description: "تم تحديث القالب الافتراضي",
         variant: "success",
       })
 
       fetchTemplates()
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to update template",
+        title: "خطأ",
+        description: "فشل في تحديث القالب",
         variant: "destructive",
       })
     }
   }
 
   const handleDelete = async (templateId: string) => {
-    if (!confirm('Are you sure you want to deactivate this template?')) return
+    if (!confirm('هل أنت متأكد من إلغاء تفعيل هذا القالب؟')) return
 
     try {
       const response = await fetch(`/api/admin/templates/${templateId}`, {
@@ -136,16 +136,16 @@ export default function TemplatesPage() {
       }
 
       toast({
-        title: "Success",
-        description: "Template deactivated",
+        title: "تم بنجاح",
+        description: "تم إلغاء تفعيل القالب",
         variant: "success",
       })
 
       fetchTemplates()
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Failed to delete template",
+        title: "خطأ",
+        description: error.message || "فشل في حذف القالب",
         variant: "destructive",
       })
     }

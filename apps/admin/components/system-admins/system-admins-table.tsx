@@ -53,15 +53,15 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
             }
 
             toast({
-                title: "Success",
-                description: `Admin ${isActive ? "activated" : "suspended"} successfully`,
+                title: "تم بنجاح",
+                description: `تم ${isActive ? "تفعيل" : "تعليق"} المسؤول بنجاح`,
             })
             onRefresh()
         } catch (error) {
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: "Failed to update admin status",
+                title: "خطأ",
+                description: "فشل في تحديث حالة المسؤول",
             })
         } finally {
             setLoading(null)
@@ -81,15 +81,15 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
             }
 
             toast({
-                title: "Success",
-                description: "Admin deleted successfully",
+                title: "تم بنجاح",
+                description: "تم حذف المسؤول بنجاح",
             })
             onRefresh()
         } catch (error) {
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: "Failed to delete admin",
+                title: "خطأ",
+                description: "فشل في حذف المسؤول",
             })
         } finally {
             setDeleteId(null)
@@ -99,18 +99,18 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
     const columns: TableColumn<SystemAdmin>[] = [
         {
             key: "full_name",
-            label: "Name",
+            label: "الاسم",
             sortable: true,
             render: (value) => <span className="font-medium">{value as string}</span>,
         },
         {
             key: "email",
-            label: "Email",
+            label: "البريد الإلكتروني",
             sortable: true,
         },
         {
             key: "admin_level",
-            label: "Role",
+            label: "الدور",
             render: (value) => (
                 <Badge variant="outline" className="capitalize">
                     {(value as string).replace("_", " ")}
@@ -119,7 +119,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
         },
         {
             key: "status",
-            label: "Status",
+            label: "الحالة",
             render: (value, row) => (
                 <Badge variant={row.is_active ? "default" : "destructive"}>
                     {value as string}
@@ -128,52 +128,52 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
         },
         {
             key: "last_login",
-            label: "Last Login",
+            label: "آخر دخول",
             render: (value) => (
                 <span>
-                    {value ? format(new Date(value as string), "PP p") : "Never"}
+                    {value ? format(new Date(value as string), "PP p") : "لم يسجل دخول"}
                 </span>
             ),
         },
         {
             key: "actions",
-            label: "Actions",
+            label: "الإجراءات",
             align: "right",
             render: (_, admin) => (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only">فتح القائمة</span>
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                         <DropdownMenuItem
                             onClick={() => navigator.clipboard.writeText(admin.email)}
                         >
-                            Copy Email
+                            نسخ البريد
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem>
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Edit Details
+                            <Pencil className="ml-2 h-4 w-4" />
+                            تعديل التفاصيل
                         </DropdownMenuItem>
                         {admin.is_active ? (
                             <DropdownMenuItem
                                 onClick={() => handleStatusChange(admin.id, false)}
                                 disabled={loading === admin.id}
                             >
-                                <Ban className="mr-2 h-4 w-4" />
-                                Suspend
+                                <Ban className="ml-2 h-4 w-4" />
+                                تعليق
                             </DropdownMenuItem>
                         ) : (
                             <DropdownMenuItem
                                 onClick={() => handleStatusChange(admin.id, true)}
                                 disabled={loading === admin.id}
                             >
-                                <CheckCircle className="mr-2 h-4 w-4" />
-                                Activate
+                                <CheckCircle className="ml-2 h-4 w-4" />
+                                تفعيل
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
@@ -181,8 +181,8 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                             className="text-red-600"
                             onClick={() => setDeleteId(admin.id)}
                         >
-                            <Trash className="mr-2 h-4 w-4" />
-                            Delete
+                            <Trash className="ml-2 h-4 w-4" />
+                            حذف
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -197,7 +197,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                 data={data}
                 emptyState={
                     <div className="flex flex-col items-center justify-center py-8 text-center">
-                        <p className="text-muted-foreground">No system admins found.</p>
+                        <p className="text-muted-foreground">لا يوجد مسؤولو نظام.</p>
                     </div>
                 }
             />
@@ -205,10 +205,10 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
             <Modal open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
                 <ModalContent>
                     <ModalHeader>
-                        <ModalTitle>Are you absolutely sure?</ModalTitle>
+                        <ModalTitle>هل أنت متأكد تماماً؟</ModalTitle>
                         <ModalDescription>
-                            This action cannot be undone. This will permanently delete the
-                            system admin account and remove their access to the system.
+                            لا يمكن التراجع عن هذا الإجراء. سيتم حذف حساب مسؤول
+                            النظام نهائياً وإزالة صلاحياته للوصول للنظام.
                         </ModalDescription>
                     </ModalHeader>
                     <ModalFooter>
@@ -216,13 +216,13 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                             variant="outline"
                             onClick={() => setDeleteId(null)}
                         >
-                            Cancel
+                            إلغاء
                         </Button>
                         <Button
                             variant="destructive"
                             onClick={handleDelete}
                         >
-                            Delete
+                            حذف
                         </Button>
                     </ModalFooter>
                 </ModalContent>

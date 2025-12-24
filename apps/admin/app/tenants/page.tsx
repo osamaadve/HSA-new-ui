@@ -73,8 +73,8 @@ export default function TenantsPage() {
     } catch (error) {
       console.error("Error fetching tenants:", error)
       toast({
-        title: "Error",
-        description: "Failed to load tenants",
+        title: "خطأ",
+        description: "فشل في تحميل المستأجرين",
         variant: "destructive",
       })
     } finally {
@@ -107,8 +107,8 @@ export default function TenantsPage() {
       }
 
       toast({
-        title: "Success",
-        description: `Tenant "${createFormData.name}" created successfully`,
+        title: "تم بنجاح",
+        description: `تم إنشاء المستأجر "${createFormData.name}" بنجاح`,
         variant: "success",
       })
 
@@ -128,8 +128,8 @@ export default function TenantsPage() {
       await fetchTenants()
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Failed to create tenant",
+        title: "خطأ",
+        description: error.message || "فشل في إنشاء المستأجر",
         variant: "destructive",
       })
     }

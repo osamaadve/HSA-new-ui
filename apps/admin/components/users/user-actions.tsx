@@ -42,19 +42,20 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
                 body: JSON.stringify({ status: newStatus }),
             })
 
-            if (!response.ok) throw new Error("Failed to update user status")
+            if (!response.ok) throw new Error("فشل في تحديث حالة المستخدم")
 
+            const statusAction = newStatus === "active" ? "تنشيط" : newStatus === "suspended" ? "تعليق" : "إلغاء تنشيط"
             toast({
-                title: "Success",
-                description: `User ${newStatus === "active" ? "activated" : newStatus === "suspended" ? "suspended" : "deactivated"}`,
+                title: "تم بنجاح",
+                description: `تم ${statusAction} المستخدم`,
                 variant: "success",
             })
             onUpdate()
         } catch (error) {
             console.error("Error updating user status:", error)
             toast({
-                title: "Error",
-                description: "Failed to update user status",
+                title: "خطأ",
+                description: "فشل في تحديث حالة المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -69,18 +70,18 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
                 method: "POST",
             })
 
-            if (!response.ok) throw new Error("Failed to reset password")
+            if (!response.ok) throw new Error("فشل في إعادة تعيين كلمة المرور")
 
             toast({
-                title: "Success",
-                description: "Password reset email sent",
+                title: "تم بنجاح",
+                description: "تم إرسال بريد إلكتروني لإعادة تعيين كلمة المرور",
                 variant: "success",
             })
         } catch (error) {
             console.error("Error resetting password:", error)
             toast({
-                title: "Error",
-                description: "Failed to reset password",
+                title: "خطأ",
+                description: "فشل في إعادة تعيين كلمة المرور",
                 variant: "destructive",
             })
         } finally {
@@ -95,11 +96,11 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
                 method: "DELETE",
             })
 
-            if (!response.ok) throw new Error("Failed to delete user")
+            if (!response.ok) throw new Error("فشل في حذف المستخدم")
 
             toast({
-                title: "Success",
-                description: "User deleted successfully",
+                title: "تم بنجاح",
+                description: "تم حذف المستخدم بنجاح",
                 variant: "success",
             })
             setShowDeleteDialog(false)
@@ -107,8 +108,8 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
         } catch (error) {
             console.error("Error deleting user:", error)
             toast({
-                title: "Error",
-                description: "Failed to delete user",
+                title: "خطأ",
+                description: "فشل في حذف المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -126,42 +127,42 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => onEdit(user)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Edit User
+                    <DropdownMenuItem onClick={() => onEdit(user)} className="flex justify-end gap-2">
+                        <span>تعديل المستخدم</span>
+                        <Pencil className="h-4 w-4" />
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleResetPassword}>
-                        <Key className="mr-2 h-4 w-4" />
-                        Reset Password
+                    <DropdownMenuItem onClick={handleResetPassword} className="flex justify-end gap-2">
+                        <span>إعادة تعيين كلمة المرور</span>
+                        <Key className="h-4 w-4" />
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {user.status === "active" && (
                         <>
-                            <DropdownMenuItem onClick={() => handleStatusChange("suspended")}>
-                                <UserX className="mr-2 h-4 w-4" />
-                                Suspend User
+                            <DropdownMenuItem onClick={() => handleStatusChange("suspended")} className="flex justify-end gap-2">
+                                <span>تعليق المستخدم</span>
+                                <UserX className="h-4 w-4" />
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleStatusChange("inactive")}>
-                                <UserX className="mr-2 h-4 w-4" />
-                                Deactivate User
+                            <DropdownMenuItem onClick={() => handleStatusChange("inactive")} className="flex justify-end gap-2">
+                                <span>إلغاء تنشيط المستخدم</span>
+                                <UserX className="h-4 w-4" />
                             </DropdownMenuItem>
                         </>
                     )}
                     {user.status !== "active" && (
-                        <DropdownMenuItem onClick={() => handleStatusChange("active")}>
-                            <UserCheck className="mr-2 h-4 w-4" />
-                            Activate User
+                        <DropdownMenuItem onClick={() => handleStatusChange("active")} className="flex justify-end gap-2">
+                            <span>تنشيط المستخدم</span>
+                            <UserCheck className="h-4 w-4" />
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                         onClick={() => setShowDeleteDialog(true)}
-                        className="text-destructive focus:text-destructive"
+                        className="text-destructive focus:text-destructive flex justify-end gap-2"
                     >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete User
+                        <span>حذف المستخدم</span>
+                        <Trash2 className="h-4 w-4" />
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -169,22 +170,22 @@ export function UserActions({ user, onUpdate, onEdit }: UserActionsProps) {
             <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Are you sure?</DialogTitle>
+                        <DialogTitle>هل أنت متأكد؟</DialogTitle>
                         <DialogDescription>
-                            This will permanently delete the user <strong>{user.name}</strong> ({user.email}).
-                            This action cannot be undone.
+                            سيتم حذف المستخدم <strong>{user.name}</strong> ({user.email}) بشكل دائم.
+                            لا يمكن التراجع عن هذا الإجراء.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
-                            Cancel
+                            إلغاء
                         </Button>
                         <Button
                             onClick={handleDelete}
                             variant="destructive"
                             disabled={loading}
                         >
-                            {loading ? "Deleting..." : "Delete"}
+                            {loading ? "جاري الحذف..." : "حذف"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
