@@ -10,6 +10,7 @@ import { LiveMessageList, UserOnlineStatus } from '@/components/realtime'
 import { useAuth, useToast } from '@/app/providers'
 import api from '@/lib/api'
 import { formatDateTime, formatRelativeTime } from '@/lib/utils'
+import { EscalationHistory } from '@/components/tickets/escalation-history'
 
 interface TicketDetails {
   id: string
@@ -96,14 +97,17 @@ export default function TicketDetailPage() {
 
   const loadTicketDetails = async () => {
     try {
-      const response = await api.tickets.getById(ticketId)
-      if (response.data) {
-        setTicket(response.data)
+      // Use API route instead of direct Supabase call for tenant context
+      const response = await fetch(`/api/manager/tickets/${ticketId}`)
+      const result = await response.json()
+      
+      if (response.ok && result.data) {
+        setTicket(result.data)
       } else {
         addToast({
           type: 'error',
           title: 'Ticket not found',
-          description: 'The ticket you are looking for does not exist or you do not have access to it.'
+          description: result.error || 'The ticket you are looking for does not exist or you do not have access to it.'
         })
         router.push('/tickets')
       }
@@ -632,6 +636,9 @@ export default function TicketDetailPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Escalation History */}
+          <EscalationHistory ticketId={ticketId} />
         </div>
       </div>
     </div>
