@@ -16,22 +16,21 @@ import {
 interface EscalationHistoryEntry {
     id: string
     escalation_number: number
-    from_team_id: string
-    from_team_name: string
-    to_team_id: string
-    to_team_name: string
-    escalated_by_id: string
-    escalated_by_name?: string
+    from_team: string            // Team name from RPC
+    to_team: string              // Team name from RPC
+    escalated_by: string         // User name from RPC
     reason: string
     created_at: string
-    sla_snapshot_before?: {
+    previous_sla?: {
+        response_due_at?: string
+        resolution_due_at?: string
+        status?: string
+    }
+    new_sla?: {
         response_due_at?: string
         resolution_due_at?: string
     }
-    sla_snapshot_after?: {
-        response_due_at?: string
-        resolution_due_at?: string
-    }
+    pending_extension_cancelled?: boolean
 }
 
 interface EscalationHistoryProps {
@@ -188,21 +187,21 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                                     <div className="flex items-center gap-2 mb-1">
                                                         <ArrowUpRight className="h-4 w-4 text-orange-500" />
                                                         <span className="font-medium">
-                                                            {entry.from_team_name}
+                                                            {entry.from_team}
                                                         </span>
                                                         <span className="text-muted-foreground">→</span>
                                                         <span className="font-medium">
-                                                            {entry.to_team_name}
+                                                            {entry.to_team}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                                         <Clock className="h-3 w-3" />
                                                         <span>{formatDate(entry.created_at)}</span>
-                                                        {entry.escalated_by_name && (
+                                                        {entry.escalated_by && (
                                                             <>
                                                                 <span>•</span>
                                                                 <User className="h-3 w-3" />
-                                                                <span>{entry.escalated_by_name}</span>
+                                                                <span>{entry.escalated_by}</span>
                                                             </>
                                                         )}
                                                     </div>
@@ -227,19 +226,19 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                             </div>
 
                                             {/* SLA Snapshot */}
-                                            {(entry.sla_snapshot_before || entry.sla_snapshot_after) && (
+                                            {(entry.previous_sla || entry.new_sla) && (
                                                 <div className="rounded-lg border p-3">
                                                     <p className="text-sm font-medium mb-2">تغيير SLA:</p>
                                                     <div className="grid grid-cols-2 gap-4 text-xs">
                                                         <div>
                                                             <p className="text-muted-foreground mb-1">قبل التصعيد:</p>
-                                                            <p>الاستجابة: {formatSlaDate(entry.sla_snapshot_before?.response_due_at)}</p>
-                                                            <p>الحل: {formatSlaDate(entry.sla_snapshot_before?.resolution_due_at)}</p>
+                                                            <p>الاستجابة: {formatSlaDate(entry.previous_sla?.response_due_at)}</p>
+                                                            <p>الحل: {formatSlaDate(entry.previous_sla?.resolution_due_at)}</p>
                                                         </div>
                                                         <div>
                                                             <p className="text-muted-foreground mb-1">بعد التصعيد:</p>
-                                                            <p>الاستجابة: {formatSlaDate(entry.sla_snapshot_after?.response_due_at)}</p>
-                                                            <p>الحل: {formatSlaDate(entry.sla_snapshot_after?.resolution_due_at)}</p>
+                                                            <p>الاستجابة: {formatSlaDate(entry.new_sla?.response_due_at)}</p>
+                                                            <p>الحل: {formatSlaDate(entry.new_sla?.resolution_due_at)}</p>
                                                         </div>
                                                     </div>
                                                 </div>

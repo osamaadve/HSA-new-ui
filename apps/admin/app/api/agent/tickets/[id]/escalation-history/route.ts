@@ -30,6 +30,7 @@ export const GET = withAgentContext(async (
 
     // Call the get_ticket_escalation_history RPC function
     const { data, error } = await supabase.rpc('get_ticket_escalation_history', {
+      tenant_id_param: context.tenantId,
       p_ticket_id: ticketId
     })
 
