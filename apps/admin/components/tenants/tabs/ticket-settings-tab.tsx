@@ -78,13 +78,13 @@ interface TicketSettingsTabProps {
 const categoryColumns: ColumnDef<TenantCategory>[] = [
     {
         accessorKey: "name",
-        header: "Name",
+        header: "الاسم",
         cell: ({ row }) => (
             <div className="flex flex-col">
                 <span className="font-medium">{row.original.name}</span>
                 {row.original.parent_name && (
                     <span className="text-xs text-muted-foreground">
-                        Parent: {row.original.parent_name}
+                        الأب: {row.original.parent_name}
                     </span>
                 )}
             </div>
@@ -92,7 +92,7 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
     },
     {
         accessorKey: "description",
-        header: "Description",
+        header: "الوصف",
         cell: ({ row }) => (
             <span className="text-sm truncate max-w-[200px]" title={row.original.description || ""}>
                 {row.original.description || "-"}
@@ -100,14 +100,14 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
         ),
     },
     {
-        header: "Default Priority",
+        header: "الأولوية الافتراضية",
         accessorKey: "default_priority_name",
         cell: ({ row }) => (row.original.default_priority_name ? (
             <Badge variant="outline">{row.original.default_priority_name}</Badge>
         ) : "-"),
     },
     {
-        header: "Default Team",
+        header: "الفريق الافتراضي",
         accessorKey: "default_team_name",
         cell: ({ row }) => (row.original.default_team_name ? (
             <Badge variant="outline">{row.original.default_team_name}</Badge>
@@ -115,20 +115,20 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
     },
     {
         accessorKey: "child_count",
-        header: "Subcategories",
+        header: "الفئات الفرعية",
         cell: ({ row }) => row.original.child_count || 0,
     },
     {
         accessorKey: "ticket_count",
-        header: "Tickets",
+        header: "التذاكر",
         cell: ({ row }) => row.original.ticket_count || 0,
     },
     {
         accessorKey: "is_active",
-        header: "Status",
+        header: "الحالة",
         cell: ({ row }) => (
             <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                {row.original.is_active ? "Active" : "Inactive"}
+                {row.original.is_active ? "نشط" : "غير نشط"}
             </Badge>
         ),
     },
@@ -176,19 +176,19 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
         try {
             setLoadingPriorities(true)
             const response = await fetch(`/api/admin/tenants/${tenant.id}/priorities`)
-            if (!response.ok) throw new Error("Failed to fetch priorities")
+            if (!response.ok) throw new Error("فشل في جلب الأولويات")
             const data = await response.json()
 
             if (data.success && data.priorities) {
                 setPriorities(data.priorities)
             } else {
-                throw new Error(data.error || "Failed to fetch priorities")
+                throw new Error(data.error || "فشل في جلب الأولويات")
             }
         } catch (error) {
             console.error("Error fetching priorities:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to load priorities",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحميل الأولويات",
                 variant: "destructive",
             })
             setPriorities([])
@@ -201,19 +201,19 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
         try {
             setLoadingCategories(true)
             const response = await fetch(`/api/admin/tenants/${tenant.id}/categories`)
-            if (!response.ok) throw new Error("Failed to fetch categories")
+            if (!response.ok) throw new Error("فشل في جلب الفئات")
             const data = await response.json()
 
             if (data.success && data.categories) {
                 setCategories(data.categories)
             } else {
-                throw new Error(data.error || "Failed to fetch categories")
+                throw new Error(data.error || "فشل في جلب الفئات")
             }
         } catch (error) {
             console.error("Error fetching categories:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to load categories",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحميل الفئات",
                 variant: "destructive",
             })
             setCategories([])
@@ -260,20 +260,20 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
             const result = await res.json()
 
             if (!res.ok || result.error) {
-                throw new Error(result.error || "Failed to update settings")
+                throw new Error(result.error || "فشل في تحديث الإعدادات")
             }
 
-            toast({ title: "Success", description: "Global settings updated successfully" })
+            toast({ title: "تم بنجاح", description: "تم تحديث الإعدادات العامة بنجاح", variant: "success" })
         } catch (e) {
             console.error("Error updating global settings:", e)
-            toast({ title: "Error", description: "Failed to update settings", variant: "destructive" })
+            toast({ title: "خطأ", description: "فشل في تحديث الإعدادات", variant: "destructive" })
         } finally {
             setGlobalSettingsLoading(false)
         }
     }
 
     const handleDeletePriority = async (priorityId: string) => {
-        if (!confirm("Are you sure you want to delete this priority?")) return
+        if (!confirm("هل أنت متأكد أنك تريد حذف هذه الأولوية؟")) return
 
         try {
             const response = await fetch(`/api/admin/tenants/${tenant.id}/priorities/${priorityId}`, {
@@ -283,26 +283,27 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
             const data = await response.json()
 
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "Failed to delete priority")
+                throw new Error(data.error || "فشل في حذف الأولوية")
             }
 
             toast({
-                title: "Success",
-                description: "Priority deleted successfully",
+                title: "تم بنجاح",
+                description: "تم حذف الأولوية بنجاح",
+                variant: "success",
             })
             fetchPriorities()
         } catch (error) {
             console.error("Error deleting priority:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to delete priority",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في حذف الأولوية",
                 variant: "destructive",
             })
         }
     }
 
     const handleDeleteCategory = async (categoryId: string) => {
-        if (!confirm("Are you sure you want to delete this category?")) return
+        if (!confirm("هل أنت متأكد أنك تريد حذف هذه الفئة؟")) return
 
         try {
             const response = await fetch(`/api/admin/tenants/${tenant.id}/categories/${categoryId}`, {
@@ -312,35 +313,37 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
             const data = await response.json()
 
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "Failed to delete category")
+                throw new Error(data.error || "فشل في حذف الفئة")
             }
 
             toast({
-                title: "Success",
-                description: "Category deleted successfully",
+                title: "تم بنجاح",
+                description: "تم حذف الفئة بنجاح",
+                variant: "success",
             })
             fetchCategories()
         } catch (error) {
             console.error("Error deleting category:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to delete category",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في حذف الفئة",
                 variant: "destructive",
             })
         }
     }
 
     const priorityColumns: ColumnDef<TenantPriority>[] = [
+
         {
             accessorKey: "level",
-            header: "Level",
+            header: "المستوى",
             cell: ({ row }) => (
-                <div className="font-medium">Level {row.original.level}</div>
+                <div className="font-medium">المستوى {row.original.level}</div>
             ),
         },
         {
             accessorKey: "name",
-            header: "Name",
+            header: "الاسم",
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     <div
@@ -349,16 +352,16 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                     />
                     <span className="font-medium">{row.original.name}</span>
                     {row.original.is_default && (
-                        <Badge variant="secondary" className="text-xs">Default</Badge>
+                        <Badge variant="secondary" className="text-xs">افتراضي</Badge>
                     )}
                 </div>
             ),
         },
         {
             accessorKey: "response_time_hours",
-            header: "SLA Response Time",
+            header: "وقت استجابة SLA",
             cell: ({ row }) => (
-                <span>{row.original.response_time_hours} hours</span>
+                <span>{row.original.response_time_hours} ساعة</span>
             ),
         },
         {
@@ -370,27 +373,27 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
+                                <span className="sr-only">فتح القائمة</span>
                                 <MoreHorizontal className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => navigator.clipboard.writeText(priority.id)}>
-                                Copy ID
+                                نسخ المعرف
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => {
                                 setSelectedPriority(priority)
                                 setEditPriorityOpen(true)
                             }}>
-                                Edit Priority
+                                تعديل الأولوية
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDeletePriority(priority.id)}
                             >
-                                Delete Priority
+                                حذف الأولوية
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -449,27 +452,27 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
+                                <span className="sr-only">فتح القائمة</span>
                                 <MoreHorizontal className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => navigator.clipboard.writeText(category.id)}>
-                                Copy ID
+                                نسخ المعرف
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => {
                                 setSelectedCategory(category)
                                 setEditCategoryOpen(true)
                             }}>
-                                Edit Category
+                                تعديل الفئة
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDeleteCategory(category.id)}
                             >
-                                Delete Category
+                                حذف الفئة
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -482,9 +485,9 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
         <div className="space-y-4">
             <Tabs defaultValue="priorities" className="space-y-4">
                 <TabsList>
-                    <TabsTrigger value="priorities">Priorities & SLA</TabsTrigger>
-                    <TabsTrigger value="categories">Categories</TabsTrigger>
-                    <TabsTrigger value="general">General Configuration</TabsTrigger>
+                    <TabsTrigger value="priorities">الأولويات و SLA</TabsTrigger>
+                    <TabsTrigger value="categories">الفئات</TabsTrigger>
+                    <TabsTrigger value="general">التكوين العام</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="priorities">
@@ -492,14 +495,14 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <CardTitle>Ticket Priorities ({priorities.length})</CardTitle>
+                                    <CardTitle>أولويات التذاكر ({priorities.length})</CardTitle>
                                     <CardDescription>
-                                        Define priority levels and their SLA response times.
+                                        تحديد مستويات الأولوية وأوقات استجابة SLA الخاصة بها.
                                     </CardDescription>
                                 </div>
                                 <Button onClick={() => setCreatePriorityOpen(true)}>
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Create Priority
+                                    <Plus className="ml-2 h-4 w-4" />
+                                    إنشاء أولوية
                                 </Button>
                             </div>
                         </CardHeader>
@@ -519,14 +522,14 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <CardTitle>Ticket Categories ({categories.length})</CardTitle>
+                                    <CardTitle>فئات التذاكر ({categories.length})</CardTitle>
                                     <CardDescription>
-                                        Organize tickets into hierarchical categories.
+                                        تنظيم التذاكر في فئات هرمية.
                                     </CardDescription>
                                 </div>
                                 <Button onClick={() => setCreateCategoryOpen(true)}>
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Create Category
+                                    <Plus className="ml-2 h-4 w-4" />
+                                    إنشاء فئة
                                 </Button>
                             </div>
                         </CardHeader>
@@ -547,8 +550,8 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                 <TabsContent value="general">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Global Ticket Configuration</CardTitle>
-                            <CardDescription>Configure how tickets are created and assigned globally.</CardDescription>
+                            <CardTitle>تكوين التذكرة العام</CardTitle>
+                            <CardDescription>تكوين كيفية إنشاء التذاكر وتعيينها بشكل عام.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <Form {...form}>
@@ -559,44 +562,44 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                         name="priority_mode"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Priority Assignment Mode</FormLabel>
+                                                <FormLabel>وضع تعيين الأولوية</FormLabel>
                                                 <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
                                                     <FormControl>
                                                         <SelectTrigger>
-                                                            <SelectValue placeholder="Select mode" />
+                                                            <SelectValue placeholder="اختر الوضع" />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="auto">Automatic (Based on Subcategory)</SelectItem>
-                                                        <SelectItem value="semi_auto">Semi-Automatic (Suggest with Override)</SelectItem>
-                                                        <SelectItem value="manual">Manual Selection Required</SelectItem>
+                                                        <SelectItem value="auto">تلقائي (بناءً على الفئة الفرعية)</SelectItem>
+                                                        <SelectItem value="semi_auto">شبه تلقائي (اقتراح مع تجاوز)</SelectItem>
+                                                        <SelectItem value="manual">مطلوب اختيار يدوي</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                                 {/* Declarative Impact Preview */}
                                                 <div className="mt-2 p-3 rounded-md bg-muted text-sm">
-                                                    <strong className="text-foreground">What will happen:</strong>
+                                                    <strong className="text-foreground">ماذا سيحدث:</strong>
                                                     {field.value === 'auto' && (
                                                         <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
-                                                            <li>Priority is <strong className="text-foreground">hidden</strong> from the customer form</li>
-                                                            <li>Priority is <strong className="text-foreground">automatically set</strong> based on the selected subcategory</li>
-                                                            <li>SLA deadline is calculated immediately upon ticket creation</li>
-                                                            <li>Customers see only the expected response time (if preview enabled)</li>
+                                                            <li>تكون الأولوية <strong className="text-foreground">مخفية</strong> في نموذج العميل</li>
+                                                            <li>يتم تعيين الأولوية <strong className="text-foreground">تلقائيًا</strong> بناءً على الفئة الفرعية المحددة</li>
+                                                            <li>يتم حساب الموعد النهائي لاتفاقية مستوى الخدمة (SLA) فور إنشاء التذكرة</li>
+                                                            <li>يرى العملاء فقط وقت الاستجابة المتوقع (إذا تم تمكين المعاينة)</li>
                                                         </ul>
                                                     )}
                                                     {field.value === 'semi_auto' && (
                                                         <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
-                                                            <li>Priority is <strong className="text-foreground">suggested</strong> based on subcategory</li>
-                                                            <li>Agents can <strong className="text-foreground">override</strong> the suggested priority</li>
-                                                            <li>Customers see the suggested priority (read-only unless override allowed)</li>
-                                                            <li>Ideal for guided prioritization with expert override</li>
+                                                            <li>يتم <strong className="text-foreground">اقتراح</strong> الأولوية بناءً على الفئة الفرعية</li>
+                                                            <li>يمكن للوكلاء <strong className="text-foreground">تجاوز</strong> الأولوية المقترحة</li>
+                                                            <li>يرى العملاء الأولوية المقترحة (للقراءة فقط ما لم يُسمح بالتجاوز)</li>
+                                                            <li>مثالي لتحديد الأولويات الموجه مع تجاوز الخبراء</li>
                                                         </ul>
                                                     )}
                                                     {field.value === 'manual' && (
                                                         <ul className="list-disc list-inside mt-1 text-muted-foreground space-y-1">
-                                                            <li>Priority <strong className="text-foreground">must be selected</strong> by the user/agent</li>
-                                                            <li>No automatic priority assignment from subcategory</li>
-                                                            <li>Full control but requires manual triaging</li>
-                                                            <li>Higher risk of inconsistent prioritization</li>
+                                                            <li>يجب <strong className="text-foreground">اختيار</strong> الأولوية من قبل المستخدم/الوكيل</li>
+                                                            <li>لا يوجد تعيين تلقائي للأولوية من الفئة الفرعية</li>
+                                                            <li>تحكم كامل ولكن يتطلب فرزًا يدويًا</li>
+                                                            <li>خطر أعلى من تحديد الأولويات غير المتسق</li>
                                                         </ul>
                                                     )}
                                                 </div>
@@ -610,8 +613,8 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                         render={({ field }) => (
                                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                                                 <div className="space-y-0.5">
-                                                    <FormLabel>Require Category Selection</FormLabel>
-                                                    <FormDescription>Force users/agents to select a category when creating a ticket.</FormDescription>
+                                                    <FormLabel>طلب اختيار الفئة</FormLabel>
+                                                    <FormDescription>إجبار المستخدمين/الوكلاء على اختيار فئة عند إنشاء تذكرة.</FormDescription>
                                                 </div>
                                                 <FormControl>
                                                     <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -626,8 +629,8 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                         render={({ field }) => (
                                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                                                 <div className="space-y-0.5">
-                                                    <FormLabel>Allow Customer Priority Selection</FormLabel>
-                                                    <FormDescription>If enabled, customers can choose priority (e.g., High, Low) when submitting tickets.</FormDescription>
+                                                    <FormLabel>السماح للعميل باختيار الأولوية</FormLabel>
+                                                    <FormDescription>إذا تم التمكين، يمكن للعملاء اختيار الأولوية (مثل: عالية، منخفضة) عند تقديم التذاكر.</FormDescription>
                                                 </div>
                                                 <FormControl>
                                                     <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -642,8 +645,8 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                         render={({ field }) => (
                                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                                                 <div className="space-y-0.5">
-                                                    <FormLabel>Auto-Assign on Create</FormLabel>
-                                                    <FormDescription>Automatically run assignment rules when a ticket is created.</FormDescription>
+                                                    <FormLabel>تعيين تلقائي عند الإنشاء</FormLabel>
+                                                    <FormDescription>تشغيل قواعد التعيين تلقائيًا عند إنشاء تذكرة.</FormDescription>
                                                 </div>
                                                 <FormControl>
                                                     <Switch checked={field.value} onCheckedChange={field.onChange} />
@@ -654,7 +657,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
 
                                     <div className="flex justify-end">
                                         <Button type="submit" disabled={globalSettingsLoading}>
-                                            {globalSettingsLoading ? "Saving..." : <><Save className="mr-2 h-4 w-4" /> Save Configuration</>}
+                                            {globalSettingsLoading ? "جاري الحفظ..." : <><Save className="ml-2 h-4 w-4" /> حفظ التكوين</>}
                                         </Button>
                                     </div>
                                 </form>

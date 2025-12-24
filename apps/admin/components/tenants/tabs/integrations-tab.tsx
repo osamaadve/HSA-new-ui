@@ -33,15 +33,15 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         {
             id: "slack",
             name: "Slack",
-            description: "Receive ticket notifications and reply directly from Slack channels.",
+            description: "تلقي إشعارات التذاكر والرد مباشرة من قنوات سلاك.",
             icon: <Slack className="h-6 w-6" />,
             status: "connected",
             enabled: true,
         },
         {
             id: "email",
-            name: "SMTP / Email",
-            description: "Configure custom email servers for sending ticket updates.",
+            name: "SMTP / البريد الإلكتروني",
+            description: "تكوين خوادم البريد الإلكتروني المخصصة لإرسال تحديثات التذاكر.",
             icon: <Mail className="h-6 w-6" />,
             status: "configured",
             enabled: true,
@@ -49,7 +49,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         {
             id: "webhook",
             name: "Webhooks",
-            description: "Send JSON payloads to external URLs on ticket events.",
+            description: "إرسال حمولات JSON إلى عناوين URL خارجية عند أحداث التذاكر.",
             icon: <Webhook className="h-6 w-6" />,
             status: "disconnected",
             enabled: false,
@@ -57,7 +57,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         {
             id: "whatsapp",
             name: "WhatsApp Business",
-            description: "Connect WhatsApp Business API for customer support.",
+            description: "ربط واجهة برمجة تطبيقات واتساب للأعمال لدعم العملاء.",
             icon: <MessageSquare className="h-6 w-6" />,
             status: "disconnected",
             enabled: false,
@@ -68,6 +68,15 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         setIntegrations(integrations.map(int =>
             int.id === id ? { ...int, enabled: !int.enabled } : int
         ))
+    }
+
+    const getStatusLabel = (status: string) => {
+        switch (status) {
+            case "connected": return "متصل"
+            case "configured": return "مكون"
+            case "disconnected": return "غير متصل"
+            default: return status
+        }
     }
 
     return (
@@ -87,7 +96,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                                             variant={integration.status === "connected" ? "default" : "secondary"}
                                             className="text-xs font-normal"
                                         >
-                                            {integration.status}
+                                            {getStatusLabel(integration.status)}
                                         </Badge>
                                     </div>
                                 </div>
@@ -105,7 +114,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                     </CardContent>
                     <CardFooter>
                         <Button variant="outline" className="w-full">
-                            Configure
+                            تكوين
                         </Button>
                     </CardFooter>
                 </Card>

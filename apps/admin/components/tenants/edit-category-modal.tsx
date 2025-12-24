@@ -41,13 +41,13 @@ import { Tenant } from "@/lib/types/tenant"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 const editCategorySchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters").max(100).optional(),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").max(100).optional(),
     description: z.string().optional(),
     category_type: z.enum(["root", "subcategory"]),
-    parent_id: z.string().uuid("Invalid parent category").optional().nullable(),
+    parent_id: z.string().uuid("فئة أب غير صالحة").optional().nullable(),
     is_active: z.boolean().optional(),
-    default_priority_id: z.string().uuid("Priority is required").optional().nullable(),
-    default_team_id: z.string().uuid("Invalid team").optional().nullable(),
+    default_priority_id: z.string().uuid("الأولوية مطلوبة").optional().nullable(),
+    default_team_id: z.string().uuid("فريق غير صالح").optional().nullable(),
 }).refine((data) => {
     // If it's a subcategory, parent_id is required
     if (data.category_type === 'subcategory' && !data.parent_id) {
@@ -55,7 +55,7 @@ const editCategorySchema = z.object({
     }
     return true;
 }, {
-    message: "Parent category is required for subcategories",
+    message: "الفئة الأب مطلوبة للفئات الفرعية",
     path: ["parent_id"]
 }).refine((data) => {
     // If it's a subcategory, priority is required
@@ -64,7 +64,7 @@ const editCategorySchema = z.object({
     }
     return true;
 }, {
-    message: "Default priority is required for subcategories",
+    message: "الأولوية الافتراضية مطلوبة للفئات الفرعية",
     path: ["default_priority_id"]
 })
 
@@ -214,8 +214,8 @@ export function EditCategoryModal({
 
             if (Object.keys(changedFields).length === 0) {
                 toast({
-                    title: "No changes",
-                    description: "No fields were modified",
+                    title: "لا توجد تغييرات",
+                    description: "لم يتم تعديل أي حقول",
                 })
                 return
             }
@@ -233,8 +233,8 @@ export function EditCategoryModal({
             }
 
             toast({
-                title: "Success",
-                description: "Category updated successfully",
+                title: "تم بنجاح",
+                description: "تم تحديث الفئة بنجاح",
             })
 
             onOpenChange(false)
@@ -242,8 +242,8 @@ export function EditCategoryModal({
         } catch (error) {
             console.error("Error updating category:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to update category",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحديث الفئة",
                 variant: "destructive",
             })
         } finally {
@@ -260,22 +260,22 @@ export function EditCategoryModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[85vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Edit Category</DialogTitle>
+                    <DialogTitle>تعديل الفئة</DialogTitle>
                     <DialogDescription>
-                        Update category settings for {tenant.name}
+                        تحديث إعدادات الفئة للمستأجر {tenant.name}
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="name"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Name</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الاسم</FormLabel>
                                     <FormControl>
                                         <Input {...field} />
                                     </FormControl>
@@ -288,8 +288,8 @@ export function EditCategoryModal({
                             control={form.control}
                             name="description"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Description</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الوصف</FormLabel>
                                     <FormControl>
                                         <Textarea rows={3} {...field} />
                                     </FormControl>
@@ -303,8 +303,8 @@ export function EditCategoryModal({
                             control={form.control}
                             name="category_type"
                             render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                    <FormLabel>Category Type</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2 space-y-3">
+                                    <FormLabel>نوع الفئة</FormLabel>
                                     <FormControl>
                                         <RadioGroup
                                             onValueChange={(value) => {
@@ -330,9 +330,9 @@ export function EditCategoryModal({
                                                     className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
                                                 >
                                                     <Folder className="mb-2 h-6 w-6" />
-                                                    <span className="text-sm font-medium">Root Category</span>
+                                                    <span className="text-sm font-medium">فئة رئيسية</span>
                                                     <span className="text-xs text-muted-foreground text-center mt-1">
-                                                        Top-level category
+                                                        فئة عليا
                                                     </span>
                                                 </Label>
                                             </div>
@@ -347,9 +347,9 @@ export function EditCategoryModal({
                                                     className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
                                                 >
                                                     <FolderTree className="mb-2 h-6 w-6" />
-                                                    <span className="text-sm font-medium">Subcategory</span>
+                                                    <span className="text-sm font-medium">فئة فرعية</span>
                                                     <span className="text-xs text-muted-foreground text-center mt-1">
-                                                        With auto-priority
+                                                        مع أولوية تلقائية
                                                     </span>
                                                 </Label>
                                             </div>
@@ -368,14 +368,14 @@ export function EditCategoryModal({
                                     name="parent_id"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Parent Category *</FormLabel>
+                                            <FormLabel>الفئة الأب *</FormLabel>
                                             <Select
                                                 onValueChange={field.onChange}
                                                 value={field.value || undefined}
                                             >
                                                 <FormControl>
                                                     <SelectTrigger>
-                                                        <SelectValue placeholder="Select parent category" />
+                                                        <SelectValue placeholder="اختر الفئة الأب" />
                                                     </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
@@ -387,7 +387,7 @@ export function EditCategoryModal({
                                                 </SelectContent>
                                             </Select>
                                             <FormDescription>
-                                                This subcategory will appear under the selected parent
+                                                ستظهر هذه الفئة الفرعية تحت الفئة الأب المحددة
                                             </FormDescription>
                                             <FormMessage />
                                         </FormItem>
@@ -395,28 +395,28 @@ export function EditCategoryModal({
                                 />
 
                                 {/* Declarative Impact Preview */}
-                                <Alert className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
+                                <Alert className="col-span-1 md:col-span-2 bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
                                     <AlertTriangle className="h-4 w-4 text-blue-600" />
-                                    <AlertTitle className="text-blue-800 dark:text-blue-200">Automation Rules</AlertTitle>
+                                    <AlertTitle className="text-blue-800 dark:text-blue-200">قواعد الأتمتة</AlertTitle>
                                     <AlertDescription className="text-blue-700 dark:text-blue-300 text-sm">
-                                        When a customer selects this subcategory:
+                                        عندما يختار العميل هذه الفئة الفرعية:
                                         <ul className="list-disc list-inside mt-1 space-y-1">
-                                            <li>Priority will be <strong>automatically assigned</strong> based on your selection below</li>
-                                            <li>SLA deadline will be <strong>calculated</strong> based on the priority&apos;s response time</li>
+                                            <li>سيتم <strong>تعيين الأولوية تلقائيًا</strong> بناءً على اختيارك أدناه</li>
+                                            <li>سيتم <strong>حساب الموعد النهائي لاتفاقية مستوى الخدمة (SLA)</strong> بناءً على وقت الاستجابة للأولوية</li>
                                             {form.watch("default_team_id") && form.watch("default_team_id") !== "none" && (
-                                                <li>Ticket will be <strong>auto-routed</strong> to the selected team</li>
+                                                <li>سيتم <strong>توجيه التذكرة تلقائيًا</strong> إلى الفريق المحدد</li>
                                             )}
                                         </ul>
                                     </AlertDescription>
                                 </Alert>
 
                                 {showDependencyWarning && (
-                                    <Alert variant="destructive">
+                                    <Alert variant="destructive" className="col-span-1 md:col-span-2">
                                         <AlertTriangle className="h-4 w-4" />
-                                        <AlertTitle>Change Warning</AlertTitle>
+                                        <AlertTitle>تحذير التغيير</AlertTitle>
                                         <AlertDescription>
-                                            Changing defaults will affect how <strong>future tickets</strong> are assigned.
-                                            Existing active tickets will maintain their current priority and assignment.
+                                            سيؤثر تغيير الإعدادات الافتراضية على كيفية تعيين <strong>التذاكر المستقبلية</strong>.
+                                            ستحتفظ التذاكر النشطة الحالية بأولويتها وتعيينها الحالي.
                                         </AlertDescription>
                                     </Alert>
                                 )}
@@ -428,14 +428,14 @@ export function EditCategoryModal({
                                         const selectedPriority = priorities.find(p => p.id === field.value)
                                         return (
                                             <FormItem>
-                                                <FormLabel>Default Priority *</FormLabel>
+                                                <FormLabel>الأولوية الافتراضية *</FormLabel>
                                                 <Select
                                                     onValueChange={field.onChange}
                                                     defaultValue={field.value || undefined}
                                                 >
                                                     <FormControl>
                                                         <SelectTrigger>
-                                                            <SelectValue placeholder="Select default priority" />
+                                                            <SelectValue placeholder="اختر الأولوية الافتراضية" />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
@@ -449,12 +449,12 @@ export function EditCategoryModal({
                                                                     <span>{priority.name}</span>
                                                                     {priority.response_time_hours ? (
                                                                         <span className="text-xs text-muted-foreground">
-                                                                            ({priority.response_time_hours}h SLA)
+                                                                            ({priority.response_time_hours}س SLA)
                                                                         </span>
                                                                     ) : (
                                                                         <span className="flex items-center gap-1 text-xs text-amber-600">
                                                                             <AlertTriangle className="h-3 w-3" />
-                                                                            <span>No SLA defined</span>
+                                                                            <span>لا يوجد SLA</span>
                                                                         </span>
                                                                     )}
                                                                 </div>
@@ -465,18 +465,18 @@ export function EditCategoryModal({
                                                 {/* Impact Preview for selected priority */}
                                                 {selectedPriority && (
                                                     <div className="mt-2 p-2 rounded-md bg-muted text-xs">
-                                                        <strong>Impact:</strong> New tickets will have{' '}
+                                                        <strong>التأثير:</strong> سيكون للتذاكر الجديدة{' '}
                                                         {selectedPriority.response_time_hours ? (
                                                             <span className="text-green-600 font-medium">
-                                                                {selectedPriority.response_time_hours}h response SLA
+                                                                {selectedPriority.response_time_hours} ساعات استجابة SLA
                                                             </span>
                                                         ) : (
                                                             <span className="text-amber-600 font-medium">
-                                                                no SLA deadline (configure in Priority Settings)
+                                                                بدون موعد نهائي لاتفاقية مستوى الخدمة (قم بالتكوين في إعدادات الأولوية)
                                                             </span>
                                                         )}
                                                         {selectedPriority.resolution_time_hours && (
-                                                            <span> and {selectedPriority.resolution_time_hours}h resolution target</span>
+                                                            <span> و {selectedPriority.resolution_time_hours} ساعات هدف الحل</span>
                                                         )}
                                                     </div>
                                                 )}
@@ -493,18 +493,18 @@ export function EditCategoryModal({
                                         const selectedTeam = teams.find(t => t.id === field.value)
                                         return (
                                             <FormItem>
-                                                <FormLabel>Default Team</FormLabel>
+                                                <FormLabel>الفريق الافتراضي</FormLabel>
                                                 <Select
                                                     onValueChange={field.onChange}
                                                     defaultValue={field.value || undefined}
                                                 >
                                                     <FormControl>
                                                         <SelectTrigger>
-                                                            <SelectValue placeholder="Select default team (Optional)" />
+                                                            <SelectValue placeholder="اختر الفريق الافتراضي (اختياري)" />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="none">No default team</SelectItem>
+                                                        <SelectItem value="none">لا يوجد فريق افتراضي</SelectItem>
                                                         {teams.map((team) => (
                                                             <SelectItem key={team.id} value={team.id}>
                                                                 {team.name}
@@ -515,11 +515,11 @@ export function EditCategoryModal({
                                                 {/* Impact Preview for selected team */}
                                                 {selectedTeam && (
                                                     <div className="mt-2 p-2 rounded-md bg-muted text-xs">
-                                                        <strong>Impact:</strong> New tickets will be{' '}
+                                                        <strong>التأثير:</strong> سيتم{' '}
                                                         <span className="text-green-600 font-medium">
-                                                            automatically routed to {selectedTeam.name}
+                                                            توجيه التذاكر الجديدة تلقائيًا إلى {selectedTeam.name}
                                                         </span>
-                                                        {' '}and assigned via {selectedTeam.distribution_type || 'round_robin'}
+                                                        {' '}وتعيينها عبر {selectedTeam.distribution_type || 'round_robin'}
                                                     </div>
                                                 )}
                                                 <FormMessage />
@@ -534,34 +534,34 @@ export function EditCategoryModal({
                             control={form.control}
                             name="is_active"
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                                     <FormControl>
                                         <Checkbox
                                             checked={field.value}
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <div className="space-y-1 leading-none">
-                                        <FormLabel>Active</FormLabel>
+                                    <div className="space-y-1 leading-none mr-2">
+                                        <FormLabel>نشط</FormLabel>
                                         <FormDescription>
-                                            Category is available for ticket assignment
+                                            الفئة متاحة لتعيين التذاكر
                                         </FormDescription>
                                     </div>
                                 </FormItem>
                             )}
                         />
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={isLoading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={isLoading}>
-                                {isLoading ? "Saving..." : "Save Changes"}
+                                {isLoading ? "جاري الحفظ..." : "حفظ التغييرات"}
                             </Button>
                         </DialogFooter>
                     </form>

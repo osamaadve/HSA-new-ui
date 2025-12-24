@@ -9,22 +9,22 @@ interface UserRoleBadgeProps {
 export function UserRoleBadge({ role }: UserRoleBadgeProps) {
     const config = {
         system_admin: {
-            label: "System Admin",
+            label: "مسؤول النظام",
             variant: "destructive" as const,
             icon: Shield,
         },
         support_manager: {
-            label: "Support Manager",
+            label: "مدير الدعم",
             variant: "default" as const,
             icon: Users,
         },
         support_agent: {
-            label: "Support Agent",
+            label: "وكيل الدعم",
             variant: "secondary" as const,
             icon: Headphones,
         },
         customer: {
-            label: "Customer",
+            label: "عميل",
             variant: "outline" as const,
             icon: User,
         },

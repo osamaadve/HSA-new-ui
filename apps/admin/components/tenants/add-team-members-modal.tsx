@@ -76,8 +76,8 @@ export function AddTeamMembersModal({
         } catch (error) {
             console.error("Error fetching users:", error)
             toast({
-                title: "Error",
-                description: "Failed to load available users",
+                title: "خطأ",
+                description: "فشل في تحميل المستخدمين المتاحين",
                 variant: "destructive"
             })
             setUsers([])
@@ -103,16 +103,16 @@ export function AddTeamMembersModal({
             if (!response.ok) throw new Error("Failed to add members")
 
             toast({
-                title: "Success",
-                description: `${selectedUsers.size} member(s) added to team`
+                title: "تم بنجاح",
+                description: `تم إضافة ${selectedUsers.size} عضو(أعضاء) للفريق`
             })
 
             onSuccess()
             onOpenChange(false)
         } catch (error) {
             toast({
-                title: "Error",
-                description: "Failed to add members",
+                title: "خطأ",
+                description: "فشل في إضافة الأعضاء",
                 variant: "destructive"
             })
         } finally {
@@ -144,42 +144,44 @@ export function AddTeamMembersModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Add Members to {team.name}</DialogTitle>
+                    <DialogTitle>إضافة أعضاء إلى {team.name}</DialogTitle>
                     <DialogDescription>
-                        Select users to add to this team. They will be able to receive tickets assigned to the team.
+                        اختر المستخدمين لإضافتهم لهذا الفريق. سيكونون قادرين على استلام التذاكر المعينة للفريق.
                     </DialogDescription>
                 </DialogHeader>
 
                 {/* Search */}
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <div className="relative mb-4">
+                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                        placeholder="Search by name or email..."
+                        placeholder="البحث بالاسم أو البريد..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="pl-10"
+                        className="pr-10"
                     />
                 </div>
 
-                {/* Users List */}
-                <div className="border rounded-lg max-h-[300px] overflow-y-auto">
+                {/* Users List - Grid Layout */}
+                <div className="border rounded-lg p-2 min-h-[200px] max-h-[400px] overflow-y-auto bg-muted/10">
                     {loading ? (
                         <div className="flex items-center justify-center py-8">
                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
                     ) : filteredUsers.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
-                            {search ? 'No users match your search' : 'No available users found'}
+                            {search ? 'لا يوجد مستخدمون يطابقون بحثك' : 'لا يوجد مستخدمون متاحون'}
                         </div>
                     ) : (
-                        <div className="divide-y">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                             {filteredUsers.map((user) => (
                                 <div
                                     key={user.id}
                                     onClick={() => toggleUser(user.id)}
-                                    className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/50 transition-colors ${selectedUsers.has(user.id) ? 'bg-primary/5' : ''
+                                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${selectedUsers.has(user.id)
+                                        ? 'bg-primary/10 border-primary shadow-sm'
+                                        : 'bg-background hover:bg-muted/50'
                                         }`}
                                 >
                                     <Checkbox
@@ -197,21 +199,23 @@ export function AddTeamMembersModal({
                                     </Avatar>
 
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center justify-between gap-1">
                                             <span className="font-medium text-sm truncate">
                                                 {user.name}
                                             </span>
-                                            <Badge variant="outline" className="text-xs capitalize">
-                                                {user.role.replace('_', ' ')}
-                                            </Badge>
                                         </div>
-                                        <p className="text-xs text-muted-foreground truncate">
-                                            {user.email}
-                                        </p>
+                                        <div className="flex items-center gap-2 mt-0.5">
+                                            <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 capitalize opacity-70">
+                                                {user.role === 'support_manager' ? 'مدير' : 'وكيل'}
+                                            </Badge>
+                                            <p className="text-xs text-muted-foreground truncate" title={user.email}>
+                                                {user.email}
+                                            </p>
+                                        </div>
                                     </div>
 
                                     {selectedUsers.has(user.id) && (
-                                        <Check className="h-4 w-4 text-primary" />
+                                        <Check className="h-4 w-4 text-primary shrink-0" />
                                     )}
                                 </div>
                             ))}
@@ -221,27 +225,27 @@ export function AddTeamMembersModal({
 
                 {/* Selected Count */}
                 {selectedUsers.size > 0 && (
-                    <div className="flex items-center justify-between text-sm bg-muted/50 rounded-lg p-2">
+                    <div className="flex items-center justify-between text-sm bg-muted/50 rounded-lg p-2 mt-4">
                         <span className="text-muted-foreground">
-                            {selectedUsers.size} user(s) selected
+                            {selectedUsers.size} مستخدم(ين) محدد
                         </span>
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setSelectedUsers(new Set())}
                         >
-                            Clear
+                            مسح
                         </Button>
                     </div>
                 )}
 
-                <DialogFooter>
+                <DialogFooter className="mt-4">
                     <Button
                         variant="outline"
                         onClick={() => onOpenChange(false)}
                         disabled={adding}
                     >
-                        Cancel
+                        إلغاء
                     </Button>
                     <Button
                         onClick={handleAddMembers}
@@ -249,13 +253,13 @@ export function AddTeamMembersModal({
                     >
                         {adding ? (
                             <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                Adding...
+                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                جاري الإضافة...
                             </>
                         ) : (
                             <>
-                                <UserPlus className="h-4 w-4 mr-2" />
-                                Add {selectedUsers.size > 0 ? `(${selectedUsers.size})` : ''}
+                                <UserPlus className="h-4 w-4 ml-2" />
+                                إضافة {selectedUsers.size > 0 ? `(${selectedUsers.size})` : ''}
                             </>
                         )}
                     </Button>

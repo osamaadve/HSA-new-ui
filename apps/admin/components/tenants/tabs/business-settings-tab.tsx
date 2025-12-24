@@ -62,22 +62,23 @@ interface BusinessSettings {
 }
 
 const DAYS = [
-    { key: "monday", label: "Monday" },
-    { key: "tuesday", label: "Tuesday" },
-    { key: "wednesday", label: "Wednesday" },
-    { key: "thursday", label: "Thursday" },
-    { key: "friday", label: "Friday" },
-    { key: "saturday", label: "Saturday" },
-    { key: "sunday", label: "Sunday" },
+    { key: "monday", label: "الاثنين" },
+    { key: "tuesday", label: "الثلاثاء" },
+    { key: "wednesday", label: "الأربعاء" },
+    { key: "thursday", label: "الخميس" },
+    { key: "friday", label: "الجمعة" },
+    { key: "saturday", label: "السبت" },
+    { key: "sunday", label: "الأحد" },
 ] as const
 
 // Schema for business settings (NO escalation - that's in Escalation Settings tab)
+// Schema for business settings (NO escalation - that's in Escalation Settings tab)
 const businessSettingsSchema = z.object({
-    timezone: z.string().min(1, "Timezone is required"),
+    timezone: z.string().min(1, "المنطقة الزمنية مطلوبة"),
     working_hours: z.record(z.object({
         enabled: z.boolean(),
-        start: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)"),
-        end: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format (HH:MM)"),
+        start: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "تنسيق الوقت غير صالح (HH:MM)"),
+        end: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "تنسيق الوقت غير صالح (HH:MM)"),
     })),
 })
 
@@ -143,17 +144,18 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                 body: JSON.stringify(payload),
             })
 
-            if (!res.ok) throw new Error("Failed to save settings")
+            if (!res.ok) throw new Error("فشل حفظ الإعدادات")
 
             toast({
-                title: "Success",
-                description: "Business settings saved successfully",
+                title: "تم بنجاح",
+                description: "تم حفظ إعدادات العمل بنجاح",
+                variant: "success",
             })
         } catch (e) {
             console.error("Error saving settings:", e)
             toast({
-                title: "Error",
-                description: "Failed to save settings",
+                title: "خطأ",
+                description: "فشل حفظ الإعدادات",
                 variant: "destructive",
             })
         } finally {
@@ -167,7 +169,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
         const dateStr = format(newHolidayDate, "yyyy-MM-dd")
         // Check duplicate
         if (holidays.some(h => h.date === dateStr)) {
-            toast({ title: "Error", description: "Holiday for this date already exists", variant: "destructive" })
+            toast({ title: "خطأ", description: "عطلة لهذا التاريخ موجودة بالفعل", variant: "destructive" })
             return
         }
 
@@ -186,20 +188,20 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 {/* Declarative Impact Alert */}
                 <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950 dark:border-blue-800 mb-6">
-                    <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">How Business Settings Affect Tickets</h4>
+                    <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">كيف تؤثر إعدادات العمل على التذاكر</h4>
                     <ul className="list-disc list-inside text-sm text-blue-700 dark:text-blue-300 space-y-1">
-                        <li><strong>SLA Deadlines:</strong> Calculated using business hours only (non-working time is excluded)</li>
-                        <li><strong>Holidays:</strong> Automatically skipped in SLA calculations</li>
-                        <li><strong>Auto-Escalation:</strong> Configure in the Escalation Settings tab</li>
-                        <li><strong>Timezone:</strong> All SLA times displayed in the configured timezone</li>
+                        <li><strong>مواعيد SLA النهائية:</strong> يتم احتسابها باستخدام ساعات العمل فقط (يتم استبعاد الوقت خارج العمل)</li>
+                        <li><strong>العطلات:</strong> يتم تخطيها تلقائياً في حسابات SLA</li>
+                        <li><strong>التصعيد التلقائي:</strong> التكوين في علامة تبويب إعدادات التصعيد</li>
+                        <li><strong>المنطقة الزمنية:</strong> جميع أوقات SLA تعرض في المنطقة الزمنية المكونة</li>
                     </ul>
                 </div>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>General Settings</CardTitle>
+                        <CardTitle>الإعدادات العامة</CardTitle>
                         <CardDescription>
-                            Configure timezone for SLA calculations and deadline display
+                            تكوين المنطقة الزمنية لحسابات SLA وعرض المواعيد النهائية
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -208,23 +210,23 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                             name="timezone"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Timezone</FormLabel>
+                                    <FormLabel>المنطقة الزمنية</FormLabel>
                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
-                                                <SelectValue placeholder="Select timezone" />
+                                                <SelectValue placeholder="اختر المنطقة الزمنية" />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
                                             {/* Simplified Timezone List */}
-                                            <SelectItem value="UTC">UTC</SelectItem>
-                                            <SelectItem value="America/New_York">Eastern Time (ET)</SelectItem>
-                                            <SelectItem value="America/Los_Angeles">Pacific Time (PT)</SelectItem>
-                                            <SelectItem value="Europe/London">London (GMT)</SelectItem>
-                                            <SelectItem value="Europe/Paris">Paris (CET)</SelectItem>
-                                            <SelectItem value="Asia/Dubai">Dubai (GST)</SelectItem>
-                                            <SelectItem value="Asia/Riyadh">Riyadh (AST)</SelectItem>
-                                            <SelectItem value="Asia/Tokyo">Tokyo (JST)</SelectItem>
+                                            <SelectItem value="UTC">توقيت عالمي منسق (UTC)</SelectItem>
+                                            <SelectItem value="America/New_York">التوقيت الشرقي (ET)</SelectItem>
+                                            <SelectItem value="America/Los_Angeles">التوقيت الباسيفيكي (PT)</SelectItem>
+                                            <SelectItem value="Europe/London">لندن (GMT)</SelectItem>
+                                            <SelectItem value="Europe/Paris">باريس (CET)</SelectItem>
+                                            <SelectItem value="Asia/Dubai">دبي (GST)</SelectItem>
+                                            <SelectItem value="Asia/Riyadh">الرياض (AST)</SelectItem>
+                                            <SelectItem value="Asia/Tokyo">طوكيو (JST)</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <FormMessage />
@@ -236,9 +238,9 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Working Hours</CardTitle>
+                        <CardTitle>ساعات العمل</CardTitle>
                         <CardDescription>
-                            SLA countdown only runs during enabled working hours. Disabled days are skipped in deadline calculations.
+                            يعمل عداد SLA التنازلي فقط خلال ساعات العمل الممكّنة. يتم تخطي الأيام المعطلة في حسابات الموعد النهائي.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -293,7 +295,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         </div>
                                     )}
                                     {!form.watch(`working_hours.${day.key}.enabled` as any) && (
-                                        <span className="text-sm text-muted-foreground italic pr-4">Closed</span>
+                                        <span className="text-sm text-muted-foreground italic pr-4">مغلق</span>
                                     )}
                                 </div>
                             ))}
@@ -303,23 +305,23 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Holidays</CardTitle>
+                        <CardTitle>العطلات</CardTitle>
                         <CardDescription>
-                            Holiday dates are excluded from SLA calculations. Deadlines automatically extend past holidays.
+                            يتم استبعاد تواريخ العطلات من حسابات SLA. تمتد المواعيد النهائية تلقائياً لتتجاوز العطلات.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex gap-4 items-end">
                             <div className="grid gap-2">
-                                <FormLabel>Holiday Name</FormLabel>
+                                <FormLabel>اسم العطلة</FormLabel>
                                 <Input
-                                    placeholder="e.g. New Year"
+                                    placeholder="مثال: رأس السنة"
                                     value={newHolidayName}
                                     onChange={(e) => setNewHolidayName(e.target.value)}
                                 />
                             </div>
                             <div className="grid gap-2">
-                                <FormLabel>Date</FormLabel>
+                                <FormLabel>التاريخ</FormLabel>
                                 <Popover>
                                     <PopoverTrigger asChild>
                                         <Button
@@ -330,7 +332,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                             )}
                                         >
                                             <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {newHolidayDate ? format(newHolidayDate, "PPP") : <span>Pick a date</span>}
+                                            {newHolidayDate ? format(newHolidayDate, "PPP") : <span>اختر تاريخاً</span>}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0" align="start">
@@ -344,14 +346,14 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 </Popover>
                             </div>
                             <Button type="button" onClick={addHoliday} disabled={!newHolidayDate || !newHolidayName}>
-                                <Plus className="w-4 h-4 mr-2" /> Add
+                                <Plus className="w-4 h-4 ml-2" /> إضافة
                             </Button>
                         </div>
 
                         <div className="rounded-md border">
                             {holidays.length === 0 ? (
                                 <div className="p-4 text-center text-sm text-muted-foreground">
-                                    No holidays added
+                                    لا توجد عطلات مضافة
                                 </div>
                             ) : (
                                 <div className="divide-y">
@@ -383,10 +385,10 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                 <div className="flex justify-end">
                     <Button type="submit" disabled={isLoading}>
                         {isLoading ? (
-                            <>Saving...</>
+                            <>جاري الحفظ...</>
                         ) : (
                             <>
-                                <Save className="mr-2 h-4 w-4" /> Save Settings
+                                <Save className="ml-2 h-4 w-4" /> حفظ الإعدادات
                             </>
                         )}
                     </Button>

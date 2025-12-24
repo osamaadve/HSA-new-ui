@@ -85,21 +85,21 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
         try {
             setLoading(true)
             const response = await fetch(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`)
-            
-            if (!response.ok) throw new Error("Failed to fetch ticket")
-            
+
+            if (!response.ok) throw new Error("فشل جلب تفاصيل التذكرة")
+
             const data = await response.json()
-            
+
             if (data.success && data.ticket) {
                 setTicket(data.ticket)
             } else {
-                throw new Error(data.error || "Failed to fetch ticket")
+                throw new Error(data.error || "فشل جلب تفاصيل التذكرة")
             }
         } catch (error) {
             console.error("Error fetching ticket:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to load ticket",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل تحميل التذكرة",
                 variant: "destructive",
             })
         } finally {
@@ -140,10 +140,10 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
     if (!ticket) {
         return (
             <div className="flex flex-col items-center justify-center h-96 space-y-4">
-                <h2 className="text-2xl font-semibold">Ticket Not Found</h2>
+                <h2 className="text-2xl font-semibold">التذكرة غير موجودة</h2>
                 <Button onClick={() => router.back()}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Go Back
+                    <ArrowLeft className="ml-2 h-4 w-4" />
+                    العودة للخلف
                 </Button>
             </div>
         )
@@ -159,7 +159,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     </Button>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-3xl font-bold">Ticket #{ticket.ticket_number}</h1>
+                            <h1 className="text-3xl font-bold">تذكرة #{ticket.ticket_number}</h1>
                             <Badge className={`${getStatusColor(ticket.status)} text-white capitalize`}>
                                 {ticket.status.replace("_", " ")}
                             </Badge>
@@ -183,7 +183,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     {/* Description */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Description</CardTitle>
+                            <CardTitle>الوصف</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <p className="whitespace-pre-wrap">{ticket.description}</p>
@@ -195,9 +195,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                                 <MessageSquare className="h-5 w-5" />
-                                Messages ({ticket.messages?.length || 0})
+                                الرسائل ({ticket.messages?.length || 0})
                             </CardTitle>
-                            <CardDescription>Conversation history</CardDescription>
+                            <CardDescription>سجل المحادثة</CardDescription>
                         </CardHeader>
                         <CardContent>
                             {ticket.messages && ticket.messages.length > 0 ? (
@@ -206,11 +206,10 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                         {ticket.messages.map((message) => (
                                             <div
                                                 key={message.id}
-                                                className={`flex gap-4 p-4 rounded-lg ${
-                                                    message.is_internal
-                                                        ? "bg-yellow-50 border border-yellow-200"
-                                                        : "bg-muted"
-                                                }`}
+                                                className={`flex gap-4 p-4 rounded-lg ${message.is_internal
+                                                    ? "bg-yellow-50 border border-yellow-200"
+                                                    : "bg-muted"
+                                                    }`}
                                             >
                                                 <Avatar>
                                                     <AvatarFallback>
@@ -228,7 +227,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                                         <div className="flex items-center gap-2">
                                                             {message.is_internal && (
                                                                 <Badge variant="outline" className="text-xs">
-                                                                    Internal
+                                                                    داخلي
                                                                 </Badge>
                                                             )}
                                                             <span className="text-xs text-muted-foreground">
@@ -246,7 +245,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     </div>
                                 </ScrollArea>
                             ) : (
-                                <p className="text-center text-muted-foreground py-8">No messages yet</p>
+                                <p className="text-center text-muted-foreground py-8">لا توجد رسائل بعد</p>
                             )}
                         </CardContent>
                     </Card>
@@ -257,7 +256,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
                                     <Paperclip className="h-5 w-5" />
-                                    Attachments ({ticket.attachments.length})
+                                    المرفقات ({ticket.attachments.length})
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
@@ -278,7 +277,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                                 </div>
                                             </div>
                                             <Button variant="ghost" size="sm">
-                                                Download
+                                                تحميل
                                             </Button>
                                         </div>
                                     ))}
@@ -293,15 +292,15 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     {/* Ticket Info */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Ticket Information</CardTitle>
+                            <CardTitle>معلومات التذكرة</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm">
                                     <User className="h-4 w-4 text-muted-foreground" />
-                                    <span className="font-medium">Requester</span>
+                                    <span className="font-medium">مقدم الطلب</span>
                                 </div>
-                                <div className="ml-6">
+                                <div className="mr-6">
                                     <p className="font-medium">{ticket.requester_name}</p>
                                     <p className="text-sm text-muted-foreground">{ticket.requester_email}</p>
                                 </div>
@@ -312,13 +311,13 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm">
                                     <User className="h-4 w-4 text-muted-foreground" />
-                                    <span className="font-medium">Assignee</span>
+                                    <span className="font-medium">المكلف</span>
                                 </div>
-                                <div className="ml-6">
+                                <div className="mr-6">
                                     {ticket.assignee_name ? (
                                         <p className="font-medium">{ticket.assignee_name}</p>
                                     ) : (
-                                        <p className="text-sm text-muted-foreground">Unassigned</p>
+                                        <p className="text-sm text-muted-foreground">غير معين</p>
                                     )}
                                 </div>
                             </div>
@@ -329,9 +328,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm">
                                             <Users className="h-4 w-4 text-muted-foreground" />
-                                            <span className="font-medium">Team</span>
+                                            <span className="font-medium">الفريق</span>
                                         </div>
-                                        <div className="ml-6">
+                                        <div className="mr-6">
                                             <p className="font-medium">{ticket.team_name}</p>
                                         </div>
                                     </div>
@@ -343,9 +342,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm">
                                     <Tag className="h-4 w-4 text-muted-foreground" />
-                                    <span className="font-medium">Priority</span>
+                                    <span className="font-medium">الأولوية</span>
                                 </div>
-                                <div className="ml-6">
+                                <div className="mr-6">
                                     <Badge variant="outline">{ticket.priority_name}</Badge>
                                 </div>
                             </div>
@@ -356,9 +355,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm">
                                             <Tag className="h-4 w-4 text-muted-foreground" />
-                                            <span className="font-medium">Category</span>
+                                            <span className="font-medium">الفئة</span>
                                         </div>
-                                        <div className="ml-6">
+                                        <div className="mr-6">
                                             <Badge variant="outline">{ticket.category_name}</Badge>
                                         </div>
                                     </div>
@@ -370,11 +369,11 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm">
                                     <Calendar className="h-4 w-4 text-muted-foreground" />
-                                    <span className="font-medium">Created</span>
+                                    <span className="font-medium">تم الإنشاء</span>
                                 </div>
-                                <div className="ml-6">
+                                <div className="mr-6">
                                     <p className="text-sm">
-                                        {format(new Date(ticket.created_at), "MMM d, yyyy 'at' h:mm a")}
+                                        {format(new Date(ticket.created_at), "yyyy/MM/dd h:mm a")}
                                     </p>
                                 </div>
                             </div>
@@ -385,11 +384,11 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm">
                                             <Clock className="h-4 w-4 text-muted-foreground" />
-                                            <span className="font-medium">Due Date</span>
+                                            <span className="font-medium">تاريخ الاستحقاق</span>
                                         </div>
-                                        <div className="ml-6">
+                                        <div className="mr-6">
                                             <p className="text-sm">
-                                                {format(new Date(ticket.due_date), "MMM d, yyyy 'at' h:mm a")}
+                                                {format(new Date(ticket.due_date), "yyyy/MM/dd h:mm a")}
                                             </p>
                                         </div>
                                     </div>
@@ -402,9 +401,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm">
                                             <Tag className="h-4 w-4 text-muted-foreground" />
-                                            <span className="font-medium">Tags</span>
+                                            <span className="font-medium">الوسوم</span>
                                         </div>
-                                        <div className="ml-6 flex flex-wrap gap-2">
+                                        <div className="mr-6 flex flex-wrap gap-2">
                                             {ticket.tags.map((tag, index) => (
                                                 <Badge key={index} variant="secondary">
                                                     {tag}
@@ -420,77 +419,77 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     {/* Timeline */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Timeline</CardTitle>
+                            <CardTitle>الخط الزمني</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
-                                <p className="text-sm font-medium">Created</p>
+                                <p className="text-sm font-medium">تم الإنشاء</p>
                                 <p className="text-xs text-muted-foreground">
-                                    {format(new Date(ticket.created_at), "MMM d, yyyy 'at' h:mm a")}
+                                    {format(new Date(ticket.created_at), "yyyy/MM/dd h:mm a")}
                                 </p>
                             </div>
 
                             {ticket.first_response_at && (
                                 <div className="space-y-2">
-                                    <p className="text-sm font-medium">First Response</p>
+                                    <p className="text-sm font-medium">أول رد</p>
                                     <p className="text-xs text-muted-foreground">
-                                        {format(new Date(ticket.first_response_at), "MMM d, yyyy 'at' h:mm a")}
+                                        {format(new Date(ticket.first_response_at), "yyyy/MM/dd h:mm a")}
                                     </p>
                                 </div>
                             )}
 
                             {ticket.resolved_at && (
                                 <div className="space-y-2">
-                                    <p className="text-sm font-medium">Resolved</p>
+                                    <p className="text-sm font-medium">تم الحل</p>
                                     <p className="text-xs text-muted-foreground">
-                                        {format(new Date(ticket.resolved_at), "MMM d, yyyy 'at' h:mm a")}
+                                        {format(new Date(ticket.resolved_at), "yyyy/MM/dd h:mm a")}
                                     </p>
                                 </div>
                             )}
 
                             {ticket.closed_at && (
                                 <div className="space-y-2">
-                                    <p className="text-sm font-medium">Closed</p>
+                                    <p className="text-sm font-medium">مغلق</p>
                                     <p className="text-xs text-muted-foreground">
-                                        {format(new Date(ticket.closed_at), "MMM d, yyyy 'at' h:mm a")}
+                                        {format(new Date(ticket.closed_at), "yyyy/MM/dd h:mm a")}
                                     </p>
                                 </div>
                             )}
 
                             <div className="space-y-2">
-                                <p className="text-sm font-medium">Last Updated</p>
+                                <p className="text-sm font-medium">آخر تحديث</p>
                                 <p className="text-xs text-muted-foreground">
-                                    {format(new Date(ticket.updated_at), "MMM d, yyyy 'at' h:mm a")}
+                                    {format(new Date(ticket.updated_at), "yyyy/MM/dd h:mm a")}
                                 </p>
                             </div>
                         </CardContent>
                     </Card>
                 </div>
             </div>
-        </div>
-    )
+
+            )
 }
 
-function TicketDetailSkeleton() {
+            function TicketDetailSkeleton() {
     return (
-        <div className="space-y-6">
-            <div className="flex items-center gap-4">
-                <Skeleton className="h-10 w-10" />
-                <div className="space-y-2">
-                    <Skeleton className="h-8 w-48" />
-                    <Skeleton className="h-4 w-96" />
+            <div className="space-y-6">
+                <div className="flex items-center gap-4">
+                    <Skeleton className="h-10 w-10" />
+                    <div className="space-y-2">
+                        <Skeleton className="h-8 w-48" />
+                        <Skeleton className="h-4 w-96" />
+                    </div>
+                </div>
+                <div className="grid gap-6 md:grid-cols-3">
+                    <div className="md:col-span-2 space-y-6">
+                        <Skeleton className="h-64" />
+                        <Skeleton className="h-96" />
+                    </div>
+                    <div className="space-y-6">
+                        <Skeleton className="h-96" />
+                        <Skeleton className="h-48" />
+                    </div>
                 </div>
             </div>
-            <div className="grid gap-6 md:grid-cols-3">
-                <div className="md:col-span-2 space-y-6">
-                    <Skeleton className="h-64" />
-                    <Skeleton className="h-96" />
-                </div>
-                <div className="space-y-6">
-                    <Skeleton className="h-96" />
-                    <Skeleton className="h-48" />
-                </div>
-            </div>
-        </div>
-    )
+            )
 }

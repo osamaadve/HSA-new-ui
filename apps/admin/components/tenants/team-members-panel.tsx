@@ -76,8 +76,8 @@ export function TeamMembersPanel({
         } catch (error) {
             console.error("Error fetching members:", error)
             toast({
-                title: "Error",
-                description: "Failed to load team members",
+                title: "خطأ",
+                description: "فشل تحميل أعضاء الفريق",
                 variant: "destructive"
             })
             setMembers([])
@@ -87,7 +87,7 @@ export function TeamMembersPanel({
     }
 
     const handleRemoveMember = async (memberId: string) => {
-        if (!confirm("Are you sure you want to remove this member from the team?")) {
+        if (!confirm("هل أنت متأكد من رغبتك في إزالة هذا العضو من الفريق؟")) {
             return
         }
 
@@ -105,8 +105,8 @@ export function TeamMembersPanel({
             if (!response.ok) throw new Error("Failed to remove member")
 
             toast({
-                title: "Success",
-                description: "Member removed from team"
+                title: "نجاح",
+                description: "تمت إزالة العضو من الفريق"
             })
 
             setMembers(prev => prev.filter(m => m.id !== memberId))
@@ -118,8 +118,8 @@ export function TeamMembersPanel({
             onUpdate?.()
         } catch (error) {
             toast({
-                title: "Error",
-                description: "Failed to remove member",
+                title: "خطأ",
+                description: "فشل إزالة العضو",
                 variant: "destructive"
             })
         } finally {
@@ -129,9 +129,9 @@ export function TeamMembersPanel({
 
     const handleBulkRemove = async () => {
         if (selectedMembers.size === 0) return
-        if (!confirm(`Remove ${selectedMembers.size} member(s) from the team?`)) return
+        if (!confirm(`هل أنت متأكد من إزالة ${selectedMembers.size} عضو/أعضاء من الفريق؟`)) return
 
-        for (const memberId of selectedMembers) {
+        for (const memberId of Array.from(selectedMembers)) {
             await handleRemoveMember(memberId)
         }
         setSelectedMembers(new Set())
@@ -190,7 +190,7 @@ export function TeamMembersPanel({
                         <div>
                             <h2 className="font-semibold">{team.name}</h2>
                             <p className="text-sm text-muted-foreground">
-                                {members.length} member{members.length !== 1 ? 's' : ''}
+                                {members.length} عضو
                             </p>
                         </div>
                     </div>
@@ -208,8 +208,8 @@ export function TeamMembersPanel({
                         />
                         <span className="text-sm text-muted-foreground">
                             {selectedMembers.size > 0
-                                ? `${selectedMembers.size} selected`
-                                : 'Select all'}
+                                ? `تم تحديد ${selectedMembers.size}`
+                                : 'تحديد الكل'}
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -219,13 +219,13 @@ export function TeamMembersPanel({
                                 size="sm"
                                 onClick={handleBulkRemove}
                             >
-                                <UserMinus className="h-4 w-4 mr-1" />
-                                Remove
+                                <UserMinus className="h-4 w-4 ml-1" />
+                                إزالة
                             </Button>
                         )}
                         <Button size="sm" onClick={() => setAddModalOpen(true)}>
-                            <Plus className="h-4 w-4 mr-1" />
-                            Add Members
+                            <Plus className="h-4 w-4 ml-1" />
+                            إضافة أعضاء
                         </Button>
                     </div>
                 </div>
@@ -239,13 +239,13 @@ export function TeamMembersPanel({
                     ) : members.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-center p-4">
                             <Users className="h-12 w-12 text-muted-foreground mb-4" />
-                            <h3 className="font-medium mb-1">No Members</h3>
+                            <h3 className="font-medium mb-1">لا يوجد أعضاء</h3>
                             <p className="text-sm text-muted-foreground mb-4">
-                                This team doesn't have any members yet.
+                                لا يوجد أعضاء في هذا الفريق حتى الآن.
                             </p>
                             <Button onClick={() => setAddModalOpen(true)}>
-                                <Plus className="h-4 w-4 mr-2" />
-                                Add Members
+                                <Plus className="h-4 w-4 ml-2" />
+                                إضافة أعضاء
                             </Button>
                         </div>
                     ) : (
@@ -283,7 +283,7 @@ export function TeamMembersPanel({
                                                 </span>
                                                 {!member.is_active && (
                                                     <Badge variant="secondary" className="text-xs">
-                                                        Inactive
+                                                        غير نشط
                                                     </Badge>
                                                 )}
                                             </div>
@@ -293,15 +293,15 @@ export function TeamMembersPanel({
                                             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                                                 <div className="flex items-center gap-1">
                                                     <Ticket className="h-3 w-3" />
-                                                    <span>{member.assigned_tickets_count || 0} active</span>
+                                                    <span>{member.assigned_tickets_count || 0} نشط</span>
                                                 </div>
                                                 <div className="flex items-center gap-1">
                                                     <CheckCircle className="h-3 w-3" />
-                                                    <span>{member.resolved_tickets_count || 0} resolved</span>
+                                                    <span>{member.resolved_tickets_count || 0} تم الحل</span>
                                                 </div>
                                                 <div className="flex items-center gap-1">
                                                     <Clock className="h-3 w-3" />
-                                                    <span>{member.avg_response_minutes || 0}m avg</span>
+                                                    <span>{member.avg_response_minutes || 0}د متوسط</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -322,23 +322,23 @@ export function TeamMembersPanel({
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
                                                 <DropdownMenuItem
                                                     onClick={() => navigator.clipboard.writeText(member.id)}
                                                 >
-                                                    Copy ID
+                                                    نسخ المعرف
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem
                                                     onClick={() => navigator.clipboard.writeText(member.email)}
                                                 >
-                                                    Copy Email
+                                                    نسخ البريد الإلكتروني
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
                                                     className="text-red-600"
                                                     onClick={() => handleRemoveMember(member.id)}
                                                 >
-                                                    Remove from Team
+                                                    إزالة من الفريق
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -357,19 +357,19 @@ export function TeamMembersPanel({
                                 <p className="text-lg font-semibold">
                                     {members.reduce((sum, m) => sum + (m.assigned_tickets_count || 0), 0)}
                                 </p>
-                                <p className="text-xs text-muted-foreground">Active Tickets</p>
+                                <p className="text-xs text-muted-foreground">تذاكر نشطة</p>
                             </div>
                             <div>
                                 <p className="text-lg font-semibold">
                                     {members.filter(m => m.status === 'online').length}
                                 </p>
-                                <p className="text-xs text-muted-foreground">Online</p>
+                                <p className="text-xs text-muted-foreground">متصل</p>
                             </div>
                             <div>
                                 <p className="text-lg font-semibold">
-                                    {Math.round(members.reduce((sum, m) => sum + (m.avg_response_minutes || 0), 0) / members.length)}m
+                                    {Math.round(members.reduce((sum, m) => sum + (m.avg_response_minutes || 0), 0) / members.length)}د
                                 </p>
-                                <p className="text-xs text-muted-foreground">Avg Response</p>
+                                <p className="text-xs text-muted-foreground">متوسط الاستجابة</p>
                             </div>
                         </div>
                     </div>
