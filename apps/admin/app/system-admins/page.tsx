@@ -30,8 +30,8 @@ export default function SystemAdminsPage() {
             console.error("Error fetching system admins:", error)
             toast({
                 variant: "destructive",
-                title: "Error",
-                description: "Failed to load system admins",
+                title: "خطأ",
+                description: "فشل في تحميل مسؤولي النظام",
             })
         } finally {
             setLoading(false)
@@ -45,11 +45,11 @@ export default function SystemAdminsPage() {
     return (
         <AppShell
             navigation={systemAdminNavigation}
-            title="System Admins"
-            description="Manage system administrators and their permissions."
+            title="مسؤولي النظام"
+            description="إدارة مسؤولي النظام وصلاحياتهم."
             breadcrumbs={[
-                { label: "Dashboard", href: "/dashboard" },
-                { label: "System Admins" },
+                { label: "لوحة التحكم", href: "/dashboard" },
+                { label: "مسؤولي النظام" },
             ]}
             activeHref="/system-admins"
             actions={<CreateAdminModal onSuccess={fetchAdmins} />}
@@ -61,7 +61,7 @@ export default function SystemAdminsPage() {
                     <div className="p-6">
                         <div className="flex items-center gap-2 mb-4">
                             <Shield className="h-5 w-5 text-primary" />
-                            <h2 className="text-lg font-semibold">Administrators List</h2>
+                            <h2 className="text-lg font-semibold">قائمة المسؤولين</h2>
                         </div>
 
                         {loading ? (

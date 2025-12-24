@@ -84,6 +84,8 @@ export function CreateTicketModal({
             status: "open",
             source: "web",
             tags: [],
+            priority_id: "",
+            requester_id: "",
         },
     })
 
@@ -104,8 +106,8 @@ export function CreateTicketModal({
             }
 
             toast({
-                title: "Success",
-                description: "Ticket created successfully",
+                title: "نجاح",
+                description: "تم إنشاء التذكرة بنجاح",
             })
 
             form.reset()
@@ -114,8 +116,8 @@ export function CreateTicketModal({
         } catch (error) {
             console.error("Error creating ticket:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to create ticket",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل إنشاء التذكرة",
                 variant: "destructive",
             })
         } finally {
@@ -125,24 +127,24 @@ export function CreateTicketModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Create New Ticket</DialogTitle>
+                    <DialogTitle>إنشاء تذكرة جديدة</DialogTitle>
                     <DialogDescription>
-                        Create a new support ticket in {tenant.name}
+                        إنشاء تذكرة دعم جديدة في {tenant.name}
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="subject"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Subject *</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الموضوع *</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Brief description of the issue" {...field} />
+                                        <Input placeholder="وصف مختصر للمشكلة" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -153,11 +155,11 @@ export function CreateTicketModal({
                             control={form.control}
                             name="description"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Description *</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الوصف *</FormLabel>
                                     <FormControl>
                                         <Textarea
-                                            placeholder="Detailed description of the issue"
+                                            placeholder="وصف تفصيلي للمشكلة"
                                             rows={4}
                                             {...field}
                                         />
@@ -167,192 +169,186 @@ export function CreateTicketModal({
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="priority_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Priority *</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select priority" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {priorities.map((priority) => (
-                                                    <SelectItem key={priority.id} value={priority.id}>
-                                                        {priority.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                        <FormField
+                            control={form.control}
+                            name="priority_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الأولوية *</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر الأولوية" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {priorities.map((priority) => (
+                                                <SelectItem key={priority.id} value={priority.id}>
+                                                    {priority.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                            <FormField
-                                control={form.control}
-                                name="category_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Category</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select category" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {categories.map((category) => (
-                                                    <SelectItem key={category.id} value={category.id}>
-                                                        {category.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="category_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الفئة</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر الفئة" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {categories.map((category) => (
+                                                <SelectItem key={category.id} value={category.id}>
+                                                    {category.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="requester_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Requester *</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select requester" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {users.map((user) => (
+                        <FormField
+                            control={form.control}
+                            name="requester_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>مقدم الطلب *</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر مقدم الطلب" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {users.map((user) => (
+                                                <SelectItem key={user.id} value={user.id}>
+                                                    {user.full_name} ({user.email})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="assignee_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المكلف</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر المكلف" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {users
+                                                .filter((u) => u.id !== form.watch("requester_id"))
+                                                .map((user) => (
                                                     <SelectItem key={user.id} value={user.id}>
-                                                        {user.full_name} ({user.email})
+                                                        {user.full_name}
                                                     </SelectItem>
                                                 ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                            <FormField
-                                control={form.control}
-                                name="assignee_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Assignee</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select assignee" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {users
-                                                    .filter((u) => u.id !== form.watch("requester_id"))
-                                                    .map((user) => (
-                                                        <SelectItem key={user.id} value={user.id}>
-                                                            {user.full_name}
-                                                        </SelectItem>
-                                                    ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="team_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الفريق</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر الفريق" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {teams.map((team) => (
+                                                <SelectItem key={team.id} value={team.id}>
+                                                    {team.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="team_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Team</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select team" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {teams.map((team) => (
-                                                    <SelectItem key={team.id} value={team.id}>
-                                                        {team.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <FormField
-                                control={form.control}
-                                name="source"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Source *</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select source" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="web">Web</SelectItem>
-                                                <SelectItem value="email">Email</SelectItem>
-                                                <SelectItem value="api">API</SelectItem>
-                                                <SelectItem value="chat">Chat</SelectItem>
-                                                <SelectItem value="phone">Phone</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="source"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المصدر *</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر المصدر" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="web">Web</SelectItem>
+                                            <SelectItem value="email">Email</SelectItem>
+                                            <SelectItem value="api">API</SelectItem>
+                                            <SelectItem value="chat">Chat</SelectItem>
+                                            <SelectItem value="phone">Phone</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <FormField
                             control={form.control}
                             name="due_date"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Due Date</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>تاريخ الاستحقاق</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" {...field} />
                                     </FormControl>
                                     <FormDescription>
-                                        Optional deadline for ticket resolution
+                                        موعد نهائي اختياري لحل التذكرة
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={isLoading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={isLoading}>
-                                {isLoading ? "Creating..." : "Create Ticket"}
+                                {isLoading ? "جاري الإنشاء..." : "إنشاء التذكرة"}
                             </Button>
                         </DialogFooter>
                     </form>

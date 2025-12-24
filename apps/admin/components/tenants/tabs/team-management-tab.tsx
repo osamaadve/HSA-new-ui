@@ -76,8 +76,8 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         } catch (error) {
             console.error("Error fetching teams:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to load teams",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحميل الفرق",
                 variant: "destructive",
             })
             setTeams([]) // Clear teams on error
@@ -107,7 +107,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     }
 
     const handleDelete = async (teamId: string) => {
-        if (!confirm("Are you sure you want to delete this team?")) return
+        if (!confirm("هل أنت متأكد من حذف هذا الفريق؟")) return
 
         try {
             const response = await fetch(`/api/admin/tenants/${tenant.id}/teams/${teamId}`, {
@@ -120,15 +120,15 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             }
 
             toast({
-                title: "Success",
-                description: "Team deleted successfully",
+                title: "تم بنجاح",
+                description: "تم حذف الفريق بنجاح",
             })
             fetchTeams()
         } catch (error) {
             console.error("Error deleting team:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to delete team",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في حذف الفريق",
                 variant: "destructive",
             })
         }
@@ -137,7 +137,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const columns: ColumnDef<TenantTeam>[] = [
         {
             accessorKey: "name",
-            header: "Team Name",
+            header: "اسم الفريق",
             cell: ({ row }) => (
                 <div className="flex flex-col">
                     <span className="font-medium">{row.original.name}</span>
@@ -149,7 +149,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         },
         {
             accessorKey: "member_count",
-            header: "Members",
+            header: "الأعضاء",
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-muted-foreground" />
@@ -159,7 +159,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         },
         {
             accessorKey: "active_tickets_count",
-            header: "Active Tickets",
+            header: "التذاكر النشطة",
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     <Ticket className="h-4 w-4 text-muted-foreground" />
@@ -169,7 +169,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         },
         {
             accessorKey: "distribution",
-            header: "Distribution",
+            header: "التوزيع",
             cell: ({ row }) => {
                 const method = row.original.settings.distribution_method || "manual"
                 return (
@@ -181,10 +181,10 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         },
         {
             accessorKey: "is_active",
-            header: "Status",
+            header: "الحالة",
             cell: ({ row }) => (
                 <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                    {row.original.is_active ? "Active" : "Inactive"}
+                    {row.original.is_active ? "نشط" : "غير نشط"}
                 </Badge>
             ),
         },
@@ -202,21 +202,21 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => navigator.clipboard.writeText(team.id)}>
-                                Copy ID
+                                نسخ المعرف
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleManageMembers(team)}>
-                                Manage Members
+                                إدارة الأعضاء
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleEdit(team)}>Edit Settings</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEdit(team)}>تعديل الإعدادات</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDelete(team.id)}
                             >
-                                Delete Team
+                                حذف الفريق
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -231,10 +231,10 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     return (
         <div className="space-y-4">
             <div className="flex justify-between items-center">
-                <h3 className="text-lg font-medium">Teams ({total})</h3>
+                <h3 className="text-lg font-medium">الفرق ({total})</h3>
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Create Team
+                    <Plus className="ml-2 h-4 w-4" />
+                    إنشاء فريق
                 </Button>
             </div>
 
@@ -242,7 +242,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             <div className="flex flex-wrap gap-2 items-center">
                 <div className="flex-1 min-w-[200px]">
                     <Input
-                        placeholder="Search by name or description..."
+                        placeholder="البحث بالاسم أو الوصف..."
                         value={search}
                         onChange={(e) => {
                             setSearch(e.target.value)
@@ -255,18 +255,18 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                     setPage(1)
                 }}>
                     <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Filter by status" />
+                        <SelectValue placeholder="تصفية بالحالة" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value=" ">All Status</SelectItem>
-                        <SelectItem value="true">Active</SelectItem>
-                        <SelectItem value="false">Inactive</SelectItem>
+                        <SelectItem value=" ">جميع الحالات</SelectItem>
+                        <SelectItem value="true">نشط</SelectItem>
+                        <SelectItem value="false">غير نشط</SelectItem>
                     </SelectContent>
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="mr-2 h-4 w-4" />
-                        Clear Filters
+                        <X className="ml-2 h-4 w-4" />
+                        مسح الفلاتر
                     </Button>
                 )}
             </div>
@@ -282,7 +282,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             {totalPages > 1 && (
                 <div className="flex items-center justify-between">
                     <div className="text-sm text-muted-foreground">
-                        Page {page} of {totalPages} • Showing {teams.length} of {total} teams
+                        صفحة {page} من {totalPages} • عرض {teams.length} من {total} فريق
                     </div>
                     <div className="flex gap-2">
                         <Button
@@ -291,7 +291,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                             onClick={() => setPage(p => Math.max(1, p - 1))}
                             disabled={page === 1 || loading}
                         >
-                            Previous
+                            السابق
                         </Button>
                         <Button
                             variant="outline"
@@ -299,7 +299,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                             disabled={page >= totalPages || loading}
                         >
-                            Next
+                            التالي
                         </Button>
                     </div>
                 </div>

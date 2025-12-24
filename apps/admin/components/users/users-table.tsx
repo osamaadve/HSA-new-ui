@@ -22,7 +22,7 @@ export function UsersTable({ users, onUpdate, onEdit }: UsersTableProps) {
     const columns: ColumnDef<GlobalUser>[] = [
         {
             accessorKey: "name",
-            header: "User",
+            header: "المستخدم",
             cell: ({ row }) => {
                 const user = row.original
                 const initials = user.name
@@ -35,7 +35,7 @@ export function UsersTable({ users, onUpdate, onEdit }: UsersTableProps) {
                 return (
                     <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8">
-                            <AvatarImage src={user.avatar_url} alt={user.name} />
+                            <AvatarImage src={user.avatar_url || undefined} alt={user.name} />
                             <AvatarFallback>{initials}</AvatarFallback>
                         </Avatar>
                         <div>
@@ -48,35 +48,35 @@ export function UsersTable({ users, onUpdate, onEdit }: UsersTableProps) {
         },
         {
             accessorKey: "role",
-            header: "Role",
+            header: "الدور",
             cell: ({ row }) => <UserRoleBadge role={row.original.role} />,
         },
         {
             accessorKey: "tenant_name",
-            header: "Tenant",
+            header: "المستأجر",
             cell: ({ row }) => {
                 const tenantName = row.original.tenant_name
                 return tenantName ? (
                     <span className="text-sm">{tenantName}</span>
                 ) : (
-                    <span className="text-sm text-muted-foreground">N/A</span>
+                    <span className="text-sm text-muted-foreground">لا يوجد</span>
                 )
             },
         },
         {
             accessorKey: "status",
-            header: "Status",
+            header: "الحالة",
             cell: ({ row }) => <UserStatusBadge status={row.original.status} />,
         },
         {
             accessorKey: "last_login",
-            header: "Last Login",
+            header: "آخر تسجيل دخول",
             cell: ({ row }) => {
                 const lastLogin = row.original.last_login
                 return lastLogin ? (
-                    <span className="text-sm">{format(new Date(lastLogin), "PPp")}</span>
+                    <span className="text-sm">{new Date(lastLogin).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                 ) : (
-                    <span className="text-sm text-muted-foreground">Never</span>
+                    <span className="text-sm text-muted-foreground">أبداً</span>
                 )
             },
         },
