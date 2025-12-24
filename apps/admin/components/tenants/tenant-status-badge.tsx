@@ -20,9 +20,22 @@ export function TenantStatusBadge({ status, className }: TenantStatusBadgeProps)
         }
     }
 
+    const getLabel = (status: string) => {
+        switch (status.toLowerCase()) {
+            case "active":
+                return "نشط"
+            case "suspended":
+                return "معلق"
+            case "inactive":
+                return "غير نشط"
+            default:
+                return status
+        }
+    }
+
     return (
         <Badge variant={getVariant(status)} className={className}>
-            {status.charAt(0).toUpperCase() + status.slice(1)}
+            {getLabel(status)}
         </Badge>
     )
 }

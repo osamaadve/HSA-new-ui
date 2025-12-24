@@ -29,10 +29,10 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 
 const createPrioritySchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters").max(50),
-    level: z.coerce.number().int().min(1, "Level must be at least 1").max(10, "Level must be at most 10"),
-    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color"),
-    response_time_hours: z.coerce.number().int().min(1, "Must be at least 1 hour").max(720, "Must be at most 720 hours"),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").max(50),
+    level: z.coerce.number().int().min(1, "المستوى يجب أن يكون 1 على الأقل").max(10, "المستوى يجب أن يكون 10 كحد أقصى"),
+    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "يجب أن يكون لوناً سداسي عشري صالحاً"),
+    response_time_hours: z.coerce.number().int().min(1, "يجب أن يكون ساعة واحدة على الأقل").max(720, "يجب أن يكون 720 ساعة كحد أقصى"),
     is_default: z.boolean().default(false),
 })
 
@@ -82,8 +82,8 @@ export function CreatePriorityModal({
             }
 
             toast({
-                title: "Success",
-                description: "Priority created successfully",
+                title: "تم بنجاح",
+                description: "تم إنشاء الأولوية بنجاح",
             })
 
             form.reset()
@@ -92,8 +92,8 @@ export function CreatePriorityModal({
         } catch (error) {
             console.error("Error creating priority:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to create priority",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في إنشاء الأولوية",
                 variant: "destructive",
             })
         } finally {
@@ -103,80 +103,78 @@ export function CreatePriorityModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Create New Priority</DialogTitle>
+                    <DialogTitle>إنشاء أولوية جديدة</DialogTitle>
                     <DialogDescription>
-                        Add a new ticket priority level to {tenant.name}
+                        إضافة مستوى أولوية جديد للتذاكر في {tenant.name}
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="name"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Name *</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الاسم *</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="e.g., Critical, High, Normal" {...field} />
+                                        <Input placeholder="مثال: حرجة، عالية، عادية" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="level"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Level (1-10) *</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" min={1} max={10} {...field} />
-                                        </FormControl>
-                                        <FormDescription>1 = Highest priority</FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                        <FormField
+                            control={form.control}
+                            name="level"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المستوى (1-10) *</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min={1} max={10} {...field} />
+                                    </FormControl>
+                                    <FormDescription>1 = أعلى أولوية</FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                            <FormField
-                                control={form.control}
-                                name="color"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Color *</FormLabel>
-                                        <FormControl>
-                                            <div className="flex gap-2">
-                                                <Input type="color" className="w-16 h-10" {...field} />
-                                                <Input
-                                                    type="text"
-                                                    placeholder="#808080"
-                                                    className="flex-1"
-                                                    {...field}
-                                                />
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="color"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>اللون *</FormLabel>
+                                    <FormControl>
+                                        <div className="flex gap-2">
+                                            <Input type="color" className="w-16 h-10" {...field} />
+                                            <Input
+                                                type="text"
+                                                placeholder="#808080"
+                                                className="flex-1"
+                                                {...field}
+                                            />
+                                        </div>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <FormField
                             control={form.control}
                             name="response_time_hours"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>SLA Response Time (hours) *</FormLabel>
+                                    <FormLabel>وقت الاستجابة SLA (ساعات) *</FormLabel>
                                     <FormControl>
                                         <Input type="number" min={1} max={720} {...field} />
                                     </FormControl>
                                     <FormDescription>
-                                        Expected response time in hours
+                                        وقت الاستجابة المتوقع بالساعات
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -194,29 +192,29 @@ export function CreatePriorityModal({
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <div className="space-y-1 leading-none">
+                                    <div className="space-y-1 leading-none mr-2">
                                         <FormLabel>
-                                            Set as default priority
+                                            تعيين كأولوية افتراضية
                                         </FormLabel>
                                         <FormDescription>
-                                            New tickets will use this priority by default
+                                            التذاكر الجديدة ستستخدم هذه الأولوية افتراضياً
                                         </FormDescription>
                                     </div>
                                 </FormItem>
                             )}
                         />
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={isLoading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={isLoading}>
-                                {isLoading ? "Creating..." : "Create Priority"}
+                                {isLoading ? "جاري الإنشاء..." : "إنشاء الأولوية"}
                             </Button>
                         </DialogFooter>
                     </form>

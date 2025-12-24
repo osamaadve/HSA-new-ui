@@ -138,8 +138,8 @@ export function EditTicketModal({
 
             if (Object.keys(changedFields).length === 0) {
                 toast({
-                    title: "No changes",
-                    description: "No fields were modified",
+                    title: "لا توجد تغييرات",
+                    description: "لم يتم تعديل أي حقول",
                 })
                 return
             }
@@ -157,8 +157,8 @@ export function EditTicketModal({
             }
 
             toast({
-                title: "Success",
-                description: "Ticket updated successfully",
+                title: "نجاح",
+                description: "تم تحديث التذكرة بنجاح",
             })
 
             onOpenChange(false)
@@ -166,8 +166,8 @@ export function EditTicketModal({
         } catch (error) {
             console.error("Error updating ticket:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to update ticket",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل تحديث التذكرة",
                 variant: "destructive",
             })
         } finally {
@@ -181,9 +181,9 @@ export function EditTicketModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Edit Ticket #{ticket.ticket_number}</DialogTitle>
+                    <DialogTitle>تعديل التذكرة #{ticket.ticket_number}</DialogTitle>
                     <DialogDescription>
-                        Update ticket details in {tenant.name}
+                        تحديث تفاصيل التذكرة في {tenant.name}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -194,7 +194,7 @@ export function EditTicketModal({
                             name="subject"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Subject</FormLabel>
+                                    <FormLabel>الموضوع</FormLabel>
                                     <FormControl>
                                         <Input {...field} />
                                     </FormControl>
@@ -208,7 +208,7 @@ export function EditTicketModal({
                             name="description"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Description</FormLabel>
+                                    <FormLabel>الوصف</FormLabel>
                                     <FormControl>
                                         <Textarea rows={4} {...field} />
                                     </FormControl>
@@ -223,11 +223,11 @@ export function EditTicketModal({
                                 name="status"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Status</FormLabel>
+                                        <FormLabel>الحالة</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select status" />
+                                                    <SelectValue placeholder="اختر الحالة" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
@@ -248,11 +248,11 @@ export function EditTicketModal({
                                 name="source"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Source</FormLabel>
+                                        <FormLabel>المصدر</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select source" />
+                                                    <SelectValue placeholder="اختر المصدر" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
@@ -275,11 +275,11 @@ export function EditTicketModal({
                                 name="priority_id"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Priority</FormLabel>
+                                        <FormLabel>الأولوية</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select priority" />
+                                                    <SelectValue placeholder="اختر الأولوية" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
@@ -300,20 +300,20 @@ export function EditTicketModal({
                                 name="category_id"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Category</FormLabel>
+                                        <FormLabel>الفئة</FormLabel>
                                         <Select
-                                            onValueChange={(value) => 
+                                            onValueChange={(value) =>
                                                 field.onChange(value === "none" ? null : value)
                                             }
                                             defaultValue={field.value || "none"}
                                         >
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select category" />
+                                                    <SelectValue placeholder="اختر الفئة" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="none">None</SelectItem>
+                                                <SelectItem value="none">لا يوجد</SelectItem>
                                                 {categories.map((category) => (
                                                     <SelectItem key={category.id} value={category.id}>
                                                         {category.name}
@@ -333,20 +333,20 @@ export function EditTicketModal({
                                 name="assignee_id"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Assignee</FormLabel>
+                                        <FormLabel>المكلف</FormLabel>
                                         <Select
-                                            onValueChange={(value) => 
+                                            onValueChange={(value) =>
                                                 field.onChange(value === "none" ? null : value)
                                             }
                                             defaultValue={field.value || "none"}
                                         >
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select assignee" />
+                                                    <SelectValue placeholder="اختر المكلف" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="none">Unassigned</SelectItem>
+                                                <SelectItem value="none">غير معين</SelectItem>
                                                 {users
                                                     .filter((u) => u.id !== ticket.requester_id)
                                                     .map((user) => (
@@ -366,20 +366,20 @@ export function EditTicketModal({
                                 name="team_id"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Team</FormLabel>
+                                        <FormLabel>الفريق</FormLabel>
                                         <Select
-                                            onValueChange={(value) => 
+                                            onValueChange={(value) =>
                                                 field.onChange(value === "none" ? null : value)
                                             }
                                             defaultValue={field.value || "none"}
                                         >
                                             <FormControl>
                                                 <SelectTrigger>
-                                                    <SelectValue placeholder="Select team" />
+                                                    <SelectValue placeholder="اختر الفريق" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                <SelectItem value="none">No Team</SelectItem>
+                                                <SelectItem value="none">لا يوجد فريق</SelectItem>
                                                 {teams.map((team) => (
                                                     <SelectItem key={team.id} value={team.id}>
                                                         {team.name}
@@ -398,12 +398,12 @@ export function EditTicketModal({
                             name="due_date"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Due Date</FormLabel>
+                                    <FormLabel>تاريخ الاستحقاق</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" {...field} value={field.value || ""} />
                                     </FormControl>
                                     <FormDescription>
-                                        Optional deadline for ticket resolution
+                                        موعد نهائي اختياري لحل التذكرة
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -411,15 +411,15 @@ export function EditTicketModal({
                         />
 
                         <div className="rounded-lg bg-muted p-4">
-                            <h4 className="font-medium mb-2">Ticket Info</h4>
+                            <h4 className="font-medium mb-2">معلومات التذكرة</h4>
                             <div className="grid grid-cols-2 gap-2 text-sm">
                                 <div>
-                                    <span className="text-muted-foreground">Ticket #:</span>{" "}
+                                    <span className="text-muted-foreground">تذكرة #:</span>{" "}
                                     <span className="font-medium">{ticket.ticket_number}</span>
                                 </div>
                                 <div>
-                                    <span className="text-muted-foreground">Requester:</span>{" "}
-                                    <span className="font-medium">{ticket.requester_name || "Unknown"}</span>
+                                    <span className="text-muted-foreground">مقدم الطلب:</span>{" "}
+                                    <span className="font-medium">{ticket.requester_name || "غير معروف"}</span>
                                 </div>
                             </div>
                         </div>
@@ -431,10 +431,10 @@ export function EditTicketModal({
                                 onClick={() => onOpenChange(false)}
                                 disabled={isLoading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={isLoading}>
-                                {isLoading ? "Saving..." : "Save Changes"}
+                                {isLoading ? "جاري الحفظ..." : "حفظ التغييرات"}
                             </Button>
                         </DialogFooter>
                     </form>

@@ -40,7 +40,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     const [createModalOpen, setCreateModalOpen] = useState(false)
     const [editModalOpen, setEditModalOpen] = useState(false)
     const [selectedUser, setSelectedUser] = useState<TenantUser | null>(null)
-    
+
     // Filters and pagination
     const [search, setSearch] = useState("")
     const [roleFilter, setRoleFilter] = useState<string>("")
@@ -52,7 +52,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     const fetchUsers = async () => {
         try {
             setLoading(true)
-            
+
             // Build query params
             const params = new URLSearchParams()
             params.set('limit', limit.toString())
@@ -60,11 +60,11 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             if (search && search.trim()) params.set('search', search.trim())
             if (roleFilter && roleFilter !== 'all') params.set('role', roleFilter)
             if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter)
-            
+
             const response = await fetch(`/api/admin/tenants/${tenant.id}/users?${params}`)
             if (!response.ok) throw new Error("Failed to fetch users")
             const data = await response.json()
-            
+
             // New API returns { success, users, total }
             if (data.success && data.users) {
                 setUsers(data.users || [])
@@ -75,8 +75,8 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
         } catch (error) {
             console.error("Error fetching users:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to load users",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحميل المستخدمين",
                 variant: "destructive",
             })
             setUsers([]) // Clear users on error
@@ -102,7 +102,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     }
 
     const handleDeactivate = async (userId: string) => {
-        if (!confirm("Are you sure you want to deactivate this user?")) return
+        if (!confirm("هل أنت متأكد من إلغاء تفعيل هذا المستخدم؟")) return
 
         try {
             const response = await fetch(`/api/admin/tenants/${tenant.id}/users/${userId}`, {
@@ -112,15 +112,15 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             if (!response.ok) throw new Error("Failed to deactivate user")
 
             toast({
-                title: "Success",
-                description: "User deactivated successfully",
+                title: "تم بنجاح",
+                description: "تم إلغاء تفعيل المستخدم بنجاح",
             })
             fetchUsers()
         } catch (error) {
             console.error("Error deactivating user:", error)
             toast({
-                title: "Error",
-                description: "Failed to deactivate user",
+                title: "خطأ",
+                description: "فشل في إلغاء تفعيل المستخدم",
                 variant: "destructive",
             })
         }
@@ -129,7 +129,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     const columns: ColumnDef<TenantUser>[] = [
         {
             accessorKey: "full_name",
-            header: "Name",
+            header: "الاسم",
             cell: ({ row }) => (
                 <div className="flex flex-col">
                     <span className="font-medium">{row.original.full_name || row.original.email}</span>
@@ -139,7 +139,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
         },
         {
             accessorKey: "role",
-            header: "Role",
+            header: "الدور",
             cell: ({ row }) => {
                 const role = row.original.role
                 const icon = {
@@ -159,25 +159,25 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
         },
         {
             accessorKey: "team_name",
-            header: "Team",
+            header: "الفريق",
             cell: ({ row }) => row.original.team_name || "-",
         },
         {
             accessorKey: "is_active",
-            header: "Status",
+            header: "الحالة",
             cell: ({ row }) => (
                 <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                    {row.original.is_active ? "Active" : "Inactive"}
+                    {row.original.is_active ? "نشط" : "غير نشط"}
                 </Badge>
             ),
         },
         {
             accessorKey: "last_login",
-            header: "Last Login",
+            header: "آخر دخول",
             cell: ({ row }) => {
                 return row.original.last_login
                     ? format(new Date(row.original.last_login), "PP p")
-                    : "Never"
+                    : "لم يدخل بعد"
             },
         },
         {
@@ -194,17 +194,17 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => navigator.clipboard.writeText(user.id)}>
-                                Copy ID
+                                نسخ المعرف
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => handleEdit(user)}>Edit Details</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEdit(user)}>تعديل التفاصيل</DropdownMenuItem>
                             <DropdownMenuItem
                                 className="text-red-600"
                                 onClick={() => handleDeactivate(user.id)}
                             >
-                                Deactivate User
+                                إلغاء التفعيل
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -219,10 +219,10 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
     return (
         <div className="space-y-4">
             <div className="flex justify-between items-center">
-                <h3 className="text-lg font-medium">Users ({total})</h3>
+                <h3 className="text-lg font-medium">المستخدمون ({total})</h3>
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add User
+                    <Plus className="ml-2 h-4 w-4" />
+                    إضافة مستخدم
                 </Button>
             </div>
 
@@ -230,7 +230,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             <div className="flex flex-wrap gap-2 items-center">
                 <div className="flex-1 min-w-[200px]">
                     <Input
-                        placeholder="Search by name or email..."
+                        placeholder="البحث بالاسم أو البريد..."
                         value={search}
                         onChange={(e) => {
                             setSearch(e.target.value)
@@ -243,13 +243,13 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                     setPage(1)
                 }}>
                     <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Filter by role" />
+                        <SelectValue placeholder="تصفية بالدور" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All Roles</SelectItem>
-                        <SelectItem value="customer">Customer</SelectItem>
-                        <SelectItem value="support_agent">Support Agent</SelectItem>
-                        <SelectItem value="support_manager">Support Manager</SelectItem>
+                        <SelectItem value="all">جميع الأدوار</SelectItem>
+                        <SelectItem value="customer">عميل</SelectItem>
+                        <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                        <SelectItem value="support_manager">مدير دعم</SelectItem>
                     </SelectContent>
                 </Select>
                 <Select value={statusFilter || 'all'} onValueChange={(value) => {
@@ -257,18 +257,18 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                     setPage(1)
                 }}>
                     <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Filter by status" />
+                        <SelectValue placeholder="تصفية بالحالة" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="true">Active</SelectItem>
-                        <SelectItem value="false">Inactive</SelectItem>
+                        <SelectItem value="all">جميع الحالات</SelectItem>
+                        <SelectItem value="true">نشط</SelectItem>
+                        <SelectItem value="false">غير نشط</SelectItem>
                     </SelectContent>
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="mr-2 h-4 w-4" />
-                        Clear Filters
+                        <X className="ml-2 h-4 w-4" />
+                        مسح الفلاتر
                     </Button>
                 )}
             </div>
@@ -284,7 +284,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             {totalPages > 1 && (
                 <div className="flex items-center justify-between">
                     <div className="text-sm text-muted-foreground">
-                        Page {page} of {totalPages} • Showing {users.length} of {total} users
+                        صفحة {page} من {totalPages} • عرض {users.length} من {total} مستخدم
                     </div>
                     <div className="flex gap-2">
                         <Button
@@ -293,7 +293,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             onClick={() => setPage(p => Math.max(1, p - 1))}
                             disabled={page === 1 || loading}
                         >
-                            Previous
+                            السابق
                         </Button>
                         <Button
                             variant="outline"
@@ -301,7 +301,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                             disabled={page >= totalPages || loading}
                         >
-                            Next
+                            التالي
                         </Button>
                     </div>
                 </div>

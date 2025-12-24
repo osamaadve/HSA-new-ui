@@ -45,13 +45,13 @@ interface NotificationEventConfig {
 }
 
 const NOTIFICATION_EVENTS = [
-    { id: "ticket_created", name: "Ticket Created" },
-    { id: "ticket_assigned", name: "Ticket Assigned" },
-    { id: "ticket_status_changed", name: "Ticket Status Changed" },
-    { id: "ticket_resolved", name: "Ticket Resolved" },
-    { id: "new_customer_message", name: "New Customer Message" },
-    { id: "sla_breach_warning", name: "SLA Breach Warning" },
-    { id: "team_assignment", name: "Team Assignment" },
+    { id: "ticket_created", name: "تم إنشاء تذكرة" },
+    { id: "ticket_assigned", name: "تم تعيين تذكرة" },
+    { id: "ticket_status_changed", name: "تغيرت حالة التذكرة" },
+    { id: "ticket_resolved", name: "تم حل التذكرة" },
+    { id: "new_customer_message", name: "رسالة عميل جديدة" },
+    { id: "sla_breach_warning", name: "تحذير انتهاك SLA" },
+    { id: "team_assignment", name: "تعيين فريق" },
 ]
 
 export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabProps) {
@@ -89,18 +89,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 body: JSON.stringify(settings),
             })
 
-            if (!response.ok) throw new Error("Failed to save notification settings")
+            if (!response.ok) throw new Error("فشل في حفظ إعدادات الإشعارات")
 
             toast({
-                title: "Success",
-                description: "Notification settings saved successfully",
+                title: "تم بنجاح",
+                description: "تم حفظ إعدادات الإشعارات بنجاح",
                 variant: "success",
             })
         } catch (error) {
             console.error("Error saving notification settings:", error)
             toast({
-                title: "Error",
-                description: "Failed to save notification settings",
+                title: "خطأ",
+                description: "فشل في حفظ إعدادات الإشعارات",
                 variant: "destructive",
             })
         } finally {
@@ -116,18 +116,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 body: JSON.stringify({ channel }),
             })
 
-            if (!response.ok) throw new Error("Failed to send test notification")
+            if (!response.ok) throw new Error("فشل في إرسال إشعار الاختبار")
 
             toast({
-                title: "Success",
-                description: `Test ${channel} notification sent`,
+                title: "تم بنجاح",
+                description: `تم إرسال إشعار اختبار ${channel}`,
                 variant: "success",
             })
         } catch (error) {
             console.error("Error sending test notification:", error)
             toast({
-                title: "Error",
-                description: `Failed to send test ${channel} notification`,
+                title: "خطأ",
+                description: `فشل في إرسال إشعار اختبار ${channel}`,
                 variant: "destructive",
             })
         }
@@ -153,18 +153,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 <CardHeader>
                     <div className="flex items-center gap-2">
                         <Mail className="h-5 w-5" />
-                        <CardTitle>Email Notifications</CardTitle>
+                        <CardTitle>إشعارات البريد الإلكتروني</CardTitle>
                     </div>
                     <CardDescription>
-                        Configure email notification settings for this tenant
+                        تكوين إعدادات إشعارات البريد الإلكتروني لهذا المستأجر
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label htmlFor="email-enabled">Enable Email Notifications</Label>
+                            <Label htmlFor="email-enabled">تمكين إشعارات البريد الإلكتروني</Label>
                             <p className="text-sm text-muted-foreground">
-                                Send notifications via email to users
+                                إرسال الإشعارات عبر البريد الإلكتروني للمستخدمين
                             </p>
                         </div>
                         <Switch
@@ -179,19 +179,19 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                     {settings.email_enabled && (
                         <div className="grid gap-4 pt-4 border-t">
                             <div className="grid gap-2">
-                                <Label htmlFor="email-from-name">From Name</Label>
+                                <Label htmlFor="email-from-name">اسم المرسل</Label>
                                 <Input
                                     id="email-from-name"
                                     value={settings.email_from_name}
                                     onChange={(e) =>
                                         setSettings({ ...settings, email_from_name: e.target.value })
                                     }
-                                    placeholder="Support Team"
+                                    placeholder="فريق الدعم"
                                 />
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="email-from-address">From Email Address</Label>
+                                <Label htmlFor="email-from-address">عنوان بريد المرسل</Label>
                                 <Input
                                     id="email-from-address"
                                     type="email"
@@ -204,7 +204,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="email-reply-to">Reply-To Email</Label>
+                                <Label htmlFor="email-reply-to">بريد الرد</Label>
                                 <Input
                                     id="email-reply-to"
                                     type="email"
@@ -221,7 +221,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                 size="sm"
                                 onClick={() => handleTestNotification("email")}
                             >
-                                Send Test Email
+                                إرسال بريد اختبار
                             </Button>
                         </div>
                     )}
@@ -233,18 +233,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 <CardHeader>
                     <div className="flex items-center gap-2">
                         <Bell className="h-5 w-5" />
-                        <CardTitle>In-App Notifications</CardTitle>
+                        <CardTitle>إشعارات داخل التطبيق</CardTitle>
                     </div>
                     <CardDescription>
-                        Configure in-app notification preferences
+                        تكوين تفضيلات الإشعارات داخل التطبيق
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label htmlFor="in-app-enabled">Enable In-App Notifications</Label>
+                            <Label htmlFor="in-app-enabled">تمكين الإشعارات داخل التطبيق</Label>
                             <p className="text-sm text-muted-foreground">
-                                Show notifications within the application
+                                إظهار الإشعارات داخل التطبيق
                             </p>
                         </div>
                         <Switch
@@ -258,7 +258,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
 
                     {settings.in_app_enabled && (
                         <div className="grid gap-2 pt-4 border-t">
-                            <Label htmlFor="retention-days">Notification Retention (days)</Label>
+                            <Label htmlFor="retention-days">مدة الاحتفاظ بالإشعارات (بالأيام)</Label>
                             <Input
                                 id="retention-days"
                                 type="number"
@@ -273,7 +273,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                 }
                             />
                             <p className="text-sm text-muted-foreground">
-                                How long to keep notifications before auto-deletion (7-90 days)
+                                مدة الاحتفاظ بالإشعارات قبل الحذف التلقائي (7-90 يومًا)
                             </p>
                         </div>
                     )}
@@ -285,18 +285,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 <CardHeader>
                     <div className="flex items-center gap-2">
                         <MessageSquare className="h-5 w-5" />
-                        <CardTitle>Slack Integration</CardTitle>
+                        <CardTitle>ربط Slack</CardTitle>
                     </div>
                     <CardDescription>
-                        Send notifications to a Slack channel
+                        إرسال الإشعارات إلى قناة Slack
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label htmlFor="slack-enabled">Enable Slack Notifications</Label>
+                            <Label htmlFor="slack-enabled">تمكين إشعارات Slack</Label>
                             <p className="text-sm text-muted-foreground">
-                                Post notifications to Slack
+                                نشر الإشعارات على Slack
                             </p>
                         </div>
                         <Switch
@@ -311,7 +311,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                     {settings.slack_enabled && (
                         <div className="grid gap-4 pt-4 border-t">
                             <div className="grid gap-2">
-                                <Label htmlFor="slack-webhook">Webhook URL</Label>
+                                <Label htmlFor="slack-webhook">رابط Webhook</Label>
                                 <Input
                                     id="slack-webhook"
                                     type="url"
@@ -322,12 +322,12 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                     placeholder="https://hooks.slack.com/services/..."
                                 />
                                 <p className="text-sm text-muted-foreground">
-                                    Get this from Slack's Incoming Webhooks app
+                                    احصل على هذا من تطبيق Incoming Webhooks في Slack
                                 </p>
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="slack-channel">Channel</Label>
+                                <Label htmlFor="slack-channel">القناة</Label>
                                 <Input
                                     id="slack-channel"
                                     value={settings.slack_channel}
@@ -344,7 +344,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                 onClick={() => handleTestNotification("slack")}
                                 disabled={!settings.slack_webhook_url}
                             >
-                                Test Slack Connection
+                                اختبار اتصال Slack
                             </Button>
                         </div>
                     )}
@@ -356,18 +356,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                 <CardHeader>
                     <div className="flex items-center gap-2">
                         <Smartphone className="h-5 w-5" />
-                        <CardTitle>Discord Integration</CardTitle>
+                        <CardTitle>ربط Discord</CardTitle>
                     </div>
                     <CardDescription>
-                        Send notifications to a Discord channel
+                        إرسال الإشعارات إلى قناة Discord
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label htmlFor="discord-enabled">Enable Discord Notifications</Label>
+                            <Label htmlFor="discord-enabled">تمكين إشعارات Discord</Label>
                             <p className="text-sm text-muted-foreground">
-                                Post notifications to Discord
+                                نشر الإشعارات على Discord
                             </p>
                         </div>
                         <Switch
@@ -382,7 +382,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                     {settings.discord_enabled && (
                         <div className="grid gap-4 pt-4 border-t">
                             <div className="grid gap-2">
-                                <Label htmlFor="discord-webhook">Webhook URL</Label>
+                                <Label htmlFor="discord-webhook">رابط Webhook</Label>
                                 <Input
                                     id="discord-webhook"
                                     type="url"
@@ -393,7 +393,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                     placeholder="https://discord.com/api/webhooks/..."
                                 />
                                 <p className="text-sm text-muted-foreground">
-                                    Get this from Discord's channel settings → Integrations → Webhooks
+                                    احصل على هذا من إعدادات قناة Discord ← Integrations ← Webhooks
                                 </p>
                             </div>
 
@@ -403,7 +403,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                 onClick={() => handleTestNotification("discord")}
                                 disabled={!settings.discord_webhook_url}
                             >
-                                Test Discord Connection
+                                اختبار اتصال Discord
                             </Button>
                         </div>
                     )}
@@ -413,18 +413,18 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
             {/* Event Configuration */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Notification Events</CardTitle>
+                    <CardTitle>أحداث الإشعارات</CardTitle>
                     <CardDescription>
-                        Configure which events trigger notifications on each channel
+                        تكوين الأحداث التي تطلق الإشعارات لكل قناة
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Event</TableHead>
-                                <TableHead className="text-center">Email</TableHead>
-                                <TableHead className="text-center">In-App</TableHead>
+                                <TableHead>الحدث</TableHead>
+                                <TableHead className="text-center">البريد الإلكتروني</TableHead>
+                                <TableHead className="text-center">داخل التطبيق</TableHead>
                                 <TableHead className="text-center">Slack</TableHead>
                                 <TableHead className="text-center">Discord</TableHead>
                             </TableRow>
@@ -479,7 +479,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
             {/* Save Button */}
             <div className="flex justify-end gap-2">
                 <Button onClick={handleSave} disabled={loading}>
-                    {loading ? "Saving..." : "Save Notification Settings"}
+                    {loading ? "جاري الحفظ..." : "حفظ إعدادات الإشعارات"}
                 </Button>
             </div>
         </div>

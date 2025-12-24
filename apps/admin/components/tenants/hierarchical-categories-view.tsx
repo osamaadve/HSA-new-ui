@@ -75,7 +75,7 @@ export function HierarchicalCategoriesView({
             <div className="flex items-center justify-center py-8 text-muted-foreground">
                 <div className="flex items-center gap-2">
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    <span>Loading categories...</span>
+                    <span>جاري تحميل الفئات...</span>
                 </div>
             </div>
         )
@@ -84,7 +84,7 @@ export function HierarchicalCategoriesView({
     if (categories.length === 0) {
         return (
             <div className="flex items-center justify-center py-8 text-muted-foreground">
-                No categories found
+                لا توجد فئات
             </div>
         )
     }
@@ -227,7 +227,7 @@ export function HierarchicalCategoriesView({
                                         {subCategory.response_time_hours != null && (
                                             <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
                                                 <Clock className="h-3 w-3" />
-                                                <span>{subCategory.response_time_hours}h استجابة</span>
+                                                <span>{subCategory.response_time_hours} ساعة استجابة</span>
                                             </div>
                                         )}
 
@@ -235,7 +235,7 @@ export function HierarchicalCategoriesView({
                                         {subCategory.resolution_time_hours != null && (
                                             <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
                                                 <Clock className="h-3 w-3" />
-                                                <span>{subCategory.resolution_time_hours}h حل</span>
+                                                <span>{subCategory.resolution_time_hours} ساعة حل</span>
                                             </div>
                                         )}
 

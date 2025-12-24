@@ -17,7 +17,7 @@ export function TenantsTable({ data, onUpdate }: TenantsTableProps) {
     const columns: TableColumn<Tenant>[] = [
         {
             key: "name",
-            label: "Tenant",
+            label: "المستأجر",
             sortable: true,
             render: (_, row): React.ReactNode => (
                 <div>
@@ -28,7 +28,7 @@ export function TenantsTable({ data, onUpdate }: TenantsTableProps) {
         },
         {
             key: "subscription_tier",
-            label: "Plan",
+            label: "الخطة",
             render: (value): React.ReactNode => (
                 <Badge variant={value === "enterprise" ? "default" : "secondary"} size="sm" className="capitalize">
                     {String(value || '')}
@@ -37,24 +37,24 @@ export function TenantsTable({ data, onUpdate }: TenantsTableProps) {
         },
         {
             key: "status",
-            label: "Status",
+            label: "الحالة",
             render: (value): React.ReactNode => <TenantStatusBadge status={String(value || '')} />,
         },
         {
             key: "user_count",
-            label: "Users",
+            label: "المستخدمين",
             sortable: true,
             render: (value): React.ReactNode => <span>{Number(value) || 0}</span>,
         },
         {
             key: "created_at",
-            label: "Created",
+            label: "تاريخ الإنشاء",
             sortable: true,
             render: (value): React.ReactNode => <span>{format(new Date(String(value)), "PP")}</span>,
         },
         {
             key: "actions",
-            label: "Actions",
+            label: "إجراءات",
             align: "right",
             render: (_, row): React.ReactNode => <TenantActions tenant={row} onUpdate={onUpdate} />,
         },
