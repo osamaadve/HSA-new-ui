@@ -37,13 +37,13 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantUser } from "@/lib/types/tenant"
 
 const formSchema = z.object({
-    email: z.string().email("Invalid email address").optional(),
-    full_name: z.string().min(2, "Name must be at least 2 characters").optional(),
+    email: z.string().email("البريد الإلكتروني غير صالح").optional(),
+    full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").optional(),
     role: z.enum(["customer", "support_agent", "support_manager", "system_admin"]).optional(),
-    team_id: z.string().uuid("Must be a valid UUID").optional().nullable(),
-    avatar_url: z.string().url("Must be a valid URL").optional().nullable(),
+    team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
+    avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
     is_active: z.boolean().optional(),
-    password: z.string().min(6, "Password must be at least 6 characters").optional().or(z.literal('')),
+    password: z.string().min(6, "يجب أن تكون كلمة المرور 6 أحرف على الأقل").optional().or(z.literal('')),
 })
 
 interface EditUserModalProps {
@@ -83,11 +83,11 @@ export function EditUserModal({
         if (user && open) {
             form.reset({
                 email: user.email || "",
-                full_name: user.full_name || "",
+                full_name: (user as any).full_name || "",
                 role: user.role,
                 team_id: user.team_id || null,
                 avatar_url: user.avatar_url || null,
-                is_active: user.status ?? true,
+                is_active: (user as any).status === 'active' || (user as any).is_active === true,
                 password: "",
             })
         }
@@ -102,11 +102,13 @@ export function EditUserModal({
             // Only send fields that have changed
             const updates: any = {}
             if (values.email && values.email !== user.email) updates.email = values.email
-            if (values.full_name && values.full_name !== user.full_name) updates.full_name = values.full_name
+            if (values.full_name && values.full_name !== (user as any).full_name) updates.full_name = values.full_name
             if (values.role && values.role !== user.role) updates.role = values.role
             if (values.team_id !== user.team_id) updates.team_id = values.team_id
             if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
-            if (values.is_active !== undefined && values.is_active !== user.is_active) {
+
+            const currentStatus = (user as any).status === 'active' || (user as any).is_active === true;
+            if (values.is_active !== undefined && values.is_active !== currentStatus) {
                 updates.is_active = values.is_active
             }
             if (values.password && values.password.trim() !== '') {
@@ -131,16 +133,16 @@ export function EditUserModal({
             }
 
             toast({
-                title: "Success",
-                description: "User updated successfully",
+                title: "تم بنجاح",
+                description: "تم تحديث المستخدم بنجاح",
             })
             onSuccess()
             onOpenChange(false)
         } catch (error) {
             console.error("Error updating user:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to update user",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحديث المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -150,22 +152,22 @@ export function EditUserModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Edit User</DialogTitle>
+                    <DialogTitle>تعديل المستخدم</DialogTitle>
                     <DialogDescription>
-                        Update user details for {user?.email || "user"} in {tenant.name}.
+                        تحديث بيانات المستخدم {user?.email || "المستخدم"} في {tenant.name}.
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="email"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Email</FormLabel>
+                                    <FormLabel>البريد الإلكتروني</FormLabel>
                                     <FormControl>
                                         <Input placeholder="john@example.com" {...field} />
                                     </FormControl>
@@ -179,9 +181,9 @@ export function EditUserModal({
                             name="full_name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Full Name</FormLabel>
+                                    <FormLabel>الاسم الكامل</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="John Doe" {...field} />
+                                        <Input placeholder="محمد أحمد" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -193,18 +195,18 @@ export function EditUserModal({
                             name="role"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Role</FormLabel>
+                                    <FormLabel>الدور</FormLabel>
                                     <Select onValueChange={field.onChange} value={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
-                                                <SelectValue placeholder="Select a role" />
+                                                <SelectValue placeholder="اختر الدور" />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            <SelectItem value="customer">Customer</SelectItem>
-                                            <SelectItem value="support_agent">Support Agent</SelectItem>
-                                            <SelectItem value="support_manager">Support Manager</SelectItem>
-                                            <SelectItem value="system_admin">System Admin</SelectItem>
+                                            <SelectItem value="customer">عميل</SelectItem>
+                                            <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                            <SelectItem value="support_manager">مدير دعم</SelectItem>
+                                            <SelectItem value="system_admin">مسؤول نظام</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <FormMessage />
@@ -217,16 +219,16 @@ export function EditUserModal({
                             name="team_id"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Team ID (Optional)</FormLabel>
+                                    <FormLabel>معرف الفريق (اختياري)</FormLabel>
                                     <FormControl>
                                         <Input
-                                            placeholder="UUID of team"
+                                            placeholder="معرف الفريق"
                                             {...field}
                                             value={field.value || ""}
                                         />
                                     </FormControl>
                                     <FormDescription>
-                                        Leave empty to remove team assignment
+                                        اتركه فارغاً لإزالة تعيين الفريق
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -238,7 +240,7 @@ export function EditUserModal({
                             name="avatar_url"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Avatar URL (Optional)</FormLabel>
+                                    <FormLabel>رابط الصورة (اختياري)</FormLabel>
                                     <FormControl>
                                         <Input
                                             placeholder="https://example.com/avatar.jpg"
@@ -256,19 +258,19 @@ export function EditUserModal({
                             name="password"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>New Password (Optional)</FormLabel>
+                                    <FormLabel>كلمة مرور جديدة (اختياري)</FormLabel>
                                     <FormControl>
                                         <div className="relative">
                                             <Input
                                                 type={showPassword ? "text" : "password"}
-                                                placeholder="Leave empty to keep current password"
+                                                placeholder="اتركه فارغاً للاحتفاظ بكلمة المرور الحالية"
                                                 {...field}
                                             />
                                             <Button
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                                                className="absolute left-0 top-0 h-full px-3 hover:bg-transparent"
                                                 onClick={() => setShowPassword(!showPassword)}
                                             >
                                                 {showPassword ? (
@@ -280,7 +282,7 @@ export function EditUserModal({
                                         </div>
                                     </FormControl>
                                     <FormDescription>
-                                        Enter a new password only if you want to change it
+                                        أدخل كلمة مرور جديدة فقط إذا أردت تغييرها
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
@@ -291,11 +293,11 @@ export function EditUserModal({
                             control={form.control}
                             name="is_active"
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-4">
                                     <div className="space-y-0.5">
-                                        <FormLabel className="text-base">Active Status</FormLabel>
+                                        <FormLabel className="text-base">حالة التفعيل</FormLabel>
                                         <FormDescription>
-                                            Inactive users cannot access the system
+                                            المستخدمون غير النشطين لا يمكنهم الوصول للنظام
                                         </FormDescription>
                                     </div>
                                     <FormControl>
@@ -308,18 +310,18 @@ export function EditUserModal({
                             )}
                         />
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={loading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
+                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                حفظ التغييرات
                             </Button>
                         </DialogFooter>
                     </form>

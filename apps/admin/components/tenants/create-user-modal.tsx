@@ -261,10 +261,10 @@ export function CreateUserModal({
             const data = await response.json()
 
             toast({
-                title: "Success",
+                title: "تم بنجاح",
                 description: data.created_new_auth_user
-                    ? `User created successfully${values.send_invite && !values.password ? '. A password reset email has been sent.' : ''}`
-                    : "User created successfully",
+                    ? `تم إنشاء المستخدم بنجاح${values.send_invite && !values.password ? '. تم إرسال بريد إعادة تعيين كلمة المرور' : ''}`
+                    : "تم إنشاء المستخدم بنجاح",
             })
             createForm.reset()
             onSuccess()
@@ -272,8 +272,8 @@ export function CreateUserModal({
         } catch (error) {
             console.error("Error creating user:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to create user",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في إنشاء المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -296,8 +296,8 @@ export function CreateUserModal({
             }
 
             toast({
-                title: "Success",
-                description: "User assigned to tenant successfully",
+                title: "تم بنجاح",
+                description: "تم تعيين المستخدم للمستأجر بنجاح",
             })
             assignForm.reset()
             onSuccess()
@@ -305,8 +305,8 @@ export function CreateUserModal({
         } catch (error) {
             console.error("Error assigning user:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to assign user",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تعيين المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -316,11 +316,11 @@ export function CreateUserModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Add User to {tenant.name}</DialogTitle>
+                    <DialogTitle>إضافة مستخدم إلى {tenant.name}</DialogTitle>
                     <DialogDescription>
-                        Create a new user or assign an existing user to this tenant.
+                        إنشاء مستخدم جديد أو تعيين مستخدم موجود لهذا المستأجر.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -328,24 +328,24 @@ export function CreateUserModal({
                     <TabsList className="grid w-full grid-cols-2">
                         <TabsTrigger value="create" className="flex items-center gap-2">
                             <UserPlus className="h-4 w-4" />
-                            Create New
+                            إنشاء جديد
                         </TabsTrigger>
                         <TabsTrigger value="assign" className="flex items-center gap-2">
                             <UserCheck className="h-4 w-4" />
-                            Assign Existing
+                            تعيين موجود
                         </TabsTrigger>
                     </TabsList>
 
                     {/* Create New User Tab */}
                     <TabsContent value="create" className="mt-4">
                         <Form {...createForm}>
-                            <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="space-y-4">
+                            <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
                                     control={createForm.control}
                                     name="email"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Email *</FormLabel>
+                                            <FormLabel>البريد الإلكتروني *</FormLabel>
                                             <FormControl>
                                                 <Input placeholder="john@example.com" {...field} />
                                             </FormControl>
@@ -359,9 +359,9 @@ export function CreateUserModal({
                                     name="full_name"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Full Name *</FormLabel>
+                                            <FormLabel>الاسم الكامل *</FormLabel>
                                             <FormControl>
-                                                <Input placeholder="John Doe" {...field} />
+                                                <Input placeholder="محمد أحمد" {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -373,17 +373,17 @@ export function CreateUserModal({
                                     name="role"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Role *</FormLabel>
+                                            <FormLabel>الدور *</FormLabel>
                                             <Select onValueChange={field.onChange} defaultValue={field.value}>
                                                 <FormControl>
                                                     <SelectTrigger>
-                                                        <SelectValue placeholder="Select a role" />
+                                                        <SelectValue placeholder="اختر الدور" />
                                                     </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
-                                                    <SelectItem value="customer">Customer</SelectItem>
-                                                    <SelectItem value="support_agent">Support Agent</SelectItem>
-                                                    <SelectItem value="support_manager">Support Manager</SelectItem>
+                                                    <SelectItem value="customer">عميل</SelectItem>
+                                                    <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                                    <SelectItem value="support_manager">مدير دعم</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                             <FormMessage />
@@ -429,13 +429,13 @@ export function CreateUserModal({
                                     control={createForm.control}
                                     name="password"
                                     render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Password (Optional)</FormLabel>
+                                        <FormItem className="col-span-1 md:col-span-2">
+                                            <FormLabel>كلمة المرور (اختياري)</FormLabel>
                                             <FormControl>
-                                                <Input type="password" placeholder="Leave empty to auto-generate" {...field} />
+                                                <Input type="password" placeholder="اتركه فارغاً للإنشاء التلقائي" {...field} />
                                             </FormControl>
                                             <FormDescription>
-                                                If left empty, a password reset email will be sent
+                                                إذا ترك فارغاً، سيتم إرسال بريد إعادة تعيين كلمة المرور
                                             </FormDescription>
                                             <FormMessage />
                                         </FormItem>
@@ -446,11 +446,11 @@ export function CreateUserModal({
                                     control={createForm.control}
                                     name="send_invite"
                                     render={({ field }) => (
-                                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                        <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-3">
                                             <div className="space-y-0.5">
-                                                <FormLabel>Send Invite Email</FormLabel>
+                                                <FormLabel>إرسال دعوة بالبريد</FormLabel>
                                                 <FormDescription>
-                                                    Send password reset email to the user
+                                                    إرسال بريد إعادة تعيين كلمة المرور للمستخدم
                                                 </FormDescription>
                                             </div>
                                             <FormControl>
@@ -463,18 +463,18 @@ export function CreateUserModal({
                                     )}
                                 />
 
-                                <DialogFooter>
+                                <DialogFooter className="col-span-1 md:col-span-2">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         onClick={() => onOpenChange(false)}
                                         disabled={loading}
                                     >
-                                        Cancel
+                                        إلغاء
                                     </Button>
                                     <Button type="submit" disabled={loading}>
-                                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        Create User
+                                        {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                        إنشاء المستخدم
                                     </Button>
                                 </DialogFooter>
                             </form>
@@ -484,27 +484,27 @@ export function CreateUserModal({
                     {/* Assign Existing User Tab */}
                     <TabsContent value="assign" className="mt-4">
                         <Form {...assignForm}>
-                            <form onSubmit={assignForm.handleSubmit(onAssignSubmit)} className="space-y-4">
+                            <form onSubmit={assignForm.handleSubmit(onAssignSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
                                     control={assignForm.control}
                                     name="auth_user_id"
                                     render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Search Existing User *</FormLabel>
+                                        <FormItem className="col-span-1 md:col-span-2">
+                                            <FormLabel>البحث عن مستخدم موجود *</FormLabel>
                                             <FormControl>
                                                 <Combobox
                                                     options={authUsers}
                                                     value={field.value}
                                                     onValueChange={field.onChange}
                                                     onSearch={setAuthUserQuery}
-                                                    placeholder="Search by email..."
-                                                    searchPlaceholder="Type email to search..."
-                                                    emptyText="Type at least 2 characters to search"
+                                                    placeholder="ابحث بالبريد..."
+                                                    searchPlaceholder="اكتب البريد للبحث..."
+                                                    emptyText="اكتب حرفين على الأقل للبحث"
                                                     loading={authUsersLoading}
                                                 />
                                             </FormControl>
                                             <FormDescription>
-                                                Search for users in the system by their email
+                                                البحث عن المستخدمين في النظام بالبريد الإلكتروني
                                             </FormDescription>
                                             <FormMessage />
                                         </FormItem>
@@ -516,9 +516,9 @@ export function CreateUserModal({
                                     name="email"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Email</FormLabel>
+                                            <FormLabel>البريد الإلكتروني</FormLabel>
                                             <FormControl>
-                                                <Input placeholder="Auto-filled from selection" {...field} disabled />
+                                                <Input placeholder="يملأ تلقائياً من الاختيار" {...field} disabled />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -530,9 +530,9 @@ export function CreateUserModal({
                                     name="full_name"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Full Name (Optional)</FormLabel>
+                                            <FormLabel>الاسم الكامل (اختياري)</FormLabel>
                                             <FormControl>
-                                                <Input placeholder="John Doe" {...field} value={field.value || ""} />
+                                                <Input placeholder="محمد أحمد" {...field} value={field.value || ""} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -544,17 +544,17 @@ export function CreateUserModal({
                                     name="role"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Role *</FormLabel>
+                                            <FormLabel>الدور *</FormLabel>
                                             <Select onValueChange={field.onChange} defaultValue={field.value}>
                                                 <FormControl>
                                                     <SelectTrigger>
-                                                        <SelectValue placeholder="Select a role" />
+                                                        <SelectValue placeholder="اختر الدور" />
                                                     </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
-                                                    <SelectItem value="customer">Customer</SelectItem>
-                                                    <SelectItem value="support_agent">Support Agent</SelectItem>
-                                                    <SelectItem value="support_manager">Support Manager</SelectItem>
+                                                    <SelectItem value="customer">عميل</SelectItem>
+                                                    <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                                    <SelectItem value="support_manager">مدير دعم</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                             <FormMessage />
@@ -596,18 +596,18 @@ export function CreateUserModal({
                                     }}
                                 />
 
-                                <DialogFooter>
+                                <DialogFooter className="col-span-1 md:col-span-2">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         onClick={() => onOpenChange(false)}
                                         disabled={loading}
                                     >
-                                        Cancel
+                                        إلغاء
                                     </Button>
                                     <Button type="submit" disabled={loading}>
-                                        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        Assign User
+                                        {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                        تعيين المستخدم
                                     </Button>
                                 </DialogFooter>
                             </form>

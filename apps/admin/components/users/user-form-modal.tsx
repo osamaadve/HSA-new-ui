@@ -26,12 +26,12 @@ import { useToast } from "@/components/ui/use-toast"
 import { GlobalUser, UserRole } from "@/lib/types/user"
 
 const userFormSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters"),
-    email: z.string().email("Invalid email address"),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل"),
+    email: z.string().email("بريد إلكتروني غير صالح"),
     role: z.enum(["customer", "support_agent", "support_manager", "system_admin"]),
     tenant_id: z.string().optional(),
     phone: z.string().optional(),
-    avatar_url: z.string().url().optional().or(z.literal("")),
+    avatar_url: z.string().url("رابط صورة غير صالح").optional().or(z.literal("")),
 })
 
 type UserFormData = z.infer<typeof userFormSchema>
@@ -106,8 +106,8 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
             }
 
             toast({
-                title: "Success",
-                description: user ? "User updated successfully" : "User created successfully",
+                title: "تم بنجاح",
+                description: user ? "تم تحديث المستخدم بنجاح" : "تم إنشاء المستخدم بنجاح",
                 variant: "success",
             })
 
@@ -117,8 +117,8 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
         } catch (error: any) {
             console.error("Error saving user:", error)
             toast({
-                title: "Error",
-                description: error.message || "Failed to save user",
+                title: "خطأ",
+                description: error.message || "فشل في حفظ المستخدم",
                 variant: "destructive",
             })
         } finally {
@@ -130,19 +130,19 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[500px]">
                 <DialogHeader>
-                    <DialogTitle>{user ? "Edit User" : "Create New User"}</DialogTitle>
+                    <DialogTitle>{user ? "تعديل المستخدم" : "إنشاء مستخدم جديد"}</DialogTitle>
                     <DialogDescription>
-                        {user ? "Update the user's information below." : "Add a new user to the system."}
+                        {user ? "تحديث معلومات المستخدم أدناه." : "إضافة مستخدم جديد للنظام."}
                     </DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="name">Name *</Label>
+                        <Label htmlFor="name">الاسم *</Label>
                         <Input
                             id="name"
                             {...register("name")}
-                            placeholder="John Doe"
+                            placeholder="الاسم الكامل"
                             disabled={loading}
                         />
                         {errors.name && (
@@ -151,12 +151,12 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="email">Email *</Label>
+                        <Label htmlFor="email">البريد الإلكتروني *</Label>
                         <Input
                             id="email"
                             type="email"
                             {...register("email")}
-                            placeholder="john@example.com"
+                            placeholder="example@domain.com"
                             disabled={loading || !!user}
                         />
                         {errors.email && (
@@ -165,20 +165,20 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="role">Role *</Label>
+                        <Label htmlFor="role">الدور *</Label>
                         <Select
                             value={watch("role")}
                             onValueChange={(value: UserRole) => setValue("role", value)}
                             disabled={loading}
                         >
                             <SelectTrigger>
-                                <SelectValue placeholder="Select role" />
+                                <SelectValue placeholder="اختر الدور" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="customer">Customer</SelectItem>
-                                <SelectItem value="support_agent">Support Agent</SelectItem>
-                                <SelectItem value="support_manager">Support Manager</SelectItem>
-                                <SelectItem value="system_admin">System Admin</SelectItem>
+                                <SelectItem value="customer">عميل</SelectItem>
+                                <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                <SelectItem value="support_manager">مدير دعم</SelectItem>
+                                <SelectItem value="system_admin">مسؤول نظام</SelectItem>
                             </SelectContent>
                         </Select>
                         {errors.role && (
@@ -188,14 +188,14 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
 
                     {selectedRole !== "system_admin" && (
                         <div className="space-y-2">
-                            <Label htmlFor="tenant_id">Tenant *</Label>
+                            <Label htmlFor="tenant_id">المستأجر *</Label>
                             <Select
                                 value={watch("tenant_id")}
                                 onValueChange={(value) => setValue("tenant_id", value)}
                                 disabled={loading}
                             >
                                 <SelectTrigger>
-                                    <SelectValue placeholder="Select tenant" />
+                                    <SelectValue placeholder="اختر المستأجر" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {tenants.map((tenant) => (
@@ -212,7 +212,7 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
                     )}
 
                     <div className="space-y-2">
-                        <Label htmlFor="phone">Phone</Label>
+                        <Label htmlFor="phone">رقم الهاتف</Label>
                         <Input
                             id="phone"
                             {...register("phone")}
@@ -222,7 +222,7 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="avatar_url">Avatar URL</Label>
+                        <Label htmlFor="avatar_url">رابط الصورة الرمزية</Label>
                         <Input
                             id="avatar_url"
                             {...register("avatar_url")}
@@ -241,10 +241,10 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
                             onClick={() => onOpenChange(false)}
                             disabled={loading}
                         >
-                            Cancel
+                            إلغاء
                         </Button>
                         <Button type="submit" loading={loading}>
-                            {user ? "Update User" : "Create User"}
+                            {user ? "تحديث المستخدم" : "إنشاء مستخدم"}
                         </Button>
                     </DialogFooter>
                 </form>

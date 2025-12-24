@@ -31,9 +31,9 @@ import { Tenant } from "@/lib/types/tenant"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 const editPrioritySchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters").max(50).optional(),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").max(50).optional(),
     level: z.coerce.number().int().min(1).max(10).optional(),
-    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid hex color").optional(),
+    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "يجب أن يكون لوناً سداسي عشري صالحاً").optional(),
     response_time_hours: z.coerce.number().int().min(1).max(720).optional(),
     is_default: z.boolean().optional(),
 })
@@ -138,8 +138,8 @@ export function EditPriorityModal({
 
             if (Object.keys(changedFields).length === 0) {
                 toast({
-                    title: "No changes",
-                    description: "No fields were modified",
+                    title: "لا تغييرات",
+                    description: "لم يتم تعديل أي حقل",
                 })
                 return
             }
@@ -157,8 +157,8 @@ export function EditPriorityModal({
             }
 
             toast({
-                title: "Success",
-                description: "Priority updated successfully",
+                title: "تم بنجاح",
+                description: "تم تحديث الأولوية بنجاح",
             })
 
             onOpenChange(false)
@@ -166,8 +166,8 @@ export function EditPriorityModal({
         } catch (error) {
             console.error("Error updating priority:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to update priority",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحديث الأولوية",
                 variant: "destructive",
             })
         } finally {
@@ -179,51 +179,51 @@ export function EditPriorityModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Edit Priority</DialogTitle>
+                    <DialogTitle>تعديل الأولوية</DialogTitle>
                     <DialogDescription>
-                        Update priority settings for {tenant.name}
+                        تحديث إعدادات الأولوية لـ {tenant.name}
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Dependency Warning */}
                         {dependencies && (dependencies.category_count > 0 || dependencies.active_ticket_count > 0) && (
-                            <Alert variant="destructive">
+                            <Alert variant="destructive" className="col-span-1 md:col-span-2">
                                 <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>Attention</AlertTitle>
+                                <AlertTitle>تنبيه</AlertTitle>
                                 <AlertDescription>
-                                    This priority is currently used by:
+                                    هذه الأولوية مستخدمة حالياً بواسطة:
                                     <ul className="list-disc list-inside mt-1 text-xs">
                                         {dependencies.category_count > 0 && (
                                             <li>
-                                                {dependencies.category_count} Categories
-                                                <span className="text-muted-foreground ml-1">
-                                                    (e.g., {dependencies.categories.slice(0, 3).map(c => c.name).join(", ")})
+                                                {dependencies.category_count} فئة
+                                                <span className="text-muted-foreground mr-1">
+                                                    (مثل: {dependencies.categories.slice(0, 3).map(c => c.name).join("، ")})
                                                 </span>
                                             </li>
                                         )}
                                         {dependencies.active_ticket_count > 0 && (
-                                            <li>{dependencies.active_ticket_count} Active Tickets</li>
+                                            <li>{dependencies.active_ticket_count} تذكرة نشطة</li>
                                         )}
                                     </ul>
                                 </AlertDescription>
                             </Alert>
                         )}
                         {isLoadingDeps && !dependencies && (
-                            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                            <div className="col-span-1 md:col-span-2 flex items-center space-x-2 text-sm text-muted-foreground">
                                 <Loader2 className="h-3 w-3 animate-spin" />
-                                <span>Checking dependencies...</span>
+                                <span>جاري التحقق من الارتباطات...</span>
                             </div>
                         )}
                         <FormField
                             control={form.control}
                             name="name"
                             render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Name</FormLabel>
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الاسم</FormLabel>
                                     <FormControl>
                                         <Input {...field} />
                                     </FormControl>
@@ -232,45 +232,43 @@ export function EditPriorityModal({
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="level"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Level (1-10)</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" min={1} max={10} {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                        <FormField
+                            control={form.control}
+                            name="level"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المستوى (1-10)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min={1} max={10} {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                            <FormField
-                                control={form.control}
-                                name="color"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Color</FormLabel>
-                                        <FormControl>
-                                            <div className="flex gap-2">
-                                                <Input type="color" className="w-16 h-10" {...field} />
-                                                <Input type="text" className="flex-1" {...field} />
-                                            </div>
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="color"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>اللون</FormLabel>
+                                    <FormControl>
+                                        <div className="flex gap-2">
+                                            <Input type="color" className="w-16 h-10" {...field} />
+                                            <Input type="text" className="flex-1" {...field} />
+                                        </div>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <FormField
                             control={form.control}
                             name="response_time_hours"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>SLA Response Time (hours)</FormLabel>
+                                    <FormLabel>وقت الاستجابة SLA (ساعات)</FormLabel>
                                     <FormControl>
                                         <Input type="number" min={1} max={720} {...field} />
                                     </FormControl>
@@ -283,34 +281,34 @@ export function EditPriorityModal({
                             control={form.control}
                             name="is_default"
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                                     <FormControl>
                                         <Checkbox
                                             checked={field.value}
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <div className="space-y-1 leading-none">
-                                        <FormLabel>Set as default priority</FormLabel>
+                                    <div className="space-y-1 leading-none mr-2">
+                                        <FormLabel>تعيين كأولوية افتراضية</FormLabel>
                                         <FormDescription>
-                                            New tickets will use this priority by default
+                                            التذاكر الجديدة ستستخدم هذه الأولوية افتراضياً
                                         </FormDescription>
                                     </div>
                                 </FormItem>
                             )}
                         />
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={isLoading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={isLoading}>
-                                {isLoading ? "Saving..." : "Save Changes"}
+                                {isLoading ? "جاري الحفظ..." : "حفظ التغييرات"}
                             </Button>
                         </DialogFooter>
                     </form>

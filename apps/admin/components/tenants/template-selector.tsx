@@ -37,6 +37,19 @@ const industryColors: Record<string, string> = {
   realestate: 'bg-cyan-50 text-cyan-700 border-cyan-200',
 }
 
+// Industry names mapping
+const industryNames: Record<string, string> = {
+  general: 'عام',
+  healthcare: 'الرعاية الصحية',
+  hospitality: 'الضيافة',
+  technology: 'التكنولوجيا',
+  education: 'التعليم',
+  retail: 'تارة التجزئة',
+  finance: 'المالية',
+  manufacturing: 'التصنيع',
+  realestate: 'العقارات',
+}
+
 export function TemplateSelector({ value, onChange, className }: TemplateSelectorProps) {
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(true)
@@ -54,7 +67,7 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
       if (!response.ok) throw new Error('Failed to fetch templates')
       const data = await response.json()
       setTemplates(data.templates || [])
-      
+
       // Auto-select default template if no value set
       if (!value && data.templates?.length > 0) {
         const defaultTemplate = data.templates.find((t: Template) => t.is_default)
@@ -74,7 +87,7 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
     return (
       <div className={cn("flex items-center justify-center py-8", className)}>
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-sm text-muted-foreground">Loading templates...</span>
+        <span className="ml-2 text-sm text-muted-foreground">جاري تحميل القوالب...</span>
       </div>
     )
   }
@@ -83,11 +96,11 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
     return (
       <div className={cn("rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-center", className)}>
         <p className="text-sm text-destructive">{error}</p>
-        <button 
+        <button
           onClick={fetchTemplates}
           className="mt-2 text-xs text-destructive underline hover:no-underline"
         >
-          Try again
+          حاول مرة أخرى
         </button>
       </div>
     )
@@ -96,59 +109,59 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
   if (templates.length === 0) {
     return (
       <div className={cn("rounded-lg border border-dashed p-4 text-center", className)}>
-        <p className="text-sm text-muted-foreground">No templates available</p>
+        <p className="text-sm text-muted-foreground">لا توجد قوالب متاحة</p>
       </div>
     )
   }
 
   return (
     <div className={cn("space-y-2", className)}>
-      <label className="text-sm font-medium">Select Template</label>
+      <label className="text-sm font-medium">اختر القالب</label>
       <div className="max-h-[280px] overflow-y-auto rounded-lg border border-border/50 p-2">
         <div className="grid gap-2 sm:grid-cols-2">
-        {templates.map((template) => {
-          const isSelected = value === template.id
-          const colorClass = industryColors[template.industry] || industryColors.general
-          
-          return (
-            <button
-              key={template.id}
-              type="button"
-              onClick={() => onChange(template.id)}
-              className={cn(
-                "relative flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all hover:shadow-sm",
-                isSelected 
-                  ? "border-primary bg-primary/5" 
-                  : "border-border/50 hover:border-primary/50"
-              )}
-            >
-              {/* Selection indicator */}
-              {isSelected && (
-                <div className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Check className="h-2.5 w-2.5" />
+          {templates.map((template) => {
+            const isSelected = value === template.id
+            const colorClass = industryColors[template.industry] || industryColors.general
+
+            return (
+              <button
+                key={template.id}
+                type="button"
+                onClick={() => onChange(template.id)}
+                className={cn(
+                  "relative flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all hover:shadow-sm",
+                  isSelected
+                    ? "border-primary bg-primary/5"
+                    : "border-border/50 hover:border-primary/50"
+                )}
+              >
+                {/* Selection indicator */}
+                {isSelected && (
+                  <div className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="h-2.5 w-2.5" />
+                  </div>
+                )}
+
+                {/* Icon */}
+                <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", colorClass)}>
+                  {iconMap[template.icon] || <Building2 className="h-5 w-5" />}
                 </div>
-              )}
-              
-              {/* Icon */}
-              <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", colorClass)}>
-                {iconMap[template.icon] || <Building2 className="h-5 w-5" />}
-              </div>
-              
-              {/* Content */}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-medium truncate">{template.name}</h4>
-                  {template.is_default && (
-                    <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      Default
-                    </span>
-                  )}
+
+                {/* Content */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-sm font-medium truncate">{template.name}</h4>
+                    {template.is_default && (
+                      <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                        افتراضي
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground capitalize">{industryNames[template.industry] || template.industry}</p>
                 </div>
-                <p className="text-xs text-muted-foreground capitalize">{template.industry}</p>
-              </div>
-            </button>
-          )
-        })}
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
