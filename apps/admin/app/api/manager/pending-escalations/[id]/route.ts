@@ -44,8 +44,9 @@ export const POST = withManagerContext(async (
       )
     }
 
-    // Call RPC to process the request
+    // Call public wrapper RPC with tenant_id
     const { data, error } = await supabase.rpc('process_escalation_request', {
+      tenant_id_param: context.tenantId,
       p_request_id: requestId,
       p_action: validation.data.action,
       p_notes: validation.data.notes || null

@@ -180,14 +180,15 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
     const toggleMatrixCell = (fromTeamId: string, toTeamId: string) => {
         setMatrix((prev) => {
             const newMatrix = { ...prev }
-            if (!newMatrix[fromTeamId]) {
-                newMatrix[fromTeamId] = new Set()
-            }
+            const currentSet = newMatrix[fromTeamId] || new Set<string>()
             
-            if (newMatrix[fromTeamId].has(toTeamId)) {
-                newMatrix[fromTeamId].delete(toTeamId)
+            // Create a NEW Set to ensure React detects the change
+            if (currentSet.has(toTeamId)) {
+                // Remove: create new Set without toTeamId
+                newMatrix[fromTeamId] = new Set([...currentSet].filter(id => id !== toTeamId))
             } else {
-                newMatrix[fromTeamId].add(toTeamId)
+                // Add: create new Set with toTeamId
+                newMatrix[fromTeamId] = new Set([...currentSet, toTeamId])
             }
             
             return newMatrix

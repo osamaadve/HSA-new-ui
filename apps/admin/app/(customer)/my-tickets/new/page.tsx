@@ -267,11 +267,23 @@ export default function NewTicketPage() {
                                     } bg-background px-3 py-2`}
                             >
                                 <option value="">اختر التصنيف...</option>
-                                {categories.map((cat) => (
-                                    <option key={cat.id} value={cat.id}>
-                                        {cat.name}
-                                    </option>
-                                ))}
+                                {/* Only show leaf categories (those without children) */}
+                                {categories
+                                    .filter(cat => {
+                                        // A category is a leaf if no other category has it as parent
+                                        const hasChildren = categories.some(c => c.parent_id === cat.id)
+                                        return !hasChildren
+                                    })
+                                    .map((cat) => {
+                                        // Find parent name for context if it has a parent
+                                        const parent = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null
+                                        const displayName = parent ? `${parent.name} - ${cat.name}` : cat.name
+                                        return (
+                                            <option key={cat.id} value={cat.id}>
+                                                {displayName}
+                                            </option>
+                                        )
+                                    })}
                             </select>
                             {errors.category_id && (
                                 <p className="text-sm text-destructive">{errors.category_id}</p>
