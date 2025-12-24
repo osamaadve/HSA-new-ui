@@ -54,7 +54,7 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
     const columns: ColumnDef<Document>[] = [
         {
             accessorKey: "name",
-            header: "File Name",
+            header: "اسم الملف",
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-muted-foreground" />
@@ -64,11 +64,11 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
         },
         {
             accessorKey: "size",
-            header: "Size",
+            header: "الحجم",
         },
         {
             accessorKey: "status",
-            header: "Status",
+            header: "الحالة",
             cell: ({ row }) => {
                 const status = row.original.status
                 return (
@@ -81,15 +81,15 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
                                     : "destructive"
                         }
                     >
-                        {status}
+                        {status === "indexed" ? "مفهرس" : status === "processing" ? "معالجة" : "خطأ"}
                     </Badge>
                 )
             },
         },
         {
             accessorKey: "uploaded_at",
-            header: "Uploaded",
-            cell: ({ row }) => new Date(row.original.uploaded_at).toLocaleDateString(),
+            header: "تاريخ الرفع",
+            cell: ({ row }) => new Date(row.original.uploaded_at).toLocaleDateString('ar-EG'),
         },
         {
             id: "actions",
@@ -110,31 +110,31 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Bot className="h-5 w-5" />
-                            AI Configuration
+                            تكوين الذكاء الاصطناعي
                         </CardTitle>
                         <CardDescription>
-                            Configure AI responses and RAG settings.
+                            تكوين ردود الذكاء الاصطناعي وإعدادات RAG.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center justify-between rounded-lg border p-4">
                             <div className="space-y-0.5">
-                                <Label className="text-base">Enable AI Responses</Label>
+                                <Label className="text-base">تمكين ردود الذكاء الاصطناعي</Label>
                                 <div className="text-sm text-muted-foreground">
-                                    Allow AI to draft responses based on knowledge base.
+                                    السماح للذكاء الاصطناعي بصياغة ردود بناءً على قاعدة المعرفة.
                                 </div>
                             </div>
                             <Switch checked={aiEnabled} onCheckedChange={setAiEnabled} />
                         </div>
 
                         <div className="space-y-2">
-                            <Label>Confidence Threshold</Label>
+                            <Label>حد الثقة</Label>
                             <div className="flex items-center gap-4">
                                 <Input type="range" min="0" max="100" defaultValue="75" className="w-full" />
                                 <span className="w-12 text-sm font-medium">75%</span>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                Minimum confidence score required for AI to suggest an answer.
+                                الحد الأدنى لدرجة الثقة المطلوبة للذكاء الاصطناعي لاقتراح إجابة.
                             </p>
                         </div>
                     </CardContent>
@@ -142,17 +142,17 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Storage Usage</CardTitle>
+                        <CardTitle>استخدام التخزين</CardTitle>
                         <CardDescription>
-                            Vector database and file storage usage.
+                            استخدام قاعدة بيانات المتجهات وتخزين الملفات.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between text-sm">
-                                    <span>Vector Index</span>
-                                    <span className="font-medium">1,240 vectors</span>
+                                    <span>فهرس المتجهات</span>
+                                    <span className="font-medium">1,240 متجه</span>
                                 </div>
                                 <div className="h-2 w-full rounded-full bg-secondary">
                                     <div className="h-2 w-[45%] rounded-full bg-primary" />
@@ -160,8 +160,8 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
                             </div>
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between text-sm">
-                                    <span>File Storage</span>
-                                    <span className="font-medium">2.5 MB / 100 MB</span>
+                                    <span>مساحة تخزين الملفات</span>
+                                    <span className="font-medium">2.5 ميجابايت / 100 ميجابايت</span>
                                 </div>
                                 <div className="h-2 w-full rounded-full bg-secondary">
                                     <div className="h-2 w-[2.5%] rounded-full bg-primary" />
@@ -176,19 +176,19 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <div>
-                            <CardTitle>Knowledge Base Documents</CardTitle>
+                            <CardTitle>مستندات قاعدة المعرفة</CardTitle>
                             <CardDescription>
-                                Upload documents to train the AI. Supported formats: PDF, DOCX, TXT.
+                                رفع المستندات لتدريب الذكاء الاصطناعي. التنسيقات المدعومة: PDF، DOCX، TXT.
                             </CardDescription>
                         </div>
                         <div className="flex gap-2">
                             <Button variant="outline">
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                                Re-index All
+                                <RefreshCw className="ml-2 h-4 w-4" />
+                                إعادة فهرسة الكل
                             </Button>
                             <Button>
-                                <Upload className="mr-2 h-4 w-4" />
-                                Upload Document
+                                <Upload className="ml-2 h-4 w-4" />
+                                رفع مستند
                             </Button>
                         </div>
                     </div>

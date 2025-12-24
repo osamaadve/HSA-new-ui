@@ -23,11 +23,11 @@ interface CreateTemplateModalProps {
   templates: Template[]
 }
 
-export function CreateTemplateModal({ 
-  open, 
-  onOpenChange, 
+export function CreateTemplateModal({
+  open,
+  onOpenChange,
   onSuccess,
-  templates 
+  templates
 }: CreateTemplateModalProps) {
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
@@ -53,8 +53,8 @@ export function CreateTemplateModal({
   const handleSubmit = async () => {
     if (!formData.name || !formData.slug) {
       toast({
-        title: "Validation Error",
-        description: "Name and slug are required",
+        title: "خطأ في التحقق",
+        description: "الاسم والمعرف مطلوبان",
         variant: "destructive",
       })
       return
@@ -81,8 +81,8 @@ export function CreateTemplateModal({
       }
 
       toast({
-        title: "Success",
-        description: "Template created successfully",
+        title: "تم بنجاح",
+        description: "تم إنشاء القالب بنجاح",
         variant: "success",
       })
 
@@ -91,8 +91,8 @@ export function CreateTemplateModal({
       onSuccess()
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.message || "Failed to create template",
+        title: "خطأ",
+        description: error.message || "فشل في إنشاء القالب",
         variant: "destructive",
       })
     } finally {
@@ -113,78 +113,81 @@ export function CreateTemplateModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-w-lg">
+      <ModalContent className="sm:max-w-2xl">
         <ModalHeader>
-          <ModalTitle>Create New Template</ModalTitle>
+          <ModalTitle>إنشاء قالب جديد</ModalTitle>
           <ModalDescription>
-            Create a new industry-specific template for tenant provisioning.
+            إنشاء قالب جديد خاص بالصناعة لتوفير المستأجرين.
           </ModalDescription>
         </ModalHeader>
 
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
-            label="Template Name"
-            placeholder="Hospital Support"
+            label="اسم القالب"
+            placeholder="دعم المستشفى"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            containerClassName="col-span-1"
           />
 
           <Input
-            label="Slug"
+            label="المعرف"
             placeholder="hospital-support"
             value={formData.slug}
-            onChange={(e) => setFormData({ 
-              ...formData, 
-              slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') 
+            onChange={(e) => setFormData({
+              ...formData,
+              slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')
             })}
-            helperText="URL-safe identifier. Auto-generated from name."
+            helperText="معرف آمن لعنوان URL. يتم إنشاؤه تلقائياً من الاسم."
+            containerClassName="col-span-1"
           />
 
           <Input
-            label="Description"
-            placeholder="Comprehensive healthcare support template..."
+            label="الوصف"
+            placeholder="قالب دعم صحي شامل..."
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            containerClassName="col-span-1 md:col-span-2"
           />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField
-              label="Industry"
-              value={formData.industry}
-              onValueChange={(value) => setFormData({ ...formData, industry: value })}
-            >
-              {TEMPLATE_INDUSTRIES.map((industry) => (
-                <SelectItem key={industry.value} value={industry.value}>
-                  {industry.label}
-                </SelectItem>
-              ))}
-            </SelectField>
+          <SelectField
+            label="الصناعة"
+            value={formData.industry}
+            onValueChange={(value) => setFormData({ ...formData, industry: value })}
+          >
+            {TEMPLATE_INDUSTRIES.map((industry) => (
+              <SelectItem key={industry.value} value={industry.value}>
+                {industry.label}
+              </SelectItem>
+            ))}
+          </SelectField>
 
+          <SelectField
+            label="الأيقونة"
+            value={formData.icon}
+            onValueChange={(value) => setFormData({ ...formData, icon: value })}
+          >
+            {TEMPLATE_ICONS.map((icon) => (
+              <SelectItem key={icon} value={icon}>
+                {icon.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              </SelectItem>
+            ))}
+          </SelectField>
+
+          <div className="col-span-1 md:col-span-2">
             <SelectField
-              label="Icon"
-              value={formData.icon}
-              onValueChange={(value) => setFormData({ ...formData, icon: value })}
+              label="القالب الأساسي (استنساخ من)"
+              value={formData.base_template_id}
+              onValueChange={(value) => setFormData({ ...formData, base_template_id: value })}
             >
-              {TEMPLATE_ICONS.map((icon) => (
-                <SelectItem key={icon} value={icon}>
-                  {icon.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              <SelectItem value="">القالب الافتراضي</SelectItem>
+              {templates.filter(t => t.is_active).map((template) => (
+                <SelectItem key={template.id} value={template.id}>
+                  {template.name}
                 </SelectItem>
               ))}
             </SelectField>
           </div>
-
-          <SelectField
-            label="Base Template (Clone From)"
-            value={formData.base_template_id}
-            onValueChange={(value) => setFormData({ ...formData, base_template_id: value })}
-          >
-            <SelectItem value="">Default Template</SelectItem>
-            {templates.filter(t => t.is_active).map((template) => (
-              <SelectItem key={template.id} value={template.id}>
-                {template.name}
-              </SelectItem>
-            ))}
-          </SelectField>
         </div>
 
         <ModalFooter>
@@ -197,7 +200,7 @@ export function CreateTemplateModal({
             disabled={loading}
           >
             <X className="h-4 w-4" />
-            Cancel
+            إلغاء
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
             {loading ? (
@@ -205,7 +208,7 @@ export function CreateTemplateModal({
             ) : (
               <Save className="h-4 w-4" />
             )}
-            Create Template
+            إنشاء القالب
           </Button>
         </ModalFooter>
       </ModalContent>

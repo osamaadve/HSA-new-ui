@@ -119,8 +119,8 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Error fetching dashboard data:', error)
       toast({
-        title: "Error",
-        description: "Failed to load dashboard data",
+        title: "خطأ",
+        description: "فشل في تحميل بيانات لوحة التحكم",
         variant: "destructive",
       })
     } finally {
@@ -235,10 +235,6 @@ export default function DashboardPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             تحديث
           </Button>
-          <Button size="sm" onClick={() => router.push('/tickets?create=true')}>
-            <Plus className="h-4 w-4" />
-            إنشاء تذكرة
-          </Button>
         </div>
       }
     >
@@ -252,9 +248,9 @@ export default function DashboardPage() {
             description={metric.change}
             trend={{ value: metric.trendValue, isPositive: metric.positive }}
             icon={
-              metric.title.includes("Tenant") ? (
+              metric.title.includes("مستأجر") ? (
                 <Building2 className="h-5 w-5" />
-              ) : metric.title.includes("User") ? (
+              ) : metric.title.includes("مستخدم") ? (
                 <Users className="h-5 w-5" />
               ) : (
                 <Ticket className="h-5 w-5" />

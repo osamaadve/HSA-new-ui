@@ -40,15 +40,15 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
             if (!response.ok) throw new Error("Failed to update status")
 
             toast({
-                title: "Success",
-                description: `Tenant ${isActive ? "activated" : "suspended"} successfully`,
+                title: "نجاح",
+                description: `تم ${isActive ? "تفعيل" : "تعليق"} المستأجر بنجاح`,
                 variant: "success",
             })
             onUpdate?.()
         } catch (error) {
             toast({
-                title: "Error",
-                description: "Failed to update tenant status",
+                title: "خطأ",
+                description: "فشل تحديث حالة المستأجر",
                 variant: "destructive",
             })
         } finally {
@@ -57,7 +57,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
     }
 
     const handleDelete = async () => {
-        if (!confirm(`Are you sure you want to delete "${tenant.name}"? This action cannot be undone.`)) return
+        if (!confirm(`هل أنت متأكد أنك تريد حذف "${tenant.name}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return
 
         try {
             setLoading(true)
@@ -68,15 +68,15 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
             if (!response.ok) throw new Error("Failed to delete tenant")
 
             toast({
-                title: "Success",
-                description: "Tenant deleted successfully",
+                title: "نجاح",
+                description: "تم حذف المستأجر بنجاح",
                 variant: "success",
             })
             onUpdate?.()
         } catch (error) {
             toast({
-                title: "Error",
-                description: "Failed to delete tenant",
+                title: "خطأ",
+                description: "فشل حذف المستأجر",
                 variant: "destructive",
             })
         } finally {
@@ -93,31 +93,31 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => router.push(`/tenants/${tenant.id}`)}>
-                    <Eye className="mr-2 h-4 w-4" />
-                    View Details
+                    <Eye className="ml-2 h-4 w-4" />
+                    عرض التفاصيل
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push(`/tenants/${tenant.id}?edit=true`)}>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Edit Settings
+                    <Pencil className="ml-2 h-4 w-4" />
+                    تعديل الإعدادات
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {tenant.status === "active" ? (
                     <DropdownMenuItem onClick={() => handleStatusChange(false)} disabled={loading}>
-                        <Ban className="mr-2 h-4 w-4" />
-                        Suspend
+                        <Ban className="ml-2 h-4 w-4" />
+                        تعليق
                     </DropdownMenuItem>
                 ) : (
                     <DropdownMenuItem onClick={() => handleStatusChange(true)} disabled={loading}>
-                        <CheckCircle className="mr-2 h-4 w-4" />
-                        Activate
+                        <CheckCircle className="ml-2 h-4 w-4" />
+                        تفعيل
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-red-600" onClick={handleDelete} disabled={loading}>
-                    <Trash className="mr-2 h-4 w-4" />
-                    Delete
+                    <Trash className="ml-2 h-4 w-4" />
+                    حذف
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

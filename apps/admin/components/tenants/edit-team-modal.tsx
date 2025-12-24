@@ -39,9 +39,9 @@ import { Tenant, TenantTeam } from "@/lib/types/tenant"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
 const formSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters").max(255).optional(),
+    name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").max(255).optional(),
     description: z.string().optional(),
-    manager_id: z.string().uuid("Valid manager ID required").optional(),
+    manager_id: z.string().uuid("معرف المدير يجب أن يكون صالحاً").optional(),
     distribution_method: z.enum(["round_robin", "load_balanced", "manual"]).optional(),
     max_tickets_per_agent: z.coerce.number().int().min(1).max(100).optional(),
     auto_assign: z.boolean().optional(),
@@ -153,25 +153,25 @@ export function EditTeamModal({
 
             // Build updates object - only send changed fields
             const updates: any = {}
-            
+
             if (values.name && values.name !== team.name) {
                 updates.name = values.name
             }
-            
+
             if (values.description !== undefined && values.description !== team.description) {
                 updates.description = values.description
             }
-            
+
             if (values.manager_id && values.manager_id !== team.manager_id) {
                 updates.manager_id = values.manager_id
             }
-            
+
             if (values.is_active !== undefined && values.is_active !== team.is_active) {
                 updates.is_active = values.is_active
             }
 
             // Build settings if any changed
-            const settingsChanged = 
+            const settingsChanged =
                 values.distribution_method !== team.settings?.distribution_method ||
                 values.max_tickets_per_agent !== team.settings?.max_tickets_per_agent ||
                 values.auto_assign !== team.settings?.auto_assign
@@ -186,8 +186,8 @@ export function EditTeamModal({
 
             if (Object.keys(updates).length === 0) {
                 toast({
-                    title: "No Changes",
-                    description: "No fields were modified",
+                    title: "لا تغييرات",
+                    description: "لم يتم تعديل أي حقل",
                 })
                 return
             }
@@ -205,16 +205,16 @@ export function EditTeamModal({
             }
 
             toast({
-                title: "Success",
-                description: "Team updated successfully",
+                title: "تم بنجاح",
+                description: "تم تحديث الفريق بنجاح",
             })
             onSuccess()
             onOpenChange(false)
         } catch (error) {
             console.error("Error updating team:", error)
             toast({
-                title: "Error",
-                description: error instanceof Error ? error.message : "Failed to update team",
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحديث الفريق",
                 variant: "destructive",
             })
         } finally {
@@ -224,38 +224,24 @@ export function EditTeamModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Edit Team</DialogTitle>
+                    <DialogTitle>تعديل الفريق</DialogTitle>
                     <DialogDescription>
-                        Update team settings for {team?.name || "team"} in {tenant.name}.
+                        تحديث إعدادات الفريق {team?.name || "الفريق"} في {tenant.name}.
                     </DialogDescription>
                 </DialogHeader>
 
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="name"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Team Name</FormLabel>
+                                    <FormLabel>اسم الفريق</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Level 1 Support" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-
-                        <FormField
-                            control={form.control}
-                            name="description"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Description</FormLabel>
-                                    <FormControl>
-                                        <Textarea placeholder="Handles general inquiries..." {...field} />
+                                        <Input placeholder="دعم المستوى 1" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -267,87 +253,99 @@ export function EditTeamModal({
                             name="manager_id"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Team Manager</FormLabel>
+                                    <FormLabel>مدير الفريق</FormLabel>
                                     <FormControl>
                                         <Combobox
                                             options={managers}
                                             value={field.value || ""}
                                             onValueChange={field.onChange}
                                             onSearch={setManagerQuery}
-                                            placeholder="Select team manager..."
-                                            searchPlaceholder="Search managers..."
-                                            emptyText="No managers found"
+                                            placeholder="اختر مدير الفريق..."
+                                            searchPlaceholder="ابحث عن المدراء..."
+                                            emptyText="لا يوجد مدراء"
                                             loading={managersLoading}
                                         />
                                     </FormControl>
                                     <FormDescription>
-                                        The manager responsible for this team
+                                        المدير المسؤول عن هذا الفريق
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="distribution_method"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Distribution Method</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select method" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="manual">Manual Assignment</SelectItem>
-                                                <SelectItem value="round_robin">Round Robin</SelectItem>
-                                                <SelectItem value="load_balanced">Load Balanced</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <FormDescription>
-                                            How tickets are assigned.
-                                        </FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>الوصف</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="يتعامل مع الاستفسارات العامة..." {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
-                            <FormField
-                                control={form.control}
-                                name="max_tickets_per_agent"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Max Tickets Per Agent</FormLabel>
+                        <FormField
+                            control={form.control}
+                            name="distribution_method"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>طريقة التوزيع</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
                                         <FormControl>
-                                            <Input 
-                                                type="number" 
-                                                min="1" 
-                                                max="100"
-                                                placeholder="20" 
-                                                {...field} 
-                                            />
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر الطريقة" />
+                                            </SelectTrigger>
                                         </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="manual">تعيين يدوي</SelectItem>
+                                            <SelectItem value="round_robin">توزيع دوري</SelectItem>
+                                            <SelectItem value="load_balanced">توزيع متوازن</SelectItem>
+                                        </SelectContent>
                                         <FormDescription>
-                                            Concurrent ticket limit.
+                                            كيف يتم تعيين التذاكر.
                                         </FormDescription>
                                         <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                                    </Select>
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="max_tickets_per_agent"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>أقصى عدد تذاكر لكل وكيل</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="number"
+                                            min="1"
+                                            max="100"
+                                            placeholder="20"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        حد التذاكر المتزامنة.
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         <FormField
                             control={form.control}
                             name="auto_assign"
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-4">
                                     <div className="space-y-0.5">
-                                        <FormLabel className="text-base">Auto-Assign Tickets</FormLabel>
+                                        <FormLabel className="text-base">التعيين التلقائي للتذاكر</FormLabel>
                                         <FormDescription>
-                                            Automatically assign new tickets to team members
+                                            تعيين التذاكر الجديدة تلقائياً لأعضاء الفريق
                                         </FormDescription>
                                     </div>
                                     <FormControl>
@@ -364,11 +362,11 @@ export function EditTeamModal({
                             control={form.control}
                             name="is_active"
                             render={({ field }) => (
-                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-4">
                                     <div className="space-y-0.5">
-                                        <FormLabel className="text-base">Active Status</FormLabel>
+                                        <FormLabel className="text-base">حالة التفعيل</FormLabel>
                                         <FormDescription>
-                                            Inactive teams cannot receive new tickets
+                                            الفرق غير النشطة لا يمكنها استلام تذاكر جديدة
                                         </FormDescription>
                                     </div>
                                     <FormControl>
@@ -382,43 +380,43 @@ export function EditTeamModal({
                         />
 
                         {team && (
-                            <div className="rounded-lg border p-4 bg-muted/50">
-                                <h4 className="text-sm font-medium mb-2">Team Statistics</h4>
-                                <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div className="col-span-1 md:col-span-2 rounded-lg border p-4 bg-muted/50">
+                                <h4 className="text-sm font-medium mb-2">إحصائيات الفريق</h4>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                                     <div>
-                                        <span className="text-muted-foreground">Members:</span>
-                                        <span className="ml-2 font-medium">{team.member_count || 0}</span>
+                                        <span className="text-muted-foreground">الأعضاء:</span>
+                                        <span className="mr-2 font-medium">{team.member_count || 0}</span>
                                     </div>
                                     <div>
-                                        <span className="text-muted-foreground">Manager:</span>
-                                        <span className="ml-2 font-medium">{team.manager_name || 'Not assigned'}</span>
+                                        <span className="text-muted-foreground">المدير:</span>
+                                        <span className="mr-2 font-medium">{team.manager_name || 'غير معين'}</span>
                                     </div>
                                     <div>
-                                        <span className="text-muted-foreground">Created:</span>
-                                        <span className="ml-2 font-medium">
-                                            {team.created_at ? new Date(team.created_at).toLocaleDateString() : 'N/A'}
+                                        <span className="text-muted-foreground">تاريخ الإنشاء:</span>
+                                        <span className="mr-2 font-medium">
+                                            {team.created_at ? new Date(team.created_at).toLocaleDateString('ar') : 'غير متوفر'}
                                         </span>
                                     </div>
                                     <div>
-                                        <span className="text-muted-foreground">Active Tickets:</span>
-                                        <span className="ml-2 font-medium">{team.active_tickets_count || 0}</span>
+                                        <span className="text-muted-foreground">التذاكر النشطة:</span>
+                                        <span className="mr-2 font-medium">{team.active_tickets_count || 0}</span>
                                     </div>
                                 </div>
                             </div>
                         )}
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                                 disabled={loading}
                             >
-                                Cancel
+                                إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
+                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                حفظ التغييرات
                             </Button>
                         </DialogFooter>
                     </form>

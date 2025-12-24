@@ -19,39 +19,29 @@ import type { NavigationItem } from "@/components/layout/sidebar"
 
 export const systemAdminNavigation: NavigationItem[] = [
   {
-    label: "Dashboard",
+    label: "لوحة التحكم",
     href: "/dashboard",
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
-    label: "Tenants",
+    label: "المستأجرين",
     href: "/tenants",
     icon: <Building2 className="h-4 w-4" />,
   },
   {
-    label: "Templates",
+    label: "القوالب",
     href: "/templates",
     icon: <LayoutTemplate className="h-4 w-4" />,
   },
   {
-    label: "Global Users",
+    label: "المستخدمين",
     href: "/global-users",
     icon: <Users className="h-4 w-4" />,
   },
   {
-    label: "Tickets",
-    href: "/tickets",
-    icon: <Ticket className="h-4 w-4" />,
-  },
-  {
-    label: "System Admins",
+    label: "مسؤولي النظام",
     href: "/system-admins",
     icon: <Shield className="h-4 w-4" />,
-  },
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: <Settings className="h-4 w-4" />,
   },
 ]
 

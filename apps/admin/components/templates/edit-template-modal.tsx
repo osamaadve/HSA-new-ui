@@ -25,11 +25,11 @@ interface EditTemplateModalProps {
   template: Template | null
 }
 
-export function EditTemplateModal({ 
-  open, 
-  onOpenChange, 
+export function EditTemplateModal({
+  open,
+  onOpenChange,
   onSuccess,
-  template 
+  template
 }: EditTemplateModalProps) {
   const [loading, setLoading] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
@@ -58,11 +58,11 @@ export function EditTemplateModal({
 
   const handleSubmit = async () => {
     if (!template) return
-    
+
     if (!formData.name) {
       toast({
-        title: "Validation Error",
-        description: "Name is required",
+        title: "خطأ في التحقق",
+        description: "الاسم مطلوب",
         variant: "destructive",
       })
       return
@@ -111,41 +111,44 @@ export function EditTemplateModal({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-w-2xl">
+      <ModalContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <ModalHeader>
-          <ModalTitle>Edit Template</ModalTitle>
+          <ModalTitle>تعديل القالب</ModalTitle>
           <ModalDescription>
-            Update template settings and metadata. Schema name cannot be changed.
+            تحديث إعدادات القالب والبيانات الوصفية. لا يمكن تغيير اسم المخطط.
           </ModalDescription>
         </ModalHeader>
 
         <div className="grid gap-6 md:grid-cols-2">
           {/* Left Column - Form */}
           <div className="space-y-4">
-            <Input
-              label="Template Name"
-              placeholder="Hospital Support"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="اسم القالب"
+                placeholder="دعم المستشفى"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                containerClassName="col-span-1"
+              />
 
-            <Input
-              label="Schema Name"
-              value={template.schema_name}
-              disabled
-              helperText="Cannot be changed after creation"
-            />
+              <Input
+                label="اسم المخطط"
+                value={template.schema_name}
+                disabled
+                helperText="لا يمكن تغييره بعد الإنشاء"
+                containerClassName="col-span-1"
+              />
 
-            <Input
-              label="Description"
-              placeholder="Comprehensive healthcare support template..."
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            />
+              <Input
+                label="الوصف"
+                placeholder="قالب دعم صحي شامل..."
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                containerClassName="col-span-1 md:col-span-2"
+              />
 
-            <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
-                label="Industry"
+                label="الصناعة"
                 value={formData.industry}
                 onValueChange={(value) => setFormData({ ...formData, industry: value })}
               >
@@ -157,7 +160,7 @@ export function EditTemplateModal({
               </SelectField>
 
               <SelectField
-                label="Icon"
+                label="الأيقونة"
                 value={formData.icon}
                 onValueChange={(value) => setFormData({ ...formData, icon: value })}
               >
@@ -169,12 +172,13 @@ export function EditTemplateModal({
               </SelectField>
             </div>
 
+
             <div className="space-y-3 rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">Active</p>
+                  <p className="text-sm font-medium">نشط</p>
                   <p className="text-xs text-muted-foreground">
-                    Inactive templates are hidden from tenant creation
+                    القوالب غير النشطة مخفية من إنشاء المستأجر
                   </p>
                 </div>
                 <Switch
@@ -185,9 +189,9 @@ export function EditTemplateModal({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium">Default Template</p>
+                  <p className="text-sm font-medium">قالب افتراضي</p>
                   <p className="text-xs text-muted-foreground">
-                    Used when no template is selected during tenant creation
+                    يُستخدم عند عدم اختيار قالب أثناء إنشاء المستأجر
                   </p>
                 </div>
                 <Switch
@@ -198,8 +202,8 @@ export function EditTemplateModal({
             </div>
 
             <div className="text-xs text-muted-foreground">
-              <p><strong>Tenant Count:</strong> {template.tenant_count || 0}</p>
-              <p><strong>Created:</strong> {new Date(template.created_at).toLocaleDateString()}</p>
+              <p><strong>عدد المستأجرين:</strong> {template.tenant_count || 0}</p>
+              <p><strong>تاريخ الإنشاء:</strong> {new Date(template.created_at).toLocaleDateString('ar')}</p>
             </div>
           </div>
 
@@ -212,9 +216,9 @@ export function EditTemplateModal({
               className="w-full"
             >
               <Eye className="h-4 w-4" />
-              {showPreview ? 'Hide Preview' : 'Show Seed Data Preview'}
+              {showPreview ? 'إخفاء المعاينة' : 'إظهار معاينة البيانات الأولية'}
             </Button>
-            
+
             {showPreview && (
               <div className="rounded-lg border p-4">
                 <TemplatePreview templateId={template.id} />
@@ -230,7 +234,7 @@ export function EditTemplateModal({
             disabled={loading}
           >
             <X className="h-4 w-4" />
-            Cancel
+            إلغاء
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
             {loading ? (
@@ -238,7 +242,7 @@ export function EditTemplateModal({
             ) : (
               <Save className="h-4 w-4" />
             )}
-            Save Changes
+            حفظ التغييرات
           </Button>
         </ModalFooter>
       </ModalContent>

@@ -8,15 +8,15 @@ interface UserStatusBadgeProps {
 export function UserStatusBadge({ status }: UserStatusBadgeProps) {
     const config = {
         active: {
-            label: "Active",
+            label: "نشط",
             variant: "success" as const,
         },
         inactive: {
-            label: "Inactive",
+            label: "غير نشط",
             variant: "secondary" as const,
         },
         suspended: {
-            label: "Suspended",
+            label: "معلق",
             variant: "destructive" as const,
         },
     }
