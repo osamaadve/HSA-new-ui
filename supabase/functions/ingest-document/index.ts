@@ -20,6 +20,28 @@ interface IngestRequest {
   user_id: string
 }
 
+// Sanitize content to prevent PostgreSQL Unicode escape issues
+function sanitizeContent(text: string): string {
+  // Replace literal \uXXXX sequences that PostgreSQL can't handle
+  return text
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => {
+      try {
+        return String.fromCharCode(parseInt(hex, 16))
+      } catch {
+        return '' // Remove if can't convert
+      }
+    })
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => {
+      try {
+        return String.fromCharCode(parseInt(hex, 16))
+      } catch {
+        return ''
+      }
+    })
+    // Also remove any remaining problematic escape sequences
+    .replace(/\\/g, '\\\\')
+}
+
 // Chunk text by paragraphs/sections (optimized for Gemini)
 function chunkText(text: string, maxChars = 2000): string[] {
   const sections = text.split(/(?=^#{1,3}\s)/m)
@@ -71,6 +93,22 @@ async function generateEmbedding(text: string): Promise<number[]> {
   return data.embedding.values
 }
 
+// Generate embeddings in parallel batches
+async function generateEmbeddingsBatch(chunks: string[], batchSize = 5): Promise<number[][]> {
+  const results: number[][] = []
+  
+  for (let i = 0; i < chunks.length; i += batchSize) {
+    const batch = chunks.slice(i, i + batchSize)
+    const batchResults = await Promise.all(
+      batch.map(chunk => generateEmbedding(chunk))
+    )
+    results.push(...batchResults)
+    console.log(`Embedded batch ${Math.floor(i / batchSize) + 1}/${Math.ceil(chunks.length / batchSize)}`)
+  }
+  
+  return results
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -96,17 +134,35 @@ serve(async (req) => {
       const formData = new FormData()
       formData.append('file', fileData, file_path.split('/').pop())
 
-      const docResponse = await fetch(`${DOCLING_SERVICE_URL}/parse`, {
-        method: 'POST',
-        body: formData,
-      })
+      // Add timeout for Docling (30 seconds)
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 30000)
       
-      const docResult = await docResponse.json()
-      if (!docResult.success) {
-        throw new Error(docResult.error || 'Document parsing failed')
+      try {
+        const docResponse = await fetch(`${DOCLING_SERVICE_URL}/parse`, {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        })
+        clearTimeout(timeout)
+        
+        const docResult = await docResponse.json()
+        if (!docResult.success) {
+          throw new Error(docResult.error || 'Document parsing failed')
+        }
+        markdown = docResult.markdown
+        metadata = docResult.metadata || {}
+      } catch (err: any) {
+        clearTimeout(timeout)
+        if (err.name === 'AbortError') {
+          // Fallback to raw text if Docling times out
+          console.log('Docling timeout, falling back to raw text')
+          markdown = await fileData.text()
+          metadata = { filename: file_path.split('/').pop(), fallback: true }
+        } else {
+          throw err
+        }
       }
-      markdown = docResult.markdown
-      metadata = docResult.metadata || {}
     } else {
       // Fallback: treat as plain text if no Docling service
       markdown = await fileData.text()
@@ -117,11 +173,14 @@ serve(async (req) => {
       }
     }
 
-    // 3. Create article record
+    // 3. Sanitize content to prevent PostgreSQL Unicode escape issues
+    const sanitizedContent = sanitizeContent(markdown)
+    
+    // 4. Create article record
     const { data: article, error: artErr } = await supabase.rpc('create_knowledge_article', {
       p_tenant_id: tenant_id,
       p_title: article_title,
-      p_content: markdown,
+      p_content: sanitizedContent,
       p_category: category || null,
       p_tags: tags || [],
       p_source_file_path: file_path,
@@ -134,23 +193,21 @@ serve(async (req) => {
     if (artErr) throw new Error(`Create article failed: ${artErr.message}`)
     if (!article.success) throw new Error(article.error)
 
-    // 4. Chunk the content
-    const chunks = chunkText(markdown)
+    // 5. Chunk the sanitized content
+    const chunks = chunkText(sanitizedContent)
     console.log(`Created ${chunks.length} chunks from document`)
 
-    // 5. Generate embeddings for each chunk (Gemini 768 dimensions)
-    const embeddings = []
-    for (let i = 0; i < chunks.length; i++) {
-      const embedding = await generateEmbedding(chunks[i])
-      embeddings.push({
-        chunk_index: i,
-        chunk_text: chunks[i],
-        embedding: JSON.stringify(embedding),
-        chunk_tokens: Math.ceil(chunks[i].length / 4), // Rough token estimate
-      })
-    }
+    // 6. Generate embeddings in parallel batches (5x faster)
+    const embeddingVectors = await generateEmbeddingsBatch(chunks, 5)
+    
+    const embeddings = chunks.map((chunk, i) => ({
+      chunk_index: i,
+      chunk_text: chunk,
+      embedding: JSON.stringify(embeddingVectors[i]),
+      chunk_tokens: Math.ceil(chunk.length / 4),
+    }))
 
-    // 6. Store embeddings
+    // 7. Store embeddings
     const { data: stored, error: storeErr } = await supabase.rpc('store_knowledge_embeddings', {
       p_tenant_id: tenant_id,
       p_article_id: article.id,

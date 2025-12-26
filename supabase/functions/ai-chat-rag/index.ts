@@ -101,11 +101,14 @@ serve(async (req) => {
         ).join('\n\n')}\n`
       : ''
 
-    // 6. Build conversation history for Gemini
-    const conversationHistory = history?.map((h: any) => ({
-      role: h.role === 'user' ? 'user' : 'model',
-      parts: [{ text: h.content }]
-    })) || []
+    // 6. Build conversation history for Gemini (reverse since get_chat_history returns DESC)
+    const conversationHistory = (history || [])
+      .slice()
+      .reverse()
+      .map((h: any) => ({
+        role: h.role === 'user' ? 'user' : 'model',
+        parts: [{ text: h.content }]
+      }))
 
     // 7. Build system instruction
     const systemInstruction = `You are a helpful support assistant for ${tenant?.name || context?.tenant_name || 'our company'}.
