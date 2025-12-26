@@ -79,8 +79,19 @@ export const POST = withManagerContext(async (request, context) => {
 
     if (error) {
       console.error('Ingestion error:', error)
+      // Try to get the actual error message from the response
+      let errorMessage = error.message
+      try {
+        if (error.context?.body) {
+          const errorBody = await error.context.json()
+          errorMessage = errorBody?.error || errorMessage
+          console.error('Edge function error details:', errorBody)
+        }
+      } catch (e) {
+        // Couldn't parse error body
+      }
       return NextResponse.json(
-        { error: `Ingestion failed: ${error.message}` },
+        { error: `Ingestion failed: ${errorMessage}` },
         { status: 500 }
       )
     }
