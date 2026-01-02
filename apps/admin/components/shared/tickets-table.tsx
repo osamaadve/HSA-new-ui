@@ -126,6 +126,11 @@ export function TicketsTable({
     const router = useRouter()
 
     const handleRowClick = (ticketId: string) => {
+        // Guard against undefined or invalid ticket IDs
+        if (!ticketId || ticketId === 'undefined') {
+            console.error('Cannot navigate: ticket ID is undefined')
+            return
+        }
         if (onTicketClick) {
             onTicketClick(ticketId)
         } else {
