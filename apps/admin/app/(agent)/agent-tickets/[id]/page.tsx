@@ -65,7 +65,7 @@ interface TicketDetail {
     subject: string
     description: string
     status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
-    priority: { id: string; name: string; color: string; level: number } | null
+    priority: { id: string; name: string; color: string; level: number; resolution_time_hours?: number } | null
     category: { id: string; name: string } | null
     requester: { id: string; full_name: string; email: string; avatar_url?: string } | null
     assignee?: { id: string; full_name: string; email?: string } | null
@@ -397,6 +397,12 @@ export default function AgentTicketHandlerPage() {
                                     <div className="flex items-center gap-2">
                                         <span className="text-muted-foreground">الأولوية:</span>
                                         <PriorityBadge priority={ticket.priority} />
+                                    </div>
+                                )}
+                                {ticket.priority?.resolution_time_hours && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">وقت الحل SLA:</span>
+                                        <span className="font-medium">{ticket.priority.resolution_time_hours} ساعة</span>
                                     </div>
                                 )}
                                 {ticket.category && (

@@ -33,6 +33,7 @@ const createPrioritySchema = z.object({
     level: z.coerce.number().int().min(1, "المستوى يجب أن يكون 1 على الأقل").max(10, "المستوى يجب أن يكون 10 كحد أقصى"),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "يجب أن يكون لوناً سداسي عشري صالحاً"),
     response_time_hours: z.coerce.number().int().min(1, "يجب أن يكون ساعة واحدة على الأقل").max(720, "يجب أن يكون 720 ساعة كحد أقصى"),
+    resolution_time_hours: z.coerce.number().int().min(1, "يجب أن يكون ساعة واحدة على الأقل").max(720, "يجب أن يكون 720 ساعة كحد أقصى"),
     is_default: z.boolean().default(false),
 })
 
@@ -60,7 +61,8 @@ export function CreatePriorityModal({
             name: "",
             level: 5,
             color: "#808080",
-            response_time_hours: 24,
+            response_time_hours: 4,
+            resolution_time_hours: 24,
             is_default: false,
         },
     })
@@ -175,6 +177,23 @@ export function CreatePriorityModal({
                                     </FormControl>
                                     <FormDescription>
                                         وقت الاستجابة المتوقع بالساعات
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="resolution_time_hours"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>وقت الحل SLA (ساعات) *</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min={1} max={720} {...field} />
+                                    </FormControl>
+                                    <FormDescription>
+                                        وقت الحل المتوقع بالساعات
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

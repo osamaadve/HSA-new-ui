@@ -9,6 +9,7 @@ const updatePrioritySchema = z.object({
     level: z.coerce.number().int().min(1).max(10).optional(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a valid hex color').optional(),
     response_time_hours: z.coerce.number().int().min(1).max(720).optional(),
+    resolution_time_hours: z.coerce.number().int().min(1).max(720).optional(),
     is_default: z.boolean().optional(),
 })
 
