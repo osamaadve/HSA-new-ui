@@ -46,6 +46,7 @@ interface TenantPriority {
     level: number
     color: string
     response_time_hours: number
+    resolution_time_hours: number
     is_default: boolean
     created_at: string
 }
@@ -362,6 +363,13 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
             header: "وقت استجابة SLA",
             cell: ({ row }) => (
                 <span>{row.original.response_time_hours} ساعة</span>
+            ),
+        },
+        {
+            accessorKey: "resolution_time_hours",
+            header: "وقت حل SLA",
+            cell: ({ row }) => (
+                <span>{row.original.resolution_time_hours} ساعة</span>
             ),
         },
         {

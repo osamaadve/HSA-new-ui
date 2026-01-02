@@ -35,6 +35,7 @@ const editPrioritySchema = z.object({
     level: z.coerce.number().int().min(1).max(10).optional(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "يجب أن يكون لوناً سداسي عشري صالحاً").optional(),
     response_time_hours: z.coerce.number().int().min(1).max(720).optional(),
+    resolution_time_hours: z.coerce.number().int().min(1).max(720).optional(),
     is_default: z.boolean().optional(),
 })
 
@@ -46,6 +47,7 @@ interface TenantPriority {
     level: number
     color: string
     response_time_hours: number
+    resolution_time_hours: number
     is_default: boolean
 }
 
@@ -81,7 +83,8 @@ export function EditPriorityModal({
             name: "",
             level: 5,
             color: "#808080",
-            response_time_hours: 24,
+            response_time_hours: 4,
+            resolution_time_hours: 24,
             is_default: false,
         },
     })
@@ -93,6 +96,7 @@ export function EditPriorityModal({
                 level: priority.level,
                 color: priority.color,
                 response_time_hours: priority.response_time_hours,
+                resolution_time_hours: priority.resolution_time_hours,
                 is_default: priority.is_default,
             })
 
@@ -269,6 +273,20 @@ export function EditPriorityModal({
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>وقت الاستجابة SLA (ساعات)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min={1} max={720} {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="resolution_time_hours"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>وقت الحل SLA (ساعات)</FormLabel>
                                     <FormControl>
                                         <Input type="number" min={1} max={720} {...field} />
                                     </FormControl>

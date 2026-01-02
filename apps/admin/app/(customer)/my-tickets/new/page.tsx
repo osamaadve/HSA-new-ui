@@ -30,6 +30,7 @@ interface Priority {
     name: string
     level: number
     response_time_hours?: number
+    resolution_time_hours?: number
     color?: string
 }
 
@@ -343,16 +344,27 @@ export default function NewTicketPage() {
                         )}
 
                         {/* SLA Preview */}
-                        {ticketSettings?.show_sla_preview && formData.category_id && selectedPriority?.response_time_hours && (
+                        {ticketSettings?.show_sla_preview && formData.category_id && selectedPriority && (
                             <Card className="bg-muted/30 border-dashed">
                                 <CardContent className="p-4">
                                     <h4 className="font-medium mb-2 flex items-center gap-2">
                                         <Clock className="h-4 w-4 text-muted-foreground" />
-                                        الوقت المتوقع للرد
+                                        SLA المتوقع
                                     </h4>
-                                    <p className="text-sm text-muted-foreground">
-                                        خلال <span className="font-semibold text-foreground">{selectedPriority.response_time_hours}</span> ساعة عمل
-                                    </p>
+                                    <div className="flex gap-6 text-sm">
+                                        {selectedPriority.response_time_hours && (
+                                            <div>
+                                                <span className="text-muted-foreground block">وقت الاستجابة:</span>
+                                                <span className="font-semibold text-foreground">{selectedPriority.response_time_hours} ساعة عمل</span>
+                                            </div>
+                                        )}
+                                        {selectedPriority.resolution_time_hours && (
+                                            <div>
+                                                <span className="text-muted-foreground block">وقت الحل:</span>
+                                                <span className="font-semibold text-foreground">{selectedPriority.resolution_time_hours} ساعة عمل</span>
+                                            </div>
+                                        )}
+                                    </div>
                                 </CardContent>
                             </Card>
                         )}
