@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { TicketsTable } from '@/components/shared/tickets-table'
 import { AdvancedFilters } from '@/components/shared/advanced-filters'
+import { TicketDetailModal } from '@/components/manager/ticket-detail-modal'
 
 interface Ticket {
     id: string
@@ -90,6 +91,10 @@ export default function ManagerTicketsPage() {
     const [totalCount, setTotalCount] = useState(0)
     const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
     const [loadingPriorities, setLoadingPriorities] = useState(true)
+
+    // Ticket detail modal state
+    const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
+    const [detailModalOpen, setDetailModalOpen] = useState(false)
 
     const loadTickets = useCallback(async (isRefresh = false) => {
         try {
@@ -347,10 +352,24 @@ export default function ManagerTicketsPage() {
                         totalCount={totalCount}
                         onPageChange={setCurrentPage}
                         onPageSizeChange={handlePageSizeChange}
-                        onTicketClick={(id) => router.push(`/tickets/${id}`)}
+                        onTicketClick={(id) => {
+                            setSelectedTicketId(id)
+                            setDetailModalOpen(true)
+                        }}
                     />
                 </CardContent>
             </Card>
+
+            {/* Ticket Detail Modal */}
+            <TicketDetailModal
+                ticketId={selectedTicketId}
+                open={detailModalOpen}
+                onClose={() => {
+                    setDetailModalOpen(false)
+                    setSelectedTicketId(null)
+                }}
+                onUpdate={() => loadTickets()}
+            />
         </motion.div>
     )
 }
