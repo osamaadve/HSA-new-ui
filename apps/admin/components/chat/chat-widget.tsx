@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect, useCallback } from "react"
-import { Send, Bot, X, MessageCircle, Volume2, VolumeX, UserPlus, Ticket, Loader2 } from "lucide-react"
+import { Send, Bot, X, MessageCircle, Volume2, VolumeX, UserPlus, Ticket, Loader2, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -10,6 +10,7 @@ import { ChatMessage } from "./chat-message"
 import { TypingIndicator } from "./typing-indicator"
 import { SuggestionChips } from "./suggestion-chips"
 import { CreateTicketDialog } from "./create-ticket-dialog"
+import { TicketPreviewCard, TicketSuggestion } from "./ticket-preview-card"
 import { useToast } from "@/components/ui/use-toast"
 
 interface Source {
@@ -25,6 +26,8 @@ interface Message {
   sources?: Source[]
   feedback?: "positive" | "negative" | null
   created_at: string
+  // NEW: Optional ticket suggestion attached to message
+  ticketSuggestion?: TicketSuggestion | null
 }
 
 interface Suggestion {
@@ -35,6 +38,36 @@ interface Suggestion {
 interface ChatWidgetProps {
   ticketId?: string
   position?: "bottom-right" | "bottom-left"
+}
+
+// Constants for validation
+const MAX_MESSAGE_LENGTH = 2000
+const SESSION_STORAGE_KEY = "chat-session-id"
+const MESSAGES_STORAGE_KEY = "chat-messages"
+
+// P2-06: Rate limiting constants
+const MIN_MESSAGE_INTERVAL_MS = 2000 // Minimum 2 seconds between messages
+const MAX_MESSAGES_PER_MINUTE = 10
+
+// Helper: Sanitize user input to prevent XSS and injection
+function sanitizeInput(input: string): string {
+  return input
+    .trim()
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/&(?!amp;|lt;|gt;|quot;|#)/g, "&amp;")
+    .slice(0, MAX_MESSAGE_LENGTH)
+}
+
+// Helper: Validate message before sending
+function validateMessage(message: string): { valid: boolean; error?: string } {
+  if (!message.trim()) {
+    return { valid: false, error: "الرسالة فارغة" }
+  }
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return { valid: false, error: `الحد الأقصى ${MAX_MESSAGE_LENGTH} حرف` }
+  }
+  return { valid: true }
 }
 
 export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetProps) {
@@ -51,16 +84,94 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   const [showTicketDialog, setShowTicketDialog] = useState(false)
   const [handoffPending, setHandoffPending] = useState(false)
   const [handoffRequested, setHandoffRequested] = useState(false)
+  // NEW: Track current ticket suggestion from AI
+  const [pendingTicketSuggestion, setPendingTicketSuggestion] = useState<TicketSuggestion | null>(null)
+  // P2-03: Network status tracking
+  const [isOnline, setIsOnline] = useState(true)
+  const [retryCount, setRetryCount] = useState(0)
+  const MAX_CLIENT_RETRIES = 2
+  // P2-06: Rate limiting state
+  const [lastMessageTime, setLastMessageTime] = useState(0)
+  const [messageTimestamps, setMessageTimestamps] = useState<number[]>([])
+  // P4-12: Unread message count
+  const [unreadCount, setUnreadCount] = useState(0)
   
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
-
-  // Load sound preference from localStorage
+  
+  // P2-03: Track online/offline status
   useEffect(() => {
-    const saved = localStorage.getItem("chat-sound-enabled")
-    setSoundEnabled(saved === "true")
+    const handleOnline = () => {
+      setIsOnline(true)
+      toast({
+        title: "اتصال مستعاد",
+        description: "تم استعادة الاتصال بالإنترنت",
+      })
+    }
+    const handleOffline = () => {
+      setIsOnline(false)
+      toast({
+        title: "غير متصل",
+        description: "تحقق من اتصالك بالإنترنت",
+        variant: "destructive",
+      })
+    }
+    
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    setIsOnline(navigator.onLine)
+    
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
   }, [])
+
+  // Load sound preference and session from localStorage
+  useEffect(() => {
+    const savedSound = localStorage.getItem("chat-sound-enabled")
+    setSoundEnabled(savedSound === "true")
+    
+    // P1-04: Load persisted session
+    const savedSessionId = localStorage.getItem(SESSION_STORAGE_KEY)
+    if (savedSessionId) {
+      setSessionId(savedSessionId)
+    }
+    
+    // Load persisted messages (optional - for conversation continuity)
+    const savedMessages = localStorage.getItem(MESSAGES_STORAGE_KEY)
+    if (savedMessages && savedSessionId) {
+      try {
+        const parsed = JSON.parse(savedMessages) as Message[]
+        // Only restore recent messages (last 24 hours)
+        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        const recentMessages = parsed.filter(m => m.created_at > oneDayAgo)
+        if (recentMessages.length > 0) {
+          setMessages(recentMessages)
+        }
+      } catch {
+        // Invalid stored messages, clear them
+        localStorage.removeItem(MESSAGES_STORAGE_KEY)
+      }
+    }
+  }, [])
+  
+  // P1-04: Persist session ID when it changes
+  useEffect(() => {
+    if (sessionId) {
+      localStorage.setItem(SESSION_STORAGE_KEY, sessionId)
+    }
+  }, [sessionId])
+  
+  // P1-04: Persist messages when they change (debounced)
+  useEffect(() => {
+    if (messages.length > 0 && sessionId) {
+      // Only store last 20 messages to avoid localStorage limits
+      const messagesToStore = messages.slice(-20)
+      localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messagesToStore))
+    }
+  }, [messages, sessionId])
 
   // Fetch suggestions on open
   useEffect(() => {
@@ -76,10 +187,12 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
   }, [messages, streamingContent])
 
-  // Focus input on open
+  // Focus input on open & clear unread
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus()
+      // P4-12: Clear unread count when chat is opened
+      setUnreadCount(0)
     }
   }, [isOpen])
 
@@ -175,14 +288,90 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   }
 
   const handleTicketCreated = (ticketId: string) => {
-    // Add confirmation message
+    // Add confirmation message in Arabic
     const systemMsg: Message = {
       id: `system-${Date.now()}`,
       role: "assistant",
-      content: `✅ A support ticket has been created. Our team will follow up with you soon.`,
+      content: `✅ تم إنشاء تذكرة الدعم بنجاح. سيتواصل معك فريقنا في أقرب وقت.`,
       created_at: new Date().toISOString(),
     }
     setMessages((prev) => [...prev, systemMsg])
+  }
+
+  // NEW: Handle creating ticket from AI suggestion
+  const handleCreateTicketFromSuggestion = async (suggestion: TicketSuggestion) => {
+    if (!sessionId) {
+      throw new Error("No active session")
+    }
+
+    try {
+      const res = await fetch("/api/chat/create-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          subject: suggestion.subject,
+          description: suggestion.description,
+          priority_id: suggestion.priority_id,
+          category_id: suggestion.subcategory_id, // Use subcategory as category_id
+          additional_context: `\n\n---\n**AI Analysis:**\n- Category: ${suggestion.category_name} > ${suggestion.subcategory_name}\n- Problem Summary: ${suggestion.problem_summary}\n- Confidence: ${Math.round(suggestion.confidence * 100)}%`,
+          // Include AI analysis metadata
+          ai_analysis: {
+            confidence: suggestion.confidence,
+            reasoning: suggestion.reasoning,
+            category_path: `${suggestion.category_name} > ${suggestion.subcategory_name}`,
+          },
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create ticket")
+      }
+
+      // Clear pending suggestion
+      setPendingTicketSuggestion(null)
+
+      // Show success toast
+      toast({
+        title: "تم إنشاء التذكرة بنجاح!",
+        description: `رقم التذكرة: ${data.ticket?.ticket_number || data.ticket?.id?.slice(0, 8)}`,
+      })
+
+      // Add confirmation message
+      handleTicketCreated(data.ticket?.id)
+    } catch (error: any) {
+      throw new Error(error.message || "Failed to create ticket")
+    }
+  }
+
+  // NEW: Handle canceling ticket suggestion
+  const handleCancelTicketSuggestion = () => {
+    setPendingTicketSuggestion(null)
+    // Add message acknowledging cancellation
+    const systemMsg: Message = {
+      id: `system-${Date.now()}`,
+      role: "assistant",
+      content: "تم إلغاء إنشاء التذكرة. يمكنني مساعدتك في أي شيء آخر؟",
+      created_at: new Date().toISOString(),
+    }
+    setMessages((prev) => [...prev, systemMsg])
+  }
+
+  // P1-04: Start new conversation (clear session)
+  const handleNewConversation = () => {
+    setSessionId(undefined)
+    setMessages([])
+    setPendingTicketSuggestion(null)
+    setHandoffRequested(false)
+    localStorage.removeItem(SESSION_STORAGE_KEY)
+    localStorage.removeItem(MESSAGES_STORAGE_KEY)
+    fetchSuggestions()
+    toast({
+      title: "محادثة جديدة",
+      description: "تم بدء محادثة جديدة",
+    })
   }
 
   const handleFeedback = async (messageId: string, feedback: "positive" | "negative") => {
@@ -214,10 +403,70 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
   }
 
-  const sendMessage = async (messageText?: string) => {
-    const userMessage = (messageText || input).trim()
-    if (!userMessage || loading || streaming) return
-
+  const sendMessage = async (messageText?: string, isRetry = false) => {
+    const rawMessage = messageText || input
+    const now = Date.now()
+    
+    // P2-06: Rate limiting check (skip for retries)
+    if (!isRetry) {
+      // Check minimum interval between messages
+      if (now - lastMessageTime < MIN_MESSAGE_INTERVAL_MS) {
+        toast({
+          title: "انتظر لحظة",
+          description: "يرجى الانتظار قليلاً قبل إرسال رسالة أخرى",
+        })
+        return
+      }
+      
+      // Check messages per minute limit
+      const oneMinuteAgo = now - 60000
+      const recentMessages = messageTimestamps.filter(t => t > oneMinuteAgo)
+      if (recentMessages.length >= MAX_MESSAGES_PER_MINUTE) {
+        toast({
+          title: "تم تجاوز الحد",
+          description: "لقد أرسلت الكثير من الرسائل. حاول مرة أخرى بعد دقيقة.",
+          variant: "destructive",
+        })
+        return
+      }
+    }
+    
+    // P2-03: Check online status
+    if (!navigator.onLine) {
+      toast({
+        title: "غير متصل",
+        description: "تحقق من اتصالك بالإنترنت وحاول مرة أخرى",
+        variant: "destructive",
+      })
+      return
+    }
+    
+    // P1-03: Validate input
+    const validation = validateMessage(rawMessage)
+    if (!validation.valid) {
+      if (validation.error) {
+        toast({
+          title: "خطأ",
+          description: validation.error,
+          variant: "destructive",
+        })
+      }
+      return
+    }
+    
+    if (loading || streaming) return
+    
+    // P1-03: Sanitize input
+    const userMessage = sanitizeInput(rawMessage)
+    
+    // Reset retry count on new message
+    if (!isRetry) {
+      setRetryCount(0)
+      // P2-06: Update rate limiting timestamps
+      setLastMessageTime(now)
+      setMessageTimestamps(prev => [...prev.filter(t => t > now - 60000), now])
+    }
+    
     setInput("")
 
     // Add user message immediately
@@ -233,7 +482,10 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     setStreamingContent("")
 
     try {
-      // Use streaming endpoint
+      // Clear any pending ticket suggestion before new message
+      setPendingTicketSuggestion(null)
+
+      // Use streaming endpoint with ticket analysis enabled
       const res = await fetch("/api/chat/rag/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -241,6 +493,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
           message: userMessage,
           session_id: sessionId,
           ticket_id: ticketId,
+          analyze_for_ticket: true, // Enable AI ticket analysis
         }),
       })
 
@@ -253,6 +506,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       let finalMessage = ""
       let sources: Source[] = []
       let newSessionId = sessionId
+      let ticketSuggestion: TicketSuggestion | null = null
 
       if (reader) {
         while (true) {
@@ -284,6 +538,11 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   newSessionId = data.session_id
                 }
 
+                // NEW: Handle ticket suggestion from AI
+                if (data.ticket_suggestion) {
+                  ticketSuggestion = data.ticket_suggestion
+                }
+
                 if (data.done) {
                   // Streaming complete
                   playNotificationSound()
@@ -301,25 +560,66 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         setSessionId(newSessionId)
       }
 
-      // Add final assistant message
+      // Check if we should show ticket suggestion (confidence > 0.6)
+      const shouldShowSuggestion = ticketSuggestion?.should_create_ticket && 
+        ticketSuggestion.confidence >= 0.6
+
+      // Add final assistant message with ticket suggestion if applicable
       const assistantMsg: Message = {
         id: `msg-${Date.now()}`,
         role: "assistant",
         content: finalMessage || "Sorry, I could not generate a response.",
         sources,
         created_at: new Date().toISOString(),
+        ticketSuggestion: shouldShowSuggestion ? ticketSuggestion : null,
       }
       setMessages((prev) => [...prev, assistantMsg])
+      
+      // P4-12: Increment unread count if chat is minimized
+      if (!isOpen) {
+        setUnreadCount(prev => prev + 1)
+      }
+
+      // Store ticket suggestion for preview card
+      if (shouldShowSuggestion) {
+        setPendingTicketSuggestion(ticketSuggestion)
+      }
 
     } catch (error: any) {
-      // Add error message
+      // P2-03: Enhanced error handling with retry
+      const isNetworkError = !navigator.onLine || 
+        error.message?.includes('fetch') || 
+        error.message?.includes('network')
+      
+      // Retry logic for transient errors
+      if (retryCount < MAX_CLIENT_RETRIES && isNetworkError) {
+        setRetryCount(prev => prev + 1)
+        toast({
+          title: "جاري إعادة المحاولة...",
+          description: `المحاولة ${retryCount + 2} من ${MAX_CLIENT_RETRIES + 1}`,
+        })
+        // Remove the user message we just added (will be re-added on retry)
+        setMessages(prev => prev.slice(0, -1))
+        setLoading(false)
+        setStreaming(false)
+        // Retry after a short delay
+        setTimeout(() => sendMessage(userMessage, true), 1500)
+        return
+      }
+      
+      // Show appropriate error message
+      const errorContent = isNetworkError 
+        ? "عذراً، حدث خطأ في الاتصال. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."
+        : "عذراً، حدث خطأ. يرجى المحاولة مرة أخرى."
+      
       const errorMsg: Message = {
         id: `error-${Date.now()}`,
         role: "assistant",
-        content: "Sorry, I encountered an error. Please try again.",
+        content: errorContent,
         created_at: new Date().toISOString(),
       }
       setMessages((prev) => [...prev, errorMsg])
+      setRetryCount(0)
     } finally {
       setLoading(false)
       setStreaming(false)
@@ -333,6 +633,24 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       sendMessage()
     }
   }
+  
+  // P4-03: Global keyboard shortcuts
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      // Escape to close chat
+      if (e.key === "Escape" && isOpen) {
+        setIsOpen(false)
+      }
+      // Ctrl/Cmd + Shift + C to toggle chat
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "C") {
+        e.preventDefault()
+        setIsOpen(prev => !prev)
+      }
+    }
+    
+    window.addEventListener("keydown", handleGlobalKeyDown)
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown)
+  }, [isOpen])
 
   const handleSuggestionSelect = (question: string) => {
     sendMessage(question)
@@ -345,15 +663,21 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
 
   return (
     <>
-      {/* Chat Window */}
+      {/* Chat Window - P4-01: Animations, P4-02: Mobile responsive */}
       {isOpen && (
         <div
           className={cn(
-            "fixed z-50",
-            position === "bottom-right" ? "bottom-24 right-6" : "bottom-24 left-6"
+            "fixed z-50 animate-in fade-in-0 slide-in-from-bottom-4 duration-300",
+            // P4-02: Mobile full-screen, desktop positioned
+            "inset-0 sm:inset-auto",
+            position === "bottom-right" ? "sm:bottom-24 sm:right-6" : "sm:bottom-24 sm:left-6"
           )}
         >
-          <div className="w-[400px] h-[550px] bg-background border rounded-lg shadow-2xl flex flex-col overflow-hidden">
+          <div className={cn(
+            "bg-background border shadow-2xl flex flex-col overflow-hidden",
+            // P4-02: Mobile full-screen, desktop fixed size
+            "w-full h-full sm:w-[400px] sm:h-[550px] sm:max-h-[80vh] sm:rounded-lg"
+          )}>
             {/* Header */}
             <div className="px-4 py-3 border-b bg-primary text-primary-foreground flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -365,6 +689,18 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
               </div>
               <div className="flex items-center gap-1">
                 {/* Talk to Human */}
+                {/* P1-04: New Conversation button */}
+                {messages.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleNewConversation}
+                    className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/20"
+                    title="محادثة جديدة"
+                  >
+                    <RefreshCcw className="h-4 w-4" />
+                  </Button>
+                )}
                 {sessionId && !handoffRequested && (
                   <Button
                     variant="ghost"
@@ -381,7 +717,6 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                     )}
                   </Button>
                 )}
-                {/* Create Ticket */}
                 {sessionId && (
                   <Button
                     variant="ghost"
@@ -460,39 +795,75 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                     />
                   )}
                   
-                  {/* Loading indicator */}
+                  {/* Enhanced Loading indicator - P1-05 */}
                   {loading && !streamingContent && (
                     <div className="flex gap-3">
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                        <Bot className="h-4 w-4" />
+                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Bot className="h-4 w-4 text-primary" />
                       </div>
-                      <div className="bg-muted rounded-lg px-3 py-2">
-                        <TypingIndicator />
+                      <div className="bg-muted rounded-lg px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <TypingIndicator />
+                          <span className="text-xs text-muted-foreground animate-pulse">
+                            جاري التحليل...
+                          </span>
+                        </div>
                       </div>
                     </div>
+                  )}
+
+                  {/* AI Ticket Suggestion Preview */}
+                  {pendingTicketSuggestion && sessionId && !loading && !streaming && (
+                    <TicketPreviewCard
+                      suggestion={pendingTicketSuggestion}
+                      sessionId={sessionId}
+                      onCreateTicket={handleCreateTicketFromSuggestion}
+                      onCancel={handleCancelTicketSuggestion}
+                      className="mt-4"
+                    />
                   )}
                 </div>
               )}
             </ScrollArea>
 
-            {/* Input */}
+            {/* Input - P1-05: Enhanced with character counter */}
             <div className="p-3 border-t bg-muted/30">
               <div className="flex gap-2">
-                <Input
-                  ref={inputRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Type your message..."
-                  disabled={loading || streaming}
-                  className="flex-1"
-                />
+                <div className="flex-1 relative">
+                  <Input
+                    ref={inputRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
+                    onKeyDown={handleKeyDown}
+                    placeholder="اكتب رسالتك..."
+                    disabled={loading || streaming}
+                    className="pr-16"
+                  />
+                  {/* Character counter */}
+                  {input.length > 0 && (
+                    <span 
+                      className={cn(
+                        "absolute left-2 top-1/2 -translate-y-1/2 text-xs",
+                        input.length > MAX_MESSAGE_LENGTH * 0.9 
+                          ? "text-destructive" 
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {input.length}/{MAX_MESSAGE_LENGTH}
+                    </span>
+                  )}
+                </div>
                 <Button 
                   onClick={() => sendMessage()} 
                   disabled={!input.trim() || loading || streaming} 
                   size="icon"
+                  className="shrink-0"
                 >
-                  <Send className="h-4 w-4" />
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
                 </Button>
               </div>
             </div>
@@ -500,18 +871,25 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         </div>
       )}
 
-      {/* Floating Button */}
-      <Button
-        onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "fixed z-50 h-14 w-14 rounded-full shadow-lg",
-          "hover:scale-105 transition-transform",
-          positionClasses[position],
-          isOpen && "bg-destructive hover:bg-destructive/90"
+      {/* Floating Button - P4-12: With unread badge */}
+      <div className={cn("fixed z-50", positionClasses[position])}>
+        <Button
+          onClick={() => setIsOpen(!isOpen)}
+          className={cn(
+            "h-14 w-14 rounded-full shadow-lg relative",
+            "hover:scale-105 transition-transform",
+            isOpen && "bg-destructive hover:bg-destructive/90"
+          )}
+        >
+          {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+        </Button>
+        {/* P4-12: Unread count badge */}
+        {!isOpen && unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold animate-in zoom-in-50 duration-200">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
         )}
-      >
-        {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
-      </Button>
+      </div>
 
       {/* Create Ticket Dialog */}
       {sessionId && (

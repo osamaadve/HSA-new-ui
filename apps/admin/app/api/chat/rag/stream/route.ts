@@ -17,7 +17,7 @@ export const POST = withSchemaContext(async (request, context) => {
     )
   }
 
-  const { message, session_id, ticket_id } = await request.json()
+  const { message, session_id, ticket_id, analyze_for_ticket = false } = await request.json()
 
   if (!message) {
     return NextResponse.json(
@@ -39,7 +39,7 @@ export const POST = withSchemaContext(async (request, context) => {
   // Process in background
   const processChat = async () => {
     try {
-      // Call the streaming edge function
+      // Call the streaming edge function with ticket analysis flag
       const { data, error } = await supabase.functions.invoke('ai-chat-rag', {
         body: {
           message,
@@ -48,6 +48,7 @@ export const POST = withSchemaContext(async (request, context) => {
           ticket_id,
           user_id: context.userId,
           stream: true, // Request streaming response
+          analyze_for_ticket, // NEW: Enable ticket analysis
           context: {
             user_role: context.userRole,
           },
@@ -76,11 +77,12 @@ export const POST = withSchemaContext(async (request, context) => {
           await new Promise(resolve => setTimeout(resolve, 30))
         }
 
-        // Send final event with sources
+        // Send final event with sources and ticket suggestion
         await sendEvent({
           text: data.message,
           sources: data.sources,
           session_id: data.session_id,
+          ticket_suggestion: data.ticket_suggestion, // NEW: Include ticket suggestion
           done: true,
         })
       }
