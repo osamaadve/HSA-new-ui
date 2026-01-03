@@ -342,18 +342,26 @@ All functions use `SECURITY DEFINER` and route to the correct tenant schema.
 | `add_chat_feedback_to_schema`            | `p_schema_name text` | `jsonb` | Add feedback column                  |
 | `add_chat_feedback_to_all_schemas`       | -                    | `jsonb` | Add to all schemas                   |
 
+### AI Chatbot Category Functions (NEW)
+
+| Function                          | Parameters                                | Returns | Purpose                                           |
+| --------------------------------- | ----------------------------------------- | ------- | ------------------------------------------------- |
+| `get_categories_for_ai_context`   | `p_tenant_id uuid`                        | `jsonb` | Get hierarchical categories for AI system prompt  |
+| `get_subcategory_details`         | `p_tenant_id uuid, p_subcategory_id uuid` | `jsonb` | Get detailed subcategory info for ticket creation |
+| `format_categories_for_ai_prompt` | `p_tenant_id uuid`                        | `text`  | Get formatted text of categories for AI prompts   |
+
 ---
 
 ## Edge Functions
 
 Location: `supabase/functions/`
 
-| Function             | Purpose                     | Key RPC Calls                                                                            |
-| -------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `ai-chat-rag`        | Main RAG chat with Gemini   | `create_chat_session`, `search_knowledge_base`, `get_chat_history`, `store_chat_message` |
-| `generate-embedding` | Generate 768-dim embeddings | Gemini API                                                                               |
-| `ingest-document`    | Parse & embed documents     | Docling service, `store_knowledge_embeddings`                                            |
-| `knowledge-search`   | Search wrapper              | `search_knowledge_base`                                                                  |
+| Function             | Purpose                                     | Key RPC Calls                                                                                                             |
+| -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ai-chat-rag`        | Main RAG chat with Gemini + Ticket Analysis | `create_chat_session`, `search_knowledge_base`, `get_chat_history`, `store_chat_message`, `get_categories_for_ai_context` |
+| `generate-embedding` | Generate 768-dim embeddings                 | Gemini API                                                                                                                |
+| `ingest-document`    | Parse & embed documents                     | Docling service, `store_knowledge_embeddings`                                                                             |
+| `knowledge-search`   | Search wrapper                              | `search_knowledge_base`                                                                                                   |
 
 ### ai-chat-rag Request/Response
 
@@ -365,6 +373,7 @@ interface ChatRequest {
   session_id?: string; // Optional, creates new if not provided
   ticket_id?: string; // Optional, for ticket context
   user_id: string;
+  analyze_for_ticket?: boolean; // NEW: Enable ticket problem analysis
   context?: {
     tenant_name?: string;
     user_role?: string;
@@ -380,6 +389,21 @@ interface ChatResponse {
     similarity: number;
   }>;
   session_id: string;
+  // NEW: AI ticket suggestion when analyze_for_ticket is enabled
+  ticket_suggestion?: {
+    should_create_ticket: boolean;
+    confidence: number; // 0-1
+    subject: string;
+    description: string;
+    category_id: string;
+    category_name: string;
+    subcategory_id: string;
+    subcategory_name: string;
+    priority_id: string | null;
+    priority_name: string | null;
+    problem_summary: string;
+    reasoning: string;
+  } | null;
 }
 ```
 
@@ -426,15 +450,16 @@ Location: `apps/admin/app/api/`
 
 Location: `apps/admin/components/chat/`
 
-| Component                  | Purpose                                  |
-| -------------------------- | ---------------------------------------- |
-| `chat-widget.tsx`          | Main floating chat widget with streaming |
-| `chat-message.tsx`         | Message with markdown, sources, feedback |
-| `typing-indicator.tsx`     | Animated typing dots                     |
-| `suggestion-chips.tsx`     | Clickable suggested questions            |
-| `create-ticket-dialog.tsx` | Create ticket from chat                  |
-| `file-upload.tsx`          | Upload file attachments                  |
-| `agent-kb-search.tsx`      | Agent KB search panel                    |
+| Component                  | Purpose                                           |
+| -------------------------- | ------------------------------------------------- |
+| `chat-widget.tsx`          | Main floating chat widget with streaming          |
+| `chat-message.tsx`         | Message with markdown, sources, feedback          |
+| `typing-indicator.tsx`     | Animated typing dots                              |
+| `suggestion-chips.tsx`     | Clickable suggested questions                     |
+| `create-ticket-dialog.tsx` | Manual ticket creation dialog                     |
+| `ticket-preview-card.tsx`  | **NEW:** AI-suggested ticket preview with actions |
+| `file-upload.tsx`          | Upload file attachments                           |
+| `agent-kb-search.tsx`      | Agent KB search panel                             |
 
 ### ChatWidget Integration
 

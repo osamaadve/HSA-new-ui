@@ -26,6 +26,8 @@ export const POST = withSchemaContext(async (request, context) => {
       priority_id,
       category_id,
       additional_context,
+      // NEW: AI analysis metadata
+      ai_analysis,
     } = await request.json()
 
     if (!session_id) {
@@ -110,6 +112,10 @@ export const POST = withSchemaContext(async (request, context) => {
           created_from_chat: true,
           chat_session_id: session_id,
           chat_message_count: chatHistory?.length || 0,
+          // NEW: Include AI analysis metadata if available
+          ai_assisted: !!ai_analysis,
+          ai_confidence: ai_analysis?.confidence,
+          ai_reasoning: ai_analysis?.reasoning,
         },
       },
       p_user_id: context.userId,

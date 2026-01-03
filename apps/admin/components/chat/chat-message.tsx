@@ -5,8 +5,8 @@ import remarkGfm from "remark-gfm"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism"
 import { cn } from "@/lib/utils"
-import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy } from "lucide-react"
-import { useState } from "react"
+import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy, Clock } from "lucide-react"
+import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Tooltip,
@@ -14,6 +14,25 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+
+// P4-04: Helper function for relative time
+function getRelativeTime(dateString: string): string {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffSecs = Math.floor(diffMs / 1000)
+  const diffMins = Math.floor(diffSecs / 60)
+  const diffHours = Math.floor(diffMins / 60)
+  const diffDays = Math.floor(diffHours / 24)
+
+  if (diffSecs < 60) return "الآن"
+  if (diffMins < 60) return `منذ ${diffMins} د`
+  if (diffHours < 24) return `منذ ${diffHours} س`
+  if (diffDays === 1) return "أمس"
+  if (diffDays < 7) return `منذ ${diffDays} أيام`
+  
+  return date.toLocaleDateString("ar", { month: "short", day: "numeric" })
+}
 
 interface Source {
   title: string
@@ -43,11 +62,22 @@ export function ChatMessage({
   isStreaming = false,
 }: ChatMessageProps) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [copiedMessage, setCopiedMessage] = useState(false)
+  
+  // P4-04: Memoize relative time (updates on re-render)
+  const relativeTime = useMemo(() => getRelativeTime(createdAt), [createdAt])
 
   const copyToClipboard = async (code: string) => {
     await navigator.clipboard.writeText(code)
     setCopiedCode(code)
     setTimeout(() => setCopiedCode(null), 2000)
+  }
+  
+  // P4-07: Copy message content
+  const copyMessageToClipboard = async () => {
+    await navigator.clipboard.writeText(content)
+    setCopiedMessage(true)
+    setTimeout(() => setCopiedMessage(false), 2000)
   }
 
   return (
@@ -218,7 +248,7 @@ export function ChatMessage({
           </div>
         )}
 
-        {/* Feedback & Timestamp */}
+        {/* Feedback, Copy & Timestamp */}
         <div className="flex items-center gap-2 mt-1">
           {/* Feedback buttons for assistant messages */}
           {role === "assistant" && onFeedback && !isStreaming && (
@@ -228,12 +258,12 @@ export function ChatMessage({
                   {feedback === "positive" ? (
                     <>
                       <ThumbsUp className="h-3 w-3 text-green-500" />
-                      Thanks!
+                      شكراً!
                     </>
                   ) : (
                     <>
                       <ThumbsDown className="h-3 w-3 text-red-500" />
-                      Noted
+                      تم
                     </>
                   )}
                 </span>
@@ -244,6 +274,7 @@ export function ChatMessage({
                     size="icon"
                     className="h-6 w-6 hover:text-green-500"
                     onClick={() => onFeedback(id, "positive")}
+                    title="مفيد"
                   >
                     <ThumbsUp className="h-3 w-3" />
                   </Button>
@@ -252,6 +283,7 @@ export function ChatMessage({
                     size="icon"
                     className="h-6 w-6 hover:text-red-500"
                     onClick={() => onFeedback(id, "negative")}
+                    title="غير مفيد"
                   >
                     <ThumbsDown className="h-3 w-3" />
                   </Button>
@@ -259,14 +291,43 @@ export function ChatMessage({
               )}
             </div>
           )}
+          
+          {/* P4-07: Copy message button */}
+          {!isStreaming && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 opacity-50 hover:opacity-100"
+              onClick={copyMessageToClipboard}
+              title="نسخ الرسالة"
+            >
+              {copiedMessage ? (
+                <Check className="h-3 w-3 text-green-500" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+            </Button>
+          )}
 
-          {/* Timestamp */}
-          <span className="text-[10px] text-muted-foreground">
-            {new Date(createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </span>
+          {/* P4-04: Relative Timestamp with tooltip */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-[10px] text-muted-foreground cursor-default flex items-center gap-1">
+                  <Clock className="h-2.5 w-2.5" />
+                  {relativeTime}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                <p className="text-xs">
+                  {new Date(createdAt).toLocaleString("ar", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
     </div>
