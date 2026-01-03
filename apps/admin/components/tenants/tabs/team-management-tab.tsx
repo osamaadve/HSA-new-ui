@@ -1,12 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, Users, Ticket, Settings, X } from "lucide-react"
-import { format } from "date-fns"
+import { Plus, MoreHorizontal, Users, Ticket, X, ChevronLeft, Folder, User, Loader2, Clock, CheckCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DataTable } from "@/components/ui/data-table"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -20,7 +17,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantTeam } from "@/lib/types/tenant"
 import { CreateTeamModal } from "../create-team-modal"
 import { EditTeamModal } from "../edit-team-modal"
-import { TeamMembersPanel } from "../team-members-panel"
+import { AddTeamMembersModal } from "../add-team-members-modal"
 import { Input } from "@/components/ui/input"
 import {
     Select,
@@ -29,6 +26,23 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { cn } from "@/lib/utils"
+
+interface TeamMember {
+    id: string
+    full_name: string
+    email: string
+    role: string
+    avatar_url?: string
+    is_active: boolean
+    team_id: string
+    assigned_tickets_count?: number
+    resolved_tickets_count?: number
+    avg_response_minutes?: number
+    status?: 'online' | 'offline' | 'busy'
+}
 
 interface TeamManagementTabProps {
     tenant: Tenant
@@ -40,9 +54,14 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const [loading, setLoading] = useState(true)
     const [createModalOpen, setCreateModalOpen] = useState(false)
     const [editModalOpen, setEditModalOpen] = useState(false)
-    const [membersPanelOpen, setMembersPanelOpen] = useState(false)
+    const [addMembersModalOpen, setAddMembersModalOpen] = useState(false)
     const [selectedTeam, setSelectedTeam] = useState<TenantTeam | null>(null)
     const [teamForMembers, setTeamForMembers] = useState<TenantTeam | null>(null)
+
+    // Tree state
+    const [expandedTeams, setExpandedTeams] = useState<Set<string>>(new Set())
+    const [teamMembers, setTeamMembers] = useState<Record<string, TeamMember[]>>({})
+    const [loadingMembers, setLoadingMembers] = useState<Set<string>>(new Set())
 
     // Filters and pagination
     const [search, setSearch] = useState("")
@@ -66,7 +85,6 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             if (!response.ok) throw new Error("Failed to fetch teams")
             const data = await response.json()
 
-            // New API returns { success, teams, total }
             if (data.success && data.teams) {
                 setTeams(data.teams || [])
                 setTotal(data.total || 0)
@@ -80,10 +98,59 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                 description: error instanceof Error ? error.message : "فشل في تحميل الفرق",
                 variant: "destructive",
             })
-            setTeams([]) // Clear teams on error
+            setTeams([])
         } finally {
             setLoading(false)
         }
+    }
+
+    // Lazy load members for a team
+    const loadTeamMembers = async (teamId: string) => {
+        if (teamMembers[teamId]) return // Already loaded
+
+        setLoadingMembers(prev => new Set(prev).add(teamId))
+        try {
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/teams/${teamId}/members`
+            )
+            const data = await response.json()
+            if (data.success) {
+                setTeamMembers(prev => ({ ...prev, [teamId]: data.members || [] }))
+            }
+        } catch (error) {
+            console.error("Error loading members:", error)
+            toast({
+                title: "خطأ",
+                description: "فشل تحميل أعضاء الفريق",
+                variant: "destructive"
+            })
+        } finally {
+            setLoadingMembers(prev => {
+                const next = new Set(prev)
+                next.delete(teamId)
+                return next
+            })
+        }
+    }
+
+    // Toggle team expand/collapse
+    const toggleTeamExpand = async (teamId: string) => {
+        const isExpanded = expandedTeams.has(teamId)
+
+        if (!isExpanded) {
+            // Expanding - load members if needed
+            await loadTeamMembers(teamId)
+        }
+
+        setExpandedTeams(prev => {
+            const next = new Set(prev)
+            if (isExpanded) {
+                next.delete(teamId)
+            } else {
+                next.add(teamId)
+            }
+            return next
+        })
     }
 
     useEffect(() => {
@@ -95,9 +162,9 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         setEditModalOpen(true)
     }
 
-    const handleManageMembers = (team: TenantTeam) => {
+    const handleAddMembers = (team: TenantTeam) => {
         setTeamForMembers(team)
-        setMembersPanelOpen(true)
+        setAddMembersModalOpen(true)
     }
 
     const clearFilters = () => {
@@ -106,7 +173,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         setPage(1)
     }
 
-    const handleDelete = async (teamId: string) => {
+    const handleDeleteTeam = async (teamId: string) => {
         if (!confirm("هل أنت متأكد من حذف هذا الفريق؟")) return
 
         try {
@@ -134,96 +201,69 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
         }
     }
 
-    const columns: ColumnDef<TenantTeam>[] = [
-        {
-            accessorKey: "name",
-            header: "اسم الفريق",
-            cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="font-medium">{row.original.name}</span>
-                    <span className="text-xs text-muted-foreground truncate max-w-[200px]">
-                        {row.original.description}
-                    </span>
-                </div>
-            ),
-        },
-        {
-            accessorKey: "member_count",
-            header: "الأعضاء",
-            cell: ({ row }) => (
-                <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{row.original.member_count}</span>
-                </div>
-            ),
-        },
-        {
-            accessorKey: "active_tickets_count",
-            header: "التذاكر النشطة",
-            cell: ({ row }) => (
-                <div className="flex items-center gap-2">
-                    <Ticket className="h-4 w-4 text-muted-foreground" />
-                    <span>{row.original.active_tickets_count}</span>
-                </div>
-            ),
-        },
-        {
-            accessorKey: "distribution",
-            header: "التوزيع",
-            cell: ({ row }) => {
-                const method = row.original.settings.distribution_method || "manual"
-                return (
-                    <Badge variant="outline" className="capitalize">
-                        {method.replace("_", " ")}
-                    </Badge>
-                )
-            },
-        },
-        {
-            accessorKey: "is_active",
-            header: "الحالة",
-            cell: ({ row }) => (
-                <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                    {row.original.is_active ? "نشط" : "غير نشط"}
-                </Badge>
-            ),
-        },
-        {
-            id: "actions",
-            cell: ({ row }) => {
-                const team = row.original
+    const handleRemoveMember = async (teamId: string, memberId: string) => {
+        if (!confirm("هل أنت متأكد من إزالة هذا العضو من الفريق؟")) return
 
-                return (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">Open menu</span>
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => navigator.clipboard.writeText(team.id)}>
-                                نسخ المعرف
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => handleManageMembers(team)}>
-                                إدارة الأعضاء
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleEdit(team)}>تعديل الإعدادات</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => handleDelete(team.id)}
-                            >
-                                حذف الفريق
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                )
-            },
-        },
-    ]
+        try {
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/teams/${teamId}/members`,
+                {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: memberId })
+                }
+            )
+
+            if (!response.ok) throw new Error("Failed to remove member")
+
+            toast({
+                title: "نجاح",
+                description: "تمت إزالة العضو من الفريق"
+            })
+
+            // Update local state
+            setTeamMembers(prev => ({
+                ...prev,
+                [teamId]: (prev[teamId] || []).filter(m => m.id !== memberId)
+            }))
+            fetchTeams() // Refresh team counts
+        } catch (error) {
+            toast({
+                title: "خطأ",
+                description: "فشل إزالة العضو",
+                variant: "destructive"
+            })
+        }
+    }
+
+    const getInitials = (name: string) => {
+        return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+    }
+
+    const getStatusColor = (status?: string) => {
+        switch (status) {
+            case 'online': return 'bg-green-500'
+            case 'busy': return 'bg-yellow-500'
+            default: return 'bg-gray-400'
+        }
+    }
+
+    const getRoleBadgeVariant = (role: string) => {
+        switch (role) {
+            case 'support_manager': return 'default'
+            case 'support_agent': return 'secondary'
+            default: return 'outline'
+        }
+    }
+
+    const getRoleLabel = (role: string) => {
+        switch (role) {
+            case 'support_manager': return 'مدير'
+            case 'support_agent': return 'وكيل'
+            case 'customer': return 'عميل'
+            default: return role
+        }
+    }
 
     const totalPages = Math.ceil(total / limit)
     const hasFilters = search || statusFilter
@@ -271,12 +311,224 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                 )}
             </div>
 
-            <DataTable
-                columns={columns}
-                data={teams}
-                searchKey="name"
-                loading={loading}
-            />
+            {/* Tree List */}
+            <div className="rounded-lg border bg-card">
+                {loading ? (
+                    <div className="flex items-center justify-center py-12">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                ) : teams.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 text-center">
+                        <Users className="h-12 w-12 text-muted-foreground mb-4" />
+                        <h3 className="font-medium mb-1">لا توجد فرق</h3>
+                        <p className="text-sm text-muted-foreground mb-4">
+                            لم يتم إنشاء أي فرق بعد
+                        </p>
+                        <Button onClick={() => setCreateModalOpen(true)}>
+                            <Plus className="ml-2 h-4 w-4" />
+                            إنشاء فريق
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="divide-y">
+                        {teams.map((team) => {
+                            const isExpanded = expandedTeams.has(team.id)
+                            const isLoadingMembers = loadingMembers.has(team.id)
+                            const members = teamMembers[team.id] || []
+
+                            return (
+                                <Collapsible
+                                    key={team.id}
+                                    open={isExpanded}
+                                    onOpenChange={() => toggleTeamExpand(team.id)}
+                                >
+                                    {/* Team Row (Parent) */}
+                                    <div className="flex items-center gap-3 p-4 hover:bg-muted/50 transition-colors">
+                                        <CollapsibleTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+                                                {isLoadingMembers ? (
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : (
+                                                    <ChevronLeft className={cn(
+                                                        "h-4 w-4 transition-transform duration-200",
+                                                        isExpanded && "-rotate-90"
+                                                    )} />
+                                                )}
+                                            </Button>
+                                        </CollapsibleTrigger>
+
+                                        <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                                            <Folder className="h-4 w-4 text-primary" />
+                                        </div>
+
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="font-medium truncate">{team.name}</span>
+                                            </div>
+                                            {team.description && (
+                                                <p className="text-xs text-muted-foreground truncate">
+                                                    {team.description}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Badge variant="outline" className="gap-1">
+                                                <Users className="h-3 w-3" />
+                                                {team.member_count} أعضاء
+                                            </Badge>
+                                            <Badge variant="outline" className="gap-1">
+                                                <Ticket className="h-3 w-3" />
+                                                {team.active_tickets_count} تذاكر
+                                            </Badge>
+                                            <Badge variant={team.is_active ? "default" : "secondary"}>
+                                                {team.is_active ? "نشط" : "غير نشط"}
+                                            </Badge>
+                                        </div>
+
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                    <span className="sr-only">Open menu</span>
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
+                                                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(team.id)}>
+                                                    نسخ المعرف
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem onClick={() => handleAddMembers(team)}>
+                                                    <Users className="ml-2 h-4 w-4" />
+                                                    إضافة أعضاء
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleEdit(team)}>
+                                                    تعديل الإعدادات
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    className="text-red-600"
+                                                    onClick={() => handleDeleteTeam(team.id)}
+                                                >
+                                                    حذف الفريق
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+
+                                    {/* Members (Children) */}
+                                    <CollapsibleContent>
+                                        <div className="bg-muted/30">
+                                            {members.length === 0 ? (
+                                                <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
+                                                    <span>لا يوجد أعضاء في هذا الفريق</span>
+                                                    <Button
+                                                        variant="link"
+                                                        size="sm"
+                                                        className="mr-2"
+                                                        onClick={() => handleAddMembers(team)}
+                                                    >
+                                                        إضافة أعضاء
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                members.map((member) => (
+                                                    <div
+                                                        key={member.id}
+                                                        className="flex items-center gap-3 py-3 px-4 pr-16 hover:bg-muted/50 transition-colors border-t border-border/50"
+                                                    >
+                                                        <div className="relative shrink-0">
+                                                            <Avatar className="h-8 w-8">
+                                                                {member.avatar_url && (
+                                                                    <AvatarImage src={member.avatar_url} />
+                                                                )}
+                                                                <AvatarFallback className="text-xs">
+                                                                    {getInitials(member.full_name)}
+                                                                </AvatarFallback>
+                                                            </Avatar>
+                                                            <span
+                                                                className={cn(
+                                                                    "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background",
+                                                                    getStatusColor(member.status)
+                                                                )}
+                                                            />
+                                                        </div>
+
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-medium text-sm truncate">
+                                                                    {member.full_name}
+                                                                </span>
+                                                                {!member.is_active && (
+                                                                    <Badge variant="secondary" className="text-xs">
+                                                                        غير نشط
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground truncate">
+                                                                {member.email}
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <Badge variant={getRoleBadgeVariant(member.role)} className="text-xs">
+                                                                {getRoleLabel(member.role)}
+                                                            </Badge>
+                                                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                                                                <div className="flex items-center gap-1">
+                                                                    <Ticket className="h-3 w-3" />
+                                                                    <span>{member.assigned_tickets_count || 0}</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1">
+                                                                    <CheckCircle className="h-3 w-3" />
+                                                                    <span>{member.resolved_tickets_count || 0}</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1">
+                                                                    <Clock className="h-3 w-3" />
+                                                                    <span>{member.avg_response_minutes || 0}د</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => navigator.clipboard.writeText(member.id)}
+                                                                >
+                                                                    نسخ المعرف
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => navigator.clipboard.writeText(member.email)}
+                                                                >
+                                                                    نسخ البريد الإلكتروني
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    className="text-red-600"
+                                                                    onClick={() => handleRemoveMember(team.id, member.id)}
+                                                                >
+                                                                    إزالة من الفريق
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            )
+                        })}
+                    </div>
+                )}
+            </div>
 
             {/* Pagination */}
             {totalPages > 1 && (
@@ -321,15 +573,26 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             />
 
             {teamForMembers && (
-                <TeamMembersPanel
+                <AddTeamMembersModal
                     tenant={tenant}
                     team={teamForMembers}
-                    open={membersPanelOpen}
-                    onClose={() => {
-                        setMembersPanelOpen(false)
-                        setTeamForMembers(null)
+                    open={addMembersModalOpen}
+                    onOpenChange={(open) => {
+                        setAddMembersModalOpen(open)
+                        if (!open) setTeamForMembers(null)
                     }}
-                    onUpdate={fetchTeams}
+                    onSuccess={() => {
+                        // Refresh members for this team
+                        if (teamForMembers) {
+                            setTeamMembers(prev => {
+                                const next = { ...prev }
+                                delete next[teamForMembers.id]
+                                return next
+                            })
+                            loadTeamMembers(teamForMembers.id)
+                        }
+                        fetchTeams()
+                    }}
                 />
             )}
         </div>
