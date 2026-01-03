@@ -67,8 +67,16 @@ export const GET = withManagerContext(async (request, context) => {
 
     const total = countError ? tickets?.length || 0 : (countResult || 0)
 
+    // Map database fields to expected frontend format
+    // Note: list_tickets RPC returns ticket_id instead of id, and ticket_status instead of status
+    const mappedTickets = (tickets || []).map(({ total_count, ticket_id, ticket_status, ...ticket }: any) => ({
+      id: ticket_id,
+      status: ticket_status,
+      ...ticket
+    }))
+
     return NextResponse.json({
-      data: tickets || [],
+      data: mappedTickets,
       meta: {
         total,
         page,
