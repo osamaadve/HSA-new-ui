@@ -214,6 +214,12 @@ export const routeConfig: RouteConfig[] = [
     requiresTenant: true,
     redirectTo: '/dashboard'
   },
+  {
+    path: '/agent-extension-requests',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/agent-dashboard'
+  },
 
   // ========== ALL AUTHENTICATED USERS ==========
   {
