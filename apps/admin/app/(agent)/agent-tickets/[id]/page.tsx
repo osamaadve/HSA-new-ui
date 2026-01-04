@@ -15,7 +15,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare } from 'lucide-react'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -31,6 +31,7 @@ import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDia
 import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
+import { SLAExtensionRequestDialog } from '@/components/sla'
 import {
     Dialog,
     DialogContent,
@@ -120,6 +121,7 @@ export default function AgentTicketHandlerPage() {
     const [escalating, setEscalating] = useState(false)
     const [assignDialogOpen, setAssignDialogOpen] = useState(false)
     const [showChatHistory, setShowChatHistory] = useState(false)
+    const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -561,6 +563,14 @@ export default function AgentTicketHandlerPage() {
                                 <AlertCircle className="ml-2 h-4 w-4" />
                                 تصعيد
                             </Button>
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start"
+                                onClick={() => setExtensionDialogOpen(true)}
+                            >
+                                <Clock className="ml-2 h-4 w-4" />
+                                طلب تمديد SLA
+                            </Button>
                             <Button variant="outline" className="w-full justify-start">
                                 <UserX className="ml-2 h-4 w-4" />
                                 تحويل
@@ -594,6 +604,16 @@ export default function AgentTicketHandlerPage() {
                     await assignTicket(assigneeId, null)
                 }}
                 currentAssigneeId={ticket.assignee?.id}
+            />
+            {/* SLA Extension Request Dialog */}
+            <SLAExtensionRequestDialog
+                open={extensionDialogOpen}
+                onOpenChange={setExtensionDialogOpen}
+                ticketId={ticket.id}
+                ticketSubject={ticket.subject}
+                responseDueAt={ticket.sla_deadline}
+                resolutionDueAt={ticket.sla_deadline}
+                onSuccess={() => loadTicketDetails()}
             />
         </div>
     )

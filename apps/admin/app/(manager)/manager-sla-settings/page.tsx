@@ -10,13 +10,13 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/app/providers'
 import { motion } from 'framer-motion'
 import {
     Clock, Settings, AlertTriangle, Calendar, RefreshCw,
     Save, Loader2, Building2, Timer, Bell, ChevronRight,
-    CheckCircle2, XCircle
+    CheckCircle2, XCircle, Search, Filter, ChevronDown, X, AlertCircle, User
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,7 +30,21 @@ import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/components/ui/use-toast'
 import { createSupabaseClient } from '@/lib/supabase'
 import { SLAExtensionList, PendingExtensionsBadge } from '@/components/sla'
+import { SLAExtensionReviewDialog } from '@/components/sla/sla-extension-review-dialog'
+import { SLAExtensionRequest } from '@/lib/types/ticket'
 import { cn } from '@/lib/utils'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 
 interface BusinessSettings {
     working_days: number[]
@@ -78,10 +92,34 @@ export default function ManagerSLASettingsPage() {
     const [escalationSettings, setEscalationSettings] = useState<EscalationSettings | null>(null)
     const [priorities, setPriorities] = useState<Priority[]>([])
     const [pendingCount, setPendingCount] = useState(0)
+
+    // Extension requests states
+    const [extensionRequests, setExtensionRequests] = useState<SLAExtensionRequest[]>([])
+    const [extensionsLoading, setExtensionsLoading] = useState(true)
+    const [filtersOpen, setFiltersOpen] = useState(false)
+    const [extSearchQuery, setExtSearchQuery] = useState('')
+    const [extStatusFilter, setExtStatusFilter] = useState<string>('all')
+    const [extTypeFilter, setExtTypeFilter] = useState<string>('all')
+    const [extDatePreset, setExtDatePreset] = useState<string>('month')
+    const [extDateFrom, setExtDateFrom] = useState<string>('')
+    const [extDateTo, setExtDateTo] = useState<string>('')
+    const [selectedRequest, setSelectedRequest] = useState<SLAExtensionRequest | null>(null)
+    const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
+
     const { toast } = useToast()
     const { user } = useAuth()
     const supabase = createSupabaseClient()
     const tenantId = user?.tenant_id
+
+    // Date filter presets
+    const DATE_PRESETS = [
+        { value: 'today', label: 'اليوم' },
+        { value: 'week', label: 'آخر 7 أيام' },
+        { value: 'month', label: 'آخر 30 يوم' },
+        { value: 'quarter', label: 'آخر 3 أشهر' },
+        { value: 'year', label: 'آخر سنة' },
+        { value: 'custom', label: 'تاريخ مخصص' },
+    ]
 
     const loadSettings = async () => {
         if (!tenantId) {
@@ -146,9 +184,132 @@ export default function ManagerSLASettingsPage() {
         }
     }
 
+    const loadExtensionRequests = async () => {
+        try {
+            setExtensionsLoading(true)
+
+            const { data, error } = await supabase.rpc('get_extension_requests', {
+                p_ticket_id: null,
+                p_status: null,
+                p_limit: 500,
+                p_offset: 0
+            })
+
+            if (error) throw error
+
+            if (data?.success) {
+                setExtensionRequests(data.requests || [])
+            }
+        } catch (error) {
+            console.error('Failed to load extension requests:', error)
+        } finally {
+            setExtensionsLoading(false)
+        }
+    }
+
+    // Calculate date range from preset
+    const getExtDateRange = () => {
+        const now = new Date()
+        let from: Date | null = null
+        let to: Date = now
+
+        switch (extDatePreset) {
+            case 'today':
+                from = new Date(new Date().setHours(0, 0, 0, 0))
+                break
+            case 'week':
+                from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+                break
+            case 'month':
+                from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+                break
+            case 'quarter':
+                from = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
+                break
+            case 'year':
+                from = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
+                break
+            case 'custom':
+                from = extDateFrom ? new Date(extDateFrom) : null
+                to = extDateTo ? new Date(extDateTo) : now
+                break
+        }
+
+        return { from, to }
+    }
+
+    // Filter extension requests
+    const filteredExtRequests = useMemo(() => {
+        const { from, to } = getExtDateRange()
+
+        return extensionRequests.filter(request => {
+            // Status filter
+            if (extStatusFilter !== 'all' && request.status !== extStatusFilter) {
+                return false
+            }
+
+            // Date filter
+            const requestDate = new Date(request.created_at)
+            if (from && requestDate < from) return false
+            if (to && requestDate > to) return false
+
+            // Extension type filter
+            if (extTypeFilter !== 'all' && request.extension_type !== extTypeFilter) {
+                return false
+            }
+
+            // Search query
+            if (extSearchQuery.trim()) {
+                const query = extSearchQuery.toLowerCase()
+                const ticketNumber = (request as any).ticket_number?.toLowerCase() || ''
+                const ticketId = request.ticket_id.toLowerCase()
+                const reason = request.reason.toLowerCase()
+                const requesterName = request.requester?.full_name?.toLowerCase() || ''
+
+                if (!ticketNumber.includes(query) &&
+                    !ticketId.includes(query) &&
+                    !reason.includes(query) &&
+                    !requesterName.includes(query)) {
+                    return false
+                }
+            }
+
+            return true
+        })
+    }, [extensionRequests, extSearchQuery, extStatusFilter, extTypeFilter, extDatePreset, extDateFrom, extDateTo])
+
+    const extPendingCount = filteredExtRequests.filter(r => r.status === 'pending').length
+    const extApprovedCount = filteredExtRequests.filter(r => r.status === 'approved').length
+    const extRejectedCount = filteredExtRequests.filter(r => r.status === 'rejected').length
+    const hasActiveExtFilters = extSearchQuery || extStatusFilter !== 'all' || extTypeFilter !== 'all' || extDatePreset !== 'month'
+
+    const clearExtFilters = () => {
+        setExtSearchQuery('')
+        setExtStatusFilter('all')
+        setExtTypeFilter('all')
+        setExtDatePreset('month')
+        setExtDateFrom('')
+        setExtDateTo('')
+    }
+
+    const formatExtDate = (dateStr: string) => {
+        return new Date(dateStr).toLocaleString('ar-SA', {
+            dateStyle: 'short',
+            timeStyle: 'short'
+        })
+    }
+
+    const handleRequestClick = (request: SLAExtensionRequest) => {
+        if (request.status === 'pending') {
+            setSelectedRequest(request)
+            setReviewDialogOpen(true)
+        }
+    }
+
     useEffect(() => {
         if (tenantId) {
             loadSettings()
+            loadExtensionRequests()
         }
     }, [tenantId])
 
@@ -573,20 +734,259 @@ export default function ManagerSLASettingsPage() {
 
                 {/* Extension Requests Tab */}
                 <TabsContent value="extensions" className="space-y-6">
+                    {/* Advanced Filters */}
+                    <Card>
+                        <CardHeader
+                            className="cursor-pointer hover:bg-muted/50 transition-colors"
+                            onClick={() => setFiltersOpen(!filtersOpen)}
+                        >
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <Filter className="h-4 w-4" />
+                                    <CardTitle className="text-base">فلاتر البحث المتقدم</CardTitle>
+                                    {hasActiveExtFilters && (
+                                        <Badge variant="secondary" className="text-xs">
+                                            فلاتر نشطة
+                                        </Badge>
+                                    )}
+                                </div>
+                                <ChevronDown className={cn(
+                                    "h-4 w-4 transition-transform",
+                                    filtersOpen && "rotate-180"
+                                )} />
+                            </div>
+                        </CardHeader>
+                        {filtersOpen && (
+                            <CardContent className="pt-0 space-y-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                                    <div className="space-y-2">
+                                        <Label>بحث</Label>
+                                        <div className="relative">
+                                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input
+                                                placeholder="رقم التذكرة، السبب، اسم الموظف..."
+                                                value={extSearchQuery}
+                                                onChange={(e) => setExtSearchQuery(e.target.value)}
+                                                className="pr-9"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>الحالة</Label>
+                                        <select
+                                            value={extStatusFilter}
+                                            onChange={(e) => setExtStatusFilter(e.target.value)}
+                                            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                                        >
+                                            <option value="all">الكل</option>
+                                            <option value="pending">قيد الانتظار</option>
+                                            <option value="approved">موافق عليه</option>
+                                            <option value="rejected">مرفوض</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>نوع التمديد</Label>
+                                        <select
+                                            value={extTypeFilter}
+                                            onChange={(e) => setExtTypeFilter(e.target.value)}
+                                            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                                        >
+                                            <option value="all">الكل</option>
+                                            <option value="response">تمديد الرد</option>
+                                            <option value="resolution">تمديد الحل</option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>الفترة الزمنية</Label>
+                                        <select
+                                            value={extDatePreset}
+                                            onChange={(e) => setExtDatePreset(e.target.value)}
+                                            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                                        >
+                                            {DATE_PRESETS.map(preset => (
+                                                <option key={preset.value} value={preset.value}>
+                                                    {preset.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label className="invisible">إجراءات</Label>
+                                        <Button
+                                            variant="outline"
+                                            onClick={clearExtFilters}
+                                            disabled={!hasActiveExtFilters}
+                                            className="w-full"
+                                        >
+                                            <X className="h-4 w-4 ml-2" />
+                                            مسح الفلاتر
+                                        </Button>
+                                    </div>
+                                </div>
+                                {extDatePreset === 'custom' && (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t">
+                                        <div className="space-y-2">
+                                            <Label>من تاريخ</Label>
+                                            <Input type="date" value={extDateFrom} onChange={(e) => setExtDateFrom(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>إلى تاريخ</Label>
+                                            <Input type="date" value={extDateTo} onChange={(e) => setExtDateTo(e.target.value)} />
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground pt-2 border-t">
+                                    <span>النتائج:</span>
+                                    <Badge variant="outline">{filteredExtRequests.length} طلب</Badge>
+                                    <span>من أصل</span>
+                                    <Badge variant="outline">{extensionRequests.length} طلب</Badge>
+                                </div>
+                            </CardContent>
+                        )}
+                    </Card>
+
+                    {/* Stats Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <Card>
+                            <CardContent className="p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 rounded-full bg-primary/10">
+                                        <Clock className="h-5 w-5 text-primary" />
+                                    </div>
+                                    <div>
+                                        <p className="text-2xl font-bold">{filteredExtRequests.length}</p>
+                                        <p className="text-sm text-muted-foreground">إجمالي الطلبات</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardContent className="p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 rounded-full bg-amber-100">
+                                        <AlertCircle className="h-5 w-5 text-amber-600" />
+                                    </div>
+                                    <div>
+                                        <p className="text-2xl font-bold">{extPendingCount}</p>
+                                        <p className="text-sm text-muted-foreground">قيد الانتظار</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardContent className="p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 rounded-full bg-emerald-100">
+                                        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                                    </div>
+                                    <div>
+                                        <p className="text-2xl font-bold">{extApprovedCount}</p>
+                                        <p className="text-sm text-muted-foreground">موافق عليها</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardContent className="p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="p-2 rounded-full bg-red-100">
+                                        <XCircle className="h-5 w-5 text-red-600" />
+                                    </div>
+                                    <div>
+                                        <p className="text-2xl font-bold">{extRejectedCount}</p>
+                                        <p className="text-sm text-muted-foreground">مرفوضة</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                    {/* Extension Requests List */}
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                                <Clock className="h-5 w-5 text-amber-500" />
-                                طلبات تمديد SLA
-                            </CardTitle>
-                            <CardDescription>
-                                مراجعة والموافقة على طلبات التمديد من الموظفين
-                            </CardDescription>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Clock className="h-5 w-5 text-amber-500" />
+                                        طلبات تمديد SLA
+                                    </CardTitle>
+                                    <CardDescription>مراجعة والموافقة على طلبات التمديد من الموظفين</CardDescription>
+                                </div>
+                                <Button variant="outline" size="sm" onClick={loadExtensionRequests}>
+                                    <RefreshCw className="h-4 w-4 ml-2" />
+                                    تحديث
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent>
-                            <SLAExtensionList showPendingOnly />
+                            {extensionsLoading ? (
+                                <div className="flex justify-center py-12">
+                                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                                </div>
+                            ) : filteredExtRequests.length === 0 ? (
+                                <div className="text-center py-12 text-muted-foreground">
+                                    <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                                    <p className="text-lg">لا توجد طلبات تمديد</p>
+                                    {hasActiveExtFilters && (
+                                        <Button variant="outline" onClick={clearExtFilters} className="mt-4">
+                                            <X className="h-4 w-4 ml-2" />
+                                            مسح الفلاتر
+                                        </Button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                                    {filteredExtRequests.map((request) => (
+                                        <div
+                                            key={request.id}
+                                            className={cn(
+                                                "flex items-start gap-4 p-4 border rounded-lg transition-colors",
+                                                request.status === 'pending'
+                                                    ? "cursor-pointer hover:bg-amber-50/50 border-amber-200 bg-amber-50/30"
+                                                    : "bg-muted/20"
+                                            )}
+                                            onClick={() => handleRequestClick(request)}
+                                        >
+                                            <div className="mt-1">
+                                                {request.status === 'pending' && <AlertCircle className="h-5 w-5 text-amber-500" />}
+                                                {request.status === 'approved' && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+                                                {request.status === 'rejected' && <XCircle className="h-5 w-5 text-red-500" />}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-3 mb-2 flex-wrap">
+                                                    <span className="font-medium">التذكرة #{(request as any).ticket_number || request.ticket_id.slice(0, 8)}</span>
+                                                    <Badge variant="secondary">{request.extension_type === 'response' ? 'تمديد الرد' : 'تمديد الحل'}</Badge>
+                                                    <span className="text-sm font-medium text-primary">+{request.extension_hours} ساعة</span>
+                                                    {request.status === 'pending' && <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">قيد الانتظار</Badge>}
+                                                    {request.status === 'approved' && <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">موافق عليه</Badge>}
+                                                    {request.status === 'rejected' && <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">مرفوض</Badge>}
+                                                </div>
+                                                <p className="text-sm text-muted-foreground mb-2"><strong>السبب:</strong> {request.reason}</p>
+                                                <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                                                    <span className="flex items-center gap-1"><User className="h-3 w-3" />{request.requester?.full_name}</span>
+                                                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatExtDate(request.created_at)}</span>
+                                                </div>
+                                                {request.status !== 'pending' && request.reviewer && (
+                                                    <div className="mt-3 pt-3 border-t text-sm">
+                                                        <span className="text-muted-foreground">{request.status === 'approved' ? 'وافق عليه:' : 'رفضه:'} </span>
+                                                        <span className="font-medium">{request.reviewer.full_name}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            {request.status === 'pending' && <ChevronRight className="h-5 w-5 text-muted-foreground" />}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
+
+                    <SLAExtensionReviewDialog
+                        open={reviewDialogOpen}
+                        onOpenChange={setReviewDialogOpen}
+                        request={selectedRequest}
+                        onSuccess={loadExtensionRequests}
+                    />
                 </TabsContent>
             </Tabs>
         </motion.div>
