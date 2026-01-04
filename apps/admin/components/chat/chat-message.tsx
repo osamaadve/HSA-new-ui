@@ -5,7 +5,7 @@ import remarkGfm from "remark-gfm"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism"
 import { cn } from "@/lib/utils"
-import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy, Clock } from "lucide-react"
+import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy, Clock, Loader2, AlertCircle } from "lucide-react"
 import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -49,6 +49,9 @@ interface ChatMessageProps {
   createdAt: string
   onFeedback?: (messageId: string, feedback: "positive" | "negative") => void
   isStreaming?: boolean
+  // P6-02: Message status for optimistic UI
+  status?: "sending" | "sent" | "error"
+  onRetry?: () => void
 }
 
 export function ChatMessage({
@@ -60,6 +63,8 @@ export function ChatMessage({
   createdAt,
   onFeedback,
   isStreaming = false,
+  status,
+  onRetry,
 }: ChatMessageProps) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [copiedMessage, setCopiedMessage] = useState(false)
@@ -307,6 +312,40 @@ export function ChatMessage({
                 <Copy className="h-3 w-3" />
               )}
             </Button>
+          )}
+          
+          {/* P6-02: Message status indicator for user messages */}
+          {role === "user" && status && (
+            <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+              {status === "sending" && (
+                <>
+                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                  <span>جاري الإرسال...</span>
+                </>
+              )}
+              {status === "sent" && (
+                <>
+                  <Check className="h-2.5 w-2.5 text-green-500" />
+                  <span>تم</span>
+                </>
+              )}
+              {status === "error" && (
+                <>
+                  <AlertCircle className="h-2.5 w-2.5 text-destructive" />
+                  <span>فشل الإرسال</span>
+                  {onRetry && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-5 px-1 text-[10px] text-primary hover:text-primary"
+                      onClick={onRetry}
+                    >
+                      إعادة المحاولة
+                    </Button>
+                  )}
+                </>
+              )}
+            </span>
           )}
 
           {/* P4-04: Relative Timestamp with tooltip */}

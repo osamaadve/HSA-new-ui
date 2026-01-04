@@ -28,6 +28,8 @@ interface Message {
   created_at: string
   // NEW: Optional ticket suggestion attached to message
   ticketSuggestion?: TicketSuggestion | null
+  // P6-02: Optimistic UI - message status
+  status?: "sending" | "sent" | "error"
 }
 
 interface Suggestion {
@@ -48,6 +50,10 @@ const MESSAGES_STORAGE_KEY = "chat-messages"
 // P2-06: Rate limiting constants
 const MIN_MESSAGE_INTERVAL_MS = 2000 // Minimum 2 seconds between messages
 const MAX_MESSAGES_PER_MINUTE = 10
+
+// P6-04: Request deduplication constants
+const DEBOUNCE_MS = 300 // Debounce time for send button
+const DUPLICATE_WINDOW_MS = 5000 // Window to check for duplicate messages
 
 // Helper: Sanitize user input to prevent XSS and injection
 function sanitizeInput(input: string): string {
@@ -95,8 +101,13 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   const [messageTimestamps, setMessageTimestamps] = useState<number[]>([])
   // P4-12: Unread message count
   const [unreadCount, setUnreadCount] = useState(0)
+  // P6-04: Request deduplication state
+  const [pendingRequestId, setPendingRequestId] = useState<string | null>(null)
+  const [lastSentMessage, setLastSentMessage] = useState<{ content: string; timestamp: number } | null>(null)
+  const sendTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   
   const scrollRef = useRef<HTMLDivElement>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null) // Scroll anchor
   const inputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
   
@@ -180,12 +191,16 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
   }, [isOpen])
 
-  // Auto-scroll to bottom
+  // Auto-scroll to bottom when new messages arrive
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [])
+  
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
-    }
-  }, [messages, streamingContent])
+    // Small delay to ensure DOM is updated
+    const timer = setTimeout(scrollToBottom, 100)
+    return () => clearTimeout(timer)
+  }, [messages, streamingContent, loading, scrollToBottom])
 
   // Focus input on open & clear unread
   useEffect(() => {
@@ -441,6 +456,27 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       return
     }
     
+    // P6-04: Check for duplicate message (skip for retries)
+    if (!isRetry) {
+      const normalizedMessage = rawMessage.trim().toLowerCase()
+      if (lastSentMessage && 
+          lastSentMessage.content.toLowerCase() === normalizedMessage &&
+          (now - lastSentMessage.timestamp) < DUPLICATE_WINDOW_MS) {
+        console.log('P6-04: Duplicate message blocked')
+        toast({
+          title: "رسالة مكررة",
+          description: "لقد أرسلت هذه الرسالة للتو",
+        })
+        return
+      }
+    }
+    
+    // P6-04: Check if request is already pending
+    if (pendingRequestId && !isRetry) {
+      console.log('P6-04: Request already pending, ignoring')
+      return
+    }
+    
     // P1-03: Validate input
     const validation = validateMessage(rawMessage)
     if (!validation.valid) {
@@ -468,13 +504,20 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
     
     setInput("")
+    
+    // P6-04: Track this request and last sent message
+    const requestId = `req-${Date.now()}`
+    setPendingRequestId(requestId)
+    setLastSentMessage({ content: userMessage, timestamp: now })
 
-    // Add user message immediately
+    // P6-02: Add user message immediately with "sending" status (optimistic UI)
+    const tempMsgId = `temp-${Date.now()}`
     const tempUserMsg: Message = {
-      id: `temp-${Date.now()}`,
+      id: tempMsgId,
       role: "user",
       content: userMessage,
       created_at: new Date().toISOString(),
+      status: "sending", // P6-02: Show sending indicator
     }
     setMessages((prev) => [...prev, tempUserMsg])
     setLoading(true)
@@ -560,9 +603,16 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         setSessionId(newSessionId)
       }
 
-      // Check if we should show ticket suggestion (confidence > 0.6)
+      // Check if we should show ticket suggestion (confidence > 0.5)
+      console.log('Ticket suggestion received:', ticketSuggestion)
       const shouldShowSuggestion = ticketSuggestion?.should_create_ticket && 
-        ticketSuggestion.confidence >= 0.6
+        ticketSuggestion.confidence >= 0.5 // Lowered from 0.6
+      console.log('Should show suggestion:', shouldShowSuggestion, 'should_create:', ticketSuggestion?.should_create_ticket, 'confidence:', ticketSuggestion?.confidence)
+
+      // P6-02: Update user message status to "sent"
+      setMessages((prev) => prev.map(msg => 
+        msg.id === tempMsgId ? { ...msg, status: "sent" as const } : msg
+      ))
 
       // Add final assistant message with ticket suggestion if applicable
       const assistantMsg: Message = {
@@ -572,6 +622,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         sources,
         created_at: new Date().toISOString(),
         ticketSuggestion: shouldShowSuggestion ? ticketSuggestion : null,
+        status: "sent", // P6-02: Assistant messages are always "sent"
       }
       setMessages((prev) => [...prev, assistantMsg])
       
@@ -598,14 +649,21 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
           title: "جاري إعادة المحاولة...",
           description: `المحاولة ${retryCount + 2} من ${MAX_CLIENT_RETRIES + 1}`,
         })
-        // Remove the user message we just added (will be re-added on retry)
-        setMessages(prev => prev.slice(0, -1))
+        // P6-02: Keep message but show retrying status
+        setMessages(prev => prev.map(msg => 
+          msg.id === tempMsgId ? { ...msg, status: "sending" as const } : msg
+        ))
         setLoading(false)
         setStreaming(false)
         // Retry after a short delay
         setTimeout(() => sendMessage(userMessage, true), 1500)
         return
       }
+      
+      // P6-02: Mark user message as error (allows retry)
+      setMessages(prev => prev.map(msg => 
+        msg.id === tempMsgId ? { ...msg, status: "error" as const } : msg
+      ))
       
       // Show appropriate error message
       const errorContent = isNetworkError 
@@ -624,15 +682,39 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       setLoading(false)
       setStreaming(false)
       setStreamingContent("")
+      // P6-04: Clear pending request
+      setPendingRequestId(null)
     }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
-      sendMessage()
+      debouncedSend()
     }
   }
+  
+  // P6-04: Debounced send to prevent rapid clicks
+  const debouncedSend = useCallback(() => {
+    // Clear any pending debounce
+    if (sendTimeoutRef.current) {
+      clearTimeout(sendTimeoutRef.current)
+    }
+    // Execute immediately but prevent rapid subsequent calls
+    sendMessage()
+    sendTimeoutRef.current = setTimeout(() => {
+      sendTimeoutRef.current = null
+    }, DEBOUNCE_MS)
+  }, [input, sessionId, loading, streaming])
+  
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current)
+      }
+    }
+  }, [])
   
   // P4-03: Global keyboard shortcuts
   useEffect(() => {
@@ -781,6 +863,9 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                       feedback={msg.feedback}
                       createdAt={msg.created_at}
                       onFeedback={handleFeedback}
+                      // P6-02: Pass status and retry handler for optimistic UI
+                      status={msg.status}
+                      onRetry={msg.status === "error" ? () => sendMessage(msg.content, true) : undefined}
                     />
                   ))}
                   
@@ -822,6 +907,9 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                       className="mt-4"
                     />
                   )}
+                  
+                  {/* Scroll anchor - always scroll here */}
+                  <div ref={messagesEndRef} />
                 </div>
               )}
             </ScrollArea>
@@ -854,8 +942,8 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   )}
                 </div>
                 <Button 
-                  onClick={() => sendMessage()} 
-                  disabled={!input.trim() || loading || streaming} 
+                  onClick={debouncedSend} 
+                  disabled={!input.trim() || loading || streaming || !!pendingRequestId} 
                   size="icon"
                   className="shrink-0"
                 >
