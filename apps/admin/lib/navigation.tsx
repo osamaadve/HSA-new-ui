@@ -115,6 +115,11 @@ export const supportAgentNavigation: NavigationItem[] = [
     icon: <Ticket className="h-4 w-4" />,
   },
   {
+    label: "طلبات التمديد",
+    href: "/agent-extension-requests",
+    icon: <Clock className="h-4 w-4" />,
+  },
+  {
     label: "قاعدة المعرفة",
     href: "/agent-knowledge",
     icon: <ClipboardList className="h-4 w-4" />,
