@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { useToast } from "@/components/ui/use-toast"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -18,6 +19,8 @@ interface TeamEscalationSettings {
     require_manager_approval: boolean
     auto_assign_on_receive: boolean
     notify_on_incoming_escalation: string[]
+    max_escalations_per_ticket: number | null
+    escalation_cooldown_minutes: number | null
 }
 
 interface Team {
@@ -46,6 +49,8 @@ export function ManagerEscalationSettingsPanel({
         require_manager_approval: false,
         auto_assign_on_receive: false,
         notify_on_incoming_escalation: ["manager"],
+        max_escalations_per_ticket: null,
+        escalation_cooldown_minutes: null,
     })
     const [availableTeams, setAvailableTeams] = useState<Team[]>([])
     const [displayTeamName, setDisplayTeamName] = useState(teamName)
@@ -63,14 +68,14 @@ export function ManagerEscalationSettingsPanel({
             const response = await fetch(
                 `/api/manager/team/escalation-settings?team_id=${teamId}`
             )
-            
+
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}))
                 throw new Error(errorData.error || "Failed to fetch settings")
             }
 
             const data = await response.json()
-            
+
             if (data.success && data.settings) {
                 setSettings({
                     allow_agent_escalation: data.settings.allow_agent_escalation ?? true,
@@ -78,6 +83,8 @@ export function ManagerEscalationSettingsPanel({
                     require_manager_approval: data.settings.require_manager_approval ?? false,
                     auto_assign_on_receive: data.settings.auto_assign_on_receive ?? false,
                     notify_on_incoming_escalation: data.settings.notify_on_incoming_escalation ?? ["manager"],
+                    max_escalations_per_ticket: data.settings.max_escalations_per_ticket ?? null,
+                    escalation_cooldown_minutes: data.settings.escalation_cooldown_minutes ?? null,
                 })
                 setDisplayTeamName(data.team_name || teamName)
             }
@@ -106,7 +113,7 @@ export function ManagerEscalationSettingsPanel({
                 const data = await response.json()
                 if (data.success) {
                     setAvailableTeams(data.allowed_targets || [])
-                    
+
                     // If admin hasn't allowed any targets, show message
                     if (data.allowed_targets?.length === 0) {
                         console.log('No admin-allowed escalation targets for this team')
@@ -121,7 +128,7 @@ export function ManagerEscalationSettingsPanel({
     const handleSave = async () => {
         try {
             setSaving(true)
-            
+
             const response = await fetch(
                 `/api/manager/team/escalation-settings`,
                 {
@@ -328,6 +335,64 @@ export function ManagerEscalationSettingsPanel({
                                 جميع الموظفين
                             </Label>
                         </div>
+                    </div>
+                </div>
+
+                {/* Escalation Limits Section */}
+                <div className="space-y-4 pt-4 border-t">
+                    <div className="space-y-1">
+                        <Label className="text-base font-semibold">حدود التصعيد</Label>
+                        <p className="text-sm text-muted-foreground">
+                            تخصيص حدود التصعيد لهذا الفريق (اتركها فارغة لاستخدام الإعدادات العامة)
+                        </p>
+                    </div>
+
+                    {/* Max Escalations Per Ticket */}
+                    <div className="space-y-2">
+                        <Label htmlFor="max-escalations">الحد الأقصى من التصعيدات لكل تذكرة</Label>
+                        <Input
+                            id="max-escalations"
+                            type="number"
+                            min={1}
+                            max={10}
+                            placeholder="الإعداد العام (3)"
+                            value={settings.max_escalations_per_ticket ?? ''}
+                            onChange={(e) => {
+                                const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                setSettings((prev) => ({
+                                    ...prev,
+                                    max_escalations_per_ticket: value
+                                }))
+                            }}
+                            className="w-full max-w-xs"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            عدد المرات المسموح بها لتصعيد التذكرة الواحدة (1-10)
+                        </p>
+                    </div>
+
+                    {/* Escalation Cooldown Minutes */}
+                    <div className="space-y-2">
+                        <Label htmlFor="cooldown-minutes">فترة الانتظار بين التصعيدات (بالدقائق)</Label>
+                        <Input
+                            id="cooldown-minutes"
+                            type="number"
+                            min={0}
+                            max={1440}
+                            placeholder="الإعداد العام (60)"
+                            value={settings.escalation_cooldown_minutes ?? ''}
+                            onChange={(e) => {
+                                const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                setSettings((prev) => ({
+                                    ...prev,
+                                    escalation_cooldown_minutes: value
+                                }))
+                            }}
+                            className="w-full max-w-xs"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            الوقت الذي يجب انتظاره بين كل تصعيد والآخر (0-1440 دقيقة = 24 ساعة)
+                        </p>
                     </div>
                 </div>
 
