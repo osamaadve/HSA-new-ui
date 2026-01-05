@@ -150,7 +150,11 @@ export default function AgentTicketHandlerPage() {
 
             const data = await response.json()
             setTicket(data.data.ticket)
-            setMessages(data.data.messages || [])
+            // Sort messages chronologically (oldest first) to ensure correct display order
+            const sortedMessages = (data.data.messages || []).sort(
+                (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            setMessages(sortedMessages)
             setSelectedStatus(data.data.ticket.status)
 
             // Get current user ID from assignee or first agent message

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react"
 import { Send, Bot, X, MessageCircle, Volume2, VolumeX, UserPlus, Ticket, Loader2, RefreshCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./chat-message"
@@ -108,7 +108,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   
   const scrollRef = useRef<HTMLDivElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null) // Scroll anchor
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const { toast } = useToast()
   
   // P2-03: Track online/offline status
@@ -302,15 +302,23 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
   }
 
-  const handleTicketCreated = (ticketId: string) => {
-    // Add confirmation message in Arabic
+  const handleTicketCreated = (ticketId: string, ticketNumber?: string) => {
+    // Add confirmation message in Arabic with ticket number
     const systemMsg: Message = {
       id: `system-${Date.now()}`,
       role: "assistant",
-      content: `✅ تم إنشاء تذكرة الدعم بنجاح. سيتواصل معك فريقنا في أقرب وقت.`,
+      content: `✅ تم إنشاء تذكرة الدعم بنجاح${ticketNumber ? ` (رقم التذكرة: ${ticketNumber})` : ''}. سيتواصل معك فريقنا في أقرب وقت.\n\n🔄 لضمان معالجة كل مشكلة بشكل منفصل، تم بدء محادثة جديدة. يمكنك الآن طرح أي استفسار آخر.`,
       created_at: new Date().toISOString(),
     }
-    setMessages((prev) => [...prev, systemMsg])
+    
+    // Reset session for new conversation (clean slate for new issues)
+    // This ensures any new ticket created will only include relevant conversation
+    setSessionId(undefined)
+    setMessages([systemMsg]) // Start with just the confirmation message
+    setPendingTicketSuggestion(null)
+    setHandoffRequested(false)
+    localStorage.removeItem(SESSION_STORAGE_KEY)
+    localStorage.removeItem(MESSAGES_STORAGE_KEY)
   }
 
   // NEW: Handle creating ticket from AI suggestion
@@ -349,13 +357,15 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       setPendingTicketSuggestion(null)
 
       // Show success toast
+      const ticketNumber = data.ticket?.ticket_number || data.ticket?.id?.slice(0, 8)
       toast({
         title: "تم إنشاء التذكرة بنجاح!",
-        description: `رقم التذكرة: ${data.ticket?.ticket_number || data.ticket?.id?.slice(0, 8)}`,
+        description: `رقم التذكرة: ${ticketNumber}`,
       })
 
-      // Add confirmation message
-      handleTicketCreated(data.ticket?.id)
+      // Add confirmation message and start new session
+      // This prevents mixing different issues in the same conversation
+      handleTicketCreated(data.ticket?.id, ticketNumber)
     } catch (error: any) {
       throw new Error(error.message || "Failed to create ticket")
     }
@@ -504,6 +514,10 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     }
     
     setInput("")
+    // Reset textarea height after sending
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto'
+    }
     
     // P6-04: Track this request and last sent message
     const requestId = `req-${Date.now()}`
@@ -904,6 +918,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                       sessionId={sessionId}
                       onCreateTicket={handleCreateTicketFromSuggestion}
                       onCancel={handleCancelTicketSuggestion}
+                      onSuggestionUpdated={(updated) => setPendingTicketSuggestion(updated)}
                       className="mt-4"
                     />
                   )}
@@ -914,24 +929,30 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
               )}
             </ScrollArea>
 
-            {/* Input - P1-05: Enhanced with character counter */}
+            {/* Input - P1-05: Enhanced with character counter, multi-line support */}
             <div className="p-3 border-t bg-muted/30">
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-end">
                 <div className="flex-1 relative">
-                  <Input
+                  <Textarea
                     ref={inputRef}
                     value={input}
-                    onChange={(e) => setInput(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
+                    onChange={(e) => {
+                      setInput(e.target.value.slice(0, MAX_MESSAGE_LENGTH))
+                      // Auto-resize textarea
+                      e.target.style.height = 'auto'
+                      e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
+                    }}
                     onKeyDown={handleKeyDown}
-                    placeholder="اكتب رسالتك..."
+                    placeholder="اكتب رسالتك... (Shift+Enter لسطر جديد)"
                     disabled={loading || streaming}
-                    className="pr-16"
+                    className="min-h-[40px] max-h-[120px] resize-none pr-16 py-2"
+                    rows={1}
                   />
                   {/* Character counter */}
                   {input.length > 0 && (
                     <span 
                       className={cn(
-                        "absolute left-2 top-1/2 -translate-y-1/2 text-xs",
+                        "absolute left-2 bottom-2 text-xs",
                         input.length > MAX_MESSAGE_LENGTH * 0.9 
                           ? "text-destructive" 
                           : "text-muted-foreground"
@@ -945,7 +966,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   onClick={debouncedSend} 
                   disabled={!input.trim() || loading || streaming || !!pendingRequestId} 
                   size="icon"
-                  className="shrink-0"
+                  className="shrink-0 h-10"
                 >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

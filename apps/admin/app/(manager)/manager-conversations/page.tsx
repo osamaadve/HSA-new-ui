@@ -176,7 +176,11 @@ export default function ConversationMonitoringPage() {
                 throw new Error('Failed to load messages')
             }
             const data = await response.json()
-            setMessages(data.messages || [])
+            // Sort messages chronologically (oldest first) to ensure correct display order
+            const sortedMessages = (data.messages || []).sort(
+                (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            setMessages(sortedMessages)
         } catch (error) {
             console.error('Error loading messages:', error)
             setMessages([])

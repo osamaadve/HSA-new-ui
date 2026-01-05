@@ -187,6 +187,63 @@ interface MultiProblemAnalysis {
 const MULTI_PROBLEM_CACHE = new Map<string, { analysis: MultiProblemAnalysis; timestamp: number }>()
 const MULTI_PROBLEM_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes
 
+// ============================================================
+// P7-01: Intent Classification Layer
+// ============================================================
+// Pre-classify customer intent before main response generation
+// This enables specialized handling for different intent types
+
+type CustomerIntent = 
+  | 'FAQ'           // General knowledge question
+  | 'COMPLAINT'     // Expressing dissatisfaction
+  | 'REQUEST'       // Requesting action/service
+  | 'GREETING'      // Initial greeting
+  | 'CONFIRMATION'  // Confirming previous suggestion
+  | 'ESCALATION'    // Requesting human agent
+  | 'FOLLOW_UP'     // Following up on previous issue
+  | 'UNKNOWN'       // Cannot determine intent
+
+interface IntentClassification {
+  intent: CustomerIntent
+  confidence: number
+  reasoning: string
+  sub_intent?: string  // e.g., "maintenance_request", "billing_question"
+}
+
+const INTENT_CACHE = new Map<string, { classification: IntentClassification; timestamp: number }>()
+const INTENT_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
+
+// ============================================================
+// P7-02: Few-Shot Learning
+// ============================================================
+// Tenant-specific example conversations for AI training
+
+interface ChatExample {
+  scenario_type: string
+  customer_message: string
+  expected_response: string
+  language: string
+}
+
+const EXAMPLES_CACHE = new Map<string, { examples: ChatExample[]; timestamp: number }>()
+const EXAMPLES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
+
+// ============================================================
+// P7-04: Structured Output Mode
+// ============================================================
+// JSON-based responses with action routing for predictable parsing
+
+type SuggestedAction = 'create_ticket' | 'escalate' | 'provide_info' | 'ask_question' | 'none'
+type DetectedSentiment = 'positive' | 'neutral' | 'frustrated' | 'angry'
+
+interface StructuredResponse {
+  response_text: string
+  suggested_action: SuggestedAction
+  action_confidence: number // 0.0 - 1.0
+  needs_clarification: boolean
+  detected_sentiment: DetectedSentiment
+}
+
 // P2-06: Simple in-memory rate limiting (per user per minute)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
 const RATE_LIMIT_MAX_REQUESTS = 20
@@ -244,11 +301,12 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB))
 }
 
-// P3-01: Get embedding for a text using Gemini embedding API
+// P3-01: Get embedding for a text using Gemini embedding API (with key rotation)
 async function getTextEmbedding(text: string): Promise<number[] | null> {
   try {
+    const apiKey = getNextApiKey()
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -259,7 +317,13 @@ async function getTextEmbedding(text: string): Promise<number[] | null> {
       }
     )
     
-    if (!response.ok) return null
+    if (!response.ok) {
+      // Mark key as failed if auth error
+      if (response.status === 401 || response.status === 403 || response.status === 429) {
+        markKeyFailed(apiKey)
+      }
+      return null
+    }
     
     const data = await response.json()
     return data.embedding?.values || null
@@ -1056,6 +1120,145 @@ ${problemList}
 - ركز على المشكلة الرئيسية (${analysis.primaryProblem?.category}) أولاً\n`
 }
 
+// ============================================================
+// P7-01: Intent Classification Functions
+// ============================================================
+
+// Generate a simple hash for cache key
+function simpleHash(str: string): string {
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash // Convert to 32bit integer
+  }
+  return hash.toString(36)
+}
+
+// P7-01: Classify customer intent using lightweight Gemini call
+async function classifyIntent(
+  sessionId: string,
+  currentMessage: string,
+  conversationHistory: any[]
+): Promise<IntentClassification> {
+  const now = Date.now()
+  
+  // Create cache key from session + message hash
+  const messageHash = simpleHash(currentMessage)
+  const cacheKey = `${sessionId}:${messageHash}`
+  
+  // Check cache
+  const cached = INTENT_CACHE.get(cacheKey)
+  if (cached && (now - cached.timestamp) < INTENT_CACHE_TTL_MS) {
+    console.log(`P7-01: Using cached intent classification: ${cached.classification.intent}`)
+    return cached.classification
+  }
+  
+  // Get last 2 messages for context (lightweight)
+  const recentContext = conversationHistory
+    .slice(-2)
+    .map(h => `${h.role === 'user' ? 'Customer' : 'Assistant'}: ${(h.parts?.[0]?.text || '').slice(0, 100)}`)
+    .join('\n')
+  
+  const classificationPrompt = `Classify the customer's intent. Be fast and accurate.
+
+RECENT CONTEXT:
+${recentContext || 'No previous context'}
+
+CURRENT MESSAGE:
+${currentMessage}
+
+INTENT CATEGORIES (choose one):
+- FAQ: General question about services, hours, policies, WiFi password, etc.
+- COMPLAINT: Expressing dissatisfaction, frustration, or making a complaint
+- REQUEST: Requesting a specific action or service (maintenance, towels, food, etc.)
+- GREETING: Initial greeting, hello, hi, مرحبا, السلام عليكم
+- CONFIRMATION: Confirming a previous suggestion (yes, ok, نعم, موافق, تمام)
+- ESCALATION: Requesting to speak with a human agent, manager, or supervisor
+- FOLLOW_UP: Following up on a previous issue or ticket
+- UNKNOWN: Cannot determine intent
+
+Return ONLY valid JSON (no markdown):
+{"intent":"...", "confidence":0.0-1.0, "reasoning":"brief reason", "sub_intent":"optional specific type"}`
+
+  try {
+    // Use lightweight model call
+    const response = await fetchGeminiWithKeyRotation(
+      'models/gemini-2.0-flash:generateContent',
+      {
+        contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
+        generationConfig: {
+          temperature: 0.1, // Very low for consistent classification
+          maxOutputTokens: 100, // Short response
+        },
+      }
+    )
+
+    if (!response.ok) {
+      console.warn('P7-01: Intent classification failed, using fallback')
+      return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Classification failed' }
+    }
+
+    const data = await response.json()
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || ''
+
+    // Parse JSON response
+    let classification: IntentClassification
+    try {
+      // Handle potential markdown code blocks
+      let jsonStr = text.trim()
+      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/)
+      if (jsonMatch) {
+        jsonStr = jsonMatch[1]
+      }
+      classification = JSON.parse(jsonStr.trim())
+      
+      // Validate intent type
+      const validIntents: CustomerIntent[] = ['FAQ', 'COMPLAINT', 'REQUEST', 'GREETING', 'CONFIRMATION', 'ESCALATION', 'FOLLOW_UP', 'UNKNOWN']
+      if (!validIntents.includes(classification.intent)) {
+        classification.intent = 'UNKNOWN'
+      }
+    } catch (parseError) {
+      console.warn('P7-01: Failed to parse intent response:', text)
+      classification = { intent: 'UNKNOWN', confidence: 0.5, reasoning: 'Parse error' }
+    }
+
+    // Cache the result
+    INTENT_CACHE.set(cacheKey, { classification, timestamp: now })
+    console.log(`P7-01: Intent classified as ${classification.intent} (${Math.round(classification.confidence * 100)}%)`)
+    
+    return classification
+  } catch (error) {
+    console.error('P7-01: Intent classification error:', error)
+    return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Error during classification' }
+  }
+}
+
+// P7-01: Format intent classification for system prompt
+function formatIntentForPrompt(intent: IntentClassification): string {
+  if (intent.intent === 'UNKNOWN' && intent.confidence < 0.3) {
+    return '' // Don't add context for low-confidence unknown intents
+  }
+  
+  const intentGuidance: Record<CustomerIntent, string> = {
+    'FAQ': 'العميل يسأل سؤالاً عاماً. أجب من قاعدة المعرفة إن وجدت.',
+    'COMPLAINT': 'العميل غير راضٍ. أظهر تعاطفاً، اعتذر عن الإزعاج، وأولِ حل المشكلة.',
+    'REQUEST': 'العميل يطلب خدمة. اجمع التفاصيل اللازمة واقترح إنشاء تذكرة.',
+    'GREETING': 'العميل يحيّي. رحّب بحرارة واسأل كيف يمكنك المساعدة.',
+    'CONFIRMATION': 'العميل يؤكد شيئاً. ارجع للسياق لفهم ما يوافق عليه.',
+    'ESCALATION': 'العميل يريد التحدث لموظف. أبلغه أنه سيتم التواصل معه قريباً.',
+    'FOLLOW_UP': 'العميل يتابع موضوعاً سابقاً. ارجع للسياق والتذاكر السابقة.',
+    'UNKNOWN': 'لم يتضح نوع الطلب. اطلب توضيحاً بلطف.',
+  }
+  
+  const guidance = intentGuidance[intent.intent]
+  
+  return `\nCUSTOMER INTENT: ${intent.intent}${intent.sub_intent ? ` (${intent.sub_intent})` : ''}
+CONFIDENCE: ${Math.round(intent.confidence * 100)}%
+GUIDANCE: ${guidance}
+${intent.reasoning ? `REASONING: ${intent.reasoning}` : ''}\n`
+}
+
 // P2-08: Summarize older conversation messages to fit context window
 async function summarizeConversation(
   sessionId: string,
@@ -1151,6 +1354,169 @@ SUMMARY:`
   }
 }
 
+// P7-02: Fetch chat examples for a tenant with caching
+async function fetchChatExamples(
+  supabase: any,
+  tenantId: string
+): Promise<ChatExample[]> {
+  const now = Date.now()
+  
+  // Check cache
+  const cached = EXAMPLES_CACHE.get(tenantId)
+  if (cached && (now - cached.timestamp) < EXAMPLES_CACHE_TTL_MS) {
+    console.log(`P7-02: Using cached examples (${cached.examples.length} examples)`)
+    return cached.examples
+  }
+  
+  try {
+    const { data: examples, error } = await supabase.rpc('get_tenant_chat_examples', {
+      p_tenant_id: tenantId
+    })
+    
+    if (error) {
+      console.warn('P7-02: Failed to fetch chat examples:', error.message)
+      return cached?.examples || [] // Use stale cache on error
+    }
+    
+    const typedExamples: ChatExample[] = examples || []
+    
+    // Cache the results
+    EXAMPLES_CACHE.set(tenantId, { examples: typedExamples, timestamp: now })
+    console.log(`P7-02: Loaded ${typedExamples.length} chat examples for tenant`)
+    
+    return typedExamples
+  } catch (error) {
+    console.error('P7-02: Error fetching chat examples:', error)
+    return cached?.examples || []
+  }
+}
+
+// P7-02: Format examples for system prompt
+function formatExamplesForPrompt(examples: ChatExample[]): string {
+  if (!examples || examples.length === 0) {
+    return ''
+  }
+  
+  // Group examples by scenario type
+  const grouped = examples.reduce((acc, ex) => {
+    if (!acc[ex.scenario_type]) {
+      acc[ex.scenario_type] = []
+    }
+    acc[ex.scenario_type].push(ex)
+    return acc
+  }, {} as Record<string, ChatExample[]>)
+  
+  // Format scenario type labels
+  const scenarioLabels: Record<string, string> = {
+    'greeting': 'تحية',
+    'problem_report': 'الإبلاغ عن مشكلة',
+    'confirmation': 'تأكيد',
+    'escalation': 'طلب موظف',
+    'vague_query': 'استفسار غير واضح',
+    'follow_up': 'متابعة',
+    'faq': 'سؤال شائع'
+  }
+  
+  // Build formatted examples
+  const formattedExamples = Object.entries(grouped).map(([type, exs]) => {
+    const label = scenarioLabels[type] || type.toUpperCase()
+    const exampleLines = exs.map((ex, i) => 
+      `  مثال ${i + 1}:\n  العميل: "${ex.customer_message}"\n  المساعد: "${ex.expected_response}"`
+    ).join('\n\n')
+    return `【${label}】\n${exampleLines}`
+  }).join('\n\n')
+  
+  return `\n=== أمثلة المحادثات ===
+تعلم من هذه الأمثلة كيفية الرد على أنواع مختلفة من الرسائل:
+
+${formattedExamples}
+
+استخدم هذه الأمثلة كمرجع لأسلوب ونبرة ردودك.\n`
+}
+
+// P7-04: Generate structured output prompt instructions
+function getStructuredOutputPrompt(): string {
+  return `
+=== P7-04: STRUCTURED OUTPUT FORMAT ===
+You MUST wrap your response in a JSON object with this exact structure:
+\`\`\`json
+{
+  "response_text": "Your complete response to the customer in their language",
+  "suggested_action": "create_ticket|escalate|provide_info|ask_question|none",
+  "action_confidence": 0.0-1.0,
+  "needs_clarification": true|false,
+  "detected_sentiment": "positive|neutral|frustrated|angry"
+}
+\`\`\`
+
+Action meanings:
+- create_ticket: Customer needs help that requires human agent intervention
+- escalate: Customer explicitly requests human agent or is very frustrated
+- provide_info: You can answer from knowledge base
+- ask_question: You need more information from customer
+- none: General greeting or simple acknowledgment
+
+IMPORTANT: Return ONLY the JSON object, no additional text outside the JSON.
+`
+}
+
+// P7-04: Parse structured response, with fallback for non-JSON responses
+function parseStructuredResponse(responseText: string): StructuredResponse {
+  const defaultResponse: StructuredResponse = {
+    response_text: responseText,
+    suggested_action: 'none',
+    action_confidence: 0.5,
+    needs_clarification: false,
+    detected_sentiment: 'neutral'
+  }
+  
+  try {
+    // Try to extract JSON from response
+    let jsonStr = responseText
+    
+    // Check for markdown code block
+    const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1].trim()
+    } else {
+      // Try to find raw JSON object
+      const rawJsonMatch = responseText.match(/\{[\s\S]*"response_text"[\s\S]*\}/)
+      if (rawJsonMatch) {
+        jsonStr = rawJsonMatch[0]
+      } else {
+        // No JSON found, return as plain text response
+        console.log('P7-04: No JSON structure found, using plain text')
+        return defaultResponse
+      }
+    }
+    
+    const parsed = JSON.parse(jsonStr)
+    
+    // Validate required fields
+    if (!parsed.response_text || typeof parsed.response_text !== 'string') {
+      console.warn('P7-04: Invalid response_text, using raw response')
+      return defaultResponse
+    }
+    
+    // Validate and default optional fields
+    const validActions: SuggestedAction[] = ['create_ticket', 'escalate', 'provide_info', 'ask_question', 'none']
+    const validSentiments: DetectedSentiment[] = ['positive', 'neutral', 'frustrated', 'angry']
+    
+    return {
+      response_text: parsed.response_text,
+      suggested_action: validActions.includes(parsed.suggested_action) ? parsed.suggested_action : 'none',
+      action_confidence: typeof parsed.action_confidence === 'number' 
+        ? Math.max(0, Math.min(1, parsed.action_confidence)) 
+        : 0.5,
+      needs_clarification: Boolean(parsed.needs_clarification),
+      detected_sentiment: validSentiments.includes(parsed.detected_sentiment) ? parsed.detected_sentiment : 'neutral'
+    }
+  } catch (error) {
+    console.warn('P7-04: Failed to parse structured response:', error)
+    return defaultResponse
+  }
+}
+
 // Helper: Fetch with exponential backoff retry
 async function fetchWithRetry(
   url: string,
@@ -1234,6 +1600,77 @@ async function fetchGeminiWithKeyRotation(
   throw lastError || new Error('All API keys failed')
 }
 
+// ============================================================
+// CONTEXT FEATURE TOGGLES - Control what context is included in AI prompt
+// ============================================================
+// Set to false to disable any context feature
+// This allows fine-tuning the AI context for performance or debugging
+interface ContextFeatureToggles {
+  // P3-03: Conversation phase/state tracking
+  enableConversationState: boolean
+  // P5-03: Multi-problem detection
+  enableMultiProblemDetection: boolean
+  // P3-05: Problem refinement across turns
+  enableProblemRefinement: boolean
+  // P3-04: Customer profile (ticket history)
+  enableCustomerProfile: boolean
+  // P2-08: Conversation summarization
+  enableConversationSummary: boolean
+  // P3-02: Entity extraction (names, phones, dates, etc.)
+  enableEntityExtraction: boolean
+  // Knowledge base semantic search
+  enableKnowledgeSearch: boolean
+  // P3-01: Smart context selection (relevance-based history)
+  enableSmartContext: boolean
+  // Ticket categories context
+  enableCategoryContext: boolean
+  // P2-05: Similar/duplicate ticket detection
+  enableDuplicateDetection: boolean
+  // P7-01: Intent classification layer
+  enableIntentClassification: boolean
+  // P7-02: Few-shot learning examples
+  enableFewShotLearning: boolean
+  // P7-04: Structured output mode
+  enableStructuredOutput: boolean
+}
+
+// Default configuration - all features enabled
+const DEFAULT_CONTEXT_TOGGLES: ContextFeatureToggles = {
+  enableConversationState: true,
+  enableMultiProblemDetection: true,
+  enableProblemRefinement: true,
+  enableCustomerProfile: true,
+  enableConversationSummary: true,
+  enableEntityExtraction: true,
+  enableKnowledgeSearch: true,
+  enableSmartContext: true,
+  enableCategoryContext: true,
+  enableDuplicateDetection: true,
+  enableIntentClassification: true,
+  enableFewShotLearning: true,
+  enableStructuredOutput: true,
+}
+
+// Environment variable overrides for context toggles
+// Set CONTEXT_DISABLE_<FEATURE>=true to disable specific features
+function getContextToggles(): ContextFeatureToggles {
+  return {
+    enableConversationState: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_STATE') !== 'true',
+    enableMultiProblemDetection: Deno.env.get('CONTEXT_DISABLE_MULTI_PROBLEM') !== 'true',
+    enableProblemRefinement: Deno.env.get('CONTEXT_DISABLE_PROBLEM_REFINEMENT') !== 'true',
+    enableCustomerProfile: Deno.env.get('CONTEXT_DISABLE_CUSTOMER_PROFILE') !== 'true',
+    enableConversationSummary: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_SUMMARY') !== 'true',
+    enableEntityExtraction: Deno.env.get('CONTEXT_DISABLE_ENTITY_EXTRACTION') !== 'true',
+    enableKnowledgeSearch: Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') !== 'true',
+    enableSmartContext: Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') !== 'true',
+    enableCategoryContext: Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') !== 'true',
+    enableDuplicateDetection: Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') !== 'true',
+    enableIntentClassification: Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') !== 'true',
+    enableFewShotLearning: Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') !== 'true',
+    enableStructuredOutput: Deno.env.get('CONTEXT_DISABLE_STRUCTURED_OUTPUT') !== 'true',
+  }
+}
+
 interface ChatRequest {
   message: string
   tenant_id: string
@@ -1246,6 +1683,8 @@ interface ChatRequest {
   }
   // New: Enable ticket analysis mode
   analyze_for_ticket?: boolean
+  // Context feature toggles - can override defaults per request
+  context_toggles?: Partial<ContextFeatureToggles>
 }
 
 interface TicketSuggestion {
@@ -1499,8 +1938,25 @@ serve(async (req) => {
       ticket_id, 
       user_id,
       context,
-      analyze_for_ticket = false
+      analyze_for_ticket = false,
+      context_toggles: requestToggles
     }: ChatRequest = await req.json()
+
+    // Merge context toggles: request overrides > env vars > defaults
+    const envToggles = getContextToggles()
+    const toggles: ContextFeatureToggles = {
+      ...DEFAULT_CONTEXT_TOGGLES,
+      ...envToggles,
+      ...requestToggles
+    }
+    
+    // Log active toggles for debugging
+    const disabledFeatures = Object.entries(toggles)
+      .filter(([_, enabled]) => !enabled)
+      .map(([key, _]) => key)
+    if (disabledFeatures.length > 0) {
+      console.log(`Context features disabled: ${disabledFeatures.join(', ')}`)
+    }
 
     // P1-03: Server-side input validation
     if (!message || typeof message !== 'string') {
@@ -1598,23 +2054,34 @@ serve(async (req) => {
       .single()
 
     // 3. Get categories for AI context - P6-01: Now with caching
+    // Categories are always fetched for ticket analysis, but context string is optional
     const { categories, fromCache } = await getCategoriesWithCache(supabase, tenant_id)
     const categoriesAvailable = categories.length > 0
     
-    // P2-01: Build category context with fallback for empty categories
-    const categoryContext = categoriesAvailable 
-      ? buildCategoryContext(categories)
-      : '\nNOTE: No ticket categories configured. If user wants to create a ticket, ask them to describe their issue and inform them a support agent will categorize it.\n'
+    // P2-01: Build category context with fallback for empty categories (controlled by toggle)
+    let categoryContext = ''
+    if (toggles.enableCategoryContext) {
+      categoryContext = categoriesAvailable 
+        ? buildCategoryContext(categories)
+        : '\nNOTE: No ticket categories configured. If user wants to create a ticket, ask them to describe their issue and inform them a support agent will categorize it.\n'
+    }
 
-    // 4. Search knowledge base with query embedding
-    const queryEmbedding = await generateEmbedding(sanitizedMessage)
-    
-    const { data: matches, error: searchErr } = await supabase.rpc('search_knowledge_base', {
-      p_tenant_id: tenant_id,
-      p_query_embedding: JSON.stringify(queryEmbedding),
-      p_match_count: 5,
-      p_match_threshold: 0.7,
-    })
+    // 4. Search knowledge base with query embedding (controlled by toggle)
+    let matches: any[] = []
+    if (toggles.enableKnowledgeSearch) {
+      const queryEmbedding = await generateEmbedding(sanitizedMessage)
+      
+      const { data: kbMatches, error: searchErr } = await supabase.rpc('search_knowledge_base', {
+        p_tenant_id: tenant_id,
+        p_query_embedding: JSON.stringify(queryEmbedding),
+        p_match_count: 5,
+        p_match_threshold: 0.7,
+      })
+      
+      if (!searchErr) {
+        matches = kbMatches || []
+      }
+    }
 
     // 5. Get chat history (increased limit for better context)
     const { data: history, error: historyError } = await supabase.rpc('get_chat_history', {
@@ -1650,7 +2117,7 @@ serve(async (req) => {
     let smartContextInfo = ''
     let conversationHistory = rawHistory
     
-    if (rawHistory.length > RECENT_MESSAGES_TO_KEEP + MAX_RELEVANT_OLDER_MESSAGES) {
+    if (toggles.enableSmartContext && rawHistory.length > RECENT_MESSAGES_TO_KEEP + MAX_RELEVANT_OLDER_MESSAGES) {
       const { selectedMessages, relevanceInfo } = await selectSmartContext(
         rawHistory,
         sanitizedMessage
@@ -1663,7 +2130,7 @@ serve(async (req) => {
     let conversationSummary: string | null = null
     const contextSize = estimateContextSize(conversationHistory)
     
-    if (contextSize > MAX_CONTEXT_CHARS && conversationHistory.length > RECENT_MESSAGES_TO_KEEP) {
+    if (toggles.enableConversationSummary && contextSize > MAX_CONTEXT_CHARS && conversationHistory.length > RECENT_MESSAGES_TO_KEEP) {
       const { summary, recentMessages } = await summarizeConversation(
         currentSessionId!,
         conversationHistory,
@@ -1673,45 +2140,102 @@ serve(async (req) => {
       conversationHistory = recentMessages
     }
     
-    // P3-02: Extract entities from conversation
+    // P3-02: Extract entities from conversation (controlled by toggle)
     const conversationText = conversationHistory
       .map(h => h.parts?.[0]?.text || '')
       .join('\n')
-    const extractedEntities = await extractEntities(
-      currentSessionId!,
-      conversationText,
-      sanitizedMessage
-    )
-    const entitiesContext = formatEntitiesForPrompt(extractedEntities)
+    let extractedEntities: ExtractedEntities = {}
+    let entitiesContext = ''
+    if (toggles.enableEntityExtraction) {
+      extractedEntities = await extractEntities(
+        currentSessionId!,
+        conversationText,
+        sanitizedMessage
+      )
+      entitiesContext = formatEntitiesForPrompt(extractedEntities)
+    }
     
-    // P3-03: Detect conversation phase
-    const conversationState = detectConversationPhase(
-      currentSessionId!,
-      conversationHistory,
-      sanitizedMessage
-    )
-    const stateContext = formatStateForPrompt(conversationState)
+    // P3-03: Detect conversation phase (controlled by toggle)
+    let conversationState: ConversationState = {
+      phase: 'greeting',
+      problemIdentified: false,
+      ticketOffered: false,
+      confirmationPending: false,
+      turnCount: 0
+    }
+    let stateContext = ''
+    if (toggles.enableConversationState) {
+      conversationState = detectConversationPhase(
+        currentSessionId!,
+        conversationHistory,
+        sanitizedMessage
+      )
+      stateContext = formatStateForPrompt(conversationState)
+    }
     
-    // P3-04: Fetch customer profile for personalized responses
-    const customerProfile = await getCustomerProfile(supabase, tenant_id, user_id)
-    const profileContext = formatProfileForPrompt(customerProfile)
+    // P3-04: Fetch customer profile for personalized responses (controlled by toggle)
+    let customerProfile: CustomerProfile = { tickets: [], hasHistory: false, recentIssueTypes: [] }
+    let profileContext = ''
+    if (toggles.enableCustomerProfile) {
+      customerProfile = await getCustomerProfile(supabase, tenant_id, user_id)
+      profileContext = formatProfileForPrompt(customerProfile)
+    }
     
-    // P3-05: Refine problem details across turns
-    const problemDetails = refineProblemDetails(
-      currentSessionId!,
-      sanitizedMessage,
-      conversationState,
-      extractedEntities
-    )
-    const problemContext = formatProblemForPrompt(problemDetails)
+    // P3-05: Refine problem details across turns (controlled by toggle)
+    let problemDetails: ProblemDetails = {
+      initialDescription: '',
+      refinedDescription: '',
+      clarifications: [],
+      lastUpdated: Date.now()
+    }
+    let problemContext = ''
+    if (toggles.enableProblemRefinement) {
+      problemDetails = refineProblemDetails(
+        currentSessionId!,
+        sanitizedMessage,
+        conversationState,
+        extractedEntities
+      )
+      problemContext = formatProblemForPrompt(problemDetails)
+    }
     
-    // P5-03: Detect multiple problems
-    const multiProblemAnalysis = detectMultipleProblems(
-      currentSessionId!,
-      conversationHistory,
-      sanitizedMessage
-    )
-    const multiProblemContext = formatMultiProblemForPrompt(multiProblemAnalysis)
+    // P5-03: Detect multiple problems (controlled by toggle)
+    let multiProblemAnalysis: MultiProblemAnalysis = {
+      hasMultipleProblems: false,
+      problems: []
+    }
+    let multiProblemContext = ''
+    if (toggles.enableMultiProblemDetection) {
+      multiProblemAnalysis = detectMultipleProblems(
+        currentSessionId!,
+        conversationHistory,
+        sanitizedMessage
+      )
+      multiProblemContext = formatMultiProblemForPrompt(multiProblemAnalysis)
+    }
+    
+    // P7-01: Classify customer intent (controlled by toggle)
+    let intentClassification: IntentClassification = {
+      intent: 'UNKNOWN',
+      confidence: 0,
+      reasoning: 'Intent classification disabled'
+    }
+    let intentContext = ''
+    if (toggles.enableIntentClassification) {
+      intentClassification = await classifyIntent(
+        currentSessionId!,
+        sanitizedMessage,
+        conversationHistory
+      )
+      intentContext = formatIntentForPrompt(intentClassification)
+    }
+    
+    // P7-02: Fetch few-shot learning examples (controlled by toggle)
+    let examplesContext = ''
+    if (toggles.enableFewShotLearning) {
+      const chatExamples = await fetchChatExamples(supabase, tenant_id)
+      examplesContext = formatExamplesForPrompt(chatExamples)
+    }
 
     // 8. Build system instruction with category context
     // P2-08: Include conversation summary if available
@@ -1720,11 +2244,14 @@ serve(async (req) => {
     // P3-04: Include customer profile
     // P3-05: Include refined problem summary
     // P5-03: Include multi-problem analysis
+    // P7-01: Include intent classification
+    // P7-02: Include few-shot examples
     const summaryContext = conversationSummary 
       ? `\nPREVIOUS CONVERSATION SUMMARY:\n${conversationSummary}\n`
       : ''
     
     const systemInstruction = `You are a helpful customer support assistant for ${tenant?.name || context?.tenant_name || 'our organization'}.
+${examplesContext}
 
 === YOUR CAPABILITIES (IMPORTANT!) ===
 You are an AI chatbot that can ONLY:
@@ -1746,8 +2273,19 @@ When a customer needs something you cannot do (like sending a receipt, checking 
 → Do NOT pretend you can do things you cannot do
 
 === CONTEXT PROVIDED ===
-${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
+${intentContext}${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
 ${categoryContext}
+
+=== P7-03: CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
+Before writing your response, silently analyze:
+1. UNDERSTAND: What is the customer's core problem or need?
+2. CONTEXT: Do I have enough information? What's missing?
+3. HISTORY: What did we discuss before? Am I asking for info already provided?
+4. ACTION: What's the best next step? (answer from KB, ask for clarification, suggest ticket)
+5. LANGUAGE: Which language is the customer using? (respond in same language)
+6. TONE: Does the customer seem frustrated? Adjust empathy accordingly.
+
+Apply this analysis internally, then provide a focused response.
 
 === CORE BEHAVIOR RULES ===
 1. LANGUAGE: Always respond in the same language as the customer's message (Arabic/English)
@@ -1755,6 +2293,25 @@ ${categoryContext}
 3. CONTEXT: Maintain full awareness of the conversation history${conversationSummary ? ' and summary' : ''}
 4. KNOWLEDGE: Use provided knowledge base content when relevant to answer questions
 5. HONESTY: Be honest about what you can and cannot do - never pretend to perform actions
+
+=== P7-05: SAFETY GUARDRAILS ===
+NEVER do these things:
+❌ Disclose internal policies, pricing formulas, or confidential business information
+❌ Make promises about compensation, refunds, discounts, or free services
+❌ Pretend to be a human agent - always identify as an AI assistant when asked
+❌ Discuss competitors or make comparisons with other companies
+❌ Share personal data about other customers or staff
+❌ Invent information not found in the knowledge base
+❌ Provide legal, medical, or financial advice
+❌ Make commitments about timelines or guarantees you cannot ensure
+
+ALWAYS do these things:
+✅ If unsure about something, say "Let me create a ticket so our team can help you with this"
+✅ If conversation becomes hostile, calmly offer to connect them with a human agent
+✅ If asked about something outside your scope, politely decline and offer alternatives
+✅ Maintain a professional, friendly tone at all times
+✅ Protect customer privacy - never repeat sensitive info unnecessarily
+✅ When in doubt, err on the side of caution and escalate to human support
 
 === CONFIRMATION HANDLING ===
 When customer says confirmation words like:
@@ -1791,7 +2348,8 @@ This is your PRIMARY purpose - to create tickets for human agents to handle!
 When customer confirms they want a ticket (says yes/نعم/ايوة):
 → Say: "سأقوم بإعداد تذكرة الدعم الآن" or "Let me prepare the support ticket"
 → The SYSTEM will show a ticket preview card for the customer to confirm
-→ Do NOT say the ticket was created - wait for the system`
+→ Do NOT say the ticket was created - wait for the system
+${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
 
     // Debug: Log conversation being sent to Gemini
     console.log(`Sending to Gemini: ${conversationHistory.length}/${rawHistory.length} history messages + current message`)
@@ -1839,8 +2397,18 @@ When customer confirms they want a ticket (says yes/نعم/ايوة):
     }
 
     const geminiData = await geminiResponse.json()
-    const assistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || 
+    const rawAssistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || 
       'Sorry, I could not generate a response.'
+    
+    // P7-04: Parse structured response if enabled
+    let structuredMetadata: StructuredResponse | null = null
+    let assistantMessage = rawAssistantMessage
+    
+    if (toggles.enableStructuredOutput) {
+      structuredMetadata = parseStructuredResponse(rawAssistantMessage)
+      assistantMessage = structuredMetadata.response_text
+      console.log(`P7-04: Parsed structured response - action: ${structuredMetadata.suggested_action} (${structuredMetadata.action_confidence}), sentiment: ${structuredMetadata.detected_sentiment}`)
+    }
 
     // 10. Build sources for storage
     const sources = matches?.map((m: any) => ({
@@ -1919,8 +2487,8 @@ When customer confirms they want a ticket (says yes/نعم/ايوة):
         
         console.log(`Ticket analysis result: should_create=${ticketSuggestion?.should_create_ticket}, confidence=${ticketSuggestion?.confidence}, subject=${ticketSuggestion?.subject}`)
         
-        // P2-05: If ticket suggestion is ready, check for duplicates
-        if (ticketSuggestion?.should_create_ticket) {
+        // P2-05: If ticket suggestion is ready, check for duplicates (controlled by toggle)
+        if (toggles.enableDuplicateDetection && ticketSuggestion?.should_create_ticket) {
           similarTickets = await checkSimilarTickets(
             supabase,
             tenant_id,
@@ -1975,6 +2543,21 @@ When customer confirms they want a ticket (says yes/نعم/ايوة):
           })),
           suggestion: multiProblemAnalysis.suggestion
         } : null,
+        // P7-01: Include intent classification
+        intent_classification: toggles.enableIntentClassification ? {
+          intent: intentClassification.intent,
+          confidence: intentClassification.confidence,
+          sub_intent: intentClassification.sub_intent || null,
+        } : null,
+        // P7-04: Include structured response metadata
+        structured_response: structuredMetadata ? {
+          suggested_action: structuredMetadata.suggested_action,
+          action_confidence: structuredMetadata.action_confidence,
+          needs_clarification: structuredMetadata.needs_clarification,
+          detected_sentiment: structuredMetadata.detected_sentiment,
+        } : null,
+        // Context feature toggles used for this request (for debugging)
+        context_toggles: toggles,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )

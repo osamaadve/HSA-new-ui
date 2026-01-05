@@ -39,7 +39,11 @@ export function ChatHistoryTab({ ticketId }: ChatHistoryTabProps) {
         throw new Error(data.error || "Failed to fetch chat history")
       }
 
-      setMessages(data.messages || [])
+      // Sort messages chronologically (oldest first) to ensure correct display order
+      const sortedMessages = (data.messages || []).sort(
+        (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      )
+      setMessages(sortedMessages)
     } catch (err: any) {
       setError(err.message)
     } finally {

@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Ticket, Check, X, Loader2, AlertCircle, Tag, Clock, Pencil, Save } from "lucide-react"
+import { useState, useCallback } from "react"
+import { Ticket, Check, X, Loader2, AlertCircle, Tag, Clock, Pencil, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -29,6 +29,7 @@ interface TicketPreviewCardProps {
   sessionId: string
   onCreateTicket: (suggestion: TicketSuggestion) => Promise<void>
   onCancel: () => void
+  onSuggestionUpdated?: (suggestion: TicketSuggestion) => void
   className?: string
 }
 
@@ -37,13 +38,25 @@ export function TicketPreviewCard({
   sessionId,
   onCreateTicket,
   onCancel,
+  onSuggestionUpdated,
   className,
 }: TicketPreviewCardProps) {
   const [isCreating, setIsCreating] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  const [isReanalyzing, setIsReanalyzing] = useState(false)
   const [editedSubject, setEditedSubject] = useState(suggestion.subject)
   const [editedDescription, setEditedDescription] = useState(suggestion.problem_summary)
   const [error, setError] = useState<string | null>(null)
+  // Track current category/priority (can be updated after reanalysis)
+  const [currentCategory, setCurrentCategory] = useState({
+    category_id: suggestion.category_id,
+    category_name: suggestion.category_name,
+    subcategory_id: suggestion.subcategory_id,
+    subcategory_name: suggestion.subcategory_name,
+    priority_id: suggestion.priority_id,
+    priority_name: suggestion.priority_name,
+  })
+  const [wasReanalyzed, setWasReanalyzed] = useState(false)
 
   const handleCreate = async () => {
     // Validate edited fields
@@ -59,12 +72,19 @@ export function TicketPreviewCard({
     setIsCreating(true)
     setError(null)
     try {
-      // Create modified suggestion with edited values
+      // Create modified suggestion with edited values and current category/priority
       const modifiedSuggestion: TicketSuggestion = {
         ...suggestion,
         subject: editedSubject.trim(),
         problem_summary: editedDescription.trim(),
         description: editedDescription.trim(),
+        // Use potentially updated category/priority from reanalysis
+        category_id: currentCategory.category_id,
+        category_name: currentCategory.category_name,
+        subcategory_id: currentCategory.subcategory_id,
+        subcategory_name: currentCategory.subcategory_name,
+        priority_id: currentCategory.priority_id,
+        priority_name: currentCategory.priority_name,
       }
       await onCreateTicket(modifiedSuggestion)
     } catch (err: any) {
@@ -73,6 +93,72 @@ export function TicketPreviewCard({
       setIsCreating(false)
     }
   }
+
+  // Reanalyze the ticket with modified subject/description
+  const handleReanalyze = useCallback(async () => {
+    if (!editedSubject.trim() || !editedDescription.trim()) {
+      setError("الموضوع والوصف مطلوبان لإعادة التحليل")
+      return
+    }
+
+    setIsReanalyzing(true)
+    setError(null)
+
+    try {
+      const response = await fetch("/api/chat/reanalyze-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: editedSubject.trim(),
+          description: editedDescription.trim(),
+          session_id: sessionId,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "فشل إعادة التحليل")
+      }
+
+      // Update category/priority with reanalyzed values
+      if (data.suggestion) {
+        setCurrentCategory({
+          category_id: data.suggestion.category_id,
+          category_name: data.suggestion.category_name,
+          subcategory_id: data.suggestion.subcategory_id,
+          subcategory_name: data.suggestion.subcategory_name,
+          priority_id: data.suggestion.priority_id,
+          priority_name: data.suggestion.priority_name,
+        })
+        setWasReanalyzed(true)
+        setIsEditing(false) // Exit edit mode after successful reanalysis
+
+        // Notify parent of updated suggestion
+        if (onSuggestionUpdated) {
+          const updatedSuggestion: TicketSuggestion = {
+            ...suggestion,
+            subject: editedSubject.trim(),
+            problem_summary: editedDescription.trim(),
+            description: editedDescription.trim(),
+            category_id: data.suggestion.category_id,
+            category_name: data.suggestion.category_name,
+            subcategory_id: data.suggestion.subcategory_id,
+            subcategory_name: data.suggestion.subcategory_name,
+            priority_id: data.suggestion.priority_id,
+            priority_name: data.suggestion.priority_name,
+            confidence: data.suggestion.confidence,
+            reasoning: data.suggestion.reasoning,
+          }
+          onSuggestionUpdated(updatedSuggestion)
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || "فشل إعادة التحليل")
+    } finally {
+      setIsReanalyzing(false)
+    }
+  }, [editedSubject, editedDescription, sessionId, suggestion, onSuggestionUpdated])
 
   const handleToggleEdit = () => {
     if (isEditing) {
@@ -88,8 +174,24 @@ export function TicketPreviewCard({
     // Reset to original values
     setEditedSubject(suggestion.subject)
     setEditedDescription(suggestion.problem_summary)
+    // Reset category/priority to original if not yet saved
+    if (!wasReanalyzed) {
+      setCurrentCategory({
+        category_id: suggestion.category_id,
+        category_name: suggestion.category_name,
+        subcategory_id: suggestion.subcategory_id,
+        subcategory_name: suggestion.subcategory_name,
+        priority_id: suggestion.priority_id,
+        priority_name: suggestion.priority_name,
+      })
+    }
     setIsEditing(false)
   }
+
+  // Check if content has been modified from original
+  const hasModifications = 
+    editedSubject.trim() !== suggestion.subject || 
+    editedDescription.trim() !== suggestion.problem_summary
 
   // Confidence indicator color
   const confidenceColor = 
@@ -165,19 +267,27 @@ export function TicketPreviewCard({
           )}
         </div>
 
-        {/* Category & Priority */}
+        {/* Category & Priority - Show current (potentially reanalyzed) values */}
         <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary" className="gap-1">
+          <Badge variant={wasReanalyzed ? "default" : "secondary"} className="gap-1">
             <Tag className="h-3 w-3" />
-            {suggestion.category_name} → {suggestion.subcategory_name}
+            {currentCategory.category_name} → {currentCategory.subcategory_name}
+            {wasReanalyzed && <span className="mr-1 text-[10px]">(محدّث)</span>}
           </Badge>
-          {suggestion.priority_name && (
+          {currentCategory.priority_name && (
             <Badge variant="outline" className="gap-1">
               <Clock className="h-3 w-3" />
-              {suggestion.priority_name}
+              {currentCategory.priority_name}
             </Badge>
           )}
         </div>
+
+        {/* Reanalyze hint when editing */}
+        {isEditing && hasModifications && (
+          <div className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
+            💡 إذا قمت بتغيير الموضوع أو الوصف بشكل كبير، اضغط "حفظ وإعادة التحليل" لتحديث الفئة والأولوية تلقائياً
+          </div>
+        )}
 
         {/* Confidence */}
         <div className="flex items-center gap-2 text-xs">
@@ -196,35 +306,61 @@ export function TicketPreviewCard({
         )}
       </CardContent>
 
-      <CardFooter className="gap-2 pt-0">
-        <Button
-          size="sm"
-          onClick={handleCreate}
-          disabled={isCreating}
-          className="flex-1 gap-2"
-        >
-          {isCreating ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              جارٍ الإنشاء...
-            </>
-          ) : (
-            <>
-              <Check className="h-4 w-4" />
-              إنشاء التذكرة
-            </>
-          )}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={onCancel}
-          disabled={isCreating}
-          className="gap-2"
-        >
-          <X className="h-4 w-4" />
-          إلغاء
-        </Button>
+      <CardFooter className="flex-col gap-2 pt-0">
+        {/* Reanalyze button - shown when editing and content modified */}
+        {isEditing && hasModifications && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleReanalyze}
+            disabled={isReanalyzing || isCreating}
+            className="w-full gap-2"
+          >
+            {isReanalyzing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                جارٍ إعادة التحليل...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4" />
+                حفظ وإعادة التحليل
+              </>
+            )}
+          </Button>
+        )}
+        
+        {/* Main action buttons */}
+        <div className="flex w-full gap-2">
+          <Button
+            size="sm"
+            onClick={handleCreate}
+            disabled={isCreating || isReanalyzing}
+            className="flex-1 gap-2"
+          >
+            {isCreating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                جارٍ الإنشاء...
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" />
+                إنشاء التذكرة
+              </>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isCreating || isReanalyzing}
+            className="gap-2"
+          >
+            <X className="h-4 w-4" />
+            إلغاء
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   )

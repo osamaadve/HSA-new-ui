@@ -27,7 +27,7 @@ interface CreateTicketDialogProps {
   onOpenChange: (open: boolean) => void
   sessionId: string
   initialSubject?: string
-  onSuccess?: (ticketId: string) => void
+  onSuccess?: (ticketId: string, ticketNumber?: string) => void
 }
 
 interface Priority {
@@ -131,12 +131,13 @@ export function CreateTicketDialog({
         throw new Error(data.error || "Failed to create ticket")
       }
 
+      const ticketNumber = data.ticket?.ticket_number || data.ticket?.id?.slice(0, 8)
       toast({
         title: "Ticket created!",
-        description: `Ticket #${data.ticket?.ticket_number || data.ticket?.id?.slice(0, 8)} has been created.`,
+        description: `Ticket #${ticketNumber} has been created.`,
       })
 
-      onSuccess?.(data.ticket?.id)
+      onSuccess?.(data.ticket?.id, ticketNumber)
       onOpenChange(false)
 
       // Reset form

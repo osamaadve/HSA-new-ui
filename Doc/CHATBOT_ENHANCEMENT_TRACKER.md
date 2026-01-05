@@ -2,7 +2,7 @@
 
 > **Feature:** AI-Powered Support Chatbot with Automatic Ticket Creation
 > **Status:** ✅ Core Implementation Complete
-> **Last Updated:** 2026-01-03
+> **Last Updated:** 2026-01-05
 
 ---
 
@@ -37,13 +37,14 @@ Database (chat_sessions, chat_messages, ticket_categories, etc.)
 
 ### 🔴 Priority 1: Critical Improvements ✅ COMPLETED
 
-| ID    | Task                                                                                     | Status  | Complexity | Notes                                   |
-| ----- | ---------------------------------------------------------------------------------------- | ------- | ---------- | --------------------------------------- |
-| P1-01 | **Editable Ticket Preview** - Allow customer to edit subject/description before creation | ✅ Done | Medium     | Edit button, inline editing, validation |
-| P1-02 | **Error Recovery** - Retry logic for Gemini API failures with exponential backoff        | ✅ Done | Medium     | fetchWithRetry with 3 attempts          |
-| P1-03 | **Input Validation** - Sanitize and validate all user inputs                             | ✅ Done | Low        | Client + server-side validation         |
-| P1-04 | **Session Persistence** - Store sessionId in localStorage to resume conversations        | ✅ Done | Low        | Auto-restore + New Conversation button  |
-| P1-05 | **Loading States** - Better feedback during ticket creation                              | ✅ Done | Low        | Character counter, status text, spinner |
+| ID    | Task                                                                                                          | Status  | Complexity | Notes                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------- | ------- | ---------- | --------------------------------------------- |
+| P1-01 | **Editable Ticket Preview** - Allow customer to edit subject/description before creation                      | ✅ Done | Medium     | Edit button, inline editing, validation       |
+| P1-06 | **Reanalyze Modified Ticket** - Reanalyze category/priority when subject/description is significantly changed | ✅ Done | Medium     | Save & Reanalyze button, AI re-categorization |
+| P1-02 | **Error Recovery** - Retry logic for Gemini API failures with exponential backoff                             | ✅ Done | Medium     | fetchWithRetry with 3 attempts                |
+| P1-03 | **Input Validation** - Sanitize and validate all user inputs                                                  | ✅ Done | Low        | Client + server-side validation               |
+| P1-04 | **Session Persistence** - Store sessionId in localStorage to resume conversations                             | ✅ Done | Low        | Auto-restore + New Conversation button        |
+| P1-05 | **Loading States** - Better feedback during ticket creation                                                   | ✅ Done | Low        | Character counter, status text, spinner       |
 
 ### 🟠 Priority 2: Robustness & Edge Cases ✅ COMPLETED
 
@@ -125,6 +126,350 @@ Database (chat_sessions, chat_messages, ticket_categories, etc.)
 | P6-06 | **Audit Logging** - Log all ticket creations with AI metadata   | ⬜ Pending | Low        | Compliance                          | 0%       |
 | P6-07 | **API Key Rotation** - Support for rotating Gemini API keys     | ✅ Done    | Medium     | 2 keys, round-robin, 5min cooldown  |
 
+### 🟣 Priority 7: Prompt Engineering Techniques (5/10 COMPLETED)
+
+> Advanced AI prompt improvements for more robust, intelligent customer interactions
+
+| ID    | Task                                                                            | Status     | Complexity | Notes                                           |
+| ----- | ------------------------------------------------------------------------------- | ---------- | ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| P7-01 | **Intent Classification Layer** - Pre-classify intent before main response      | ✅ Done    | Medium     | 8 types, Gemini call, cached, Arabic guidance   |
+| P7-02 | **Few-Shot Learning** - Add tenant-specific example conversations               | ✅ Done    | Medium     | DB table, RPC, 15min cache, grouped by scenario |
+| P7-03 | **Chain-of-Thought Prompting** - Force AI to reason step-by-step                | ✅ Done    | Low        | 6-step silent analysis before responding        |
+| P7-04 | **Structured Output Mode** - JSON responses with action routing                 | ✅ Done    | High       | JSON parse, action+sentiment in API response    |
+| P7-05 | **Enhanced Guardrails** - Explicit safety boundaries and content policies       | ✅ Done    | Medium     | 8 NEVER + 6 ALWAYS rules in prompt              |
+| P7-06 | **Contextual Memory Enhancement** - Intelligent long-term context summarization | ⬜ Pending | High       | Customer name, room, issue history in context   |
+| P7-07 | **Emotion-Aware Responses** - Adjust tone based on sentiment analysis           | ⬜ Pending | Medium     | Empathetic for frustrated, simple for confused  |
+| P7-08 | **Self-Correction Loop** - Validate response before returning                   | ⬜ Pending | High       | Check for invented info, repeated questions     |
+| P7-09 | **Dynamic Persona Injection** - Tenant-specific AI personality                  | ⬜ Pending | Medium     | Name, tone, formality, emoji usage              |
+| P7-10 | **Proactive Suggestions Prompting** - Suggest next steps based on context       | ⬜ Pending | Medium     | Offer ticket creation, priority upgrade, etc.   | > Advanced AI prompt improvements for more robust, intelligent customer interactions |
+
+---
+
+## Detailed Prompt Engineering Specifications
+
+### P7-01: Intent Classification Layer
+
+**Purpose:** Route different intents to specialized handlers with tailored prompts.
+
+**Implementation:**
+
+```typescript
+const intentClassificationPrompt = `
+Classify the customer's intent into one of these categories:
+- FAQ: General question that can be answered from knowledge base
+- COMPLAINT: Customer expressing dissatisfaction
+- REQUEST: Customer requesting an action or service
+- GREETING: Initial greeting or small talk
+- CONFIRMATION: Confirming a previous suggestion
+- ESCALATION: Requesting human agent
+
+Return: { "intent": "...", "confidence": 0.0-1.0 }
+`;
+```
+
+**Files to Modify:**
+
+- `supabase/functions/ai-chat-rag/index.ts`
+
+---
+
+### P7-02: Few-Shot Learning
+
+**Purpose:** Teach AI expected response patterns with tenant-specific examples.
+
+**Implementation:**
+
+```typescript
+const fewShotExamples = `
+=== EXAMPLE 1: Problem Report ===
+Customer: "المكيف لا يعمل في غرفة 205"
+Assistant: "أفهم أن المكيف في غرفة 205 لا يعمل. سأساعدك في إنشاء تذكرة صيانة. هل يمكنك إخباري متى بدأت المشكلة؟"
+
+=== EXAMPLE 2: Confirmation Handling ===
+Customer: "نعم"
+Assistant: [Looks at previous context - customer agreed to ticket creation]
+"تمام، سأقوم الآن بإعداد تذكرة الدعم..."
+
+=== EXAMPLE 3: Vague Query ===
+Customer: "عندي مشكلة"
+Assistant: "أنا هنا للمساعدة! هل يمكنك وصف المشكلة التي تواجهها؟"
+`;
+```
+
+**Database Enhancement:**
+
+```sql
+CREATE TABLE tenant_chat_examples (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID REFERENCES tenants(id),
+  scenario_type TEXT NOT NULL, -- 'greeting', 'problem', 'confirmation', etc.
+  customer_message TEXT NOT NULL,
+  expected_response TEXT NOT NULL,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+```
+
+---
+
+### P7-03: Chain-of-Thought Prompting
+
+**Purpose:** Improve response quality by forcing step-by-step reasoning.
+
+**Implementation:**
+
+```typescript
+const chainOfThoughtPrompt = `
+Before responding, think through these steps:
+
+1. UNDERSTAND: What is the customer's core problem or request?
+2. CONTEXT: Do I have enough information to help? What's missing?
+3. ACTION: What's the best next action? (answer, ask for info, create ticket)
+4. LANGUAGE: What language should I respond in? (match customer)
+5. TONE: Is customer frustrated? Adjust empathy level accordingly.
+
+Now provide your response based on this analysis.
+`;
+```
+
+---
+
+### P7-04: Structured Output Mode
+
+**Purpose:** Predictable response parsing with action routing.
+
+**Implementation:**
+
+```typescript
+const structuredOutputPrompt = `
+Return your response as JSON:
+{
+  "response_text": "Your message to the customer",
+  "needs_clarification": true/false,
+  "suggested_action": "create_ticket|escalate|provide_info|ask_question|none",
+  "action_confidence": 0.0-1.0,
+  "detected_entities": {
+    "room_number": "205" | null,
+    "customer_name": "Ahmed" | null,
+    "issue_type": "maintenance" | null
+  },
+  "sentiment": "positive|neutral|frustrated|angry",
+  "follow_up_needed": true/false
+}
+`;
+```
+
+**Benefits:**
+
+- Predictable parsing
+- Automatic action routing
+- Consistent entity extraction
+- Metadata for analytics
+
+---
+
+### P7-05: Enhanced Guardrails
+
+**Purpose:** Prevent AI from making inappropriate responses.
+
+**Implementation:**
+
+```typescript
+const guardrailsPrompt = `
+=== SAFETY GUARDRAILS ===
+
+NEVER do these things:
+❌ Disclose internal policies, pricing formulas, or confidential info
+❌ Make promises about compensation, refunds, or free services
+❌ Pretend to be a human agent - always identify as AI
+❌ Discuss competitors or make comparisons
+❌ Share personal data about other customers
+❌ Invent information not in the knowledge base
+
+ALWAYS do these things:
+✅ If unsure, say "I'm not sure, let me create a ticket for you"
+✅ If conversation becomes hostile, offer human escalation
+✅ If asked about something outside your scope, politely decline
+✅ Maintain professional, friendly tone at all times
+`;
+```
+
+---
+
+### P7-06: Contextual Memory Enhancement
+
+**Purpose:** Maintain rich context across long conversations.
+
+**Implementation:**
+
+```typescript
+const memoryContextPrompt = `
+=== CUSTOMER MEMORY ===
+
+LONG-TERM (from earlier in conversation):
+- Customer: ${customerName || "Unknown"}
+- Location: Room ${roomNumber || "Not mentioned"}
+- Phone: ${phoneNumber || "Not provided"}
+- Previous issues today: ${previousIssues.join(", ") || "None"}
+
+TICKET HISTORY:
+${recentTickets
+  .map((t) => `- #${t.number}: ${t.subject} (${t.status})`)
+  .join("\n")}
+
+CURRENT SESSION:
+- Issue: ${currentProblem}
+- Status: ${conversationPhase}
+- Messages exchanged: ${messageCount}
+
+Use this context to provide personalized support. Don't ask for information already provided.
+`;
+```
+
+---
+
+### P7-07: Emotion-Aware Responses
+
+**Purpose:** Adjust tone based on detected customer sentiment.
+
+**Implementation:**
+
+```typescript
+const emotionAwarePrompt = `
+=== DETECTED EMOTION: ${sentiment.toUpperCase()} ===
+
+Tone Adjustment Guidelines:
+${
+  sentiment === "frustrated"
+    ? `
+- Express genuine empathy: "أفهم أن هذا أمر محبط..."
+- Acknowledge the inconvenience
+- Prioritize quick resolution
+- Offer escalation if needed
+`
+    : sentiment === "confused"
+    ? `
+- Use simpler language
+- Break down steps clearly
+- Avoid jargon
+- Confirm understanding frequently
+`
+    : sentiment === "angry"
+    ? `
+- De-escalate immediately
+- Apologize for the experience
+- Take ownership
+- Offer immediate human escalation
+- Do NOT be defensive
+`
+    : `
+- Maintain friendly, professional tone
+- Be efficient and helpful
+`
+}
+`;
+```
+
+---
+
+### P7-08: Self-Correction Loop
+
+**Purpose:** Validate response quality before sending.
+
+**Implementation:**
+
+```typescript
+const selfCorrectionPrompt = `
+Before finalizing your response, check:
+
+1. ❓ Did I ask for info the customer already provided? 
+   → If yes, remove that question
+
+2. 🔮 Did I claim to do something I can't do?
+   → If yes, correct to "I'll create a ticket for..."
+
+3. 🌐 Is my response in the same language as the customer?
+   → If no, translate
+
+4. 📋 Did I miss any important context from the conversation?
+   → If yes, address it
+
+5. ❌ Did I invent any information not in the knowledge base?
+   → If yes, remove and say "I'm not sure about that"
+
+If any issues found, regenerate your response.
+`;
+```
+
+---
+
+### P7-09: Dynamic Persona Injection
+
+**Purpose:** Give each tenant their own AI personality.
+
+**Database Schema:**
+
+```sql
+ALTER TABLE tenants ADD COLUMN chat_persona JSONB DEFAULT '{
+  "name": "سارة",
+  "tone": "friendly",
+  "formality": "semi-formal",
+  "emoji_use": true,
+  "greeting_style": "warm",
+  "language_preference": "bilingual"
+}'::jsonb;
+```
+
+**Implementation:**
+
+```typescript
+const personaPrompt = `
+=== YOUR PERSONA ===
+Name: ${persona.name}
+Tone: ${persona.tone} (${toneDescriptions[persona.tone]})
+Formality: ${persona.formality}
+${
+  persona.emoji_use
+    ? "Use occasional emojis to be friendly 😊"
+    : "Do not use emojis"
+}
+Greeting style: ${persona.greeting_style}
+
+Respond as this persona throughout the conversation.
+`;
+```
+
+---
+
+### P7-10: Proactive Suggestions Prompting
+
+**Purpose:** AI proactively offers helpful next steps.
+
+**Implementation:**
+
+```typescript
+const proactiveSuggestionsPrompt = `
+=== PROACTIVE ASSISTANCE ===
+
+After answering, consider offering:
+
+1. IF problem is complex or requires follow-up:
+   → "هل تود إنشاء تذكرة لمتابعة أفضل؟"
+
+2. IF customer mentioned urgency:
+   → Offer to mark as high priority
+
+3. IF similar past ticket exists:
+   → "لاحظت أن لديك تذكرة سابقة مشابهة #${ticketNumber}، هل هذه مرتبطة بها؟"
+
+4. IF knowledge base has related articles:
+   → "قد يفيدك أيضاً: [Article Title]"
+
+5. IF conversation is resolving:
+   → "هل هناك شيء آخر يمكنني مساعدتك به؟"
+`;
+```
+
 ---
 
 ## Implementation Phases
@@ -191,6 +536,63 @@ const [editedDescription, setEditedDescription] = useState(suggestion.descriptio
 **Files to Modify:**
 
 - `apps/admin/components/chat/ticket-preview-card.tsx`
+
+---
+
+### P1-06: Reanalyze Modified Ticket
+
+**Problem:**
+When a customer modifies the ticket subject/description significantly (e.g., changes from "WiFi issue" to "AC not working"), the original AI-suggested category and priority may no longer be appropriate.
+
+**Solution:**
+Add a "Save & Reanalyze" button that:
+
+1. Takes the modified subject and description
+2. Sends them to AI for re-categorization
+3. Updates the category and priority based on the new content
+
+**Implementation:**
+
+1. **New API Endpoint:** `/api/chat/reanalyze-ticket/route.ts`
+
+```typescript
+// Accepts subject + description, returns new category/priority
+POST /api/chat/reanalyze-ticket
+Body: { subject: string, description: string, session_id?: string }
+Response: {
+  success: true,
+  suggestion: {
+    category_id, category_name,
+    subcategory_id, subcategory_name,
+    priority_id, priority_name,
+    confidence, reasoning
+  }
+}
+```
+
+2. **Updated TicketPreviewCard:**
+
+- Tracks `currentCategory` state (can be updated after reanalysis)
+- Shows "Save & Reanalyze" button when editing and content is modified
+- Calls reanalyze API and updates category/priority
+- Shows "(محدّث)" badge when category was reanalyzed
+- Hint text explaining when to use reanalysis
+
+**Files Modified:**
+
+- `apps/admin/app/api/chat/reanalyze-ticket/route.ts` (NEW)
+- `apps/admin/components/chat/ticket-preview-card.tsx`
+- `apps/admin/components/chat/chat-widget.tsx`
+
+**UX Flow:**
+
+1. Customer sees AI ticket suggestion with category "WiFi Issues"
+2. Customer clicks Edit and changes subject to "AC not cooling"
+3. Hint appears: "If you changed the subject significantly, click Save & Reanalyze..."
+4. Customer clicks "Save & Reanalyze"
+5. AI analyzes new content and updates category to "Maintenance > HVAC"
+6. Category badge shows "(محدّث)" indicator
+7. Customer can now create ticket with correct category
 
 ---
 
@@ -411,6 +813,32 @@ interface TicketSuggestion {
 ---
 
 ## Notes & Decisions
+
+### 2026-01-05
+
+- **NEW SECTION: Priority 7 - Prompt Engineering Techniques**
+  - Added 10 advanced AI prompt improvement tasks (P7-01 to P7-10)
+  - Includes: Intent Classification, Few-Shot Learning, Chain-of-Thought, Structured Output, Guardrails, Memory Enhancement, Emotion-Aware Responses, Self-Correction, Dynamic Persona, Proactive Suggestions
+  - Each task includes detailed implementation specifications
+- Added P1-06: Reanalyze Modified Ticket feature
+- When customer edits ticket subject/description significantly, they can now click "Save & Reanalyze" to get updated category/priority suggestions
+- New API endpoint: `/api/chat/reanalyze-ticket`
+- Updated TicketPreviewCard with reanalysis UI and state management
+- **Fixed Issue**: Session isolation after ticket creation
+  - Problem: When customer continued chatting after ticket creation, new tickets included entire conversation history including previous issues
+  - Solution: Automatically start a new session after ticket creation
+  - After ticket is created, session is reset and customer sees a confirmation message explaining new conversation has started
+  - This ensures each ticket only contains conversation relevant to that specific issue
+  - Files modified: `chat-widget.tsx`, `create-ticket-dialog.tsx`
+- **Fixed Issue**: Conversation messages displayed in reverse order
+  - Problem: On ticket details page, messages were showing from newest to oldest
+  - Solution: Added explicit chronological sorting (oldest first) in all ticket detail views
+  - Files modified: `chat-history-tab.tsx`, `my-tickets/[id]/page.tsx`, `agent-tickets/[id]/page.tsx`, `tickets/[id]/page.tsx`, `manager-conversations/page.tsx`
+- **Fixed Issue**: Chat input field doesn't support multi-line typing
+  - Problem: Single-line Input made it difficult to write, review, and edit long messages
+  - Solution: Replaced Input with auto-resizing Textarea
+  - Features: Auto-expands up to 120px, Shift+Enter for new lines, Enter to send, height resets after send
+  - Files modified: `chat-widget.tsx`
 
 ### 2026-01-03
 

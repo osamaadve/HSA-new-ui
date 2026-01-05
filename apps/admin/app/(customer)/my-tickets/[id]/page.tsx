@@ -96,7 +96,11 @@ export default function CustomerTicketDetailPage() {
             const ticketData = data.data
             const { messages: ticketMessages, ...ticketInfo } = ticketData
             setTicket(ticketInfo)
-            setMessages(ticketMessages || [])
+            // Sort messages chronologically (oldest first) to ensure correct display order
+            const sortedMessages = (ticketMessages || []).sort(
+                (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            setMessages(sortedMessages)
         } catch (error) {
             console.error('Error loading ticket:', error)
             toast({

@@ -127,7 +127,11 @@ export default function TicketDetailPage() {
     try {
       const response = await api.tickets.getMessages(ticketId)
       if (response.data) {
-        setMessages(response.data)
+        // Sort messages chronologically (oldest first) to ensure correct display order
+        const sortedMessages = [...response.data].sort(
+          (a: TicketMessage, b: TicketMessage) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        )
+        setMessages(sortedMessages)
       }
     } catch (error) {
       console.error('Failed to load messages:', error)
@@ -216,7 +220,8 @@ export default function TicketDetailPage() {
 
       const response = await api.tickets.addMessage(messageData)
       if (response.data) {
-        setMessages(prev => [response.data, ...prev])
+        // Add new message at the end (chronological order)
+        setMessages(prev => [...prev, response.data])
         setNewMessage('')
         
         // Update first response time if this is the first agent response
