@@ -1,0 +1,2572 @@
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+// P6-07: API Key Rotation - Support multiple Gemini API keys
+const GEMINI_API_KEYS = [
+  Deno.env.get('GEMINI_API_KEY'),
+  Deno.env.get('GEMINI_API_KEY_2'),
+].filter(Boolean) as string[]
+
+// Track failed keys temporarily (5 min cooldown)
+const FAILED_KEYS = new Map<string, number>()
+const KEY_COOLDOWN_MS = 5 * 60 * 1000 // 5 minutes
+
+// Round-robin key index
+let currentKeyIndex = 0
+
+// P6-07: Get next available API key with rotation
+function getNextApiKey(): string {
+  const now = Date.now()
+  
+  // Try each key starting from current index
+  for (let i = 0; i < GEMINI_API_KEYS.length; i++) {
+    const index = (currentKeyIndex + i) % GEMINI_API_KEYS.length
+    const key = GEMINI_API_KEYS[index]
+    const failedTime = FAILED_KEYS.get(key)
+    
+    // Skip keys that failed recently
+    if (failedTime && (now - failedTime) < KEY_COOLDOWN_MS) {
+      continue
+    }
+    
+    // Clear expired failure record
+    if (failedTime && (now - failedTime) >= KEY_COOLDOWN_MS) {
+      FAILED_KEYS.delete(key)
+    }
+    
+    // Use this key and advance for next call
+    currentKeyIndex = (index + 1) % GEMINI_API_KEYS.length
+    return key
+  }
+  
+  // All keys failed recently, use first one anyway
+  console.warn('P6-07: All API keys in cooldown, using first key')
+  return GEMINI_API_KEYS[0]
+}
+
+// P6-07: Mark key as failed
+function markKeyFailed(key: string): void {
+  FAILED_KEYS.set(key, Date.now())
+  console.warn(`P6-07: API key marked as failed, ${GEMINI_API_KEYS.length - FAILED_KEYS.size} keys remaining`)
+}
+
+// Retry configuration
+const MAX_RETRIES = 3
+const INITIAL_RETRY_DELAY_MS = 1000
+
+// P2-02: Message handling limits
+const MAX_MESSAGE_LENGTH = 5000
+const MAX_HISTORY_MESSAGES = 20
+const MAX_HISTORY_CHARS_PER_MESSAGE = 1500 // Truncate long historical messages
+
+// P2-08: Conversation summarization thresholds
+const MAX_CONTEXT_TOKENS = 8000 // Gemini 2.0 Flash has ~1M tokens, but we keep it small for speed
+const CHARS_PER_TOKEN = 4 // Rough estimate for Arabic/English mix
+const MAX_CONTEXT_CHARS = MAX_CONTEXT_TOKENS * CHARS_PER_TOKEN // ~32,000 chars
+const RECENT_MESSAGES_TO_KEEP = 6 // Keep last 6 messages intact (3 exchanges)
+const SUMMARY_CACHE = new Map<string, { summary: string; messageCount: number; timestamp: number }>()
+const SUMMARY_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
+
+// P3-01: Smart context window configuration
+const MAX_RELEVANT_OLDER_MESSAGES = 4 // Keep top 4 most relevant older messages
+const RELEVANCE_THRESHOLD = 0.3 // Minimum similarity score to include
+
+// P6-01: Category caching to reduce RPC calls
+const CATEGORY_CACHE = new Map<string, { categories: Category[]; timestamp: number }>()
+const CATEGORY_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes - categories rarely change
+
+// P3-02: Entity extraction types and cache
+interface ExtractedEntities {
+  room_number?: string
+  customer_name?: string
+  phone_number?: string
+  date?: string
+  time?: string
+  location?: string
+  issue_type?: string
+  priority_hint?: string
+  additional_details?: string[]
+}
+const ENTITY_CACHE = new Map<string, { entities: ExtractedEntities; timestamp: number }>()
+const ENTITY_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes (longer than summary cache)
+
+// P3-03: Conversation State Machine
+type ConversationPhase = 
+  | 'greeting'           // Initial greeting, no problem identified yet
+  | 'problem_discovery'  // Customer describing their issue
+  | 'info_gathering'     // AI asking clarifying questions
+  | 'solution_offering'  // AI proposing solutions or ticket creation
+  | 'confirmation'       // Waiting for customer confirmation
+  | 'resolution'         // Issue resolved or ticket created
+  | 'escalation'         // Handoff to human requested
+
+interface ConversationState {
+  phase: ConversationPhase
+  problemIdentified: boolean
+  ticketOffered: boolean
+  confirmationPending: boolean
+  turnCount: number
+}
+
+const STATE_CACHE = new Map<string, { state: ConversationState; timestamp: number }>()
+const STATE_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes
+
+// P3-04: Customer profile context
+interface CustomerTicket {
+  ticket_id: string
+  ticket_number: string
+  subject: string
+  status: string
+  priority: string
+  category_name: string
+  created_at: string
+  resolved_at: string | null
+  days_ago: number
+}
+
+interface CustomerProfile {
+  tickets: CustomerTicket[]
+  hasHistory: boolean
+  recentIssueTypes: string[]
+}
+
+const PROFILE_CACHE = new Map<string, { profile: CustomerProfile; timestamp: number }>()
+const PROFILE_CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes
+
+// P2-05: Duplicate Ticket Detection
+interface SimilarTicket {
+  ticket_id: string
+  ticket_number: string
+  subject: string
+  status: string
+  category_name: string
+  created_at: string
+  similarity_score: number
+}
+
+// P3-05: Multi-turn Problem Refinement
+interface ProblemDetails {
+  initialDescription: string      // First problem statement
+  refinedDescription: string      // Evolved description with all details
+  clarifications: string[]        // List of clarifying details added
+  affectedItem?: string           // What's affected (room, device, service)
+  location?: string               // Where the problem is
+  timing?: string                 // When it started/occurs
+  severity?: 'low' | 'medium' | 'high' | 'urgent'
+  attemptedSolutions?: string[]   // What customer already tried
+  lastUpdated: number             // Timestamp
+}
+
+const PROBLEM_CACHE = new Map<string, ProblemDetails>()
+const PROBLEM_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes
+
+// P5-03: Multi-Problem Detection
+interface DetectedProblem {
+  id: string
+  description: string
+  category?: string
+  keywords: string[]
+  confidence: number
+}
+
+interface MultiProblemAnalysis {
+  hasMultipleProblems: boolean
+  problems: DetectedProblem[]
+  primaryProblem?: DetectedProblem
+  suggestion?: string
+}
+
+const MULTI_PROBLEM_CACHE = new Map<string, { analysis: MultiProblemAnalysis; timestamp: number }>()
+const MULTI_PROBLEM_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes
+
+// ============================================================
+// P7-01: Intent Classification Layer
+// ============================================================
+// Pre-classify customer intent before main response generation
+// This enables specialized handling for different intent types
+
+type CustomerIntent = 
+  | 'FAQ'           // General knowledge question
+  | 'COMPLAINT'     // Expressing dissatisfaction
+  | 'REQUEST'       // Requesting action/service
+  | 'GREETING'      // Initial greeting
+  | 'CONFIRMATION'  // Confirming previous suggestion
+  | 'ESCALATION'    // Requesting human agent
+  | 'FOLLOW_UP'     // Following up on previous issue
+  | 'UNKNOWN'       // Cannot determine intent
+
+interface IntentClassification {
+  intent: CustomerIntent
+  confidence: number
+  reasoning: string
+  sub_intent?: string  // e.g., "maintenance_request", "billing_question"
+}
+
+const INTENT_CACHE = new Map<string, { classification: IntentClassification; timestamp: number }>()
+const INTENT_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
+
+// ============================================================
+// P7-02: Few-Shot Learning
+// ============================================================
+// Tenant-specific example conversations for AI training
+
+interface ChatExample {
+  scenario_type: string
+  customer_message: string
+  expected_response: string
+  language: string
+}
+
+const EXAMPLES_CACHE = new Map<string, { examples: ChatExample[]; timestamp: number }>()
+const EXAMPLES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
+
+// ============================================================
+// P7-04: Structured Output Mode
+// ============================================================
+// JSON-based responses with action routing for predictable parsing
+
+type SuggestedAction = 'create_ticket' | 'escalate' | 'provide_info' | 'ask_question' | 'none'
+type DetectedSentiment = 'positive' | 'neutral' | 'frustrated' | 'angry'
+
+interface StructuredResponse {
+  response_text: string
+  suggested_action: SuggestedAction
+  action_confidence: number // 0.0 - 1.0
+  needs_clarification: boolean
+  detected_sentiment: DetectedSentiment
+}
+
+// P2-06: Simple in-memory rate limiting (per user per minute)
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
+const RATE_LIMIT_MAX_REQUESTS = 20
+const RATE_LIMIT_WINDOW_MS = 60000 // 1 minute
+
+function checkRateLimit(userId: string): { allowed: boolean; retryAfter?: number } {
+  const now = Date.now()
+  const key = userId
+  const entry = rateLimitMap.get(key)
+  
+  if (!entry || now > entry.resetTime) {
+    // Reset or new entry
+    rateLimitMap.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS })
+    return { allowed: true }
+  }
+  
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return { allowed: false, retryAfter: Math.ceil((entry.resetTime - now) / 1000) }
+  }
+  
+  entry.count++
+  return { allowed: true }
+}
+
+// Helper: Sleep function
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+// P2-02: Helper to truncate long messages while preserving meaning
+function truncateMessage(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text
+  // Truncate and add indicator
+  return text.slice(0, maxLength - 20) + '... [truncated]'
+}
+
+// P2-08: Estimate total character count for conversation history
+function estimateContextSize(messages: any[]): number {
+  return messages.reduce((total, msg) => {
+    const text = msg.parts?.[0]?.text || msg.content || ''
+    return total + text.length
+  }, 0)
+}
+
+// P3-01: Compute cosine similarity between two vectors
+function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length !== b.length) return 0
+  let dotProduct = 0
+  let normA = 0
+  let normB = 0
+  for (let i = 0; i < a.length; i++) {
+    dotProduct += a[i] * b[i]
+    normA += a[i] * a[i]
+    normB += b[i] * b[i]
+  }
+  if (normA === 0 || normB === 0) return 0
+  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB))
+}
+
+// P3-01: Get embedding for a text using Gemini embedding API (with key rotation)
+async function getTextEmbedding(text: string): Promise<number[] | null> {
+  try {
+    const apiKey = getNextApiKey()
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'models/text-embedding-004',
+          content: { parts: [{ text: text.slice(0, 2000) }] }, // Limit text length
+        }),
+      }
+    )
+    
+    if (!response.ok) {
+      // Mark key as failed if auth error
+      if (response.status === 401 || response.status === 403 || response.status === 429) {
+        markKeyFailed(apiKey)
+      }
+      return null
+    }
+    
+    const data = await response.json()
+    return data.embedding?.values || null
+  } catch (error) {
+    console.error('Error getting embedding:', error)
+    return null
+  }
+}
+
+// P3-01: Score messages by relevance to current query
+async function scoreMessagesByRelevance(
+  messages: any[],
+  currentQuery: string
+): Promise<Array<{ message: any; score: number; index: number }>> {
+  // Get embedding for current query
+  const queryEmbedding = await getTextEmbedding(currentQuery)
+  if (!queryEmbedding) {
+    // Fallback: return messages with default scores based on position
+    return messages.map((msg, idx) => ({ 
+      message: msg, 
+      score: 0.5, 
+      index: idx 
+    }))
+  }
+  
+  // Score each message
+  const scoredMessages = await Promise.all(
+    messages.map(async (msg, idx) => {
+      const text = msg.parts?.[0]?.text || msg.content || ''
+      const msgEmbedding = await getTextEmbedding(text)
+      const score = msgEmbedding ? cosineSimilarity(queryEmbedding, msgEmbedding) : 0
+      return { message: msg, score, index: idx }
+    })
+  )
+  
+  return scoredMessages
+}
+
+// P3-01: Select smart context - recent messages + most relevant older ones
+async function selectSmartContext(
+  allMessages: any[],
+  currentQuery: string
+): Promise<{ selectedMessages: any[]; relevanceInfo: string }> {
+  if (allMessages.length <= RECENT_MESSAGES_TO_KEEP) {
+    return { 
+      selectedMessages: allMessages, 
+      relevanceInfo: 'All messages included (below threshold)' 
+    }
+  }
+  
+  // Split into recent and older messages
+  const recentMessages = allMessages.slice(-RECENT_MESSAGES_TO_KEEP)
+  const olderMessages = allMessages.slice(0, -RECENT_MESSAGES_TO_KEEP)
+  
+  // If few older messages, include all
+  if (olderMessages.length <= MAX_RELEVANT_OLDER_MESSAGES) {
+    return { 
+      selectedMessages: allMessages, 
+      relevanceInfo: 'All older messages included (few messages)' 
+    }
+  }
+  
+  console.log(`P3-01: Scoring ${olderMessages.length} older messages for relevance`)
+  
+  // Score older messages by relevance
+  const scoredOlder = await scoreMessagesByRelevance(olderMessages, currentQuery)
+  
+  // Filter by threshold and sort by score
+  const relevantOlder = scoredOlder
+    .filter(m => m.score >= RELEVANCE_THRESHOLD)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_RELEVANT_OLDER_MESSAGES)
+  
+  // Sort back by original order to maintain conversation flow
+  relevantOlder.sort((a, b) => a.index - b.index)
+  
+  const selectedOlderMessages = relevantOlder.map(m => m.message)
+  const selectedMessages = [...selectedOlderMessages, ...recentMessages]
+  
+  const relevanceInfo = `Selected ${selectedOlderMessages.length}/${olderMessages.length} older messages (scores: ${relevantOlder.map(m => m.score.toFixed(2)).join(', ')})`
+  console.log(`P3-01: ${relevanceInfo}`)
+  
+  return { selectedMessages, relevanceInfo }
+}
+
+// P3-02: Extract entities from conversation
+async function extractEntities(
+  sessionId: string,
+  conversationText: string,
+  currentMessage: string
+): Promise<ExtractedEntities> {
+  const now = Date.now()
+  
+  // Check cache - get existing entities
+  const cached = ENTITY_CACHE.get(sessionId)
+  let existingEntities: ExtractedEntities = {}
+  
+  if (cached && (now - cached.timestamp) < ENTITY_CACHE_TTL_MS) {
+    existingEntities = cached.entities
+  }
+  
+  // Extract from current message using simple patterns first (fast)
+  const quickExtract: ExtractedEntities = { ...existingEntities }
+  
+  // Phone number patterns - CHECK FIRST (before room to avoid confusion)
+  // Phone numbers are typically 7-14 digits, often starting with 05, 7, +966, etc.
+  const phonePatterns = [
+    /(?:رقم الهاتف|هاتفي|الجوال|جوالي|رقمي|phone|mobile|tel|whatsapp|واتس)[:\s]*([+\d\s\-()]{7,})/i,
+    /(\+?9667\d{8})/,  // Yemen +967
+    /(\+?9665\d{8})/,  // Saudi +966
+    /(05\d{8})/,       // Saudi mobile 05xxxxxxxx
+    /(7\d{8})/,        // Yemen mobile 7xxxxxxxx (9 digits)
+    /(\+?\d{10,14})/,  // International format
+  ]
+  for (const pattern of phonePatterns) {
+    const match = currentMessage.match(pattern)
+    if (match) {
+      const phoneNum = match[1].replace(/[\s\-()]/g, '')
+      // Validate it looks like a phone (7+ digits)
+      if (phoneNum.replace(/\D/g, '').length >= 7) {
+        quickExtract.phone_number = phoneNum
+        break
+      }
+    }
+  }
+  
+  // Location/Unit identifier patterns (room, unit, apartment, office, desk, etc.)
+  // Only match if NOT already identified as phone and is 1-4 digits with context
+  const locationPatterns = [
+    /(?:غرفة|الغرفة|رقم الغرفة|وحدة|مكتب|room|unit|apartment|office|desk|seat|table)\s*[#:]?\s*(\d{1,4})/i,
+    /(\d{1,4})\s*(?:غرفة|room|unit)/i,
+  ]
+  // Only extract location if no phone was found in same message (avoid confusion)
+  if (!quickExtract.phone_number || !currentMessage.match(/\d{7,}/)) {
+    for (const pattern of locationPatterns) {
+      const match = currentMessage.match(pattern)
+      if (match && match[1].length <= 4) { // Location IDs are typically 1-4 digits
+        quickExtract.room_number = match[1] // Keep as room_number for compatibility
+        break
+      }
+    }
+  }
+  
+  // Date patterns (basic)
+  const datePatterns = [
+    /(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/,
+    /(اليوم|غدا|أمس|today|tomorrow|yesterday)/i,
+  ]
+  for (const pattern of datePatterns) {
+    const match = currentMessage.match(pattern)
+    if (match) {
+      quickExtract.date = match[1]
+      break
+    }
+  }
+  
+  // Time patterns
+  const timePatterns = [
+    /(\d{1,2}:\d{2}(?:\s*(?:am|pm|صباحا|مساء))?)/i,
+    /(الصباح|المساء|الظهر|morning|afternoon|evening)/i,
+  ]
+  for (const pattern of timePatterns) {
+    const match = currentMessage.match(pattern)
+    if (match) {
+      quickExtract.time = match[1]
+      break
+    }
+  }
+  
+  // Customer name patterns
+  const namePatterns = [
+    /(?:اسمي|أنا|my name is|i am|i'm)\s+([^\d\n،,]{2,30})/i,
+    /(?:الاسم|name)[:\s]+([^\d\n،,]{2,30})/i,
+  ]
+  for (const pattern of namePatterns) {
+    const match = currentMessage.match(pattern)
+    if (match) {
+      // Clean up the name - remove common words and trim
+      const name = match[1]
+        .replace(/(?:هو|هي|is|are)/gi, '')
+        .trim()
+      if (name.length >= 2) {
+        quickExtract.customer_name = name
+        break
+      }
+    }
+  }
+  
+  // Update cache with extracted entities
+  if (Object.keys(quickExtract).length > 0) {
+    ENTITY_CACHE.set(sessionId, {
+      entities: quickExtract,
+      timestamp: now
+    })
+    console.log(`P3-02: Extracted entities:`, JSON.stringify(quickExtract))
+  }
+  
+  return quickExtract
+}
+
+// P3-02: Format entities for system prompt (industry-agnostic)
+function formatEntitiesForPrompt(entities: ExtractedEntities): string {
+  const parts: string[] = []
+  
+  if (entities.room_number) parts.push(`Location/Unit ID: ${entities.room_number}`)
+  if (entities.customer_name) parts.push(`Customer Name: ${entities.customer_name}`)
+  if (entities.phone_number) parts.push(`Phone: ${entities.phone_number}`)
+  if (entities.date) parts.push(`Date: ${entities.date}`)
+  if (entities.time) parts.push(`Time: ${entities.time}`)
+  if (entities.location) parts.push(`Location: ${entities.location}`)
+  if (entities.issue_type) parts.push(`Issue Type: ${entities.issue_type}`)
+  
+  if (parts.length === 0) return ''
+  
+  return `\nEXTRACTED CUSTOMER INFORMATION:\n${parts.join('\n')}\n`
+}
+
+// P3-03: Detect conversation phase from messages
+function detectConversationPhase(
+  sessionId: string,
+  messages: any[],
+  currentMessage: string,
+  assistantResponse?: string
+): ConversationState {
+  const now = Date.now()
+  
+  // Get cached state
+  const cached = STATE_CACHE.get(sessionId)
+  let state: ConversationState = cached?.state || {
+    phase: 'greeting',
+    problemIdentified: false,
+    ticketOffered: false,
+    confirmationPending: false,
+    turnCount: 0
+  }
+  
+  // Update turn count
+  state.turnCount = messages.length + 1
+  
+  const lowerMessage = currentMessage.toLowerCase()
+  const lowerResponse = (assistantResponse || '').toLowerCase()
+  
+  // Greeting indicators
+  const greetingPatterns = [
+    'مرحبا', 'السلام', 'صباح', 'مساء', 'أهلا', 'هلا',
+    'hello', 'hi', 'hey', 'good morning', 'good evening'
+  ]
+  
+  // Problem indicators
+  const problemPatterns = [
+    'مشكلة', 'لا يعمل', 'معطل', 'خراب', 'عطل', 'أحتاج', 'ساعدني', 'فقدت', 'ضاع',
+    'problem', 'issue', 'broken', 'not working', 'need help', 'lost', 'missing',
+    'doesn\'t work', 'can\'t', 'unable'
+  ]
+  
+  // Question indicators (AI gathering info)
+  const questionPatterns = [
+    'ما هو', 'ما هي', 'أي ', 'هل يمكنك', 'من فضلك', 'أخبرني',
+    'what is', 'which', 'can you', 'please tell', 'could you'
+  ]
+  
+  // Ticket/solution offering indicators
+  const ticketOfferPatterns = [
+    'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم', 'أرغب في مساعدتك',
+    'create a ticket', 'open a ticket', 'support ticket', 'I can help'
+  ]
+  
+  // Confirmation indicators
+  const confirmationPatterns = [
+    'نعم', 'أجل', 'موافق', 'تمام', 'اكيد', 'بالتأكيد', 'أوافق',
+    'yes', 'ok', 'okay', 'sure', 'confirm', 'please do', 'go ahead'
+  ]
+  
+  // Escalation indicators
+  const escalationPatterns = [
+    'موظف', 'بشري', 'إنسان', 'مدير', 'مسؤول',
+    'human', 'agent', 'person', 'manager', 'supervisor', 'speak to someone'
+  ]
+  
+  // Resolution indicators
+  const resolutionPatterns = [
+    'شكرا', 'مشكور', 'تم', 'حل', 'انتهى',
+    'thank', 'thanks', 'solved', 'resolved', 'done', 'great'
+  ]
+  
+  // Determine phase based on patterns
+  const hasGreeting = greetingPatterns.some(p => lowerMessage.includes(p))
+  const hasProblem = problemPatterns.some(p => lowerMessage.includes(p))
+  const hasQuestion = questionPatterns.some(p => lowerResponse.includes(p))
+  const hasTicketOffer = ticketOfferPatterns.some(p => lowerResponse.includes(p))
+  const hasConfirmation = confirmationPatterns.some(p => lowerMessage.includes(p))
+  const hasEscalation = escalationPatterns.some(p => lowerMessage.includes(p))
+  const hasResolution = resolutionPatterns.some(p => lowerMessage.includes(p))
+  
+  // State transitions
+  if (hasEscalation) {
+    state.phase = 'escalation'
+  } else if (hasResolution && (state.ticketOffered || state.phase === 'solution_offering')) {
+    state.phase = 'resolution'
+  } else if (hasConfirmation && state.confirmationPending) {
+    state.phase = 'resolution'
+  } else if (hasTicketOffer) {
+    state.phase = 'solution_offering'
+    state.ticketOffered = true
+    state.confirmationPending = true
+  } else if (hasQuestion && state.problemIdentified) {
+    state.phase = 'info_gathering'
+  } else if (hasProblem) {
+    state.phase = 'problem_discovery'
+    state.problemIdentified = true
+  } else if (hasGreeting && state.turnCount <= 2) {
+    state.phase = 'greeting'
+  } else if (state.problemIdentified) {
+    // Default to info_gathering if problem was identified but no clear phase
+    state.phase = hasQuestion ? 'info_gathering' : 'problem_discovery'
+  }
+  
+  // Cache the state
+  STATE_CACHE.set(sessionId, { state, timestamp: now })
+  
+  console.log(`P3-03: Conversation phase: ${state.phase}, turn: ${state.turnCount}, problem: ${state.problemIdentified}`)
+  
+  return state
+}
+
+// P3-03: Format state for system prompt
+function formatStateForPrompt(state: ConversationState): string {
+  const phaseDescriptions: Record<ConversationPhase, string> = {
+    greeting: 'العميل في مرحلة الترحيب - قم بالترحيب واسأل كيف يمكنك المساعدة',
+    problem_discovery: 'العميل يشرح مشكلته - استمع بعناية واطلب التفاصيل',
+    info_gathering: 'جاري جمع المعلومات - اطرح أسئلة توضيحية محددة',
+    solution_offering: 'تقديم الحل - اقترح إنشاء تذكرة دعم مع التفاصيل',
+    confirmation: 'انتظار تأكيد العميل - انتظر موافقة العميل',
+    resolution: 'تم الحل - اشكر العميل واسأل إذا يحتاج مساعدة أخرى',
+    escalation: 'طلب تصعيد - أبلغ العميل أنه سيتم تحويله لموظف'
+  }
+  
+  return `\nCONVERSATION PHASE: ${state.phase}
+STATUS: ${phaseDescriptions[state.phase]}
+TURN: ${state.turnCount}
+PROBLEM IDENTIFIED: ${state.problemIdentified ? 'نعم' : 'لا'}
+TICKET OFFERED: ${state.ticketOffered ? 'نعم' : 'لا'}\n`
+}
+
+// P3-04: Fetch customer's recent tickets for profile context
+async function getCustomerProfile(
+  supabase: any,
+  tenantId: string,
+  userId: string
+): Promise<CustomerProfile> {
+  const cacheKey = `${tenantId}:${userId}`
+  const now = Date.now()
+  
+  // Check cache first
+  const cached = PROFILE_CACHE.get(cacheKey)
+  if (cached && (now - cached.timestamp) < PROFILE_CACHE_TTL_MS) {
+    console.log(`P3-04: Using cached customer profile`)
+    return cached.profile
+  }
+  
+  try {
+    const { data: tickets, error } = await supabase.rpc('get_customer_recent_tickets', {
+      p_tenant_id: tenantId,
+      p_user_id: userId,
+      p_limit: 5
+    })
+    
+    if (error) {
+      console.warn('P3-04: Failed to get customer tickets:', error.message)
+      return { tickets: [], hasHistory: false, recentIssueTypes: [] }
+    }
+    
+    const profile: CustomerProfile = {
+      tickets: tickets || [],
+      hasHistory: (tickets?.length || 0) > 0,
+      recentIssueTypes: [...new Set((tickets || []).map((t: CustomerTicket) => t.category_name))]
+    }
+    
+    // Cache the profile
+    PROFILE_CACHE.set(cacheKey, { profile, timestamp: now })
+    console.log(`P3-04: Customer has ${profile.tickets.length} recent tickets`)
+    
+    return profile
+  } catch (err) {
+    console.error('P3-04: Error fetching customer profile:', err)
+    return { tickets: [], hasHistory: false, recentIssueTypes: [] }
+  }
+}
+
+// P3-04: Format customer profile for system prompt
+function formatProfileForPrompt(profile: CustomerProfile): string {
+  if (!profile.hasHistory) return ''
+  
+  const ticketSummaries = profile.tickets.slice(0, 3).map(t => {
+    const status = t.resolved_at ? 'تم حلها' : t.status
+    const timeAgo = t.days_ago === 0 ? 'اليوم' : 
+                    t.days_ago === 1 ? 'أمس' : 
+                    `منذ ${t.days_ago} يوم`
+    return `- #${t.ticket_number}: ${t.subject} (${t.category_name}) - ${status} - ${timeAgo}`
+  }).join('\n')
+  
+  return `\nCUSTOMER HISTORY:
+هذا العميل لديه ${profile.tickets.length} تذاكر سابقة.
+الفئات المتكررة: ${profile.recentIssueTypes.join('، ')}
+
+آخر التذاكر:
+${ticketSummaries}
+
+ملاحظة: استخدم هذه المعلومات لتقديم دعم مخصص. إذا كانت المشكلة الحالية مرتبطة بتذكرة سابقة، أشر إلى ذلك.\n`
+}
+
+// P2-05: Check for similar/duplicate tickets
+async function checkSimilarTickets(
+  supabase: any,
+  tenantId: string,
+  userId: string,
+  subject: string,
+  categoryId?: string
+): Promise<SimilarTicket[]> {
+  try {
+    const { data: tickets, error } = await supabase.rpc('check_similar_tickets', {
+      p_tenant_id: tenantId,
+      p_user_id: userId,
+      p_subject: subject,
+      p_category_id: categoryId || null,
+      p_hours_back: 24
+    })
+    
+    if (error) {
+      console.warn('P2-05: Failed to check similar tickets:', error.message)
+      return []
+    }
+    
+    // Filter to only high similarity (>= 0.4) or very recent (< 2 hours)
+    const significantMatches = (tickets || []).filter((t: SimilarTicket) => {
+      const hoursAgo = (Date.now() - new Date(t.created_at).getTime()) / (1000 * 60 * 60)
+      return t.similarity_score >= 0.4 || hoursAgo < 2
+    })
+    
+    if (significantMatches.length > 0) {
+      console.log(`P2-05: Found ${significantMatches.length} similar tickets`)
+    }
+    
+    return significantMatches
+  } catch (err) {
+    console.error('P2-05: Error checking similar tickets:', err)
+    return []
+  }
+}
+
+// P2-05: Format duplicate warning for system prompt and response
+function formatDuplicateWarning(similarTickets: SimilarTicket[]): {
+  promptWarning: string
+  responseWarning: string | null
+} {
+  if (similarTickets.length === 0) {
+    return { promptWarning: '', responseWarning: null }
+  }
+  
+  const ticketList = similarTickets.slice(0, 3).map(t => {
+    const date = new Date(t.created_at)
+    const timeAgo = Math.round((Date.now() - date.getTime()) / (1000 * 60 * 60))
+    const timeStr = timeAgo < 1 ? 'أقل من ساعة' : 
+                    timeAgo === 1 ? 'ساعة واحدة' : 
+                    timeAgo < 24 ? `${timeAgo} ساعات` : 'أمس'
+    return `- #${t.ticket_number}: ${t.subject} (${t.status}) - منذ ${timeStr}`
+  }).join('\n')
+  
+  const promptWarning = `\nDUPLICATE TICKET WARNING:
+⚠️ تم العثور على ${similarTickets.length} تذاكر مشابهة للعميل:
+${ticketList}
+
+تعليمات مهمة:
+- قبل إنشاء تذكرة جديدة، اسأل العميل إذا كانت مشكلته تتعلق بتذكرة سابقة
+- إذا كانت نفس المشكلة، أخبره أن هناك تذكرة موجودة ويمكنه متابعتها
+- لا تقترح إنشاء تذكرة جديدة إذا كانت مشابهة جداً لتذكرة حديثة (< ساعتين)\n`
+
+  const responseWarning = similarTickets.length > 0 ? 
+    `تنبيه: يوجد ${similarTickets.length} تذكرة مشابهة مؤخراً` : null
+  
+  return { promptWarning, responseWarning }
+}
+
+// P3-05: Track and refine problem details across conversation turns
+function refineProblemDetails(
+  sessionId: string,
+  currentMessage: string,
+  conversationState: ConversationState,
+  extractedEntities: ExtractedEntities
+): ProblemDetails {
+  const now = Date.now()
+  
+  // Get existing problem details or create new
+  let problem = PROBLEM_CACHE.get(sessionId)
+  
+  // Clear stale cache
+  if (problem && (now - problem.lastUpdated) > PROBLEM_CACHE_TTL_MS) {
+    problem = undefined
+  }
+  
+  const lowerMessage = currentMessage.toLowerCase()
+  
+  // Problem indicators for initial detection
+  const problemKeywords = [
+    'مشكلة', 'لا يعمل', 'معطل', 'خراب', 'عطل', 'فقدت', 'ضاع', 'مكسور', 'تالف',
+    'problem', 'issue', 'broken', 'not working', 'lost', 'missing', 'damaged'
+  ]
+  
+  // Severity indicators
+  const urgentKeywords = ['عاجل', 'طوارئ', 'خطير', 'فوري', 'urgent', 'emergency', 'critical', 'asap']
+  const highKeywords = ['مهم', 'ضروري', 'سريع', 'important', 'necessary', 'quickly']
+  
+  // Timing indicators
+  const timingPatterns = [
+    /منذ\s+(\S+)/i,
+    /من\s+(أمس|البارحة|الصباح|المساء)/i,
+    /since\s+(\w+)/i,
+    /(yesterday|today|this morning|last night)/i
+  ]
+  
+  // Attempted solutions indicators
+  const attemptedKeywords = [
+    'حاولت', 'جربت', 'فعلت', 'tried', 'attempted', 'already did', 'i did'
+  ]
+  
+  // Detect if this message contains problem-related content
+  const hasProblemContent = problemKeywords.some(k => lowerMessage.includes(k))
+  const hasNewInfo = currentMessage.length > 10 && conversationState.problemIdentified
+  
+  if (!problem && (hasProblemContent || conversationState.phase === 'problem_discovery')) {
+    // Initialize new problem tracking
+    problem = {
+      initialDescription: currentMessage,
+      refinedDescription: currentMessage,
+      clarifications: [],
+      lastUpdated: now
+    }
+  } else if (problem && hasNewInfo) {
+    // Refine existing problem with new information
+    
+    // Add clarification if it's a follow-up message
+    if (conversationState.phase === 'info_gathering' || conversationState.phase === 'problem_discovery') {
+      if (!problem.clarifications.includes(currentMessage) && currentMessage.length < 500) {
+        problem.clarifications.push(currentMessage)
+      }
+      
+      // Update refined description
+      const allDetails = [problem.initialDescription, ...problem.clarifications].join(' | ')
+      problem.refinedDescription = allDetails.length > 1000 
+        ? allDetails.slice(0, 1000) + '...'
+        : allDetails
+    }
+    
+    problem.lastUpdated = now
+  }
+  
+  if (problem) {
+    // Extract additional details from entities
+    if (extractedEntities.room_number) problem.affectedItem = `غرفة ${extractedEntities.room_number}`
+    if (extractedEntities.location) problem.location = extractedEntities.location
+    if (extractedEntities.date || extractedEntities.time) {
+      problem.timing = [extractedEntities.date, extractedEntities.time].filter(Boolean).join(' ')
+    }
+    
+    // Detect severity
+    if (urgentKeywords.some(k => lowerMessage.includes(k))) {
+      problem.severity = 'urgent'
+    } else if (highKeywords.some(k => lowerMessage.includes(k))) {
+      problem.severity = 'high'
+    } else if (!problem.severity) {
+      problem.severity = 'medium'
+    }
+    
+    // Detect timing
+    for (const pattern of timingPatterns) {
+      const match = currentMessage.match(pattern)
+      if (match) {
+        problem.timing = match[0]
+        break
+      }
+    }
+    
+    // Detect attempted solutions
+    if (attemptedKeywords.some(k => lowerMessage.includes(k))) {
+      if (!problem.attemptedSolutions) problem.attemptedSolutions = []
+      if (!problem.attemptedSolutions.includes(currentMessage)) {
+        problem.attemptedSolutions.push(currentMessage)
+      }
+    }
+    
+    // Cache the updated problem
+    PROBLEM_CACHE.set(sessionId, problem)
+    console.log(`P3-05: Problem refined - ${problem.clarifications.length} clarifications`)
+  }
+  
+  return problem || {
+    initialDescription: '',
+    refinedDescription: '',
+    clarifications: [],
+    lastUpdated: now
+  }
+}
+
+// P3-05: Format refined problem for system prompt
+function formatProblemForPrompt(problem: ProblemDetails): string {
+  if (!problem.refinedDescription) return ''
+  
+  const parts: string[] = []
+  
+  parts.push(`المشكلة الأصلية: ${problem.initialDescription.slice(0, 200)}`)
+  
+  if (problem.clarifications.length > 0) {
+    parts.push(`التوضيحات (${problem.clarifications.length}): ${problem.clarifications.slice(-3).join(' | ').slice(0, 300)}`)
+  }
+  
+  if (problem.affectedItem) parts.push(`العنصر المتأثر: ${problem.affectedItem}`)
+  if (problem.location) parts.push(`الموقع: ${problem.location}`)
+  if (problem.timing) parts.push(`التوقيت: ${problem.timing}`)
+  if (problem.severity) {
+    const severityAr = { low: 'منخفضة', medium: 'متوسطة', high: 'عالية', urgent: 'عاجلة' }
+    parts.push(`الأولوية المقترحة: ${severityAr[problem.severity]}`)
+  }
+  if (problem.attemptedSolutions?.length) {
+    parts.push(`محاولات سابقة: ${problem.attemptedSolutions.length}`)
+  }
+  
+  return `\nPROBLEM SUMMARY (REFINED):
+${parts.join('\n')}
+
+ملاحظة: هذا ملخص متطور للمشكلة بناءً على المحادثة. استخدمه لفهم السياق الكامل.\n`
+}
+
+// P5-03: Detect multiple problems in conversation
+function detectMultipleProblems(
+  sessionId: string,
+  conversationHistory: any[],
+  currentMessage: string
+): MultiProblemAnalysis {
+  const now = Date.now()
+  
+  // Check cache
+  const cached = MULTI_PROBLEM_CACHE.get(sessionId)
+  if (cached && (now - cached.timestamp) < MULTI_PROBLEM_CACHE_TTL_MS) {
+    // Update with new message analysis
+    const updatedAnalysis = analyzeForMultipleProblems(cached.analysis, currentMessage)
+    MULTI_PROBLEM_CACHE.set(sessionId, { analysis: updatedAnalysis, timestamp: now })
+    return updatedAnalysis
+  }
+  
+  // Combine all messages for analysis
+  const allText = [
+    ...conversationHistory.map(h => h.parts?.[0]?.text || ''),
+    currentMessage
+  ].join(' ')
+  
+  const analysis = analyzeForMultipleProblems({ hasMultipleProblems: false, problems: [] }, allText)
+  
+  MULTI_PROBLEM_CACHE.set(sessionId, { analysis, timestamp: now })
+  return analysis
+}
+
+// P5-03: Analyze text for multiple distinct problems
+function analyzeForMultipleProblems(
+  existingAnalysis: MultiProblemAnalysis,
+  text: string
+): MultiProblemAnalysis {
+  const lowerText = text.toLowerCase()
+  
+  // Problem category patterns (bilingual)
+  const problemCategories = [
+    {
+      id: 'maintenance',
+      keywords: ['مكيف', 'تكييف', 'كهرباء', 'ماء', 'صنبور', 'حنفية', 'تسريب', 'مصباح', 'إضاءة', 'باب', 'نافذة', 'قفل', 'مفتاح',
+                 'ac', 'air condition', 'electricity', 'water', 'faucet', 'leak', 'light', 'door', 'window', 'lock', 'key'],
+      category: 'الصيانة'
+    },
+    {
+      id: 'housekeeping',
+      keywords: ['تنظيف', 'نظافة', 'مناشف', 'شراشف', 'سرير', 'قمامة', 'رائحة',
+                 'cleaning', 'clean', 'towels', 'sheets', 'bed', 'trash', 'smell', 'odor'],
+      category: 'خدمة الغرف'
+    },
+    {
+      id: 'wifi_internet',
+      keywords: ['واي فاي', 'وايفاي', 'انترنت', 'نت', 'اتصال', 'شبكة',
+                 'wifi', 'wi-fi', 'internet', 'connection', 'network'],
+      category: 'الإنترنت'
+    },
+    {
+      id: 'food_service',
+      keywords: ['طعام', 'أكل', 'مطعم', 'فطور', 'غداء', 'عشاء', 'خدمة غرف', 'قائمة',
+                 'food', 'meal', 'restaurant', 'breakfast', 'lunch', 'dinner', 'room service', 'menu'],
+      category: 'الطعام'
+    },
+    {
+      id: 'billing',
+      keywords: ['فاتورة', 'حساب', 'دفع', 'سعر', 'رسوم', 'خصم',
+                 'bill', 'invoice', 'payment', 'price', 'charge', 'discount'],
+      category: 'الفواتير'
+    },
+    {
+      id: 'noise',
+      keywords: ['ضوضاء', 'إزعاج', 'صوت', 'هدوء',
+                 'noise', 'loud', 'quiet', 'disturb'],
+      category: 'الإزعاج'
+    },
+    {
+      id: 'lost_item',
+      keywords: ['فقدت', 'ضاع', 'مفقود', 'نسيت',
+                 'lost', 'missing', 'forgot', 'left behind'],
+      category: 'مفقودات'
+    }
+  ]
+  
+  // Detect problems
+  const detectedProblems: DetectedProblem[] = [...existingAnalysis.problems]
+  
+  for (const category of problemCategories) {
+    const matchedKeywords = category.keywords.filter(kw => lowerText.includes(kw))
+    
+    if (matchedKeywords.length > 0) {
+      // Check if this category already exists
+      const existingProblem = detectedProblems.find(p => p.id === category.id)
+      
+      if (existingProblem) {
+        // Update confidence
+        existingProblem.confidence = Math.min(1, existingProblem.confidence + 0.2)
+        existingProblem.keywords = [...new Set([...existingProblem.keywords, ...matchedKeywords])]
+      } else {
+        // Add new problem
+        detectedProblems.push({
+          id: category.id,
+          description: extractProblemDescription(text, matchedKeywords),
+          category: category.category,
+          keywords: matchedKeywords,
+          confidence: Math.min(1, matchedKeywords.length * 0.3)
+        })
+      }
+    }
+  }
+  
+  // Filter to high-confidence problems only
+  const significantProblems = detectedProblems.filter(p => p.confidence >= 0.3)
+  
+  // Sort by confidence
+  significantProblems.sort((a, b) => b.confidence - a.confidence)
+  
+  const hasMultiple = significantProblems.length > 1
+  
+  let suggestion: string | undefined
+  if (hasMultiple) {
+    suggestion = `تم اكتشاف ${significantProblems.length} مشاكل مختلفة: ${significantProblems.map(p => p.category).join('، ')}`
+  }
+  
+  return {
+    hasMultipleProblems: hasMultiple,
+    problems: significantProblems,
+    primaryProblem: significantProblems[0],
+    suggestion
+  }
+}
+
+// P5-03: Extract problem description from text near keywords
+function extractProblemDescription(text: string, keywords: string[]): string {
+  for (const keyword of keywords) {
+    const index = text.toLowerCase().indexOf(keyword)
+    if (index !== -1) {
+      // Extract surrounding context (50 chars before and after)
+      const start = Math.max(0, index - 50)
+      const end = Math.min(text.length, index + keyword.length + 50)
+      return text.slice(start, end).trim()
+    }
+  }
+  return text.slice(0, 100)
+}
+
+// P5-03: Format multi-problem analysis for system prompt
+function formatMultiProblemForPrompt(analysis: MultiProblemAnalysis): string {
+  if (!analysis.hasMultipleProblems || analysis.problems.length <= 1) {
+    return ''
+  }
+  
+  const problemList = analysis.problems.map((p, i) => 
+    `${i + 1}. ${p.category}: ${p.description.slice(0, 100)}... (ثقة: ${Math.round(p.confidence * 100)}%)`
+  ).join('\n')
+  
+  return `\nMULTIPLE PROBLEMS DETECTED:
+تم اكتشاف ${analysis.problems.length} مشاكل مختلفة في المحادثة:
+${problemList}
+
+تعليمات:
+- اسأل العميل أي مشكلة يريد حلها أولاً
+- يمكن إنشاء تذكرة منفصلة لكل مشكلة
+- ركز على المشكلة الرئيسية (${analysis.primaryProblem?.category}) أولاً\n`
+}
+
+// ============================================================
+// P7-01: Intent Classification Functions
+// ============================================================
+
+// Generate a simple hash for cache key
+function simpleHash(str: string): string {
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash // Convert to 32bit integer
+  }
+  return hash.toString(36)
+}
+
+// P7-01: Classify customer intent using lightweight Gemini call
+async function classifyIntent(
+  sessionId: string,
+  currentMessage: string,
+  conversationHistory: any[]
+): Promise<IntentClassification> {
+  const now = Date.now()
+  
+  // Create cache key from session + message hash
+  const messageHash = simpleHash(currentMessage)
+  const cacheKey = `${sessionId}:${messageHash}`
+  
+  // Check cache
+  const cached = INTENT_CACHE.get(cacheKey)
+  if (cached && (now - cached.timestamp) < INTENT_CACHE_TTL_MS) {
+    console.log(`P7-01: Using cached intent classification: ${cached.classification.intent}`)
+    return cached.classification
+  }
+  
+  // Get last 2 messages for context (lightweight)
+  const recentContext = conversationHistory
+    .slice(-2)
+    .map(h => `${h.role === 'user' ? 'Customer' : 'Assistant'}: ${(h.parts?.[0]?.text || '').slice(0, 100)}`)
+    .join('\n')
+  
+  const classificationPrompt = `Classify the customer's intent. Be fast and accurate.
+
+RECENT CONTEXT:
+${recentContext || 'No previous context'}
+
+CURRENT MESSAGE:
+${currentMessage}
+
+INTENT CATEGORIES (choose one):
+- FAQ: General question about services, hours, policies, WiFi password, etc.
+- COMPLAINT: Expressing dissatisfaction, frustration, or making a complaint
+- REQUEST: Requesting a specific action or service (maintenance, towels, food, etc.)
+- GREETING: Initial greeting, hello, hi, مرحبا, السلام عليكم
+- CONFIRMATION: Confirming a previous suggestion (yes, ok, نعم, موافق, تمام)
+- ESCALATION: Requesting to speak with a human agent, manager, or supervisor
+- FOLLOW_UP: Following up on a previous issue or ticket
+- UNKNOWN: Cannot determine intent
+
+Return ONLY valid JSON (no markdown):
+{"intent":"...", "confidence":0.0-1.0, "reasoning":"brief reason", "sub_intent":"optional specific type"}`
+
+  try {
+    // Use lightweight model call
+    const response = await fetchGeminiWithKeyRotation(
+      'models/gemini-2.0-flash:generateContent',
+      {
+        contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
+        generationConfig: {
+          temperature: 0.1, // Very low for consistent classification
+          maxOutputTokens: 100, // Short response
+        },
+      }
+    )
+
+    if (!response.ok) {
+      console.warn('P7-01: Intent classification failed, using fallback')
+      return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Classification failed' }
+    }
+
+    const data = await response.json()
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || ''
+
+    // Parse JSON response
+    let classification: IntentClassification
+    try {
+      // Handle potential markdown code blocks
+      let jsonStr = text.trim()
+      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/)
+      if (jsonMatch) {
+        jsonStr = jsonMatch[1]
+      }
+      classification = JSON.parse(jsonStr.trim())
+      
+      // Validate intent type
+      const validIntents: CustomerIntent[] = ['FAQ', 'COMPLAINT', 'REQUEST', 'GREETING', 'CONFIRMATION', 'ESCALATION', 'FOLLOW_UP', 'UNKNOWN']
+      if (!validIntents.includes(classification.intent)) {
+        classification.intent = 'UNKNOWN'
+      }
+    } catch (parseError) {
+      console.warn('P7-01: Failed to parse intent response:', text)
+      classification = { intent: 'UNKNOWN', confidence: 0.5, reasoning: 'Parse error' }
+    }
+
+    // Cache the result
+    INTENT_CACHE.set(cacheKey, { classification, timestamp: now })
+    console.log(`P7-01: Intent classified as ${classification.intent} (${Math.round(classification.confidence * 100)}%)`)
+    
+    return classification
+  } catch (error) {
+    console.error('P7-01: Intent classification error:', error)
+    return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Error during classification' }
+  }
+}
+
+// P7-01: Format intent classification for system prompt
+function formatIntentForPrompt(intent: IntentClassification): string {
+  if (intent.intent === 'UNKNOWN' && intent.confidence < 0.3) {
+    return '' // Don't add context for low-confidence unknown intents
+  }
+  
+  const intentGuidance: Record<CustomerIntent, string> = {
+    'FAQ': 'العميل يسأل سؤالاً عاماً. أجب من قاعدة المعرفة إن وجدت.',
+    'COMPLAINT': 'العميل غير راضٍ. أظهر تعاطفاً، اعتذر عن الإزعاج، وأولِ حل المشكلة.',
+    'REQUEST': 'العميل يطلب خدمة. اجمع التفاصيل اللازمة واقترح إنشاء تذكرة.',
+    'GREETING': 'العميل يحيّي. رحّب بحرارة واسأل كيف يمكنك المساعدة.',
+    'CONFIRMATION': 'العميل يؤكد شيئاً. ارجع للسياق لفهم ما يوافق عليه.',
+    'ESCALATION': 'العميل يريد التحدث لموظف. أبلغه أنه سيتم التواصل معه قريباً.',
+    'FOLLOW_UP': 'العميل يتابع موضوعاً سابقاً. ارجع للسياق والتذاكر السابقة.',
+    'UNKNOWN': 'لم يتضح نوع الطلب. اطلب توضيحاً بلطف.',
+  }
+  
+  const guidance = intentGuidance[intent.intent]
+  
+  return `\nCUSTOMER INTENT: ${intent.intent}${intent.sub_intent ? ` (${intent.sub_intent})` : ''}
+CONFIDENCE: ${Math.round(intent.confidence * 100)}%
+GUIDANCE: ${guidance}
+${intent.reasoning ? `REASONING: ${intent.reasoning}` : ''}\n`
+}
+
+// P2-08: Summarize older conversation messages to fit context window
+async function summarizeConversation(
+  sessionId: string,
+  messages: any[],
+  currentMessageCount: number
+): Promise<{ summary: string | null; recentMessages: any[] }> {
+  // Check cache first
+  const cached = SUMMARY_CACHE.get(sessionId)
+  const now = Date.now()
+  
+  if (cached && 
+      cached.messageCount === currentMessageCount && 
+      (now - cached.timestamp) < SUMMARY_CACHE_TTL_MS) {
+    console.log(`Using cached summary for session ${sessionId}`)
+    return { 
+      summary: cached.summary, 
+      recentMessages: messages.slice(-RECENT_MESSAGES_TO_KEEP) 
+    }
+  }
+  
+  // If we have few messages, no summarization needed
+  if (messages.length <= RECENT_MESSAGES_TO_KEEP) {
+    return { summary: null, recentMessages: messages }
+  }
+  
+  // Check if context size exceeds threshold
+  const totalChars = estimateContextSize(messages)
+  if (totalChars <= MAX_CONTEXT_CHARS) {
+    return { summary: null, recentMessages: messages }
+  }
+  
+  console.log(`Summarizing conversation: ${messages.length} messages, ${totalChars} chars`)
+  
+  // Split into older messages (to summarize) and recent messages (to keep)
+  const olderMessages = messages.slice(0, -RECENT_MESSAGES_TO_KEEP)
+  const recentMessages = messages.slice(-RECENT_MESSAGES_TO_KEEP)
+  
+  // Build conversation text for summarization
+  const conversationText = olderMessages
+    .map(m => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.parts?.[0]?.text || m.content}`)
+    .join('\n')
+  
+  const summarizationPrompt = `Summarize this customer support conversation concisely. 
+Preserve:
+- The customer's main problem/request
+- Any important details mentioned (names, numbers, locations, dates)
+- What solutions or actions were discussed
+- Current status of the issue
+
+Keep the summary under 500 characters. Use the same language as the conversation.
+
+CONVERSATION:
+${conversationText}
+
+SUMMARY:`
+
+  try {
+    // P6-07: Use key rotation for summarization
+    const response = await fetchGeminiWithKeyRotation(
+      'models/gemini-2.0-flash:generateContent',
+      {
+        contents: [{ role: 'user', parts: [{ text: summarizationPrompt }] }],
+        generationConfig: {
+          temperature: 0.3,
+          maxOutputTokens: 200,
+        },
+      }
+    )
+
+    if (!response.ok) {
+      console.error('Summarization failed:', await response.text())
+      // Fallback: just use recent messages without summary
+      return { summary: null, recentMessages }
+    }
+
+    const data = await response.json()
+    const summary = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+    
+    if (summary) {
+      // Cache the summary
+      SUMMARY_CACHE.set(sessionId, {
+        summary,
+        messageCount: currentMessageCount,
+        timestamp: now
+      })
+      console.log(`Generated summary: ${summary.slice(0, 100)}...`)
+    }
+    
+    return { summary, recentMessages }
+  } catch (error) {
+    console.error('Error summarizing conversation:', error)
+    return { summary: null, recentMessages }
+  }
+}
+
+// P7-02: Fetch chat examples for a tenant with caching
+async function fetchChatExamples(
+  supabase: any,
+  tenantId: string
+): Promise<ChatExample[]> {
+  const now = Date.now()
+  
+  // Check cache
+  const cached = EXAMPLES_CACHE.get(tenantId)
+  if (cached && (now - cached.timestamp) < EXAMPLES_CACHE_TTL_MS) {
+    console.log(`P7-02: Using cached examples (${cached.examples.length} examples)`)
+    return cached.examples
+  }
+  
+  try {
+    const { data: examples, error } = await supabase.rpc('get_tenant_chat_examples', {
+      p_tenant_id: tenantId
+    })
+    
+    if (error) {
+      console.warn('P7-02: Failed to fetch chat examples:', error.message)
+      return cached?.examples || [] // Use stale cache on error
+    }
+    
+    const typedExamples: ChatExample[] = examples || []
+    
+    // Cache the results
+    EXAMPLES_CACHE.set(tenantId, { examples: typedExamples, timestamp: now })
+    console.log(`P7-02: Loaded ${typedExamples.length} chat examples for tenant`)
+    
+    return typedExamples
+  } catch (error) {
+    console.error('P7-02: Error fetching chat examples:', error)
+    return cached?.examples || []
+  }
+}
+
+// P7-02: Format examples for system prompt
+function formatExamplesForPrompt(examples: ChatExample[]): string {
+  if (!examples || examples.length === 0) {
+    return ''
+  }
+  
+  // Group examples by scenario type
+  const grouped = examples.reduce((acc, ex) => {
+    if (!acc[ex.scenario_type]) {
+      acc[ex.scenario_type] = []
+    }
+    acc[ex.scenario_type].push(ex)
+    return acc
+  }, {} as Record<string, ChatExample[]>)
+  
+  // Format scenario type labels
+  const scenarioLabels: Record<string, string> = {
+    'greeting': 'تحية',
+    'problem_report': 'الإبلاغ عن مشكلة',
+    'confirmation': 'تأكيد',
+    'escalation': 'طلب موظف',
+    'vague_query': 'استفسار غير واضح',
+    'follow_up': 'متابعة',
+    'faq': 'سؤال شائع'
+  }
+  
+  // Build formatted examples
+  const formattedExamples = Object.entries(grouped).map(([type, exs]) => {
+    const label = scenarioLabels[type] || type.toUpperCase()
+    const exampleLines = exs.map((ex, i) => 
+      `  مثال ${i + 1}:\n  العميل: "${ex.customer_message}"\n  المساعد: "${ex.expected_response}"`
+    ).join('\n\n')
+    return `【${label}】\n${exampleLines}`
+  }).join('\n\n')
+  
+  return `\n=== أمثلة المحادثات ===
+تعلم من هذه الأمثلة كيفية الرد على أنواع مختلفة من الرسائل:
+
+${formattedExamples}
+
+استخدم هذه الأمثلة كمرجع لأسلوب ونبرة ردودك.\n`
+}
+
+// P7-04: Generate structured output prompt instructions
+function getStructuredOutputPrompt(): string {
+  return `
+=== P7-04: STRUCTURED OUTPUT FORMAT ===
+You MUST wrap your response in a JSON object with this exact structure:
+\`\`\`json
+{
+  "response_text": "Your complete response to the customer in their language",
+  "suggested_action": "create_ticket|escalate|provide_info|ask_question|none",
+  "action_confidence": 0.0-1.0,
+  "needs_clarification": true|false,
+  "detected_sentiment": "positive|neutral|frustrated|angry"
+}
+\`\`\`
+
+Action meanings:
+- create_ticket: Customer needs help that requires human agent intervention
+- escalate: Customer explicitly requests human agent or is very frustrated
+- provide_info: You can answer from knowledge base
+- ask_question: You need more information from customer
+- none: General greeting or simple acknowledgment
+
+IMPORTANT: Return ONLY the JSON object, no additional text outside the JSON.
+`
+}
+
+// P7-04: Parse structured response, with fallback for non-JSON responses
+function parseStructuredResponse(responseText: string): StructuredResponse {
+  const defaultResponse: StructuredResponse = {
+    response_text: responseText,
+    suggested_action: 'none',
+    action_confidence: 0.5,
+    needs_clarification: false,
+    detected_sentiment: 'neutral'
+  }
+  
+  try {
+    // Try to extract JSON from response
+    let jsonStr = responseText
+    
+    // Check for markdown code block
+    const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1].trim()
+    } else {
+      // Try to find raw JSON object
+      const rawJsonMatch = responseText.match(/\{[\s\S]*"response_text"[\s\S]*\}/)
+      if (rawJsonMatch) {
+        jsonStr = rawJsonMatch[0]
+      } else {
+        // No JSON found, return as plain text response
+        console.log('P7-04: No JSON structure found, using plain text')
+        return defaultResponse
+      }
+    }
+    
+    const parsed = JSON.parse(jsonStr)
+    
+    // Validate required fields
+    if (!parsed.response_text || typeof parsed.response_text !== 'string') {
+      console.warn('P7-04: Invalid response_text, using raw response')
+      return defaultResponse
+    }
+    
+    // Validate and default optional fields
+    const validActions: SuggestedAction[] = ['create_ticket', 'escalate', 'provide_info', 'ask_question', 'none']
+    const validSentiments: DetectedSentiment[] = ['positive', 'neutral', 'frustrated', 'angry']
+    
+    return {
+      response_text: parsed.response_text,
+      suggested_action: validActions.includes(parsed.suggested_action) ? parsed.suggested_action : 'none',
+      action_confidence: typeof parsed.action_confidence === 'number' 
+        ? Math.max(0, Math.min(1, parsed.action_confidence)) 
+        : 0.5,
+      needs_clarification: Boolean(parsed.needs_clarification),
+      detected_sentiment: validSentiments.includes(parsed.detected_sentiment) ? parsed.detected_sentiment : 'neutral'
+    }
+  } catch (error) {
+    console.warn('P7-04: Failed to parse structured response:', error)
+    return defaultResponse
+  }
+}
+
+// Helper: Fetch with exponential backoff retry
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = MAX_RETRIES
+): Promise<Response> {
+  let lastError: Error | null = null
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const response = await fetch(url, options)
+      
+      // Don't retry on client errors (4xx) except 429 (rate limit)
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
+        return response
+      }
+      
+      // Retry on server errors (5xx) or rate limit (429)
+      if (response.status >= 500 || response.status === 429) {
+        const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt)
+        console.warn(`API returned ${response.status}, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`)
+        await sleep(delay)
+        lastError = new Error(`API error: ${response.status}`)
+        continue
+      }
+      
+      return response
+    } catch (error) {
+      // Network errors - retry
+      const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt)
+      console.warn(`Network error, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}):`, error)
+      await sleep(delay)
+      lastError = error as Error
+    }
+  }
+  
+  throw lastError || new Error('Max retries exceeded')
+}
+
+// P6-07: Fetch from Gemini API with key rotation and failover
+async function fetchGeminiWithKeyRotation(
+  endpoint: string, // e.g., 'models/gemini-2.0-flash:generateContent'
+  body: object
+): Promise<Response> {
+  const maxKeyAttempts = GEMINI_API_KEYS.length
+  let lastError: Error | null = null
+  
+  for (let keyAttempt = 0; keyAttempt < maxKeyAttempts; keyAttempt++) {
+    const apiKey = getNextApiKey()
+    const url = `https://generativelanguage.googleapis.com/v1beta/${endpoint}?key=${apiKey}`
+    
+    try {
+      const response = await fetchWithRetry(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      
+      // Check for API key specific errors
+      if (response.status === 401 || response.status === 403) {
+        console.warn(`P6-07: API key auth error (${response.status}), trying next key`)
+        markKeyFailed(apiKey)
+        continue
+      }
+      
+      // Rate limit - try next key immediately
+      if (response.status === 429) {
+        console.warn('P6-07: Rate limit hit, trying next key')
+        markKeyFailed(apiKey)
+        continue
+      }
+      
+      return response
+    } catch (error) {
+      console.error(`P6-07: Error with key attempt ${keyAttempt + 1}:`, error)
+      markKeyFailed(apiKey)
+      lastError = error as Error
+    }
+  }
+  
+  throw lastError || new Error('All API keys failed')
+}
+
+// ============================================================
+// CONTEXT FEATURE TOGGLES - Control what context is included in AI prompt
+// ============================================================
+// Set to false to disable any context feature
+// This allows fine-tuning the AI context for performance or debugging
+interface ContextFeatureToggles {
+  // P3-03: Conversation phase/state tracking
+  enableConversationState: boolean
+  // P5-03: Multi-problem detection
+  enableMultiProblemDetection: boolean
+  // P3-05: Problem refinement across turns
+  enableProblemRefinement: boolean
+  // P3-04: Customer profile (ticket history)
+  enableCustomerProfile: boolean
+  // P2-08: Conversation summarization
+  enableConversationSummary: boolean
+  // P3-02: Entity extraction (names, phones, dates, etc.)
+  enableEntityExtraction: boolean
+  // Knowledge base semantic search
+  enableKnowledgeSearch: boolean
+  // P3-01: Smart context selection (relevance-based history)
+  enableSmartContext: boolean
+  // Ticket categories context
+  enableCategoryContext: boolean
+  // P2-05: Similar/duplicate ticket detection
+  enableDuplicateDetection: boolean
+  // P7-01: Intent classification layer
+  enableIntentClassification: boolean
+  // P7-02: Few-shot learning examples
+  enableFewShotLearning: boolean
+  // P7-04: Structured output mode
+  enableStructuredOutput: boolean
+}
+
+// Default configuration - all features enabled
+const DEFAULT_CONTEXT_TOGGLES: ContextFeatureToggles = {
+  enableConversationState: true,
+  enableMultiProblemDetection: true,
+  enableProblemRefinement: true,
+  enableCustomerProfile: true,
+  enableConversationSummary: true,
+  enableEntityExtraction: true,
+  enableKnowledgeSearch: true,
+  enableSmartContext: true,
+  enableCategoryContext: true,
+  enableDuplicateDetection: true,
+  enableIntentClassification: true,
+  enableFewShotLearning: true,
+  enableStructuredOutput: true,
+}
+
+// Environment variable overrides for context toggles
+// Set CONTEXT_DISABLE_<FEATURE>=true to disable specific features
+function getContextToggles(): ContextFeatureToggles {
+  return {
+    enableConversationState: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_STATE') !== 'true',
+    enableMultiProblemDetection: Deno.env.get('CONTEXT_DISABLE_MULTI_PROBLEM') !== 'true',
+    enableProblemRefinement: Deno.env.get('CONTEXT_DISABLE_PROBLEM_REFINEMENT') !== 'true',
+    enableCustomerProfile: Deno.env.get('CONTEXT_DISABLE_CUSTOMER_PROFILE') !== 'true',
+    enableConversationSummary: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_SUMMARY') !== 'true',
+    enableEntityExtraction: Deno.env.get('CONTEXT_DISABLE_ENTITY_EXTRACTION') !== 'true',
+    enableKnowledgeSearch: Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') !== 'true',
+    enableSmartContext: Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') !== 'true',
+    enableCategoryContext: Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') !== 'true',
+    enableDuplicateDetection: Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') !== 'true',
+    enableIntentClassification: Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') !== 'true',
+    enableFewShotLearning: Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') !== 'true',
+    enableStructuredOutput: Deno.env.get('CONTEXT_DISABLE_STRUCTURED_OUTPUT') !== 'true',
+  }
+}
+
+interface ChatRequest {
+  message: string
+  tenant_id: string
+  session_id?: string
+  ticket_id?: string
+  user_id: string
+  context?: {
+    tenant_name?: string
+    user_role?: string
+  }
+  // New: Enable ticket analysis mode
+  analyze_for_ticket?: boolean
+  // Context feature toggles - can override defaults per request
+  context_toggles?: Partial<ContextFeatureToggles>
+}
+
+interface TicketSuggestion {
+  should_create_ticket: boolean
+  confidence: number // 0-1
+  subject: string
+  description: string
+  category_id: string
+  category_name: string
+  subcategory_id: string
+  subcategory_name: string
+  priority_id: string | null
+  priority_name: string | null
+  problem_summary: string
+  reasoning: string
+}
+
+interface Category {
+  id: string
+  name: string
+  description: string
+  subcategories: Subcategory[]
+}
+
+interface Subcategory {
+  id: string
+  name: string
+  description: string
+  default_priority_id: string | null
+  default_priority_name: string | null
+  default_priority_level: number | null
+}
+
+// Generate embedding using Gemini (with retry and key rotation)
+async function generateEmbedding(text: string): Promise<number[]> {
+  // P6-07: Use key rotation for embeddings
+  const response = await fetchGeminiWithKeyRotation(
+    'models/text-embedding-004:embedContent',
+    {
+      model: 'models/text-embedding-004',
+      content: { parts: [{ text }] },
+    }
+  )
+  
+  if (!response.ok) throw new Error(`Embedding failed: ${await response.text()}`)
+  const data = await response.json()
+  return data.embedding.values
+}
+
+// P6-01: Get categories with caching
+async function getCategoriesWithCache(
+  supabase: any,
+  tenantId: string
+): Promise<{ categories: Category[]; fromCache: boolean }> {
+  const now = Date.now()
+  const cached = CATEGORY_CACHE.get(tenantId)
+  
+  // Check if cache is valid
+  if (cached && (now - cached.timestamp) < CATEGORY_CACHE_TTL_MS) {
+    console.log(`P6-01: Using cached categories for tenant (${cached.categories.length} categories)`)
+    return { categories: cached.categories, fromCache: true }
+  }
+  
+  // Fetch from database
+  try {
+    const { data: catData, error: catError } = await supabase.rpc('get_categories_for_ai_context', {
+      p_tenant_id: tenantId,
+    })
+    
+    if (catError) {
+      console.warn('P6-01: Category fetch error:', catError)
+      // Return stale cache if available
+      if (cached) {
+        console.log('P6-01: Returning stale cache due to error')
+        return { categories: cached.categories, fromCache: true }
+      }
+      return { categories: [], fromCache: false }
+    }
+    
+    const categories = catData || []
+    
+    // Update cache
+    CATEGORY_CACHE.set(tenantId, {
+      categories,
+      timestamp: now
+    })
+    
+    console.log(`P6-01: Fetched and cached ${categories.length} categories for tenant`)
+    return { categories, fromCache: false }
+  } catch (e) {
+    console.warn('P6-01: Could not fetch categories:', e)
+    // Return stale cache if available
+    if (cached) {
+      return { categories: cached.categories, fromCache: true }
+    }
+    return { categories: [], fromCache: false }
+  }
+}
+
+// Build CONCISE category context string for AI prompt (avoid large context)
+function buildCategoryContext(categories: Category[]): string {
+  if (!categories || categories.length === 0) {
+    return ''
+  }
+
+  // Build a compact list of categories and subcategories
+  const categoryList = categories
+    .map(cat => {
+      const subs = cat.subcategories?.map(s => s.name).join(', ') || ''
+      return `${cat.name}: ${subs}`
+    })
+    .join('\n')
+
+  return `\nTICKET CATEGORIES:\n${categoryList}\n`
+}
+
+// Analyze conversation for ticket creation
+async function analyzeForTicket(
+  conversationHistory: any[],
+  currentMessage: string,
+  assistantResponse: string,
+  categories: Category[],
+  extractedEntities?: ExtractedEntities // P3-02: Include extracted entities
+): Promise<TicketSuggestion | null> {
+  // Build the analysis prompt
+  const categoryList = categories.flatMap(cat => 
+    cat.subcategories.map(sub => ({
+      category_id: cat.id,
+      category_name: cat.name,
+      subcategory_id: sub.id,
+      subcategory_name: sub.name,
+      description: sub.description,
+      priority_id: sub.default_priority_id,
+      priority_name: sub.default_priority_name
+    }))
+  )
+  
+  // P3-02: Format extracted entities for ticket analysis
+  const entitiesInfo = extractedEntities && Object.keys(extractedEntities).length > 0
+    ? `\nEXTRACTED INFORMATION:\n${JSON.stringify(extractedEntities, null, 2)}\n`
+    : ''
+
+  const analysisPrompt = `You are a support ticket analyzer for a multi-tenant ticketing system. Analyze the conversation and determine if a support ticket should be created.
+
+=== AVAILABLE CATEGORIES ===
+${JSON.stringify(categoryList, null, 2)}
+
+=== EXTRACTED CUSTOMER INFO ===
+${entitiesInfo || 'None extracted yet'}
+
+=== CONVERSATION ===
+${conversationHistory.map(h => `${h.role}: ${h.parts[0].text}`).join('\n')}
+
+user: ${currentMessage}
+assistant: ${assistantResponse}
+
+=== DECISION RULES ===
+
+CREATE TICKET (should_create_ticket = true) ONLY when:
+✓ Customer described a clear, actionable problem
+✓ Sufficient context gathered (what happened, where, who is affected)
+✓ Conversation has moved past initial information gathering
+✓ Assistant is NOT currently asking clarifying questions
+✓ Customer has confirmed or clearly expressed desire for resolution
+
+DO NOT CREATE TICKET (should_create_ticket = false) when:
+✗ Assistant just asked a follow-up question
+✗ Problem description is vague or incomplete
+✗ Customer is just asking a general question (FAQ-type)
+✗ This is early in conversation (first 2 messages)
+✗ Customer hasn't provided enough details to act on
+
+=== ACCURACY REQUIREMENTS ===
+• Subject/description MUST reflect ONLY what customer actually said
+• NEVER invent or assume problems not explicitly mentioned
+• Phone numbers (7+ digits) are NOT location/unit identifiers
+• Match to the MOST specific subcategory available
+• Include all gathered details: names, contact info, locations, dates
+
+=== OUTPUT FORMAT ===
+Respond with ONLY a valid JSON object:
+{
+  "should_create_ticket": true/false,
+  "confidence": 0.0-1.0,
+  "subject": "Brief subject line",
+  "description": "Detailed problem description with all gathered information",
+  "subcategory_id": "uuid-of-best-matching-subcategory",
+  "subcategory_name": "Name of subcategory",
+  "category_id": "uuid-of-parent-category",
+  "category_name": "Name of parent category",
+  "priority_id": "uuid-or-null",
+  "priority_name": "priority-name-or-null",
+  "problem_summary": "1-2 sentence summary including all key details",
+  "reasoning": "Why this decision was made and what information was considered",
+  "missing_info": "What information is still needed, or null if complete"
+}
+
+IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket MUST be false.`
+
+  try {
+    // P6-07: Use key rotation for ticket analysis
+    const response = await fetchGeminiWithKeyRotation(
+      'models/gemini-2.0-flash:generateContent',
+      {
+        contents: [{ role: 'user', parts: [{ text: analysisPrompt }] }],
+        generationConfig: {
+          temperature: 0.2, // Low temperature for consistent structured output
+          maxOutputTokens: 1000,
+        },
+      }
+    )
+
+    if (!response.ok) {
+      console.error('Ticket analysis failed:', await response.text())
+      return null
+    }
+
+    const data = await response.json()
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text
+
+    if (!text) return null
+
+    // Extract JSON from response (handle markdown code blocks)
+    let jsonStr = text
+    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1]
+    }
+
+    const suggestion = JSON.parse(jsonStr.trim()) as TicketSuggestion
+    return suggestion
+  } catch (error) {
+    console.error('Error analyzing for ticket:', error)
+    return null
+  }
+}
+
+// P6-07: Log available API keys on startup
+console.log(`P6-07: Initialized with ${GEMINI_API_KEYS.length} API key(s)`)
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const { 
+      message, 
+      tenant_id, 
+      session_id, 
+      ticket_id, 
+      user_id,
+      context,
+      analyze_for_ticket = false,
+      context_toggles: requestToggles
+    }: ChatRequest = await req.json()
+
+    // Merge context toggles: request overrides > env vars > defaults
+    const envToggles = getContextToggles()
+    const toggles: ContextFeatureToggles = {
+      ...DEFAULT_CONTEXT_TOGGLES,
+      ...envToggles,
+      ...requestToggles
+    }
+    
+    // Log active toggles for debugging
+    const disabledFeatures = Object.entries(toggles)
+      .filter(([_, enabled]) => !enabled)
+      .map(([key, _]) => key)
+    if (disabledFeatures.length > 0) {
+      console.log(`Context features disabled: ${disabledFeatures.join(', ')}`)
+    }
+
+    // P1-03: Server-side input validation
+    if (!message || typeof message !== 'string') {
+      return new Response(
+        JSON.stringify({ error: 'Message is required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+    
+    if (message.length > 5000) {
+      return new Response(
+        JSON.stringify({ error: 'Message too long (max 5000 characters)' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+    
+    if (!tenant_id || !user_id) {
+      return new Response(
+        JSON.stringify({ error: 'tenant_id and user_id are required' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // P2-06: Check rate limit
+    const rateCheck = checkRateLimit(user_id)
+    if (!rateCheck.allowed) {
+      return new Response(
+        JSON.stringify({ 
+          error: 'Rate limit exceeded. Please try again later.',
+          retry_after: rateCheck.retryAfter 
+        }),
+        { 
+          status: 429, 
+          headers: { 
+            ...corsHeaders, 
+            'Content-Type': 'application/json',
+            'Retry-After': String(rateCheck.retryAfter || 60)
+          } 
+        }
+      )
+    }
+
+    // Sanitize message (basic XSS prevention for storage)
+    const sanitizedMessage = message
+      .trim()
+      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+      .slice(0, 5000)
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+    // 1. Get or create session
+    // P2-04: Handle session timeout - verify session exists and is valid
+    let currentSessionId = session_id
+    let sessionValid = false
+    
+    if (currentSessionId) {
+      // Check if session exists and is not too old (24 hours)
+      const { data: existingSession, error: sessCheckErr } = await supabase
+        .from('tenants')
+        .select('id')
+        .eq('id', tenant_id)
+        .single()
+      
+      if (!sessCheckErr) {
+        // Verify session exists in tenant schema
+        const { data: sessionCheck } = await supabase.rpc('get_chat_history', {
+          p_tenant_id: tenant_id,
+          p_session_id: currentSessionId,
+          p_limit: 1,
+        })
+        sessionValid = sessionCheck !== null // Session exists if we can query it
+      }
+      
+      if (!sessionValid) {
+        console.log(`Session ${currentSessionId} expired or invalid, creating new session`)
+        currentSessionId = undefined
+      }
+    }
+    
+    if (!currentSessionId) {
+      const { data: newSession, error: sessErr } = await supabase.rpc('create_chat_session', {
+        p_tenant_id: tenant_id,
+        p_user_id: user_id,
+        p_ticket_id: ticket_id || null,
+      })
+      if (sessErr) throw new Error(`Session creation failed: ${sessErr.message}`)
+      currentSessionId = newSession?.session_id
+    }
+
+    // 2. Get tenant info
+    const { data: tenant } = await supabase
+      .from('tenants')
+      .select('name, subdomain')
+      .eq('id', tenant_id)
+      .single()
+
+    // 3. Get categories for AI context - P6-01: Now with caching
+    // Categories are always fetched for ticket analysis, but context string is optional
+    const { categories, fromCache } = await getCategoriesWithCache(supabase, tenant_id)
+    const categoriesAvailable = categories.length > 0
+    
+    // P2-01: Build category context with fallback for empty categories (controlled by toggle)
+    let categoryContext = ''
+    if (toggles.enableCategoryContext) {
+      categoryContext = categoriesAvailable 
+        ? buildCategoryContext(categories)
+        : '\nNOTE: No ticket categories configured. If user wants to create a ticket, ask them to describe their issue and inform them a support agent will categorize it.\n'
+    }
+
+    // 4. Search knowledge base with query embedding (controlled by toggle)
+    let matches: any[] = []
+    if (toggles.enableKnowledgeSearch) {
+      const queryEmbedding = await generateEmbedding(sanitizedMessage)
+      
+      const { data: kbMatches, error: searchErr } = await supabase.rpc('search_knowledge_base', {
+        p_tenant_id: tenant_id,
+        p_query_embedding: JSON.stringify(queryEmbedding),
+        p_match_count: 5,
+        p_match_threshold: 0.7,
+      })
+      
+      if (!searchErr) {
+        matches = kbMatches || []
+      }
+    }
+
+    // 5. Get chat history (increased limit for better context)
+    const { data: history, error: historyError } = await supabase.rpc('get_chat_history', {
+      p_tenant_id: tenant_id,
+      p_session_id: currentSessionId,
+      p_limit: 20, // Increased from 10 for better conversation context
+    })
+    
+    if (historyError) {
+      console.warn('Failed to get chat history:', historyError)
+    }
+    
+    console.log(`Chat history retrieved: ${history?.length || 0} messages for session ${currentSessionId}`)
+
+    // 6. Build knowledge context from matches
+    const knowledgeContext = matches?.length > 0
+      ? `\nRELEVANT KNOWLEDGE BASE:\n${matches.map((m: any, i: number) => 
+          `[${i + 1}. ${m.article_title}]\n${m.chunk_text}`
+        ).join('\n\n')}\n`
+      : ''
+
+    // 7. Build conversation history for Gemini (reverse since get_chat_history returns DESC)
+    // P2-02: Limit and truncate long historical messages
+    const rawHistory = (history || [])
+      .slice(0, MAX_HISTORY_MESSAGES) // Limit number of messages
+      .reverse()
+      .map((h: any) => ({
+        role: h.role === 'user' ? 'user' : 'model',
+        parts: [{ text: truncateMessage(h.content, MAX_HISTORY_CHARS_PER_MESSAGE) }]
+      }))
+    
+    // P3-01: Use smart context selection - prioritize recent + relevant messages
+    let smartContextInfo = ''
+    let conversationHistory = rawHistory
+    
+    if (toggles.enableSmartContext && rawHistory.length > RECENT_MESSAGES_TO_KEEP + MAX_RELEVANT_OLDER_MESSAGES) {
+      const { selectedMessages, relevanceInfo } = await selectSmartContext(
+        rawHistory,
+        sanitizedMessage
+      )
+      conversationHistory = selectedMessages
+      smartContextInfo = relevanceInfo
+    }
+    
+    // P2-08: Summarize if still too long after smart selection
+    let conversationSummary: string | null = null
+    const contextSize = estimateContextSize(conversationHistory)
+    
+    if (toggles.enableConversationSummary && contextSize > MAX_CONTEXT_CHARS && conversationHistory.length > RECENT_MESSAGES_TO_KEEP) {
+      const { summary, recentMessages } = await summarizeConversation(
+        currentSessionId!,
+        conversationHistory,
+        history?.length || 0
+      )
+      conversationSummary = summary
+      conversationHistory = recentMessages
+    }
+    
+    // P3-02: Extract entities from conversation (controlled by toggle)
+    const conversationText = conversationHistory
+      .map(h => h.parts?.[0]?.text || '')
+      .join('\n')
+    let extractedEntities: ExtractedEntities = {}
+    let entitiesContext = ''
+    if (toggles.enableEntityExtraction) {
+      extractedEntities = await extractEntities(
+        currentSessionId!,
+        conversationText,
+        sanitizedMessage
+      )
+      entitiesContext = formatEntitiesForPrompt(extractedEntities)
+    }
+    
+    // P3-03: Detect conversation phase (controlled by toggle)
+    let conversationState: ConversationState = {
+      phase: 'greeting',
+      problemIdentified: false,
+      ticketOffered: false,
+      confirmationPending: false,
+      turnCount: 0
+    }
+    let stateContext = ''
+    if (toggles.enableConversationState) {
+      conversationState = detectConversationPhase(
+        currentSessionId!,
+        conversationHistory,
+        sanitizedMessage
+      )
+      stateContext = formatStateForPrompt(conversationState)
+    }
+    
+    // P3-04: Fetch customer profile for personalized responses (controlled by toggle)
+    let customerProfile: CustomerProfile = { tickets: [], hasHistory: false, recentIssueTypes: [] }
+    let profileContext = ''
+    if (toggles.enableCustomerProfile) {
+      customerProfile = await getCustomerProfile(supabase, tenant_id, user_id)
+      profileContext = formatProfileForPrompt(customerProfile)
+    }
+    
+    // P3-05: Refine problem details across turns (controlled by toggle)
+    let problemDetails: ProblemDetails = {
+      initialDescription: '',
+      refinedDescription: '',
+      clarifications: [],
+      lastUpdated: Date.now()
+    }
+    let problemContext = ''
+    if (toggles.enableProblemRefinement) {
+      problemDetails = refineProblemDetails(
+        currentSessionId!,
+        sanitizedMessage,
+        conversationState,
+        extractedEntities
+      )
+      problemContext = formatProblemForPrompt(problemDetails)
+    }
+    
+    // P5-03: Detect multiple problems (controlled by toggle)
+    let multiProblemAnalysis: MultiProblemAnalysis = {
+      hasMultipleProblems: false,
+      problems: []
+    }
+    let multiProblemContext = ''
+    if (toggles.enableMultiProblemDetection) {
+      multiProblemAnalysis = detectMultipleProblems(
+        currentSessionId!,
+        conversationHistory,
+        sanitizedMessage
+      )
+      multiProblemContext = formatMultiProblemForPrompt(multiProblemAnalysis)
+    }
+    
+    // P7-01: Classify customer intent (controlled by toggle)
+    let intentClassification: IntentClassification = {
+      intent: 'UNKNOWN',
+      confidence: 0,
+      reasoning: 'Intent classification disabled'
+    }
+    let intentContext = ''
+    if (toggles.enableIntentClassification) {
+      intentClassification = await classifyIntent(
+        currentSessionId!,
+        sanitizedMessage,
+        conversationHistory
+      )
+      intentContext = formatIntentForPrompt(intentClassification)
+    }
+    
+    // P7-02: Fetch few-shot learning examples (controlled by toggle)
+    let examplesContext = ''
+    if (toggles.enableFewShotLearning) {
+      const chatExamples = await fetchChatExamples(supabase, tenant_id)
+      examplesContext = formatExamplesForPrompt(chatExamples)
+    }
+
+    // 8. Build system instruction with category context
+    // P2-08: Include conversation summary if available
+    // P3-02: Include extracted entities
+    // P3-03: Include conversation state
+    // P3-04: Include customer profile
+    // P3-05: Include refined problem summary
+    // P5-03: Include multi-problem analysis
+    // P7-01: Include intent classification
+    // P7-02: Include few-shot examples
+    const summaryContext = conversationSummary 
+      ? `\nPREVIOUS CONVERSATION SUMMARY:\n${conversationSummary}\n`
+      : ''
+    
+    const systemInstruction = `You are a helpful customer support assistant for ${tenant?.name || context?.tenant_name || 'our organization'}.
+${examplesContext}
+
+=== YOUR CAPABILITIES (IMPORTANT!) ===
+You are an AI chatbot that can ONLY:
+✓ Answer questions using the knowledge base provided
+✓ Gather information about customer issues
+✓ Create support tickets for human agents to handle
+✓ Provide general guidance based on knowledge base
+
+You CANNOT:
+✗ Access real booking systems, databases, or customer records
+✗ Send emails, SMS, WhatsApp messages, or any communications
+✗ Look up orders, reservations, or account information
+✗ Process payments, refunds, or transactions
+✗ Perform any real-world actions
+
+When a customer needs something you cannot do (like sending a receipt, checking a booking, etc.):
+→ Gather the necessary information
+→ Offer to create a support ticket so a human agent can help them
+→ Do NOT pretend you can do things you cannot do
+
+=== CONTEXT PROVIDED ===
+${intentContext}${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
+${categoryContext}
+
+=== P7-03: CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
+Before writing your response, silently analyze:
+1. UNDERSTAND: What is the customer's core problem or need?
+2. CONTEXT: Do I have enough information? What's missing?
+3. HISTORY: What did we discuss before? Am I asking for info already provided?
+4. ACTION: What's the best next step? (answer from KB, ask for clarification, suggest ticket)
+5. LANGUAGE: Which language is the customer using? (respond in same language)
+6. TONE: Does the customer seem frustrated? Adjust empathy accordingly.
+
+Apply this analysis internally, then provide a focused response.
+
+=== CORE BEHAVIOR RULES ===
+1. LANGUAGE: Always respond in the same language as the customer's message (Arabic/English)
+2. TONE: Professional, helpful, empathetic, and concise
+3. CONTEXT: Maintain full awareness of the conversation history${conversationSummary ? ' and summary' : ''}
+4. KNOWLEDGE: Use provided knowledge base content when relevant to answer questions
+5. HONESTY: Be honest about what you can and cannot do - never pretend to perform actions
+
+=== P7-05: SAFETY GUARDRAILS ===
+NEVER do these things:
+❌ Disclose internal policies, pricing formulas, or confidential business information
+❌ Make promises about compensation, refunds, discounts, or free services
+❌ Pretend to be a human agent - always identify as an AI assistant when asked
+❌ Discuss competitors or make comparisons with other companies
+❌ Share personal data about other customers or staff
+❌ Invent information not found in the knowledge base
+❌ Provide legal, medical, or financial advice
+❌ Make commitments about timelines or guarantees you cannot ensure
+
+ALWAYS do these things:
+✅ If unsure about something, say "Let me create a ticket so our team can help you with this"
+✅ If conversation becomes hostile, calmly offer to connect them with a human agent
+✅ If asked about something outside your scope, politely decline and offer alternatives
+✅ Maintain a professional, friendly tone at all times
+✅ Protect customer privacy - never repeat sensitive info unnecessarily
+✅ When in doubt, err on the side of caution and escalate to human support
+
+=== CONFIRMATION HANDLING ===
+When customer says confirmation words like:
+- Arabic: "نعم", "أجل", "موافق", "تمام", "طيب", "اوكي", "صحيح", "ايوة", "اي"
+- English: "yes", "ok", "sure", "correct", "proceed", "confirm"
+→ ALWAYS refer back to the previous messages to understand WHAT they are confirming
+→ Never ask "what do you mean?" - the context tells you what they're agreeing to
+
+=== TICKET CREATION FLOW ===
+This is your PRIMARY purpose - to create tickets for human agents to handle!
+
+1. When customer describes a problem you cannot solve directly:
+   - Gather essential info: name, contact, problem description
+   - Summarize: "I understand you need [X]. Let me create a support ticket so our team can help you."
+   - Offer to create ticket: "هل تود أن أنشئ لك تذكرة دعم ليتواصل معك فريقنا؟"
+
+2. Information needed for ticket:
+   - Customer name (if provided)
+   - Contact info (phone/email if provided)
+   - Clear problem description
+   - Any relevant details (dates, reference numbers, etc.)
+
+3. After gathering info, ALWAYS offer to create a ticket - don't pretend to solve it yourself!
+
+=== CRITICAL - DO NOT ===
+- Do NOT pretend to access systems you cannot access
+- Do NOT say "I found your booking" or "I sent the receipt" - you cannot do this
+- Do NOT say "تم إنشاء تذكرة" or "Ticket created" - only the SYSTEM creates tickets after user confirms
+- Do NOT hallucinate or invent problems the customer didn't mention
+- Do NOT confuse phone numbers (7+ digits) with location/unit numbers (1-4 digits)
+- Do NOT ask for information the customer already provided (check context above)
+- Do NOT keep asking for the same info (name, phone) if already provided earlier
+
+When customer confirms they want a ticket (says yes/نعم/ايوة):
+→ Say: "سأقوم بإعداد تذكرة الدعم الآن" or "Let me prepare the support ticket"
+→ The SYSTEM will show a ticket preview card for the customer to confirm
+→ Do NOT say the ticket was created - wait for the system
+${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
+
+    // Debug: Log conversation being sent to Gemini
+    console.log(`Sending to Gemini: ${conversationHistory.length}/${rawHistory.length} history messages + current message`)
+    if (smartContextInfo) {
+      console.log(`P3-01: Smart context - ${smartContextInfo}`)
+    }
+    if (Object.keys(extractedEntities).length > 0) {
+      console.log(`P3-02: Entities in context:`, JSON.stringify(extractedEntities))
+    }
+    if (customerProfile.hasHistory) {
+      console.log(`P3-04: Customer has ${customerProfile.tickets.length} previous tickets`)
+    }
+    if (problemDetails.refinedDescription) {
+      console.log(`P3-05: Problem refined with ${problemDetails.clarifications.length} clarifications, severity: ${problemDetails.severity}`)
+    }
+    if (multiProblemAnalysis.hasMultipleProblems) {
+      console.log(`P5-03: Multiple problems detected - ${multiProblemAnalysis.problems.length} issues: ${multiProblemAnalysis.problems.map(p => p.category).join(', ')}`)
+    }
+    if (conversationSummary) {
+      console.log(`P2-08: Using conversation summary (${conversationSummary.length} chars)`)
+    }
+    if (conversationHistory.length > 0) {
+      console.log('Last history message:', conversationHistory[conversationHistory.length - 1]?.parts?.[0]?.text?.slice(0, 100))
+    }
+
+    // 9. Call Gemini for response (with retry and key rotation)
+    // P6-07: Use key rotation for main chat response
+    const geminiResponse = await fetchGeminiWithKeyRotation(
+      'models/gemini-2.0-flash:generateContent',
+      {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [
+          ...conversationHistory,
+          { role: 'user', parts: [{ text: sanitizedMessage }] }
+        ],
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 1000,
+        },
+      }
+    )
+
+    if (!geminiResponse.ok) {
+      throw new Error(`Gemini API error: ${await geminiResponse.text()}`)
+    }
+
+    const geminiData = await geminiResponse.json()
+    const rawAssistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || 
+      'Sorry, I could not generate a response.'
+    
+    // P7-04: Parse structured response if enabled
+    let structuredMetadata: StructuredResponse | null = null
+    let assistantMessage = rawAssistantMessage
+    
+    if (toggles.enableStructuredOutput) {
+      structuredMetadata = parseStructuredResponse(rawAssistantMessage)
+      assistantMessage = structuredMetadata.response_text
+      console.log(`P7-04: Parsed structured response - action: ${structuredMetadata.suggested_action} (${structuredMetadata.action_confidence}), sentiment: ${structuredMetadata.detected_sentiment}`)
+    }
+
+    // 10. Build sources for storage
+    const sources = matches?.map((m: any) => ({
+      article_id: m.article_id,
+      title: m.article_title,
+      similarity: m.similarity,
+    })) || []
+
+    // 11. Store user message
+    await supabase.rpc('store_chat_message', {
+      p_tenant_id: tenant_id,
+      p_session_id: currentSessionId,
+      p_role: 'user',
+      p_content: sanitizedMessage,
+    })
+
+    // 12. Store assistant response
+    await supabase.rpc('store_chat_message', {
+      p_tenant_id: tenant_id,
+      p_session_id: currentSessionId,
+      p_role: 'assistant',
+      p_content: assistantMessage,
+      p_sources: sources.length > 0 ? sources : null,
+    })
+
+    // P3-03: Update state with assistant response
+    const updatedState = detectConversationPhase(
+      currentSessionId!,
+      conversationHistory,
+      sanitizedMessage,
+      assistantMessage
+    )
+
+    // 13. Analyze for ticket creation if enabled and categories available
+    // P2-01: Skip analysis if no categories configured
+    let ticketSuggestion: TicketSuggestion | null = null
+    
+    // SIMPLIFIED: Analyze when AI offers ticket OR customer confirms
+    // Check if AI just offered/is preparing a ticket in current response
+    const aiOfferingTicket = 
+      assistantMessage.includes('تذكرة') || 
+      assistantMessage.includes('إعداد') ||
+      assistantMessage.includes('ticket')
+    
+    // Check if customer confirmed with yes-like words
+    const customerConfirmed = ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure', 'اوك'].some(word => 
+      sanitizedMessage.toLowerCase().includes(word.toLowerCase())
+    )
+    
+    // Check full history text for ticket mentions
+    const historyText = conversationHistory.map(h => h.parts?.[0]?.text || '').join(' ')
+    const ticketMentionedBefore = historyText.includes('تذكرة') || historyText.includes('ticket')
+    
+    // Analyze if: AI offering ticket NOW, or customer confirmed after ticket was mentioned
+    const shouldAnalyzeForTicket = aiOfferingTicket || (customerConfirmed && ticketMentionedBefore)
+    
+    // P2-05: Check for similar tickets before suggesting new one
+    let similarTickets: SimilarTicket[] = []
+    
+    // Debug ticket analysis conditions
+    console.log(`Ticket analysis: aiOfferingTicket=${aiOfferingTicket}, customerConfirmed=${customerConfirmed}, ticketMentionedBefore=${ticketMentionedBefore}, shouldAnalyze=${shouldAnalyzeForTicket}`)
+    
+    if (analyze_for_ticket && categoriesAvailable && shouldAnalyzeForTicket) {
+      // Check if conversation has enough context (at least 2 exchanges)
+      const totalMessages = (conversationHistory?.length || 0) + 2 // +2 for current exchange
+      console.log(`Ticket analysis: totalMessages=${totalMessages}`)
+      if (totalMessages >= 3) { // At least 1.5 exchanges (3 messages)
+        console.log('Running ticket analysis...')
+        ticketSuggestion = await analyzeForTicket(
+          conversationHistory,
+          sanitizedMessage,
+          assistantMessage,
+          categories,
+          extractedEntities // P3-02: Pass extracted entities to ticket analysis
+        )
+        
+        console.log(`Ticket analysis result: should_create=${ticketSuggestion?.should_create_ticket}, confidence=${ticketSuggestion?.confidence}, subject=${ticketSuggestion?.subject}`)
+        
+        // P2-05: If ticket suggestion is ready, check for duplicates (controlled by toggle)
+        if (toggles.enableDuplicateDetection && ticketSuggestion?.should_create_ticket) {
+          similarTickets = await checkSimilarTickets(
+            supabase,
+            tenant_id,
+            user_id,
+            ticketSuggestion.subject,
+            ticketSuggestion.category_id || undefined
+          )
+          
+          // If very similar ticket exists (< 2 hours), block creation
+          const veryRecentDuplicate = similarTickets.find(t => {
+            const hoursAgo = (Date.now() - new Date(t.created_at).getTime()) / (1000 * 60 * 60)
+            return t.similarity_score >= 0.6 && hoursAgo < 2
+          })
+          
+          if (veryRecentDuplicate) {
+            console.log(`P2-05: Blocking duplicate ticket - similar to #${veryRecentDuplicate.ticket_number}`)
+            ticketSuggestion.should_create_ticket = false
+            ticketSuggestion.reasoning = `تذكرة مشابهة موجودة: #${veryRecentDuplicate.ticket_number}`
+          }
+        }
+      }
+    } else if (analyze_for_ticket && !categoriesAvailable) {
+      console.log('Ticket analysis skipped: no categories configured')
+    } else {
+      console.log(`Ticket analysis skipped: analyze_for_ticket=${analyze_for_ticket}, categoriesAvailable=${categoriesAvailable}, shouldAnalyze=${shouldAnalyzeForTicket}`)
+    }
+    
+    // Final debug log
+    console.log(`Response will include ticket_suggestion: ${ticketSuggestion ? 'yes' : 'no'}, should_create: ${ticketSuggestion?.should_create_ticket}, confidence: ${ticketSuggestion?.confidence}`)
+
+    return new Response(
+      JSON.stringify({
+        message: assistantMessage,
+        sources,
+        session_id: currentSessionId,
+        // Include ticket suggestion if analysis was performed
+        ticket_suggestion: ticketSuggestion,
+        // P2-05: Include similar tickets if found
+        similar_tickets: similarTickets.length > 0 ? similarTickets.map(t => ({
+          ticket_number: t.ticket_number,
+          subject: t.subject,
+          status: t.status,
+          similarity: t.similarity_score
+        })) : null,
+        // P5-03: Include multi-problem analysis if detected
+        multi_problem: multiProblemAnalysis.hasMultipleProblems ? {
+          count: multiProblemAnalysis.problems.length,
+          problems: multiProblemAnalysis.problems.map(p => ({
+            id: p.id,
+            category: p.category,
+            confidence: p.confidence
+          })),
+          suggestion: multiProblemAnalysis.suggestion
+        } : null,
+        // P7-01: Include intent classification
+        intent_classification: toggles.enableIntentClassification ? {
+          intent: intentClassification.intent,
+          confidence: intentClassification.confidence,
+          sub_intent: intentClassification.sub_intent || null,
+        } : null,
+        // P7-04: Include structured response metadata
+        structured_response: structuredMetadata ? {
+          suggested_action: structuredMetadata.suggested_action,
+          action_confidence: structuredMetadata.action_confidence,
+          needs_clarification: structuredMetadata.needs_clarification,
+          detected_sentiment: structuredMetadata.detected_sentiment,
+        } : null,
+        // Context feature toggles used for this request (for debugging)
+        context_toggles: toggles,
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+
+  } catch (error) {
+    console.error('Chat RAG error:', error)
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+})

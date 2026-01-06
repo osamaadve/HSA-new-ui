@@ -1,0 +1,305 @@
+// =====================================================
+// HSA ROUTE CONFIGURATION
+// =====================================================
+// Defines which routes are accessible by which roles
+// =====================================================
+
+export type UserRole = 'system_admin' | 'support_manager' | 'support_agent' | 'customer'
+
+export interface RouteConfig {
+  path: string
+  allowedRoles: UserRole[]
+  requiresTenant?: boolean
+  redirectTo?: string
+}
+
+/**
+ * Route protection configuration
+ * Order matters - more specific routes should come first
+ */
+export const routeConfig: RouteConfig[] = [
+  // ========== PUBLIC ROUTES (empty allowedRoles) ==========
+  { path: '/login', allowedRoles: [] as UserRole[] },
+  { path: '/signup', allowedRoles: [] as UserRole[] },
+  { path: '/forgot-password', allowedRoles: [] as UserRole[] },
+  { path: '/reset-password', allowedRoles: [] as UserRole[] },
+  { path: '/verify-email', allowedRoles: [] as UserRole[] },
+  { path: '/auth', allowedRoles: [] as UserRole[] },
+  { path: '/design-system', allowedRoles: [] as UserRole[] },
+
+  // ========== SYSTEM ADMIN ONLY ==========
+  {
+    path: '/tenants',
+    allowedRoles: ['system_admin'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/templates',
+    allowedRoles: ['system_admin'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/system-admins',
+    allowedRoles: ['system_admin'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/global-users',
+    allowedRoles: ['system_admin'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
+
+  // ========== MANAGER + ADMIN ROUTES ==========
+  {
+    path: '/knowledge-base',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/team',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/tickets'
+  },
+  {
+    path: '/users',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/tickets'
+  },
+  {
+    path: '/analytics',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/escalations',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/tickets'
+  },
+  {
+    path: '/settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
+
+  // ========== AGENT + MANAGER + ADMIN ROUTES ==========
+  {
+    path: '/queue',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/tickets'
+  },
+  {
+    path: '/knowledge',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/tickets'
+  },
+  {
+    path: '/teams',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+
+  // ========== SYSTEM ADMIN DASHBOARD ==========
+  {
+    path: '/dashboard',
+    allowedRoles: ['system_admin'],  // Only system_admin - managers go to /manager-dashboard, agents go to /agent-dashboard
+    requiresTenant: false,
+    redirectTo: '/agent-dashboard' // Non-admins go to their role-specific dashboard
+  },
+
+  // ========== CUSTOMER SPECIFIC ROUTES ==========
+  {
+    path: '/my-tickets',
+    allowedRoles: ['customer'],
+    requiresTenant: true,
+    redirectTo: '/dashboard' // Non-customers go to dashboard
+  },
+  {
+    path: '/my-profile',
+    allowedRoles: ['customer'],
+    requiresTenant: true,
+    redirectTo: '/profile'
+  },
+
+  // ========== MANAGER SPECIFIC ROUTES ==========
+  {
+    path: '/manager-dashboard',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/manager-team',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/manager-escalations',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/manager-analytics',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/manager-tickets',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-conversations',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-sla-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-sla-analytics',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-escalation-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+
+  // ========== AGENT SPECIFIC ROUTES ==========
+  {
+    path: '/agent-dashboard',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/agent-queue',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/agent-tickets',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/agent-knowledge',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/dashboard'
+  },
+  {
+    path: '/agent-extension-requests',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent'],
+    requiresTenant: true,
+    redirectTo: '/agent-dashboard'
+  },
+
+  // ========== ALL AUTHENTICATED USERS ==========
+  {
+    path: '/tickets',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
+    requiresTenant: true
+  },
+  {
+    path: '/profile',
+    allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
+    requiresTenant: false
+  },
+]
+
+/**
+ * Get the default redirect path for a role
+ */
+export function getDefaultPathForRole(role: UserRole | string): string {
+  switch (role) {
+    case 'system_admin':
+      return '/dashboard'
+    case 'support_manager':
+      return '/manager-dashboard'
+    case 'support_agent':
+      return '/agent-dashboard'
+    case 'customer':
+      return '/my-tickets'
+    default:
+      return '/login'
+  }
+}
+
+/**
+ * Find matching route config for a path
+ */
+export function findRouteConfig(pathname: string): RouteConfig | null {
+  // Sort by specificity (longer paths first)
+  const sortedRoutes = [...routeConfig].sort((a, b) => b.path.length - a.path.length)
+
+  for (const route of sortedRoutes) {
+    if (pathname === route.path || pathname.startsWith(route.path + '/')) {
+      return route
+    }
+  }
+
+  return null
+}
+
+/**
+ * Check if a role has access to a route
+ */
+export function canAccessRoute(role: UserRole | string, pathname: string): boolean {
+  const config = findRouteConfig(pathname)
+
+  if (!config) {
+    // No config = protected by default, only system_admin
+    return role === 'system_admin'
+  }
+
+  // Empty allowedRoles means public route
+  if (config.allowedRoles.length === 0) {
+    return true
+  }
+
+  return config.allowedRoles.includes(role as UserRole)
+}
+
+/**
+ * Check if a route is public (no authentication required)
+ */
+export function isPublicRoute(pathname: string): boolean {
+  const config = findRouteConfig(pathname)
+  return config?.allowedRoles.length === 0
+}
+
+/**
+ * Get redirect path for unauthorized access
+ * Always uses role-based default path for better UX
+ */
+export function getUnauthorizedRedirect(role: UserRole | string, pathname: string): string {
+  // Always redirect to the user's role-appropriate default page
+  return getDefaultPathForRole(role)
+}

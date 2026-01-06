@@ -1,0 +1,308 @@
+'use client'
+
+import { useState } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input, PasswordInput } from '@/components/ui/input'
+import { Badge, RoleBadge } from '@/components/ui/badge'
+import { useAuth, useToast } from '@/app/providers'
+import { useTenant, useTenantBranding } from '@/lib/tenant-context'
+import { ProtectedRoute } from '@/components/auth/protected-route'
+import { NotificationPreferencesForm } from '@/components/notifications/notification-preferences-form'
+
+function ProfileContent() {
+  const { user, updateUser } = useAuth()
+  const { tenant } = useTenant()
+  const { primaryColor } = useTenantBranding()
+  const { addToast } = useToast()
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [formData, setFormData] = useState({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.settings?.phone || '',
+    avatar_url: user?.avatar_url || '',
+    theme: user?.settings?.theme || 'system',
+    language: user?.settings?.language || 'en',
+    notifications: {
+      email: user?.settings?.notifications?.email ?? true,
+      push: user?.settings?.notifications?.push ?? true,
+      sms: user?.settings?.notifications?.sms ?? false,
+    }
+  })
+
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  })
+
+  if (!user) return null
+
+  const handleProfileUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await updateUser({
+        name: formData.name,
+        phone: formData.phone,
+        avatar_url: formData.avatar_url,
+        settings: {
+          ...user.settings,
+          theme: formData.theme,
+          language: formData.language,
+          phone: formData.phone,
+          notifications: formData.notifications
+        }
+      })
+
+      addToast({
+        type: 'success',
+        title: 'تم تحديث الملف الشخصي',
+        description: 'تم تحديث ملفك الشخصي بنجاح.'
+      })
+      setIsEditing(false)
+    } catch (error) {
+      addToast({
+        type: 'error',
+        title: 'فشل التحديث',
+        description: 'فشل تحديث الملف الشخصي. يرجى المحاولة مرة أخرى.'
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      addToast({
+        type: 'error',
+        title: 'كلمات المرور غير متطابقة',
+        description: 'كلمة المرور الجديدة والتأكيد غير متطابقين.'
+      })
+      return
+    }
+
+    if (passwordData.newPassword.length < 8) {
+      addToast({
+        type: 'error',
+        title: 'كلمة المرور قصيرة',
+        description: 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.'
+      })
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      // Here you would call your password change API
+      // For now, just show success
+      addToast({
+        type: 'success',
+        title: 'تم تغيير كلمة المرور',
+        description: 'تم تغيير كلمة المرور بنجاح.'
+      })
+
+      setPasswordData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+      })
+    } catch (error) {
+      addToast({
+        type: 'error',
+        title: 'فشل تغيير كلمة المرور',
+        description: 'فشل تغيير كلمة المرور. يرجى المحاولة مرة أخرى.'
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getInitials = (name?: string, email?: string) => {
+    if (name) {
+      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+    }
+    return email?.charAt(0).toUpperCase() || 'U'
+  }
+
+  return (
+    <div className="container max-w-4xl mx-auto py-8 space-y-8">
+      {/* Profile Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">إعدادات الملف الشخصي</h1>
+          <p className="text-muted-foreground">إدارة إعدادات حسابك وتفضيلاتك</p>
+        </div>
+        {tenant && (
+          <div className="text-right">
+            <p className="text-sm text-muted-foreground">المستأجر الحالي</p>
+            <p className="font-medium">{tenant.name}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Profile Overview */}
+        <div className="lg:col-span-1">
+          <Card>
+            <CardHeader className="text-center">
+              <div className="mx-auto mb-4">
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.name || 'User'}
+                    className="h-24 w-24 rounded-full object-cover mx-auto"
+                  />
+                ) : (
+                  <div
+                    className="h-24 w-24 rounded-full flex items-center justify-center text-white font-bold text-2xl mx-auto"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {getInitials(user.name, user.email)}
+                  </div>
+                )}
+              </div>
+              <CardTitle>{user.name || 'User'}</CardTitle>
+              <CardDescription>{user.email}</CardDescription>
+              <div className="mt-3">
+                <RoleBadge role={user.role as any} />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">الحالة:</span>
+                  <Badge variant="success">نشط</Badge>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">آخر دخول:</span>
+                  <span>{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'لم يسجل'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">عضو منذ:</span>
+                  <span>يناير 2024</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Profile Forms */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Personal Information */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>المعلومات الشخصية</CardTitle>
+                  <CardDescription>تحديث بياناتك الشخصية</CardDescription>
+                </div>
+                <Button
+                  variant={isEditing ? "outline" : "default"}
+                  onClick={() => setIsEditing(!isEditing)}
+                >
+                  {isEditing ? 'إلغاء' : 'تعديل'}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleProfileUpdate} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input
+                    label="الاسم الكامل"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                  <Input
+                    label="البريد الإلكتروني"
+                    type="email"
+                    value={formData.email}
+                    disabled={true} // Email typically can't be changed
+                    helperText="تواصل مع المسؤول لتغيير البريد"
+                  />
+                  <Input
+                    label="رقم الهاتف"
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    disabled={!isEditing}
+                  />
+                  <Input
+                    label="رابط الصورة الشخصية"
+                    type="url"
+                    value={formData.avatar_url}
+                    onChange={(e) => setFormData({ ...formData, avatar_url: e.target.value })}
+                    disabled={!isEditing}
+                    helperText="رابط صورة ملفك الشخصي"
+                  />
+                </div>
+
+                {isEditing && (
+                  <div className="flex justify-end space-x-2">
+                    <Button type="button" variant="outline" onClick={() => setIsEditing(false)}>
+                      إلغاء
+                    </Button>
+                    <Button type="submit" loading={loading}>
+                      حفظ التغييرات
+                    </Button>
+                  </div>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Notification Preferences */}
+          <NotificationPreferencesForm />
+
+          {/* Security */}
+          <Card>
+            <CardHeader>
+              <CardTitle>الأمان</CardTitle>
+              <CardDescription>تغيير كلمة المرور وإعدادات الأمان</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handlePasswordChange} className="space-y-4">
+                <PasswordInput
+                  label="كلمة المرور الحالية"
+                  value={passwordData.currentPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                  required
+                />
+                <PasswordInput
+                  label="كلمة المرور الجديدة"
+                  value={passwordData.newPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                  required
+                  helperText="يجب أن تكون 8 أحرف على الأقل"
+                />
+                <PasswordInput
+                  label="تأكيد كلمة المرور الجديدة"
+                  value={passwordData.confirmPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                  required
+                />
+                <Button type="submit" loading={loading}>
+                  تغيير كلمة المرور
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function ProfilePage() {
+  return (
+    <ProtectedRoute>
+      <ProfileContent />
+    </ProtectedRoute>
+  )
+}

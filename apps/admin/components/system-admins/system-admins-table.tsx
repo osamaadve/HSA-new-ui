@@ -1,0 +1,232 @@
+"use client"
+
+import { useState } from "react"
+import { MoreHorizontal, Pencil, Trash, Ban, CheckCircle } from "lucide-react"
+import { format } from "date-fns"
+
+import { DataTable, TableColumn } from "@/components/ui/table"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { useToast } from "@/components/ui/use-toast"
+import { SystemAdmin } from "@/lib/types/system-admin"
+import {
+    Modal,
+    ModalContent,
+    ModalDescription,
+    ModalFooter,
+    ModalHeader,
+    ModalTitle,
+} from "@/components/ui/modal"
+
+interface SystemAdminsTableProps {
+    data: SystemAdmin[]
+    onRefresh: () => void
+}
+
+export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
+    const { toast } = useToast()
+    const [loading, setLoading] = useState<string | null>(null)
+    const [deleteId, setDeleteId] = useState<string | null>(null)
+
+    const handleStatusChange = async (id: string, isActive: boolean) => {
+        try {
+            setLoading(id)
+            const response = await fetch(`/api/admin/system-admins/${id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    is_active: isActive,
+                    status: isActive ? "active" : "suspended",
+                }),
+            })
+
+            if (!response.ok) {
+                throw new Error("Failed to update status")
+            }
+
+            toast({
+                title: "تم بنجاح",
+                description: `تم ${isActive ? "تفعيل" : "تعليق"} المسؤول بنجاح`,
+            })
+            onRefresh()
+        } catch (error) {
+            toast({
+                variant: "destructive",
+                title: "خطأ",
+                description: "فشل في تحديث حالة المسؤول",
+            })
+        } finally {
+            setLoading(null)
+        }
+    }
+
+    const handleDelete = async () => {
+        if (!deleteId) return
+
+        try {
+            const response = await fetch(`/api/admin/system-admins/${deleteId}`, {
+                method: "DELETE",
+            })
+
+            if (!response.ok) {
+                throw new Error("Failed to delete admin")
+            }
+
+            toast({
+                title: "تم بنجاح",
+                description: "تم حذف المسؤول بنجاح",
+            })
+            onRefresh()
+        } catch (error) {
+            toast({
+                variant: "destructive",
+                title: "خطأ",
+                description: "فشل في حذف المسؤول",
+            })
+        } finally {
+            setDeleteId(null)
+        }
+    }
+
+    const columns: TableColumn<SystemAdmin>[] = [
+        {
+            key: "full_name",
+            label: "الاسم",
+            sortable: true,
+            render: (value) => <span className="font-medium">{value as string}</span>,
+        },
+        {
+            key: "email",
+            label: "البريد الإلكتروني",
+            sortable: true,
+        },
+        {
+            key: "admin_level",
+            label: "الدور",
+            render: (value) => (
+                <Badge variant="outline" className="capitalize">
+                    {(value as string).replace("_", " ")}
+                </Badge>
+            ),
+        },
+        {
+            key: "status",
+            label: "الحالة",
+            render: (value, row) => (
+                <Badge variant={row.is_active ? "default" : "destructive"}>
+                    {value as string}
+                </Badge>
+            ),
+        },
+        {
+            key: "last_login",
+            label: "آخر دخول",
+            render: (value) => (
+                <span>
+                    {value ? format(new Date(value as string), "PP p") : "لم يسجل دخول"}
+                </span>
+            ),
+        },
+        {
+            key: "actions",
+            label: "الإجراءات",
+            align: "right",
+            render: (_, admin) => (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">فتح القائمة</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
+                        <DropdownMenuItem
+                            onClick={() => navigator.clipboard.writeText(admin.email)}
+                        >
+                            نسخ البريد
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem>
+                            <Pencil className="ml-2 h-4 w-4" />
+                            تعديل التفاصيل
+                        </DropdownMenuItem>
+                        {admin.is_active ? (
+                            <DropdownMenuItem
+                                onClick={() => handleStatusChange(admin.id, false)}
+                                disabled={loading === admin.id}
+                            >
+                                <Ban className="ml-2 h-4 w-4" />
+                                تعليق
+                            </DropdownMenuItem>
+                        ) : (
+                            <DropdownMenuItem
+                                onClick={() => handleStatusChange(admin.id, true)}
+                                disabled={loading === admin.id}
+                            >
+                                <CheckCircle className="ml-2 h-4 w-4" />
+                                تفعيل
+                            </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => setDeleteId(admin.id)}
+                        >
+                            <Trash className="ml-2 h-4 w-4" />
+                            حذف
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ),
+        },
+    ]
+
+    return (
+        <>
+            <DataTable
+                columns={columns}
+                data={data}
+                emptyState={
+                    <div className="flex flex-col items-center justify-center py-8 text-center">
+                        <p className="text-muted-foreground">لا يوجد مسؤولو نظام.</p>
+                    </div>
+                }
+            />
+
+            <Modal open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+                <ModalContent>
+                    <ModalHeader>
+                        <ModalTitle>هل أنت متأكد تماماً؟</ModalTitle>
+                        <ModalDescription>
+                            لا يمكن التراجع عن هذا الإجراء. سيتم حذف حساب مسؤول
+                            النظام نهائياً وإزالة صلاحياته للوصول للنظام.
+                        </ModalDescription>
+                    </ModalHeader>
+                    <ModalFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setDeleteId(null)}
+                        >
+                            إلغاء
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={handleDelete}
+                        >
+                            حذف
+                        </Button>
+                    </ModalFooter>
+                </ModalContent>
+            </Modal>
+        </>
+    )
+}

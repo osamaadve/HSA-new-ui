@@ -1,0 +1,624 @@
+/**
+ * Agent Ticket Handler Page
+ * 
+ * Full ticket management interface for agents with:
+ * - Enhanced conversation UI
+ * - Message thread (public + internal notes)
+ * - Response composer with canned responses
+ * - Status changer
+ * - SLA timer
+ * - Customer info sidebar
+ * - Quick actions (escalate, transfer, close)
+ */
+
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter, useParams } from 'next/navigation'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, Clock } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { ConversationPanel, ConversationMessage } from '@/components/shared/conversation'
+import { useToast } from '@/components/ui/use-toast'
+import { cn } from '@/lib/utils'
+import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useAssignment } from '@/lib/hooks/use-assignment'
+import { useAuth } from '@/app/providers'
+import { CheckCircle2, UserPlus } from 'lucide-react'
+import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
+import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
+import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
+import { EscalationHistory } from '@/components/tickets/escalation-history'
+import { SLAExtensionRequestDialog } from '@/components/sla'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+
+interface Message {
+    id: string
+    content: string
+    is_internal: boolean
+    sender: {
+        id: string
+        name: string
+        role: string
+        avatar_url?: string
+    }
+    attachments?: Array<{
+        file_name: string
+        file_path: string
+        file_type?: string
+    }>
+    created_at: string
+}
+
+interface TicketDetail {
+    id: string
+    ticket_number: string
+    subject: string
+    description: string
+    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+    priority: { id: string; name: string; color: string; level: number; resolution_time_hours?: number } | null
+    category: { id: string; name: string } | null
+    requester: { id: string; full_name: string; email: string; avatar_url?: string } | null
+    assignee?: { id: string; full_name: string; email?: string } | null
+    team_id?: string
+    sla_deadline: string | null
+    is_breached: boolean
+    created_at: string
+    updated_at: string
+    chat_session_id?: string | null
+}
+
+// Sample canned responses for agents
+const CANNED_RESPONSES = [
+    {
+        id: '1',
+        title: 'تحية وترحيب',
+        content: 'مرحباً بك! شكراً لتواصلك معنا. أنا سعيد بمساعدتك اليوم. كيف يمكنني مساعدتك؟'
+    },
+    {
+        id: '2',
+        title: 'طلب معلومات إضافية',
+        content: 'شكراً لتواصلك. لكي أتمكن من مساعدتك بشكل أفضل، هل يمكنك إرسال المزيد من التفاصيل حول المشكلة؟'
+    },
+    {
+        id: '3',
+        title: 'تأكيد حل المشكلة',
+        content: 'تم حل المشكلة بنجاح. في حال واجهتك أي مشكلة أخرى، لا تتردد في التواصل معنا. نتمنى لك يوماً سعيداً!'
+    },
+    {
+        id: '4',
+        title: 'إحالة للدعم الفني',
+        content: 'سأقوم بتحويل طلبك إلى فريق الدعم الفني المختص للمساعدة. سيتواصل معك أحد المختصين قريباً.'
+    }
+]
+
+export default function AgentTicketHandlerPage() {
+    const router = useRouter()
+    const params = useParams()
+    const { toast } = useToast()
+    const ticketId = params?.id as string
+
+    const [ticket, setTicket] = useState<TicketDetail | null>(null)
+    const [messages, setMessages] = useState<Message[]>([])
+    const [loading, setLoading] = useState(true)
+    const [currentUserId, setCurrentUserId] = useState<string>('')
+
+    const [selectedStatus, setSelectedStatus] = useState<string>('')
+    const [updatingStatus, setUpdatingStatus] = useState(false)
+
+    // Escalation modal state
+    const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
+    const [escalating, setEscalating] = useState(false)
+    const [assignDialogOpen, setAssignDialogOpen] = useState(false)
+    const [showChatHistory, setShowChatHistory] = useState(false)
+    const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
+
+    // Assignment Logic
+    const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
+        ticketId,
+        onAssign: () => {
+            loadTicketDetails()
+        }
+    })
+
+    const handleClaim = async () => {
+        try {
+            await claimTicket()
+        } catch (error) {
+            // Error handled in hook
+        }
+    }
+
+    const { user } = useAuth()
+
+    const loadTicketDetails = useCallback(async () => {
+        try {
+            setLoading(true)
+            const response = await fetch(`/api/agent/tickets/${ticketId}`)
+
+            if (!response.ok) throw new Error('Failed to load ticket')
+
+            const data = await response.json()
+            setTicket(data.data.ticket)
+            // Sort messages chronologically (oldest first) to ensure correct display order
+            const sortedMessages = (data.data.messages || []).sort(
+                (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            setMessages(sortedMessages)
+            setSelectedStatus(data.data.ticket.status)
+
+            // Get current user ID from assignee or first agent message
+            if (data.data.ticket.assignee?.id) {
+                setCurrentUserId(data.data.ticket.assignee.id)
+            }
+        } catch (error) {
+            console.error('Error loading ticket:', error)
+            toast({
+                title: 'خطأ',
+                description: 'فشل في تحميل تفاصيل التذكرة',
+                variant: 'destructive',
+            })
+        } finally {
+            setLoading(false)
+        }
+    }, [ticketId, toast])
+
+    // Fetch a single message with sender info
+    const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
+        try {
+            const response = await fetch(`/api/agent/tickets/${ticketId}/messages/${messageId}`)
+            if (!response.ok) return null
+            const data = await response.json()
+            return data.data
+        } catch {
+            return null
+        }
+    }, [ticketId])
+
+    // Realtime update handlers
+    const handleTicketUpdate = useCallback(() => {
+        // Only refresh ticket info, not messages
+        fetch(`/api/agent/tickets/${ticketId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.data?.ticket) {
+                    setTicket(data.data.ticket)
+                    setSelectedStatus(data.data.ticket.status)
+                }
+            })
+            .catch(console.error)
+    }, [ticketId])
+
+    const handleNewMessage = useCallback(async (rawMessage: any) => {
+        // Skip own messages (already added when sent) and duplicates
+        if (messages.some(m => m.id === rawMessage.id)) return
+        if (rawMessage.sender_id === currentUserId) return
+
+        // Try to fetch full message with sender info
+        const fullMessage = await fetchMessageWithSender(rawMessage.id)
+
+        if (fullMessage) {
+            setMessages(prev => {
+                if (prev.some(m => m.id === fullMessage.id)) return prev
+                return [...prev, fullMessage]
+            })
+        } else {
+            // Fallback: create message from raw data
+            setMessages(prev => {
+                if (prev.some(m => m.id === rawMessage.id)) return prev
+                return [...prev, {
+                    id: rawMessage.id,
+                    content: rawMessage.content,
+                    is_internal: rawMessage.is_internal || false,
+                    sender: {
+                        id: rawMessage.sender_id,
+                        name: 'عميل',
+                        role: 'customer',
+                        avatar_url: undefined
+                    },
+                    attachments: [],
+                    created_at: rawMessage.created_at || new Date().toISOString()
+                }]
+            })
+        }
+    }, [messages, currentUserId, fetchMessageWithSender])
+
+    // Realtime updates for ticket and message changes
+    useTicketDetailRealtime(ticketId, {
+        onTicketUpdate: handleTicketUpdate,
+        onNewMessage: handleNewMessage
+    })
+
+    useEffect(() => {
+        if (ticketId) {
+            loadTicketDetails()
+        }
+    }, [ticketId, loadTicketDetails])
+
+    const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
+        if (!data.content.trim()) return
+
+        try {
+            const response = await fetch(`/api/agent/tickets/${ticketId}/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    content: data.content,
+                    is_internal: data.is_internal,
+                }),
+            })
+
+            if (!response.ok) throw new Error('Failed to send reply')
+
+            const result = await response.json()
+            setMessages(prev => [...prev, result.data])
+
+            toast({
+                title: 'تم إرسال الرد',
+                description: data.is_internal ? 'تمت إضافة ملاحظة داخلية' : 'تم إرسال الرد للعميل',
+            })
+        } catch (error) {
+            toast({
+                title: 'فشل في إرسال الرد',
+                description: 'حدث خطأ أثناء إرسال الرد',
+                variant: 'destructive',
+            })
+            throw error
+        }
+    }
+
+    const handleStatusChange = async () => {
+        if (!selectedStatus || selectedStatus === ticket?.status) return
+
+        try {
+            setUpdatingStatus(true)
+
+            const response = await fetch(`/api/agent/tickets/${ticketId}/status`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: selectedStatus }),
+            })
+
+            if (!response.ok) throw new Error('Failed to update status')
+
+            toast({
+                title: 'تم تحديث الحالة',
+                description: 'تم تغيير حالة التذكرة بنجاح',
+            })
+
+            loadTicketDetails()
+        } catch (error) {
+            toast({
+                title: 'فشل في تحديث الحالة',
+                description: 'حدث خطأ أثناء تغيير الحالة',
+                variant: 'destructive',
+            })
+        } finally {
+            setUpdatingStatus(false)
+        }
+    }
+
+    const handleEscalateSuccess = () => {
+        toast({
+            title: 'تم التصعيد بنجاح',
+            description: 'تم تحويل التذكرة إلى الفريق المختص',
+            variant: 'success',
+        })
+        // Redirect to agent tickets list since ticket now belongs to another team
+        router.push('/agent-tickets')
+    }
+
+    // Transform messages for conversation panel
+    const conversationMessages: ConversationMessage[] = messages.map(msg => ({
+        id: msg.id,
+        content: msg.content,
+        is_internal: msg.is_internal,
+        type: msg.is_internal ? 'note' : 'reply',
+        sender: {
+            id: msg.sender.id,
+            name: msg.sender.name,
+            role: msg.sender.role as ConversationMessage['sender']['role'],
+            avatar_url: msg.sender.avatar_url
+        },
+        attachments: msg.attachments,
+        created_at: msg.created_at,
+        status: 'sent'
+    }))
+
+    if (loading) {
+        return (
+            <div className="flex justify-center py-12">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+        )
+    }
+
+    if (!ticket) return null
+
+    return (
+        <div className="h-[calc(100vh-120px)] flex flex-col gap-4">
+            {/* Header */}
+            <div className="flex items-center gap-4 shrink-0">
+                <Button variant="ghost" size="icon" onClick={() => router.back()}>
+                    <ArrowRight className="h-5 w-5" />
+                </Button>
+                <div className="flex-1">
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-xl font-bold">{ticket.subject}</h1>
+                        <span className="text-sm text-muted-foreground">#{ticket.ticket_number}</span>
+                    </div>
+                    {ticket.sla_deadline && (
+                        <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} />
+                    )}
+                </div>
+                <Button variant="outline" size="sm" onClick={loadTicketDetails}>
+                    <RefreshCw className="h-4 w-4 ml-1" />
+                    تحديث
+                </Button>
+            </div>
+
+            <div className="flex-1 grid gap-4 lg:grid-cols-3 min-h-0">
+                {/* Main Content - Conversation */}
+                <div className="lg:col-span-2 flex flex-col gap-4 min-h-0">
+                    {/* Ticket Info Bar */}
+                    <Card className="shrink-0">
+                        <CardContent className="p-3">
+                            <div className="flex flex-wrap items-center gap-4 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-muted-foreground">الحالة:</span>
+                                    <select
+                                        value={selectedStatus}
+                                        onChange={(e) => setSelectedStatus(e.target.value)}
+                                        className="rounded-md border px-2 py-1 text-sm bg-background"
+                                    >
+                                        <option value="open">مفتوحة</option>
+                                        <option value="in_progress">قيد المعالجة</option>
+                                        <option value="pending">معلقة</option>
+                                        <option value="resolved">محلولة</option>
+                                        <option value="closed">مغلقة</option>
+                                    </select>
+                                    {selectedStatus !== ticket.status && (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={handleStatusChange}
+                                            disabled={updatingStatus}
+                                            className="h-7"
+                                        >
+                                            حفظ
+                                        </Button>
+                                    )}
+                                </div>
+                                {ticket.priority && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">الأولوية:</span>
+                                        <PriorityBadge priority={ticket.priority} />
+                                    </div>
+                                )}
+                                {ticket.priority?.resolution_time_hours && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">وقت الحل SLA:</span>
+                                        <span className="font-medium">{ticket.priority.resolution_time_hours} ساعة</span>
+                                    </div>
+                                )}
+                                {ticket.category && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-muted-foreground">التصنيف:</span>
+                                        <span className="font-medium">{ticket.category.name}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Conversation Panel */}
+                    <ConversationPanel
+                        messages={conversationMessages}
+                        currentUserId={currentUserId}
+                        onSendMessage={handleSendMessage}
+                        loading={loading}
+                        title="المحادثة"
+                        showInternalToggle={true}
+                        showCannedResponses={true}
+                        cannedResponses={CANNED_RESPONSES}
+                        disabled={ticket.status === 'closed'}
+                        className="flex-1 min-h-0"
+                        initialMessage={{
+                            content: ticket.description,
+                            sender: {
+                                id: ticket.requester?.id || 'unknown',
+                                name: ticket.requester?.full_name || 'عميل',
+                                role: 'customer',
+                                avatar_url: ticket.requester?.avatar_url
+                            },
+                            created_at: ticket.created_at
+                        }}
+                    />
+                </div>
+
+                {/* Sidebar - Customer Info & Actions */}
+                <div className="space-y-4 overflow-y-auto">
+                    {/* Customer Info */}
+                    <Card>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">معلومات العميل</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            <div className="flex items-center gap-3">
+                                <Avatar>
+                                    <AvatarImage src={ticket.requester?.avatar_url} />
+                                    <AvatarFallback>
+                                        {ticket.requester?.full_name?.charAt(0) || '?'}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <p className="font-medium">{ticket.requester?.full_name || 'غير معروف'}</p>
+                                    <p className="text-sm text-muted-foreground">{ticket.requester?.email || '-'}</p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Ticket Details */}
+                    <Card>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">تفاصيل التذكرة</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">رقم التذكرة</span>
+                                <span className="font-mono">#{ticket.ticket_number}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">تاريخ الإنشاء</span>
+                                <span>{new Date(ticket.created_at).toLocaleDateString('ar-SA')}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">آخر تحديث</span>
+                                <span>{new Date(ticket.updated_at).toLocaleDateString('ar-SA')}</span>
+                            </div>
+                            {ticket.assignee && (
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">المُسند إليه</span>
+                                    <span>{ticket.assignee.full_name}</span>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {/* Escalation History */}
+                    <EscalationHistory ticketId={ticketId} />
+
+                    {/* Chat History (if ticket came from chat) */}
+                    {ticket.chat_session_id && (
+                        <Card>
+                            <CardHeader className="py-3">
+                                <CardTitle className="text-base flex items-center justify-between">
+                                    <span className="flex items-center gap-2">
+                                        <MessageSquare className="h-4 w-4" />
+                                        سجل المحادثة
+                                    </span>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setShowChatHistory(!showChatHistory)}
+                                    >
+                                        {showChatHistory ? 'إخفاء' : 'عرض'}
+                                    </Button>
+                                </CardTitle>
+                            </CardHeader>
+                            {showChatHistory && (
+                                <CardContent>
+                                    <ChatHistoryTab ticketId={ticketId} />
+                                </CardContent>
+                            )}
+                        </Card>
+                    )}
+
+                    {/* Quick Actions */}
+                    <Card>
+                        <CardHeader className="py-3">
+                            <CardTitle className="text-base">إجراءات سريعة</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                            {/* Assignment Actions */}
+                            {!ticket.assignee && (
+                                <Button
+                                    className="w-full justify-start bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    onClick={handleClaim}
+                                    disabled={loadingAssignment}
+                                >
+                                    {loadingAssignment ? (
+                                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <CheckCircle2 className="ml-2 h-4 w-4" />
+                                    )}
+                                    استلام التذكرة
+                                </Button>
+                            )}
+
+                            {/* Manager Actions (Assign) - Only for managers/admins */}
+                            {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
+                                <Button
+                                    variant="outline"
+                                    className="w-full justify-start"
+                                    onClick={() => setAssignDialogOpen(true)}
+                                >
+                                    <UserPlus className="ml-2 h-4 w-4" />
+                                    تعيين موظف
+                                </Button>
+                            )}
+
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start"
+                                onClick={() => setEscalateDialogOpen(true)}
+                            >
+                                <AlertCircle className="ml-2 h-4 w-4" />
+                                تصعيد
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start"
+                                onClick={() => setExtensionDialogOpen(true)}
+                            >
+                                <Clock className="ml-2 h-4 w-4" />
+                                طلب تمديد SLA
+                            </Button>
+                            <Button variant="outline" className="w-full justify-start">
+                                <UserX className="ml-2 h-4 w-4" />
+                                تحويل
+                            </Button>
+                            <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive">
+                                <X className="ml-2 h-4 w-4" />
+                                إغلاق التذكرة
+                            </Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+
+            {/* Escalation Modal - with team selection */}
+            <EscalateTicketModal
+                ticket={{
+                    id: ticket.id,
+                    ticket_number: ticket.ticket_number,
+                    subject: ticket.subject,
+                    team_id: ticket.team_id,
+                }}
+                open={escalateDialogOpen}
+                onOpenChange={setEscalateDialogOpen}
+                onSuccess={handleEscalateSuccess}
+            />
+            {/* Assignment Dialog */}
+            <TicketAssignmentDialog
+                open={assignDialogOpen}
+                onOpenChange={setAssignDialogOpen}
+                onAssign={async (assigneeId) => {
+                    await assignTicket(assigneeId, null)
+                }}
+                currentAssigneeId={ticket.assignee?.id}
+            />
+            {/* SLA Extension Request Dialog */}
+            <SLAExtensionRequestDialog
+                open={extensionDialogOpen}
+                onOpenChange={setExtensionDialogOpen}
+                ticketId={ticket.id}
+                ticketSubject={ticket.subject}
+                responseDueAt={ticket.sla_deadline}
+                resolutionDueAt={ticket.sla_deadline}
+                onSuccess={() => loadTicketDetails()}
+            />
+        </div>
+    )
+}

@@ -1,0 +1,52 @@
+{
+  "name": "hsa-system",
+  "version": "1.0.0",
+  "description": "Multi-tenant Help Support Assistant with PostgreSQL Schema Isolation",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:admin",
+    "dev:local": "concurrently \"npm run dev:admin\" \"npm run dev:supabase\"",
+    "dev:admin": "cd apps/admin && npm run dev",
+    "dev:supabase": "npx supabase start",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:schema": "node tests/integration/test-all-functions-final.js",
+    "test:isolation": "node tests/integration/test-schema-isolation-direct.js",
+    "lint": "turbo run lint",
+    "db:setup": "npx supabase db push",
+    "db:reset": "npx supabase db reset",
+    "db:migrate": "npx supabase migration new",
+    "db:push": "npx supabase db push",
+    "functions:serve": "npx supabase functions serve",
+    "deploy": "turbo run deploy"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "supabase": "^2.62.5",
+    "turbo": "^1.10.16",
+    "typescript": "^5.2.2"
+  },
+  "dependencies": {
+    "@radix-ui/react-radio-group": "^1.3.8",
+    "@supabase/supabase-js": "^2.38.5",
+    "react-day-picker": "^8.10.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "multi-tenant",
+    "support-system",
+    "postgresql",
+    "schema-isolation",
+    "supabase",
+    "nextjs",
+    "flutter"
+  ],
+  "author": "HSA Development Team",
+  "license": "MIT"
+}

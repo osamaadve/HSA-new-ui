@@ -1,0 +1,332 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import * as z from "zod"
+import { Loader2, Eye, EyeOff } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+    FormDescription,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { useToast } from "@/components/ui/use-toast"
+import { Tenant, TenantUser } from "@/lib/types/tenant"
+
+const formSchema = z.object({
+    email: z.string().email("البريد الإلكتروني غير صالح").optional(),
+    full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").optional(),
+    role: z.enum(["customer", "support_agent", "support_manager", "system_admin"]).optional(),
+    team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
+    avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
+    is_active: z.boolean().optional(),
+    password: z.string().min(6, "يجب أن تكون كلمة المرور 6 أحرف على الأقل").optional().or(z.literal('')),
+})
+
+interface EditUserModalProps {
+    tenant: Tenant
+    user: TenantUser | null
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onSuccess: () => void
+}
+
+export function EditUserModal({
+    tenant,
+    user,
+    open,
+    onOpenChange,
+    onSuccess,
+}: EditUserModalProps) {
+    const { toast } = useToast()
+    const [loading, setLoading] = useState(false)
+    const [showPassword, setShowPassword] = useState(false)
+
+    const form = useForm<z.infer<typeof formSchema>>({
+        resolver: zodResolver(formSchema),
+        defaultValues: {
+            email: "",
+            full_name: "",
+            role: "customer",
+            team_id: null,
+            avatar_url: null,
+            is_active: true,
+            password: "",
+        },
+    })
+
+    // Update form when user changes
+    useEffect(() => {
+        if (user && open) {
+            form.reset({
+                email: user.email || "",
+                full_name: (user as any).full_name || "",
+                role: user.role,
+                team_id: user.team_id || null,
+                avatar_url: user.avatar_url || null,
+                is_active: (user as any).status === 'active' || (user as any).is_active === true,
+                password: "",
+            })
+        }
+    }, [user, open, form])
+
+    const onSubmit = async (values: z.infer<typeof formSchema>) => {
+        if (!user) return
+
+        try {
+            setLoading(true)
+
+            // Only send fields that have changed
+            const updates: any = {}
+            if (values.email && values.email !== user.email) updates.email = values.email
+            if (values.full_name && values.full_name !== (user as any).full_name) updates.full_name = values.full_name
+            if (values.role && values.role !== user.role) updates.role = values.role
+            if (values.team_id !== user.team_id) updates.team_id = values.team_id
+            if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
+
+            const currentStatus = (user as any).status === 'active' || (user as any).is_active === true;
+            if (values.is_active !== undefined && values.is_active !== currentStatus) {
+                updates.is_active = values.is_active
+            }
+            if (values.password && values.password.trim() !== '') {
+                updates.password = values.password
+            }
+
+            const response = await fetch(`/api/admin/tenants/${tenant.id}/users/${user.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updates),
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || "Failed to update user")
+            }
+
+            const data = await response.json()
+
+            if (!data.success) {
+                throw new Error(data.error || "Failed to update user")
+            }
+
+            toast({
+                title: "تم بنجاح",
+                description: "تم تحديث المستخدم بنجاح",
+            })
+            onSuccess()
+            onOpenChange(false)
+        } catch (error) {
+            console.error("Error updating user:", error)
+            toast({
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "فشل في تحديث المستخدم",
+                variant: "destructive",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>تعديل المستخدم</DialogTitle>
+                    <DialogDescription>
+                        تحديث بيانات المستخدم {user?.email || "المستخدم"} في {tenant.name}.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>البريد الإلكتروني</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="john@example.com" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="full_name"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الاسم الكامل</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="محمد أحمد" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="role"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الدور</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر الدور" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="customer">عميل</SelectItem>
+                                            <SelectItem value="support_agent">وكيل دعم</SelectItem>
+                                            <SelectItem value="support_manager">مدير دعم</SelectItem>
+                                            <SelectItem value="system_admin">مسؤول نظام</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="team_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>معرف الفريق (اختياري)</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            placeholder="معرف الفريق"
+                                            {...field}
+                                            value={field.value || ""}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        اتركه فارغاً لإزالة تعيين الفريق
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="avatar_url"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>رابط الصورة (اختياري)</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            placeholder="https://example.com/avatar.jpg"
+                                            {...field}
+                                            value={field.value || ""}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>كلمة مرور جديدة (اختياري)</FormLabel>
+                                    <FormControl>
+                                        <div className="relative">
+                                            <Input
+                                                type={showPassword ? "text" : "password"}
+                                                placeholder="اتركه فارغاً للاحتفاظ بكلمة المرور الحالية"
+                                                {...field}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="absolute left-0 top-0 h-full px-3 hover:bg-transparent"
+                                                onClick={() => setShowPassword(!showPassword)}
+                                            >
+                                                {showPassword ? (
+                                                    <EyeOff className="h-4 w-4 text-muted-foreground" />
+                                                ) : (
+                                                    <Eye className="h-4 w-4 text-muted-foreground" />
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </FormControl>
+                                    <FormDescription>
+                                        أدخل كلمة مرور جديدة فقط إذا أردت تغييرها
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="is_active"
+                            render={({ field }) => (
+                                <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-4">
+                                    <div className="space-y-0.5">
+                                        <FormLabel className="text-base">حالة التفعيل</FormLabel>
+                                        <FormDescription>
+                                            المستخدمون غير النشطين لا يمكنهم الوصول للنظام
+                                        </FormDescription>
+                                    </div>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+
+                        <DialogFooter className="col-span-1 md:col-span-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => onOpenChange(false)}
+                                disabled={loading}
+                            >
+                                إلغاء
+                            </Button>
+                            <Button type="submit" disabled={loading}>
+                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                حفظ التغييرات
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    )
+}
