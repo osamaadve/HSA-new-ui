@@ -345,6 +345,9 @@ export default function AgentTicketHandlerPage() {
 
     if (!ticket) return null
 
+    // Check if current user is assigned to this ticket
+    const isAssignedToMe = ticket.assignee?.id === user?.id
+
     return (
         <div className="h-[calc(100vh-120px)] flex flex-col gap-4">
             {/* Header */}
@@ -431,7 +434,8 @@ export default function AgentTicketHandlerPage() {
                         showInternalToggle={true}
                         showCannedResponses={true}
                         cannedResponses={CANNED_RESPONSES}
-                        disabled={ticket.status === 'closed'}
+                        disabled={ticket.status === 'closed' || !isAssignedToMe}
+                        disabledMessage={!isAssignedToMe ? 'استلم التذكرة أولاً للرد' : undefined}
                         className="flex-1 min-h-0"
                         initialMessage={{
                             content: ticket.description,

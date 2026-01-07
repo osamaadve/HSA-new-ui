@@ -23,6 +23,7 @@ interface ConversationPanelProps {
     showCannedResponses?: boolean
     cannedResponses?: Array<{ id: string; title: string; content: string }>
     disabled?: boolean
+    disabledMessage?: string
     className?: string
     initialMessage?: {
         content: string
@@ -41,6 +42,7 @@ export function ConversationPanel({
     showCannedResponses = false,
     cannedResponses = [],
     disabled = false,
+    disabledMessage,
     className,
     initialMessage
 }: ConversationPanelProps) {
@@ -178,6 +180,11 @@ export function ConversationPanel({
 
             {/* Input Area */}
             <div className="p-4 border-t shrink-0">
+                {disabled && disabledMessage && (
+                    <p className="text-sm text-muted-foreground mb-2 text-center">
+                        {disabledMessage}
+                    </p>
+                )}
                 <MessageInput
                     onSubmit={onSendMessage}
                     placeholder="اكتب ردك هنا..."
