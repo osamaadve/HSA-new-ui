@@ -32,6 +32,7 @@ import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
 import { SLAExtensionRequestDialog } from '@/components/sla'
+import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
 import {
     Dialog,
     DialogContent,
@@ -122,6 +123,7 @@ export default function AgentTicketHandlerPage() {
     const [assignDialogOpen, setAssignDialogOpen] = useState(false)
     const [showChatHistory, setShowChatHistory] = useState(false)
     const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
+    const [transferDialogOpen, setTransferDialogOpen] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -579,7 +581,12 @@ export default function AgentTicketHandlerPage() {
                                 <Clock className="ml-2 h-4 w-4" />
                                 طلب تمديد SLA
                             </Button>
-                            <Button variant="outline" className="w-full justify-start">
+                            <Button
+                                variant="outline"
+                                className="w-full justify-start"
+                                onClick={() => setTransferDialogOpen(true)}
+                                disabled={!isAssignedToMe || ticket.status === 'closed'}
+                            >
                                 <UserX className="ml-2 h-4 w-4" />
                                 تحويل
                             </Button>
@@ -621,6 +628,14 @@ export default function AgentTicketHandlerPage() {
                 ticketSubject={ticket.subject}
                 responseDueAt={ticket.sla_deadline}
                 resolutionDueAt={ticket.sla_deadline}
+                onSuccess={() => loadTicketDetails()}
+            />
+            {/* Transfer Request Modal */}
+            <TransferRequestModal
+                ticketId={ticket.id}
+                ticketNumber={'TKT-' + String(ticket.ticket_number).padStart(6, '0')}
+                open={transferDialogOpen}
+                onOpenChange={setTransferDialogOpen}
                 onSuccess={() => loadTicketDetails()}
             />
         </div>
