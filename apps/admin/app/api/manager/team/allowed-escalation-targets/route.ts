@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseAdminClient } from '@/lib/supabase'
+import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
 // =====================================================
@@ -32,12 +32,12 @@ export const GET = withManagerContext(async (
       )
     }
 
-    // Use admin client to call RPC
-    const supabase = createSupabaseAdminClient()
+    // Use server client with user's session for RPC call
+    const supabase = await createSupabaseServerClient()
 
-    // Get global escalation settings using RPC
+    // Get global escalation settings using manager-appropriate RPC
     const { data: globalData, error: globalError } = await supabase.rpc(
-      'admin_get_tenant_escalation_settings',
+      'get_global_escalation_settings',
       { tenant_id_param: context.tenantId }
     )
 
@@ -53,7 +53,7 @@ export const GET = withManagerContext(async (
     const globalSettings = globalData?.settings || {}
     const matrix = globalSettings?.allowed_escalation_matrix || { allowed_paths: [] }
     const allowedPaths = matrix.allowed_paths || []
-    
+
     // Find paths where 'from' matches our team
     const allowedTargetIds: string[] = []
     for (const path of allowedPaths) {
@@ -76,7 +76,7 @@ export const GET = withManagerContext(async (
     // Get all teams from tenant
     const { data: teamsData, error: teamsError } = await supabase.rpc(
       'admin_get_tenant_teams',
-      { 
+      {
         tenant_id_param: context.tenantId,
         limit_param: 100,
         offset_param: 0,
@@ -96,7 +96,7 @@ export const GET = withManagerContext(async (
     // Filter to only allowed targets
     const allTeams = teamsData?.teams || []
     const allowedTeams = allTeams
-      .filter((team: any) => 
+      .filter((team: any) =>
         allowedTargetIds.includes(team.id) && team.id !== teamId
       )
       .map((team: any) => ({
@@ -111,7 +111,7 @@ export const GET = withManagerContext(async (
       source_team_id: teamId,
       allowed_targets: allowedTeams,
       total_admin_allowed: allowedTargetIds.length,
-      message: allowedTargetIds.length === 0 
+      message: allowedTargetIds.length === 0
         ? 'No escalation paths defined by admin for this team'
         : undefined
     })

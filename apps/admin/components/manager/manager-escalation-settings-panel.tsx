@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Settings, Check, AlertCircle } from "lucide-react"
+import { Loader2, Settings, Check, AlertCircle, Info } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -29,6 +29,20 @@ interface Team {
     manager_name?: string
 }
 
+interface GlobalEscalationSettings {
+    escalation_enabled: boolean
+    max_escalations_per_ticket: number
+    escalation_cooldown_hours: number
+    require_escalation_reason: boolean
+    auto_escalation_enabled: boolean
+    auto_escalation_thresholds: {
+        warning_percent: number
+        critical_percent: number
+        response_threshold_hours: number
+        resolution_threshold_hours: number
+    }
+}
+
 interface ManagerEscalationSettingsPanelProps {
     teamId: string
     teamName?: string
@@ -54,6 +68,7 @@ export function ManagerEscalationSettingsPanel({
     })
     const [availableTeams, setAvailableTeams] = useState<Team[]>([])
     const [displayTeamName, setDisplayTeamName] = useState(teamName)
+    const [globalSettings, setGlobalSettings] = useState<GlobalEscalationSettings | null>(null)
 
     // Fetch current settings
     useEffect(() => {
@@ -91,6 +106,9 @@ export function ManagerEscalationSettingsPanel({
 
             // Fetch available teams for selection (from admin matrix)
             await fetchAvailableTeams()
+
+            // Fetch global settings to show admin limits
+            await fetchGlobalSettings()
         } catch (error) {
             console.error("Error fetching settings:", error)
             toast({
@@ -122,6 +140,20 @@ export function ManagerEscalationSettingsPanel({
             }
         } catch (error) {
             console.error("Error fetching allowed teams:", error)
+        }
+    }
+
+    const fetchGlobalSettings = async () => {
+        try {
+            const response = await fetch('/api/manager/global-escalation-settings')
+            if (response.ok) {
+                const data = await response.json()
+                if (data.success && data.settings) {
+                    setGlobalSettings(data.settings)
+                }
+            }
+        } catch (error) {
+            console.error("Error fetching global settings:", error)
         }
     }
 
@@ -209,6 +241,29 @@ export function ManagerEscalationSettingsPanel({
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+                {/* Global Settings Info (Admin-configured) */}
+                {globalSettings && (
+                    <Alert className="border-blue-200 bg-blue-50">
+                        <Info className="h-4 w-4 text-blue-600" />
+                        <AlertDescription>
+                            <div className="space-y-2 text-sm">
+                                <p className="font-medium text-blue-800">الإعدادات العامة (من المسؤول)</p>
+                                <div className="grid grid-cols-2 gap-2 text-blue-700">
+                                    <span>التصعيد مفعل: {globalSettings.escalation_enabled ? '✓ نعم' : '✗ لا'}</span>
+                                    <span>الحد الأقصى للتصعيدات: {globalSettings.max_escalations_per_ticket}</span>
+                                    <span>فترة الانتظار: {globalSettings.escalation_cooldown_hours} ساعة</span>
+                                    <span>سبب التصعيد مطلوب: {globalSettings.require_escalation_reason ? '✓ نعم' : '✗ لا'}</span>
+                                    {globalSettings.auto_escalation_enabled && (
+                                        <>
+                                            <span>التصعيد التلقائي: ✓ مفعل</span>
+                                            <span>تحذير عند: {globalSettings.auto_escalation_thresholds?.warning_percent}%</span>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        </AlertDescription>
+                    </Alert>
+                )}
                 {/* Allow Agent Escalation */}
                 <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
