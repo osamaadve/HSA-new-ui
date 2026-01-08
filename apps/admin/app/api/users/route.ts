@@ -170,6 +170,16 @@ export const POST = withManagerContext(async (request, context) => {
           { status: 400 }
         )
       }
+      // Handle duplicate manager trigger error
+      if (error.message?.includes('هذا الفريق لديه مدير بالفعل')) {
+        return NextResponse.json(
+          {
+            error: error.message,
+            hint: 'يمكنك إلغاء تفعيل المدير الحالي أولاً أو اختيار فريق آخر'
+          },
+          { status: 400 }
+        )
+      }
       return NextResponse.json(
         { error: 'Failed to create user' },
         { status: 500 }
@@ -272,7 +282,7 @@ export const PATCH = withManagerContext(async (request, context) => {
     if (errors.length > 0) {
       console.error('Some updates failed:', errors)
       return NextResponse.json(
-        { 
+        {
           error: 'Some users failed to update',
           details: errors.map(e => ({ userId: e.userId, error: e.error?.message || 'Unknown error' }))
         },

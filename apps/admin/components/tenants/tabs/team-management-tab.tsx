@@ -357,17 +357,33 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                             </Button>
                                         </CollapsibleTrigger>
 
-                                        <div className="p-2 rounded-lg bg-primary/10 shrink-0">
-                                            <Folder className="h-4 w-4 text-primary" />
+                                        <div className={cn(
+                                            "p-2 rounded-lg shrink-0",
+                                            team.manager_id ? "bg-primary/10" : "bg-amber-500/20"
+                                        )}>
+                                            <Folder className={cn(
+                                                "h-4 w-4",
+                                                team.manager_id ? "text-primary" : "text-amber-600"
+                                            )} />
                                         </div>
 
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
                                                 <span className="font-medium truncate">{team.name}</span>
+                                                {!team.manager_id && (
+                                                    <Badge variant="outline" className="text-amber-600 border-amber-400 bg-amber-50 text-xs">
+                                                        بدون مدير
+                                                    </Badge>
+                                                )}
                                             </div>
                                             {team.description && (
                                                 <p className="text-xs text-muted-foreground truncate">
                                                     {team.description}
+                                                </p>
+                                            )}
+                                            {team.manager_email && (
+                                                <p className="text-xs text-muted-foreground truncate">
+                                                    المدير: {team.manager_name || team.manager_email}
                                                 </p>
                                             )}
                                         </div>

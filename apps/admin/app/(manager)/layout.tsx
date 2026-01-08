@@ -6,6 +6,7 @@
  * - Provides manager-specific navigation
  * - Displays tenant/company name in header
  * - Shows pending extension requests badge
+ * - Shows managed team names as tags
  */
 
 'use client'
@@ -17,8 +18,13 @@ import { AppShell } from '@/components/layout/app-shell'
 import { supportManagerNavigation } from '@/lib/navigation'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
 import { getTenantClaims } from '@/lib/auth/jwt-claims'
-import { Building2 } from 'lucide-react'
+import { Building2, Users } from 'lucide-react'
 import { PendingExtensionsBadge } from '@/components/sla/pending-extensions-badge'
+
+interface ManagedTeam {
+    id: string
+    name: string
+}
 
 export default function ManagerLayout({
     children,
@@ -28,7 +34,9 @@ export default function ManagerLayout({
     const { user, loading } = useAuth()
     const router = useRouter()
     const [tenantName, setTenantName] = useState<string>('')
+    const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([])
     const hasFetchedTenant = useRef(false)
+    const hasFetchedTeams = useRef(false)
 
     useEffect(() => {
         if (!loading && user) {
@@ -42,6 +50,12 @@ export default function ManagerLayout({
             if (!hasFetchedTenant.current && !tenantName) {
                 hasFetchedTenant.current = true
                 fetchTenantName()
+            }
+
+            // Fetch managed teams only once
+            if (!hasFetchedTeams.current) {
+                hasFetchedTeams.current = true
+                fetchManagedTeams()
             }
         }
     }, [user, loading, router, tenantName])
@@ -75,6 +89,20 @@ export default function ManagerLayout({
         }
     }
 
+    const fetchManagedTeams = async () => {
+        try {
+            const response = await fetch('/api/manager/my-teams')
+            if (response.ok) {
+                const data = await response.json()
+                if (data.success && data.teams) {
+                    setManagedTeams(data.teams)
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching managed teams:', error)
+        }
+    }
+
     if (loading) {
         return (
             <div className="flex h-screen items-center justify-center">
@@ -95,12 +123,27 @@ export default function ManagerLayout({
             breadcrumbs={[]}
             actions={
                 <div className="flex items-center gap-3">
+                    {/* Managed Teams Tags */}
+                    {managedTeams.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                            {managedTeams.map((team) => (
+                                <span
+                                    key={team.id}
+                                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
+                                >
+                                    {team.name}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
                     {/* Pending SLA Extension Requests Badge */}
-                    <PendingExtensionsBadge 
+                    <PendingExtensionsBadge
                         showLabel
                         onClick={() => router.push('/manager-sla-settings?tab=extensions')}
                     />
-                    
+
                     {/* Tenant Name */}
                     {tenantName && (
                         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 text-primary">

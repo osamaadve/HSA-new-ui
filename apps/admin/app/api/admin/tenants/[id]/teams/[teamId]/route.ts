@@ -16,7 +16,7 @@ const escalationSettingsSchema = z.object({
 const updateTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
     description: z.string().optional(),
-    manager_id: z.string().uuid('Valid manager ID required').optional(),
+    manager_id: z.string().uuid('Valid manager ID required').optional().nullable(),
     settings: z.record(z.any()).optional(),
     escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
@@ -30,13 +30,13 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
     try {
         const tenantId = params.id
         const teamId = params.teamId
-        
+
         console.log('🔍 Fetching tenant team:', {
             tenantId,
             teamId,
             adminUserId: context.userId
         })
-        
+
         const supabase = createSupabaseAdminClient()
 
         const { data, error } = await supabase.rpc('admin_get_tenant_team_by_id', {

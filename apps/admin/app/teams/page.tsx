@@ -19,6 +19,9 @@ interface Team {
   is_active: boolean
   created_at: string
   updated_at: string
+  manager_id?: string
+  manager_name?: string
+  manager_email?: string
   settings: {
     distribution_method: 'round_robin' | 'load_balanced' | 'skill_based'
     max_tickets_per_agent: number
@@ -29,6 +32,9 @@ interface Team {
       timezone: string
     }
   }
+  member_count?: number
+  active_tickets_count?: number
+  // Legacy fields for backward compatibility
   members?: { count: number }[]
   active_tickets?: { count: number }[]
 }
@@ -549,14 +555,23 @@ export default function TeamsPage() {
 
                 <CardContent>
                   <div className="space-y-3">
+                    {team.manager_email && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">المدير:</span>
+                        <span className="text-xs truncate max-w-[150px]" title={team.manager_email}>
+                          {team.manager_name || team.manager_email}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">الأعضاء:</span>
-                      <span>{team.members?.[0]?.count || 0}</span>
+                      <span>{team.member_count ?? team.members?.[0]?.count ?? 0}</span>
                     </div>
 
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">التذاكر النشطة:</span>
-                      <span>{team.active_tickets?.[0]?.count || 0}</span>
+                      <span>{team.active_tickets_count ?? team.active_tickets?.[0]?.count ?? 0}</span>
                     </div>
 
                     <div className="flex justify-between text-sm">

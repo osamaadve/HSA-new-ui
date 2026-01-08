@@ -41,7 +41,7 @@ import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 const formSchema = z.object({
     name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").max(255).optional(),
     description: z.string().optional(),
-    manager_id: z.string().uuid("معرف المدير يجب أن يكون صالحاً").optional(),
+    manager_id: z.string().uuid("معرف المدير يجب أن يكون صالحاً").optional().nullable().or(z.literal("")),
     distribution_method: z.enum(["round_robin", "load_balanced", "manual"]).optional(),
     max_tickets_per_agent: z.coerce.number().int().min(1).max(100).optional(),
     auto_assign: z.boolean().optional(),
@@ -162,8 +162,9 @@ export function EditTeamModal({
                 updates.description = values.description
             }
 
-            if (values.manager_id && values.manager_id !== team.manager_id) {
-                updates.manager_id = values.manager_id
+            if (values.manager_id !== team.manager_id) {
+                // Allow setting to null or changing to new manager
+                updates.manager_id = values.manager_id || null
             }
 
             if (values.is_active !== undefined && values.is_active !== team.is_active) {
@@ -254,20 +255,34 @@ export function EditTeamModal({
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>مدير الفريق</FormLabel>
-                                    <FormControl>
-                                        <Combobox
-                                            options={managers}
-                                            value={field.value || ""}
-                                            onValueChange={field.onChange}
-                                            onSearch={setManagerQuery}
-                                            placeholder="اختر مدير الفريق..."
-                                            searchPlaceholder="ابحث عن المدراء..."
-                                            emptyText="لا يوجد مدراء"
-                                            loading={managersLoading}
-                                        />
-                                    </FormControl>
+                                    <div className="flex gap-2">
+                                        <FormControl className="flex-1">
+                                            <Combobox
+                                                options={managers}
+                                                value={field.value || ""}
+                                                onValueChange={field.onChange}
+                                                onSearch={setManagerQuery}
+                                                placeholder="اختر مدير الفريق..."
+                                                searchPlaceholder="ابحث عن المدراء..."
+                                                emptyText="لا يوجد مدراء"
+                                                loading={managersLoading}
+                                            />
+                                        </FormControl>
+                                        {field.value && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="icon"
+                                                className="shrink-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                                onClick={() => field.onChange("")}
+                                                title="إزالة المدير"
+                                            >
+                                                ✕
+                                            </Button>
+                                        )}
+                                    </div>
                                     <FormDescription>
-                                        المدير المسؤول عن هذا الفريق
+                                        {field.value ? 'المدير المسؤول عن هذا الفريق' : 'هذا الفريق بدون مدير'}
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

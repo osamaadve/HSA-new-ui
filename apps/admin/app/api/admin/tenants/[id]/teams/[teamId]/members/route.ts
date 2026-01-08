@@ -136,6 +136,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * POST /api/admin/tenants/[id]/teams/[teamId]/members
  * Add users to a team by updating their team_id
  * Body: { user_ids: string[] }
+ * 
+ * Validation: Only ONE manager allowed per team
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
     try {
@@ -171,6 +173,52 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         }
 
         const adminSupabase = createSupabaseAdminClient()
+
+        // Get users being added to check their roles
+        const { data: usersData } = await adminSupabase.rpc('admin_get_tenant_users', {
+            tenant_id_param: tenantId,
+            limit_param: 200,
+            offset_param: 0,
+            search_param: null,
+            role_filter: null,
+            status_filter: null,
+        })
+
+        const allUsers = usersData?.users || []
+        const usersToAdd = allUsers.filter((u: any) => user_ids.includes(u.id))
+        const managersToAdd = usersToAdd.filter((u: any) => u.role === 'support_manager' && u.is_active)
+
+        // If adding a manager, check if team already has one
+        if (managersToAdd.length > 0) {
+            const teamMembers = allUsers.filter((u: any) => u.team_id === teamId)
+            const existingManager = teamMembers.find((u: any) =>
+                u.role === 'support_manager' &&
+                u.is_active &&
+                !user_ids.includes(u.id)
+            )
+
+            if (existingManager) {
+                return NextResponse.json(
+                    {
+                        error: `هذا الفريق لديه مدير بالفعل (${existingManager.full_name || existingManager.email})`,
+                        hint: 'يمكنك إلغاء تفعيل المدير الحالي أولاً أو اختيار فريق آخر'
+                    },
+                    { status: 400 }
+                )
+            }
+
+            // Also check if adding multiple managers at once
+            if (managersToAdd.length > 1) {
+                return NextResponse.json(
+                    {
+                        error: 'لا يمكن إضافة أكثر من مدير واحد للفريق',
+                        hint: 'يرجى اختيار مدير واحد فقط'
+                    },
+                    { status: 400 }
+                )
+            }
+        }
+
         const results = []
 
         // Update each user's team_id using the existing admin_update_tenant_user function
@@ -188,6 +236,28 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                 results.push({ userId, success: false, error: data?.error })
             } else {
                 results.push({ userId, success: true })
+            }
+        }
+
+        // If a manager was successfully added, also set them as teams.manager_id
+        if (managersToAdd.length === 1) {
+            const managerUserId = managersToAdd[0].id
+            const managerResult = results.find(r => r.userId === managerUserId && r.success)
+
+            if (managerResult) {
+                // Update team's manager_id to this manager
+                const { error: teamUpdateError } = await adminSupabase.rpc('admin_update_tenant_team', {
+                    tenant_id_param: tenantId,
+                    team_id_param: teamId,
+                    team_data: { manager_id: managerUserId }
+                })
+
+                if (teamUpdateError) {
+                    console.error('Failed to update team manager_id:', teamUpdateError)
+                    // Don't fail the request, the user was added to team
+                } else {
+                    console.log(`✅ Set manager_id for team ${teamId} to ${managerUserId}`)
+                }
             }
         }
 
