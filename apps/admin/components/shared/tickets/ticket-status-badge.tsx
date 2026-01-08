@@ -14,9 +14,13 @@ const statusConfig = {
     label: 'معلقة',
     className: 'bg-orange-100 text-orange-700 hover:bg-orange-100',
   },
-  resolved: {
-    label: 'تم الحل',
-    className: 'bg-green-100 text-green-700 hover:bg-green-100',
+  solved: {
+    label: 'محلولة',
+    className: 'bg-purple-100 text-purple-700 hover:bg-purple-100',
+  },
+  resolved: {  // Backward compatibility - same as solved
+    label: 'محلولة',
+    className: 'bg-purple-100 text-purple-700 hover:bg-purple-100',
   },
   closed: {
     label: 'مغلقة',
@@ -35,7 +39,7 @@ export function TicketStatusBadge({ status, size = 'default' }: TicketStatusBadg
   // Handle missing status
   if (!status) {
     return (
-      <Badge 
+      <Badge
         variant="secondary"
         className={cn(
           statusConfig.open.className,
@@ -50,7 +54,7 @@ export function TicketStatusBadge({ status, size = 'default' }: TicketStatusBadg
   const config = statusConfig[status as TicketStatus] || statusConfig.open
 
   return (
-    <Badge 
+    <Badge
       variant="secondary"
       className={cn(
         config.className,
