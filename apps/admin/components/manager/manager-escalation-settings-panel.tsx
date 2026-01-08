@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Settings, Check, AlertCircle, Info } from "lucide-react"
+import { Loader2, Settings, Check, AlertCircle, Info, Shield, Clock, GitPullRequest, Zap, Bell, Users } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -264,190 +264,233 @@ export function ManagerEscalationSettingsPanel({
                         </AlertDescription>
                     </Alert>
                 )}
-                {/* Allow Agent Escalation */}
-                <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                        <Label htmlFor="allow-escalation">السماح للموظفين بالتصعيد</Label>
-                        <p className="text-sm text-muted-foreground">
-                            تمكين الموظفين من تصعيد التذاكر لفرق أخرى
-                        </p>
+                {/* Zone 1: SLA & Velocity Control */}
+                <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+                    <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
+                        <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        <div>
+                            <h3 className="font-semibold leading-none tracking-tight">سرعة ووتيرة العمل</h3>
+                            <p className="text-sm text-muted-foreground mt-1">التحكم في سرعة تدفق التذاكر وحدود التصعيد</p>
+                        </div>
                     </div>
-                    <Switch
-                        id="allow-escalation"
-                        checked={settings.allow_agent_escalation}
-                        onCheckedChange={(checked) =>
-                            setSettings((prev) => ({ ...prev, allow_agent_escalation: checked }))
-                        }
-                    />
+                    <div className="p-4 grid gap-6 md:grid-cols-2">
+                        {/* Max Escalations */}
+                        <div className="space-y-2">
+                            <Label htmlFor="max-escalations" className="flex items-center justify-between">
+                                <span>الحد الأقصى للتصعيدات</span>
+                                {settings.max_escalations_per_ticket !== null && (
+                                    <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">تخصيص</span>
+                                )}
+                            </Label>
+                            <div className="relative">
+                                <Input
+                                    id="max-escalations"
+                                    type="number"
+                                    min={1}
+                                    max={10}
+                                    placeholder={`تلقائي (${globalSettings?.max_escalations_per_ticket ?? 3})`}
+                                    value={settings.max_escalations_per_ticket ?? ''}
+                                    onChange={(e) => {
+                                        const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                        setSettings((prev) => ({ ...prev, max_escalations_per_ticket: value }))
+                                    }}
+                                    className="bg-background dark:bg-background/50"
+                                />
+                                {settings.max_escalations_per_ticket && settings.max_escalations_per_ticket > 5 && (
+                                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+                                        <AlertCircle className="h-3 w-3" />
+                                        قيم عالية قد تسبب تكرار التصعيد
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Cooldown Minutes */}
+                        <div className="space-y-2">
+                            <Label htmlFor="cooldown-minutes" className="flex items-center justify-between">
+                                <span>فترة الانتظار (دقائق)</span>
+                                {settings.escalation_cooldown_minutes !== null ? (
+                                    <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">تخصيص</span>
+                                ) : (
+                                    <span className="text-[10px] bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">تلقائي: {globalSettings ? globalSettings.escalation_cooldown_hours * 60 : 60} دقيقة</span>
+                                )}
+                            </Label>
+                            <div className="relative">
+                                <Input
+                                    id="cooldown-minutes"
+                                    type="number"
+                                    min={0}
+                                    max={1440}
+                                    placeholder={`تلقائي (${globalSettings ? globalSettings.escalation_cooldown_hours * 60 : 60} دقيقة)`}
+                                    value={settings.escalation_cooldown_minutes ?? ''}
+                                    onChange={(e) => {
+                                        const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
+                                        setSettings((prev) => ({ ...prev, escalation_cooldown_minutes: value }))
+                                    }}
+                                    className="bg-background dark:bg-background/50"
+                                />
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                                أدخل القيمة بالدقائق لتجاوز الإعداد العام ({globalSettings?.escalation_cooldown_hours ?? 1} ساعة)
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Allowed Target Teams */}
-                {settings.allow_agent_escalation && (
-                    <div className="space-y-3">
+                {/* Zone 2: Routing Control */}
+                <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+                    <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
+                        <GitPullRequest className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                        <div>
+                            <h3 className="font-semibold leading-none tracking-tight">التحكم في التوجيه</h3>
+                            <p className="text-sm text-muted-foreground mt-1">تقييد الفرق التي يمكن لموظفيك التصعيد إليها</p>
+                        </div>
+                    </div>
+                    <div className="p-4 space-y-4">
                         <Label>الفرق المسموح التصعيد إليها</Label>
-                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto">
+                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
                             {availableTeams.length === 0 ? (
-                                <div className="text-center py-4">
-                                    <Alert variant="default" className="border-amber-200 bg-amber-50">
-                                        <AlertCircle className="h-4 w-4" />
-                                        <AlertDescription>
-                                            <p className="text-sm text-amber-800">
-                                                لا توجد فرق متاحة للتصعيد
-                                            </p>
-                                            <p className="text-xs text-amber-600 mt-1">
-                                                يجب على المسؤول إضافة مسارات التصعيد في مصفوفة التصعيد أولاً
-                                            </p>
-                                        </AlertDescription>
-                                    </Alert>
+                                <div className="text-center py-4 flex flex-col items-center justify-center text-muted-foreground">
+                                    <Shield className="h-8 w-8 mb-2 opacity-20" />
+                                    <p className="text-sm font-medium">لا توجد فرق متاحة</p>
+                                    <p className="text-xs mt-1">لم يقم المسؤول بتعريف أي مسارات تصعيد لهذا الفريق</p>
                                 </div>
                             ) : (
                                 availableTeams.map((team) => (
-                                    <div
-                                        key={team.id}
-                                        className="flex items-center space-x-2 space-x-reverse"
-                                    >
+                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-white dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-800">
                                         <Checkbox
                                             id={`team-${team.id}`}
                                             checked={settings.allowed_target_teams.includes(team.id)}
                                             onCheckedChange={() => toggleTeam(team.id)}
+                                            className="ml-3"
                                         />
-                                        <Label
-                                            htmlFor={`team-${team.id}`}
-                                            className="flex-1 cursor-pointer"
-                                        >
-                                            {team.name}
+                                        <label htmlFor={`team-${team.id}`} className="flex-1 cursor-pointer select-none grid">
+                                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{team.name}</span>
                                             {team.manager_name && (
-                                                <span className="text-xs text-muted-foreground mr-2">
-                                                    ({team.manager_name})
-                                                </span>
+                                                <span className="text-xs text-slate-500 dark:text-slate-400">مدير الفريق: {team.manager_name}</span>
                                             )}
-                                        </Label>
+                                        </label>
+                                        {settings.allowed_target_teams.includes(team.id) && (
+                                            <span className="ml-2 flex h-2 w-2 rounded-full bg-green-500 shadow-sm shadow-green-200 dark:shadow-none" />
+                                        )}
                                     </div>
                                 ))
                             )}
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                            ملاحظة: يمكنك تفعيل الفرق من القائمة أعلاه فقط (مقيدة بإعدادات المسؤول)
-                        </p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-blue-50/50 dark:bg-blue-900/20 p-2 rounded border border-blue-100 dark:border-blue-800">
+                            <Info className="h-3 w-3 text-blue-500 dark:text-blue-400" />
+                            <span>يتم عرض الفرق التي سمح بها مسؤول النظام فقط. يمكنك تقييد القائمة لتقليل الأخطاء.</span>
+                        </div>
                     </div>
-                )}
-
-                {/* Require Manager Approval */}
-                <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                        <Label htmlFor="require-approval">طلب موافقة المدير</Label>
-                        <p className="text-sm text-muted-foreground">
-                            يجب أن يوافق المدير قبل إتمام التصعيد
-                        </p>
-                    </div>
-                    <Switch
-                        id="require-approval"
-                        checked={settings.require_manager_approval}
-                        onCheckedChange={(checked) =>
-                            setSettings((prev) => ({ ...prev, require_manager_approval: checked }))
-                        }
-                    />
                 </div>
 
-                {/* Auto Assign on Receive */}
-                <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                        <Label htmlFor="auto-assign">تعيين تلقائي للتذاكر الواردة</Label>
-                        <p className="text-sm text-muted-foreground">
-                            تعيين التذاكر المصعدة تلقائياً لموظف متاح
-                        </p>
+                {/* Zone 3: Governance & QA */}
+                <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+                    <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
+                        <Shield className="h-5 w-5 text-green-600 dark:text-green-400" />
+                        <div>
+                            <h3 className="font-semibold leading-none tracking-tight">الحوكمة وضبط الجودة</h3>
+                            <p className="text-sm text-muted-foreground mt-1">صلاحيات الموظفين والموافقات</p>
+                        </div>
                     </div>
-                    <Switch
-                        id="auto-assign"
-                        checked={settings.auto_assign_on_receive}
-                        onCheckedChange={(checked) =>
-                            setSettings((prev) => ({ ...prev, auto_assign_on_receive: checked }))
-                        }
-                    />
+                    <div className="p-4 space-y-6">
+                        {/* Allow Agent Escalation */}
+                        <div className="flex items-start justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="allow-escalation" className="text-base">السماح للموظفين بالتصعيد</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    عند التعطيل، يجب على الموظف طلب التصعيد من المدير
+                                </p>
+                            </div>
+                            <Switch
+                                id="allow-escalation"
+                                checked={settings.allow_agent_escalation}
+                                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, allow_agent_escalation: checked }))}
+                            />
+                        </div>
+
+                        <div className="h-px bg-border/50" />
+
+                        {/* Require Approval */}
+                        <div className="flex items-start justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="require-approval" className="text-base">مراجعة المدير (QA)</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    تعليق التصعيدات الواردة حتى موافقة المدير
+                                </p>
+                            </div>
+                            <Switch
+                                id="require-approval"
+                                checked={settings.require_manager_approval}
+                                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, require_manager_approval: checked }))}
+                            />
+                        </div>
+
+                        <div className="h-px bg-border/50" />
+
+                        {/* Auto Assign */}
+                        <div className="flex items-start justify-between">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <Label htmlFor="auto-assign" className="text-base">التعيين التلقائي (Auto-Assign)</Label>
+                                    <Zap className="h-3 w-3 text-amber-500" />
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    التذاكر الواردة يتم تعيينها مباشرة لموظف متاح
+                                </p>
+                            </div>
+                            <Switch
+                                id="auto-assign"
+                                checked={settings.auto_assign_on_receive}
+                                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, auto_assign_on_receive: checked }))}
+                            />
+                        </div>
+                    </div>
                 </div>
 
-                {/* Notification Preferences */}
-                <div className="space-y-3">
-                    <Label>إشعارات التذاكر الواردة</Label>
-                    <div className="space-y-2">
-                        <div className="flex items-center space-x-2 space-x-reverse">
+                {/* Zone 4: Notifications */}
+                <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+                    <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
+                        <Bell className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                        <div>
+                            <h3 className="font-semibold leading-none tracking-tight">التنبيهات</h3>
+                            <p className="text-sm text-muted-foreground mt-1">من يتم إشعاره عند وصول تذكرة مصعدة</p>
+                        </div>
+                    </div>
+                    <div className="p-4 grid gap-4 sm:grid-cols-2">
+                        <div className={`
+                            flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
+                            ${settings.notify_on_incoming_escalation.includes("manager")
+                                ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
+                                : 'bg-white border-border hover:border-amber-200 dark:bg-card dark:hover:border-amber-800'}
+                        `} onClick={() => toggleNotification("manager")}>
                             <Checkbox
                                 id="notify-manager"
                                 checked={settings.notify_on_incoming_escalation.includes("manager")}
-                                onCheckedChange={() => toggleNotification("manager")}
+                                className="data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600"
                             />
-                            <Label htmlFor="notify-manager" className="cursor-pointer">
-                                المدير
-                            </Label>
+                            <div className="grid">
+                                <Label htmlFor="notify-manager" className="cursor-pointer font-medium">المدير المباشر</Label>
+                                <span className="text-xs text-muted-foreground">إشعار فوري للمدير</span>
+                            </div>
                         </div>
-                        <div className="flex items-center space-x-2 space-x-reverse">
+
+                        <div className={`
+                            flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
+                            ${settings.notify_on_incoming_escalation.includes("all_agents")
+                                ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
+                                : 'bg-white border-border hover:border-amber-200 dark:bg-card dark:hover:border-amber-800'}
+                        `} onClick={() => toggleNotification("all_agents")}>
                             <Checkbox
                                 id="notify-agents"
                                 checked={settings.notify_on_incoming_escalation.includes("all_agents")}
-                                onCheckedChange={() => toggleNotification("all_agents")}
+                                className="data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600"
                             />
-                            <Label htmlFor="notify-agents" className="cursor-pointer">
-                                جميع الموظفين
-                            </Label>
+                            <div className="grid">
+                                <Label htmlFor="notify-agents" className="cursor-pointer font-medium">جميع الموظفين</Label>
+                                <span className="text-xs text-muted-foreground">تنبيه الفريق بأكمله</span>
+                            </div>
                         </div>
-                    </div>
-                </div>
-
-                {/* Escalation Limits Section */}
-                <div className="space-y-4 pt-4 border-t">
-                    <div className="space-y-1">
-                        <Label className="text-base font-semibold">حدود التصعيد</Label>
-                        <p className="text-sm text-muted-foreground">
-                            تخصيص حدود التصعيد لهذا الفريق (اتركها فارغة لاستخدام الإعدادات العامة)
-                        </p>
-                    </div>
-
-                    {/* Max Escalations Per Ticket */}
-                    <div className="space-y-2">
-                        <Label htmlFor="max-escalations">الحد الأقصى من التصعيدات لكل تذكرة</Label>
-                        <Input
-                            id="max-escalations"
-                            type="number"
-                            min={1}
-                            max={10}
-                            placeholder="الإعداد العام (3)"
-                            value={settings.max_escalations_per_ticket ?? ''}
-                            onChange={(e) => {
-                                const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
-                                setSettings((prev) => ({
-                                    ...prev,
-                                    max_escalations_per_ticket: value
-                                }))
-                            }}
-                            className="w-full max-w-xs"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            عدد المرات المسموح بها لتصعيد التذكرة الواحدة (1-10)
-                        </p>
-                    </div>
-
-                    {/* Escalation Cooldown Minutes */}
-                    <div className="space-y-2">
-                        <Label htmlFor="cooldown-minutes">فترة الانتظار بين التصعيدات (بالدقائق)</Label>
-                        <Input
-                            id="cooldown-minutes"
-                            type="number"
-                            min={0}
-                            max={1440}
-                            placeholder="الإعداد العام (60)"
-                            value={settings.escalation_cooldown_minutes ?? ''}
-                            onChange={(e) => {
-                                const value = e.target.value === '' ? null : parseInt(e.target.value, 10)
-                                setSettings((prev) => ({
-                                    ...prev,
-                                    escalation_cooldown_minutes: value
-                                }))
-                            }}
-                            className="w-full max-w-xs"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            الوقت الذي يجب انتظاره بين كل تصعيد والآخر (0-1440 دقيقة = 24 ساعة)
-                        </p>
                     </div>
                 </div>
 
