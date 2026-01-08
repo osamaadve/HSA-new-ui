@@ -13,6 +13,15 @@ import { useToast } from "@/components/ui/use-toast"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@/components/ui/command"
+import { Badge } from "@/components/ui/badge"
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -76,6 +85,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
         notify_requester_on_escalation: false,
     })
     const [matrix, setMatrix] = useState<Record<string, Set<string>>>({})
+    const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
 
     // Fetch settings when tenant changes
     useEffect(() => {
@@ -98,6 +108,9 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                     manager_name: t.manager?.full_name,
                 })) || []
                 setTeams(teamsList)
+                if (teamsList.length > 0) {
+                    setSelectedTeamId(teamsList[0].id)
+                }
             }
 
             // Fetch global settings
@@ -106,7 +119,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                 const settingsData = await settingsRes.json()
                 if (settingsData.success && settingsData.settings) {
                     setSettings(settingsData.settings)
-                    
+
                     // Build matrix from settings
                     const newMatrix: Record<string, Set<string>> = {}
                     settingsData.settings.allowed_escalation_matrix?.allowed_paths?.forEach(
@@ -132,7 +145,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
     const handleSave = async () => {
         try {
             setSaving(true)
-            
+
             // Convert matrix to allowed_paths format
             const allowed_paths = Object.entries(matrix)
                 .filter(([_, targets]) => (targets as Set<string>).size > 0)
@@ -177,36 +190,36 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
         }
     }
 
-    const toggleMatrixCell = (fromTeamId: string, toTeamId: string) => {
+    const toggleTargetTeam = (sourceId: string, targetId: string) => {
         setMatrix((prev) => {
             const newMatrix = { ...prev }
-            const currentSet = newMatrix[fromTeamId] || new Set<string>()
-            
-            // Create a NEW Set to ensure React detects the change
-            if (currentSet.has(toTeamId)) {
-                // Remove: create new Set without toTeamId
-                newMatrix[fromTeamId] = new Set([...currentSet].filter(id => id !== toTeamId))
+            const currentSet = newMatrix[sourceId] || new Set<string>()
+
+            if (currentSet.has(targetId)) {
+                const newSet = new Set(currentSet)
+                newSet.delete(targetId)
+                newMatrix[sourceId] = newSet
             } else {
-                // Add: create new Set with toTeamId
-                newMatrix[fromTeamId] = new Set([...currentSet, toTeamId])
+                newMatrix[sourceId] = new Set([...currentSet, targetId])
             }
-            
+
             return newMatrix
         })
     }
 
-    const selectAllForTeam = (fromTeamId: string) => {
+    const selectAllForTeam = (sourceId: string) => {
         setMatrix((prev) => {
             const newMatrix = { ...prev }
-            newMatrix[fromTeamId] = new Set(teams.filter(t => t.id !== fromTeamId).map(t => t.id))
+            const otherTeams = teams.filter(t => t.id !== sourceId).map(t => t.id)
+            newMatrix[sourceId] = new Set(otherTeams)
             return newMatrix
         })
     }
 
-    const clearAllForTeam = (fromTeamId: string) => {
+    const clearAllForTeam = (sourceId: string) => {
         setMatrix((prev) => {
             const newMatrix = { ...prev }
-            newMatrix[fromTeamId] = new Set()
+            newMatrix[sourceId] = new Set()
             return newMatrix
         })
     }
@@ -484,100 +497,152 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                 </CardContent>
             </Card>
 
-            {/* Escalation Matrix */}
+            {/* Escalation Matrix - Master/Detail View */}
             {settings.escalation_enabled && (
-                <Card>
+                <Card className="h-[600px] flex flex-col">
                     <CardHeader>
                         <CardTitle>مصفوفة مسارات التصعيد</CardTitle>
                         <CardDescription>
                             حدد الفرق المسموح لها بتصعيد التذاكر إلى فرق أخرى
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex-1 overflow-hidden p-0">
                         {teams.length < 2 ? (
-                            <Alert>
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertDescription>
-                                    يجب وجود فريقين على الأقل لإعداد مصفوفة التصعيد
-                                </AlertDescription>
-                            </Alert>
+                            <div className="p-6">
+                                <Alert>
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertDescription>
+                                        يجب وجود فريقين على الأقل لإعداد مصفوفة التصعيد
+                                    </AlertDescription>
+                                </Alert>
+                            </div>
                         ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full border-collapse">
-                                    <thead>
-                                        <tr>
-                                            <th className="border p-2 text-right bg-muted/50 min-w-[150px]">
-                                                من \ إلى
-                                            </th>
-                                            {teams.map((team) => (
-                                                <th
-                                                    key={team.id}
-                                                    className="border p-2 text-center bg-muted/50 min-w-[100px]"
-                                                >
-                                                    <div className="flex flex-col items-center gap-1">
-                                                        <span className="text-sm font-medium">{team.name}</span>
-                                                        {team.manager_name && (
-                                                            <span className="text-xs text-muted-foreground">
-                                                                {team.manager_name}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </th>
-                                            ))}
-                                            <th className="border p-2 text-center bg-muted/50 w-24">
-                                                إجراءات
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {teams.map((fromTeam) => (
-                                            <tr key={fromTeam.id}>
-                                                <td className="border p-2 font-medium bg-muted/30">
-                                                    {fromTeam.name}
-                                                </td>
-                                                {teams.map((toTeam) => (
-                                                    <td
-                                                        key={toTeam.id}
-                                                        className="border p-2 text-center"
+                            <div className="flex h-full w-full">
+                                {/* Left Panel: Source Team List */}
+                                <div className="w-1/3 border-l h-full flex flex-col bg-muted/10">
+                                    <div className="p-4 border-b bg-muted/40 font-medium text-sm flex items-center justify-between h-[60px]">
+                                        <span>الفريق المصدر</span>
+                                        <Badge variant="outline" className="text-xs font-normal">
+                                            {teams.length} فريق
+                                        </Badge>
+                                    </div>
+                                    <div className="p-2">
+                                        <Command className="bg-transparent border rounded-md shadow-none">
+                                            <CommandInput placeholder="بحث عن فريق..." className="text-right" />
+                                            <CommandList>
+                                                <CommandEmpty>لا توجد نتائج</CommandEmpty>
+                                                <CommandGroup>
+                                                    {teams.map((team) => (
+                                                        <CommandItem
+                                                            key={team.id}
+                                                            onSelect={() => setSelectedTeamId(team.id)}
+                                                            className={`cursor-pointer flex items-center justify-between p-3 rounded-md mb-1 ${selectedTeamId === team.id
+                                                                ? "bg-primary/10 text-primary font-medium"
+                                                                : "hover:bg-muted/50"
+                                                                }`}
+                                                        >
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span>{team.name}</span>
+                                                                {team.manager_name && (
+                                                                    <span className="text-[10px] text-muted-foreground">
+                                                                        {team.manager_name}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {matrix[team.id]?.size > 0 && (
+                                                                <Badge variant="secondary" className="mr-2 h-5 min-w-5 flex items-center justify-center p-0 text-[10px]">
+                                                                    {matrix[team.id].size}
+                                                                </Badge>
+                                                            )}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </div>
+                                </div>
+
+                                {/* Right Panel: Target Configuration */}
+                                <div className="flex-1 h-full flex flex-col bg-background">
+                                    {selectedTeamId ? (
+                                        <>
+                                            <div className="p-4 border-b h-[60px] flex items-center justify-between bg-muted/5">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-medium">الفرق المسموح بالتصعيد إليها من:</span>
+                                                    <Badge variant="outline" className="font-bold text-primary">
+                                                        {teams.find(t => t.id === selectedTeamId)?.name}
+                                                    </Badge>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => selectAllForTeam(selectedTeamId)}
+                                                        className="h-8 text-xs"
                                                     >
-                                                        {fromTeam.id === toTeam.id ? (
-                                                            <span className="text-muted-foreground">—</span>
-                                                        ) : (
-                                                            <Checkbox
-                                                                checked={matrix[fromTeam.id]?.has(toTeam.id) || false}
-                                                                onCheckedChange={() =>
-                                                                    toggleMatrixCell(fromTeam.id, toTeam.id)
-                                                                }
-                                                            />
-                                                        )}
-                                                    </td>
-                                                ))}
-                                                <td className="border p-2">
-                                                    <div className="flex items-center justify-center gap-1">
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => selectAllForTeam(fromTeam.id)}
-                                                            className="h-7 px-2 text-xs"
-                                                        >
-                                                            <Check className="h-3 w-3 ml-1" />
-                                                            الكل
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => clearAllForTeam(fromTeam.id)}
-                                                            className="h-7 px-2 text-xs"
-                                                        >
-                                                            <X className="h-3 w-3 ml-1" />
-                                                            مسح
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                                        <Check className="w-3 h-3 ml-1" />
+                                                        تحديد الكل
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => clearAllForTeam(selectedTeamId)}
+                                                        className="h-8 text-xs text-destructive hover:text-destructive"
+                                                    >
+                                                        <X className="w-3 h-3 ml-1" />
+                                                        تفريغ
+                                                    </Button>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex-1 p-4 overflow-hidden">
+                                                <Command className="h-full border rounded-md shadow-sm">
+                                                    <CommandInput placeholder="بحث عن فريق هدف..." className="text-right" />
+                                                    <CommandList className="max-h-full"> {/* Allow taking full height */}
+                                                        <CommandEmpty>لا توجد نتائج</CommandEmpty>
+                                                        <CommandGroup className="overflow-y-auto max-h-[400px]">
+                                                            {teams
+                                                                .filter(t => t.id !== selectedTeamId)
+                                                                .map((targetTeam) => {
+                                                                    const isSelected = matrix[selectedTeamId]?.has(targetTeam.id) || false
+
+                                                                    return (
+                                                                        <CommandItem
+                                                                            key={targetTeam.id}
+                                                                            onSelect={() => toggleTargetTeam(selectedTeamId, targetTeam.id)}
+                                                                            className="cursor-pointer flex items-center p-3 aria-selected:bg-muted/30"
+                                                                        >
+                                                                            <div className={`
+                                                                                flex items-center h-5 w-5 rounded border mr-3 justify-center transition-colors
+                                                                                ${isSelected ? "bg-primary border-primary text-primary-foreground" : "border-input bg-transparent"}
+                                                                            `}>
+                                                                                {isSelected && <Check className="h-3.5 w-3.5" />}
+                                                                            </div>
+
+                                                                            <div className="flex flex-col gap-0.5 flex-1">
+                                                                                <span className={isSelected ? "font-medium" : ""}>{targetTeam.name}</span>
+                                                                                {targetTeam.manager_name && (
+                                                                                    <span className="text-[10px] text-muted-foreground">
+                                                                                        {targetTeam.manager_name}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        </CommandItem>
+                                                                    )
+                                                                })
+                                                            }
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="h-full flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
+                                            <Settings className="w-12 h-12 mb-4 opacity-20" />
+                                            <p>اختر فريقاً من القائمة الجانبية لتعديل مسارات التصعيد الخاصة به</p>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </CardContent>
