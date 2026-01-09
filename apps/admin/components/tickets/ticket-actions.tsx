@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { MoreHorizontal, Eye, UserPlus, Edit, CheckCircle, XCircle, ArrowUpRight, MessageSquare } from "lucide-react"
+import { MoreHorizontal, Eye, UserPlus, Edit, CheckCircle, XCircle, ArrowUpRight, MessageSquare, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
     DropdownMenu,
@@ -24,6 +24,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { EscalateTicketModal } from "./escalate-ticket-modal"
 import { RequestManagerReviewButton } from "./request-manager-review-button"
+import { MarkSolvedModal } from "./mark-solved-modal"
 
 interface TicketActionsProps {
     ticket: Ticket
@@ -33,6 +34,7 @@ interface TicketActionsProps {
 export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
     const [showCloseDialog, setShowCloseDialog] = useState(false)
     const [showEscalateModal, setShowEscalateModal] = useState(false)
+    const [showSolvedModal, setShowSolvedModal] = useState(false)
     const [canEscalate, setCanEscalate] = useState(false)
     const [loading, setLoading] = useState(false)
     const { toast } = useToast()
@@ -56,16 +58,59 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
         checkEscalationPermission()
     }, [ticket.id, ticket.team_id, ticket.status])
 
-    const handleStatusChange = async (newStatus: string) => {
+    const handleMarkSolved = async (solutionSummary: string) => {
         try {
             setLoading(true)
-            const response = await fetch(`/api/admin/tickets/${ticket.id}`, {
-                method: "PATCH",
+            const response = await fetch(`/api/tickets/${ticket.id}/status`, {
+                method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status: newStatus }),
+                body: JSON.stringify({
+                    new_status: "solved",
+                    solution_summary: solutionSummary
+                }),
             })
 
-            if (!response.ok) throw new Error("Failed to update ticket status")
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || "Failed to mark as solved")
+            }
+
+            toast({
+                title: "Success",
+                description: "Ticket marked as solved. Client will be notified to evaluate.",
+                variant: "success",
+            })
+            setShowSolvedModal(false)
+            onUpdate()
+        } catch (error: any) {
+            console.error("Error marking ticket as solved:", error)
+            toast({
+                title: "Error",
+                description: error.message || "Failed to mark ticket as solved",
+                variant: "destructive",
+            })
+            throw error
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleStatusChange = async (newStatus: string, reason?: string) => {
+        try {
+            setLoading(true)
+            const response = await fetch(`/api/tickets/${ticket.id}/status`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    new_status: newStatus,
+                    reason: reason
+                }),
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || "Failed to update ticket status")
+            }
 
             toast({
                 title: "Success",
@@ -74,11 +119,11 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
             })
             setShowCloseDialog(false)
             onUpdate()
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error updating ticket status:", error)
             toast({
                 title: "Error",
-                description: "Failed to update ticket status",
+                description: error.message || "Failed to update ticket status",
                 variant: "destructive",
             })
         } finally {
@@ -142,13 +187,14 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
-                    {ticket.status !== "resolved" && (
-                        <DropdownMenuItem onClick={() => handleStatusChange("resolved")}>
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            Mark as Resolved
+                    {ticket.status === "in_progress" && (
+                        <DropdownMenuItem onClick={() => setShowSolvedModal(true)}>
+                            <Sparkles className="mr-2 h-4 w-4" />
+                            Mark as Solved
                         </DropdownMenuItem>
                     )}
-                    {ticket.status !== "closed" && (
+                    {/* Don't allow direct close if ticket is solved/resolved - client must evaluate */}
+                    {ticket.status !== "closed" && ticket.status !== "solved" && ticket.status !== "resolved" && (
                         <DropdownMenuItem onClick={() => setShowCloseDialog(true)}>
                             <XCircle className="mr-2 h-4 w-4" />
                             Close Ticket
@@ -197,6 +243,15 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                 open={showEscalateModal}
                 onOpenChange={setShowEscalateModal}
                 onSuccess={onUpdate}
+            />
+
+            {/* Mark as Solved Modal */}
+            <MarkSolvedModal
+                ticketId={ticket.id}
+                ticketNumber={ticket.ticket_number}
+                open={showSolvedModal}
+                onOpenChange={setShowSolvedModal}
+                onSubmit={handleMarkSolved}
             />
         </>
     )

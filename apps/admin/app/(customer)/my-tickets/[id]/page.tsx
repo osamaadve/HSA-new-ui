@@ -1,23 +1,24 @@
 /**
- * Customer Ticket Detail Page
+ * Customer Ticket Detail Page - DARK MODE COMPATIBLE
  * 
- * Full ticket view with conversation thread and reply capability.
- * Only accessible if ticket belongs to the current customer (requester_id check).
+ * Uses theme-aware colors for proper dark mode support
  */
 
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, Send, Paperclip, RefreshCw } from 'lucide-react'
+import { ArrowRight, Send, RefreshCw, Copy, Check, MessageSquare, AlertTriangle, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { TicketStatusBadge, PriorityBadge } from '@/components/shared/ticket-badges'
+import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/use-toast'
-import { cn } from '@/lib/utils'
 import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { EvaluationBanner, type EvaluationData } from '@/components/tickets/evaluation-banner'
+import { useAuth } from '@/app/providers'
+import { MessageBubble } from '@/components/customer/message-bubble'
+import { getStatusColor } from '@/lib/design-tokens/customer'
 
 interface Message {
     id: string
@@ -41,7 +42,7 @@ interface TicketDetail {
     ticket_number: string
     subject: string
     description: string
-    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+    status: 'open' | 'in_progress' | 'pending' | 'solved' | 'resolved' | 'closed'
     priority: {
         id: string
         name: string
@@ -68,9 +69,12 @@ export default function CustomerTicketDetailPage() {
     const [replyContent, setReplyContent] = useState('')
     const [sending, setSending] = useState(false)
     const [reopening, setReopening] = useState(false)
+    const [solutionSummary, setSolutionSummary] = useState('')
+    const [copied, setCopied] = useState(false)
+    const [showDetails, setShowDetails] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
+    const { user } = useAuth()
 
-    // Define loadTicketDetails first so callbacks can reference it
     const loadTicketDetails = useCallback(async () => {
         try {
             setLoading(true)
@@ -90,17 +94,31 @@ export default function CustomerTicketDetailPage() {
             }
 
             const data = await response.json()
-            console.log('Ticket data received:', data)
-            
-            // API returns { data: { ...ticket, messages: [] } }
             const ticketData = data.data
             const { messages: ticketMessages, ...ticketInfo } = ticketData
             setTicket(ticketInfo)
-            // Sort messages chronologically (oldest first) to ensure correct display order
+
             const sortedMessages = (ticketMessages || []).sort(
                 (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
             )
             setMessages(sortedMessages)
+
+            if (ticketInfo.status === 'solved' || ticketInfo.status === 'resolved') {
+                try {
+                    const historyResponse = await fetch(`/api/tickets/${ticketId}/status-history`)
+                    if (historyResponse.ok) {
+                        const historyData = await historyResponse.json()
+                        const solvedEntry = historyData.data?.find(
+                            (h: any) => h.to_status === 'solved' || h.to_status === 'resolved'
+                        )
+                        if (solvedEntry?.solution_summary) {
+                            setSolutionSummary(solvedEntry.solution_summary)
+                        }
+                    }
+                } catch (error) {
+                    console.error('Failed to fetch solution summary:', error)
+                }
+            }
         } catch (error) {
             console.error('Error loading ticket:', error)
             toast({
@@ -113,7 +131,6 @@ export default function CustomerTicketDetailPage() {
         }
     }, [ticketId, toast, router])
 
-    // Fetch a single message with sender info
     const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
         try {
             const response = await fetch(`/api/customer/tickets/${ticketId}/messages/${messageId}`)
@@ -125,9 +142,7 @@ export default function CustomerTicketDetailPage() {
         }
     }, [ticketId])
 
-    // Memoized callbacks for realtime
     const handleTicketUpdate = useCallback(() => {
-        // Only reload ticket info, not messages
         fetch(`/api/customer/tickets/${ticketId}`)
             .then(res => res.json())
             .then(data => {
@@ -140,44 +155,22 @@ export default function CustomerTicketDetailPage() {
     }, [ticketId])
 
     const handleNewMessage = useCallback(async (rawMessage: any) => {
-        // Skip if message already exists (avoid duplicates)
         if (messages.some(m => m.id === rawMessage.id)) return
 
-        // Try to fetch full message with sender info
         const fullMessage = await fetchMessageWithSender(rawMessage.id)
-        
+
         if (fullMessage) {
             setMessages(prev => {
-                // Check again for duplicates
                 if (prev.some(m => m.id === fullMessage.id)) return prev
                 return [...prev, fullMessage]
             })
-        } else {
-            // Fallback: create message from raw data
-            setMessages(prev => {
-                if (prev.some(m => m.id === rawMessage.id)) return prev
-                return [...prev, {
-                    id: rawMessage.id,
-                    content: rawMessage.content,
-                    is_from_customer: false, // Agent message
-                    sender: {
-                        id: rawMessage.sender_id,
-                        name: 'الدعم الفني',
-                        avatar_url: undefined
-                    },
-                    attachments: [],
-                    created_at: rawMessage.created_at || new Date().toISOString()
-                }]
-            })
         }
 
-        // Auto-scroll to new message
         setTimeout(() => {
             messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
         }, 100)
     }, [messages, fetchMessageWithSender])
 
-    // Real-time subscription for this ticket
     useTicketDetailRealtime(ticketId, handleTicketUpdate, handleNewMessage)
 
     useEffect(() => {
@@ -212,8 +205,6 @@ export default function CustomerTicketDetailPage() {
             }
 
             const result = await response.json()
-
-            // Add new message to list
             setMessages(prev => [...prev, result.data])
             setReplyContent('')
 
@@ -222,9 +213,8 @@ export default function CustomerTicketDetailPage() {
                 description: 'تم إضافة ردك بنجاح',
             })
 
-            // Scroll to bottom
             setTimeout(() => {
-                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
             }, 100)
         } catch (error) {
             toast({
@@ -240,12 +230,35 @@ export default function CustomerTicketDetailPage() {
     const formatDate = (date: string) => {
         const d = new Date(date)
         return d.toLocaleDateString('ar-SA', {
-            year: 'numeric',
-            month: 'long',
+            month: 'short',
             day: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
         })
+    }
+
+    const handleEvaluate = async (evaluation: 'accepted' | 'rejected', data: EvaluationData) => {
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    new_status: evaluation === 'accepted' ? 'closed' : 'in_progress',
+                    client_evaluation: evaluation,
+                    client_evaluation_rating: data.rating,
+                    client_evaluation_notes: data.comments || data.rejectionReason
+                })
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to submit evaluation')
+            }
+
+            await loadTicketDetails()
+        } catch (error: any) {
+            throw error
+        }
     }
 
     if (loading) {
@@ -260,211 +273,224 @@ export default function CustomerTicketDetailPage() {
         return null
     }
 
+    const statusLabels = {
+        open: 'مفتوحة',
+        in_progress: 'قيد المعالجة',
+        pending: 'معلقة',
+        solved: 'محلولة',
+        resolved: 'تم الحل',
+        closed: 'مغلقة',
+    }
+
+    const handleCopyTicketNumber = () => {
+        navigator.clipboard.writeText(`#${ticket.ticket_number}`)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+        toast({
+            title: 'تم النسخ',
+            description: 'تم نسخ رقم التذكرة',
+        })
+    }
+
+    const statusColor = getStatusColor(ticket.status)
+    const needsEvaluation = ticket.status === 'solved' || ticket.status === 'resolved'
+
     return (
-        <div className="mx-auto max-w-4xl space-y-6">
-            {/* Header */}
-            <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                    <ArrowRight className="h-5 w-5" />
-                </Button>
-                <div className="flex-1">
-                    <h1 className="text-2xl font-bold">{ticket.subject}</h1>
-                    <p className="text-sm text-muted-foreground">#{ticket.ticket_number}</p>
-                </div>
-            </div>
-
-            {/* Ticket Info */}
-            <Card>
-                <CardContent className="p-6">
-                    <div className="flex flex-wrap items-center gap-4">
-                        <div className="flex items-center gap-2">
-                            <span className="text-sm text-muted-foreground">الحالة:</span>
-                            <TicketStatusBadge status={ticket.status} />
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-sm text-muted-foreground">الأولوية:</span>
-                            <PriorityBadge priority={ticket.priority} />
-                        </div>
-                        <div>
-                            <span className="text-sm text-muted-foreground">التصنيف:</span>
-                            <span className="mr-2 font-medium">{ticket.category.name}</span>
-                        </div>
-                        <div className="mr-auto">
-                            <span className="text-sm text-muted-foreground">
-                                تم الإنشاء: {formatDate(ticket.created_at)}
-                            </span>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Messages Thread */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>المحادثة</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {/* Initial message (ticket description) */}
-                    <div className="flex gap-3">
-                        <Avatar className="h-10 w-10">
-                            <AvatarFallback>أنت</AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1">
-                            <div className="rounded-lg bg-primary p-4 text-primary-foreground">
-                                <p className="whitespace-pre-wrap">{ticket.description}</p>
-                            </div>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                {formatDate(ticket.created_at)}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Message list */}
-                    {messages.map((message) => {
-                        const isFromCustomer = message.is_from_customer
-
-                        return (
-                            <div
-                                key={message.id}
-                                className={cn(
-                                    'flex gap-3',
-                                    isFromCustomer ? 'flex-row-reverse' : 'flex-row'
-                                )}
+        <div className="max-w-7xl mx-auto px-4 pb-28">
+            {/* Header with Collapsible Details */}
+            <div className="mb-4 space-y-2">
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => router.back()}>
+                        <ArrowRight className="h-4 w-4" />
+                    </Button>
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-lg font-bold text-foreground truncate">{ticket.subject}</h1>
+                            <Badge
+                                variant="secondary"
+                                className="text-xs h-5"
+                                style={{
+                                    backgroundColor: `${statusColor}20`,
+                                    color: statusColor,
+                                }}
                             >
-                                <Avatar className="h-10 w-10">
-                                    <AvatarImage src={message.sender.avatar_url} />
-                                    <AvatarFallback>
-                                        {message.sender.name.charAt(0)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div className={cn('flex-1', isFromCustomer ? 'items-end' : 'items-start')}>
-                                    <div
-                                        className={cn(
-                                            'inline-block max-w-[70%] rounded-lg p-4',
-                                            isFromCustomer
-                                                ? 'bg-primary text-primary-foreground'
-                                                : 'bg-muted'
-                                        )}
-                                    >
-                                        <p className="whitespace-pre-wrap">{message.content}</p>
-                                        {message.attachments?.length ? (
-                                            <div className="mt-2 space-y-1">
-                                                {message.attachments.map((att) => (
-                                                    <a
-                                                        key={att.id}
-                                                        href={att.file_path}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="flex items-center gap-2 text-sm underline"
-                                                    >
-                                                        <Paperclip className="h-3 w-3" />
-                                                        {att.file_name}
-                                                    </a>
-                                                ))}
-                                            </div>
-                                        ) : null}
-                                    </div>
-                                    <p className={cn(
-                                        'mt-1 text-xs text-muted-foreground',
-                                        isFromCustomer ? 'text-left' : 'text-right'
-                                    )}>
-                                        {message.sender.name} • {formatDate(message.created_at)}
-                                    </p>
+                                {statusLabels[ticket.status]}
+                            </Badge>
+                        </div>
+                        <button
+                            onClick={handleCopyTicketNumber}
+                            className="text-xs font-mono text-muted-foreground hover:text-foreground flex items-center gap-1"
+                        >
+                            #{ticket.ticket_number}
+                            {copied ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
+                        </button>
+                    </div>
+
+                    {/* Toggle Details Button */}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowDetails(!showDetails)}
+                        className="gap-1.5 text-xs"
+                    >
+                        <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${showDetails ? 'rotate-180' : ''}`}
+                        />
+                        التفاصيل
+                    </Button>
+                </div>
+
+                {/* Collapsible Ticket Details */}
+                {showDetails && (
+                    <Card className="bg-muted/50 border-border">
+                        <CardContent className="p-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                <div>
+                                    <span className="text-muted-foreground block mb-0.5">رقم التذكرة</span>
+                                    <span className="font-mono text-xs font-medium text-foreground">#{ticket.ticket_number}</span>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground block mb-0.5">الأولوية</span>
+                                    <span className="font-medium text-foreground">{ticket.priority?.name || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground block mb-0.5">التصنيف</span>
+                                    <span className="font-medium text-foreground truncate block" title={ticket.category?.name}>
+                                        {ticket.category?.name || '-'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-muted-foreground block mb-0.5">تاريخ الإنشاء</span>
+                                    <span className="font-medium text-foreground">
+                                        {new Date(ticket.created_at).toLocaleDateString('ar-SA', {
+                                            month: 'short',
+                                            day: 'numeric',
+                                            year: 'numeric'
+                                        })}
+                                    </span>
                                 </div>
                             </div>
-                        )
-                    })}
+
+                            {/* Reopen Button in Details */}
+                            {needsEvaluation && (
+                                <div className="mt-3 pt-3 border-t border-border">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-full sm:w-auto h-7 border-amber-500 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-xs text-amber-900 dark:text-amber-200"
+                                        disabled={reopening}
+                                        onClick={async () => {
+                                            try {
+                                                setReopening(true)
+                                                const response = await fetch(`/api/customer/tickets/${ticketId}/reopen`, {
+                                                    method: 'POST',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ reason: 'المشكلة لم تُحل' })
+                                                })
+                                                if (!response.ok) throw new Error('Failed')
+                                                toast({ title: 'تم إعادة الفتح' })
+                                                loadTicketDetails()
+                                            } catch {
+                                                toast({ title: 'فشل', variant: 'destructive' })
+                                            } finally {
+                                                setReopening(false)
+                                            }
+                                        }}
+                                    >
+                                        {reopening ? <RefreshCw className="ml-1 h-3 w-3 animate-spin" /> : <RefreshCw className="ml-1 h-3 w-3" />}
+                                        إعادة فتح التذكرة - المشكلة قائمة
+                                    </Button>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+
+            {/* Full-Width Conversation */}
+            <Card>
+                <CardHeader className="pb-2 pt-3 px-4">
+                    <CardTitle className="text-sm flex items-center gap-1.5 text-foreground">
+                        <MessageSquare className="h-4 w-4" />
+                        المحادثة
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pb-4 space-y-3 max-h-[500px] overflow-y-auto">
+                    {/* Initial Message */}
+                    <div className="pb-2 border-b border-border">
+                        <p className="text-xs text-muted-foreground mb-1">{formatDate(ticket.created_at)}</p>
+                        <p className="text-sm whitespace-pre-wrap text-foreground">{ticket.description}</p>
+                    </div>
+
+                    {/* Messages */}
+                    {messages.map((message) => (
+                        <MessageBubble key={message.id} message={message} />
+                    ))}
+
+                    {/* Evaluation Banner - INSIDE Conversation */}
+                    {needsEvaluation && (
+                        <div className="pt-2">
+                            <EvaluationBanner
+                                ticketId={ticket.id}
+                                ticketNumber={parseInt(ticket.ticket_number) || 0}
+                                solutionSummary={solutionSummary}
+                                isRequester={true}
+                                onEvaluate={handleEvaluate}
+                            />
+                        </div>
+                    )}
+
+                    <div ref={messagesEndRef} />
                 </CardContent>
             </Card>
 
-            {/* Reply Input */}
+            {/* Floating Reply - BLOCKED when evaluation needed */}
             {ticket.status !== 'closed' && (
-                <Card>
-                    <CardContent className="p-6">
-                        <form onSubmit={handleSendReply} className="space-y-4">
-                            <Textarea
-                                value={replyContent}
-                                onChange={(e) => setReplyContent(e.target.value)}
-                                placeholder="اكتب ردك هنا..."
-                                rows={4}
-                                disabled={sending}
-                            />
-                            <div className="flex justify-end gap-2">
-                                <Button type="submit" disabled={sending || !replyContent.trim()}>
-                                    {sending ? 'جارٍ الإرسال...' : (
+                <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border shadow-lg z-50">
+                    <div className="max-w-7xl mx-auto px-4 py-2.5">
+                        {needsEvaluation ? (
+                            <div className="flex items-center justify-center gap-2 py-2 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 rounded px-3">
+                                <AlertTriangle className="h-4 w-4" />
+                                <p className="text-sm font-medium">
+                                    يرجى تقييم الحل أولاً قبل إرسال رسائل جديدة
+                                </p>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleSendReply} className="flex gap-2">
+                                <Textarea
+                                    value={replyContent}
+                                    onChange={(e) => setReplyContent(e.target.value)}
+                                    placeholder="اكتب ردك..."
+                                    rows={1}
+                                    disabled={sending}
+                                    className="resize-none text-sm h-9 py-2"
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault()
+                                            handleSendReply(e as any)
+                                        }
+                                    }}
+                                />
+                                <Button type="submit" disabled={sending || !replyContent.trim()} size="sm" className="h-9">
+                                    {sending ? 'إرسال...' : (
                                         <>
-                                            <Send className="ml-2 h-4 w-4" />
+                                            <Send className="ml-1 h-3 w-3" />
                                             إرسال
                                         </>
                                     )}
                                 </Button>
-                            </div>
-                        </form>
-                    </CardContent>
-                </Card>
+                            </form>
+                        )}
+                    </div>
+                </div>
             )}
 
             {ticket.status === 'closed' && (
-                <Card>
-                    <CardContent className="p-6 text-center text-muted-foreground">
-                        <p>هذه التذكرة مغلقة. لا يمكن إضافة ردود جديدة.</p>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Reopen Button for Resolved Tickets */}
-            {ticket.status === 'resolved' && (
-                <Card className="border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-900/20">
-                    <CardContent className="p-6">
-                        <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
-                            <div>
-                                <p className="font-medium">هل المشكلة ما زالت قائمة؟</p>
-                                <p className="text-sm text-muted-foreground">
-                                    إذا لم يتم حل المشكلة، يمكنك إعادة فتح التذكرة
-                                </p>
-                            </div>
-                            <Button
-                                variant="outline"
-                                className="border-yellow-400 hover:bg-yellow-100"
-                                disabled={reopening}
-                                onClick={async () => {
-                                    try {
-                                        setReopening(true)
-                                        const response = await fetch(`/api/customer/tickets/${ticketId}/reopen`, {
-                                            method: 'POST',
-                                            headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ reason: 'المشكلة لم تُحل' })
-                                        })
-                                        if (!response.ok) {
-                                            const error = await response.json()
-                                            throw new Error(error.error || 'Failed to reopen')
-                                        }
-                                        toast({
-                                            title: 'تم إعادة فتح التذكرة',
-                                            description: 'سيتم مراجعة المشكلة مرة أخرى'
-                                        })
-                                        loadTicketDetails()
-                                    } catch (error: any) {
-                                        toast({
-                                            title: 'فشل في إعادة الفتح',
-                                            description: error.message || 'حدث خطأ',
-                                            variant: 'destructive'
-                                        })
-                                    } finally {
-                                        setReopening(false)
-                                    }
-                                }}
-                            >
-                                {reopening ? (
-                                    <RefreshCw className="ml-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                    <RefreshCw className="ml-2 h-4 w-4" />
-                                )}
-                                إعادة فتح التذكرة
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                <div className="fixed bottom-0 left-0 right-0 bg-muted border-t border-border z-50">
+                    <div className="max-w-7xl mx-auto px-4 py-2 text-center text-xs text-muted-foreground">
+                        التذكرة مغلقة
+                    </div>
+                </div>
             )}
         </div>
     )

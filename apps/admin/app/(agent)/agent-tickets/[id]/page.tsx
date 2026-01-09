@@ -15,7 +15,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, Clock } from 'lucide-react'
+import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, Clock, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -33,6 +33,7 @@ import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
 import { SLAExtensionRequestDialog } from '@/components/sla'
 import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
+import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
 import {
     Dialog,
     DialogContent,
@@ -66,7 +67,7 @@ interface TicketDetail {
     ticket_number: string
     subject: string
     description: string
-    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'solved' | 'closed'
     priority: { id: string; name: string; color: string; level: number; resolution_time_hours?: number } | null
     category: { id: string; name: string } | null
     requester: { id: string; full_name: string; email: string; avatar_url?: string } | null
@@ -124,6 +125,8 @@ export default function AgentTicketHandlerPage() {
     const [showChatHistory, setShowChatHistory] = useState(false)
     const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
     const [transferDialogOpen, setTransferDialogOpen] = useState(false)
+    const [showSolvedModal, setShowSolvedModal] = useState(false)
+    const [showCloseDialog, setShowCloseDialog] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -279,19 +282,66 @@ export default function AgentTicketHandlerPage() {
         }
     }
 
+    const handleMarkSolved = async (solutionSummary: string) => {
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    new_status: 'solved',
+                    solution_summary: solutionSummary
+                }),
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to mark as solved')
+            }
+
+            toast({
+                title: 'تم',
+                description: 'تم وضع علامة محلولة على التذكرة. تم إشعار العميل للتقييم.',
+            })
+
+            setShowSolvedModal(false)
+            loadTicketDetails()
+        } catch (error: any) {
+            toast({
+                title: 'فشل في وضع علامة محلولة',
+                description: error.message || 'حدث خطأ',
+                variant: 'destructive',
+            })
+            throw error
+        }
+    }
+
     const handleStatusChange = async () => {
         if (!selectedStatus || selectedStatus === ticket?.status) return
+
+        // Prevent direct transition to solved via dropdown
+        if (selectedStatus === 'solved') {
+            toast({
+                title: 'تنبيه',
+                description: 'يرجى استخدام زر "وضع علامة محلولة" لتقديم ملخص الحل',
+                variant: 'default',
+            })
+            setSelectedStatus(ticket?.status || '')
+            return
+        }
 
         try {
             setUpdatingStatus(true)
 
-            const response = await fetch(`/api/agent/tickets/${ticketId}/status`, {
-                method: 'PATCH',
+            const response = await fetch(`/api/tickets/${ticketId}/status`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: selectedStatus }),
+                body: JSON.stringify({ new_status: selectedStatus }),
             })
 
-            if (!response.ok) throw new Error('Failed to update status')
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to update status')
+            }
 
             toast({
                 title: 'تم تحديث الحالة',
@@ -299,14 +349,46 @@ export default function AgentTicketHandlerPage() {
             })
 
             loadTicketDetails()
-        } catch (error) {
+        } catch (error: any) {
             toast({
                 title: 'فشل في تحديث الحالة',
-                description: 'حدث خطأ أثناء تغيير الحالة',
+                description: error.message || 'حدث خطأ أثناء تغيير الحالة',
                 variant: 'destructive',
             })
         } finally {
             setUpdatingStatus(false)
+        }
+    }
+
+    const handleCloseTicket = async (reason: string) => {
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    new_status: 'closed',
+                    reason: reason
+                }),
+            })
+
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to close ticket')
+            }
+
+            toast({
+                title: 'تم',
+                description: 'تم إغلاق التذكرة',
+            })
+
+            setShowCloseDialog(false)
+            loadTicketDetails()
+        } catch (error: any) {
+            toast({
+                title: 'فشل في إغلاق التذكرة',
+                description: error.message || 'حدث خطأ',
+                variant: 'destructive',
+            })
         }
     }
 
@@ -389,7 +471,8 @@ export default function AgentTicketHandlerPage() {
                                         <option value="open">مفتوحة</option>
                                         <option value="in_progress">قيد المعالجة</option>
                                         <option value="pending">معلقة</option>
-                                        <option value="resolved">محلولة</option>
+                                        <option value="solved">محلولة</option>
+                                        <option value="resolved">محلولة (قديم)</option>
                                         <option value="closed">مغلقة</option>
                                     </select>
                                     {selectedStatus !== ticket.status && (
@@ -565,6 +648,17 @@ export default function AgentTicketHandlerPage() {
                                 </Button>
                             )}
 
+                            {/* Mark as Solved Button - Only show for in_progress tickets assigned to current user */}
+                            {ticket.status === 'in_progress' && isAssignedToMe && (
+                                <Button
+                                    className="w-full justify-start bg-purple-600 hover:bg-purple-700 text-white"
+                                    onClick={() => setShowSolvedModal(true)}
+                                >
+                                    <Sparkles className="ml-2 h-4 w-4" />
+                                    وضع علامة محلولة
+                                </Button>
+                            )}
+
                             <Button
                                 variant="outline"
                                 className="w-full justify-start"
@@ -590,10 +684,18 @@ export default function AgentTicketHandlerPage() {
                                 <UserX className="ml-2 h-4 w-4" />
                                 تحويل
                             </Button>
-                            <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive">
-                                <X className="ml-2 h-4 w-4" />
-                                إغلاق التذكرة
-                            </Button>
+
+                            {/* Close Button - Hidden for solved/resolved tickets */}
+                            {ticket.status !== 'closed' && ticket.status !== 'solved' && ticket.status !== 'resolved' && (
+                                <Button
+                                    variant="outline"
+                                    className="w-full justify-start text-destructive hover:text-destructive"
+                                    onClick={() => setShowCloseDialog(true)}
+                                >
+                                    <X className="ml-2 h-4 w-4" />
+                                    إغلاق التذكرة
+                                </Button>
+                            )}
                         </CardContent>
                     </Card>
                 </div>
@@ -638,6 +740,72 @@ export default function AgentTicketHandlerPage() {
                 onOpenChange={setTransferDialogOpen}
                 onSuccess={() => loadTicketDetails()}
             />
+
+            {/* Mark as Solved Modal */}
+            <MarkSolvedModal
+                ticketId={ticket.id}
+                ticketNumber={ticket.ticket_number}
+                open={showSolvedModal}
+                onOpenChange={setShowSolvedModal}
+                onSubmit={handleMarkSolved}
+            />
+
+            {/* Close Ticket Dialog */}
+            <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>إغلاق التذكرة؟</DialogTitle>
+                        <DialogDescription>
+                            هل أنت متأكد من إغلاق التذكرة <strong>#{ticket.ticket_number}</strong>؟
+                            {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
+                                <>
+                                    <br /><br />
+                                    يرجى تقديم سبب لإغلاق التذكرة:
+                                </>
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {(user?.role === 'support_manager' || user?.role === 'system_admin') ? (
+                        <>
+                            <Textarea
+                                placeholder="سبب إغلاق التذكرة..."
+                                id="close-reason"
+                                className="min-h-[100px]"
+                            />
+                            <DialogFooter>
+                                <Button variant="outline" onClick={() => setShowCloseDialog(false)}>
+                                    إلغاء
+                                </Button>
+                                <Button
+                                    onClick={() => {
+                                        const reason = (document.getElementById('close-reason') as HTMLTextAreaElement)?.value
+                                        if (reason && reason.trim().length >= 20) {
+                                            handleCloseTicket(reason)
+                                        } else {
+                                            toast({
+                                                title: 'خطأ',
+                                                description: 'يجب أن يكون السبب 20 حرفاً على الأقل',
+                                                variant: 'destructive'
+                                            })
+                                        }
+                                    }}
+                                >
+                                    إغلاق التذكرة
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    ) : (
+                        <DialogFooter>
+                            <Button variant="outline" onClick={() => setShowCloseDialog(false)}>
+                                إلغاء
+                            </Button>
+                            <Button onClick={() => handleCloseTicket('Closed by agent')}>
+                                إغلاق التذكرة
+                            </Button>
+                        </DialogFooter>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

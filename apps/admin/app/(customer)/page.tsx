@@ -11,7 +11,7 @@ export default function CustomerHomePage() {
     const router = useRouter()
 
     useEffect(() => {
-        router.replace('/tickets')
+        router.replace('/my-tickets')
     }, [router])
 
     return (

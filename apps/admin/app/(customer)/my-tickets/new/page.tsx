@@ -1,21 +1,19 @@
 /**
- * Create New Ticket Page
+ * Create New Ticket Page - DARK MODE COMPATIBLE
  * 
- * Form for customers to submit new support tickets.
- * Includes validation, category selection, priority modes, SLA preview, and file attachments.
+ * Uses theme-aware colors for proper dark mode support
  */
 
 'use client'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Upload, X, Clock } from 'lucide-react'
+import { ArrowRight, Upload, X, Clock, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
 import { useToast } from '@/components/ui/use-toast'
 
 interface Category {
@@ -67,7 +65,6 @@ export default function NewTicketPage() {
     const loadFormData = async () => {
         try {
             setLoading(true)
-            // Load categories, priorities, and ticket settings
             const [categoriesRes, prioritiesRes, settingsRes] = await Promise.all([
                 fetch('/api/customer/categories'),
                 fetch('/api/customer/priorities'),
@@ -82,7 +79,6 @@ export default function NewTicketPage() {
             if (prioritiesRes.ok) {
                 const priData = await prioritiesRes.json()
                 setPriorities(priData.data || [])
-                // Set default priority (normal/medium) only if manual mode or not loaded yet
                 const normalPriority = priData.data?.find((p: Priority) => p.level === 2)
                 if (normalPriority) {
                     setFormData(prev => ({ ...prev, priority_id: normalPriority.id }))
@@ -100,13 +96,10 @@ export default function NewTicketPage() {
         }
     }
 
-    // Handle category change - auto-populate priority based on mode
     const handleCategoryChange = (categoryId: string) => {
         setFormData(prev => ({ ...prev, category_id: categoryId }))
-
         const selectedCategory = categories.find(c => c.id === categoryId)
 
-        // Auto-populate priority from category's default if applicable
         if (
             selectedCategory?.default_priority_id &&
             (ticketSettings?.priority_mode === 'auto' || ticketSettings?.priority_mode === 'semi_auto')
@@ -115,20 +108,13 @@ export default function NewTicketPage() {
         }
     }
 
-    // Get current selected priority info
     const selectedPriority = priorities.find(p => p.id === formData.priority_id)
 
-    // Determine if priority field should be shown
     const shouldShowPrioritySelector = () => {
-        if (!ticketSettings) return true // Default: show
+        if (!ticketSettings) return true
         if (ticketSettings.allow_customer_priority_selection) return true
         if (ticketSettings.priority_mode === 'manual') return true
         return false
-    }
-
-    // Determine if priority suggestion should be shown (semi-auto mode)
-    const shouldShowPrioritySuggestion = () => {
-        return ticketSettings?.priority_mode === 'semi_auto' && !ticketSettings?.allow_customer_priority_selection
     }
 
     const validate = () => {
@@ -137,16 +123,12 @@ export default function NewTicketPage() {
         if (!formData.subject || formData.subject.length < 5) {
             newErrors.subject = 'الموضوع يجب أن يكون 5 أحرف على الأقل'
         }
-
         if (!formData.category_id) {
             newErrors.category_id = 'يرجى اختيار تصنيف'
         }
-
         if (!formData.description || formData.description.length < 20) {
             newErrors.description = 'الوصف يجب أن يكون 20 حرف على الأقل'
         }
-
-        // Priority validation only in manual mode
         if (ticketSettings?.priority_mode === 'manual' && !formData.priority_id) {
             newErrors.priority_id = 'يرجى اختيار الأولوية'
         }
@@ -157,7 +139,6 @@ export default function NewTicketPage() {
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || [])
-        // Limit to 5 files, max 10MB each
         const validFiles = files.filter(f => f.size <= 10 * 1024 * 1024).slice(0, 5)
         setAttachments(prev => [...prev, ...validFiles].slice(0, 5))
     }
@@ -172,7 +153,7 @@ export default function NewTicketPage() {
         if (!validate()) {
             toast({
                 title: 'خطأ في النموذج',
-                description: 'يرجى تصحيح الأخطاء والمحاولة مرة أخرى',
+                description: 'يرجى تصحيح الأخطاء',
                 variant: 'destructive',
             })
             return
@@ -195,22 +176,31 @@ export default function NewTicketPage() {
             const result = await response.json()
 
             toast({
-                title: 'تم إنشاء التذكرة بنجاح',
+                title: 'تم إنشاء التذكرة',
                 description: `رقم التذكرة: #${result.data.ticket_number}`,
             })
 
-            // Redirect to customer ticket detail
             router.push(`/my-tickets/${result.data.id}`)
         } catch (error: any) {
             toast({
-                title: 'فشل في إنشاء التذكرة',
-                description: error.message || 'حدث خطأ غير متوقع',
+                title: 'فشل في الإنشاء',
+                description: error.message || 'حدث خطأ',
                 variant: 'destructive',
             })
         } finally {
             setSubmitting(false)
         }
     }
+
+    const leafCategories = categories
+        .filter(cat => !categories.some(c => c.parent_id === cat.id))
+        .map(cat => {
+            const parent = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null
+            return {
+                ...cat,
+                displayName: parent ? `${parent.name} > ${cat.name}` : cat.name
+            }
+        })
 
     if (loading) {
         return (
@@ -221,238 +211,190 @@ export default function NewTicketPage() {
     }
 
     return (
-        <div className="mx-auto max-w-3xl space-y-6">
-            <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                    <ArrowRight className="h-5 w-5" />
+        <div className="max-w-2xl mx-auto px-4 py-4">
+            {/* Header */}
+            <div className="flex items-center gap-2 mb-4">
+                <Button variant="ghost" size="sm" onClick={() => router.back()}>
+                    <ArrowRight className="h-4 w-4" />
                 </Button>
                 <div>
-                    <h1 className="text-3xl font-bold">طلب دعم جديد</h1>
-                    <p className="text-muted-foreground">املأ النموذج أدناه لإرسال طلب الدعم</p>
+                    <h1 className="text-lg font-bold text-foreground">طلب دعم جديد</h1>
+                    <p className="text-xs text-muted-foreground">أرسل استفسارك أو مشكلتك</p>
                 </div>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>تفاصيل الطلب</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        {/* Subject */}
-                        <div className="space-y-2">
-                            <Label htmlFor="subject">
-                                الموضوع <span className="text-destructive">*</span>
-                            </Label>
-                            <Input
-                                id="subject"
-                                value={formData.subject}
-                                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                                placeholder="مثال: مشكلة في تسجيل الدخول"
-                                className={errors.subject ? 'border-destructive' : ''}
-                            />
-                            {errors.subject && (
-                                <p className="text-sm text-destructive">{errors.subject}</p>
-                            )}
-                        </div>
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Subject */}
+                <div className="space-y-1.5">
+                    <Label htmlFor="subject" className="text-sm">
+                        الموضوع <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                        id="subject"
+                        value={formData.subject}
+                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                        placeholder="مثال: مشكلة في تسجيل الدخول"
+                        className={`h-9 text-sm ${errors.subject ? 'border-destructive' : ''}`}
+                    />
+                    {errors.subject && (
+                        <p className="text-xs text-destructive">{errors.subject}</p>
+                    )}
+                </div>
 
-                        {/* Category */}
-                        <div className="space-y-2">
-                            <Label htmlFor="category">
-                                التصنيف <span className="text-destructive">*</span>
-                            </Label>
-                            <select
-                                id="category"
-                                value={formData.category_id}
-                                onChange={(e) => handleCategoryChange(e.target.value)}
-                                className={`w-full rounded-md border ${errors.category_id ? 'border-destructive' : 'border-input'
-                                    } bg-background px-3 py-2`}
-                            >
-                                <option value="">اختر التصنيف...</option>
-                                {/* Only show leaf categories (those without children) */}
-                                {categories
-                                    .filter(cat => {
-                                        // A category is a leaf if no other category has it as parent
-                                        const hasChildren = categories.some(c => c.parent_id === cat.id)
-                                        return !hasChildren
-                                    })
-                                    .map((cat) => {
-                                        // Find parent name for context if it has a parent
-                                        const parent = cat.parent_id ? categories.find(c => c.id === cat.parent_id) : null
-                                        const displayName = parent ? `${parent.name} - ${cat.name}` : cat.name
-                                        return (
-                                            <option key={cat.id} value={cat.id}>
-                                                {displayName}
-                                            </option>
-                                        )
-                                    })}
-                            </select>
-                            {errors.category_id && (
-                                <p className="text-sm text-destructive">{errors.category_id}</p>
-                            )}
-                        </div>
+                {/* Category */}
+                <div className="space-y-1.5">
+                    <Label htmlFor="category" className="text-sm">
+                        التصنيف <span className="text-destructive">*</span>
+                    </Label>
+                    <select
+                        id="category"
+                        value={formData.category_id}
+                        onChange={(e) => handleCategoryChange(e.target.value)}
+                        className={`w-full h-9 rounded-md border text-sm px-3 bg-background text-foreground ${errors.category_id ? 'border-destructive' : 'border-input'
+                            }`}
+                    >
+                        <option value="">اختر التصنيف...</option>
+                        {leafCategories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                                {cat.displayName}
+                            </option>
+                        ))}
+                    </select>
+                    {errors.category_id && (
+                        <p className="text-xs text-destructive">{errors.category_id}</p>
+                    )}
+                </div>
 
-                        {/* Priority - Conditional Rendering Based on Mode */}
-                        {shouldShowPrioritySelector() && (
-                            <div className="space-y-2">
-                                <Label>
-                                    الأولوية
-                                    {ticketSettings?.priority_mode === 'manual' && (
-                                        <span className="text-destructive"> *</span>
-                                    )}
-                                </Label>
-                                <div className="flex gap-4 flex-wrap">
-                                    {priorities.map((priority) => (
-                                        <label key={priority.id} className="flex items-center gap-2 cursor-pointer">
-                                            <input
-                                                type="radio"
-                                                name="priority"
-                                                value={priority.id}
-                                                checked={formData.priority_id === priority.id}
-                                                onChange={(e) =>
-                                                    setFormData({ ...formData, priority_id: e.target.value })
-                                                }
-                                                className="h-4 w-4"
-                                            />
-                                            <span
-                                                className="flex items-center gap-1"
-                                                style={{ color: priority.color }}
-                                            >
-                                                {priority.name}
-                                            </span>
-                                        </label>
-                                    ))}
+                {/* Priority */}
+                {shouldShowPrioritySelector() && priorities.length > 0 && (
+                    <div className="space-y-1.5">
+                        <Label className="text-sm">الأولوية</Label>
+                        <div className="flex flex-wrap gap-2">
+                            {priorities.map((priority) => (
+                                <button
+                                    key={priority.id}
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, priority_id: priority.id })}
+                                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${formData.priority_id === priority.id
+                                            ? 'ring-2 ring-offset-2 ring-offset-background'
+                                            : 'opacity-60 hover:opacity-100'
+                                        }`}
+                                    style={{
+                                        backgroundColor: `${priority.color}20`,
+                                        color: priority.color,
+                                        borderColor: priority.color,
+                                    }}
+                                >
+                                    {priority.name}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* SLA Preview */}
+                {ticketSettings?.show_sla_preview && selectedPriority && formData.category_id && (
+                    <Card className="bg-muted/50 border-dashed">
+                        <CardContent className="p-3">
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <Clock className="h-3.5 w-3.5" />
+                                <span>SLA المتوقع:</span>
+                                {selectedPriority.response_time_hours && (
+                                    <span>استجابة {selectedPriority.response_time_hours}س</span>
+                                )}
+                                {selectedPriority.response_time_hours && selectedPriority.resolution_time_hours && (
+                                    <span>•</span>
+                                )}
+                                {selectedPriority.resolution_time_hours && (
+                                    <span>حل {selectedPriority.resolution_time_hours}س</span>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {/* Description */}
+                <div className="space-y-1.5">
+                    <Label htmlFor="description" className="text-sm">
+                        وصف المشكلة <span className="text-destructive">*</span>
+                    </Label>
+                    <Textarea
+                        id="description"
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        placeholder="اشرح المشكلة بالتفصيل..."
+                        rows={4}
+                        className={`text-sm ${errors.description ? 'border-destructive' : ''}`}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                        {errors.description ? (
+                            <span className="text-destructive">{errors.description}</span>
+                        ) : (
+                            <span>اكتب 20 حرف على الأقل</span>
+                        )}
+                        <span>{formData.description.length}/5000</span>
+                    </div>
+                </div>
+
+                {/* Attachments */}
+                <div className="space-y-1.5">
+                    <Label className="text-sm">المرفقات (اختياري)</Label>
+                    <label
+                        htmlFor="file-upload"
+                        className="flex cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-border p-3 transition hover:border-muted-foreground text-sm text-muted-foreground"
+                    >
+                        <Upload className="h-4 w-4" />
+                        اختر ملفات (حد أقصى 5)
+                        <input
+                            id="file-upload"
+                            type="file"
+                            multiple
+                            onChange={handleFileChange}
+                            className="hidden"
+                            accept="image/*,.pdf,.doc,.docx"
+                        />
+                    </label>
+                    {attachments.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                            {attachments.map((file, index) => (
+                                <div
+                                    key={index}
+                                    className="flex items-center gap-1 bg-muted rounded px-2 py-1 text-xs"
+                                >
+                                    <span className="truncate max-w-[150px] text-foreground">{file.name}</span>
+                                    <button type="button" onClick={() => removeFile(index)}>
+                                        <X className="h-3 w-3 text-muted-foreground hover:text-destructive" />
+                                    </button>
                                 </div>
-                                {errors.priority_id && (
-                                    <p className="text-sm text-destructive">{errors.priority_id}</p>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Priority Suggestion (Semi-Auto Mode) */}
-                        {shouldShowPrioritySuggestion() && selectedPriority && (
-                            <div className="rounded-lg border bg-muted/50 p-3">
-                                <p className="text-sm text-muted-foreground mb-2">
-                                    الأولوية المقترحة بناءً على نوع المشكلة:
-                                </p>
-                                <Badge
-                                    variant="outline"
-                                    style={{ borderColor: selectedPriority.color, color: selectedPriority.color }}
-                                >
-                                    {selectedPriority.name}
-                                </Badge>
-                            </div>
-                        )}
-
-                        {/* SLA Preview */}
-                        {ticketSettings?.show_sla_preview && formData.category_id && selectedPriority && (
-                            <Card className="bg-muted/30 border-dashed">
-                                <CardContent className="p-4">
-                                    <h4 className="font-medium mb-2 flex items-center gap-2">
-                                        <Clock className="h-4 w-4 text-muted-foreground" />
-                                        SLA المتوقع
-                                    </h4>
-                                    <div className="flex gap-6 text-sm">
-                                        {selectedPriority.response_time_hours && (
-                                            <div>
-                                                <span className="text-muted-foreground block">وقت الاستجابة:</span>
-                                                <span className="font-semibold text-foreground">{selectedPriority.response_time_hours} ساعة عمل</span>
-                                            </div>
-                                        )}
-                                        {selectedPriority.resolution_time_hours && (
-                                            <div>
-                                                <span className="text-muted-foreground block">وقت الحل:</span>
-                                                <span className="font-semibold text-foreground">{selectedPriority.resolution_time_hours} ساعة عمل</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
-
-                        {/* Description */}
-                        <div className="space-y-2">
-                            <Label htmlFor="description">
-                                وصف المشكلة <span className="text-destructive">*</span>
-                            </Label>
-                            <Textarea
-                                id="description"
-                                value={formData.description}
-                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                placeholder="اشرح المشكلة بالتفصيل..."
-                                rows={6}
-                                className={errors.description ? 'border-destructive' : ''}
-                            />
-                            {errors.description && (
-                                <p className="text-sm text-destructive">{errors.description}</p>
-                            )}
-                            <p className="text-xs text-muted-foreground">
-                                {formData.description.length} / 5000 حرف
-                            </p>
+                            ))}
                         </div>
+                    )}
+                </div>
 
-                        {/* Attachments */}
-                        <div className="space-y-2">
-                            <Label htmlFor="attachments">المرفقات (اختياري)</Label>
-                            <div className="space-y-2">
-                                <label
-                                    htmlFor="file-upload"
-                                    className="flex cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-muted-foreground/25 p-4 transition hover:border-muted-foreground/50"
-                                >
-                                    <Upload className="h-4 w-4" />
-                                    <span className="text-sm">اختر ملفات للرفع</span>
-                                    <input
-                                        id="file-upload"
-                                        type="file"
-                                        multiple
-                                        onChange={handleFileChange}
-                                        className="hidden"
-                                        accept="image/*,.pdf,.doc,.docx"
-                                    />
-                                </label>
-                                {attachments.length > 0 && (
-                                    <div className="space-y-2">
-                                        {attachments.map((file, index) => (
-                                            <div
-                                                key={index}
-                                                className="flex items-center justify-between rounded-md border p-2"
-                                            >
-                                                <span className="text-sm">{file.name}</span>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => removeFile(index)}
-                                                >
-                                                    <X className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                <p className="text-xs text-muted-foreground">
-                                    الحد الأقصى: 5 ملفات، 10 ميجابايت لكل ملف
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex gap-4">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => router.back()}
-                                disabled={submitting}
-                            >
-                                إلغاء
-                            </Button>
-                            <Button type="submit" disabled={submitting} className="flex-1">
-                                {submitting ? 'جارٍ الإرسال...' : 'إرسال الطلب'}
-                            </Button>
-                        </div>
-                    </form>
-                </CardContent>
-            </Card>
+                {/* Actions */}
+                <div className="flex gap-2 pt-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => router.back()}
+                        disabled={submitting}
+                        className="h-9"
+                    >
+                        إلغاء
+                    </Button>
+                    <Button type="submit" disabled={submitting} className="flex-1 h-9">
+                        {submitting ? (
+                            'جارٍ الإرسال...'
+                        ) : (
+                            <>
+                                <Send className="ml-1 h-3.5 w-3.5" />
+                                إرسال الطلب
+                            </>
+                        )}
+                    </Button>
+                </div>
+            </form>
         </div>
     )
 }
-

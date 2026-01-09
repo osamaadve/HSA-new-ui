@@ -410,10 +410,10 @@ AS $$
 DECLARE
   v_schema_name text;
 BEGIN
-  -- Get schema name for tenant
-  SELECT schema_name INTO v_schema_name 
-  FROM public.tenants 
-  WHERE id = p_tenant_id;
+  -- Get schema name for tenant (using alias to avoid ambiguity with RETURNS TABLE id column)
+  SELECT t.schema_name INTO v_schema_name 
+  FROM public.tenants t
+  WHERE t.id = p_tenant_id;
   
   IF v_schema_name IS NULL THEN
     RAISE EXCEPTION 'Tenant not found';

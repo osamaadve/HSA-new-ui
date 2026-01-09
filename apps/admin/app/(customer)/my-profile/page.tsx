@@ -1,8 +1,7 @@
 /**
- * Customer Profile Page
+ * Customer Profile Page - DARK MODE COMPATIBLE
  * 
- * View and edit customer profile information.
- * Email is read-only, but name, phone, and avatar can be updated.
+ * Uses theme-aware colors for proper dark mode support
  */
 
 'use client'
@@ -15,9 +14,17 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useToast } from '@/components/ui/use-toast'
-import { User } from 'lucide-react'
+import { User, Mail, Phone, Shield, Check, Ticket } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+
+interface TicketStats {
+    total: number
+    open: number
+    closed: number
+}
 
 export default function CustomerProfilePage() {
+    const router = useRouter()
     const { user } = useAuth()
     const { toast } = useToast()
 
@@ -27,10 +34,21 @@ export default function CustomerProfilePage() {
     })
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
+    const [hasChanges, setHasChanges] = useState(false)
+    const [originalData, setOriginalData] = useState({ name: '', phone: '' })
+    const [ticketStats, setTicketStats] = useState<TicketStats>({ total: 0, open: 0, closed: 0 })
 
     useEffect(() => {
         loadProfile()
+        loadTicketStats()
     }, [])
+
+    useEffect(() => {
+        setHasChanges(
+            formData.name !== originalData.name ||
+            formData.phone !== originalData.phone
+        )
+    }, [formData, originalData])
 
     const loadProfile = async () => {
         try {
@@ -40,10 +58,12 @@ export default function CustomerProfilePage() {
             if (!response.ok) throw new Error('Failed to load profile')
 
             const data = await response.json()
-            setFormData({
+            const profile = {
                 name: data.data.name || '',
                 phone: data.data.phone || '',
-            })
+            }
+            setFormData(profile)
+            setOriginalData(profile)
         } catch (error) {
             console.error('Error loading profile:', error)
         } finally {
@@ -51,8 +71,28 @@ export default function CustomerProfilePage() {
         }
     }
 
+    const loadTicketStats = async () => {
+        try {
+            const response = await fetch('/api/customer/tickets')
+            if (!response.ok) return
+
+            const data = await response.json()
+            const tickets = data.data || []
+
+            setTicketStats({
+                total: tickets.length,
+                open: tickets.filter((t: any) => ['open', 'in_progress', 'pending'].includes(t.status)).length,
+                closed: tickets.filter((t: any) => ['closed', 'resolved'].includes(t.status)).length,
+            })
+        } catch (error) {
+            console.error('Error loading ticket stats:', error)
+        }
+    }
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+
+        if (!hasChanges) return
 
         try {
             setSaving(true)
@@ -63,23 +103,31 @@ export default function CustomerProfilePage() {
                 body: JSON.stringify(formData),
             })
 
-            if (!response.ok) {
-                throw new Error('Failed to update profile')
-            }
+            if (!response.ok) throw new Error('Failed to update profile')
 
+            setOriginalData(formData)
             toast({
-                title: 'تم تحديث الملف الشخصي',
-                description: 'تم حفظ التغييرات بنجاح',
+                title: 'تم الحفظ',
+                description: 'تم تحديث الملف الشخصي بنجاح',
             })
         } catch (error) {
             toast({
-                title: 'فشل في تحديث الملف الشخصي',
-                description: 'حدث خطأ أثناء حفظ التغييرات',
+                title: 'فشل الحفظ',
+                description: 'حدث خطأ أثناء الحفظ',
                 variant: 'destructive',
             })
         } finally {
             setSaving(false)
         }
+    }
+
+    const getInitials = (name: string) => {
+        return name
+            .split(' ')
+            .map(n => n[0])
+            .join('')
+            .toUpperCase()
+            .slice(0, 2)
     }
 
     if (loading) {
@@ -91,60 +139,93 @@ export default function CustomerProfilePage() {
     }
 
     return (
-        <div className="mx-auto max-w-2xl space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold">الملف الشخصي</h1>
-                <p className="text-muted-foreground">إدارة معلومات حسابك</p>
+        <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
+            {/* Profile Header */}
+            <div className="text-center pb-4 border-b border-border">
+                <Avatar className="h-20 w-20 mx-auto mb-3">
+                    <AvatarImage src={user?.avatar_url} />
+                    <AvatarFallback className="bg-primary text-primary-foreground text-xl">
+                        {formData.name ? getInitials(formData.name) : <User className="h-8 w-8" />}
+                    </AvatarFallback>
+                </Avatar>
+                <h1 className="text-lg font-bold text-foreground">{formData.name || 'المستخدم'}</h1>
+                <p className="text-sm text-muted-foreground">{user?.email}</p>
+                <div className="flex justify-center gap-1 mt-2">
+                    <span className="inline-flex items-center gap-1 bg-muted text-muted-foreground text-xs px-2 py-1 rounded-full">
+                        <Shield className="h-3 w-3" />
+                        عميل
+                    </span>
+                </div>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>المعلومات الشخصية</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        {/* Avatar */}
-                        <div className="flex items-center gap-4">
-                            <Avatar className="h-20 w-20">
-                                <AvatarImage src={user?.avatar_url} />
-                                <AvatarFallback>
-                                    <User className="h-10 w-10" />
-                                </AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <p className="font-medium">{formData.name || 'المستخدم'}</p>
-                                <p className="text-sm text-muted-foreground">{user?.email}</p>
-                            </div>
-                        </div>
+            {/* Quick Stats */}
+            <div className="grid grid-cols-3 gap-2">
+                <button
+                    onClick={() => router.push('/my-tickets')}
+                    className="bg-muted hover:bg-muted/80 rounded-lg p-3 text-center transition-colors"
+                >
+                    <div className="text-xl font-bold text-foreground">{ticketStats.total}</div>
+                    <div className="text-xs text-muted-foreground">إجمالي التذاكر</div>
+                </button>
+                <button
+                    onClick={() => router.push('/my-tickets?status=open')}
+                    className="bg-blue-500/10 dark:bg-blue-500/20 hover:bg-blue-500/20 dark:hover:bg-blue-500/30 rounded-lg p-3 text-center transition-colors"
+                >
+                    <div className="text-xl font-bold text-blue-600 dark:text-blue-400">{ticketStats.open}</div>
+                    <div className="text-xs text-muted-foreground">مفتوحة</div>
+                </button>
+                <button
+                    onClick={() => router.push('/my-tickets?status=closed')}
+                    className="bg-green-500/10 dark:bg-green-500/20 hover:bg-green-500/20 dark:hover:bg-green-500/30 rounded-lg p-3 text-center transition-colors"
+                >
+                    <div className="text-xl font-bold text-green-600 dark:text-green-400">{ticketStats.closed}</div>
+                    <div className="text-xs text-muted-foreground">مغلقة</div>
+                </button>
+            </div>
 
+            {/* Edit Form */}
+            <Card>
+                <CardHeader className="pb-2 pt-4 px-4">
+                    <CardTitle className="text-sm font-semibold">المعلومات الشخصية</CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pb-4">
+                    <form onSubmit={handleSubmit} className="space-y-4">
                         {/* Name */}
-                        <div className="space-y-2">
-                            <Label htmlFor="name">الاسم الكامل</Label>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="name" className="text-sm flex items-center gap-1">
+                                <User className="h-3.5 w-3.5" />
+                                الاسم الكامل
+                            </Label>
                             <Input
                                 id="name"
                                 value={formData.name}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 placeholder="أدخل اسمك الكامل"
+                                className="h-9 text-sm"
                             />
                         </div>
 
                         {/* Email (Read-only) */}
-                        <div className="space-y-2">
-                            <Label htmlFor="email">البريد الإلكتروني</Label>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="email" className="text-sm flex items-center gap-1">
+                                <Mail className="h-3.5 w-3.5" />
+                                البريد الإلكتروني
+                            </Label>
                             <Input
                                 id="email"
                                 value={user?.email || ''}
                                 disabled
-                                className="bg-muted"
+                                className="h-9 text-sm bg-muted"
                             />
-                            <p className="text-xs text-muted-foreground">
-                                لا يمكن تغيير البريد الإلكتروني
-                            </p>
+                            <p className="text-[10px] text-muted-foreground">لا يمكن تغيير البريد الإلكتروني</p>
                         </div>
 
                         {/* Phone */}
-                        <div className="space-y-2">
-                            <Label htmlFor="phone">رقم الهاتف</Label>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="phone" className="text-sm flex items-center gap-1">
+                                <Phone className="h-3.5 w-3.5" />
+                                رقم الهاتف
+                            </Label>
                             <Input
                                 id="phone"
                                 type="tel"
@@ -152,26 +233,53 @@ export default function CustomerProfilePage() {
                                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                                 placeholder="+966 50 123 4567"
                                 dir="ltr"
+                                className="h-9 text-sm"
                             />
                         </div>
 
-                        {/* Role Badge */}
-                        <div className="space-y-2">
-                            <Label>الدور</Label>
-                            <div className="flex items-center gap-2">
-                                <div className="rounded-md bg-gray-100 px-3 py-2 text-sm font-medium text-gray-700">
-                                    عميل
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex justify-end">
-                            <Button type="submit" disabled={saving}>
-                                {saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}
-                            </Button>
-                        </div>
+                        {/* Save Button */}
+                        <Button
+                            type="submit"
+                            disabled={saving || !hasChanges}
+                            className="w-full h-9"
+                        >
+                            {saving ? (
+                                'جارٍ الحفظ...'
+                            ) : hasChanges ? (
+                                <>
+                                    <Check className="ml-1 h-3.5 w-3.5" />
+                                    حفظ التغييرات
+                                </>
+                            ) : (
+                                'لا توجد تغييرات'
+                            )}
+                        </Button>
                     </form>
+                </CardContent>
+            </Card>
+
+            {/* Quick Actions */}
+            <Card>
+                <CardContent className="p-4">
+                    <h3 className="text-sm font-semibold mb-3 text-foreground">إجراءات سريعة</h3>
+                    <div className="space-y-2">
+                        <Button
+                            variant="outline"
+                            className="w-full h-9 justify-start text-sm"
+                            onClick={() => router.push('/my-tickets/new')}
+                        >
+                            <Ticket className="ml-2 h-4 w-4" />
+                            إنشاء تذكرة جديدة
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="w-full h-9 justify-start text-sm"
+                            onClick={() => router.push('/my-tickets')}
+                        >
+                            <Ticket className="ml-2 h-4 w-4" />
+                            عرض جميع التذاكر
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>

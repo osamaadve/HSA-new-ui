@@ -1,4 +1,4 @@
-export type TicketStatus = "open" | "in_progress" | "pending" | "resolved" | "closed"
+export type TicketStatus = "open" | "in_progress" | "pending" | "resolved" | "solved" | "closed"
 
 export interface TicketPriority {
     id: string
@@ -69,7 +69,7 @@ export interface Ticket {
     resolved_at?: string
     closed_at?: string
     first_response_at?: string
-    
+
     // SLA Fields (dual deadline tracking)
     sla_deadline?: string           // Primary deadline (backward compat, usually = resolution_due_at)
     response_due_at?: string        // First response deadline
@@ -183,7 +183,7 @@ export interface SLAExtensionRequest {
     request_number: number
     created_at: string
     updated_at: string
-    
+
     // Expanded relations
     requester?: {
         id: string

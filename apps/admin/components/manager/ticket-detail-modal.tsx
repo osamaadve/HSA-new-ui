@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import { StatusHistoryTimeline } from "@/components/tickets/status-history-timeline"
 import { motion, AnimatePresence } from "framer-motion"
 import {
     X, Clock, User, Users, Tag, Calendar, MessageSquare,
@@ -757,6 +758,19 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                             </>
                                         )}
 
+
+
+                                        <Separator />
+
+                                        {/* Status History Timeline */}
+                                        <div>
+                                            <div className="flex items-center gap-2 mb-3">
+                                                <History className="h-4 w-4 text-primary" />
+                                                <h3 className="font-semibold text-sm">سجل حالة التذكرة</h3>
+                                            </div>
+                                            <StatusHistoryTimeline ticketId={ticket.id} />
+                                        </div>
+
                                         <Separator />
 
                                         {/* Messages Section */}
@@ -901,8 +915,9 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                         )}
                     </motion.div>
                 </>
-            )}
-        </AnimatePresence>
+            )
+            }
+        </AnimatePresence >
     )
 }
 

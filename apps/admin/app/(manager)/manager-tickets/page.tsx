@@ -1,9 +1,9 @@
 /**
  * Enhanced Manager Tickets Page
  * 
- * Advanced ticket management for support managers:
+ * Advanced ticket management and dashboard for support managers:
+ * - Dashboard with metrics & trends
  * - Server-side filtering and pagination
- * - Table view with sortable columns
  * - Bulk actions (assign, change priority, escalate)
  * - Visual priority/status indicators
  * - SLA status highlighting
@@ -19,11 +19,12 @@ import {
     RefreshCw, Search, Filter,
     UserPlus, AlertTriangle, Clock,
     CheckCircle2, XCircle, Loader2, ChevronDown,
-    Tag
+    Tag, BarChart3, List
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -36,6 +37,8 @@ import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { TicketsTable } from '@/components/shared/tickets-table'
 import { AdvancedFilters } from '@/components/shared/advanced-filters'
 import { TicketDetailModal } from '@/components/manager/ticket-detail-modal'
+import { EvaluationMetrics } from '@/components/dashboard/evaluation-metrics'
+import { TicketTrendsChart } from '@/components/dashboard/ticket-trends-chart'
 
 interface Ticket {
     id: string
@@ -67,14 +70,6 @@ const statusConfig = {
     closed: { label: 'مغلقة', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: XCircle },
 }
 
-// Priority configuration
-const priorityConfig = {
-    critical: { label: 'حرج', color: 'bg-rose-500 text-white', ring: 'ring-rose-500' },
-    high: { label: 'عالي', color: 'bg-orange-500 text-white', ring: 'ring-orange-500' },
-    medium: { label: 'متوسط', color: 'bg-amber-500 text-white', ring: 'ring-amber-500' },
-    low: { label: 'منخفض', color: 'bg-slate-400 text-white', ring: 'ring-slate-400' },
-}
-
 export default function ManagerTicketsPage() {
     const router = useRouter()
     const [tickets, setTickets] = useState<Ticket[]>([])
@@ -91,6 +86,10 @@ export default function ManagerTicketsPage() {
     const [totalCount, setTotalCount] = useState(0)
     const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
     const [loadingPriorities, setLoadingPriorities] = useState(true)
+
+    // Dashboard State
+    const [trendData, setTrendData] = useState<any[]>([])
+    const [loadingTrends, setLoadingTrends] = useState(false)
 
     // Ticket detail modal state
     const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
@@ -129,6 +128,21 @@ export default function ManagerTicketsPage() {
         }
     }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent])
 
+    const loadTrends = async () => {
+        try {
+            setLoadingTrends(true)
+            const response = await fetch('/api/manager/metrics/trends')
+            if (response.ok) {
+                const result = await response.json()
+                setTrendData(result.data || [])
+            }
+        } catch (error) {
+            console.error('Error loading trends:', error)
+        } finally {
+            setLoadingTrends(false)
+        }
+    }
+
     // Load priorities from database
     useEffect(() => {
         const loadPriorities = async () => {
@@ -151,6 +165,7 @@ export default function ManagerTicketsPage() {
             }
         }
         loadPriorities()
+        loadTrends()
     }, [])
 
     // Load agents list
@@ -174,7 +189,10 @@ export default function ManagerTicketsPage() {
     }, [])
 
     // Realtime updates for ticket changes
-    useTicketListRealtime(() => loadTickets())
+    useTicketListRealtime(() => {
+        loadTickets()
+        loadTrends() // Optionally refresh trends
+    })
 
     useEffect(() => {
         loadTickets()
@@ -202,9 +220,7 @@ export default function ManagerTicketsPage() {
         setCurrentPage(1)
     }
 
-    const hasActiveFilters = searchQuery || selectedStatuses.length > 0 || selectedPriorities.length > 0 || selectedAgent !== ''
-
-    // Stats summary
+    // Stats summary for the Tickets Tab
     const stats = useMemo(() => {
         const open = tickets.filter(t => t.status === 'open').length
         const inProgress = tickets.filter(t => t.status === 'in_progress').length
@@ -219,148 +235,180 @@ export default function ManagerTicketsPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
         >
-            {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">إدارة التذاكر</h1>
                     <p className="text-muted-foreground">
-                        {totalCount} تذكرة • {stats.unassigned} غير مسندة
+                        لوحة التحكم وإدارة تذاكر الدعم الفني
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => loadTickets(true)}
+                        onClick={() => {
+                            loadTickets(true)
+                            loadTrends()
+                        }}
                         disabled={refreshing}
                         className="gap-2"
                     >
                         <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-                        تحديث
+                        تحديث البيانات
                     </Button>
                 </div>
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs text-muted-foreground">مفتوحة</p>
-                                <p className="text-2xl font-bold text-blue-600">{stats.open}</p>
-                            </div>
-                            <Clock className="h-8 w-8 text-blue-500/50" />
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs text-muted-foreground">قيد المعالجة</p>
-                                <p className="text-2xl font-bold text-amber-600">{stats.inProgress}</p>
-                            </div>
-                            <Loader2 className="h-8 w-8 text-amber-500/50" />
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className="bg-gradient-to-br from-rose-500/10 to-transparent border-rose-200/50">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs text-muted-foreground">تصعيدات</p>
-                                <p className="text-2xl font-bold text-rose-600">{stats.escalated}</p>
-                            </div>
-                            <AlertTriangle className="h-8 w-8 text-rose-500/50" />
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-200/50">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-xs text-muted-foreground">غير مسندة</p>
-                                <p className="text-2xl font-bold text-orange-600">{stats.unassigned}</p>
-                            </div>
-                            <UserPlus className="h-8 w-8 text-orange-500/50" />
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+            <Tabs defaultValue="tickets" className="space-y-6">
+                <TabsList className="grid w-full max-w-[400px] grid-cols-2">
+                    <TabsTrigger value="tickets" className="gap-2">
+                        <List className="h-4 w-4" />
+                        قائمة التذاكر
+                    </TabsTrigger>
+                    <TabsTrigger value="dashboard" className="gap-2">
+                        <BarChart3 className="h-4 w-4" />
+                        التحليلات والمؤشرات
+                    </TabsTrigger>
+                </TabsList>
 
-            {/* Search & Advanced Filters */}
-            <Card>
-                <CardContent className="p-4">
-                    <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
-                        {/* Search - Takes more space */}
-                        <div className="relative flex-1">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="بحث في التذاكر..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                <TabsContent value="tickets" className="space-y-6">
+                    {/* Quick Stats - Only for List View */}
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">مفتوحة</p>
+                                        <p className="text-2xl font-bold text-blue-600">{stats.open}</p>
+                                    </div>
+                                    <Clock className="h-8 w-8 text-blue-500/50" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">قيد المعالجة</p>
+                                        <p className="text-2xl font-bold text-amber-600">{stats.inProgress}</p>
+                                    </div>
+                                    <Loader2 className="h-8 w-8 text-amber-500/50" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card className="bg-gradient-to-br from-rose-500/10 to-transparent border-rose-200/50">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">تصعيدات</p>
+                                        <p className="text-2xl font-bold text-rose-600">{stats.escalated}</p>
+                                    </div>
+                                    <AlertTriangle className="h-8 w-8 text-rose-500/50" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-200/50">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">غير مسندة</p>
+                                        <p className="text-2xl font-bold text-orange-600">{stats.unassigned}</p>
+                                    </div>
+                                    <UserPlus className="h-8 w-8 text-orange-500/50" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                    {/* Search & Advanced Filters */}
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
+                                {/* Search */}
+                                <div className="relative flex-1">
+                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        placeholder="بحث في التذاكر..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="pr-10"
+                                    />
+                                </div>
+
+                                {/* Advanced Filters */}
+                                <div className="lg:flex-none">
+                                    <AdvancedFilters
+                                        selectedStatuses={selectedStatuses}
+                                        onStatusChange={setSelectedStatuses}
+                                        statusOptions={Object.entries(statusConfig).map(([value, config]) => ({
+                                            value,
+                                            label: config.label,
+                                            color: config.color.split(' ')[0]
+                                        }))}
+                                        selectedPriorities={selectedPriorities}
+                                        onPriorityChange={setSelectedPriorities}
+                                        priorityOptions={priorities.map(p => ({
+                                            value: p.name.toLowerCase(),
+                                            label: (() => {
+                                                const labels: Record<string, string> = {
+                                                    'critical': 'حرج',
+                                                    'high': 'عالي',
+                                                    'medium': 'متوسط',
+                                                    'low': 'منخفض'
+                                                }
+                                                return labels[p.name.toLowerCase()] || p.name
+                                            })(),
+                                            color: p.color || 'bg-slate-500'
+                                        }))}
+                                        selectedAgent={selectedAgent}
+                                        onAgentChange={setSelectedAgent}
+                                        agents={agents}
+                                        onClearAll={clearFilters}
+                                    />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Tickets Table */}
+                    <Card>
+                        <CardContent className="p-6">
+                            <TicketsTable
+                                tickets={tickets}
+                                loading={loading}
+                                currentPage={currentPage}
+                                totalPages={totalPages}
+                                pageSize={pageSize}
+                                totalCount={totalCount}
+                                onPageChange={setCurrentPage}
+                                onPageSizeChange={handlePageSizeChange}
+                                onTicketClick={(id) => {
+                                    setSelectedTicketId(id)
+                                    setDetailModalOpen(true)
+                                }}
                             />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="dashboard" className="space-y-6">
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+                        {/* Evaluation Metrics */}
+                        <div className="col-span-2 lg:col-span-3">
+                            <EvaluationMetrics />
                         </div>
 
-                        {/* Advanced Filters - Auto width */}
-                        <div className="lg:flex-none">
-                            <AdvancedFilters
-                                selectedStatuses={selectedStatuses}
-                                onStatusChange={setSelectedStatuses}
-                                statusOptions={Object.entries(statusConfig).map(([value, config]) => ({
-                                    value,
-                                    label: config.label,
-                                    color: config.color.split(' ')[0]
-                                }))}
-                                selectedPriorities={selectedPriorities}
-                                onPriorityChange={setSelectedPriorities}
-                                priorityOptions={priorities.map(p => ({
-                                    value: p.name.toLowerCase(),
-                                    label: (() => {
-                                        // Map priority names to Arabic labels
-                                        const labels: Record<string, string> = {
-                                            'critical': 'حرج',
-                                            'high': 'عالي',
-                                            'medium': 'متوسط',
-                                            'low': 'منخفض'
-                                        }
-                                        return labels[p.name.toLowerCase()] || p.name
-                                    })(),
-                                    color: p.color || 'bg-slate-500'
-                                }))}
-                                selectedAgent={selectedAgent}
-                                onAgentChange={setSelectedAgent}
-                                agents={agents}
-                                onClearAll={clearFilters}
-                            />
+                        {/* Ticket Trends Chart */}
+                        <div className="col-span-2 lg:col-span-4">
+                            <TicketTrendsChart data={trendData} loading={loadingTrends} />
                         </div>
                     </div>
-                </CardContent>
-            </Card>
 
-            {/* Tickets Table */}
-            <Card>
-                <CardContent className="p-6">
-                    <TicketsTable
-                        tickets={tickets}
-                        loading={loading}
-                        currentPage={currentPage}
-                        totalPages={totalPages}
-                        pageSize={pageSize}
-                        totalCount={totalCount}
-                        onPageChange={setCurrentPage}
-                        onPageSizeChange={handlePageSizeChange}
-                        onTicketClick={(id) => {
-                            setSelectedTicketId(id)
-                            setDetailModalOpen(true)
-                        }}
-                    />
-                </CardContent>
-            </Card>
+                    {/* Here we could add more widgets like "Team Performance" or "SLA Breaches" */}
+                </TabsContent>
+            </Tabs>
 
-            {/* Ticket Detail Modal */}
+            {/* Ticket Detail Modal - Accessible from anywhere */}
             <TicketDetailModal
                 ticketId={selectedTicketId}
                 open={detailModalOpen}

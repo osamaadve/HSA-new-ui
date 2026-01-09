@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/use-toast"
 
 interface MarkSolvedModalProps {
     ticketId: string
-    ticketNumber: number
+    ticketNumber: string | number
     open: boolean
     onOpenChange: (open: boolean) => void
     onSubmit: (solutionSummary: string) => Promise<void>
