@@ -33,6 +33,8 @@ import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
 import { SLAExtensionRequestDialog } from '@/components/sla'
 import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
+import { PendingTransfersPanel } from '@/components/agent/pending-transfers-panel'
+import { MyTransferRequestsPanel } from '@/components/agent/my-transfer-requests-panel'
 import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
 import {
     Dialog,
@@ -125,6 +127,7 @@ export default function AgentTicketHandlerPage() {
     const [showChatHistory, setShowChatHistory] = useState(false)
     const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
     const [transferDialogOpen, setTransferDialogOpen] = useState(false)
+    const [hasPendingTransfer, setHasPendingTransfer] = useState(false)
     const [showSolvedModal, setShowSolvedModal] = useState(false)
     const [showCloseDialog, setShowCloseDialog] = useState(false)
 
@@ -177,6 +180,23 @@ export default function AgentTicketHandlerPage() {
             setLoading(false)
         }
     }, [ticketId, toast])
+
+    // Check if this ticket has a pending outgoing transfer
+    const checkPendingTransfer = useCallback(async () => {
+        try {
+            const response = await fetch('/api/agent/transfer/my-requests')
+            const data = await response.json()
+            if (data.success && data.requests) {
+                const hasPending = data.requests.some(
+                    (r: { ticket_id: string; status: string }) =>
+                        r.ticket_id === ticketId && r.status === 'pending'
+                )
+                setHasPendingTransfer(hasPending)
+            }
+        } catch (error) {
+            console.error('Error checking pending transfer:', error)
+        }
+    }, [ticketId])
 
     // Fetch a single message with sender info
     const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
@@ -247,8 +267,9 @@ export default function AgentTicketHandlerPage() {
     useEffect(() => {
         if (ticketId) {
             loadTicketDetails()
+            checkPendingTransfer()
         }
-    }, [ticketId, loadTicketDetails])
+    }, [ticketId, loadTicketDetails, checkPendingTransfer])
 
     const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
         if (!data.content.trim()) return
@@ -588,6 +609,18 @@ export default function AgentTicketHandlerPage() {
                     {/* Escalation History */}
                     <EscalationHistory ticketId={ticketId} />
 
+                    {/* Pending Incoming Transfers (for Agent B) */}
+                    <PendingTransfersPanel onTransferProcessed={loadTicketDetails} />
+
+                    {/* My Transfer Requests (for Agent A) */}
+                    <MyTransferRequestsPanel
+                        ticketId={ticketId}
+                        onRequestCancelled={() => {
+                            setHasPendingTransfer(false)
+                            loadTicketDetails()
+                        }}
+                    />
+
                     {/* Chat History (if ticket came from chat) */}
                     {ticket.chat_session_id && (
                         <Card>
@@ -679,10 +712,10 @@ export default function AgentTicketHandlerPage() {
                                 variant="outline"
                                 className="w-full justify-start"
                                 onClick={() => setTransferDialogOpen(true)}
-                                disabled={!isAssignedToMe || ticket.status === 'closed'}
+                                disabled={!isAssignedToMe || ticket.status === 'closed' || hasPendingTransfer}
                             >
                                 <UserX className="ml-2 h-4 w-4" />
-                                تحويل
+                                {hasPendingTransfer ? 'تحويل معلق' : 'تحويل'}
                             </Button>
 
                             {/* Close Button - Hidden for solved/resolved tickets */}
@@ -738,7 +771,10 @@ export default function AgentTicketHandlerPage() {
                 ticketNumber={'TKT-' + String(ticket.ticket_number).padStart(6, '0')}
                 open={transferDialogOpen}
                 onOpenChange={setTransferDialogOpen}
-                onSuccess={() => loadTicketDetails()}
+                onSuccess={() => {
+                    setHasPendingTransfer(true)
+                    loadTicketDetails()
+                }}
             />
 
             {/* Mark as Solved Modal */}

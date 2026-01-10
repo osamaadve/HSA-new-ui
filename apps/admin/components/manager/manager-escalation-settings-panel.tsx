@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Settings, Check, AlertCircle, Info, Shield, Clock, GitPullRequest, Zap, Bell, Users } from "lucide-react"
+import { Loader2, Settings, Check, AlertCircle, Info, Shield, Clock, GitPullRequest, Zap, Bell, Users, ArrowLeftRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface TeamEscalationSettings {
     allow_agent_escalation: boolean
+    allow_agent_transfer: boolean
     allowed_target_teams: string[]
     require_manager_approval: boolean
     auto_assign_on_receive: boolean
@@ -59,6 +60,7 @@ export function ManagerEscalationSettingsPanel({
     const [saving, setSaving] = useState(false)
     const [settings, setSettings] = useState<TeamEscalationSettings>({
         allow_agent_escalation: true,
+        allow_agent_transfer: true,
         allowed_target_teams: [],
         require_manager_approval: false,
         auto_assign_on_receive: false,
@@ -94,6 +96,7 @@ export function ManagerEscalationSettingsPanel({
             if (data.success && data.settings) {
                 setSettings({
                     allow_agent_escalation: data.settings.allow_agent_escalation ?? true,
+                    allow_agent_transfer: data.settings.allow_agent_transfer ?? true,
                     allowed_target_teams: data.settings.allowed_target_teams ?? [],
                     require_manager_approval: data.settings.require_manager_approval ?? false,
                     auto_assign_on_receive: data.settings.auto_assign_on_receive ?? false,
@@ -406,6 +409,26 @@ export function ManagerEscalationSettingsPanel({
                                 id="allow-escalation"
                                 checked={settings.allow_agent_escalation}
                                 onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, allow_agent_escalation: checked }))}
+                            />
+                        </div>
+
+                        <div className="h-px bg-border/50" />
+
+                        {/* Allow Agent Transfer */}
+                        <div className="flex items-start justify-between">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="allow-transfer" className="text-base flex items-center gap-2">
+                                    <ArrowLeftRight className="h-4 w-4 text-blue-500" />
+                                    السماح بتحويل التذاكر
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                    السماح للموظفين بتحويل التذاكر لزملائهم في نفس الفريق
+                                </p>
+                            </div>
+                            <Switch
+                                id="allow-transfer"
+                                checked={settings.allow_agent_transfer}
+                                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, allow_agent_transfer: checked }))}
                             />
                         </div>
 

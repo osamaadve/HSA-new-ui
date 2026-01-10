@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { StatusHistoryTimeline } from "@/components/tickets/status-history-timeline"
+import { TransferHistory } from "@/components/manager/transfer-history"
 import { motion, AnimatePresence } from "framer-motion"
 import {
     X, Clock, User, Users, Tag, Calendar, MessageSquare,
@@ -758,6 +759,9 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                             </>
                                         )}
 
+                                        {/* Transfer History */}
+                                        <Separator />
+                                        <TransferHistory ticketId={ticket.id} />
 
 
                                         <Separator />
