@@ -188,7 +188,8 @@ CREATE TABLE tenant_{name}.tickets (
       'email'::character varying, 
       'api'::character varying, 
       'chat'::character varying, 
-      'phone'::character varying
+      'phone'::character varying,
+      'whatsapp'::character varying
     ]::text[])),
   tags text[] DEFAULT ARRAY[]::text[],
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -221,6 +222,7 @@ CREATE TABLE tenant_{name}.tickets (
   
   -- Chat integration
   chat_session_id uuid,                          -- FK to chat_sessions
+  whatsapp_contact_id uuid,                      -- FK to whatsapp_contacts (for WhatsApp tickets)
   
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -406,10 +408,13 @@ CREATE TABLE tenant_{name}.chat_sessions (
   ticket_id uuid,                                -- Linked ticket (if created from chat)
   title character varying,
   metadata jsonb DEFAULT '{}'::jsonb,
-  channel character varying DEFAULT 'web'::character varying,
+  channel character varying DEFAULT 'web'::character varying
+    CHECK (channel::text = ANY (ARRAY['web', 'whatsapp', 'telegram', 'sms']::text[])),
   started_at timestamp with time zone DEFAULT now(),
   ended_at timestamp with time zone,
   last_message_at timestamp with time zone DEFAULT now(),
+  whatsapp_contact_id uuid,                      -- FK to whatsapp_contacts
+  external_id character varying(100),            -- Provider session ID
   
   CONSTRAINT chat_sessions_pkey PRIMARY KEY (id),
   CONSTRAINT chat_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES tenant_{name}.users(id),
@@ -427,7 +432,8 @@ CREATE TABLE tenant_{name}.chat_messages (
     CHECK (role::text = ANY (ARRAY[
       'user'::character varying, 
       'assistant'::character varying, 
-      'system'::character varying
+      'system'::character varying,
+      'agent'::character varying
     ]::text[])),
   content text NOT NULL,
   sources jsonb,                                 -- Knowledge base sources used
@@ -439,7 +445,13 @@ CREATE TABLE tenant_{name}.chat_messages (
       'negative'::character varying
     ]::text[])),
   feedback_at timestamp with time zone,
+  feedback_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now(),
+  
+  -- WhatsApp Integration
+  agent_id uuid,                                 -- FK to users (for agent messages)
+  delivery_status character varying(20),         -- sent, delivered, read, failed
+  external_message_id character varying(100),    -- Provider message ID
   
   CONSTRAINT chat_messages_pkey PRIMARY KEY (id),
   CONSTRAINT chat_messages_session_id_fkey FOREIGN KEY (session_id) REFERENCES tenant_{name}.chat_sessions(id)
@@ -565,19 +577,129 @@ CREATE TABLE tenant_{name}.suggested_questions (
 -- =====================================================
 -- MESSAGING CHANNELS TABLE
 -- Multi-channel integration configuration
+-- Enhanced for WhatsApp provider abstraction
 -- =====================================================
 CREATE TABLE tenant_{name}.messaging_channels (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   channel_type character varying NOT NULL,       -- whatsapp, telegram, sms, etc.
-  provider character varying NOT NULL,           -- twilio, vonage, etc.
+  provider character varying NOT NULL,           -- waha, meta_cloud, twilio, etc.
+  provider_type character varying(30) DEFAULT 'waha'  -- Provider abstraction
+    CHECK (provider_type IN ('waha', 'meta_cloud', 'twilio', '360dialog', 'vonage')),
   is_enabled boolean DEFAULT false,
+  session_name character varying(100),           -- WAHA session name
+  phone_number character varying(20),            -- WhatsApp business number
+  session_status character varying(20) DEFAULT 'disconnected'
+    CHECK (session_status IN ('connected', 'connecting', 'disconnected', 'qr_needed', 'error')),
+  last_connected_at timestamp with time zone,
   config jsonb DEFAULT '{}'::jsonb,              -- Provider-specific settings
+  auth_settings jsonb DEFAULT '{                 -- WhatsApp auth mode settings
+    "allow_guest_tickets": true,
+    "require_name_for_guest": true,
+    "prompt_linking_after_messages": 5,
+    "otp_expiry_minutes": 10,
+    "max_otp_attempts": 3,
+    "session_timeout_minutes": 30
+  }'::jsonb,
+  rate_limits jsonb DEFAULT '{                   -- Rate limiting config
+    "messages_per_minute": 30,
+    "messages_per_hour": 500,
+    "messages_per_day": 1000
+  }'::jsonb,
   webhook_secret text,
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now(),
   
   CONSTRAINT messaging_channels_pkey PRIMARY KEY (id)
 );
+
+-- =====================================================
+-- WHATSAPP CONTACTS TABLE [NEW - WhatsApp Integration]
+-- Track WhatsApp contacts with authentication status
+-- =====================================================
+CREATE TABLE tenant_{name}.whatsapp_contacts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  phone_number character varying(20) NOT NULL,   -- International format: +966XXXXXXXXX
+  user_id uuid,                                  -- FK to users (NULL if unauthenticated)
+  display_name character varying(100),           -- WhatsApp profile name
+  
+  -- Authentication Status
+  auth_status character varying(20) NOT NULL DEFAULT 'unauthenticated'
+    CHECK (auth_status IN (
+      'unauthenticated',       -- Unknown customer, no account link
+      'pending_verification',  -- Customer initiated linking, awaiting OTP
+      'authenticated',         -- Phone verified and linked to user account
+      'blocked'                -- Contact blocked from service
+    )),
+  
+  -- Verification Fields
+  verification_code character varying(10),       -- OTP for phone linking
+  verification_expires_at timestamp with time zone,
+  verification_attempts integer DEFAULT 0,
+  pending_email character varying(255),          -- Email being verified
+  last_verified_at timestamp with time zone,
+  
+  -- Context Fields
+  preferred_language character varying(10) DEFAULT 'ar',
+  last_message_at timestamp with time zone,
+  total_messages integer DEFAULT 0,
+  total_sessions integer DEFAULT 0,
+  current_session_id uuid,                       -- Active chat session
+  
+  metadata jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT whatsapp_contacts_pkey PRIMARY KEY (id),
+  CONSTRAINT whatsapp_contacts_phone_unique UNIQUE (phone_number),
+  CONSTRAINT whatsapp_contacts_user_fkey FOREIGN KEY (user_id) 
+    REFERENCES tenant_{name}.users(id) ON DELETE SET NULL
+);
+
+-- =====================================================
+-- PROCESSED WHATSAPP MESSAGES TABLE [NEW - Deduplication]
+-- Track processed messages to prevent duplicate handling
+-- =====================================================
+CREATE TABLE tenant_{name}.processed_whatsapp_messages (
+  message_id character varying(100) NOT NULL,
+  contact_id uuid,
+  processed_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT processed_whatsapp_messages_pkey PRIMARY KEY (message_id),
+  CONSTRAINT processed_whatsapp_messages_contact_fkey FOREIGN KEY (contact_id)
+    REFERENCES tenant_{name}.whatsapp_contacts(id) ON DELETE SET NULL
+);
+-- NOTE: Clean up records older than 24 hours daily
+
+-- =====================================================
+-- WHATSAPP MESSAGE QUEUE TABLE [NEW - Reliable Delivery]
+-- Queue for outgoing WhatsApp messages with retry logic
+-- =====================================================
+CREATE TABLE tenant_{name}.whatsapp_message_queue (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  contact_id uuid NOT NULL,
+  phone_number character varying(20) NOT NULL,
+  message_text text NOT NULL,
+  message_type character varying(20) DEFAULT 'text'
+    CHECK (message_type IN ('text', 'template', 'status_notification')),
+  status character varying(20) DEFAULT 'pending'
+    CHECK (status IN ('pending', 'sending', 'sent', 'delivered', 'read', 'failed')),
+  external_message_id character varying(100),
+  retry_count integer DEFAULT 0,
+  max_retries integer DEFAULT 5,
+  last_error text,
+  scheduled_at timestamp with time zone DEFAULT now(),
+  sent_at timestamp with time zone,
+  delivered_at timestamp with time zone,
+  read_at timestamp with time zone,
+  metadata jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT whatsapp_message_queue_pkey PRIMARY KEY (id),
+  CONSTRAINT whatsapp_message_queue_contact_fkey FOREIGN KEY (contact_id)
+    REFERENCES tenant_{name}.whatsapp_contacts(id) ON DELETE CASCADE
+);
+
 
 -- =====================================================
 -- WIDGET CONFIG TABLE
@@ -787,6 +909,43 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 --   - Intra-team escalation (agent → manager)
 --   - Flags ticket for manager review without team change
 --   - Creates notification for team manager
+
+-- =====================================================
+-- WHATSAPP RPC FUNCTIONS [NEW - WhatsApp Integration]
+-- =====================================================
+-- {schema}.resolve_whatsapp_contact(p_phone_number, p_whatsapp_name)
+--   - Resolves or creates a WhatsApp contact by phone number
+--   - Returns contact details, auth status, user info, and recent tickets
+--
+-- {schema}.create_whatsapp_session(p_contact_id, p_session_timeout_minutes)
+--   - Creates a new chat session or resumes an active one
+--   - Handles session timeout logic
+--   - Returns session_id, is_new_session, user_id
+--
+-- {schema}.check_message_processed(p_message_id)
+--   - Checks if a message has already been processed (deduplification)
+--   - Returns boolean
+--
+-- {schema}.mark_message_processed(p_message_id, p_contact_id)
+--   - Marks a message as processed to prevent duplicates
+--
+-- {schema}.get_whatsapp_config()
+--   - Returns the WhatsApp channel configuration for the tenant
+--
+-- {schema}.update_whatsapp_config(...)
+--   - Updates the WhatsApp channel configuration (provider types, settings)
+--   - Handles insert or update logic
+--
+-- {schema}.get_whatsapp_conversation(p_contact_id, p_limit)
+--   - Retrieves message history for a WhatsApp contact
+--   - Returns messages with role, content, delivery status
+--
+-- {schema}.initiate_whatsapp_linking(p_contact_id, p_email)
+--   - Starts the account linking process (sends OTP to email)
+--
+-- {schema}.verify_whatsapp_linking(p_contact_id, p_otp)
+--   - Verifies the OTP and links the WhatsApp contact to the user account
+
 --
 -- {schema}.get_ticket_escalation_history(p_ticket_id)
 --   - Returns chronological escalation history

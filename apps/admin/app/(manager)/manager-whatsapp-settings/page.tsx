@@ -1,0 +1,647 @@
+"use client"
+
+import { useState, useEffect, useCallback } from "react"
+import { createClient } from "@/lib/supabase/client"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+    MessageSquare,
+    Settings,
+    Shield,
+    Gauge,
+    CheckCircle,
+    XCircle,
+    Loader2,
+    Save,
+    RefreshCw,
+    QrCode,
+    Wifi,
+    WifiOff,
+} from "lucide-react"
+import { useToast } from "@/hooks/use-toast"
+
+// =====================================================
+// TYPES
+// =====================================================
+
+interface WhatsAppConfig {
+    id?: string
+    provider_type: string
+    is_enabled: boolean
+    session_name?: string
+    phone_number?: string
+    session_status?: string
+    auth_settings: {
+        allow_guest_tickets: boolean
+        require_name_for_guest: boolean
+        prompt_linking_after_messages: number
+        otp_expiry_minutes: number
+        max_otp_attempts: number
+        session_timeout_minutes: number
+        authenticated_greeting: string
+        unauthenticated_greeting: string
+    }
+    rate_limits: {
+        messages_per_minute: number
+        messages_per_hour: number
+        messages_per_day: number
+    }
+    config: {
+        waha_server_url?: string
+        waha_api_key?: string
+        waha_session_name?: string
+    }
+}
+
+const DEFAULT_CONFIG: WhatsAppConfig = {
+    provider_type: "waha",
+    is_enabled: false,
+    auth_settings: {
+        allow_guest_tickets: true,
+        require_name_for_guest: true,
+        prompt_linking_after_messages: 5,
+        otp_expiry_minutes: 10,
+        max_otp_attempts: 3,
+        session_timeout_minutes: 30,
+        authenticated_greeting: "مرحباً {name}! كيف يمكنني مساعدتك اليوم؟",
+        unauthenticated_greeting: "مرحباً! أنا مساعدك الذكي. كيف يمكنني مساعدتك؟",
+    },
+    rate_limits: {
+        messages_per_minute: 30,
+        messages_per_hour: 500,
+        messages_per_day: 1000,
+    },
+    config: {},
+}
+
+// =====================================================
+// MAIN COMPONENT
+// =====================================================
+
+export default function WhatsAppSettingsPage() {
+    const [config, setConfig] = useState<WhatsAppConfig>(DEFAULT_CONFIG)
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [tenantId, setTenantId] = useState<string | null>(null)
+    const [sessionStatus, setSessionStatus] = useState<{
+        connected: boolean
+        checking: boolean
+    }>({ connected: false, checking: false })
+
+    const { toast } = useToast()
+    const supabase = createClient()
+
+    // =====================================================
+    // FETCH CONFIG
+    // =====================================================
+
+    const fetchConfig = useCallback(async () => {
+        try {
+            // Get current user's tenant
+            const { data: { user } } = await supabase.auth.getUser()
+            if (!user) return
+
+            const { data: userData } = await supabase
+                .from("users")
+                .select("tenant_id")
+                .eq("id", user.id)
+                .single()
+
+            if (!userData?.tenant_id) return
+            setTenantId(userData.tenant_id)
+
+            // Fetch WhatsApp config
+            const { data, error } = await supabase
+                .rpc("get_whatsapp_config", {
+                    p_tenant_id: userData.tenant_id
+                })
+
+            if (error) throw error
+
+            if (data?.[0]) {
+                setConfig({
+                    ...DEFAULT_CONFIG,
+                    ...data[0],
+                    auth_settings: {
+                        ...DEFAULT_CONFIG.auth_settings,
+                        ...(data[0].auth_settings || {}),
+                    },
+                    rate_limits: {
+                        ...DEFAULT_CONFIG.rate_limits,
+                        ...(data[0].rate_limits || {}),
+                    },
+                    config: data[0].config || {},
+                })
+            }
+
+        } catch (err) {
+            console.error("Error fetching config:", err)
+            toast({
+                variant: "destructive",
+                title: "خطأ",
+                description: "فشل في تحميل الإعدادات",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }, [supabase, toast])
+
+    useEffect(() => {
+        fetchConfig()
+    }, [fetchConfig])
+
+    // =====================================================
+    // SAVE CONFIG
+    // =====================================================
+
+    const handleSave = async () => {
+        if (!tenantId) return
+
+        setSaving(true)
+        try {
+            const { error } = await supabase
+                .rpc("update_whatsapp_config", {
+                    p_tenant_id: tenantId,
+                    p_provider_type: config.provider_type,
+                    p_is_enabled: config.is_enabled,
+                    p_session_name: config.session_name,
+                    p_phone_number: config.phone_number,
+                    p_auth_settings: config.auth_settings,
+                    p_rate_limits: config.rate_limits,
+                    p_config: config.config,
+                })
+
+            if (error) throw error
+
+            toast({
+                title: "تم الحفظ",
+                description: "تم حفظ إعدادات واتساب بنجاح",
+            })
+
+        } catch (err) {
+            console.error("Error saving config:", err)
+            toast({
+                variant: "destructive",
+                title: "خطأ",
+                description: "فشل في حفظ الإعدادات",
+            })
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    // =====================================================
+    // CHECK SESSION STATUS
+    // =====================================================
+
+    const checkSessionStatus = async () => {
+        if (!config.config.waha_server_url) return
+
+        setSessionStatus({ ...sessionStatus, checking: true })
+        try {
+            const response = await fetch(
+                `${config.config.waha_server_url}/api/sessions/${config.session_name || "default"}`,
+                {
+                    headers: {
+                        "X-Api-Key": config.config.waha_api_key || "",
+                    },
+                }
+            )
+
+            if (response.ok) {
+                const data = await response.json()
+                setSessionStatus({
+                    connected: data.status === "WORKING",
+                    checking: false,
+                })
+            } else {
+                setSessionStatus({ connected: false, checking: false })
+            }
+        } catch {
+            setSessionStatus({ connected: false, checking: false })
+        }
+    }
+
+    // =====================================================
+    // RENDER
+    // =====================================================
+
+    if (loading) {
+        return (
+            <div className="container mx-auto py-6 space-y-6">
+                <Skeleton className="h-10 w-64" />
+                <Skeleton className="h-[600px] w-full" />
+            </div>
+        )
+    }
+
+    return (
+        <div className="container mx-auto py-6 space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold flex items-center gap-2">
+                        <MessageSquare className="h-6 w-6 text-green-600" />
+                        إعدادات واتساب
+                    </h1>
+                    <p className="text-muted-foreground">
+                        إدارة تكامل واتساب مع نظام التذاكر
+                    </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Badge
+                        variant={config.is_enabled ? "default" : "secondary"}
+                        className="gap-1"
+                    >
+                        {config.is_enabled ? (
+                            <><CheckCircle className="h-3 w-3" /> مفعّل</>
+                        ) : (
+                            <><XCircle className="h-3 w-3" /> معطّل</>
+                        )}
+                    </Badge>
+
+                    <Button onClick={handleSave} disabled={saving}>
+                        {saving ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                        ) : (
+                            <Save className="h-4 w-4 mr-2" />
+                        )}
+                        حفظ
+                    </Button>
+                </div>
+            </div>
+
+            {/* Tabs */}
+            <Tabs defaultValue="general" className="space-y-4">
+                <TabsList>
+                    <TabsTrigger value="general" className="gap-2">
+                        <Settings className="h-4 w-4" />
+                        عام
+                    </TabsTrigger>
+                    <TabsTrigger value="auth" className="gap-2">
+                        <Shield className="h-4 w-4" />
+                        المصادقة
+                    </TabsTrigger>
+                    <TabsTrigger value="limits" className="gap-2">
+                        <Gauge className="h-4 w-4" />
+                        الحدود
+                    </TabsTrigger>
+                    <TabsTrigger value="status" className="gap-2">
+                        <Wifi className="h-4 w-4" />
+                        الحالة
+                    </TabsTrigger>
+                </TabsList>
+
+                {/* General Tab */}
+                <TabsContent value="general" className="space-y-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>الإعدادات العامة</CardTitle>
+                            <CardDescription>
+                                تكوين مزود واتساب والاتصال
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {/* Enable Toggle */}
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="enabled">تفعيل واتساب</Label>
+                                <Switch
+                                    id="enabled"
+                                    checked={config.is_enabled}
+                                    onCheckedChange={(checked) =>
+                                        setConfig({ ...config, is_enabled: checked })
+                                    }
+                                />
+                            </div>
+
+                            {/* Provider Select */}
+                            <div className="space-y-2">
+                                <Label>مزود الخدمة</Label>
+                                <Select
+                                    value={config.provider_type}
+                                    onValueChange={(value) =>
+                                        setConfig({ ...config, provider_type: value })
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="waha">WAHA (مستضاف ذاتياً)</SelectItem>
+                                        <SelectItem value="meta_cloud">Meta Cloud API</SelectItem>
+                                        <SelectItem value="twilio">Twilio</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            {/* WAHA Config */}
+                            {config.provider_type === "waha" && (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>عنوان خادم WAHA</Label>
+                                        <Input
+                                            placeholder="https://waha.example.com"
+                                            value={config.config.waha_server_url || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, waha_server_url: e.target.value }
+                                                })
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label>مفتاح API</Label>
+                                        <Input
+                                            type="password"
+                                            placeholder="••••••••••••"
+                                            value={config.config.waha_api_key || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, waha_api_key: e.target.value }
+                                                })
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label>اسم الجلسة</Label>
+                                        <Input
+                                            placeholder="default"
+                                            value={config.session_name || ""}
+                                            onChange={(e) =>
+                                                setConfig({ ...config, session_name: e.target.value })
+                                            }
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Phone Number */}
+                            <div className="space-y-2">
+                                <Label>رقم واتساب</Label>
+                                <Input
+                                    dir="ltr"
+                                    placeholder="+966XXXXXXXXX"
+                                    value={config.phone_number || ""}
+                                    onChange={(e) =>
+                                        setConfig({ ...config, phone_number: e.target.value })
+                                    }
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Auth Tab */}
+                <TabsContent value="auth" className="space-y-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>إعدادات المصادقة</CardTitle>
+                            <CardDescription>
+                                إدارة طرق مصادقة العملاء
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <Label>السماح بتذاكر الضيوف</Label>
+                                    <p className="text-sm text-muted-foreground">
+                                        السماح للعملاء غير المسجلين بإنشاء تذاكر
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={config.auth_settings.allow_guest_tickets}
+                                    onCheckedChange={(checked) =>
+                                        setConfig({
+                                            ...config,
+                                            auth_settings: { ...config.auth_settings, allow_guest_tickets: checked }
+                                        })
+                                    }
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <Label>طلب الاسم من الضيوف</Label>
+                                    <p className="text-sm text-muted-foreground">
+                                        طلب الاسم قبل إنشاء التذكرة
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={config.auth_settings.require_name_for_guest}
+                                    onCheckedChange={(checked) =>
+                                        setConfig({
+                                            ...config,
+                                            auth_settings: { ...config.auth_settings, require_name_for_guest: checked }
+                                        })
+                                    }
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>مهلة الجلسة (دقائق)</Label>
+                                <Input
+                                    type="number"
+                                    value={config.auth_settings.session_timeout_minutes}
+                                    onChange={(e) =>
+                                        setConfig({
+                                            ...config,
+                                            auth_settings: {
+                                                ...config.auth_settings,
+                                                session_timeout_minutes: parseInt(e.target.value) || 30
+                                            }
+                                        })
+                                    }
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>رسالة ترحيب للمسجلين</Label>
+                                <Input
+                                    dir="rtl"
+                                    value={config.auth_settings.authenticated_greeting}
+                                    onChange={(e) =>
+                                        setConfig({
+                                            ...config,
+                                            auth_settings: {
+                                                ...config.auth_settings,
+                                                authenticated_greeting: e.target.value
+                                            }
+                                        })
+                                    }
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    استخدم {"{name}"} لإدراج اسم العميل
+                                </p>
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>رسالة ترحيب للضيوف</Label>
+                                <Input
+                                    dir="rtl"
+                                    value={config.auth_settings.unauthenticated_greeting}
+                                    onChange={(e) =>
+                                        setConfig({
+                                            ...config,
+                                            auth_settings: {
+                                                ...config.auth_settings,
+                                                unauthenticated_greeting: e.target.value
+                                            }
+                                        })
+                                    }
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Limits Tab */}
+                <TabsContent value="limits" className="space-y-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>حدود الإرسال</CardTitle>
+                            <CardDescription>
+                                تحديد معدل الرسائل لمنع إساءة الاستخدام
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                    <Label>لكل دقيقة</Label>
+                                    <Input
+                                        type="number"
+                                        value={config.rate_limits.messages_per_minute}
+                                        onChange={(e) =>
+                                            setConfig({
+                                                ...config,
+                                                rate_limits: {
+                                                    ...config.rate_limits,
+                                                    messages_per_minute: parseInt(e.target.value) || 30
+                                                }
+                                            })
+                                        }
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>لكل ساعة</Label>
+                                    <Input
+                                        type="number"
+                                        value={config.rate_limits.messages_per_hour}
+                                        onChange={(e) =>
+                                            setConfig({
+                                                ...config,
+                                                rate_limits: {
+                                                    ...config.rate_limits,
+                                                    messages_per_hour: parseInt(e.target.value) || 500
+                                                }
+                                            })
+                                        }
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>لكل يوم</Label>
+                                    <Input
+                                        type="number"
+                                        value={config.rate_limits.messages_per_day}
+                                        onChange={(e) =>
+                                            setConfig({
+                                                ...config,
+                                                rate_limits: {
+                                                    ...config.rate_limits,
+                                                    messages_per_day: parseInt(e.target.value) || 1000
+                                                }
+                                            })
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Status Tab */}
+                <TabsContent value="status" className="space-y-4">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>حالة الاتصال</CardTitle>
+                            <CardDescription>
+                                مراقبة حالة اتصال واتساب
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {config.provider_type === "waha" && (
+                                <>
+                                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                                        <div className="flex items-center gap-3">
+                                            {sessionStatus.connected ? (
+                                                <Wifi className="h-6 w-6 text-green-500" />
+                                            ) : (
+                                                <WifiOff className="h-6 w-6 text-muted-foreground" />
+                                            )}
+                                            <div>
+                                                <p className="font-medium">
+                                                    {sessionStatus.connected ? "متصل" : "غير متصل"}
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    جلسة WAHA: {config.session_name || "default"}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <Button
+                                            variant="outline"
+                                            onClick={checkSessionStatus}
+                                            disabled={sessionStatus.checking}
+                                        >
+                                            {sessionStatus.checking ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                                <RefreshCw className="h-4 w-4" />
+                                            )}
+                                        </Button>
+                                    </div>
+
+                                    {!sessionStatus.connected && (
+                                        <Alert>
+                                            <QrCode className="h-4 w-4" />
+                                            <AlertDescription>
+                                                قد تحتاج إلى مسح رمز QR لربط واتساب. تحقق من لوحة WAHA.
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+                                </>
+                            )}
+
+                            {config.phone_number && (
+                                <div className="p-4 border rounded-lg">
+                                    <Label className="text-muted-foreground">رقم واتساب المربوط</Label>
+                                    <p className="text-lg font-mono" dir="ltr">{config.phone_number}</p>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
+        </div>
+    )
+}
