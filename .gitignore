@@ -185,3 +185,35 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# =====================================================
+# WAHA SERVICE (WhatsApp HTTP API)
+# =====================================================
+
+# WAHA session data (contains auth tokens - NEVER commit)
+services/waha/.sessions/
+services/waha/sessions/
+services/waha/.wwebjs_auth/
+services/waha/.wwebjs_cache/
+
+# WAHA media files
+services/waha/.media/
+services/waha/media/
+services/waha/files/
+
+# WAHA secrets and local env
+services/waha/.env
+services/waha/.secrets/
+services/waha/tokens/
+
+# WAHA build artifacts
+services/waha/dist/
+services/waha/node_modules/
+services/waha/.yarn/
+services/waha/coverage/
+
+# WAHA temporary files
+services/waha/tmp/
+services/waha/*.heapsnapshot
+services/waha/.eslintcache
+

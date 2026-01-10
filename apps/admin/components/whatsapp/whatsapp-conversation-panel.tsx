@@ -209,24 +209,23 @@ export function WhatsAppConversationPanel({
 
     const fetchContact = useCallback(async () => {
         try {
-            // This would need a new RPC or direct query
-            // For now, we'll use the existing resolve function
+            // Use the new RPC to get contact by ID
             const { data, error } = await supabase
-                .rpc("resolve_whatsapp_contact", {
+                .rpc("get_whatsapp_contact_by_id", {
                     p_tenant_id: tenantId,
-                    p_phone_number: "", // We'd need to fetch by contact_id
+                    p_contact_id: contactId,
                 })
 
             if (error) throw error
             if (data?.[0]) {
                 setContact({
-                    id: contactId,
+                    id: data[0].id,
                     phone_number: data[0].phone_number || "",
-                    display_name: data[0].customer_name,
+                    display_name: data[0].display_name || data[0].customer_name,
                     auth_status: data[0].auth_status || "unauthenticated",
                     user_id: data[0].user_id,
                     customer_name: data[0].customer_name,
-                    total_messages: 0,
+                    total_messages: data[0].total_messages || 0,
                 })
             }
         } catch (err) {

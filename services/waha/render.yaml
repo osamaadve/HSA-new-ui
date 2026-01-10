@@ -1,0 +1,62 @@
+# Render.com Blueprint for WAHA Service
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: hsa-waha
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    
+    # Use Oregon for best latency to Supabase (if your project is US-based)
+    region: oregon
+    
+    # Starter plan - upgrade as needed
+    plan: starter
+    
+    # Health check
+    healthCheckPath: /api/health
+    
+    # Environment variables (set these in Render dashboard)
+    envVars:
+      # Security
+      - key: WAHA_API_KEY
+        sync: false  # Set manually in dashboard
+      - key: WAHA_DASHBOARD_USERNAME
+        value: admin
+      - key: WAHA_DASHBOARD_PASSWORD
+        sync: false  # Set manually in dashboard
+        
+      # Webhook to Supabase
+      - key: WHATSAPP_HOOK_URL
+        value: https://qgzptpenxndjcsekrbur.supabase.co/functions/v1/whatsapp-webhook
+      - key: WHATSAPP_HOOK_EVENTS
+        value: message,message.ack,session.status
+        
+      # Engine
+      - key: WHATSAPP_DEFAULT_ENGINE
+        value: WEBJS
+        
+      # Session management - WAHA Core only supports "default"
+      - key: WHATSAPP_START_SESSION
+        value: default
+      - key: WHATSAPP_RESTART_ALL_SESSIONS
+        value: "True"
+        
+      # Logging
+      - key: WAHA_LOG_FORMAT
+        value: JSON
+      - key: WAHA_LOG_LEVEL
+        value: info
+      - key: WAHA_PRINT_QR
+        value: "True"
+        
+      # Dashboard
+      - key: WAHA_DASHBOARD_ENABLED
+        value: "True"
+        
+    # Persistent disk for session storage
+    disk:
+      name: waha-sessions
+      mountPath: /app/.sessions
+      sizeGB: 1

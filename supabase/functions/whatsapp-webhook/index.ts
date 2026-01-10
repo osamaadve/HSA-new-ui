@@ -233,7 +233,7 @@ async function handleMessageEvent(
         await sendFallbackMessage(provider, message.from, 'ai_error')
 
         // Create escalation ticket for failed AI
-        await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error)
+        await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId)
         return
     }
 
@@ -262,7 +262,8 @@ async function handleMessageEvent(
             contact,
             session.session_id,
             aiResponse.ticket_suggestion,
-            channelConfig
+            channelConfig,
+            provider
         )
     }
 }
@@ -338,6 +339,7 @@ interface ChannelConfig {
     config: Record<string, unknown>
     session_name?: string
     webhook_secret?: string
+    is_enabled?: boolean
     auth_settings?: {
         allow_guest_tickets?: boolean
         require_name_for_guest?: boolean
@@ -351,37 +353,33 @@ async function getTenantFromSession(
     supabase: ReturnType<typeof createClient>,
     sessionName: string
 ): Promise<TenantInfo | null> {
-    // Session name format: tenant_<name> or custom name stored in config
+    // Use the dedicated RPC to find tenant by session name
+    const { data, error } = await supabase.rpc('get_whatsapp_channel_by_session', {
+        p_session_name: sessionName,
+    })
 
-    // First try to find by session_name in messaging_channels
-    const { data: channels } = await supabase
-        .from('tenants')
-        .select('id, schema_name')
+    if (error) {
+        console.error('Error getting tenant from session:', error)
+        return null
+    }
 
-    if (!channels) return null
-
-    for (const tenant of channels) {
-        const { data: channel } = await supabase.rpc('execute_sql', {
-            sql: `
-        SELECT provider_type, config, session_name, webhook_secret, auth_settings
-        FROM ${tenant.schema_name}.messaging_channels
-        WHERE channel_type = 'whatsapp' 
-          AND (session_name = $1 OR config->>'waha_session_name' = $1)
-        LIMIT 1
-      `,
-            params: [sessionName],
-        })
-
-        if (channel?.[0]) {
-            return {
-                tenantId: tenant.id,
-                schemaName: tenant.schema_name,
-                channelConfig: channel[0],
-            }
+    if (data && data.length > 0) {
+        const channel = data[0]
+        return {
+            tenantId: channel.tenant_id,
+            schemaName: channel.tenant_schema_name,
+            channelConfig: {
+                provider_type: channel.provider_type,
+                config: channel.config,
+                session_name: channel.session_name,
+                webhook_secret: channel.webhook_secret,
+                auth_settings: channel.auth_settings,
+                is_enabled: channel.is_enabled,
+            },
         }
     }
 
-    // Fallback: try to parse tenant name from session name
+    // Fallback: try to parse tenant name from session name (for backward compatibility)
     const match = sessionName.match(/^tenant_(.+)$/)
     if (match) {
         const { data: tenant } = await supabase
@@ -391,21 +389,24 @@ async function getTenantFromSession(
             .single()
 
         if (tenant) {
-            const { data: channel } = await supabase.rpc('execute_sql', {
-                sql: `
-          SELECT provider_type, config, session_name, webhook_secret, auth_settings
-          FROM ${tenant.schema_name}.messaging_channels
-          WHERE channel_type = 'whatsapp'
-          LIMIT 1
-        `,
-                params: [],
+            // Use another RPC call to get the channel for this specific tenant
+            const { data: channelData } = await supabase.rpc('get_whatsapp_channel_by_session', {
+                p_session_name: 'default',  // Try default session
             })
 
-            if (channel?.[0]) {
+            if (channelData && channelData.length > 0 && channelData[0].tenant_id === tenant.id) {
+                const channel = channelData[0]
                 return {
-                    tenantId: tenant.id,
-                    schemaName: tenant.schema_name,
-                    channelConfig: channel[0],
+                    tenantId: channel.tenant_id,
+                    schemaName: channel.tenant_schema_name,
+                    channelConfig: {
+                        provider_type: channel.provider_type,
+                        config: channel.config,
+                        session_name: channel.session_name,
+                        webhook_secret: channel.webhook_secret,
+                        auth_settings: channel.auth_settings,
+                        is_enabled: channel.is_enabled,
+                    },
                 }
             }
         }
@@ -413,6 +414,7 @@ async function getTenantFromSession(
 
     return null
 }
+
 
 async function checkMessageProcessed(
     supabase: ReturnType<typeof createClient>,
@@ -577,6 +579,7 @@ interface AIResponse {
         description?: string
         category_id?: string
         priority?: string
+        problem_summary?: string
     }
 }
 
@@ -625,16 +628,99 @@ async function createEscalationTicket(
     schemaName: string,
     contact: ContactInfo,
     originalMessage: string,
-    error: unknown
+    error: unknown,
+    tenantId?: string
 ): Promise<void> {
-    // Create an escalation ticket when AI fails
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    
     console.log('Creating escalation ticket for AI failure', {
         contactId: contact.contact_id,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: errorMessage,
     })
 
-    // TODO: Implement ticket creation via existing RPC
-    // This will be connected to the existing create_ticket RPC
+    try {
+        // Get first available category and priority for escalation
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level DESC
+                LIMIT 1
+            `,
+            params: [],
+        })
+
+        if (!categories?.[0]) {
+            console.error('No categories/priorities found for escalation ticket')
+            return
+        }
+
+        const { category_id, priority_id } = categories[0]
+
+        // Build ticket data
+        const ticketData = {
+            subject: `[واتساب] رسالة تحتاج تصعيد - فشل المساعد الذكي`,
+            description: `تم استلام رسالة من عميل عبر واتساب ولم يتمكن المساعد الذكي من معالجتها.
+
+**رسالة العميل:**
+${originalMessage}
+
+**سبب الفشل:**
+${errorMessage}
+
+**معلومات التواصل:**
+- رقم الهاتف: ${contact.customer_name ? `${contact.customer_name} - ` : ''}معرف جهة الاتصال: ${contact.contact_id}
+- حالة المصادقة: ${contact.auth_status}`,
+            category_id,
+            priority_id,
+            source: 'whatsapp',
+            requester_id: contact.user_id || null,
+            metadata: {
+                whatsapp_contact_id: contact.contact_id,
+                ai_failure: true,
+                original_message: originalMessage.substring(0, 500),
+            },
+        }
+
+        // Call create_ticket RPC if tenant_id is provided
+        if (tenantId) {
+            const { error: ticketError } = await supabase.rpc('create_ticket', {
+                p_tenant_id: tenantId,
+                p_ticket_data: ticketData,
+                p_user_id: contact.user_id || null,
+            })
+
+            if (ticketError) {
+                console.error('Failed to create escalation ticket:', ticketError)
+            } else {
+                console.log('Escalation ticket created successfully for contact:', contact.contact_id)
+            }
+        } else {
+            // Fallback: Insert directly if no tenant_id
+            await supabase.rpc('execute_sql', {
+                sql: `
+                    INSERT INTO ${schemaName}.tickets (
+                        subject, description, category_id, priority_id, 
+                        source, requester_id, whatsapp_contact_id, metadata, status
+                    ) VALUES ($1, $2, $3, $4, 'whatsapp', $5, $6, $7, 'open')
+                `,
+                params: [
+                    ticketData.subject,
+                    ticketData.description,
+                    category_id,
+                    priority_id,
+                    contact.user_id,
+                    contact.contact_id,
+                    JSON.stringify(ticketData.metadata),
+                ],
+            })
+            console.log('Escalation ticket created via direct insert for contact:', contact.contact_id)
+        }
+    } catch (err) {
+        console.error('Error creating escalation ticket:', err)
+    }
 }
 
 async function handleTicketSuggestion(
@@ -644,7 +730,8 @@ async function handleTicketSuggestion(
     contact: ContactInfo,
     sessionId: string,
     suggestion: AIResponse['ticket_suggestion'],
-    channelConfig: ChannelConfig
+    channelConfig: ChannelConfig,
+    provider?: WhatsAppProvider
 ): Promise<void> {
     if (!suggestion?.should_create_ticket) return
 
@@ -658,9 +745,132 @@ async function handleTicketSuggestion(
 
     console.log('Ticket suggestion received', {
         contactId: contact.contact_id,
-        suggestion,
+        subject: suggestion.subject,
+        category_id: suggestion.category_id,
+        priority: suggestion.priority,
     })
 
-    // TODO: Implement ticket creation
-    // This will be completed in a follow-up phase
+    try {
+        // Validate required fields
+        if (!suggestion.subject || !suggestion.description) {
+            console.warn('Ticket suggestion missing required fields')
+            return
+        }
+
+        // Get priority_id - either from suggestion or default
+        let priorityId = suggestion.priority ? null : null
+        let categoryId = suggestion.category_id || null
+
+        // If no category, get the first available one
+        if (!categoryId || !priorityId) {
+            const { data: defaults } = await supabase.rpc('execute_sql', {
+                sql: `
+                    SELECT 
+                        c.id as category_id,
+                        p.id as priority_id
+                    FROM ${schemaName}.ticket_categories c
+                    CROSS JOIN ${schemaName}.ticket_priorities p
+                    WHERE c.is_active = true
+                    ${categoryId ? 'AND c.id = $1' : ''}
+                    ORDER BY p.level ASC
+                    LIMIT 1
+                `,
+                params: categoryId ? [categoryId] : [],
+            })
+
+            if (defaults?.[0]) {
+                categoryId = categoryId || defaults[0].category_id
+                priorityId = priorityId || defaults[0].priority_id
+            }
+        }
+
+        if (!categoryId || !priorityId) {
+            console.error('Could not determine category or priority for ticket')
+            return
+        }
+
+        // Build ticket data
+        const ticketData = {
+            subject: suggestion.subject.substring(0, 255),
+            description: `${suggestion.description}\n\n---\n_تم إنشاء هذه التذكرة تلقائياً من محادثة واتساب_`,
+            category_id: categoryId,
+            priority_id: priorityId,
+            source: 'whatsapp',
+            requester_id: contact.user_id || null,
+            metadata: {
+                whatsapp_contact_id: contact.contact_id,
+                chat_session_id: sessionId,
+                ai_suggested: true,
+                problem_summary: suggestion.problem_summary || null,
+            },
+        }
+
+        // Create ticket via RPC
+        const { data: ticketResult, error: ticketError } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id || null,
+        })
+
+        if (ticketError) {
+            console.error('Failed to create ticket from suggestion:', ticketError)
+            return
+        }
+
+        const ticketNumber = ticketResult?.ticket_number || 'N/A'
+        console.log('Ticket created from AI suggestion:', {
+            ticketId: ticketResult?.id,
+            ticketNumber,
+            contactId: contact.contact_id,
+        })
+
+        // Update chat session with ticket reference
+        await supabase.rpc('execute_sql', {
+            sql: `
+                UPDATE ${schemaName}.chat_sessions
+                SET ticket_id = $1, updated_at = NOW()
+                WHERE id = $2
+            `,
+            params: [ticketResult?.id, sessionId],
+        })
+
+        // Update whatsapp_contact with linked ticket (optional tracking)
+        await supabase.rpc('execute_sql', {
+            sql: `
+                UPDATE ${schemaName}.whatsapp_contacts
+                SET metadata = metadata || $1, updated_at = NOW()
+                WHERE id = $2
+            `,
+            params: [
+                JSON.stringify({ last_ticket_id: ticketResult?.id, last_ticket_number: ticketNumber }),
+                contact.contact_id,
+            ],
+        })
+
+        // Send confirmation message to customer via WhatsApp
+        if (provider) {
+            const confirmationMessage = contact.auth_status === 'authenticated'
+                ? `✅ تم إنشاء تذكرة دعم برقم: ${ticketNumber}\n\nسيتواصل معك أحد ممثلي الدعم قريباً. يمكنك متابعة حالة التذكرة من حسابك.`
+                : `✅ تم إنشاء تذكرة دعم برقم: ${ticketNumber}\n\nسنتواصل معك قريباً على هذا الرقم. شكراً لتواصلك معنا.`
+
+            try {
+                // Get phone number from contact
+                const { data: contactData } = await supabase.rpc('execute_sql', {
+                    sql: `SELECT phone_number FROM ${schemaName}.whatsapp_contacts WHERE id = $1`,
+                    params: [contact.contact_id],
+                })
+
+                if (contactData?.[0]?.phone_number) {
+                    await provider.sendTextMessage(contactData[0].phone_number, confirmationMessage)
+                    console.log('Ticket confirmation sent to customer')
+                }
+            } catch (sendError) {
+                console.warn('Failed to send ticket confirmation:', sendError)
+            }
+        }
+
+    } catch (err) {
+        console.error('Error handling ticket suggestion:', err)
+    }
 }
+
