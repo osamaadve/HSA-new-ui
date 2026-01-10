@@ -250,6 +250,8 @@ SELECT create_get_my_transfer_requests_for_schema('template_realestate');
 SELECT create_get_my_transfer_requests_for_schema('template_manufacturing');
 SELECT create_get_my_transfer_requests_for_schema('template_finance');
 
+
+SELECT create_auto_cancel_transfer_trigger_for_schema('tenant_nojomarwa');
 SELECT create_auto_cancel_transfer_trigger_for_schema('template_hotel');
 SELECT create_auto_cancel_transfer_trigger_for_schema('template_hospital');
 SELECT create_auto_cancel_transfer_trigger_for_schema('template_software');
@@ -259,7 +261,7 @@ SELECT create_auto_cancel_transfer_trigger_for_schema('template_realestate');
 SELECT create_auto_cancel_transfer_trigger_for_schema('template_manufacturing');
 SELECT create_auto_cancel_transfer_trigger_for_schema('template_finance');
 
-SELECT update_list_eligible_agents_for_schema('template_hotel');
+SELECT update_list_eligible_agents_for_schema('tenant_nojomarwa');
 SELECT update_list_eligible_agents_for_schema('template_hospital');
 SELECT update_list_eligible_agents_for_schema('template_software');
 SELECT update_list_eligible_agents_for_schema('template_education');
@@ -272,9 +274,7 @@ SELECT update_list_eligible_agents_for_schema('template_finance');
 -- PART 7: Cleanup helper functions
 -- =====================================================
 
-DROP FUNCTION IF EXISTS create_get_my_transfer_requests_for_schema(TEXT);
-DROP FUNCTION IF EXISTS create_auto_cancel_transfer_trigger_for_schema(TEXT);
-DROP FUNCTION IF EXISTS update_list_eligible_agents_for_schema(TEXT);
+-- (Helper functions cleanup moved to end after Part 8)
 
 -- =====================================================
 -- COMPLETION NOTICE
@@ -415,7 +415,7 @@ BEGIN
         $func$
     $inner$, schema_name, schema_name, schema_name, schema_name, schema_name, schema_name, schema_name, schema_name, schema_name);
 
-    RAISE NOTICE 'Updated request_transfer with permission check for schema: %%', schema_name;
+    RAISE NOTICE 'Updated request_transfer with permission check for schema: %', schema_name;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -431,6 +431,8 @@ BEGIN
 END $$;
 
 -- Apply to template schemas
+
+SELECT update_request_transfer_with_permission_check('tenant_nojomarwa');
 SELECT update_request_transfer_with_permission_check('template_hotel');
 SELECT update_request_transfer_with_permission_check('template_hospital');
 SELECT update_request_transfer_with_permission_check('template_software');
@@ -440,7 +442,13 @@ SELECT update_request_transfer_with_permission_check('template_realestate');
 SELECT update_request_transfer_with_permission_check('template_manufacturing');
 SELECT update_request_transfer_with_permission_check('template_finance');
 
--- Cleanup
+-- Cleanup all helper functions
 DROP FUNCTION IF EXISTS update_request_transfer_with_permission_check(TEXT);
+DROP FUNCTION IF EXISTS create_get_my_transfer_requests_for_schema(TEXT);
+DROP FUNCTION IF EXISTS create_auto_cancel_transfer_trigger_for_schema(TEXT);
+DROP FUNCTION IF EXISTS update_list_eligible_agents_for_schema(TEXT);
 
-RAISE NOTICE 'PHASE 4 COMPLETE: request_transfer now checks allow_agent_transfer setting';
+DO $$
+BEGIN
+    RAISE NOTICE 'PHASE 4 COMPLETE: request_transfer now checks allow_agent_transfer setting';
+END $$;
