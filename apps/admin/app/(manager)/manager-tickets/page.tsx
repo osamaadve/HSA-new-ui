@@ -2,12 +2,12 @@
  * Enhanced Manager Tickets Page
  * 
  * Advanced ticket management and dashboard for support managers:
- * - Dashboard with metrics & trends
+ * - Professional analytics dashboard with time filters
+ * - Quick stats grid with trend comparisons
+ * - Agent performance leaderboard
+ * - SLA alerts widget
  * - Server-side filtering and pagination
  * - Bulk actions (assign, change priority, escalate)
- * - Visual priority/status indicators
- * - SLA status highlighting
- * - Real-time updates
  */
 
 'use client'
@@ -23,15 +23,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { TicketsTable } from '@/components/shared/tickets-table'
@@ -39,6 +32,12 @@ import { AdvancedFilters } from '@/components/shared/advanced-filters'
 import { TicketDetailModal } from '@/components/manager/ticket-detail-modal'
 import { EvaluationMetrics } from '@/components/dashboard/evaluation-metrics'
 import { TicketTrendsChart } from '@/components/dashboard/ticket-trends-chart'
+import { QuickStatsGrid } from '@/components/dashboard/quick-stats-grid'
+import { AgentLeaderboard } from '@/components/dashboard/agent-leaderboard'
+import { TimeRangeFilter } from '@/components/dashboard/time-range-filter'
+import { SlaAlertsWidget } from '@/components/dashboard/sla-alerts-widget'
+import { ManagedTeamsCard } from '@/components/dashboard/managed-teams-card'
+import { PendingStatusReviewPanel } from '@/components/manager/pending-status-review-panel'
 
 interface Ticket {
     id: string
@@ -59,6 +58,17 @@ interface Ticket {
     assignee_name?: string
     requester_name?: string
     team_name?: string
+}
+
+interface DashboardData {
+    summary: any
+    comparison: any
+    evaluations: any
+    agents: any[]
+    topPerformers: any[]
+    trends: any[]
+    period: { days: number; label: string }
+    managedTeams?: { id: string; name: string; agent_count?: number }[]
 }
 
 // Status configuration
@@ -87,9 +97,10 @@ export default function ManagerTicketsPage() {
     const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
     const [loadingPriorities, setLoadingPriorities] = useState(true)
 
-    // Dashboard State
-    const [trendData, setTrendData] = useState<any[]>([])
-    const [loadingTrends, setLoadingTrends] = useState(false)
+    // Enhanced Dashboard State
+    const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
+    const [loadingDashboard, setLoadingDashboard] = useState(false)
+    const [daysFilter, setDaysFilter] = useState(7)
 
     // Ticket detail modal state
     const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
@@ -128,20 +139,20 @@ export default function ManagerTicketsPage() {
         }
     }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent])
 
-    const loadTrends = async () => {
+    const loadDashboard = useCallback(async () => {
         try {
-            setLoadingTrends(true)
-            const response = await fetch('/api/manager/metrics/trends')
+            setLoadingDashboard(true)
+            const response = await fetch(`/api/manager/metrics/dashboard?days=${daysFilter}`)
             if (response.ok) {
                 const result = await response.json()
-                setTrendData(result.data || [])
+                setDashboardData(result.data)
             }
         } catch (error) {
-            console.error('Error loading trends:', error)
+            console.error('Error loading dashboard:', error)
         } finally {
-            setLoadingTrends(false)
+            setLoadingDashboard(false)
         }
-    }
+    }, [daysFilter])
 
     // Load priorities from database
     useEffect(() => {
@@ -165,8 +176,8 @@ export default function ManagerTicketsPage() {
             }
         }
         loadPriorities()
-        loadTrends()
-    }, [])
+        loadDashboard()
+    }, [loadDashboard])
 
     // Load agents list
     useEffect(() => {
@@ -191,12 +202,17 @@ export default function ManagerTicketsPage() {
     // Realtime updates for ticket changes
     useTicketListRealtime(() => {
         loadTickets()
-        loadTrends() // Optionally refresh trends
+        loadDashboard()
     })
 
     useEffect(() => {
         loadTickets()
     }, [loadTickets])
+
+    // Reload dashboard when time filter changes
+    useEffect(() => {
+        loadDashboard()
+    }, [daysFilter, loadDashboard])
 
     // Debounced search
     useEffect(() => {
@@ -229,6 +245,11 @@ export default function ManagerTicketsPage() {
         return { open, inProgress, escalated, unassigned }
     }, [tickets])
 
+    const handleRefreshAll = () => {
+        loadTickets(true)
+        loadDashboard()
+    }
+
     return (
         <motion.div
             className="space-y-6 p-1"
@@ -246,31 +267,101 @@ export default function ManagerTicketsPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                            loadTickets(true)
-                            loadTrends()
-                        }}
-                        disabled={refreshing}
+                        onClick={handleRefreshAll}
+                        disabled={refreshing || loadingDashboard}
                         className="gap-2"
                     >
-                        <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+                        <RefreshCw className={cn('h-4 w-4', (refreshing || loadingDashboard) && 'animate-spin')} />
                         تحديث البيانات
                     </Button>
                 </div>
             </div>
 
-            <Tabs defaultValue="tickets" className="space-y-6">
+            <Tabs defaultValue="dashboard" className="space-y-6">
                 <TabsList className="grid w-full max-w-[400px] grid-cols-2">
-                    <TabsTrigger value="tickets" className="gap-2">
-                        <List className="h-4 w-4" />
-                        قائمة التذاكر
-                    </TabsTrigger>
                     <TabsTrigger value="dashboard" className="gap-2">
                         <BarChart3 className="h-4 w-4" />
                         التحليلات والمؤشرات
                     </TabsTrigger>
+                    <TabsTrigger value="tickets" className="gap-2">
+                        <List className="h-4 w-4" />
+                        قائمة التذاكر
+                    </TabsTrigger>
                 </TabsList>
 
+                {/* ============ ENHANCED DASHBOARD TAB ============ */}
+                <TabsContent value="dashboard" className="space-y-6">
+                    {/* Time Range Filter */}
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-semibold">نظرة عامة على الأداء</h2>
+                        <TimeRangeFilter
+                            value={daysFilter}
+                            onChange={setDaysFilter}
+                        />
+                    </div>
+
+                    {/* Quick Stats Grid */}
+                    {dashboardData && (
+                        <QuickStatsGrid
+                            summary={dashboardData.summary}
+                            comparison={dashboardData.comparison}
+                        />
+                    )}
+
+                    {/* Main Dashboard Grid */}
+                    <div className="grid gap-6 lg:grid-cols-3">
+                        {/* Left Column - Charts */}
+                        <div className="lg:col-span-2 space-y-6">
+                            {/* Ticket Trends Chart */}
+                            <TicketTrendsChart
+                                data={dashboardData?.trends || []}
+                                loading={loadingDashboard}
+                            />
+
+                            {/* Evaluation Metrics */}
+                            <EvaluationMetrics />
+                        </div>
+
+                        {/* Right Column - Widgets */}
+                        <div className="space-y-6">
+                            {/* SLA Alerts */}
+                            <SlaAlertsWidget
+                                breached={dashboardData?.summary?.sla_breached || 0}
+                                atRisk={dashboardData?.summary?.sla_at_risk || 0}
+                                pendingExtensions={dashboardData?.evaluations?.pending_evaluations || 0}
+                                onViewBreached={() => {
+                                    // Navigate to tickets tab with SLA filter
+                                    setSelectedStatuses(['open', 'in_progress'])
+                                }}
+                            />
+
+                            {/* Agent Leaderboard */}
+                            <AgentLeaderboard
+                                agents={dashboardData?.agents || []}
+                                topPerformers={dashboardData?.topPerformers}
+                            />
+
+                            {/* Pending Status Requests */}
+                            <PendingStatusReviewPanel
+                                teamAgents={dashboardData?.agents?.map((a: any) => ({
+                                    id: a.agent_id,
+                                    full_name: a.agent_name,
+                                    team_id: a.team_id
+                                })) || []}
+                                onActionComplete={() => loadDashboard()}
+                            />
+
+                            {/* Managed Teams */}
+                            {dashboardData?.managedTeams && dashboardData.managedTeams.length > 0 && (
+                                <ManagedTeamsCard
+                                    teams={dashboardData.managedTeams}
+                                />
+                            )}
+                        </div>
+                    </div>
+                </TabsContent>
+
+                {/* ============ TICKETS LIST TAB ============ */}
                 <TabsContent value="tickets" className="space-y-6">
                     {/* Quick Stats - Only for List View */}
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -389,22 +480,6 @@ export default function ManagerTicketsPage() {
                             />
                         </CardContent>
                     </Card>
-                </TabsContent>
-
-                <TabsContent value="dashboard" className="space-y-6">
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                        {/* Evaluation Metrics */}
-                        <div className="col-span-2 lg:col-span-3">
-                            <EvaluationMetrics />
-                        </div>
-
-                        {/* Ticket Trends Chart */}
-                        <div className="col-span-2 lg:col-span-4">
-                            <TicketTrendsChart data={trendData} loading={loadingTrends} />
-                        </div>
-                    </div>
-
-                    {/* Here we could add more widgets like "Team Performance" or "SLA Breaches" */}
                 </TabsContent>
             </Tabs>
 

@@ -6,6 +6,7 @@ import {
   Upload,
   Settings,
   Shield,
+  ShieldCheck,
   BarChart3,
   Users2,
   ClipboardList,
@@ -80,6 +81,11 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "إعدادات التصعيد",
     href: "/manager-escalation-settings",
     icon: <Settings className="h-4 w-4" />,
+  },
+  {
+    label: "صلاحيات الفريق",
+    href: "/manager-team-permissions",
+    icon: <ShieldCheck className="h-4 w-4" />,
   },
   {
     label: "إعدادات SLA",

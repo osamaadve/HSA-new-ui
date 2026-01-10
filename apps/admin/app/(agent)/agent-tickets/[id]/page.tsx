@@ -36,6 +36,7 @@ import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
 import { PendingTransfersPanel } from '@/components/agent/pending-transfers-panel'
 import { MyTransferRequestsPanel } from '@/components/agent/my-transfer-requests-panel'
 import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
+import { PendingReasonDialog } from '@/components/tickets/pending-reason-dialog'
 import {
     Dialog,
     DialogContent,
@@ -130,6 +131,7 @@ export default function AgentTicketHandlerPage() {
     const [hasPendingTransfer, setHasPendingTransfer] = useState(false)
     const [showSolvedModal, setShowSolvedModal] = useState(false)
     const [showCloseDialog, setShowCloseDialog] = useState(false)
+    const [showPendingDialog, setShowPendingDialog] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -336,6 +338,33 @@ export default function AgentTicketHandlerPage() {
         }
     }
 
+    // Helper: Get allowed status transitions for agent
+    const getAgentAllowedStatuses = (currentStatus: string): { value: string; label: string }[] => {
+        switch (currentStatus) {
+            case 'open':
+                return [{ value: 'in_progress', label: 'قيد المعالجة' }]
+            case 'in_progress':
+                return [
+                    { value: 'pending', label: 'معلقة' },
+                    // solved is handled via "Mark Solved" button
+                ]
+            case 'pending':
+                return [
+                    { value: 'in_progress', label: 'قيد المعالجة' },
+                    // solved is handled via "Mark Solved" button
+                ]
+            case 'solved':
+            case 'resolved':
+            case 'closed':
+                return [] // Agent cannot change these
+            default:
+                return []
+        }
+    }
+
+    // Check if ticket is read-only for agent
+    const isReadOnlyForAgent = ticket?.status === 'closed' || ticket?.status === 'solved' || ticket?.status === 'resolved'
+
     const handleStatusChange = async () => {
         if (!selectedStatus || selectedStatus === ticket?.status) return
 
@@ -347,6 +376,12 @@ export default function AgentTicketHandlerPage() {
                 variant: 'default',
             })
             setSelectedStatus(ticket?.status || '')
+            return
+        }
+
+        // If pending, show dialog for reason
+        if (selectedStatus === 'pending') {
+            setShowPendingDialog(true)
             return
         }
 
@@ -376,9 +411,34 @@ export default function AgentTicketHandlerPage() {
                 description: error.message || 'حدث خطأ أثناء تغيير الحالة',
                 variant: 'destructive',
             })
+            setSelectedStatus(ticket?.status || '')
         } finally {
             setUpdatingStatus(false)
         }
+    }
+
+    // Handle pending status with reason
+    const handlePendingConfirm = async (reason: string) => {
+        const response = await fetch(`/api/tickets/${ticketId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                new_status: 'pending',
+                reason: reason
+            }),
+        })
+
+        if (!response.ok) {
+            const error = await response.json()
+            throw new Error(error.error || 'Failed to update status')
+        }
+
+        toast({
+            title: 'تم تعليق التذكرة',
+            description: 'تم إشعار المدير بتعليق التذكرة',
+        })
+
+        loadTicketDetails()
     }
 
     const handleCloseTicket = async (reason: string) => {
@@ -484,28 +544,51 @@ export default function AgentTicketHandlerPage() {
                             <div className="flex flex-wrap items-center gap-4 text-sm">
                                 <div className="flex items-center gap-2">
                                     <span className="text-muted-foreground">الحالة:</span>
-                                    <select
-                                        value={selectedStatus}
-                                        onChange={(e) => setSelectedStatus(e.target.value)}
-                                        className="rounded-md border px-2 py-1 text-sm bg-background"
-                                    >
-                                        <option value="open">مفتوحة</option>
-                                        <option value="in_progress">قيد المعالجة</option>
-                                        <option value="pending">معلقة</option>
-                                        <option value="solved">محلولة</option>
-                                        <option value="resolved">محلولة (قديم)</option>
-                                        <option value="closed">مغلقة</option>
-                                    </select>
-                                    {selectedStatus !== ticket.status && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={handleStatusChange}
-                                            disabled={updatingStatus}
-                                            className="h-7"
-                                        >
-                                            حفظ
-                                        </Button>
+                                    {isReadOnlyForAgent ? (
+                                        // Show read-only badge for closed/solved tickets
+                                        <div className="flex items-center gap-2">
+                                            <span className={`px-2 py-1 rounded-md text-sm font-medium ${ticket.status === 'closed'
+                                                ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                                }`}>
+                                                {ticket.status === 'closed' ? 'مغلقة' : 'محلولة'}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">(للقراءة فقط)</span>
+                                        </div>
+                                    ) : (
+                                        // Show dropdown for editable statuses
+                                        <>
+                                            <select
+                                                value={selectedStatus}
+                                                onChange={(e) => setSelectedStatus(e.target.value)}
+                                                className="rounded-md border px-2 py-1 text-sm bg-background disabled:opacity-50"
+                                                disabled={!isAssignedToMe || updatingStatus}
+                                            >
+                                                {/* Current status as first option */}
+                                                <option value={ticket.status}>
+                                                    {ticket.status === 'open' ? 'مفتوحة' :
+                                                        ticket.status === 'in_progress' ? 'قيد المعالجة' :
+                                                            ticket.status === 'pending' ? 'معلقة' : ticket.status}
+                                                </option>
+                                                {/* Allowed transitions */}
+                                                {getAgentAllowedStatuses(ticket.status).map(opt => (
+                                                    <option key={opt.value} value={opt.value}>
+                                                        {opt.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {selectedStatus !== ticket.status && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={handleStatusChange}
+                                                    disabled={updatingStatus}
+                                                    className="h-7"
+                                                >
+                                                    حفظ
+                                                </Button>
+                                            )}
+                                        </>
                                     )}
                                 </div>
                                 {ticket.priority && (
@@ -842,6 +925,19 @@ export default function AgentTicketHandlerPage() {
                     )}
                 </DialogContent>
             </Dialog>
+
+            {/* Pending Reason Dialog */}
+            <PendingReasonDialog
+                open={showPendingDialog}
+                onOpenChange={(open) => {
+                    setShowPendingDialog(open)
+                    if (!open) {
+                        setSelectedStatus(ticket?.status || '')
+                    }
+                }}
+                onConfirm={handlePendingConfirm}
+                ticketNumber={ticket?.ticket_number?.toString()}
+            />
         </div>
     )
 }
