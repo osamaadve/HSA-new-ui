@@ -385,6 +385,7 @@ BEGIN
 END $$;
 
 -- Apply to templates
+SELECT update_transition_ticket_status_for_schema('tenant_nojomarwa');
 SELECT update_transition_ticket_status_for_schema('template_hotel');
 SELECT update_transition_ticket_status_for_schema('template_hospital');
 SELECT update_transition_ticket_status_for_schema('template_software');

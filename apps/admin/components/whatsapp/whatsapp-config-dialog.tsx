@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import {
     Dialog,
     DialogContent,
@@ -38,31 +38,22 @@ export function WhatsAppConfigDialog({
     const [qrLoading, setQrLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    // Fetch session status
-    const fetchStatus = useCallback(async () => {
-        setLoading(true)
-        setError(null)
-        try {
-            const response = await fetch(`/api/agent/whatsapp/session-status?tenantId=${tenantId}`)
-            const data = await response.json()
-            setSessionStatus(data)
-            
-            // If needs QR scan, fetch QR code
-            if (data.needsQrScan) {
-                fetchQrCode()
-            } else {
-                setQrCode(null)
-            }
-        } catch (err) {
-            setError("فشل في جلب حالة الجلسة")
-            console.error(err)
-        } finally {
-            setLoading(false)
-        }
-    }, [tenantId])
+    // Refs to prevent stale closures and duplicate requests
+    const needsQrScanRef = useRef(false)
+    const fetchingQrRef = useRef(false)
+    const fetchingStatusRef = useRef(false)
 
-    // Fetch QR code
+    // Keep ref in sync with state
+    useEffect(() => {
+        needsQrScanRef.current = sessionStatus?.needsQrScan ?? false
+    }, [sessionStatus?.needsQrScan])
+
+    // Fetch QR code with duplicate request protection
     const fetchQrCode = useCallback(async () => {
+        // Prevent duplicate requests
+        if (fetchingQrRef.current) return
+        fetchingQrRef.current = true
+
         setQrLoading(true)
         try {
             const response = await fetch(`/api/agent/whatsapp/qr-code?tenantId=${tenantId}`)
@@ -72,33 +63,57 @@ export function WhatsAppConfigDialog({
             console.error("Failed to fetch QR code:", err)
         } finally {
             setQrLoading(false)
+            fetchingQrRef.current = false
         }
     }, [tenantId])
 
-    // Auto-refresh status when dialog is open
+    // Fetch session status - separated from QR fetching
+    const fetchStatus = useCallback(async () => {
+        // Prevent duplicate requests
+        if (fetchingStatusRef.current) return
+        fetchingStatusRef.current = true
+
+        setLoading(true)
+        setError(null)
+        try {
+            const response = await fetch(`/api/agent/whatsapp/session-status?tenantId=${tenantId}`)
+            const data = await response.json()
+            setSessionStatus(data)
+
+            // Clear QR code if no longer needed (don't auto-fetch here)
+            if (!data.needsQrScan) {
+                setQrCode(null)
+            }
+        } catch (err) {
+            setError("فشل في جلب حالة الجلسة")
+            console.error(err)
+        } finally {
+            setLoading(false)
+            fetchingStatusRef.current = false
+        }
+    }, [tenantId])
+
+    // Auto-refresh status when dialog is open (using ref to prevent interval recreation)
     useEffect(() => {
         if (open) {
             fetchStatus()
-            
-            // Poll for status updates every 5 seconds when waiting for QR scan
+
+            // Poll for status updates every 5 seconds - uses ref to avoid stale closure
             const interval = setInterval(() => {
-                if (sessionStatus?.needsQrScan) {
+                if (needsQrScanRef.current) {
                     fetchStatus()
                 }
             }, 5000)
-            
+
             return () => clearInterval(interval)
         }
-    }, [open, fetchStatus, sessionStatus?.needsQrScan])
+    }, [open, fetchStatus]) // Removed sessionStatus?.needsQrScan to prevent interval recreation
 
-    // Auto-refresh QR code every 20 seconds (QR codes expire)
+    // Fetch QR code once when entering scan mode (manual refresh via button)
     useEffect(() => {
         if (open && sessionStatus?.needsQrScan) {
-            const interval = setInterval(() => {
-                fetchQrCode()
-            }, 20000)
-            
-            return () => clearInterval(interval)
+            // Fetch only once when entering QR scan mode
+            fetchQrCode()
         }
     }, [open, sessionStatus?.needsQrScan, fetchQrCode])
 
@@ -165,7 +180,7 @@ export function WhatsAppConfigDialog({
                             <p className="text-sm text-muted-foreground text-center">
                                 امسح رمز QR باستخدام تطبيق واتساب على هاتفك
                             </p>
-                            
+
                             {qrLoading ? (
                                 <div className="w-64 h-64 flex items-center justify-center bg-muted rounded-lg">
                                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -185,7 +200,7 @@ export function WhatsAppConfigDialog({
                                     </p>
                                 </div>
                             )}
-                            
+
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -195,7 +210,7 @@ export function WhatsAppConfigDialog({
                                 <RefreshCw className={`h-4 w-4 ml-2 ${qrLoading ? "animate-spin" : ""}`} />
                                 تحديث الرمز
                             </Button>
-                            
+
                             <p className="text-xs text-muted-foreground text-center">
                                 افتح واتساب على هاتفك → الأجهزة المرتبطة → ربط جهاز
                             </p>

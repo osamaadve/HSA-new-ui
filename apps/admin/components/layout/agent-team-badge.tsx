@@ -15,8 +15,8 @@ export function AgentTeamBadge() {
 
     useEffect(() => {
         const fetchTeamInfo = async () => {
-            // Only fetch for agent roles
-            if (!user || !['support_agent', 'support_manager'].includes(user.role)) {
+            // Only fetch for agent role (not manager - they have their own badge)
+            if (!user || user.role !== 'support_agent') {
                 setLoading(false)
                 return
             }
