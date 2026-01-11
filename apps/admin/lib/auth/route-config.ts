@@ -188,6 +188,18 @@ export const routeConfig: RouteConfig[] = [
     requiresTenant: true,
     redirectTo: '/manager-dashboard'
   },
+  {
+    path: '/manager-team-permissions',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-whatsapp-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
 
   // ========== AGENT SPECIFIC ROUTES ==========
   {

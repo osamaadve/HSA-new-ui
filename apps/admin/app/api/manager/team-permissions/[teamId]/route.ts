@@ -15,7 +15,7 @@ export const GET = withManagerContext(async (request, context, { params }: Route
         const supabase = await createSupabaseServerClient()
         const teamId = params.teamId
 
-        if (!context.tenantId) {
+        if (!context.schemaName) {
             return NextResponse.json(
                 { error: 'Tenant context required' },
                 { status: 400 }
@@ -23,7 +23,7 @@ export const GET = withManagerContext(async (request, context, { params }: Route
         }
 
         const { data, error } = await supabase.rpc('get_team_status_permissions', {
-            p_tenant_id: context.tenantId,
+            p_tenant_id: context.schemaName,
             p_team_id: teamId
         })
 
@@ -57,7 +57,7 @@ export const POST = withManagerContext(async (request, context, { params }: Rout
         const supabase = await createSupabaseServerClient()
         const teamId = params.teamId
 
-        if (!context.tenantId) {
+        if (!context.schemaName) {
             return NextResponse.json(
                 { error: 'Tenant context required' },
                 { status: 400 }
@@ -73,7 +73,7 @@ export const POST = withManagerContext(async (request, context, { params }: Rout
         }
 
         const { data, error } = await supabase.rpc('update_team_status_permissions', {
-            p_tenant_id: context.tenantId,
+            p_tenant_id: context.schemaName,
             p_team_id: teamId,
             p_permissions: permissions
         })

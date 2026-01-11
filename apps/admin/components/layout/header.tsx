@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/app/providers"
 import { NotificationBell } from "@/components/realtime/notification-bell"
+import { AgentTeamBadge } from "@/components/layout/agent-team-badge"
 
 interface HeaderProps {
   title: string
@@ -99,6 +100,10 @@ export const AppHeader = ({
             </div>
             <div className="flex items-center gap-2">
               {actions}
+
+              {/* Agent's Team Name Badge */}
+              <AgentTeamBadge />
+
               <ThemeToggle />
               <NotificationBell />
 

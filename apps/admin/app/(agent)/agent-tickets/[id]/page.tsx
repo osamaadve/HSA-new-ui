@@ -132,6 +132,10 @@ export default function AgentTicketHandlerPage() {
     const [showSolvedModal, setShowSolvedModal] = useState(false)
     const [showCloseDialog, setShowCloseDialog] = useState(false)
     const [showPendingDialog, setShowPendingDialog] = useState(false)
+    const [teamPermissions, setTeamPermissions] = useState<{
+        allow_agent_pending: boolean
+        allow_agent_close: boolean
+    }>({ allow_agent_pending: true, allow_agent_close: false })
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -199,6 +203,19 @@ export default function AgentTicketHandlerPage() {
             console.error('Error checking pending transfer:', error)
         }
     }, [ticketId])
+
+    // Fetch team permissions for current agent
+    const fetchTeamPermissions = useCallback(async () => {
+        try {
+            const response = await fetch('/api/agent/team-permissions')
+            const data = await response.json()
+            if (data.success && data.permissions) {
+                setTeamPermissions(data.permissions)
+            }
+        } catch (error) {
+            console.error('Error fetching team permissions:', error)
+        }
+    }, [])
 
     // Fetch a single message with sender info
     const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
@@ -270,8 +287,9 @@ export default function AgentTicketHandlerPage() {
         if (ticketId) {
             loadTicketDetails()
             checkPendingTransfer()
+            fetchTeamPermissions()
         }
-    }, [ticketId, loadTicketDetails, checkPendingTransfer])
+    }, [ticketId, loadTicketDetails, checkPendingTransfer, fetchTeamPermissions])
 
     const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
         if (!data.content.trim()) return
@@ -340,19 +358,31 @@ export default function AgentTicketHandlerPage() {
 
     // Helper: Get allowed status transitions for agent
     const getAgentAllowedStatuses = (currentStatus: string): { value: string; label: string }[] => {
+        const statuses: { value: string; label: string }[] = []
+
         switch (currentStatus) {
             case 'open':
-                return [{ value: 'in_progress', label: 'قيد المعالجة' }]
+                statuses.push({ value: 'in_progress', label: 'قيد المعالجة' })
+                break
             case 'in_progress':
-                return [
-                    { value: 'pending', label: 'معلقة' },
-                    // solved is handled via "Mark Solved" button
-                ]
+                // Only show pending if team allows it
+                if (teamPermissions.allow_agent_pending) {
+                    statuses.push({ value: 'pending', label: 'معلقة' })
+                }
+                // Only show close if team allows it
+                if (teamPermissions.allow_agent_close) {
+                    statuses.push({ value: 'closed', label: 'مغلقة' })
+                }
+                // solved is handled via "Mark Solved" button
+                break
             case 'pending':
-                return [
-                    { value: 'in_progress', label: 'قيد المعالجة' },
-                    // solved is handled via "Mark Solved" button
-                ]
+                statuses.push({ value: 'in_progress', label: 'قيد المعالجة' })
+                // Only show close if team allows it
+                if (teamPermissions.allow_agent_close) {
+                    statuses.push({ value: 'closed', label: 'مغلقة' })
+                }
+                // solved is handled via "Mark Solved" button
+                break
             case 'solved':
             case 'resolved':
             case 'closed':
@@ -360,6 +390,8 @@ export default function AgentTicketHandlerPage() {
             default:
                 return []
         }
+
+        return statuses
     }
 
     // Check if ticket is read-only for agent
