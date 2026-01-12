@@ -9,12 +9,14 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Ticket, Filter, RefreshCw } from 'lucide-react'
+import { Ticket, RefreshCw, Search } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { AdvancedFilters } from '@/components/shared/advanced-filters'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 
 interface AgentTicket {
@@ -43,50 +45,67 @@ interface AgentTicket {
     updated_at: string
 }
 
-const STATUS_FILTERS = [
-    { value: 'all', label: 'الكل' },
-    { value: 'open', label: 'مفتوحة' },
-    { value: 'in_progress', label: 'قيد المعالجة' },
-    { value: 'pending', label: 'معلقة' },
-    { value: 'resolved', label: 'محلولة' },
-]
-
 export default function AgentTicketsPage() {
     const router = useRouter()
     const [tickets, setTickets] = useState<AgentTicket[]>([])
     const [loading, setLoading] = useState(true)
-    const [statusFilter, setStatusFilter] = useState('all')
+    const [searchQuery, setSearchQuery] = useState('')
+    const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
+    const [selectedPriorities, setSelectedPriorities] = useState<string[]>([])
+    const [priorityOptions, setPriorityOptions] = useState<{ value: string; label: string; color: string }[]>([])
 
     // Real-time subscription for ticket updates
     useTicketListRealtime(() => loadTickets())
 
-    useEffect(() => {
-        loadTickets()
-    }, [statusFilter])
-
-    const loadTickets = async () => {
+    const loadTickets = useCallback(async () => {
         try {
             setLoading(true)
             const params = new URLSearchParams()
-            if (statusFilter !== 'all') {
-                params.set('status', statusFilter)
-            }
-            
-            const response = await fetch(`/api/agent/tickets?${params}`)
+            if (searchQuery) params.set('search', searchQuery)
+            if (selectedStatuses.length > 0) params.set('status', selectedStatuses.join(','))
+            if (selectedPriorities.length > 0) params.set('priority', selectedPriorities.join(','))
+
+            const response = await fetch(`/api/agent/tickets?${params.toString()}`)
             if (!response.ok) throw new Error('Failed to load tickets')
 
             const data = await response.json()
-            setTickets(data.data?.tickets || data.data || [])
+            const list: AgentTicket[] = data.data?.tickets || data.data || []
+            setTickets(list)
+
+            // Build priority options from returned list (unique by name)
+            const uniquePriorities = Array.from(
+                new Map(
+                    list
+                        .filter(t => t.priority)
+                        .map((t) => [t.priority?.name.toLowerCase(), {
+                            value: t.priority?.name.toLowerCase() || '',
+                            label: t.priority?.name || '',
+                            color: t.priority?.color || 'bg-slate-500'
+                        }])
+                ).values()
+            )
+            setPriorityOptions(uniquePriorities)
         } catch (error) {
             console.error('Error loading tickets:', error)
         } finally {
             setLoading(false)
         }
-    }
+    }, [searchQuery, selectedStatuses, selectedPriorities])
+
+    useEffect(() => {
+        loadTickets()
+    }, [loadTickets])
+
+    // Debounced search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            loadTickets()
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [searchQuery, loadTickets])
 
     const getStatusCounts = () => {
         const counts = {
-            all: tickets.length,
             open: 0,
             in_progress: 0,
             pending: 0,
@@ -94,17 +113,27 @@ export default function AgentTicketsPage() {
         }
         
         tickets.forEach(t => {
-            if (t.status in counts) {
-                counts[t.status as keyof typeof counts]++
-            }
+            if (t.status in counts) counts[t.status as keyof typeof counts]++
         })
         
         return counts
     }
 
-    const filteredTickets = statusFilter === 'all' 
-        ? tickets 
-        : tickets.filter(t => t.status === statusFilter)
+    const filteredTickets = useMemo(() => {
+        return tickets.filter((t) => {
+            const matchesStatus =
+                selectedStatuses.length === 0 || selectedStatuses.includes(t.status)
+            const matchesPriority =
+                selectedPriorities.length === 0 ||
+                (t.priority && selectedPriorities.includes(t.priority.name.toLowerCase()))
+            const matchesSearch =
+                !searchQuery ||
+                t.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                String(t.ticket_number).includes(searchQuery)
+            return matchesStatus && matchesPriority && matchesSearch
+        })
+    }, [tickets, selectedStatuses, selectedPriorities, searchQuery])
 
     if (loading) {
         return (
@@ -128,24 +157,50 @@ export default function AgentTicketsPage() {
                 </Button>
             </div>
 
-            {/* Status Filter */}
-            <div className="flex flex-wrap gap-2">
-                {STATUS_FILTERS.map((filter) => (
-                    <Button
-                        key={filter.value}
-                        variant={statusFilter === filter.value ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => setStatusFilter(filter.value)}
-                    >
-                        {filter.label}
-                        {filter.value !== 'all' && (
-                            <span className="mr-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-                                {getStatusCounts()[filter.value as keyof ReturnType<typeof getStatusCounts>]}
-                            </span>
-                        )}
-                    </Button>
-                ))}
-            </div>
+            {/* Search & Advanced Filters */}
+            <Card>
+                <CardContent className="p-4">
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
+                        {/* Search */}
+                        <div className="relative flex-1">
+                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="بحث في التذاكر..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pr-10"
+                            />
+                        </div>
+
+                        {/* Advanced Filters (statuses + priorities only) */}
+                        <div className="lg:flex-none">
+                            <AdvancedFilters
+                                selectedStatuses={selectedStatuses}
+                                onStatusChange={setSelectedStatuses}
+                                statusOptions={[
+                                    { value: 'open', label: 'مفتوحة', color: 'bg-blue-500' },
+                                    { value: 'in_progress', label: 'قيد المعالجة', color: 'bg-amber-500' },
+                                    { value: 'pending', label: 'معلقة', color: 'bg-orange-500' },
+                                    { value: 'resolved', label: 'محلولة', color: 'bg-emerald-500' },
+                                    { value: 'closed', label: 'مغلقة', color: 'bg-slate-500' },
+                                ]}
+                                selectedPriorities={selectedPriorities}
+                                onPriorityChange={setSelectedPriorities}
+                                priorityOptions={priorityOptions}
+                                selectedAgent=""
+                                onAgentChange={() => {}}
+                                agents={[]}
+                                onClearAll={() => {
+                                    setSearchQuery('')
+                                    setSelectedStatuses([])
+                                    setSelectedPriorities([])
+                                }}
+                                enableAssigneeFilter={false}
+                            />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* Tickets List */}
             {filteredTickets.length === 0 ? (
@@ -153,10 +208,7 @@ export default function AgentTicketsPage() {
                     <CardContent className="py-12 text-center">
                         <Ticket className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
                         <p className="text-muted-foreground">
-                            {statusFilter === 'all' 
-                                ? 'لا توجد تذاكر معينة لك حالياً'
-                                : `لا توجد تذاكر بحالة "${STATUS_FILTERS.find(f => f.value === statusFilter)?.label}"`
-                            }
+                            لا توجد تذاكر مطابقة للمعايير الحالية
                         </p>
                         <Button 
                             variant="outline" 
