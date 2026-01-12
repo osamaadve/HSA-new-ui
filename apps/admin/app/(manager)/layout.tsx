@@ -12,7 +12,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { supportManagerNavigation } from '@/lib/navigation'
@@ -33,6 +33,7 @@ export default function ManagerLayout({
 }) {
     const { user, loading } = useAuth()
     const router = useRouter()
+    const pathname = usePathname()
     const [tenantName, setTenantName] = useState<string>('')
     const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([])
     const hasFetchedTenant = useRef(false)
@@ -118,6 +119,7 @@ export default function ManagerLayout({
     return (
         <AppShell
             navigation={supportManagerNavigation}
+            activeHref={pathname}
             title="لوحة الإدارة"
             description="إدارة الفريق والأداء والإعدادات"
             breadcrumbs={[]}

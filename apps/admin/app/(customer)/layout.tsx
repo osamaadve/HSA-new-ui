@@ -10,7 +10,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { customerNavigation } from '@/lib/navigation'
@@ -24,6 +24,7 @@ export default function CustomerLayout({
 }) {
     const { user, loading } = useAuth()
     const router = useRouter()
+    const pathname = usePathname()
 
     useEffect(() => {
         if (!loading && user && user.role !== 'customer') {
@@ -48,6 +49,7 @@ export default function CustomerLayout({
         <>
             <AppShell
                 navigation={customerNavigation}
+                activeHref={pathname}
                 title="مركز المساعدة"
                 description="تتبع طلبات الدعم الخاصة بك"
                 breadcrumbs={[]}

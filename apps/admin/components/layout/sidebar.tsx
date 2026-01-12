@@ -31,24 +31,35 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   return (
     <aside
       className={cn(
-        "hidden shrink-0 border-l border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
+        "sticky top-0 h-screen overflow-y-auto hidden shrink-0 border-l border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
         isCollapsed ? "w-20 px-2" : "w-64 px-4"
       )}
     >
       <div className={cn(
-        "mb-8 flex items-center",
-        isCollapsed ? "justify-center" : "gap-3"
+        "mb-8 flex items-center px-2",
+        isCollapsed ? "justify-center" : "gap-4"
       )}>
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-base font-semibold text-primary-600">
-          AI
-        </span>
+        {/* Logo Container */}
+        <div className="relative flex-shrink-0">
+          <img
+            src="/branding/logo-gradient-d.svg"
+            alt="Maded Logo"
+            className={cn("block dark:hidden w-auto transition-all", isCollapsed ? "h-8" : "h-12")}
+          />
+          <img
+            src="/branding/logo-gradient-w.svg"
+            alt="Maded Logo"
+            className={cn("hidden dark:block w-auto transition-all", isCollapsed ? "h-8" : "h-12")}
+          />
+        </div>
+
         {!isCollapsed && (
-          <div>
-            <p className="text-sm font-semibold leading-tight text-foreground">
-              نظام HSA للتذاكر
-            </p>
-            <span className="text-xs text-muted-foreground">
-              لوحة إدارة متعددة المستأجرين
+          <div className="flex flex-col justify-center">
+            <h1 className="text-xl font-bold leading-tight tracking-wide text-foreground font-sans">
+              منصـــــــة مدد
+            </h1>
+            <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-0.5">
+              الادارة الذكيــة
             </span>
           </div>
         )}
@@ -137,13 +148,32 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
       <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-border bg-card px-4 py-6 shadow-xl data-[state=open]:animate-fade-in">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-100 text-primary-600">
-            AI
-          </span>
-          <div>
-            <p className="text-sm font-semibold">نظام HSA</p>
-            <p className="text-xs text-muted-foreground">لوحة الإدارة</p>
+        <div className={cn(
+          "mb-8 flex items-center px-2",
+          "gap-4" // isCollapsed is always false for mobile sidebar
+        )}>
+          {/* Logo Container */}
+          <div className="relative flex-shrink-0">
+            <img
+              src="/branding/logo-gradient-d.svg"
+              alt="Maded Logo"
+              className={cn("block dark:hidden w-auto transition-all", "h-12")} // isCollapsed is always false for mobile sidebar
+            />
+            <img
+              src="/branding/logo-gradient-w.svg"
+              alt="Maded Logo"
+              className={cn("hidden dark:block w-auto transition-all", "h-12")} // isCollapsed is always false for mobile sidebar
+            />
+          </div>
+
+          {/* Always render for mobile sidebar as it's not "collapsed" */}
+          <div className="flex flex-col justify-center">
+            <h1 className="text-xl font-bold leading-tight tracking-wide text-foreground font-sans">
+              منصـة مدد
+            </h1>
+            <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-0.5">
+              الادارة الذكيــــــــــــــــة
+            </span>
           </div>
         </div>
         <nav className="space-y-1">

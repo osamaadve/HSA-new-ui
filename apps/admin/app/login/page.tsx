@@ -13,6 +13,7 @@ import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { formatLockoutTime } from '@/lib/security/account-lockout'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
+import { cn } from '@/lib/utils'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -153,24 +154,26 @@ export default function LoginPage() {
       <Card className="relative w-full max-w-md border-border/80 shadow-2xl shadow-primary/5">
         <CardHeader className="space-y-3 text-center">
           {/* Logo */}
-          {logo ? (
-            <img
-              className="mx-auto h-12 w-auto"
-              src={logo}
-              alt={companyName}
-            />
-          ) : (
-            <div
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-xl shadow-lg"
-              style={{ backgroundColor: primaryColor }}
-            >
-              {companyName.charAt(0).toUpperCase()}
+          {/* Logo */}
+          {/* Logo */}
+          <div className="flex flex-row items-center justify-center gap-4 mb-6">
+            <div className="relative shrink-0">
+              <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
+              <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
             </div>
-          )}
-
+            <div className="flex flex-col items-start dark:items-start text-right">
+              <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
+                منصـة مدد
+              </h1>
+              <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
+                الادارة الذكيــــــــــــــــة
+              </span>
+            </div>
+          </div>
+          {/* 
           <CardTitle className="text-2xl font-bold tracking-tight">
             تسجيل الدخول إلى حسابك
-          </CardTitle>
+          </CardTitle> */}
 
           {tenant && (
             <CardDescription className="text-base">

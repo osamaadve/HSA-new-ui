@@ -11,7 +11,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { AppShell } from '@/components/layout/app-shell'
 import { supportAgentNavigation } from '@/lib/navigation'
@@ -28,6 +28,7 @@ export default function AgentLayout({
 }) {
     const { user, loading } = useAuth()
     const router = useRouter()
+    const pathname = usePathname()
     const [showKbSearch, setShowKbSearch] = useState(false)
 
     useEffect(() => {
@@ -56,6 +57,7 @@ export default function AgentLayout({
     return (
         <AppShell
             navigation={supportAgentNavigation}
+            activeHref={pathname}
             title="وحدة الدعم"
             description="إدارة ومتابعة التذاكر والطلبات"
             breadcrumbs={[]}
@@ -65,7 +67,7 @@ export default function AgentLayout({
             {/* Knowledge Base Search Floating Panel */}
             <div className={cn(
                 "fixed bottom-20 right-6 z-40 transition-all duration-200",
-                showKbSearch 
+                showKbSearch
                     ? "w-80 h-auto bg-background border rounded-lg shadow-lg p-4"
                     : "w-auto h-auto"
             )}>
@@ -73,9 +75,9 @@ export default function AgentLayout({
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
                             <span className="text-sm font-medium">بحث قاعدة المعرفة</span>
-                            <Button 
-                                variant="ghost" 
-                                size="icon" 
+                            <Button
+                                variant="ghost"
+                                size="icon"
                                 className="h-6 w-6"
                                 onClick={() => setShowKbSearch(false)}
                             >

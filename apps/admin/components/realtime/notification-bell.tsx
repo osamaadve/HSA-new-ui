@@ -41,11 +41,11 @@ export function NotificationBell() {
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                 )}
-                
+
                 {/* Subtle ring animation for unread notifications */}
                 {unreadCount > 0 && (
-                    <span className="absolute inset-0 rounded-xl animate-ping opacity-20 bg-primary" 
-                          style={{ animationDuration: '2s' }} />
+                    <span className="absolute inset-0 rounded-xl animate-ping opacity-20 bg-primary"
+                        style={{ animationDuration: '2s' }} />
                 )}
             </Button>
 
@@ -59,7 +59,7 @@ export function NotificationBell() {
                     />
 
                     {/* Notification Center - positioned with RTL support */}
-                    <div className="absolute left-0 top-14 z-50 
+                    <div className="absolute right-0 top-14 z-50 
                         animate-in slide-in-from-top-2 fade-in duration-200">
                         <NotificationCenter onClose={() => setIsOpen(false)} />
                     </div>

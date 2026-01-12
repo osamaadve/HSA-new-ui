@@ -52,6 +52,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: var(--font-readex), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-feature-settings: "cv02" on, "cv03" on, "cv04" on, "cv11" on;
   }
 
