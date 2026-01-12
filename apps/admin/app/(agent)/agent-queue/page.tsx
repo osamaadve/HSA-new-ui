@@ -10,11 +10,12 @@
 
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Clock, User2 } from 'lucide-react'
+import { Clock, User2, Search } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { useToast } from '@/components/ui/use-toast'
 import { useQueueRealtime } from '@/lib/hooks/use-ticket-realtime'
@@ -52,6 +53,7 @@ export default function AgentQueuePage() {
     const [tickets, setTickets] = useState<QueueTicket[]>([])
     const [loading, setLoading] = useState(true)
     const [claiming, setClaiming] = useState<string | null>(null)
+    const [searchQuery, setSearchQuery] = useState('')
 
     // Define loadQueue first with useCallback
     const loadQueue = useCallback(async () => {
@@ -108,6 +110,14 @@ export default function AgentQueuePage() {
         }
     }
 
+    const filteredTickets = useMemo(() => {
+        return tickets.filter(ticket =>
+            !searchQuery ||
+            ticket.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            String(ticket.ticket_number).includes(searchQuery)
+        )
+    }, [tickets, searchQuery])
+
     if (loading) {
         return (
             <div className="flex justify-center py-12">
@@ -136,8 +146,19 @@ export default function AgentQueuePage() {
                 </Card>
             </div>
 
+            {/* Search */}
+            <div className="relative">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    placeholder="البحث بالموضوع أو رقم التذكرة..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pr-10 h-9 text-sm"
+                />
+            </div>
+
             {/* Queue List */}
-            {tickets.length === 0 ? (
+            {filteredTickets.length === 0 ? (
                 <Card>
                     <CardContent className="py-12 text-center">
                         <p className="text-muted-foreground">لا توجد تذاكر في الطابور حالياً</p>
@@ -147,79 +168,67 @@ export default function AgentQueuePage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="space-y-4">
-                    {tickets.map((ticket) => (
-                        <Card
+                <div className="border border-border rounded-lg divide-y divide-border bg-card">
+                    {filteredTickets.map((ticket) => (
+                        <div
                             key={ticket.id}
-                            className="transition-shadow hover:shadow-md"
+                            className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors"
                         >
-                            <CardContent className="p-4">
-                                <div className="flex gap-4">
-                                    {/* Main Content */}
-                                    <div className="flex-1 space-y-3">
-                                        {/* Header */}
-                                        <div className="flex items-start justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm text-muted-foreground">
-                                                    #{ticket.ticket_number}
-                                                </span>
-                                                <PriorityBadge priority={ticket.priority} />
-                                                <TicketStatusBadge status={ticket.status as any} />
-                                            </div>
-                                            {ticket.sla_deadline && (
-                                                <SLACountdown
-                                                    deadline={ticket.sla_deadline}
-                                                    isBreached={new Date(ticket.sla_deadline) < new Date()}
-                                                />
-                                            )}
-                                        </div>
-
-                                        {/* Subject */}
-                                        <h3 className="text-lg font-semibold">{ticket.subject}</h3>
-
-                                        {/* Description Preview */}
-                                        <p className="line-clamp-2 text-sm text-muted-foreground">
-                                            {ticket.description}
-                                        </p>
-
-                                        {/* Metadata */}
-                                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                                            <div className="flex items-center gap-1">
-                                                <User2 className="h-3 w-3" />
-                                                <span>{ticket.customer?.name || 'غير معروف'}</span>
-                                            </div>
-                                            {ticket.category && (
-                                                <div className="flex items-center gap-1">
-                                                    <span>التصنيف:</span>
-                                                    <span className="font-medium">{ticket.category.name}</span>
-                                                </div>
-                                            )}
-                                            <div className="flex items-center gap-1">
-                                                <Clock className="h-3 w-3" />
-                                                <span>في الانتظار: {Math.round(ticket.wait_time_minutes || 0)} دقيقة</span>
-                                            </div>
-                                        </div>
+                            <div className="flex-1 min-w-0 space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs font-mono text-muted-foreground">
+                                            #{ticket.ticket_number}
+                                        </span>
+                                        <PriorityBadge priority={ticket.priority} />
+                                        <TicketStatusBadge status={ticket.status as any} />
                                     </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="flex flex-col gap-2">
-                                        <Button
-                                            onClick={() => handleClaim(ticket.id)}
-                                            disabled={claiming === ticket.id}
-                                        >
-                                            {claiming === ticket.id ? 'جارٍ المطالبة...' : 'المطالبة'}
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => router.push(`/agent-tickets/${ticket.id}`)}
-                                        >
-                                            معاينة
-                                        </Button>
-                                    </div>
+                                    {ticket.sla_deadline && (
+                                        <SLACountdown
+                                            deadline={ticket.sla_deadline}
+                                            isBreached={new Date(ticket.sla_deadline) < new Date()}
+                                        />
+                                    )}
                                 </div>
-                            </CardContent>
-                        </Card>
+
+                                <p className="text-sm font-medium text-foreground line-clamp-2">
+                                    {ticket.subject}
+                                </p>
+
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                    <div className="flex items-center gap-1">
+                                        <User2 className="h-3 w-3" />
+                                        <span>{ticket.customer?.name || 'غير معروف'}</span>
+                                    </div>
+                                    {ticket.category && (
+                                        <>
+                                            <span>•</span>
+                                            <span className="font-medium">{ticket.category.name}</span>
+                                        </>
+                                    )}
+                                    <span className="flex items-center gap-1">
+                                        <Clock className="h-3 w-3" />
+                                        {Math.round(ticket.wait_time_minutes || 0)} دقيقة
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col gap-2">
+                                <Button
+                                    onClick={() => handleClaim(ticket.id)}
+                                    disabled={claiming === ticket.id}
+                                >
+                                    {claiming === ticket.id ? 'جارٍ المطالبة...' : 'المطالبة'}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => router.push(`/agent-tickets/${ticket.id}`)}
+                                >
+                                    معاينة
+                                </Button>
+                            </div>
+                        </div>
                     ))}
                 </div>
             )}
