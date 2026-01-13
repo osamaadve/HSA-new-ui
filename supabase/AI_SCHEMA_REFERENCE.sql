@@ -2,12 +2,15 @@
 -- HSA TENANT SCHEMA REFERENCE FOR AI CONTEXT
 -- =====================================================
 -- Generated from: tenant_nojomarwa (production-verified schema)
--- Last Updated: December 22, 2025
+-- Last Updated: January 13, 2026
 -- Phase 1 Updates: Added category defaults, business_settings, ticket_settings
 -- Phase 2 Updates: SLA extension requests, dual SLA deadlines
 -- Team Escalation Updates: Added manager_id to teams, global_escalation_settings table,
 --   ticket escalation tracking fields, ticket_escalation_history table,
 --   pending_escalation_requests table (manager approval workflow)
+-- Ticket Status Updates: Added solved status, client evaluation fields,
+--   ticket_status_history table, pending_status_notifications table,
+--   pending_transfer_requests table, status_permissions in teams
 -- 
 -- PURPOSE: This file serves as the canonical reference for AI assistants
 -- when building new features, writing queries, or understanding the 
@@ -60,13 +63,13 @@ CREATE TABLE tenant_{name}.users (
 -- =====================================================
 -- TEAMS TABLE
 -- Support team organization with auto-assignment settings
--- Added: manager_id (required FK to users) and escalation_settings
+-- Added: manager_id (FK to users), escalation_settings, status_permissions
 -- =====================================================
 CREATE TABLE tenant_{name}.teams (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   name character varying NOT NULL,
   description text,
-  manager_id uuid NOT NULL,                        -- FK to users (support_manager) - team owner
+  manager_id uuid,                               -- FK to users (support_manager) - team owner (nullable)
   settings jsonb NOT NULL DEFAULT '{
     "auto_assign": true, 
     "distribution_method": "round_robin", 
@@ -79,6 +82,10 @@ CREATE TABLE tenant_{name}.teams (
     "auto_assign_on_receive": true,
     "notify_on_incoming_escalation": ["manager"]
   }'::jsonb,
+  status_permissions jsonb DEFAULT '{              -- Agent status change permissions
+    "allow_agent_close": false,
+    "allow_agent_pending": true
+  }'::jsonb,
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -90,7 +97,7 @@ CREATE TABLE tenant_{name}.teams (
 -- TRIGGER: tr_validate_team_manager ensures manager_id is a support_manager
 
 -- =====================================================
--- GLOBAL ESCALATION SETTINGS TABLE (NEW)
+-- GLOBAL ESCALATION SETTINGS TABLE
 -- Singleton table for admin-level escalation configuration
 -- =====================================================
 CREATE TABLE tenant_{name}.global_escalation_settings (
@@ -129,7 +136,7 @@ CREATE TABLE tenant_{name}.ticket_priorities (
   level integer NOT NULL UNIQUE,                 -- Lower = higher priority
   color character varying,                       -- Hex color for UI
   response_time_hours integer NOT NULL DEFAULT 4,  -- SLA: First response deadline
-  resolution_time_hours integer NOT NULL DEFAULT 24, -- SLA: Full resolution deadline (NEW)
+  resolution_time_hours integer NOT NULL DEFAULT 24, -- SLA: Full resolution deadline
   is_default boolean NOT NULL DEFAULT false,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   
@@ -146,8 +153,8 @@ CREATE TABLE tenant_{name}.ticket_categories (
   description text,
   parent_id uuid,                                -- Self-referencing for hierarchy
   is_active boolean NOT NULL DEFAULT true,
-  default_priority_id uuid,                      -- Auto-assign priority for subcategories (NEW)
-  default_team_id uuid,                          -- Auto-route to team for subcategories (NEW)
+  default_priority_id uuid,                      -- Auto-assign priority for subcategories
+  default_team_id uuid,                          -- Auto-route to team for subcategories
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   
   CONSTRAINT ticket_categories_pkey PRIMARY KEY (id),
@@ -155,7 +162,7 @@ CREATE TABLE tenant_{name}.ticket_categories (
     REFERENCES tenant_{name}.ticket_categories(id),
   CONSTRAINT ticket_categories_priority_fkey FOREIGN KEY (default_priority_id)
     REFERENCES tenant_{name}.ticket_priorities(id) ON DELETE SET NULL,
-  CONSTRAINT ticket_categories_team_fkey FOREIGN KEY (default_team_id)
+  CONSTRAINT ticket_categories_default_team_id_fkey FOREIGN KEY (default_team_id)
     REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL
 );
 -- NOTE: Subcategories (parent_id IS NOT NULL) should have default_priority_id set
@@ -163,6 +170,7 @@ CREATE TABLE tenant_{name}.ticket_categories (
 -- =====================================================
 -- TICKETS TABLE
 -- Core ticketing with full lifecycle tracking
+-- Status: open → in_progress → pending → resolved → solved → closed
 -- =====================================================
 CREATE TABLE tenant_{name}.tickets (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -175,6 +183,7 @@ CREATE TABLE tenant_{name}.tickets (
       'in_progress'::character varying, 
       'pending'::character varying, 
       'resolved'::character varying, 
+      'solved'::character varying,
       'closed'::character varying
     ]::text[])),
   priority_id uuid,                              -- FK to ticket_priorities
@@ -209,16 +218,29 @@ CREATE TABLE tenant_{name}.tickets (
   escalation_type character varying DEFAULT 'auto'::character varying,
   escalated_at timestamp with time zone,
   
-  -- Cross-team escalation tracking (NEW)
+  -- Cross-team escalation tracking
   escalated_from_team_id uuid,                   -- Previous team before escalation (prevents circular escalation)
   escalated_by_user_id uuid,                     -- User who initiated the escalation
   escalation_count integer NOT NULL DEFAULT 0,   -- Total escalation count (for max limit enforcement)
   
-  -- Manager review fields (intra-team escalation) (NEW)
+  -- Manager review fields (intra-team escalation)
   needs_manager_review boolean NOT NULL DEFAULT false,
   manager_review_reason text,
   manager_review_requested_at timestamp with time zone,
   manager_review_requested_by uuid,
+  
+  -- Solved status and client evaluation
+  solved_at timestamp with time zone,            -- When ticket was marked as solved by agent
+  client_evaluation character varying            -- Customer's evaluation of the solution
+    CHECK (client_evaluation::text = ANY (ARRAY[
+      'accepted'::character varying, 
+      'rejected'::character varying, 
+      NULL::character varying
+    ]::text[])),
+  client_evaluation_at timestamp with time zone,
+  client_evaluation_notes text,                  -- Customer's feedback notes
+  client_evaluation_rating integer               -- 1-5 star rating
+    CHECK (client_evaluation_rating >= 1 AND client_evaluation_rating <= 5),
   
   -- Chat integration
   chat_session_id uuid,                          -- FK to chat_sessions
@@ -241,7 +263,28 @@ CREATE TABLE tenant_{name}.tickets (
 -- TRIGGER: tr_reset_sla_on_reassignment resets SLA deadlines when team_id or assignee_id changes
 
 -- =====================================================
--- TICKET ESCALATION HISTORY TABLE (NEW)
+-- TICKET STATUS HISTORY TABLE
+-- Audit trail for all ticket status changes
+-- =====================================================
+CREATE TABLE tenant_{name}.ticket_status_history (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                       -- FK to tickets
+  from_status character varying NOT NULL,        -- Previous status
+  to_status character varying NOT NULL,          -- New status
+  changed_by uuid NOT NULL,                      -- User who changed the status
+  changed_by_role character varying NOT NULL,    -- Role of the user at the time
+  reason text,                                   -- Optional reason for status change
+  solution_summary text,                         -- Summary when resolving/solving
+  metadata jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  
+  CONSTRAINT ticket_status_history_pkey PRIMARY KEY (id),
+  CONSTRAINT ticket_status_history_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id),
+  CONSTRAINT ticket_status_history_changed_by_fkey FOREIGN KEY (changed_by) REFERENCES tenant_{name}.users(id)
+);
+
+-- =====================================================
+-- TICKET ESCALATION HISTORY TABLE
 -- Audit trail for all cross-team escalation events
 -- =====================================================
 CREATE TABLE tenant_{name}.ticket_escalation_history (
@@ -277,7 +320,7 @@ CREATE TABLE tenant_{name}.ticket_escalation_history (
 );
 
 -- =====================================================
--- PENDING ESCALATION REQUESTS TABLE (NEW)
+-- PENDING ESCALATION REQUESTS TABLE
 -- Manager approval workflow for escalations
 -- =====================================================
 CREATE TABLE tenant_{name}.pending_escalation_requests (
@@ -304,6 +347,57 @@ CREATE TABLE tenant_{name}.pending_escalation_requests (
   CONSTRAINT pending_escalation_requests_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES tenant_{name}.users(id)
 );
 -- Used when teams.escalation_settings.require_manager_approval = true
+
+-- =====================================================
+-- PENDING TRANSFER REQUESTS TABLE
+-- Agent-to-agent transfer approval workflow
+-- =====================================================
+CREATE TABLE tenant_{name}.pending_transfer_requests (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                         -- FK to tickets
+  from_agent_id uuid NOT NULL,                     -- Current agent requesting transfer
+  to_agent_id uuid NOT NULL,                       -- Target agent
+  reason text NOT NULL,                            -- Transfer reason
+  status character varying DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+  review_notes text,                               -- Manager's notes
+  requested_at timestamp with time zone DEFAULT now(),
+  reviewed_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT pending_transfer_requests_pkey PRIMARY KEY (id),
+  CONSTRAINT pending_transfer_requests_ticket_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id),
+  CONSTRAINT pending_transfer_requests_from_agent_fkey FOREIGN KEY (from_agent_id) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT pending_transfer_requests_to_agent_fkey FOREIGN KEY (to_agent_id) REFERENCES tenant_{name}.users(id)
+);
+
+-- =====================================================
+-- PENDING STATUS NOTIFICATIONS TABLE
+-- Manager notifications for pending status changes
+-- =====================================================
+CREATE TABLE tenant_{name}.pending_status_notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ticket_id uuid NOT NULL,                         -- FK to tickets
+  agent_id uuid NOT NULL,                          -- Agent who set ticket to pending
+  reason text NOT NULL,                            -- Reason for pending status
+  team_id uuid,                                    -- Team the agent belongs to
+  manager_id uuid,                                 -- Manager to notify
+  action character varying DEFAULT NULL,           -- Manager's action taken
+  action_by uuid,                                  -- Who took the action
+  action_notes text,                               -- Notes about the action
+  new_assignee_id uuid,                            -- If reassigned, the new assignee
+  created_at timestamp with time zone DEFAULT now(),
+  reviewed_at timestamp with time zone,
+  
+  CONSTRAINT pending_status_notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT pending_status_notifications_ticket_fkey FOREIGN KEY (ticket_id) REFERENCES tenant_{name}.tickets(id),
+  CONSTRAINT pending_status_notifications_agent_fkey FOREIGN KEY (agent_id) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT pending_status_notifications_team_fkey FOREIGN KEY (team_id) REFERENCES tenant_{name}.teams(id),
+  CONSTRAINT pending_status_notifications_manager_fkey FOREIGN KEY (manager_id) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT pending_status_notifications_action_by_fkey FOREIGN KEY (action_by) REFERENCES tenant_{name}.users(id),
+  CONSTRAINT pending_status_notifications_new_assignee_fkey FOREIGN KEY (new_assignee_id) REFERENCES tenant_{name}.users(id)
+);
 
 -- =====================================================
 -- TICKET MESSAGES TABLE
@@ -379,7 +473,12 @@ CREATE TABLE tenant_{name}.notifications (
       'escalation_approval_required'::character varying,
       'escalation_approved'::character varying,
       'escalation_rejected'::character varying,
-      'ticket_auto_assigned'::character varying
+      'ticket_auto_assigned'::character varying,
+      'transfer_request_received'::character varying,
+      'transfer_approved'::character varying,
+      'transfer_rejected'::character varying,
+      'pending_rejected'::character varying,
+      'ticket_reassigned'::character varying
     ]::text[])),
   title character varying NOT NULL,
   content text NOT NULL,
@@ -414,7 +513,7 @@ CREATE TABLE tenant_{name}.chat_sessions (
   ended_at timestamp with time zone,
   last_message_at timestamp with time zone DEFAULT now(),
   whatsapp_contact_id uuid,                      -- FK to whatsapp_contacts
-  external_id character varying(100),            -- Provider session ID
+  external_id character varying,                 -- Provider session ID
   
   CONSTRAINT chat_sessions_pkey PRIMARY KEY (id),
   CONSTRAINT chat_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES tenant_{name}.users(id),
@@ -445,13 +544,12 @@ CREATE TABLE tenant_{name}.chat_messages (
       'negative'::character varying
     ]::text[])),
   feedback_at timestamp with time zone,
-  feedback_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now(),
   
   -- WhatsApp Integration
   agent_id uuid,                                 -- FK to users (for agent messages)
-  delivery_status character varying(20),         -- sent, delivered, read, failed
-  external_message_id character varying(100),    -- Provider message ID
+  delivery_status character varying,             -- sent, delivered, read, failed
+  external_message_id character varying,         -- Provider message ID
   
   CONSTRAINT chat_messages_pkey PRIMARY KEY (id),
   CONSTRAINT chat_messages_session_id_fkey FOREIGN KEY (session_id) REFERENCES tenant_{name}.chat_sessions(id)
@@ -583,13 +681,11 @@ CREATE TABLE tenant_{name}.messaging_channels (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   channel_type character varying NOT NULL,       -- whatsapp, telegram, sms, etc.
   provider character varying NOT NULL,           -- waha, meta_cloud, twilio, etc.
-  provider_type character varying(30) DEFAULT 'waha'  -- Provider abstraction
-    CHECK (provider_type IN ('waha', 'meta_cloud', 'twilio', '360dialog', 'vonage')),
+  provider_type character varying DEFAULT 'waha'::character varying,
   is_enabled boolean DEFAULT false,
-  session_name character varying(100),           -- WAHA session name
-  phone_number character varying(20),            -- WhatsApp business number
-  session_status character varying(20) DEFAULT 'disconnected'
-    CHECK (session_status IN ('connected', 'connecting', 'disconnected', 'qr_needed', 'error')),
+  session_name character varying,                -- WAHA session name
+  phone_number character varying,                -- WhatsApp business number
+  session_status character varying DEFAULT 'disconnected'::character varying,
   last_connected_at timestamp with time zone,
   config jsonb DEFAULT '{}'::jsonb,              -- Provider-specific settings
   auth_settings jsonb DEFAULT '{                 -- WhatsApp auth mode settings
@@ -598,7 +694,9 @@ CREATE TABLE tenant_{name}.messaging_channels (
     "prompt_linking_after_messages": 5,
     "otp_expiry_minutes": 10,
     "max_otp_attempts": 3,
-    "session_timeout_minutes": 30
+    "session_timeout_minutes": 30,
+    "authenticated_greeting": "مرحباً {name}! كيف يمكنني مساعدتك اليوم؟",
+    "unauthenticated_greeting": "مرحباً! أنا مساعدك الذكي. كيف يمكنني مساعدتك؟"
   }'::jsonb,
   rate_limits jsonb DEFAULT '{                   -- Rate limiting config
     "messages_per_minute": 30,
@@ -613,17 +711,17 @@ CREATE TABLE tenant_{name}.messaging_channels (
 );
 
 -- =====================================================
--- WHATSAPP CONTACTS TABLE [NEW - WhatsApp Integration]
+-- WHATSAPP CONTACTS TABLE
 -- Track WhatsApp contacts with authentication status
 -- =====================================================
 CREATE TABLE tenant_{name}.whatsapp_contacts (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  phone_number character varying(20) NOT NULL,   -- International format: +966XXXXXXXXX
+  phone_number character varying NOT NULL,       -- International format: +966XXXXXXXXX
   user_id uuid,                                  -- FK to users (NULL if unauthenticated)
-  display_name character varying(100),           -- WhatsApp profile name
+  display_name character varying,                -- WhatsApp profile name
   
   -- Authentication Status
-  auth_status character varying(20) NOT NULL DEFAULT 'unauthenticated'
+  auth_status character varying NOT NULL DEFAULT 'unauthenticated'
     CHECK (auth_status IN (
       'unauthenticated',       -- Unknown customer, no account link
       'pending_verification',  -- Customer initiated linking, awaiting OTP
@@ -632,14 +730,14 @@ CREATE TABLE tenant_{name}.whatsapp_contacts (
     )),
   
   -- Verification Fields
-  verification_code character varying(10),       -- OTP for phone linking
+  verification_code character varying,           -- OTP for phone linking
   verification_expires_at timestamp with time zone,
   verification_attempts integer DEFAULT 0,
-  pending_email character varying(255),          -- Email being verified
+  pending_email character varying,               -- Email being verified
   last_verified_at timestamp with time zone,
   
   -- Context Fields
-  preferred_language character varying(10) DEFAULT 'ar',
+  preferred_language character varying DEFAULT 'ar',
   last_message_at timestamp with time zone,
   total_messages integer DEFAULT 0,
   total_sessions integer DEFAULT 0,
@@ -656,11 +754,11 @@ CREATE TABLE tenant_{name}.whatsapp_contacts (
 );
 
 -- =====================================================
--- PROCESSED WHATSAPP MESSAGES TABLE [NEW - Deduplication]
+-- PROCESSED WHATSAPP MESSAGES TABLE
 -- Track processed messages to prevent duplicate handling
 -- =====================================================
 CREATE TABLE tenant_{name}.processed_whatsapp_messages (
-  message_id character varying(100) NOT NULL,
+  message_id character varying NOT NULL,
   contact_id uuid,
   processed_at timestamp with time zone DEFAULT now(),
   
@@ -671,19 +769,19 @@ CREATE TABLE tenant_{name}.processed_whatsapp_messages (
 -- NOTE: Clean up records older than 24 hours daily
 
 -- =====================================================
--- WHATSAPP MESSAGE QUEUE TABLE [NEW - Reliable Delivery]
+-- WHATSAPP MESSAGE QUEUE TABLE
 -- Queue for outgoing WhatsApp messages with retry logic
 -- =====================================================
 CREATE TABLE tenant_{name}.whatsapp_message_queue (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  contact_id uuid NOT NULL,
-  phone_number character varying(20) NOT NULL,
+  contact_id uuid,                               -- FK to whatsapp_contacts (nullable)
+  phone_number character varying NOT NULL,
   message_text text NOT NULL,
-  message_type character varying(20) DEFAULT 'text'
+  message_type character varying DEFAULT 'text'
     CHECK (message_type IN ('text', 'template', 'status_notification')),
-  status character varying(20) DEFAULT 'pending'
+  status character varying DEFAULT 'pending'
     CHECK (status IN ('pending', 'sending', 'sent', 'delivered', 'read', 'failed')),
-  external_message_id character varying(100),
+  external_message_id character varying,
   retry_count integer DEFAULT 0,
   max_retries integer DEFAULT 5,
   last_error text,
@@ -711,7 +809,8 @@ CREATE TABLE tenant_{name}.widget_config (
   allowed_domains text[] DEFAULT '{}'::text[],
   primary_color character varying DEFAULT '#3B82F6'::character varying,
   greeting_message text DEFAULT 'مرحباً! كيف يمكنني مساعدتك؟'::text,
-  position character varying DEFAULT 'bottom-right'::character varying,
+  position character varying DEFAULT 'bottom-right'::character varying
+    CHECK (position::text = ANY (ARRAY['bottom-right', 'bottom-left']::text[])),
   logo_url text,
   custom_css text,
   metadata jsonb DEFAULT '{}'::jsonb,
@@ -722,7 +821,7 @@ CREATE TABLE tenant_{name}.widget_config (
 );
 
 -- =====================================================
--- BUSINESS SETTINGS TABLE (Phase 1)
+-- BUSINESS SETTINGS TABLE
 -- Working hours, timezone, holidays
 -- NOTE: Escalation settings moved to global_escalation_settings
 -- =====================================================
@@ -762,7 +861,7 @@ CREATE TABLE tenant_{name}.business_settings (
 -- NOTE: Escalation settings are in global_escalation_settings table
 
 -- =====================================================
--- TICKET SETTINGS TABLE (NEW - Phase 1)
+-- TICKET SETTINGS TABLE
 -- Priority mode, auto-assignment, customer portal config
 -- =====================================================
 CREATE TABLE tenant_{name}.ticket_settings (
@@ -801,7 +900,7 @@ CREATE TABLE tenant_{name}.ticket_settings (
 -- NOTE: Singleton table - only one row per tenant (enforced by unique index)
 
 -- =====================================================
--- SLA EXTENSION REQUESTS TABLE [NEW - Phase 2.1]
+-- SLA EXTENSION REQUESTS TABLE
 -- Tracks agent extension requests requiring manager approval
 -- =====================================================
 CREATE TABLE tenant_{name}.sla_extension_requests (
@@ -837,6 +936,7 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 -- tickets → teams, ticket_priorities, ticket_categories
 -- tickets → chat_sessions (optional, for chat-originated tickets)
 -- ticket_messages → tickets, users
+-- ticket_status_history → tickets, users [NEW - Status Tracking]
 -- attachments → tickets, ticket_messages, users
 -- notifications → users
 -- chat_sessions → users, tickets
@@ -844,19 +944,21 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 -- chat_attachments → chat_messages, chat_sessions
 -- chat_handoff_requests → chat_sessions, users
 -- knowledge_embeddings → knowledge_articles
--- ticket_categories → ticket_priorities (default_priority_id) [NEW]
--- ticket_categories → teams (default_team_id) [NEW]
--- business_settings: singleton config table [NEW]
--- ticket_settings: singleton config table [NEW]
--- sla_extension_requests → tickets, users [NEW]
--- teams → users (manager_id) [NEW - Escalation]
--- global_escalation_settings: singleton config table [NEW - Escalation]
--- ticket_escalation_history → tickets, teams, users [NEW - Escalation]
--- pending_escalation_requests → tickets, teams, users [NEW - Manager Approval]
+-- ticket_categories → ticket_priorities (default_priority_id)
+-- ticket_categories → teams (default_team_id)
+-- business_settings: singleton config table
+-- ticket_settings: singleton config table
+-- sla_extension_requests → tickets, users
+-- teams → users (manager_id)
+-- global_escalation_settings: singleton config table
+-- ticket_escalation_history → tickets, teams, users
+-- pending_escalation_requests → tickets, teams, users (Manager Approval)
+-- pending_transfer_requests → tickets, users [NEW - Agent Transfer]
+-- pending_status_notifications → tickets, teams, users [NEW - Pending Status]
 -- =====================================================
 
 -- =====================================================
--- TRIGGERS REFERENCE [NEW - Escalation Phase 2]
+-- TRIGGERS REFERENCE
 -- =====================================================
 -- tr_validate_team_manager: Ensures teams.manager_id is a support_manager
 -- tr_reset_sla_on_reassignment: Resets SLA on assignee_id/team_id change
@@ -869,7 +971,7 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 -- =====================================================
 
 -- =====================================================
--- RPC FUNCTIONS REFERENCE [NEW - Escalation]
+-- RPC FUNCTIONS REFERENCE
 -- =====================================================
 -- Phase 2 - SLA Reset:
 -- {schema}.reset_ticket_sla(p_ticket_id, p_reset_response, p_reset_resolution, p_reason)
@@ -911,7 +1013,7 @@ CREATE TABLE tenant_{name}.sla_extension_requests (
 --   - Creates notification for team manager
 
 -- =====================================================
--- WHATSAPP RPC FUNCTIONS [NEW - WhatsApp Integration]
+-- WHATSAPP RPC FUNCTIONS
 -- =====================================================
 -- {schema}.resolve_whatsapp_contact(p_phone_number, p_whatsapp_name)
 --   - Resolves or creates a WhatsApp contact by phone number
