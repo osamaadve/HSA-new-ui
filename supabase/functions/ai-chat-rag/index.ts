@@ -244,6 +244,39 @@ interface StructuredResponse {
   detected_sentiment: DetectedSentiment
 }
 
+// ============================================================
+// Business Hours & Holiday Context
+// ============================================================
+// Provide AI with awareness of support availability
+
+interface Holiday {
+  name: string
+  date: string
+}
+
+interface WorkingDay {
+  enabled: boolean
+  start: string
+  end: string
+}
+
+interface BusinessHoursSettings {
+  working_hours?: Record<string, WorkingDay>
+  holidays?: Holiday[]
+  timezone?: string
+}
+
+interface BusinessHoursContext {
+  isWithinBusinessHours: boolean
+  currentStatus: string // e.g., "متصل الآن", "مغلق - نعود غداً 9 صباحاً"
+  nextAvailable?: string
+  isHoliday: boolean
+  holidayName?: string
+}
+
+const BUSINESS_HOURS_CACHE = new Map<string, { settings: BusinessHoursSettings; timestamp: number }>()
+const BUSINESS_HOURS_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
+
 // P2-06: Simple in-memory rate limiting (per user per minute)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
 const RATE_LIMIT_MAX_REQUESTS = 20
@@ -806,6 +839,203 @@ ${ticketList}
 
   return { promptWarning, responseWarning }
 }
+
+// ============================================================
+// Business Hours & Holiday Context Functions
+// ============================================================
+
+// Fetch tenant business hours settings
+async function getBusinessHoursSettings(
+  supabase: any,
+  tenantId: string
+):Promise<BusinessHoursSettings> {
+  const cacheKey = tenantId
+  const now = Date.now()
+
+  // Check cache
+  const cached = BUSINESS_HOURS_CACHE.get(cacheKey)
+  if (cached && (now - cached.timestamp) < BUSINESS_HOURS_CACHE_TTL_MS) {
+    return cached.settings
+  }
+
+  try {
+    // Query business_settings from public schema filtered by tenant_id
+    const { data, error } = await supabase
+      .from('business_settings')
+      .select('working_hours, holidays, timezone')
+      .eq('tenant_id', tenantId)
+      .single()
+
+    if (error || !data) {
+      console.warn('Failed to fetch business hours:', error?.message)
+      return {}
+    }
+
+    const settings: BusinessHoursSettings = {
+      working_hours: data.working_hours,
+      holidays: data.holidays || [],
+      timezone: data.timezone || 'Asia/Riyadh'
+    }
+
+    // Cache the settings
+    BUSINESS_HOURS_CACHE.set(cacheKey, { settings, timestamp: now })
+    return settings
+  } catch (err) {
+    console.error('Error fetching business hours:', err)
+    return {}
+  }
+}
+
+// Helper: Get day name from number (0 = Sunday)
+function getDayName(dayNum: number): string {
+  const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+  return days[dayNum] || 'sunday'
+}
+
+// Check if currently within business hours
+function checkBusinessHours(settings: BusinessHoursSettings): BusinessHoursContext {
+  const timezone = settings.timezone || 'Asia/Riyadh'
+  
+  // Get current time in tenant timezone
+  const now = new Date()
+  const localTime = new Date(now.toLocaleString('en-US', { timeZone: timezone }))
+  const currentDay = localTime.getDay()
+  const currentHour = localTime.getHours()
+  const currentMinute = localTime.getMinutes()
+  const currentDate = localTime.toISOString().split('T')[0]
+
+  // Check if today is a holiday
+  const todayHoliday = settings.holidays?.find(h => h.date === currentDate)
+  if (todayHoliday) {
+    return {
+      isWithinBusinessHours: false,
+      currentStatus: `مغلق - عطلة (${todayHoliday.name})`,
+      isHoliday: true,
+      holidayName: todayHoliday.name,
+      nextAvailable: 'سنعود بعد انتهاء العطلة'
+    }
+  }
+
+  // Check working hours for today
+  const dayName = getDayName(currentDay)
+  const dayConfig = settings.working_hours?.[dayName]
+
+  if (!dayConfig || !dayConfig.enabled) {
+    // Not a working day
+    const nextDay = (currentDay + 1) % 7
+    const nextDayName = getDayName(nextDay)
+    const nextDayConfig = settings.working_hours?.[nextDayName]
+    
+    return {
+      isWithinBusinessHours: false,
+      currentStatus: 'مغلق - عطلة أسبوعية',
+      isHoliday: false,
+      nextAvailable: nextDayConfig?.enabled 
+        ? `نعود غداً ${nextDayConfig.start}`
+        : 'سنعود قريباً'
+    }
+  }
+
+  // Parse start and end times
+  const [startHour, startMinute] = dayConfig.start.split(':').map(Number)
+  const [endHour, endMinute] = dayConfig.end.split(':').map(Number)
+
+  const currentTimeMinutes = currentHour * 60 + currentMinute
+  const startTimeMinutes = startHour * 60 + startMinute
+  const endTimeMinutes = endHour * 60 + endMinute
+
+  const isWithinHours = currentTimeMinutes >= startTimeMinutes && currentTimeMinutes < endTimeMinutes
+
+  if (isWithinHours) {
+    return {
+      isWithinBusinessHours: true,
+      currentStatus: `متصل الآن (حتى ${dayConfig.end})`,
+      isHoliday: false
+    }
+  }
+
+  // Outside hours
+  if (currentTimeMinutes < startTimeMinutes) {
+    return {
+      isWithinBusinessHours: false,
+      currentStatus: `مغلق - نعود اليوم ${dayConfig.start}`,
+      isHoliday: false,
+      nextAvailable: `اليوم ${dayConfig.start}`
+    }
+  }
+
+  // After hours - check next day
+  const tomorrow = new Date(localTime)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const tomorrowDay = tomorrow.getDay()
+  const tomorrowDayName = getDayName(tomorrowDay)
+  const tomorrowConfig = settings.working_hours?.[tomorrowDayName]
+
+  return {
+    isWithinBusinessHours: false,
+    currentStatus: tomorrowConfig?.enabled
+      ? `مغلق - نعود غداً ${tomorrowConfig.start}`
+      : 'مغلق - نعود قريباً',
+    isHoliday: false,
+    nextAvailable: tomorrowConfig?.enabled ? `غداً ${tomorrowConfig.start}` : undefined
+  }
+}
+
+// Format business hours context for system prompt with professional Arabic guidance
+function formatBusinessHoursForPrompt(context: BusinessHoursContext): string {
+  if (!context) return ''
+
+  let prompt = `\n=== سياق ساعات العمل والدعم ===\n`
+  prompt += `الحالة الحالية: ${context.currentStatus}\n\n`
+  
+  if (context.isHoliday && context.holidayName) {
+    // HOLIDAY SCENARIO
+    prompt += `🎉 اليوم عطلة رسمية: ${context.holidayName}\n\n`
+    prompt += `تعليمات التعامل مع العميل:\n`
+    prompt += `1. رحب بالعميل بشكل ودي واحترافي\n`
+    prompt += `2. اشكره على تواصله معنا\n`
+    prompt += `3. أخبره بلطف أننا في عطلة رسمية اليوم (${context.holidayName})\n`
+    prompt += `4. طمئنه أن طلبه مهم وسيتم التعامل معه فور عودة فريق الدعم\n`
+    prompt += `5. إذا كان الأمر عاجلاً، ساعده بإنشاء تذكرة وأكد أنها ستكون أولوية عند العودة\n`
+    prompt += `6. لا تعد بأوقات استجابة محددة خلال العطلة\n`
+    prompt += `\nنموذج رد:\n`
+    prompt += `"شكراً لتواصلك معنا! نحن حالياً في عطلة ${context.holidayName}. سيتم التعامل مع طلبك بكل اهتمام فور عودة فريق الدعم. هل تريد أن أساعدك بإنشاء تذكرة لضمان متابعة طلبك؟"\n`
+    
+  } else if (!context.isWithinBusinessHours) {
+    // OUTSIDE BUSINESS HOURS SCENARIO
+    prompt += `⏰ نحن حالياً خارج ساعات العمل الرسمية\n`
+    if (context.nextAvailable) {
+      prompt += `موعد العودة: ${context.nextAvailable}\n\n`
+    }
+    prompt += `تعليمات التعامل مع العميل:\n`
+    prompt += `1. رحب بالعميل بشكل ودي\n`
+    prompt += `2. اشكره على تواصله معنا\n`
+    prompt += `3. أخبره بشفافية أن فريق الدعم غير متواجد حالياً\n`
+    prompt += `4. أكد له أن رسالته وصلت وستتم متابعتها\n`
+    prompt += `5. اقترح إنشاء تذكرة دعم لضمان المتابعة\n`
+    prompt += `6. لا تعد باستجابة فورية أو حل سريع\n`
+    prompt += `7. اذكر متى سيتم التعامل مع طلبه (${context.nextAvailable || 'في ساعات العمل'})\n`
+    prompt += `\nنموذج رد:\n`
+    prompt += `"أهلاً بك! شكراً لتواصلك معنا. فريق الدعم غير متواجد حالياً، لكن رسالتك وصلتنا. `
+    prompt += `سيتم التعامل مع طلبك ${context.nextAvailable ? `بدءاً من ${context.nextAvailable}` : 'في أقرب وقت خلال ساعات العمل'}. `
+    prompt += `هل تريد أن أنشئ لك تذكرة لضمان متابعة طلبك؟"\n`
+    
+  } else {
+    // WITHIN BUSINESS HOURS - SUPPORT AVAILABLE
+    prompt += `✅ فريق الدعم متاح الآن\n\n`
+    prompt += `تعليمات التعامل مع العميل:\n`
+    prompt += `1. رحب بالعميل بحرارة وأظهر الاستعداد للمساعدة\n`
+    prompt += `2. يمكنك تقديم دعم فوري ومباشر\n`
+    prompt += `3. كن إيجابياً وأكد سرعة الاستجابة\n`
+    prompt += `4. إذا تطلب الأمر تذكرة، أكد أن فريق الدعم جاهز للتعامل معها الآن\n`
+    prompt += `5. أعط توقعات واقعية بناءً على أولوية الطلب\n`
+    prompt += `\nنموذج رد:\n`
+    prompt += `"أهلاً وسهلاً! فريق الدعم جاهز لمساعدتك. كيف يمكنني مساعدتك اليوم؟"\n`
+  }
+
+  return prompt
+}
+
 
 // P3-05: Track and refine problem details across conversation turns
 function refineProblemDetails(
@@ -2055,10 +2285,10 @@ serve(async (req) => {
       currentSessionId = newSession?.session_id
     }
 
-    // 2. Get tenant info
+    // 2. Get tenant info (including schema_name for business hours)
     const { data: tenant } = await supabase
       .from('tenants')
-      .select('name, subdomain')
+      .select('name, subdomain, schema_name')
       .eq('id', tenant_id)
       .single()
 
@@ -2246,6 +2476,15 @@ serve(async (req) => {
       examplesContext = formatExamplesForPrompt(chatExamples)
     }
 
+    // Fetch business hours and check current availability
+    let businessHoursContext = ''
+    const businessSettings = await getBusinessHoursSettings(supabase, tenant_id)
+    if (businessSettings.working_hours) {
+      const hoursStatus = checkBusinessHours(businessSettings)
+      businessHoursContext = formatBusinessHoursForPrompt(hoursStatus)
+      console.log('Business hours status:', hoursStatus.currentStatus)
+    }
+
     // 8. Build system instruction with category context
     // P2-08: Include conversation summary if available
     // P3-02: Include extracted entities
@@ -2284,6 +2523,7 @@ When a customer needs something you cannot do (like sending a receipt, checking 
 === CONTEXT PROVIDED ===
 ${intentContext}${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
 ${categoryContext}
+${businessHoursContext}
 
 === P7-03: CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
 Before writing your response, silently analyze:

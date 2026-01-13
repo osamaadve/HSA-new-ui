@@ -16,7 +16,7 @@ import { motion } from 'framer-motion'
 import {
     Clock, Settings, AlertTriangle, Calendar, RefreshCw,
     Save, Loader2, Building2, Timer, Bell, ChevronRight,
-    CheckCircle2, XCircle, Search, Filter, ChevronDown, X, AlertCircle, User
+    CheckCircle2, XCircle, Search, Filter, ChevronDown, X, AlertCircle, User, Users, Copy
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -46,13 +46,37 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 
+// Enhanced per-day working hours configuration
+interface WorkingDayConfig {
+    enabled: boolean
+    start: string
+    end: string
+}
+
+interface WorkingHours {
+    sunday: WorkingDayConfig
+    monday: WorkingDayConfig
+    tuesday: WorkingDayConfig
+    wednesday: WorkingDayConfig
+    thursday: WorkingDayConfig
+    friday: WorkingDayConfig
+    saturday: WorkingDayConfig
+}
+
+interface Holiday {
+    date: string
+    name: string
+}
+
 interface BusinessSettings {
-    working_days: number[]
-    working_hours_start: string
-    working_hours_end: string
     timezone: string
-    holiday_dates: string[]
-    // Note: escalation_thresholds moved to EscalationSettings
+    working_hours?: WorkingHours
+    holidays?: Holiday[]
+    // Legacy fields (for backward compatibility during migration)
+    working_days?: number[]
+    working_hours_start?: string
+    working_hours_end?: string
+    holiday_dates?: string[]
 }
 
 interface EscalationSettings {
@@ -76,14 +100,25 @@ interface Priority {
 }
 
 const DAYS_OF_WEEK = [
-    { value: 0, label: 'الأحد' },
-    { value: 1, label: 'الاثنين' },
-    { value: 2, label: 'الثلاثاء' },
-    { value: 3, label: 'الأربعاء' },
-    { value: 4, label: 'الخميس' },
-    { value: 5, label: 'الجمعة' },
-    { value: 6, label: 'السبت' },
+    { key: 'sunday' as keyof WorkingHours, value: 0, label: 'الأحد' },
+    { key: 'monday' as keyof WorkingHours, value: 1, label: 'الاثنين' },
+    { key: 'tuesday' as keyof WorkingHours, value: 2, label: 'الثلاثاء' },
+    { key: 'wednesday' as keyof WorkingHours, value: 3, label: 'الأربعاء' },
+    { key: 'thursday' as keyof WorkingHours, value: 4, label: 'الخميس' },
+    { key: 'friday' as keyof WorkingHours, value: 5, label: 'الجمعة' },
+    { key: 'saturday' as keyof WorkingHours, value: 6, label: 'السبت' },
 ]
+
+// Default working hours for new tenants
+const DEFAULT_WORKING_HOURS: WorkingHours = {
+    sunday: { enabled: true, start: '08:00', end: '15:00' },
+    monday: { enabled: true, start: '09:00', end: '17:00' },
+    tuesday: { enabled: true, start: '09:00', end: '17:00' },
+    wednesday: { enabled: true, start: '09:00', end: '17:00' },
+    thursday: { enabled: true, start: '09:00', end: '17:00' },
+    friday: { enabled: false, start: '09:00', end: '17:00' },
+    saturday: { enabled: false, start: '09:00', end: '17:00' },
+}
 
 export default function ManagerSLASettingsPage() {
     const [loading, setLoading] = useState(true)
@@ -105,6 +140,28 @@ export default function ManagerSLASettingsPage() {
     const [extDateTo, setExtDateTo] = useState<string>('')
     const [selectedRequest, setSelectedRequest] = useState<SLAExtensionRequest | null>(null)
     const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
+
+    // Holiday management state
+    const [newHolidayDate, setNewHolidayDate] = useState('')
+    const [newHolidayName, setNewHolidayName] = useState('')
+    const [addingHoliday, setAddingHoliday] = useState(false)
+
+    // Team SLA settings state
+    interface TeamWithSLA {
+        id: string
+        name: string
+        use_team_sla_settings: boolean
+        working_hours?: WorkingHours
+        holidays?: Holiday[]
+        timezone?: string
+    }
+    const [managerTeams, setManagerTeams] = useState<TeamWithSLA[]>([])
+    const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
+    const [teamsLoading, setTeamsLoading] = useState(false)
+    const [savingTeamSLA, setSavingTeamSLA] = useState(false)
+    const [teamHolidayDate, setTeamHolidayDate] = useState('')
+    const [teamHolidayName, setTeamHolidayName] = useState('')
+    const [copyingFromTenant, setCopyingFromTenant] = useState(false)
 
     const { toast } = useToast()
     const { user } = useAuth()
@@ -138,7 +195,29 @@ export default function ManagerSLASettingsPage() {
             if (settingsError) throw settingsError
 
             if (settingsData?.success) {
-                setBusinessSettings(settingsData.data)
+                const data = settingsData.data
+                // Convert legacy format to enhanced if needed
+                if (!data.working_hours && data.working_days) {
+                    // Convert legacy working_days array to enhanced working_hours JSONB
+                    const legacyDays = data.working_days || [0, 1, 2, 3, 4]
+                    const legacyStart = data.working_hours_start || '08:00'
+                    const legacyEnd = data.working_hours_end || '17:00'
+                    
+                    data.working_hours = {
+                        sunday: { enabled: legacyDays.includes(0), start: legacyStart, end: legacyEnd },
+                        monday: { enabled: legacyDays.includes(1), start: legacyStart, end: legacyEnd },
+                        tuesday: { enabled: legacyDays.includes(2), start: legacyStart, end: legacyEnd },
+                        wednesday: { enabled: legacyDays.includes(3), start: legacyStart, end: legacyEnd },
+                        thursday: { enabled: legacyDays.includes(4), start: legacyStart, end: legacyEnd },
+                        friday: { enabled: legacyDays.includes(5), start: legacyStart, end: legacyEnd },
+                        saturday: { enabled: legacyDays.includes(6), start: legacyStart, end: legacyEnd },
+                    }
+                }
+                // Ensure working_hours exists with defaults (deep clone to prevent shared reference)
+                if (!data.working_hours) {
+                    data.working_hours = JSON.parse(JSON.stringify(DEFAULT_WORKING_HOURS))
+                }
+                setBusinessSettings(data)
             }
 
             // Load escalation settings (thresholds moved here from business_settings)
@@ -306,10 +385,49 @@ export default function ManagerSLASettingsPage() {
         }
     }
 
+    // Load manager's teams with SLA settings
+    const loadManagerTeams = async () => {
+        setTeamsLoading(true)
+        try {
+            // Fetch manager's teams via API route
+            const response = await fetch('/api/manager/my-teams')
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`)
+            }
+
+            const data = await response.json()
+
+            console.log('🔍 Manager Teams API Response:', data)
+
+            if (data?.success && data?.teams) {
+                console.log('✅ Teams found:', data.teams.length)
+                // Transform teams to include SLA settings
+                const teamsWithSLA = data.teams.map((team: any) => ({
+                    id: team.id,
+                    name: team.name,
+                    use_team_sla_settings: team.settings?.use_team_sla_settings || false,
+                    working_hours: team.settings?.working_hours || null,
+                    holidays: team.settings?.holidays || [],
+                    timezone: team.settings?.timezone || 'Asia/Riyadh'
+                }))
+                console.log('📋 Transformed teams:', teamsWithSLA)
+                setManagerTeams(teamsWithSLA)
+            } else {
+                console.log('⚠️ No teams or unsuccessful response:', data)
+            }
+        } catch (error: any) {
+            console.error('❌ Error loading manager teams:', error)
+        } finally {
+            setTeamsLoading(false)
+        }
+    }
+
     useEffect(() => {
         if (tenantId) {
             loadSettings()
             loadExtensionRequests()
+            loadManagerTeams()
         }
     }, [tenantId])
 
@@ -322,10 +440,9 @@ export default function ManagerSLASettingsPage() {
             const { data, error } = await supabase.rpc('admin_update_tenant_business_settings', {
                 p_tenant_id: tenantId,
                 p_settings: {
-                    working_days: businessSettings.working_days,
-                    working_hours_start: businessSettings.working_hours_start,
-                    working_hours_end: businessSettings.working_hours_end,
-                    timezone: businessSettings.timezone
+                    timezone: businessSettings.timezone,
+                    working_hours: businessSettings.working_hours,
+                    holidays: businessSettings.holidays || []
                 }
             })
 
@@ -346,18 +463,222 @@ export default function ManagerSLASettingsPage() {
         }
     }
 
-    const toggleWorkingDay = (day: number) => {
-        if (!businessSettings) return
-
-        const currentDays = businessSettings.working_days
-        const newDays = currentDays.includes(day)
-            ? currentDays.filter(d => d !== day)
-            : [...currentDays, day].sort()
+    // Toggle a specific day's enabled status
+    const toggleWorkingDay = (dayKey: keyof WorkingHours) => {
+        if (!businessSettings?.working_hours) return
 
         setBusinessSettings({
             ...businessSettings,
-            working_days: newDays
+            working_hours: {
+                ...businessSettings.working_hours,
+                [dayKey]: {
+                    ...businessSettings.working_hours[dayKey],
+                    enabled: !businessSettings.working_hours[dayKey].enabled
+                }
+            }
         })
+    }
+
+    // Update working hours for a specific day
+    const updateDayHours = (dayKey: keyof WorkingHours, field: 'start' | 'end', value: string) => {
+        if (!businessSettings?.working_hours) return
+
+        setBusinessSettings({
+            ...businessSettings,
+            working_hours: {
+                ...businessSettings.working_hours,
+                [dayKey]: {
+                    ...businessSettings.working_hours[dayKey],
+                    [field]: value
+                }
+            }
+        })
+    }
+
+    // Add a new holiday
+    const addHoliday = () => {
+        if (!businessSettings || !newHolidayDate || !newHolidayName.trim()) {
+            toast({
+                title: 'خطأ',
+                description: 'يرجى إدخال التاريخ والاسم',
+                variant: 'destructive'
+            })
+            return
+        }
+
+        const currentHolidays = businessSettings.holidays || []
+        
+        // Check for duplicate
+        if (currentHolidays.some(h => h.date === newHolidayDate)) {
+            toast({
+                title: 'خطأ',
+                description: 'هذا التاريخ موجود بالفعل',
+                variant: 'destructive'
+            })
+            return
+        }
+
+        setBusinessSettings({
+            ...businessSettings,
+            holidays: [...currentHolidays, { date: newHolidayDate, name: newHolidayName.trim() }]
+        })
+
+        // Clear inputs
+        setNewHolidayDate('')
+        setNewHolidayName('')
+
+        toast({
+            title: 'تمت الإضافة',
+            description: 'تمت إضافة العطلة (لا تنسى حفظ التغييرات)',
+        })
+    }
+
+    // Remove a holiday
+    const removeHoliday = (dateToRemove: string) => {
+        if (!businessSettings) return
+
+        const currentHolidays = businessSettings.holidays || []
+        setBusinessSettings({
+            ...businessSettings,
+            holidays: currentHolidays.filter(h => h.date !== dateToRemove)
+        })
+
+        toast({
+            title: 'تمت الإزالة',
+            description: 'تمت إزالة العطلة (لا تنسى حفظ التغييرات)',
+        })
+    }
+
+    // === TEAM SLA FUNCTIONS ===
+
+    // Get selected team object
+    const selectedTeam = managerTeams.find(t => t.id === selectedTeamId) || null
+
+    // Toggle team SLA override
+    const toggleTeamSLA = (teamId: string, enabled: boolean) => {
+        setManagerTeams(prev => prev.map(team => 
+            team.id === teamId 
+                ? { 
+                    ...team, 
+                    use_team_sla_settings: enabled,
+                    working_hours: enabled && !team.working_hours ? JSON.parse(JSON.stringify(DEFAULT_WORKING_HOURS)) : team.working_hours
+                  }
+                : team
+        ))
+    }
+
+    // Update team working day
+    const updateTeamWorkingDay = (teamId: string, dayKey: keyof WorkingHours, field: 'enabled' | 'start' | 'end', value: boolean | string) => {
+        setManagerTeams(prev => prev.map(team => {
+            if (team.id !== teamId || !team.working_hours) return team
+            return {
+                ...team,
+                working_hours: {
+                    ...team.working_hours,
+                    [dayKey]: {
+                        ...team.working_hours[dayKey],
+                        [field]: value
+                    }
+                }
+            }
+        }))
+    }
+
+    // Add team holiday
+    const addTeamHoliday = (teamId: string) => {
+        if (!teamHolidayDate || !teamHolidayName.trim()) {
+            toast({ title: 'خطأ', description: 'يرجى إدخال التاريخ والاسم', variant: 'destructive' })
+            return
+        }
+
+        setManagerTeams(prev => prev.map(team => {
+            if (team.id !== teamId) return team
+            const currentHolidays = team.holidays || []
+            if (currentHolidays.some(h => h.date === teamHolidayDate)) {
+                toast({ title: 'خطأ', description: 'هذا التاريخ موجود بالفعل', variant: 'destructive' })
+                return team
+            }
+            return {
+                ...team,
+                holidays: [...currentHolidays, { date: teamHolidayDate, name: teamHolidayName.trim() }]
+            }
+        }))
+
+        setTeamHolidayDate('')
+        setTeamHolidayName('')
+    }
+
+    // Remove team holiday
+    const removeTeamHoliday = (teamId: string, dateToRemove: string) => {
+        setManagerTeams(prev => prev.map(team => {
+            if (team.id !== teamId) return team
+            return {
+                ...team,
+                holidays: (team.holidays || []).filter(h => h.date !== dateToRemove)
+            }
+        }))
+    }
+
+    // Save team SLA settings
+    const saveTeamSLASettings = async (teamId: string) => {
+        const team = managerTeams.find(t => t.id === teamId)
+        if (!team) return
+
+        setSavingTeamSLA(true)
+        try {
+            const response = await fetch(`/api/teams/${teamId}/sla-settings`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    use_team_sla_settings: team.use_team_sla_settings,
+                    working_hours: team.working_hours,
+                    holidays: team.holidays,
+                    timezone: team.timezone
+                })
+            })
+
+            if (!response.ok) throw new Error('Failed to save')
+
+            toast({ title: 'تم الحفظ', description: 'تم حفظ إعدادات SLA للفريق بنجاح' })
+        } catch (error: any) {
+            toast({ title: 'خطأ', description: 'فشل في حفظ إعدادات الفريق', variant: 'destructive' })
+        } finally {
+            setSavingTeamSLA(false)
+        }
+    }
+
+    // Copy tenant settings to team
+    const copyTenantToTeam = async (teamId: string) => {
+        setCopyingFromTenant(true)
+        try {
+            const response = await fetch(`/api/teams/${teamId}/sla-settings`, {
+                method: 'POST'
+            })
+
+            if (!response.ok) throw new Error('Failed to copy')
+
+            const data = await response.json()
+
+            if (data.settings) {
+                setManagerTeams(prev => prev.map(team => 
+                    team.id === teamId 
+                        ? {
+                            ...team,
+                            use_team_sla_settings: true,
+                            working_hours: data.settings.working_hours,
+                            holidays: data.settings.holidays || [],
+                            timezone: data.settings.timezone
+                          }
+                        : team
+                ))
+            }
+
+            toast({ title: 'تم النسخ', description: 'تم نسخ إعدادات المستأجر إلى الفريق' })
+        } catch (error: any) {
+            toast({ title: 'خطأ', description: 'فشل نسخ الإعدادات', variant: 'destructive' })
+        } finally {
+            setCopyingFromTenant(false)
+        }
     }
 
     const updateEscalationThreshold = (key: keyof EscalationSettings['auto_escalation_thresholds'], value: number) => {
@@ -443,7 +764,7 @@ export default function ManagerSLASettingsPage() {
             </div>
 
             <Tabs defaultValue="thresholds" className="space-y-6">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-5">
                     <TabsTrigger value="thresholds" className="gap-2">
                         <AlertTriangle className="h-4 w-4" />
                         عتبات التصعيد
@@ -451,6 +772,15 @@ export default function ManagerSLASettingsPage() {
                     <TabsTrigger value="business-hours" className="gap-2">
                         <Building2 className="h-4 w-4" />
                         ساعات العمل
+                    </TabsTrigger>
+                    <TabsTrigger value="teams" className="gap-2">
+                        <Users className="h-4 w-4" />
+                        فرق SLA
+                        {managerTeams.filter(t => t.use_team_sla_settings).length > 0 && (
+                            <Badge variant="secondary" className="h-5 min-w-5 px-1 text-[10px]">
+                                {managerTeams.filter(t => t.use_team_sla_settings).length}
+                            </Badge>
+                        )}
                     </TabsTrigger>
                     <TabsTrigger value="priorities" className="gap-2">
                         <Timer className="h-4 w-4" />
@@ -589,52 +919,74 @@ export default function ManagerSLASettingsPage() {
                         <CardContent className="space-y-6">
                             {businessSettings && (
                                 <>
-                                    {/* Working Days */}
-                                    <div className="space-y-3">
-                                        <Label className="text-base">أيام العمل</Label>
-                                        <div className="flex flex-wrap gap-2">
-                                            {DAYS_OF_WEEK.map((day) => (
-                                                <Button
-                                                    key={day.value}
-                                                    variant={businessSettings.working_days.includes(day.value) ? "default" : "outline"}
-                                                    size="sm"
-                                                    onClick={() => toggleWorkingDay(day.value)}
-                                                    className="min-w-[80px]"
-                                                >
-                                                    {businessSettings.working_days.includes(day.value) && (
-                                                        <CheckCircle2 className="ml-1 h-3 w-3" />
-                                                    )}
-                                                    {day.label}
-                                                </Button>
-                                            ))}
+                                    {/* Enhanced Per-Day Working Hours Configuration */}
+                                    <div className="space-y-4">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-base">ساعات العمل لكل يوم</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                يمكن تعيين ساعات مختلفة لكل يوم
+                                            </p>
                                         </div>
-                                    </div>
-
-                                    <Separator />
-
-                                    {/* Working Hours */}
-                                    <div className="grid grid-cols-2 gap-6">
-                                        <div className="space-y-2">
-                                            <Label>بداية الدوام</Label>
-                                            <Input
-                                                type="time"
-                                                value={businessSettings.working_hours_start}
-                                                onChange={(e) => setBusinessSettings({
-                                                    ...businessSettings,
-                                                    working_hours_start: e.target.value
-                                                })}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>نهاية الدوام</Label>
-                                            <Input
-                                                type="time"
-                                                value={businessSettings.working_hours_end}
-                                                onChange={(e) => setBusinessSettings({
-                                                    ...businessSettings,
-                                                    working_hours_end: e.target.value
-                                                })}
-                                            />
+                                        
+                                        <div className="border rounded-lg divide-y">
+                                            {DAYS_OF_WEEK.map((day) => {
+                                                const dayConfig = businessSettings.working_hours?.[day.key]
+                                                const isEnabled = dayConfig?.enabled ?? false
+                                                
+                                                return (
+                                                    <div 
+                                                        key={day.key} 
+                                                        className={cn(
+                                                            "flex items-center gap-4 p-3 transition-colors",
+                                                            !isEnabled && "bg-muted/30"
+                                                        )}
+                                                    >
+                                                        {/* Day Toggle */}
+                                                        <div className="flex items-center gap-2 min-w-[120px]">
+                                                            <Switch
+                                                                checked={isEnabled}
+                                                                onCheckedChange={() => toggleWorkingDay(day.key)}
+                                                            />
+                                                            <span className={cn(
+                                                                "font-medium text-sm",
+                                                                !isEnabled && "text-muted-foreground"
+                                                            )}>
+                                                                {day.label}
+                                                            </span>
+                                                        </div>
+                                                        
+                                                        {/* Time Inputs (only shown when enabled) */}
+                                                        {isEnabled && dayConfig && (
+                                                            <div className="flex items-center gap-3 flex-1">
+                                                                <div className="flex items-center gap-2">
+                                                                    <Label className="text-xs text-muted-foreground whitespace-nowrap">من</Label>
+                                                                    <Input
+                                                                        type="time"
+                                                                        value={dayConfig.start}
+                                                                        onChange={(e) => updateDayHours(day.key, 'start', e.target.value)}
+                                                                        className="w-[120px] h-8 text-sm"
+                                                                    />
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Label className="text-xs text-muted-foreground whitespace-nowrap">إلى</Label>
+                                                                    <Input
+                                                                        type="time"
+                                                                        value={dayConfig.end}
+                                                                        onChange={(e) => updateDayHours(day.key, 'end', e.target.value)}
+                                                                        className="w-[120px] h-8 text-sm"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        
+                                                        {!isEnabled && (
+                                                            <span className="text-sm text-muted-foreground">
+                                                                يوم عطلة
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )
+                                            })}
                                         </div>
                                     </div>
 
@@ -651,6 +1003,93 @@ export default function ManagerSLASettingsPage() {
                                             })}
                                             placeholder="UTC"
                                         />
+                                    </div>
+
+                                    <Separator />
+
+                                    {/* Holidays Section */}
+                                    <div className="space-y-4">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-base">العطلات الرسمية</Label>
+                                            <Badge variant="outline">
+                                                {businessSettings.holidays?.length || 0} عطلة
+                                            </Badge>
+                                        </div>
+
+                                        {/* Add Holiday Form */}
+                                        <div className="flex flex-wrap gap-3 p-4 bg-muted/30 rounded-lg">
+                                            <div className="flex-1 min-w-[150px]">
+                                                <Label className="text-xs text-muted-foreground">التاريخ</Label>
+                                                <Input
+                                                    type="date"
+                                                    value={newHolidayDate}
+                                                    onChange={(e) => setNewHolidayDate(e.target.value)}
+                                                    className="h-9"
+                                                />
+                                            </div>
+                                            <div className="flex-[2] min-w-[200px]">
+                                                <Label className="text-xs text-muted-foreground">اسم العطلة</Label>
+                                                <Input
+                                                    value={newHolidayName}
+                                                    onChange={(e) => setNewHolidayName(e.target.value)}
+                                                    placeholder="مثال: عيد الفطر"
+                                                    className="h-9"
+                                                />
+                                            </div>
+                                            <div className="flex items-end">
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={addHoliday}
+                                                    className="h-9"
+                                                >
+                                                    <Calendar className="ml-1 h-4 w-4" />
+                                                    إضافة
+                                                </Button>
+                                            </div>
+                                        </div>
+
+                                        {/* Holidays List */}
+                                        {businessSettings.holidays && businessSettings.holidays.length > 0 ? (
+                                            <div className="border rounded-lg divide-y max-h-[250px] overflow-y-auto">
+                                                {businessSettings.holidays
+                                                    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                                                    .map((holiday) => (
+                                                        <div
+                                                            key={holiday.date}
+                                                            className="flex items-center justify-between p-3 hover:bg-muted/50"
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                <Calendar className="h-4 w-4 text-muted-foreground" />
+                                                                <div>
+                                                                    <div className="font-medium text-sm">{holiday.name}</div>
+                                                                    <div className="text-xs text-muted-foreground">
+                                                                        {new Date(holiday.date).toLocaleDateString('ar-SA', {
+                                                                            weekday: 'long',
+                                                                            year: 'numeric',
+                                                                            month: 'long',
+                                                                            day: 'numeric'
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => removeHoliday(holiday.date)}
+                                                                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                                            >
+                                                                <X className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                    ))}
+                                            </div>
+                                        ) : (
+                                            <div className="text-center py-6 text-muted-foreground text-sm border rounded-lg">
+                                                لا توجد عطلات مضافة
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="flex justify-end pt-4">
@@ -728,6 +1167,213 @@ export default function ManagerSLASettingsPage() {
                                     </div>
                                 )}
                             </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Teams SLA Tab */}
+                <TabsContent value="teams" className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <Users className="h-5 w-5 text-blue-500" />
+                                إعدادات SLA للفرق
+                            </CardTitle>
+                            <CardDescription>
+                                تجاوز إعدادات SLA على مستوى الفريق - سيتم دمج العطلات مع عطلات المستأجر
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {teamsLoading ? (
+                                <div className="flex items-center justify-center py-8">
+                                    <Loader2 className="h-6 w-6 animate-spin" />
+                                </div>
+                            ) : managerTeams.length === 0 ? (
+                                <div className="text-center py-8 text-muted-foreground">
+                                    <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                    <p>لا توجد فرق تحت إدارتك</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-6">
+                                    {/* Team Selection */}
+                                    <div className="space-y-2">
+                                        <Label>اختر الفريق</Label>
+                                        <Select value={selectedTeamId || ''} onValueChange={setSelectedTeamId}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="اختر فريق لتعديل إعداداته" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {managerTeams.map(team => (
+                                                    <SelectItem key={team.id} value={team.id}>
+                                                        <div className="flex items-center gap-2">
+                                                            {team.name}
+                                                            {team.use_team_sla_settings && (
+                                                                <Badge variant="secondary" className="text-xs">مخصص</Badge>
+                                                            )}
+                                                        </div>
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    {/* Team Settings Panel */}
+                                    {selectedTeam && (
+                                        <div className="border rounded-lg p-4 space-y-6">
+                                            {/* SLA Override Toggle */}
+                                            <div className="flex items-center justify-between">
+                                                <div>
+                                                    <Label className="text-base font-medium">تفعيل إعدادات SLA مخصصة</Label>
+                                                    <p className="text-sm text-muted-foreground">
+                                                        عند التفعيل، سيستخدم هذا الفريق ساعات عمل خاصة به
+                                                    </p>
+                                                </div>
+                                                <Switch
+                                                    checked={selectedTeam.use_team_sla_settings}
+                                                    onCheckedChange={(checked) => toggleTeamSLA(selectedTeam.id, checked)}
+                                                />
+                                            </div>
+
+                                            {/* Copy from Tenant Button */}
+                                            {selectedTeam.use_team_sla_settings && (
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => copyTenantToTeam(selectedTeam.id)}
+                                                        disabled={copyingFromTenant}
+                                                    >
+                                                        {copyingFromTenant ? (
+                                                            <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                                        ) : (
+                                                            <Copy className="h-4 w-4 ml-2" />
+                                                        )}
+                                                        نسخ من إعدادات المستأجر
+                                                    </Button>
+                                                </div>
+                                            )}
+
+                                            {/* Working Hours Section */}
+                                            {selectedTeam.use_team_sla_settings && selectedTeam.working_hours && (
+                                                <>
+                                                    <Separator />
+                                                    <div className="space-y-4">
+                                                        <Label className="text-base font-medium">ساعات العمل للفريق</Label>
+                                                        <div className="grid gap-3">
+                                                            {DAYS_OF_WEEK.map(day => {
+                                                                const dayConfig = selectedTeam.working_hours?.[day.key] || { enabled: false, start: '09:00', end: '17:00' }
+                                                                return (
+                                                                    <div key={day.key} className="flex items-center gap-4 p-3 rounded-lg bg-muted/30">
+                                                                        <Switch
+                                                                            checked={dayConfig.enabled}
+                                                                            onCheckedChange={(v) => updateTeamWorkingDay(selectedTeam.id, day.key, 'enabled', v)}
+                                                                        />
+                                                                        <span className="w-20 font-medium">{day.label}</span>
+                                                                        {dayConfig.enabled ? (
+                                                                            <div className="flex items-center gap-2 flex-1">
+                                                                                <Input
+                                                                                    type="time"
+                                                                                    value={dayConfig.start}
+                                                                                    onChange={(e) => updateTeamWorkingDay(selectedTeam.id, day.key, 'start', e.target.value)}
+                                                                                    className="w-32"
+                                                                                />
+                                                                                <span>إلى</span>
+                                                                                <Input
+                                                                                    type="time"
+                                                                                    value={dayConfig.end}
+                                                                                    onChange={(e) => updateTeamWorkingDay(selectedTeam.id, day.key, 'end', e.target.value)}
+                                                                                    className="w-32"
+                                                                                />
+                                                                            </div>
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground text-sm">يوم عطلة</span>
+                                                                        )}
+                                                                    </div>
+                                                                )
+                                                            })}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Team Holidays Section */}
+                                                    <Separator />
+                                                    <div className="space-y-4">
+                                                        <Label className="text-base font-medium">عطلات الفريق</Label>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            سيتم دمج هذه العطلات مع عطلات المستأجر
+                                                        </p>
+                                                        
+                                                        {/* Add Holiday Form */}
+                                                        <div className="flex gap-2">
+                                                            <Input
+                                                                type="date"
+                                                                value={teamHolidayDate}
+                                                                onChange={(e) => setTeamHolidayDate(e.target.value)}
+                                                                className="w-40"
+                                                            />
+                                                            <Input
+                                                                placeholder="اسم العطلة"
+                                                                value={teamHolidayName}
+                                                                onChange={(e) => setTeamHolidayName(e.target.value)}
+                                                                className="flex-1"
+                                                            />
+                                                            <Button
+                                                                variant="outline"
+                                                                onClick={() => addTeamHoliday(selectedTeam.id)}
+                                                            >
+                                                                إضافة
+                                                            </Button>
+                                                        </div>
+
+                                                        {/* Holiday List */}
+                                                        {selectedTeam.holidays && selectedTeam.holidays.length > 0 && (
+                                                            <div className="space-y-2">
+                                                                {selectedTeam.holidays.map(holiday => (
+                                                                    <div key={holiday.date} className="flex items-center justify-between p-2 rounded-lg bg-muted/30">
+                                                                        <div className="flex items-center gap-3">
+                                                                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                                                                            <span className="font-medium">{holiday.name}</span>
+                                                                            <span className="text-muted-foreground text-sm">({holiday.date})</span>
+                                                                        </div>
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            onClick={() => removeTeamHoliday(selectedTeam.id, holiday.date)}
+                                                                        >
+                                                                            <X className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )}
+
+                                            {/* Save Button */}
+                                            <div className="flex justify-end pt-4 border-t">
+                                                <Button
+                                                    onClick={() => saveTeamSLASettings(selectedTeam.id)}
+                                                    disabled={savingTeamSLA}
+                                                >
+                                                    {savingTeamSLA ? (
+                                                        <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                                    ) : (
+                                                        <Save className="h-4 w-4 ml-2" />
+                                                    )}
+                                                    حفظ إعدادات الفريق
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {!selectedTeamId && (
+                                        <div className="text-center py-8 text-muted-foreground border rounded-lg border-dashed">
+                                            <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                            <p>اختر فريقًا من القائمة أعلاه لتعديل إعداداته</p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </TabsContent>

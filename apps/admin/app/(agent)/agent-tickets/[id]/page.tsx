@@ -37,6 +37,7 @@ import { PendingTransfersPanel } from '@/components/agent/pending-transfers-pane
 import { MyTransferRequestsPanel } from '@/components/agent/my-transfer-requests-panel'
 import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
 import { PendingReasonDialog } from '@/components/tickets/pending-reason-dialog'
+import { SLAIndicatorBadge } from '@/components/tickets/sla-indicator-badge'
 import {
     Dialog,
     DialogContent,
@@ -136,6 +137,7 @@ export default function AgentTicketHandlerPage() {
         allow_agent_pending: boolean
         allow_agent_close: boolean
     }>({ allow_agent_pending: true, allow_agent_close: false })
+    const [useTeamSLA, setUseTeamSLA] = useState(false)
 
     // Assignment Logic
     const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
@@ -217,6 +219,28 @@ export default function AgentTicketHandlerPage() {
         }
     }, [])
 
+    // Check if ticket's team uses custom SLA settings
+    const fetchTeamSLASettings = useCallback(async (teamId: string | undefined) => {
+        if (!teamId) {
+            setUseTeamSLA(false)
+            return
+        }
+        
+        try {
+            const response = await fetch(`/api/agent/teams/${teamId}/sla-settings`)
+            if (!response.ok) {
+                setUseTeamSLA(false)
+                return
+            }
+            
+            const data = await response.json()
+            setUseTeamSLA(data?.use_team_sla_settings || false)
+        } catch (error) {
+            console.error('Error fetching team SLA settings:', error)
+            setUseTeamSLA(false)
+        }
+    }, [])
+
     // Fetch a single message with sender info
     const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
         try {
@@ -290,6 +314,13 @@ export default function AgentTicketHandlerPage() {
             fetchTeamPermissions()
         }
     }, [ticketId, loadTicketDetails, checkPendingTransfer, fetchTeamPermissions])
+
+    // Fetch team SLA settings when ticket data changes
+    useEffect(() => {
+        if (ticket?.team_id) {
+            fetchTeamSLASettings(ticket.team_id)
+        }
+    }, [ticket?.team_id, fetchTeamSLASettings])
 
     const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
         if (!data.content.trim()) return
@@ -558,7 +589,10 @@ export default function AgentTicketHandlerPage() {
                         <span className="text-sm text-muted-foreground">#{ticket.ticket_number}</span>
                     </div>
                     {ticket.sla_deadline && (
-                        <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} />
+                        <div className="flex items-center gap-2">
+                            <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} />
+                            <SLAIndicatorBadge useTeamSLA={useTeamSLA} variant="compact" />
+                        </div>
                     )}
                 </div>
                 <Button variant="outline" size="sm" onClick={loadTicketDetails}>
@@ -633,6 +667,7 @@ export default function AgentTicketHandlerPage() {
                                     <div className="flex items-center gap-2">
                                         <span className="text-muted-foreground">وقت الحل SLA:</span>
                                         <span className="font-medium">{ticket.priority.resolution_time_hours} ساعة</span>
+                                        <SLAIndicatorBadge useTeamSLA={useTeamSLA} variant="compact" />
                                     </div>
                                 )}
                                 {ticket.category && (

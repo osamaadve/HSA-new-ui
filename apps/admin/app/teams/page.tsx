@@ -1,16 +1,62 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Plus, RefreshCw, X } from 'lucide-react'
+import { Plus, RefreshCw, X, ChevronDown, ChevronUp, Calendar, Copy, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
 import { AppShell } from '@/components/layout/app-shell'
 import api from '@/lib/api'
-import { formatRelativeTime } from '@/lib/utils'
+import { formatRelativeTime, cn } from '@/lib/utils'
+
+// Enhanced per-day working hours configuration (consistent with tenant business settings)
+interface WorkingDayConfig {
+  enabled: boolean
+  start: string
+  end: string
+}
+
+interface EnhancedWorkingHours {
+  sunday: WorkingDayConfig
+  monday: WorkingDayConfig
+  tuesday: WorkingDayConfig
+  wednesday: WorkingDayConfig
+  thursday: WorkingDayConfig
+  friday: WorkingDayConfig
+  saturday: WorkingDayConfig
+}
+
+// Default enhanced working hours (Arabic work week: Sun-Thu)
+const DEFAULT_WORKING_HOURS: EnhancedWorkingHours = {
+  sunday: { enabled: true, start: '08:00', end: '15:00' },
+  monday: { enabled: true, start: '09:00', end: '17:00' },
+  tuesday: { enabled: true, start: '09:00', end: '17:00' },
+  wednesday: { enabled: true, start: '09:00', end: '17:00' },
+  thursday: { enabled: true, start: '09:00', end: '17:00' },
+  friday: { enabled: false, start: '09:00', end: '17:00' },
+  saturday: { enabled: false, start: '09:00', end: '17:00' },
+}
+
+const DAYS_OF_WEEK = [
+  { key: 'sunday' as keyof EnhancedWorkingHours, label: 'الأحد' },
+  { key: 'monday' as keyof EnhancedWorkingHours, label: 'الاثنين' },
+  { key: 'tuesday' as keyof EnhancedWorkingHours, label: 'الثلاثاء' },
+  { key: 'wednesday' as keyof EnhancedWorkingHours, label: 'الأربعاء' },
+  { key: 'thursday' as keyof EnhancedWorkingHours, label: 'الخميس' },
+  { key: 'friday' as keyof EnhancedWorkingHours, label: 'الجمعة' },
+  { key: 'saturday' as keyof EnhancedWorkingHours, label: 'السبت' },
+]
+
+// Holiday interface for team SLA settings
+interface Holiday {
+  date: string
+  name: string
+}
 
 interface Team {
   id: string
@@ -26,11 +72,10 @@ interface Team {
     distribution_method: 'round_robin' | 'load_balanced' | 'skill_based'
     max_tickets_per_agent: number
     auto_assign: boolean
-    working_hours: {
-      start: string
-      end: string
-      timezone: string
-    }
+    use_team_sla_settings?: boolean  // NEW: Flag for SLA override
+    working_hours: EnhancedWorkingHours | { start: string; end: string; timezone?: string }
+    holidays?: Holiday[]  // NEW: Team-specific holidays
+    timezone?: string
   }
   member_count?: number
   active_tickets_count?: number
@@ -45,8 +90,10 @@ interface CreateTeamForm {
   distribution_method: string
   max_tickets_per_agent: number
   auto_assign: boolean
-  working_hours_start: string
-  working_hours_end: string
+  use_team_sla_settings: boolean  // NEW
+  working_hours: EnhancedWorkingHours
+  holidays: Holiday[]  // NEW
+  timezone: string
 }
 
 export default function TeamsPage() {
@@ -70,9 +117,19 @@ export default function TeamsPage() {
     distribution_method: 'round_robin',
     max_tickets_per_agent: 20,
     auto_assign: true,
-    working_hours_start: '09:00',
-    working_hours_end: '17:00'
+    use_team_sla_settings: false,
+    working_hours: { ...DEFAULT_WORKING_HOURS },
+    holidays: [],
+    timezone: 'Asia/Riyadh'
   })
+
+  // State for working hours section expansion
+  const [showWorkingHours, setShowWorkingHours] = useState(false)
+  
+  // State for holiday input
+  const [newHolidayDate, setNewHolidayDate] = useState('')
+  const [newHolidayName, setNewHolidayName] = useState('')
+  const [copyingFromTenant, setCopyingFromTenant] = useState(false)
 
   // Check permissions
   const canManageTeams = canAccess('teams', user?.role) &&
@@ -131,11 +188,10 @@ export default function TeamsPage() {
           distribution_method: createForm.distribution_method,
           max_tickets_per_agent: createForm.max_tickets_per_agent,
           auto_assign: createForm.auto_assign,
-          working_hours: {
-            start: createForm.working_hours_start,
-            end: createForm.working_hours_end,
-            timezone: 'UTC'
-          }
+          use_team_sla_settings: createForm.use_team_sla_settings,
+          working_hours: createForm.working_hours,
+          holidays: createForm.holidays,
+          timezone: createForm.timezone
         }
       }
 
@@ -253,9 +309,34 @@ export default function TeamsPage() {
       distribution_method: 'round_robin',
       max_tickets_per_agent: 20,
       auto_assign: true,
-      working_hours_start: '09:00',
-      working_hours_end: '17:00'
+      use_team_sla_settings: false,
+      working_hours: { ...DEFAULT_WORKING_HOURS },
+      holidays: [],
+      timezone: 'Asia/Riyadh'
     })
+    setShowWorkingHours(false)
+    setNewHolidayDate('')
+    setNewHolidayName('')
+  }
+
+  // Helper to convert legacy working_hours to enhanced format
+  const convertTeamWorkingHours = (wh: any): EnhancedWorkingHours => {
+    // Check if already enhanced format
+    if (wh && wh.sunday && typeof wh.sunday === 'object') {
+      return wh as EnhancedWorkingHours
+    }
+    // Convert legacy format
+    const start = wh?.start || '09:00'
+    const end = wh?.end || '17:00'
+    return {
+      sunday: { enabled: true, start, end },
+      monday: { enabled: true, start, end },
+      tuesday: { enabled: true, start, end },
+      wednesday: { enabled: true, start, end },
+      thursday: { enabled: true, start, end },
+      friday: { enabled: false, start, end },
+      saturday: { enabled: false, start, end },
+    }
   }
 
   const startEdit = (team: Team) => {
@@ -266,10 +347,120 @@ export default function TeamsPage() {
       distribution_method: team.settings.distribution_method,
       max_tickets_per_agent: team.settings.max_tickets_per_agent,
       auto_assign: team.settings.auto_assign,
-      working_hours_start: team.settings.working_hours.start,
-      working_hours_end: team.settings.working_hours.end
+      use_team_sla_settings: team.settings.use_team_sla_settings || false,
+      working_hours: convertTeamWorkingHours(team.settings.working_hours),
+      holidays: team.settings.holidays || [],
+      timezone: team.settings.timezone || 'Asia/Riyadh'
     })
     setShowCreateForm(true)
+    setShowWorkingHours(team.settings.use_team_sla_settings || false)
+  }
+
+  // Toggle working day enabled status
+  const toggleWorkingDay = (dayKey: keyof EnhancedWorkingHours) => {
+    setCreateForm({
+      ...createForm,
+      working_hours: {
+        ...createForm.working_hours,
+        [dayKey]: {
+          ...createForm.working_hours[dayKey],
+          enabled: !createForm.working_hours[dayKey].enabled
+        }
+      }
+    })
+  }
+
+  // Update working hours for a specific day
+  const updateDayHours = (dayKey: keyof EnhancedWorkingHours, field: 'start' | 'end', value: string) => {
+    setCreateForm({
+      ...createForm,
+      working_hours: {
+        ...createForm.working_hours,
+        [dayKey]: {
+          ...createForm.working_hours[dayKey],
+          [field]: value
+        }
+      }
+    })
+  }
+
+  // Add a holiday (team-level)
+  const addTeamHoliday = () => {
+    if (!newHolidayDate || !newHolidayName.trim()) {
+      addToast({
+        type: 'error',
+        title: 'خطأ',
+        description: 'يرجى إدخال التاريخ والاسم'
+      })
+      return
+    }
+
+    // Check for duplicate
+    if (createForm.holidays.some(h => h.date === newHolidayDate)) {
+      addToast({
+        type: 'error',
+        title: 'خطأ',
+        description: 'هذا التاريخ موجود بالفعل'
+      })
+      return
+    }
+
+    setCreateForm({
+      ...createForm,
+      holidays: [...createForm.holidays, { date: newHolidayDate, name: newHolidayName.trim() }]
+    })
+
+    setNewHolidayDate('')
+    setNewHolidayName('')
+  }
+
+  // Remove a holiday
+  const removeTeamHoliday = (dateToRemove: string) => {
+    setCreateForm({
+      ...createForm,
+      holidays: createForm.holidays.filter(h => h.date !== dateToRemove)
+    })
+  }
+
+  // Copy settings from tenant
+  const copyFromTenant = async () => {
+    if (!editingTeam) return
+    
+    setCopyingFromTenant(true)
+    try {
+      const response = await fetch(`/api/teams/${editingTeam.id}/sla-settings`, {
+        method: 'POST'  // POST to copy from tenant
+      })
+      
+      if (!response.ok) throw new Error('Failed to copy')
+      
+      const data = await response.json()
+      
+      if (data.settings) {
+        setCreateForm({
+          ...createForm,
+          use_team_sla_settings: true,
+          working_hours: data.settings.working_hours || createForm.working_hours,
+          holidays: data.settings.holidays || [],
+          timezone: data.settings.timezone || createForm.timezone
+        })
+        setShowWorkingHours(true)
+      }
+      
+      addToast({
+        type: 'success',
+        title: 'تم النسخ',
+        description: 'تم نسخ إعدادات المستأجر إلى الفريق'
+      })
+    } catch (error) {
+      addToast({
+        type: 'error',
+        title: 'خطأ',
+        description: 'فشل نسخ الإعدادات'
+      })
+    } finally {
+      setCopyingFromTenant(false)
+    }
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -284,11 +475,10 @@ export default function TeamsPage() {
           distribution_method: createForm.distribution_method,
           max_tickets_per_agent: createForm.max_tickets_per_agent,
           auto_assign: createForm.auto_assign,
-          working_hours: {
-            start: createForm.working_hours_start,
-            end: createForm.working_hours_end,
-            timezone: 'UTC'
-          }
+          use_team_sla_settings: createForm.use_team_sla_settings,
+          working_hours: createForm.working_hours,
+          holidays: createForm.holidays,
+          timezone: createForm.timezone
         }
       }
       updateTeam(editingTeam.id, updates)
@@ -406,19 +596,191 @@ export default function TeamsPage() {
                   />
 
                   <Input
-                    label="بداية ساعات العمل"
-                    type="time"
-                    value={createForm.working_hours_start}
-                    onChange={(e) => setCreateForm({ ...createForm, working_hours_start: e.target.value })}
-                  />
-
-                  <Input
-                    label="نهاية ساعات العمل"
-                    type="time"
-                    value={createForm.working_hours_end}
-                    onChange={(e) => setCreateForm({ ...createForm, working_hours_end: e.target.value })}
+                    label="المنطقة الزمنية"
+                    value={createForm.timezone}
+                    onChange={(e) => setCreateForm({ ...createForm, timezone: e.target.value })}
+                    placeholder="Asia/Riyadh"
                   />
                 </div>
+
+                {/* SLA Override Toggle */}
+                <div className="space-y-4 border rounded-lg p-4 bg-muted/20">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Settings className="h-4 w-4 text-primary" />
+                      <div>
+                        <Label className="text-sm font-medium">استخدام إعدادات SLA خاصة بالفريق</Label>
+                        <p className="text-xs text-muted-foreground">
+                          {createForm.use_team_sla_settings 
+                            ? "سيستخدم الفريق ساعات العمل والعطلات الخاصة به لحساب SLA"
+                            : "يستخدم الفريق حالياً إعدادات المستأجر لحساب SLA"
+                          }
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {editingTeam && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={copyFromTenant}
+                          disabled={copyingFromTenant}
+                        >
+                          <Copy className="ml-1 h-3 w-3" />
+                          نسخ من المستأجر
+                        </Button>
+                      )}
+                      <Switch
+                        checked={createForm.use_team_sla_settings}
+                        onCheckedChange={(checked) => {
+                          setCreateForm({ ...createForm, use_team_sla_settings: checked })
+                          if (checked) setShowWorkingHours(true)
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Enhanced Per-Day Working Hours Section (only when SLA override enabled) */}
+                {createForm.use_team_sla_settings && (
+                  <>
+                    <div className="border rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setShowWorkingHours(!showWorkingHours)}
+                    className="w-full flex items-center justify-between p-3 hover:bg-muted/50 transition-colors"
+                  >
+                    <span className="font-medium text-sm">ساعات العمل لكل يوم</span>
+                    {showWorkingHours ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                  
+                  {showWorkingHours && (
+                    <div className="border-t divide-y">
+                      {DAYS_OF_WEEK.map((day) => {
+                        const dayConfig = createForm.working_hours[day.key]
+                        const isEnabled = dayConfig?.enabled ?? false
+                        
+                        return (
+                          <div 
+                            key={day.key} 
+                            className={cn(
+                              "flex items-center gap-4 p-3 transition-colors",
+                              !isEnabled && "bg-muted/30"
+                            )}
+                          >
+                            {/* Day Toggle */}
+                            <div className="flex items-center gap-2 min-w-[100px]">
+                              <Switch
+                                checked={isEnabled}
+                                onCheckedChange={() => toggleWorkingDay(day.key)}
+                              />
+                              <span className={cn(
+                                "font-medium text-sm",
+                                !isEnabled && "text-muted-foreground"
+                              )}>
+                                {day.label}
+                              </span>
+                            </div>
+                            
+                            {/* Time Inputs */}
+                            {isEnabled && dayConfig && (
+                              <div className="flex items-center gap-3 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <Label className="text-xs text-muted-foreground">من</Label>
+                                  <Input
+                                    type="time"
+                                    value={dayConfig.start}
+                                    onChange={(e) => updateDayHours(day.key, 'start', e.target.value)}
+                                    className="w-[110px] h-8 text-sm"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Label className="text-xs text-muted-foreground">إلى</Label>
+                                  <Input
+                                    type="time"
+                                    value={dayConfig.end}
+                                    onChange={(e) => updateDayHours(day.key, 'end', e.target.value)}
+                                    className="w-[110px] h-8 text-sm"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                            
+                            {!isEnabled && (
+                              <span className="text-sm text-muted-foreground">يوم عطلة</span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Team Holidays Section */}
+                <div className="border rounded-lg p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-orange-500" />
+                      <Label>عطلات الفريق الإضافية</Label>
+                    </div>
+                    <Badge variant="outline">{createForm.holidays.length} عطلة</Badge>
+                  </div>
+
+                  {/* Add Holiday Form */}
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      type="date"
+                      value={newHolidayDate}
+                      onChange={(e) => setNewHolidayDate(e.target.value)}
+                      className="w-[150px] h-9"
+                    />
+                    <Input
+                      value={newHolidayName}
+                      onChange={(e) => setNewHolidayName(e.target.value)}
+                      placeholder="اسم العطلة"
+                      className="flex-1 min-w-[150px] h-9"
+                    />
+                    <Button type="button" variant="secondary" size="sm" onClick={addTeamHoliday}>
+                      <Plus className="ml-1 h-3 w-3" />
+                      إضافة
+                    </Button>
+                  </div>
+
+                  {/* Holidays List */}
+                  {createForm.holidays.length > 0 && (
+                    <div className="border rounded divide-y max-h-[150px] overflow-y-auto">
+                      {createForm.holidays
+                        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                        .map((holiday) => (
+                          <div key={holiday.date} className="flex items-center justify-between px-3 py-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">{holiday.name}</span>
+                              <span className="text-xs text-muted-foreground">{holiday.date}</span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => removeTeamHoliday(holiday.date)}
+                              className="h-6 w-6 p-0 text-destructive"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    ملاحظة: سيتم دمج هذه العطلات مع عطلات المستأجر عند حساب SLA
+                  </p>
+                </div>
+                  </>
+                )}
 
                 <div className="flex items-center space-x-2">
                   <input
@@ -589,7 +951,20 @@ export default function TeamsPage() {
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">ساعات العمل:</span>
                       <span>
-                        {team.settings.working_hours.start} - {team.settings.working_hours.end}
+                        {(() => {
+                          const wh = team.settings.working_hours
+                          // Check if enhanced format
+                          if (wh && typeof (wh as any).sunday === 'object') {
+                            const enhancedWh = wh as EnhancedWorkingHours
+                            const enabledDays = DAYS_OF_WEEK.filter(d => enhancedWh[d.key]?.enabled).length
+                            return `${enabledDays} أيام / أسبوع`
+                          }
+                          // Legacy format
+                          const legacy = wh as { start?: string; end?: string }
+                          return legacy?.start && legacy?.end 
+                            ? `${legacy.start} - ${legacy.end}` 
+                            : 'غير محدد'
+                        })()}
                       </span>
                     </div>
 
