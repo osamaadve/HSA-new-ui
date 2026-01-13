@@ -1,9 +1,16 @@
 import './globals.css'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { Readex_Pro } from 'next/font/google'
 import { Providers } from './providers'
 import { TenantProvider } from '@/lib/tenant-context'
 import { NotificationPermissionBanner } from '@/components/notifications/notification-permission-banner'
+
+const readexPro = Readex_Pro({
+  subsets: ['arabic', 'latin'],
+  variable: '--font-readex',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: 'HSA Admin Dashboard',
@@ -80,12 +87,12 @@ export default function RootLayout({
             `,
           }}
         />
-        
+
         {/* Dynamic favicon based on tenant branding */}
         {tenantData?.settings?.branding?.favicon && (
           <link rel="icon" href={tenantData.settings.branding.favicon} />
         )}
-        
+
         {/* Custom CSS variables for tenant branding */}
         {tenantData?.settings?.branding?.primaryColor && (
           <style>{`
@@ -95,7 +102,7 @@ export default function RootLayout({
             }
           `}</style>
         )}
-        
+
         {/* Prevent flash of unstyled content */}
         <style>{`
           /* Smooth transition for theme changes */
@@ -115,19 +122,19 @@ export default function RootLayout({
             opacity: 0.99;
           }
         `}</style>
-        
-        
+
+
         {/* Security headers via meta tags */}
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
         <meta httpEquiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
-        
+
         {/* PWA meta tags */}
         <meta name="theme-color" content="#3b82f6" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </head>
-      <body className="font-sans antialiased">
+      <body className={`font-sans antialiased ${readexPro.variable}`}>
         <Providers>
           <TenantProvider initialTenant={tenantData}>
             {children}

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
+import { cn } from '@/lib/utils'
 
 interface InvitationInfo {
   valid: boolean
@@ -29,12 +30,12 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [validatingInvitation, setValidatingInvitation] = useState(true)
   const [invitationInfo, setInvitationInfo] = useState<InvitationInfo | null>(null)
-  
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const invitationCode = searchParams.get('code')
   const emailParam = searchParams.get('email')
-  
+
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
@@ -52,28 +53,28 @@ export default function RegisterPage() {
   const validateInvitation = async () => {
     try {
       setValidatingInvitation(true)
-      
+
       const response = await fetch(
         `/api/auth/register/validate-invitation?code=${invitationCode}&email=${emailParam}`
       )
-      
+
       const data = await response.json()
-      
+
       if (response.ok) {
         setInvitationInfo(data)
         if (data.valid && emailParam) {
           setEmail(emailParam)
         }
       } else {
-        setInvitationInfo({ 
-          valid: false, 
-          message: data.error || 'Failed to validate invitation' 
+        setInvitationInfo({
+          valid: false,
+          message: data.error || 'Failed to validate invitation'
         })
       }
     } catch (error) {
-      setInvitationInfo({ 
-        valid: false, 
-        message: 'Failed to validate invitation. Please try again.' 
+      setInvitationInfo({
+        valid: false,
+        message: 'Failed to validate invitation. Please try again.'
       })
     } finally {
       setValidatingInvitation(false)
@@ -82,7 +83,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Validation
     if (!name || !email || !password || !confirmPassword) {
       showToast('Please fill in all fields', 'error')
@@ -103,7 +104,7 @@ export default function RegisterPage() {
     const hasUpperCase = /[A-Z]/.test(password)
     const hasLowerCase = /[a-z]/.test(password)
     const hasNumbers = /\d/.test(password)
-    
+
     if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
       showToast('Password must contain uppercase, lowercase, and numeric characters', 'error')
       return
@@ -132,10 +133,10 @@ export default function RegisterPage() {
       })
 
       const result = await response.json()
-      
+
       if (response.ok && result.success) {
         showToast('Your account has been created successfully!', 'success')
-        
+
         // ✅ AUTO-LOGIN: If session returned, set it and redirect to dashboard
         if (result.autoLogin && result.session) {
           // Session will be set automatically by Supabase auth state change
@@ -178,21 +179,21 @@ export default function RegisterPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
-            {logo ? (
-              <img
-                className="mx-auto h-12 w-auto"
-                src={logo}
-                alt={companyName}
-              />
-            ) : (
-              <div 
-                className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
-                style={{ backgroundColor: primaryColor }}
-              >
-                {companyName.charAt(0).toUpperCase()}
+            <div className="flex flex-row items-center justify-center gap-4 mb-6">
+              <div className="relative shrink-0">
+                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
+                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
               </div>
-            )}
-            
+              <div className="flex flex-col items-start dark:items-start text-right">
+                <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
+                  منصـة مدد
+                </h1>
+                <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
+                  الادارة الذكيــــــــــــــــة
+                </span>
+              </div>
+            </div>
+
             <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
               Invalid Invitation
             </h2>
@@ -205,11 +206,11 @@ export default function RegisterPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
-              
+
               <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                 Registration Not Available
               </h3>
-              
+
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                 {invitationInfo?.message || 'This invitation link is invalid or has expired.'}
               </p>
@@ -220,7 +221,7 @@ export default function RegisterPage() {
                     Go to Login
                   </Button>
                 </Link>
-                
+
                 <p className="text-xs text-gray-500">
                   Need help?{' '}
                   <Link href="/contact" className="font-medium text-primary hover:text-primary/80">
@@ -239,29 +240,29 @@ export default function RegisterPage() {
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-primary/5 via-background to-background px-4 py-16">
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
-      
+
       <div className="relative max-w-md w-full space-y-6">
         {/* Header */}
         <div className="text-center space-y-3">
-          {logo ? (
-            <img
-              className="mx-auto h-12 w-auto"
-              src={logo}
-              alt={companyName}
-            />
-          ) : (
-            <div 
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-xl shadow-lg"
-              style={{ backgroundColor: primaryColor }}
-            >
-              {companyName.charAt(0).toUpperCase()}
+          <div className="flex flex-row items-center justify-center gap-4 mb-6">
+            <div className="relative shrink-0">
+              <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
+              <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
             </div>
-          )}
-          
+            <div className="flex flex-col items-start dark:items-start text-right">
+              <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
+                منصـة مدد
+              </h1>
+              <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
+                الادارة الذكيــــــــــــــــة
+              </span>
+            </div>
+          </div>
+
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Create Your Account
           </h2>
-          
+
           <p className="text-base text-muted-foreground">
             You've been invited to join <span className="font-semibold text-foreground">{invitationInfo.tenant?.name || companyName}</span>
           </p>
@@ -395,8 +396,8 @@ export default function RegisterPage() {
             <div className="mt-6 text-center">
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Already have an account?{' '}
-                <Link 
-                  href="/login" 
+                <Link
+                  href="/login"
                   className="font-medium text-primary hover:text-primary/80"
                 >
                   Sign in here

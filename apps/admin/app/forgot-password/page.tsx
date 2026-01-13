@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { useSecureFetch } from '@/lib/security/csrf-provider'
+import { cn } from '@/lib/utils'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -72,20 +73,20 @@ export default function ForgotPasswordPage() {
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
-            {logo ? (
-              <img
-                className="mx-auto h-12 w-auto"
-                src={logo}
-                alt={companyName}
-              />
-            ) : (
-              <div
-                className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
-                style={{ backgroundColor: primaryColor }}
-              >
-                {companyName.charAt(0).toUpperCase()}
+            <div className="flex flex-row items-center justify-center gap-4 mb-6">
+              <div className="relative shrink-0">
+                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
+                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
               </div>
-            )}
+              <div className="flex flex-col items-start dark:items-start text-right">
+                <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
+                  منصـة مدد
+                </h1>
+                <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
+                  الادارة الذكيــــــــــــــــة
+                </span>
+              </div>
+            </div>
 
             <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
               تحقق من بريدك الإلكتروني

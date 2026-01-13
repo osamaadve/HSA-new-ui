@@ -56,6 +56,9 @@ interface AdvancedFiltersProps {
 
     // Clear all
     onClearAll: () => void
+
+    // Optional flags
+    enableAssigneeFilter?: boolean
 }
 
 export function AdvancedFilters({
@@ -69,15 +72,21 @@ export function AdvancedFilters({
     onAgentChange,
     agents,
     onClearAll,
+    enableAssigneeFilter = true,
 }: AdvancedFiltersProps) {
     const [isOpen, setIsOpen] = useState(false)
+
+    const hasAssignee = enableAssigneeFilter && selectedAgent !== ''
 
     const hasActiveFilters =
         selectedStatuses.length > 0 ||
         selectedPriorities.length > 0 ||
-        selectedAgent !== ''
+        hasAssignee
 
-    const activeFilterCount = selectedStatuses.length + selectedPriorities.length + (selectedAgent ? 1 : 0)
+    const activeFilterCount =
+        selectedStatuses.length +
+        selectedPriorities.length +
+        (hasAssignee ? 1 : 0)
 
     // Toggle status selection
     const toggleStatus = (status: string) => {
@@ -171,7 +180,7 @@ export function AdvancedFilters({
                         ) : null
                     })}
 
-                    {selectedAgent && (
+                    {hasAssignee && (
                         <Badge variant="secondary" className="gap-1 pr-1">
                             <User className="h-3 w-3" />
                             {selectedAgentName}
@@ -331,79 +340,81 @@ export function AdvancedFilters({
                         </div>
 
                         {/* Assigned To Single-Select */}
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">مسند إلى</label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        className="w-full justify-between"
-                                    >
-                                        <span className="truncate">
-                                            {selectedAgent
-                                                ? selectedAgentName
-                                                : 'اختر موظف...'}
-                                        </span>
-                                        <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[280px] p-0" align="start">
-                                    <Command>
-                                        <CommandInput placeholder="بحث عن موظف..." />
-                                        <CommandList>
-                                            <CommandEmpty>لا توجد نتائج</CommandEmpty>
-                                            <CommandGroup>
-                                                <CommandItem
-                                                    onSelect={() => onAgentChange('')}
-                                                    className="cursor-pointer"
-                                                >
-                                                    <div
-                                                        className={cn(
-                                                            'ml-2 flex h-4 w-4 items-center justify-center rounded-full border',
-                                                            !selectedAgent
-                                                                ? 'bg-primary border-primary'
-                                                                : 'border-input'
-                                                        )}
-                                                    >
-                                                        {!selectedAgent && (
-                                                            <div className="h-2 w-2 rounded-full bg-white" />
-                                                        )}
-                                                    </div>
-                                                    <span className="text-muted-foreground">كل الموظفين</span>
-                                                </CommandItem>
-                                                {agents.map((agent) => (
+                        {enableAssigneeFilter && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">مسند إلى</label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            className="w-full justify-between"
+                                        >
+                                            <span className="truncate">
+                                                {selectedAgent
+                                                    ? selectedAgentName
+                                                    : 'اختر موظف...'}
+                                            </span>
+                                            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[280px] p-0" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="بحث عن موظف..." />
+                                            <CommandList>
+                                                <CommandEmpty>لا توجد نتائج</CommandEmpty>
+                                                <CommandGroup>
                                                     <CommandItem
-                                                        key={agent.id}
-                                                        onSelect={() => onAgentChange(agent.id)}
+                                                        onSelect={() => onAgentChange('')}
                                                         className="cursor-pointer"
                                                     >
                                                         <div
                                                             className={cn(
                                                                 'ml-2 flex h-4 w-4 items-center justify-center rounded-full border',
-                                                                selectedAgent === agent.id
+                                                                !selectedAgent
                                                                     ? 'bg-primary border-primary'
                                                                     : 'border-input'
                                                             )}
                                                         >
-                                                            {selectedAgent === agent.id && (
+                                                            {!selectedAgent && (
                                                                 <div className="h-2 w-2 rounded-full bg-white" />
                                                             )}
                                                         </div>
-                                                        <User className="h-4 w-4 ml-2 text-muted-foreground" />
-                                                        <div className="flex flex-col">
-                                                            <span>{agent.name}</span>
-                                                            {agent.email && (
-                                                                <span className="text-xs text-muted-foreground">{agent.email}</span>
-                                                            )}
-                                                        </div>
+                                                        <span className="text-muted-foreground">كل الموظفين</span>
                                                     </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                        </div>
+                                                    {agents.map((agent) => (
+                                                        <CommandItem
+                                                            key={agent.id}
+                                                            onSelect={() => onAgentChange(agent.id)}
+                                                            className="cursor-pointer"
+                                                        >
+                                                            <div
+                                                                className={cn(
+                                                                    'ml-2 flex h-4 w-4 items-center justify-center rounded-full border',
+                                                                    selectedAgent === agent.id
+                                                                        ? 'bg-primary border-primary'
+                                                                        : 'border-input'
+                                                                )}
+                                                            >
+                                                                {selectedAgent === agent.id && (
+                                                                    <div className="h-2 w-2 rounded-full bg-white" />
+                                                                )}
+                                                            </div>
+                                                            <User className="h-4 w-4 ml-2 text-muted-foreground" />
+                                                            <div className="flex flex-col">
+                                                                <span>{agent.name}</span>
+                                                                {agent.email && (
+                                                                    <span className="text-xs text-muted-foreground">{agent.email}</span>
+                                                                )}
+                                                            </div>
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
