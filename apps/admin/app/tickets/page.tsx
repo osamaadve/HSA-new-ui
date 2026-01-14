@@ -13,6 +13,8 @@ import { useTenantFeatures } from '@/lib/tenant-context'
 import { AppShell } from '@/components/layout/app-shell'
 import api from '@/lib/api'
 import { formatRelativeTime, formatDateTime } from '@/lib/utils'
+import { SLACountdown } from '@/components/shared/ticket-badges'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface Ticket {
   id: string
@@ -56,6 +58,7 @@ export default function TicketsPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(0)
   const [selectedTickets, setSelectedTickets] = useState<Set<string>>(new Set())
+  const { businessHours } = useBusinessHours()
 
   // Load tickets
   useEffect(() => {
@@ -391,9 +394,11 @@ export default function TicketsPage() {
                                     {ticket.sla_deadline && (
                                       <>
                                         <span>•</span>
-                                        <span className={new Date(ticket.sla_deadline) < new Date() ? 'text-red-600' : ''}>
-                                          SLA: {formatDateTime(ticket.sla_deadline)}
-                                        </span>
+                                        <SLACountdown
+                                          deadline={ticket.sla_deadline}
+                                          isBreached={new Date(ticket.sla_deadline) < new Date()}
+                                          businessHours={businessHours}
+                                        />
                                       </>
                                     )}
                                   </div>

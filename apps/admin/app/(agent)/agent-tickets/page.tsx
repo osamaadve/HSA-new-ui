@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { AdvancedFilters } from '@/components/shared/advanced-filters'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface AgentTicket {
     id: string
@@ -47,6 +48,7 @@ interface AgentTicket {
 
 export default function AgentTicketsPage() {
     const router = useRouter()
+    const { businessHours } = useBusinessHours()
     const [tickets, setTickets] = useState<AgentTicket[]>([])
     const [loading, setLoading] = useState(true)
     const [searchQuery, setSearchQuery] = useState('')
@@ -268,6 +270,7 @@ export default function AgentTicketsPage() {
                                         <SLACountdown
                                             deadline={ticket.sla_deadline}
                                             isBreached={new Date(ticket.sla_deadline) < new Date()}
+                                            businessHours={businessHours}
                                         />
                                     )}
                                 </div>

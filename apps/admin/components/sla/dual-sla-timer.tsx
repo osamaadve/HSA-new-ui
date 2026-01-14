@@ -13,10 +13,12 @@ import {
     AlertTriangle, 
     XCircle,
     Timer,
-    Plus
+    Plus,
+    Pause
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SLAExtensionRequestDialog } from './sla-extension-request-dialog'
+import { calculateBusinessHoursSLA, BusinessHoursConfig } from '@/lib/utils/business-hours-sla'
 
 interface DualSLATimerProps {
     ticketId: string
@@ -30,15 +32,18 @@ interface DualSLATimerProps {
     className?: string
     compact?: boolean
     showExtensionButton?: boolean
+    /** Business hours config - when provided, calculates SLA based on working hours only */
+    businessHours?: BusinessHoursConfig | null
 }
 
-type SLAStatus = 'met' | 'on_track' | 'warning' | 'critical' | 'breached' | 'pending'
+type SLAStatus = 'met' | 'on_track' | 'warning' | 'critical' | 'breached' | 'pending' | 'paused'
 
 interface SLAInfo {
     status: SLAStatus
-    timeRemaining: number | null // in minutes
+    timeRemaining: number | null // in business minutes (if businessHours provided)
     percentUsed: number
     deadline: Date | null
+    isOutsideHours?: boolean
 }
 
 export function DualSLATimer({
@@ -52,7 +57,8 @@ export function DualSLATimer({
     createdAt,
     className,
     compact = false,
-    showExtensionButton = false
+    showExtensionButton = false,
+    businessHours
 }: DualSLATimerProps) {
     const [now, setNow] = useState(new Date())
     const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
@@ -88,21 +94,34 @@ export function DualSLATimer({
         const created = new Date(createdAt)
         const totalTime = deadline.getTime() - created.getTime()
         const elapsed = now.getTime() - created.getTime()
-        const remaining = deadline.getTime() - now.getTime()
         const percentUsed = Math.min(100, Math.max(0, (elapsed / totalTime) * 100))
-        const timeRemaining = Math.floor(remaining / 60000)
+        
+        // Calculate remaining time using business hours if available
+        let timeRemaining: number
+        let isOutsideHours = false
+        
+        if (businessHours) {
+            const result = calculateBusinessHoursSLA(responseDueAt, businessHours)
+            timeRemaining = result.remainingBusinessMinutes
+            isOutsideHours = result.isOutsideHours
+        } else {
+            const remaining = deadline.getTime() - now.getTime()
+            timeRemaining = Math.floor(remaining / 60000)
+        }
 
         let status: SLAStatus = 'on_track'
-        if (remaining < 0) {
+        if (timeRemaining < 0) {
             status = 'breached'
+        } else if (isOutsideHours && businessHours) {
+            status = 'paused'
         } else if (percentUsed >= 80) {
             status = 'critical'
         } else if (percentUsed >= 50) {
             status = 'warning'
         }
 
-        return { status, timeRemaining, percentUsed, deadline }
-    }, [responseDueAt, firstResponseAt, createdAt, now])
+        return { status, timeRemaining, percentUsed, deadline, isOutsideHours }
+    }, [responseDueAt, firstResponseAt, createdAt, now, businessHours])
 
     const resolutionSLA = useMemo((): SLAInfo => {
         // Already resolved
@@ -134,21 +153,34 @@ export function DualSLATimer({
         const created = new Date(createdAt)
         const totalTime = deadline.getTime() - created.getTime()
         const elapsed = now.getTime() - created.getTime()
-        const remaining = deadline.getTime() - now.getTime()
         const percentUsed = Math.min(100, Math.max(0, (elapsed / totalTime) * 100))
-        const timeRemaining = Math.floor(remaining / 60000)
+        
+        // Calculate remaining time using business hours if available
+        let timeRemaining: number
+        let isOutsideHours = false
+        
+        if (businessHours) {
+            const result = calculateBusinessHoursSLA(resolutionDueAt, businessHours)
+            timeRemaining = result.remainingBusinessMinutes
+            isOutsideHours = result.isOutsideHours
+        } else {
+            const remaining = deadline.getTime() - now.getTime()
+            timeRemaining = Math.floor(remaining / 60000)
+        }
 
         let status: SLAStatus = 'on_track'
-        if (remaining < 0) {
+        if (timeRemaining < 0) {
             status = 'breached'
+        } else if (isOutsideHours && businessHours) {
+            status = 'paused'
         } else if (percentUsed >= 80) {
             status = 'critical'
         } else if (percentUsed >= 50) {
             status = 'warning'
         }
 
-        return { status, timeRemaining, percentUsed, deadline }
-    }, [resolutionDueAt, resolvedAt, ticketStatus, createdAt, now])
+        return { status, timeRemaining, percentUsed, deadline, isOutsideHours }
+    }, [resolutionDueAt, resolvedAt, ticketStatus, createdAt, now, businessHours])
 
     const formatTimeRemaining = (minutes: number | null) => {
         if (minutes === null) return '-'
@@ -218,6 +250,15 @@ export function DualSLATimer({
                     borderColor: 'border-red-200',
                     progressColor: 'bg-red-500',
                     label: 'متجاوز' 
+                }
+            case 'paused':
+                return { 
+                    icon: Pause, 
+                    color: 'text-blue-600', 
+                    bgColor: 'bg-blue-50 dark:bg-blue-950/20',
+                    borderColor: 'border-blue-200',
+                    progressColor: 'bg-blue-400',
+                    label: 'متوقف' 
                 }
             case 'pending':
             default:

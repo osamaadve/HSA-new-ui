@@ -46,6 +46,8 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useBusinessHours } from '@/hooks/use-business-hours'
+import { calculateBusinessHoursSLA, BusinessHoursConfig } from '@/lib/utils/business-hours-sla'
 
 interface Escalation {
     id: string
@@ -68,14 +70,24 @@ interface Escalation {
     category_name?: string
 }
 
-// Urgency levels based on time remaining
-const getUrgencyLevel = (hoursRemaining?: number) => {
-    if (hoursRemaining === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-slate-600' }
-    if (hoursRemaining < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-rose-600', textColor: 'text-rose-600' }
-    if (hoursRemaining < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-rose-500', textColor: 'text-rose-600' }
-    if (hoursRemaining < 4) return { level: 'high', label: 'حرج', color: 'bg-orange-500', textColor: 'text-orange-600' }
-    if (hoursRemaining < 8) return { level: 'medium', label: 'متوسط', color: 'bg-amber-500', textColor: 'text-amber-600' }
-    return { level: 'low', label: 'منخفض', color: 'bg-emerald-500', textColor: 'text-emerald-600' }
+// Urgency levels based on time remaining (supports business hours)
+const getUrgencyLevel = (hoursRemaining?: number, slaDeadline?: string, businessHours?: BusinessHoursConfig | null) => {
+    // If business hours provided and deadline exists, calculate business hours remaining
+    let effectiveHours = hoursRemaining
+    if (businessHours && slaDeadline) {
+        const result = calculateBusinessHoursSLA(slaDeadline, businessHours)
+        effectiveHours = result.remainingBusinessMinutes / 60
+        if (result.isOutsideHours && effectiveHours > 0) {
+            return { level: 'paused', label: 'متوقف', color: 'bg-blue-500', textColor: 'text-blue-600', isOutsideHours: true }
+        }
+    }
+    
+    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-slate-600', isOutsideHours: false }
+    if (effectiveHours < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-rose-600', textColor: 'text-rose-600', isOutsideHours: false }
+    if (effectiveHours < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-rose-500', textColor: 'text-rose-600', isOutsideHours: false }
+    if (effectiveHours < 4) return { level: 'high', label: 'حرج', color: 'bg-orange-500', textColor: 'text-orange-600', isOutsideHours: false }
+    if (effectiveHours < 8) return { level: 'medium', label: 'متوسط', color: 'bg-amber-500', textColor: 'text-amber-600', isOutsideHours: false }
+    return { level: 'low', label: 'منخفض', color: 'bg-emerald-500', textColor: 'text-emerald-600', isOutsideHours: false }
 }
 
 // Type configuration
@@ -113,6 +125,7 @@ const itemVariants = {
 
 export default function ManagerEscalationsPage() {
     const router = useRouter()
+    const { businessHours } = useBusinessHours()
     const [escalations, setEscalations] = useState<Escalation[]>([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -171,11 +184,11 @@ export default function ManagerEscalationsPage() {
         const slaBreaches = escalations.filter(e => e.type === 'sla_breach').length
         const manualEscalations = escalations.filter(e => e.type === 'manual' || e.type === 'auto').length
         const critical = escalations.filter(e => {
-            const urgency = getUrgencyLevel(e.sla_hours_remaining)
+            const urgency = getUrgencyLevel(e.sla_hours_remaining, e.sla_deadline, businessHours)
             return urgency.level === 'critical' || urgency.level === 'breached'
         }).length
         return { total, slaBreaches, manualEscalations, critical }
-    }, [escalations])
+    }, [escalations, businessHours])
 
     const { toast } = useToast()
     const [overrideDialogOpen, setOverrideDialogOpen] = useState(false)
@@ -423,7 +436,7 @@ export default function ManagerEscalationsPage() {
                                 animate="visible"
                             >
                                 {filteredEscalations.map((escalation) => {
-                                    const urgency = getUrgencyLevel(escalation.sla_hours_remaining)
+                                    const urgency = getUrgencyLevel(escalation.sla_hours_remaining, escalation.sla_deadline, businessHours)
                                     const typeCfg = typeConfig[escalation.type]
                                     const statusCfg = statusConfig[escalation.status] || defaultStatusCfg
                                     const TypeIcon = typeCfg.icon

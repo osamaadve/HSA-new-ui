@@ -11,6 +11,8 @@ import { useAuth, useToast } from '@/app/providers'
 import api from '@/lib/api'
 import { formatDateTime, formatRelativeTime } from '@/lib/utils'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
+import { SLACountdown } from '@/components/shared/ticket-badges'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface TicketDetails {
   id: string
@@ -87,6 +89,7 @@ export default function TicketDetailPage() {
   const [newMessage, setNewMessage] = useState('')
   const [messageType, setMessageType] = useState<'note' | 'reply'>('reply')
   const [isInternal, setIsInternal] = useState(false)
+  const { businessHours } = useBusinessHours()
 
   const ticketId = params.id as string
 
@@ -612,11 +615,13 @@ export default function TicketDetailPage() {
                 </div>
                 
                 {ticket.sla_deadline && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">SLA Deadline:</span>
-                    <span className={ticket.sla_status?.is_breached ? 'text-red-600 font-medium' : ''}>
-                      {formatDateTime(ticket.sla_deadline)}
-                    </span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">SLA:</span>
+                    <SLACountdown
+                      deadline={ticket.sla_deadline}
+                      isBreached={new Date(ticket.sla_deadline) < new Date()}
+                      businessHours={businessHours}
+                    />
                   </div>
                 )}
 

@@ -6,6 +6,7 @@
  * - One-click claim functionality
  * - Quick preview modal
  * - Queue statistics
+ * - Business hours aware SLA countdown
  */
 
 'use client'
@@ -19,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { useToast } from '@/components/ui/use-toast'
 import { useQueueRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface QueueTicket {
     id: string
@@ -49,6 +51,7 @@ interface QueueTicket {
 export default function AgentQueuePage() {
     const router = useRouter()
     const { toast } = useToast()
+    const { businessHours } = useBusinessHours()
 
     const [tickets, setTickets] = useState<QueueTicket[]>([])
     const [loading, setLoading] = useState(true)
@@ -187,6 +190,7 @@ export default function AgentQueuePage() {
                                         <SLACountdown
                                             deadline={ticket.sla_deadline}
                                             isBreached={new Date(ticket.sla_deadline) < new Date()}
+                                            businessHours={businessHours}
                                         />
                                     )}
                                 </div>

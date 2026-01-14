@@ -38,6 +38,7 @@ import { TimeRangeFilter } from '@/components/dashboard/time-range-filter'
 import { SlaAlertsWidget } from '@/components/dashboard/sla-alerts-widget'
 import { ManagedTeamsCard } from '@/components/dashboard/managed-teams-card'
 import { PendingStatusReviewPanel } from '@/components/manager/pending-status-review-panel'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface Ticket {
     id: string
@@ -82,6 +83,7 @@ const statusConfig = {
 
 export default function ManagerTicketsPage() {
     const router = useRouter()
+    const { businessHours } = useBusinessHours()
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -477,6 +479,7 @@ export default function ManagerTicketsPage() {
                                     setSelectedTicketId(id)
                                     setDetailModalOpen(true)
                                 }}
+                                businessHours={businessHours}
                             />
                         </CardContent>
                     </Card>

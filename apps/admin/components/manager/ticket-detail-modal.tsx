@@ -22,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/components/ui/use-toast"
 import { cn } from "@/lib/utils"
 import { useRouter } from "next/navigation"
+import { useBusinessHours } from "@/hooks/use-business-hours"
+import { calculateBusinessHoursSLA, BusinessHoursConfig } from "@/lib/utils/business-hours-sla"
 
 // =====================================================
 // Types
@@ -150,14 +152,42 @@ const statusConfig: Record<string, { label: string; color: string }> = {
 // =====================================================
 // Helper Functions
 // =====================================================
-function getSlaStatus(deadline: string | null, isCompleted: boolean = false): {
+function getSlaStatus(
+    deadline: string | null, 
+    isCompleted: boolean = false,
+    businessHours?: BusinessHoursConfig | null
+): {
     status: string
     label: string
     color: string
+    isOutsideHours?: boolean
 } {
     if (!deadline) return { status: 'none', label: 'غير محدد', color: 'text-muted-foreground' }
     if (isCompleted) return { status: 'completed', label: 'مكتمل', color: 'text-emerald-500' }
 
+    // Use business hours calculation if available
+    if (businessHours) {
+        const result = calculateBusinessHoursSLA(deadline, businessHours)
+        const hoursRemaining = result.remainingBusinessMinutes / 60
+        
+        // If outside hours and time remaining, show paused
+        if (result.isOutsideHours && hoursRemaining > 0) {
+            return { status: 'paused', label: 'متوقف (خارج ساعات العمل)', color: 'text-blue-500', isOutsideHours: true }
+        }
+        
+        if (hoursRemaining < 0) {
+            return { status: 'breached', label: 'تجاوز', color: 'text-red-500' }
+        }
+        if (hoursRemaining <= 2) {
+            return { status: 'critical', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-red-500' }
+        }
+        if (hoursRemaining <= 8) {
+            return { status: 'warning', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-amber-500' }
+        }
+        return { status: 'ok', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-emerald-500' }
+    }
+
+    // Fallback to simple calculation
     const now = new Date()
     const deadlineDate = new Date(deadline)
     const hoursRemaining = differenceInHours(deadlineDate, now)
@@ -291,6 +321,7 @@ function normalizeTicket(data: any): TicketDetail {
 export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketDetailModalProps) {
     const router = useRouter()
     const { toast } = useToast()
+    const { businessHours } = useBusinessHours()
     const [ticket, setTicket] = useState<TicketDetail | null>(null)
     const [loading, setLoading] = useState(false)
     const [messages, setMessages] = useState<Message[]>([])
@@ -431,8 +462,8 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
         return () => document.removeEventListener('keydown', handleEscape)
     }, [open, onClose])
 
-    const responseSla = getSlaStatus(ticket?.response_due_at ?? null, !!ticket?.first_response_at)
-    const resolutionSla = getSlaStatus(ticket?.resolution_due_at ?? null, !!ticket?.resolved_at)
+    const responseSla = getSlaStatus(ticket?.response_due_at ?? null, !!ticket?.first_response_at, businessHours)
+    const resolutionSla = getSlaStatus(ticket?.resolution_due_at ?? null, !!ticket?.resolved_at, businessHours)
 
     const goToConversations = () => {
         if (ticketId) {

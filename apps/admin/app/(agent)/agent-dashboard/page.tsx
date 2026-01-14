@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { SLAComplianceCard } from '@/components/dashboard/sla-compliance-card'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 
 interface DashboardStats {
     assigned_tickets: number
@@ -67,6 +68,7 @@ const defaultStats: DashboardStats = {
 
 export default function AgentDashboardPage() {
     const router = useRouter()
+    const { businessHours } = useBusinessHours()
     const [stats, setStats] = useState<DashboardStats>(defaultStats)
     const [loading, setLoading] = useState(true)
 
@@ -206,6 +208,7 @@ export default function AgentDashboardPage() {
                                         <SLACountdown
                                             deadline={ticket.sla_deadline}
                                             isBreached={ticket.is_breached}
+                                            businessHours={businessHours}
                                         />
                                     )}
                                 </div>

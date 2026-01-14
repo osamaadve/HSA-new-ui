@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { calculateBusinessHoursSLA, BusinessHoursConfig } from '@/lib/utils/business-hours-sla'
 
 interface Ticket {
     id: string
@@ -60,6 +61,8 @@ interface TicketsTableProps {
     onPageChange: (page: number) => void
     onPageSizeChange: (size: number) => void
     onTicketClick?: (ticketId: string) => void
+    /** Business hours config - when provided, shows business-hours-aware SLA */
+    businessHours?: BusinessHoursConfig | null
 }
 
 // Status configuration
@@ -79,36 +82,57 @@ const priorityConfig = {
     low: { label: 'منخفض', color: 'bg-slate-400 text-white' },
 }
 
-// Calculate SLA status
-const getSlaStatus = (deadline?: string) => {
+// Calculate SLA status (can use business hours if provided)
+const getSlaStatus = (deadline?: string, businessHours?: BusinessHoursConfig | null) => {
     if (!deadline) return null
-    const now = new Date()
-    const slaDate = new Date(deadline)
-    const diff = slaDate.getTime() - now.getTime()
-    const hours = diff / (1000 * 60 * 60)
+    
+    let remainingMinutes: number
+    let isOutsideHours = false
+    
+    if (businessHours) {
+        const result = calculateBusinessHoursSLA(deadline, businessHours)
+        remainingMinutes = result.remainingBusinessMinutes
+        isOutsideHours = result.isOutsideHours
+    } else {
+        const now = new Date()
+        const slaDate = new Date(deadline)
+        remainingMinutes = (slaDate.getTime() - now.getTime()) / (1000 * 60)
+    }
+    
+    const hours = remainingMinutes / 60
 
-    if (hours < 0) return { status: 'breached', label: 'متأخر', color: 'text-rose-600 font-semibold', bgColor: 'bg-rose-50 dark:bg-rose-900/20' }
-    if (hours < 2) return { status: 'critical', label: 'حرج', color: 'text-orange-600 font-semibold', bgColor: 'bg-orange-50 dark:bg-orange-900/20' }
-    if (hours < 8) return { status: 'warning', label: 'قريب', color: 'text-amber-600', bgColor: 'bg-amber-50 dark:bg-amber-900/20' }
-    return { status: 'ok', label: 'طبيعي', color: 'text-emerald-600', bgColor: '' }
+    if (hours < 0) return { status: 'breached', label: 'متأخر', color: 'text-rose-600 font-semibold', bgColor: 'bg-rose-50 dark:bg-rose-900/20', isOutsideHours }
+    if (hours < 2) return { status: 'critical', label: isOutsideHours ? 'حرج (متوقف)' : 'حرج', color: 'text-orange-600 font-semibold', bgColor: 'bg-orange-50 dark:bg-orange-900/20', isOutsideHours }
+    if (hours < 8) return { status: 'warning', label: isOutsideHours ? 'قريب (متوقف)' : 'قريب', color: 'text-amber-600', bgColor: 'bg-amber-50 dark:bg-amber-900/20', isOutsideHours }
+    return { status: 'ok', label: isOutsideHours ? 'طبيعي (متوقف)' : 'طبيعي', color: 'text-emerald-600', bgColor: '', isOutsideHours }
 }
 
 // Format SLA time remaining
-const formatSlaTime = (deadline?: string) => {
+const formatSlaTime = (deadline?: string, businessHours?: BusinessHoursConfig | null) => {
     if (!deadline) return '-'
-    const now = new Date()
-    const slaDate = new Date(deadline)
-    const diff = slaDate.getTime() - now.getTime()
-    const hours = Math.abs(diff / (1000 * 60 * 60))
+    
+    let hours: number
+    
+    if (businessHours) {
+        const result = calculateBusinessHoursSLA(deadline, businessHours)
+        hours = Math.abs(result.remainingBusinessMinutes) / 60
+    } else {
+        const now = new Date()
+        const slaDate = new Date(deadline)
+        const diff = slaDate.getTime() - now.getTime()
+        hours = Math.abs(diff / (1000 * 60 * 60))
+    }
 
+    const suffix = businessHours ? ' عمل' : ''
+    
     if (hours < 1) {
         const minutes = Math.floor(hours * 60)
-        return `${minutes} دقيقة`
+        return `${minutes} دقيقة${suffix}`
     } else if (hours < 24) {
-        return `${Math.floor(hours)} ساعة`
+        return `${Math.floor(hours)} ساعة${suffix}`
     } else {
         const days = Math.floor(hours / 24)
-        return `${days} يوم`
+        return `${days} يوم${suffix}`
     }
 }
 
@@ -122,6 +146,7 @@ export function TicketsTable({
     onPageChange,
     onPageSizeChange,
     onTicketClick,
+    businessHours,
 }: TicketsTableProps) {
     const router = useRouter()
 
@@ -254,7 +279,7 @@ export function TicketsTable({
                         ) : (
                             // Ticket rows
                             tickets.map((ticket) => {
-                                const sla = getSlaStatus(ticket.sla_deadline)
+                                const sla = getSlaStatus(ticket.sla_deadline, businessHours)
                                 const statusCfg = statusConfig[ticket.status]
                                 const StatusIcon = statusCfg?.icon || Clock
                                 const priorityCfg = ticket.priority_name
@@ -360,7 +385,7 @@ export function TicketsTable({
                                                         {sla.label}
                                                     </span>
                                                     <span className="text-xs text-muted-foreground font-medium">
-                                                        {formatSlaTime(ticket.sla_deadline)}
+                                                        {formatSlaTime(ticket.sla_deadline, businessHours)}
                                                     </span>
                                                 </div>
                                             ) : (

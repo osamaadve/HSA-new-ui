@@ -31,13 +31,14 @@ import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDia
 import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
 import { EscalationHistory } from '@/components/tickets/escalation-history'
-import { SLAExtensionRequestDialog } from '@/components/sla'
+import { SLAExtensionRequestDialog, DualSLATimer } from '@/components/sla'
 import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
 import { PendingTransfersPanel } from '@/components/agent/pending-transfers-panel'
 import { MyTransferRequestsPanel } from '@/components/agent/my-transfer-requests-panel'
 import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
 import { PendingReasonDialog } from '@/components/tickets/pending-reason-dialog'
 import { SLAIndicatorBadge } from '@/components/tickets/sla-indicator-badge'
+import { useBusinessHours } from '@/hooks/use-business-hours'
 import {
     Dialog,
     DialogContent,
@@ -78,6 +79,10 @@ interface TicketDetail {
     assignee?: { id: string; full_name: string; email?: string } | null
     team_id?: string
     sla_deadline: string | null
+    response_due_at?: string | null
+    resolution_due_at?: string | null
+    first_response_at?: string | null
+    resolved_at?: string | null
     is_breached: boolean
     created_at: string
     updated_at: string
@@ -113,6 +118,7 @@ export default function AgentTicketHandlerPage() {
     const params = useParams()
     const { toast } = useToast()
     const ticketId = params?.id as string
+    const { businessHours } = useBusinessHours()
 
     const [ticket, setTicket] = useState<TicketDetail | null>(null)
     const [messages, setMessages] = useState<Message[]>([])
@@ -590,7 +596,7 @@ export default function AgentTicketHandlerPage() {
                     </div>
                     {ticket.sla_deadline && (
                         <div className="flex items-center gap-2">
-                            <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} />
+                            <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} businessHours={businessHours} />
                             <SLAIndicatorBadge useTeamSLA={useTeamSLA} variant="compact" />
                         </div>
                     )}
@@ -755,6 +761,22 @@ export default function AgentTicketHandlerPage() {
                             )}
                         </CardContent>
                     </Card>
+
+                    {/* Dual SLA Timer - Response & Resolution */}
+                    {(ticket.sla_deadline || ticket.response_due_at || ticket.resolution_due_at) && (
+                        <DualSLATimer
+                            ticketId={ticket.id}
+                            ticketSubject={ticket.subject}
+                            ticketStatus={ticket.status}
+                            responseDueAt={ticket.response_due_at || ticket.sla_deadline}
+                            resolutionDueAt={ticket.resolution_due_at || ticket.sla_deadline}
+                            firstResponseAt={ticket.first_response_at}
+                            resolvedAt={ticket.resolved_at}
+                            createdAt={ticket.created_at}
+                            showExtensionButton={isAssignedToMe && ticket.status !== 'resolved' && ticket.status !== 'closed'}
+                            businessHours={businessHours}
+                        />
+                    )}
 
                     {/* Escalation History */}
                     <EscalationHistory ticketId={ticketId} />
