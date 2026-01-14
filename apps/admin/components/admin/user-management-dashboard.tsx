@@ -1,202 +1,123 @@
-// =====================================================
-// HSA USER MANAGEMENT DASHBOARD
-// =====================================================
-// Comprehensive user management interface for admin
-// =====================================================
-
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { 
-  Users, 
-  UserPlus, 
-  Search, 
-  Filter, 
+import {
+  Users,
+  Search,
+  Filter,
   MoreHorizontal,
   Shield,
-  Mail,
   Calendar,
   Activity,
-  AlertCircle,
   CheckCircle,
   XCircle,
   Download,
-  Upload,
-  Trash2,
-  Edit
+  Bell,
+  Ticket,
+  TrendingUp,
+  Eye,
+  Building
 } from 'lucide-react'
-
-interface User {
-  id: string
-  authUserId: string
-  email: string
-  name: string
-  role: string
-  status: string
-  avatarUrl?: string
-  lastLogin?: string
-  createdAt: string
-}
+import { UserWithDetails, UsersDetailsResponse } from '@/types/user-management'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { formatDistanceToNow } from 'date-fns'
 
 interface UserStatistics {
   totalUsers: number
   activeUsers: number
   inactiveUsers: number
   usersByRole: Record<string, number>
-  recentRegistrations: number
-  pendingInvitations: number
-}
-
-interface PaginationInfo {
-  page: number
-  limit: number
-  totalCount: number
-  totalPages: number
 }
 
 export default function UserManagementDashboard() {
-  const [users, setUsers] = useState<User[]>([])
+  const [users, setUsers] = useState<UserWithDetails[]>([])
+  const [tenants, setTenants] = useState<{ id: string, name: string }[]>([])
+  const [selectedTenant, setSelectedTenant] = useState<string>('')
   const [statistics, setStatistics] = useState<UserStatistics | null>(null)
-  const [pagination, setPagination] = useState<PaginationInfo>({
-    page: 1,
-    limit: 20,
-    totalCount: 0,
-    totalPages: 0
-  })
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
   const [showBulkActions, setShowBulkActions] = useState(false)
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null)
 
   const roles = [
-    { value: 'system_admin', label: 'System Admin', color: 'bg-red-100 text-red-800' },
-    { value: 'support_manager', label: 'Support Manager', color: 'bg-blue-100 text-blue-800' },
-    { value: 'support_agent', label: 'Support Agent', color: 'bg-green-100 text-green-800' },
-    { value: 'customer', label: 'Customer', color: 'bg-gray-100 text-gray-800' }
+    { value: 'system_admin', label: 'مدير النظام', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' },
+    { value: 'support_manager', label: 'مدير الدعم', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' },
+    { value: 'support_agent', label: 'وكيل الدعم', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' },
+    { value: 'customer', label: 'عميل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
   ]
 
   const statuses = [
-    { value: 'active', label: 'Active', icon: CheckCircle, color: 'text-green-500' },
-    { value: 'inactive', label: 'Inactive', icon: XCircle, color: 'text-red-500' },
-    { value: 'suspended', label: 'Suspended', icon: AlertCircle, color: 'text-yellow-500' }
+    { value: 'active', label: 'نشط', icon: CheckCircle, color: 'text-green-500 dark:text-green-400' },
+    { value: 'inactive', label: 'غير نشط', icon: XCircle, color: 'text-red-500 dark:text-red-400' }
   ]
 
   useEffect(() => {
-    loadUsers()
-    loadStatistics()
-  }, [pagination.page, pagination.limit, searchTerm, roleFilter, statusFilter])
+    loadTenants()
+    loadUsersWithDetails()
+  }, [])
 
-  const loadUsers = async () => {
+  useEffect(() => {
+    // Reload users when tenant changes
+    loadUsersWithDetails()
+  }, [selectedTenant])
+
+  const loadTenants = async () => {
     try {
-      const params = new URLSearchParams({
-        page: pagination.page.toString(),
-        limit: pagination.limit.toString(),
-      })
-      
-      if (searchTerm) params.append('search', searchTerm)
-      if (roleFilter) params.append('role', roleFilter)
-      if (statusFilter) params.append('status', statusFilter)
+      const response = await fetch('/api/admin/tenants?limit=100')
+      if (response.ok) {
+        const data = await response.json()
+        setTenants(data.tenants || [])
+      }
+    } catch (error) {
+      console.error('Failed to load tenants:', error)
+    }
+  }
 
-      const response = await fetch(`/api/admin/users?${params}`)
-      const data = await response.json()
+  // Client-side filtering
+  const filteredUsers = users.filter(user => {
+    const matchesSearch = !searchTerm ||
+      user.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchTerm.toLowerCase())
 
-      if (data.success) {
-        setUsers(data.data.users)
-        setPagination(prev => ({
-          ...prev,
-          totalCount: data.data.pagination.totalCount,
-          totalPages: data.data.pagination.totalPages
-        }))
+    const matchesRole = !roleFilter || user.role === roleFilter
+    const matchesStatus = !statusFilter ||
+      (statusFilter === 'active' && user.is_active) ||
+      (statusFilter === 'inactive' && !user.is_active)
+
+    return matchesSearch && matchesRole && matchesStatus
+  })
+
+  const loadUsersWithDetails = async () => {
+    try {
+      setLoading(true)
+      const url = selectedTenant
+        ? `/api/admin/users/details?tenantId=${selectedTenant}`
+        : '/api/admin/users/details'
+
+      const response = await fetch(url)
+      const data: UsersDetailsResponse = await response.json()
+
+      if (response.ok) {
+        setUsers(data.data)
+        setStatistics({
+          totalUsers: data.metadata.totalCount,
+          activeUsers: data.metadata.activeCount,
+          inactiveUsers: data.metadata.inactiveCount,
+          usersByRole: data.metadata.roleDistribution
+        })
+      } else {
+        console.error('Failed to load users:', data)
+        setUsers([]) // Clear users on error
       }
     } catch (error) {
       console.error('Failed to load users:', error)
+      setUsers([])
     } finally {
       setLoading(false)
-    }
-  }
-
-  const loadStatistics = async () => {
-    try {
-      const response = await fetch('/api/admin/users/statistics')
-      const data = await response.json()
-
-      if (data.success) {
-        setStatistics(data.data)
-      }
-    } catch (error) {
-      console.error('Failed to load statistics:', error)
-    }
-  }
-
-  const handleRoleUpdate = async (userId: string, newRole: string, tenantId: string) => {
-    try {
-      const response = await fetch(`/api/admin/users/${userId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newRole, tenantId })
-      })
-
-      if (response.ok) {
-        loadUsers()
-        loadStatistics()
-      }
-    } catch (error) {
-      console.error('Failed to update user role:', error)
-    }
-  }
-
-  const handleUserDeactivate = async (userId: string, tenantId: string) => {
-    try {
-      const response = await fetch(`/api/admin/users/${userId}?tenantId=${tenantId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        loadUsers()
-        loadStatistics()
-      }
-    } catch (error) {
-      console.error('Failed to deactivate user:', error)
-    }
-  }
-
-  const handleBulkInvite = async (emails: string[], role: string) => {
-    try {
-      const response = await fetch('/api/admin/users/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ emails, role })
-      })
-
-      if (response.ok) {
-        loadUsers()
-        loadStatistics()
-      }
-    } catch (error) {
-      console.error('Failed to send bulk invites:', error)
-    }
-  }
-
-  const handleBulkDeactivate = async () => {
-    if (selectedUsers.size === 0) return
-
-    try {
-      const response = await fetch('/api/admin/users/bulk', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userIds: Array.from(selectedUsers) })
-      })
-
-      if (response.ok) {
-        setSelectedUsers(new Set())
-        loadUsers()
-        loadStatistics()
-      }
-    } catch (error) {
-      console.error('Failed to bulk deactivate:', error)
     }
   }
 
@@ -215,55 +136,61 @@ export default function UserManagementDashboard() {
     return roles.find(r => r.value === role) || roles[3]
   }
 
-  const getStatusInfo = (status: string) => {
-    return statuses.find(s => s.value === status) || statuses[0]
+  const getWorkloadBadge = (activeTickets: number) => {
+    if (activeTickets === 0) return { label: 'خامل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
+    if (activeTickets <= 5) return { label: 'منخفض', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' }
+    if (activeTickets <= 10) return { label: 'طبيعي', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' }
+    if (activeTickets <= 15) return { label: 'مرتفع', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' }
+    return { label: 'مفرط', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' }
   }
 
-  if (loading) {
-    return <div className="flex items-center justify-center h-64">Loading...</div>
+  if (loading && !users.length) {
+    return <div className="flex items-center justify-center h-64 text-muted-foreground">جاري تحميل بيانات المستخدمين...</div>
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir="rtl">
       {/* Statistics Cards */}
       {statistics && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Users className="h-8 w-8 text-blue-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Total Users</p>
-                <p className="text-2xl font-bold text-gray-900">{statistics.totalUsers}</p>
+              <Users className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+              <div className="mr-4">
+                <p className="text-sm font-medium text-muted-foreground">إجمالي المستخدمين</p>
+                <p className="text-2xl font-bold">{statistics.totalUsers}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Activity className="h-8 w-8 text-green-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Active Users</p>
-                <p className="text-2xl font-bold text-gray-900">{statistics.activeUsers}</p>
+              <Activity className="h-8 w-8 text-green-600 dark:text-green-400" />
+              <div className="mr-4">
+                <p className="text-sm font-medium text-muted-foreground">المستخدمين النشطين</p>
+                <p className="text-2xl font-bold">{statistics.activeUsers}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Calendar className="h-8 w-8 text-purple-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Recent Registrations</p>
-                <p className="text-2xl font-bold text-gray-900">{statistics.recentRegistrations}</p>
+              <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
+              <div className="mr-4">
+                <p className="text-sm font-medium text-muted-foreground">غير النشطين</p>
+                <p className="text-2xl font-bold">{statistics.inactiveUsers}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow p-6">
+          <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Mail className="h-8 w-8 text-orange-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-500">Pending Invitations</p>
-                <p className="text-2xl font-bold text-gray-900">{statistics.pendingInvitations}</p>
+              <Ticket className="h-8 w-8 text-purple-600 dark:text-purple-400" />
+              <div className="mr-4">
+                <p className="text-sm font-medium text-muted-foreground">وكلاء الدعم</p>
+                <p className="text-2xl font-bold">
+                  {(statistics.usersByRole?.support_agent || 0) + (statistics.usersByRole?.support_manager || 0)}
+                </p>
               </div>
             </div>
           </div>
@@ -271,222 +198,298 @@ export default function UserManagementDashboard() {
       )}
 
       {/* Search and Filters */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="px-6 py-4 border-b border-gray-200">
+      <div className="bg-card text-card-foreground shadow-sm rounded-lg border border-border">
+        <div className="px-6 py-4 border-b border-border">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-medium text-gray-900">User Management</h3>
-            <div className="flex space-x-3">
-              <button 
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
-                onClick={() => {/* Open bulk invite modal */}}
+            <h3 className="text-lg font-medium">إدارة المستخدمين المتقدمة</h3>
+            <div className="flex space-x-3 space-x-reverse">
+              <button
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600"
+                onClick={() => loadUsersWithDetails()}
               >
-                <UserPlus className="h-4 w-4 mr-2" />
-                Bulk Invite
+                <Download className="h-4 w-4 ml-2" />
+                تحديث
               </button>
-              {showBulkActions && (
-                <button 
-                  className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-                  onClick={handleBulkDeactivate}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Deactivate Selected ({selectedUsers.size})
-                </button>
-              )}
             </div>
           </div>
         </div>
 
-        <div className="px-6 py-4 border-b border-gray-200">
+        <div className="px-6 py-4 border-b border-border">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {/* Tenant Filter */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              <select
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                value={selectedTenant}
+                onChange={(e) => setSelectedTenant(e.target.value)}
+              >
+                <option value="">كل المستأجرين</option>
+                {tenants.map(tenant => (
+                  <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+                ))}
+              </select>
+              <Building className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+            </div>
+
+            <div className="relative">
+              <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <input
                 type="text"
-                placeholder="Search users..."
-                className="pl-10 w-full border border-gray-300 rounded-md px-3 py-2"
+                placeholder="بحث عن المستخدمين..."
+                className="pr-10 w-full bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
 
-            <select
-              className="border border-gray-300 rounded-md px-3 py-2"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-            >
-              <option value="">All Roles</option>
-              {roles.map(role => (
-                <option key={role.value} value={role.value}>{role.label}</option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+              >
+                <option value="">جميع الأدوار</option>
+                {roles.map(role => (
+                  <option key={role.value} value={role.value}>{role.label}</option>
+                ))}
+              </select>
+              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+            </div>
 
-            <select
-              className="border border-gray-300 rounded-md px-3 py-2"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All Statuses</option>
-              {statuses.map(status => (
-                <option key={status.value} value={status.value}>{status.label}</option>
-              ))}
-            </select>
-
-            <div className="flex space-x-2">
-              <button className="flex-1 inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
-                <Download className="h-4 w-4 mr-2" />
-                Export
-              </button>
+            <div className="relative">
+              <select
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">جميع الحالات</option>
+                {statuses.map(status => (
+                  <option key={status.value} value={status.value}>{status.label}</option>
+                ))}
+              </select>
+              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
             </div>
           </div>
         </div>
 
-        {/* Users Table */}
+        {/* Enhanced Users Table */}
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-[1200px] w-full divide-y divide-border">
+            <thead className="bg-muted/50">
               <tr>
-                <th className="px-6 py-3 text-left">
-                  <input
-                    type="checkbox"
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedUsers(new Set(users.map(u => u.id)))
-                      } else {
-                        setSelectedUsers(new Set())
-                      }
-                      setShowBulkActions(e.target.checked)
-                    }}
-                  />
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Login</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">المستخدم</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الدور</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الفريق</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الحالة</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">التذاكر النشطة</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">إجمالي التذاكر</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">المسجلة</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">إجراءات</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {users.map((user) => {
+            <tbody className="bg-card divide-y divide-border">
+              {filteredUsers.map((user) => {
                 const roleInfo = getRoleInfo(user.role)
-                const statusInfo = getStatusInfo(user.status)
-                const StatusIcon = statusInfo.icon
+                const workloadInfo = getWorkloadBadge(Number(user.active_tickets_count))
+                const isExpanded = expandedUserId === user.id
 
                 return (
-                  <tr key={user.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4">
-                      <input
-                        type="checkbox"
-                        checked={selectedUsers.has(user.id)}
-                        onChange={() => toggleUserSelection(user.id)}
-                      />
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="flex-shrink-0 h-10 w-10">
-                          {user.avatarUrl ? (
-                            <img className="h-10 w-10 rounded-full" src={user.avatarUrl} alt="" />
-                          ) : (
-                            <div className="h-10 w-10 rounded-full bg-gray-300 flex items-center justify-center">
-                              <span className="text-sm font-medium text-gray-700">
-                                {user.name?.charAt(0).toUpperCase()}
-                              </span>
+                  <>
+                    <tr key={user.id} className="hover:bg-accent/50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={user.avatar_url || undefined} />
+                            <AvatarFallback>
+                              {user.full_name?.charAt(0)?.toUpperCase() || user.email.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="mr-4">
+                            <div className="text-sm font-medium text-foreground">{user.full_name || user.email}</div>
+                            <div className="text-sm text-muted-foreground">{user.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
+                          <Shield className="h-3 w-3 ml-1" />
+                          {roleInfo.label}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-foreground">{user.team_name || '-'}</div>
+                        {user.manager_name && (
+                          <div className="text-xs text-muted-foreground">المدير: {user.manager_name}</div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge variant={user.is_active ? "default" : "secondary"}>
+                          {user.is_active ? 'نشط' : 'غير نشط'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${workloadInfo.color}`}>
+                          <Ticket className="h-3 w-3 ml-1" />
+                          {user.active_tickets_count} ({workloadInfo.label})
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
+                        <div className="flex flex-col">
+                          <span>المعيّنة: {user.total_tickets_assigned}</span>
+                          <span className="text-xs">المُنشأة: {user.total_tickets_created}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
+                        {formatDistanceToNow(new Date(user.created_at), { addSuffix: true })}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-left text-sm font-medium">
+                        <button
+                          className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 ml-3"
+                          onClick={() => setExpandedUserId(isExpanded ? null : user.id)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        <button
+                          className="text-muted-foreground hover:text-foreground"
+                          onClick={() => {/* Open edit modal */ }}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+
+                    {/* Expanded Details Row */}
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={8} className="px-6 py-4 bg-muted/30">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            {/* Performance Metrics */}
+                            <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
+                              <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
+                                <TrendingUp className="h-4 w-4 ml-2 text-blue-500" />
+                                مقاييس الأداء
+                              </h4>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">إجمالي المعينة:</span>
+                                  <span className="font-medium text-foreground">{user.total_tickets_assigned}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">تم الحل:</span>
+                                  <span className="font-medium text-foreground">{user.resolved_tickets_count}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">الحمل الحالي:</span>
+                                  <span className="font-medium text-foreground">{user.active_tickets_count}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">متوسط وقت الحل:</span>
+                                  <span className="font-medium text-foreground">
+                                    {user.avg_resolution_time_hours > 0
+                                      ? `${user.avg_resolution_time_hours.toFixed(1)} س`
+                                      : '-'}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                          )}
-                        </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{user.name}</div>
-                          <div className="text-sm text-gray-500">{user.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
-                        <Shield className="h-3 w-3 mr-1" />
-                        {roleInfo.label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <StatusIcon className={`h-4 w-4 mr-2 ${statusInfo.color}`} />
-                        <span className="text-sm text-gray-900">{statusInfo.label}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString() : 'Never'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(user.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex items-center space-x-2">
-                        <button 
-                          className="text-blue-600 hover:text-blue-900"
-                          onClick={() => {/* Open role edit modal */}}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button 
-                          className="text-red-600 hover:text-red-900"
-                          onClick={() => handleUserDeactivate(user.authUserId, 'tenant-id')}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+
+                            {/* Team Information */}
+                            <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
+                              <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
+                                <Users className="h-4 w-4 ml-2 text-green-500" />
+                                معلومات الفريق
+                              </h4>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">الفريق:</span>
+                                  <span className="font-medium text-foreground">{user.team_name || 'غير متوفر'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">المدير:</span>
+                                  <span className="font-medium text-foreground">{user.manager_name || 'غير متوفر'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">حالة الفريق:</span>
+                                  <Badge variant={user.team_is_active ? "default" : "secondary"} className="text-xs">
+                                    {user.team_is_active ? 'نشط' : 'غير نشط'}
+                                  </Badge>
+                                </div>
+                                {user.team_description && (
+                                  <div className="pt-2 border-t border-border">
+                                    <span className="text-xs text-muted-foreground">{user.team_description}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Account Details */}
+                            <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
+                              <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
+                                <Calendar className="h-4 w-4 ml-2 text-purple-500" />
+                                تفاصيل الحساب
+                              </h4>
+                              <div className="space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">تاريخ الإنشاء:</span>
+                                  <span className="font-medium text-foreground">
+                                    {new Date(user.created_at).toLocaleDateString('ar-EG')}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">آخر تحديث:</span>
+                                  <span className="font-medium text-foreground">
+                                    {new Date(user.updated_at).toLocaleDateString('ar-EG')}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">آخر دخول:</span>
+                                  <span className="font-medium text-foreground">
+                                    {user.last_login_at
+                                      ? formatDistanceToNow(new Date(user.last_login_at), { addSuffix: true })
+                                      : 'أبداً'}
+                                  </span>
+                                </div>
+                                <div className="pt-2 border-t border-border">
+                                  <span className="text-xs text-muted-foreground">المعرف: ...{user.id.slice(0, 8)}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Notification Preferences Summary */}
+                          <div className="mt-4 bg-card border border-border p-4 rounded-lg shadow-sm">
+                            <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
+                              <Bell className="h-4 w-4 ml-2 text-orange-500" />
+                              تفضيلات الإشعارات
+                            </h4>
+                            <div className="flex flex-wrap gap-4 text-sm">
+                              <Badge variant={user.notification_preferences.email ? "default" : "secondary"}>
+                                البريد: {user.notification_preferences.email ? 'مفعل' : 'معطل'}
+                              </Badge>
+                              <Badge variant={user.notification_preferences.sms ? "default" : "secondary"}>
+                                رسائل: {user.notification_preferences.sms ? 'مفعل' : 'معطل'}
+                              </Badge>
+                              <Badge variant={user.notification_preferences.push ? "default" : "secondary"}>
+                                إشعارات: {user.notification_preferences.push ? 'مفعل' : 'معطل'}
+                              </Badge>
+                              <Badge variant={user.notification_preferences.in_app ? "default" : "secondary"}>
+                                التطبيق: {user.notification_preferences.in_app ? 'مفعل' : 'معطل'}
+                              </Badge>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 )
               })}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
-                className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
-                className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-gray-700">
-                  Showing <span className="font-medium">{((pagination.page - 1) * pagination.limit) + 1}</span> to{' '}
-                  <span className="font-medium">{Math.min(pagination.page * pagination.limit, pagination.totalCount)}</span> of{' '}
-                  <span className="font-medium">{pagination.totalCount}</span> results
-                </p>
-              </div>
-              <div>
-                <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                  {/* Pagination buttons */}
-                  {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((pageNum) => (
-                    <button
-                      key={pageNum}
-                      onClick={() => setPagination(prev => ({ ...prev, page: pageNum }))}
-                      className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                        pageNum === pagination.page
-                          ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                          : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-            </div>
+        {filteredUsers.length === 0 && (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">لم يتم العثور على مستخدمين مطابقين للبحث.</p>
           </div>
         )}
       </div>
