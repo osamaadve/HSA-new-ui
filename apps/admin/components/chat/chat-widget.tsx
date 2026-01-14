@@ -565,6 +565,9 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       let newSessionId = sessionId
       let ticketSuggestion: TicketSuggestion | null = null
 
+      // Track any API error from the stream
+      let streamError: string | null = null
+
       if (reader) {
         while (true) {
           const { done, value } = await reader.read()
@@ -578,8 +581,10 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
               try {
                 const data = JSON.parse(line.slice(6))
                 
+                // Capture error from stream but don't throw - let it render as a message
                 if (data.error) {
-                  throw new Error(data.error)
+                  streamError = data.error
+                  console.log('Stream error received:', streamError)
                 }
 
                 if (data.text) {
@@ -605,11 +610,16 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                   playNotificationSound()
                 }
               } catch {
-                // Ignore parse errors for incomplete chunks
+                // Ignore JSON parse errors for incomplete chunks
               }
             }
           }
         }
+      }
+
+      // If there was a stream error and no message, use the error as the message
+      if (streamError && !finalMessage) {
+        finalMessage = streamError
       }
 
       // Update session ID

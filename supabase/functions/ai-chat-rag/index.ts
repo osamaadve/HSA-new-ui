@@ -13,7 +13,17 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const GEMINI_API_KEYS = [
   Deno.env.get('GEMINI_API_KEY'),
   Deno.env.get('GEMINI_API_KEY_2'),
+  Deno.env.get('GEMINI_API_KEY_3'),
+  Deno.env.get('GEMINI_API_KEY_4'),
+  Deno.env.get('GEMINI_API_KEY_5'),
 ].filter(Boolean) as string[]
+
+// Log key count and partial keys at startup for debugging
+console.log(`P6-07: Initialized with ${GEMINI_API_KEYS.length} API key(s)`)
+GEMINI_API_KEYS.forEach((key, idx) => {
+  const keyEnd = key.slice(-4)
+  console.log(`  Key ${idx + 1}: ...${keyEnd}`)
+})
 
 // Track failed keys temporarily (5 min cooldown)
 const FAILED_KEYS = new Map<string, number>()
@@ -31,32 +41,95 @@ function getNextApiKey(): string {
     const index = (currentKeyIndex + i) % GEMINI_API_KEYS.length
     const key = GEMINI_API_KEYS[index]
     const failedTime = FAILED_KEYS.get(key)
+    const keyEnd = key.slice(-4)
 
     // Skip keys that failed recently
     if (failedTime && (now - failedTime) < KEY_COOLDOWN_MS) {
+      const remainingSec = Math.round((KEY_COOLDOWN_MS - (now - failedTime)) / 1000)
+      console.log(`P6-07: Skipping key ${index + 1} (...${keyEnd}), cooldown ${remainingSec}s remaining`)
       continue
     }
 
     // Clear expired failure record
     if (failedTime && (now - failedTime) >= KEY_COOLDOWN_MS) {
       FAILED_KEYS.delete(key)
+      console.log(`P6-07: Key ${index + 1} (...${keyEnd}) cooldown expired, now available`)
     }
 
     // Use this key and advance for next call
     currentKeyIndex = (index + 1) % GEMINI_API_KEYS.length
+    console.log(`P6-07: Using key ${index + 1} (...${keyEnd}), next will try key ${currentKeyIndex + 1}`)
     return key
   }
 
   // All keys failed recently, use first one anyway
-  console.warn('P6-07: All API keys in cooldown, using first key')
+  const firstKeyEnd = GEMINI_API_KEYS[0].slice(-4)
+  console.warn(`P6-07: All ${GEMINI_API_KEYS.length} API keys in cooldown, forcing key 1 (...${firstKeyEnd})`)
   return GEMINI_API_KEYS[0]
 }
 
 // P6-07: Mark key as failed
 function markKeyFailed(key: string): void {
+  const keyIndex = GEMINI_API_KEYS.indexOf(key) + 1
+  const keyEnd = key.slice(-4)
   FAILED_KEYS.set(key, Date.now())
-  console.warn(`P6-07: API key marked as failed, ${GEMINI_API_KEYS.length - FAILED_KEYS.size} keys remaining`)
+  console.warn(`P6-07: Key ${keyIndex} (...${keyEnd}) marked as FAILED, ${GEMINI_API_KEYS.length - FAILED_KEYS.size}/${GEMINI_API_KEYS.length} keys remaining`)
 }
+
+// P6-08: Groq Fallback Configuration (FREE - uses Llama 3.3 70B)
+// Support multiple Groq API keys with rotation
+const GROQ_API_KEYS = [
+  Deno.env.get('GROQ_API_KEY'),
+  Deno.env.get('GROQ_API_KEY_2'),
+  Deno.env.get('GROQ_API_KEY_3'),
+  Deno.env.get('GROQ_API_KEY_4'),
+  Deno.env.get('GROQ_API_KEY_5'),
+].filter(Boolean) as string[]
+
+const GROQ_ENABLED = GROQ_API_KEYS.length > 0
+if (GROQ_ENABLED) {
+  console.log(`P6-08: Groq fallback enabled with ${GROQ_API_KEYS.length} key(s) (Llama 3.3 70B - FREE)`)
+}
+
+// Groq key rotation state
+const FAILED_GROQ_KEYS = new Map<string, number>()
+let currentGroqKeyIndex = 0
+
+// Get next available Groq API key with rotation
+function getNextGroqApiKey(): string {
+  const now = Date.now()
+
+  for (let i = 0; i < GROQ_API_KEYS.length; i++) {
+    const index = (currentGroqKeyIndex + i) % GROQ_API_KEYS.length
+    const key = GROQ_API_KEYS[index]
+    const failedTime = FAILED_GROQ_KEYS.get(key)
+
+    if (failedTime && (now - failedTime) < KEY_COOLDOWN_MS) {
+      continue
+    }
+
+    if (failedTime && (now - failedTime) >= KEY_COOLDOWN_MS) {
+      FAILED_GROQ_KEYS.delete(key)
+    }
+
+    currentGroqKeyIndex = (index + 1) % GROQ_API_KEYS.length
+    return key
+  }
+
+  return GROQ_API_KEYS[0]
+}
+
+// Mark Groq key as failed
+function markGroqKeyFailed(key: string): void {
+  FAILED_GROQ_KEYS.set(key, Date.now())
+  const keyEnd = key.slice(-4)
+  console.warn(`P6-08: Groq key ...${keyEnd} marked as failed, ${GROQ_API_KEYS.length - FAILED_GROQ_KEYS.size}/${GROQ_API_KEYS.length} keys remaining`)
+}
+
+// P6-09: Primary AI Provider Selection
+// Set PRIMARY_AI_PROVIDER=groq to use Groq first (FREE), or PRIMARY_AI_PROVIDER=gemini for Gemini first
+const PRIMARY_AI_PROVIDER = (Deno.env.get('PRIMARY_AI_PROVIDER') || 'groq').toLowerCase()
+console.log(`P6-09: Primary AI provider set to: ${PRIMARY_AI_PROVIDER.toUpperCase()}`)
 
 // Retry configuration
 const MAX_RETRIES = 3
@@ -334,47 +407,75 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB))
 }
 
-// P3-01: Get embedding for a text using Gemini embedding API (with key rotation)
+// P3-01: Get embedding for a text using Gemini embedding API (with key rotation and retry)
 async function getTextEmbedding(text: string): Promise<number[] | null> {
-  try {
-    const apiKey = getNextApiKey()
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'models/text-embedding-004',
-          content: { parts: [{ text: text.slice(0, 2000) }] }, // Limit text length
-        }),
-      }
-    )
+  const maxKeyAttempts = Math.min(GEMINI_API_KEYS.length, 3) // Try up to 3 keys for embeddings
+  
+  for (let keyAttempt = 0; keyAttempt < maxKeyAttempts; keyAttempt++) {
+    try {
+      const apiKey = getNextApiKey()
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'models/text-embedding-004',
+            content: { parts: [{ text: text.slice(0, 2000) }] }, // Limit text length
+          }),
+        }
+      )
 
-    if (!response.ok) {
-      // Mark key as failed if auth error
-      if (response.status === 401 || response.status === 403 || response.status === 429) {
+      if (response.ok) {
+        const data = await response.json()
+        return data.embedding?.values || null
+      }
+
+      // Handle rate limit - try next key
+      if (response.status === 429) {
+        console.warn(`Embedding API 429 on key attempt ${keyAttempt + 1}, trying next key`)
         markKeyFailed(apiKey)
+        await sleep(500) // Small delay before trying next key
+        continue
       }
-      return null
-    }
 
-    const data = await response.json()
-    return data.embedding?.values || null
-  } catch (error) {
-    console.error('Error getting embedding:', error)
-    return null
+      // Handle auth errors - mark key as failed and try next
+      if (response.status === 401 || response.status === 403) {
+        markKeyFailed(apiKey)
+        continue
+      }
+
+      // Other errors - don't retry
+      console.warn(`Embedding API error: ${response.status}`)
+      return null
+    } catch (error) {
+      console.error('Error getting embedding:', error)
+      // Network error - try next key
+      continue
+    }
   }
+
+  // All key attempts failed
+  console.warn('All embedding API key attempts failed')
+  return null
 }
 
 // P3-01: Score messages by relevance to current query
+// IMPORTANT: Process sequentially to avoid rate limit bursts
 async function scoreMessagesByRelevance(
   messages: any[],
   currentQuery: string
 ): Promise<Array<{ message: any; score: number; index: number }>> {
-  // Get embedding for current query
+  // Skip if no messages or smart context is disabled
+  if (!messages || messages.length === 0) {
+    return []
+  }
+
+  // Get embedding for current query first
   const queryEmbedding = await getTextEmbedding(currentQuery)
   if (!queryEmbedding) {
     // Fallback: return messages with default scores based on position
+    console.warn('Could not get query embedding, using position-based scoring')
     return messages.map((msg, idx) => ({
       message: msg,
       score: 0.5,
@@ -382,15 +483,22 @@ async function scoreMessagesByRelevance(
     }))
   }
 
-  // Score each message
-  const scoredMessages = await Promise.all(
-    messages.map(async (msg, idx) => {
-      const text = msg.parts?.[0]?.text || msg.content || ''
-      const msgEmbedding = await getTextEmbedding(text)
-      const score = msgEmbedding ? cosineSimilarity(queryEmbedding, msgEmbedding) : 0
-      return { message: msg, score, index: idx }
-    })
-  )
+  // Process messages SEQUENTIALLY to avoid rate limit bursts
+  const scoredMessages: Array<{ message: any; score: number; index: number }> = []
+  
+  for (let idx = 0; idx < messages.length; idx++) {
+    const msg = messages[idx]
+    const text = msg.parts?.[0]?.text || msg.content || ''
+    
+    // Add small delay between embedding calls to avoid rate limits
+    if (idx > 0) {
+      await sleep(100) // 100ms delay between calls
+    }
+    
+    const msgEmbedding = await getTextEmbedding(text)
+    const score = msgEmbedding ? cosineSimilarity(queryEmbedding, msgEmbedding) : 0.3
+    scoredMessages.push({ message: msg, score, index: idx })
+  }
 
   return scoredMessages
 }
@@ -859,12 +967,10 @@ async function getBusinessHoursSettings(
   }
 
   try {
-    // Query business_settings from public schema filtered by tenant_id
-    const { data, error } = await supabase
-      .from('business_settings')
-      .select('working_hours, holidays, timezone')
-      .eq('tenant_id', tenantId)
-      .single()
+    // Query business_settings from tenant schema using RPC function
+    const { data, error } = await supabase.rpc('get_tenant_business_hours', {
+      p_tenant_id: tenantId
+    })
 
     if (error || !data) {
       console.warn('Failed to fetch business hours:', error?.message)
@@ -1769,7 +1875,12 @@ async function fetchWithRetry(
         const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt)
         console.warn(`API returned ${response.status}, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`)
         await sleep(delay)
-        lastError = new Error(`API error: ${response.status}`)
+        // Create a more descriptive error for rate limits
+        if (response.status === 429) {
+          lastError = new Error('خدمة الذكاء الاصطناعي مشغولة الآن. يرجى المحاولة بعد دقيقة.')
+        } else {
+          lastError = new Error(`API error: ${response.status}`)
+        }
         continue
       }
 
@@ -1830,6 +1941,87 @@ async function fetchGeminiWithKeyRotation(
   throw lastError || new Error('All API keys failed')
 }
 
+// P6-08: Groq Fallback - Use Llama 3.3 70B (FREE) when all Gemini keys fail
+async function callGroqFallback(
+  systemPrompt: string,
+  messages: Array<{ role: string; parts: Array<{ text: string }> }>,
+  currentMessage: string
+): Promise<string | null> {
+  if (!GROQ_ENABLED || GROQ_API_KEYS.length === 0) {
+    console.log('P6-08: Groq fallback not configured')
+    return null
+  }
+
+  console.log(`P6-08: Attempting Groq fallback with ${GROQ_API_KEYS.length} key(s) (Llama 3.3 70B - FREE)`)
+
+  // Build messages once (Groq uses OpenAI-compatible format)
+  const groqMessages: Array<{ role: string; content: string }> = [
+    { role: 'system', content: systemPrompt }
+  ]
+
+  // Add conversation history
+  for (const msg of messages) {
+    const content = msg.parts?.[0]?.text || ''
+    const role = msg.role === 'model' ? 'assistant' : 'user'
+    groqMessages.push({ role, content })
+  }
+
+  // Add current message
+  groqMessages.push({ role: 'user', content: currentMessage })
+
+  // Try each Groq API key
+  for (let keyAttempt = 0; keyAttempt < GROQ_API_KEYS.length; keyAttempt++) {
+    const apiKey = getNextGroqApiKey()
+    const keyEnd = apiKey.slice(-4)
+
+    try {
+      console.log(`P6-08: Trying Groq key ${keyAttempt + 1} (...${keyEnd})`)
+
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',  // Production model - best quality
+          messages: groqMessages,
+          max_tokens: 1024,
+          temperature: 0.7
+        })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        const aiResponse = data.choices?.[0]?.message?.content
+
+        if (aiResponse) {
+          console.log(`P6-08: Groq fallback successful with key ...${keyEnd}`)
+          return aiResponse
+        }
+      }
+
+      // Rate limit or error - try next key
+      if (response.status === 429) {
+        console.warn(`P6-08: Groq rate limit on key ...${keyEnd}, trying next`)
+        markGroqKeyFailed(apiKey)
+        continue
+      }
+
+      const errorText = await response.text()
+      console.error(`P6-08: Groq error ${response.status} with key ...${keyEnd}:`, errorText)
+      markGroqKeyFailed(apiKey)
+
+    } catch (error) {
+      console.error(`P6-08: Groq network error with key ...${keyEnd}:`, error)
+      markGroqKeyFailed(apiKey)
+    }
+  }
+
+  console.error('P6-08: All Groq keys failed')
+  return null
+}
+
 // ============================================================
 // CONTEXT FEATURE TOGGLES - Control what context is included in AI prompt
 // ============================================================
@@ -1864,41 +2056,51 @@ interface ContextFeatureToggles {
   enableStructuredOutput: boolean
 }
 
-// Default configuration - all features enabled
+// Default configuration - REDUCED for rate limit savings
+// Disabled features that make EXTRA API calls:
+// - enableIntentClassification: makes extra Gemini call
+// - enableFewShotLearning: may increase prompt size
+// - enableStructuredOutput: changes response format
+// - enableSmartContext: makes embedding API calls
+// - enableDuplicateDetection: database queries
 const DEFAULT_CONTEXT_TOGGLES: ContextFeatureToggles = {
-  enableConversationState: true,
-  enableMultiProblemDetection: true,
+  enableConversationState: true,    // No API calls - just local state
+  enableMultiProblemDetection: false,
   enableProblemRefinement: true,
-  enableCustomerProfile: true,
-  enableConversationSummary: true,
-  enableEntityExtraction: true,
-  enableKnowledgeSearch: true,
-  enableSmartContext: true,
-  enableCategoryContext: true,
-  enableDuplicateDetection: true,
-  enableIntentClassification: true,
-  enableFewShotLearning: true,
-  enableStructuredOutput: true,
+  enableCustomerProfile: false,
+  enableConversationSummary: false, // DISABLED - makes API calls
+  enableEntityExtraction: true,     // No API calls - just regex
+  enableKnowledgeSearch: false,     // DISABLED - makes embedding API calls!
+  enableSmartContext: false,        // DISABLED - makes embedding API calls!
+  enableCategoryContext: true,      // No API calls - just DB
+  enableDuplicateDetection: false,
+  enableIntentClassification: false, // DISABLED - makes API calls!
+  enableFewShotLearning: false,
+  enableStructuredOutput: false,
 }
 
 // Environment variable overrides for context toggles
-// Set CONTEXT_DISABLE_<FEATURE>=true to disable specific features
-function getContextToggles(): ContextFeatureToggles {
-  return {
-    enableConversationState: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_STATE') !== 'true',
-    enableMultiProblemDetection: Deno.env.get('CONTEXT_DISABLE_MULTI_PROBLEM') !== 'true',
-    enableProblemRefinement: Deno.env.get('CONTEXT_DISABLE_PROBLEM_REFINEMENT') !== 'true',
-    enableCustomerProfile: Deno.env.get('CONTEXT_DISABLE_CUSTOMER_PROFILE') !== 'true',
-    enableConversationSummary: Deno.env.get('CONTEXT_DISABLE_CONVERSATION_SUMMARY') !== 'true',
-    enableEntityExtraction: Deno.env.get('CONTEXT_DISABLE_ENTITY_EXTRACTION') !== 'true',
-    enableKnowledgeSearch: Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') !== 'true',
-    enableSmartContext: Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') !== 'true',
-    enableCategoryContext: Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') !== 'true',
-    enableDuplicateDetection: Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') !== 'true',
-    enableIntentClassification: Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') !== 'true',
-    enableFewShotLearning: Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') !== 'true',
-    enableStructuredOutput: Deno.env.get('CONTEXT_DISABLE_STRUCTURED_OUTPUT') !== 'true',
-  }
+// Set CONTEXT_DISABLE_<FEATURE>=true to DISABLE specific features
+// This returns values only for features that are EXPLICITLY disabled via env vars
+function getContextToggles(): Partial<ContextFeatureToggles> {
+  const result: Partial<ContextFeatureToggles> = {}
+  
+  // Only set to false if explicitly disabled
+  if (Deno.env.get('CONTEXT_DISABLE_CONVERSATION_STATE') === 'true') result.enableConversationState = false
+  if (Deno.env.get('CONTEXT_DISABLE_MULTI_PROBLEM') === 'true') result.enableMultiProblemDetection = false
+  if (Deno.env.get('CONTEXT_DISABLE_PROBLEM_REFINEMENT') === 'true') result.enableProblemRefinement = false
+  if (Deno.env.get('CONTEXT_DISABLE_CUSTOMER_PROFILE') === 'true') result.enableCustomerProfile = false
+  if (Deno.env.get('CONTEXT_DISABLE_CONVERSATION_SUMMARY') === 'true') result.enableConversationSummary = false
+  if (Deno.env.get('CONTEXT_DISABLE_ENTITY_EXTRACTION') === 'true') result.enableEntityExtraction = false
+  if (Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') === 'true') result.enableKnowledgeSearch = false
+  if (Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') === 'true') result.enableSmartContext = false
+  if (Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') === 'true') result.enableCategoryContext = false
+  if (Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') === 'true') result.enableDuplicateDetection = false
+  if (Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') === 'true') result.enableIntentClassification = false
+  if (Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') === 'true') result.enableFewShotLearning = false
+  if (Deno.env.get('CONTEXT_DISABLE_STRUCTURED_OUTPUT') === 'true') result.enableStructuredOutput = false
+  
+  return result
 }
 
 interface ChatRequest {
@@ -2602,19 +2804,35 @@ This is your PRIMARY purpose - to create tickets for human agents to handle!
 
 3. After gathering info, ALWAYS offer to create a ticket - don't pretend to solve it yourself!
 
+=== TICKET CREATION FLOW - VERY IMPORTANT ===
+When customer confirms they want a ticket (says نعم/ايوة/yes/اي/ok):
+1. Say ONLY this phrase: "سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..."
+   OR in English: "Let me prepare the support ticket. Please wait..."
+2. STOP THERE. Do NOT continue writing.
+3. The SYSTEM will automatically show a ticket preview card.
+4. The customer must click "Confirm" on that card to create the ticket.
+
+⛔ FORBIDDEN - NEVER say these phrases:
+- "تم إنشاء التذكرة" (Ticket was created)
+- "تم إرسال التذكرة" (Ticket was sent)
+- "سأقوم بإرسال التذكرة" (I will send the ticket)
+- "التذكرة جاهزة" (Ticket is ready)
+- "سيتواصل معك فريقنا" (Our team will contact you) - ONLY after system confirms
+- "Ticket created" or "Ticket sent"
+- Any message saying the ticket exists before the system shows preview
+
+✅ CORRECT response when user confirms ticket:
+"سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..."
+(Then STOP - the system handles the rest)
+
 === CRITICAL - DO NOT ===
 - Do NOT pretend to access systems you cannot access
 - Do NOT say "I found your booking" or "I sent the receipt" - you cannot do this
-- Do NOT say "تم إنشاء تذكرة" or "Ticket created" - only the SYSTEM creates tickets after user confirms
 - Do NOT hallucinate or invent problems the customer didn't mention
 - Do NOT confuse phone numbers (7+ digits) with location/unit numbers (1-4 digits)
 - Do NOT ask for information the customer already provided (check context above)
 - Do NOT keep asking for the same info (name, phone) if already provided earlier
-
-When customer confirms they want a ticket (says yes/نعم/ايوة):
-→ Say: "سأقوم بإعداد تذكرة الدعم الآن" or "Let me prepare the support ticket"
-→ The SYSTEM will show a ticket preview card for the customer to confirm
-→ Do NOT say the ticket was created - wait for the system
+- Do NOT write anything after "سأقوم بإعداد تذكرة الدعم" when creating ticket
 ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
 
     // Debug: Log conversation being sent to Gemini
@@ -2641,30 +2859,109 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
       console.log('Last history message:', conversationHistory[conversationHistory.length - 1]?.parts?.[0]?.text?.slice(0, 100))
     }
 
-    // 9. Call Gemini for response (with retry and key rotation)
-    // P6-07: Use key rotation for main chat response
-    const geminiResponse = await fetchGeminiWithKeyRotation(
-      'models/gemini-2.0-flash:generateContent',
-      {
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [
-          ...conversationHistory,
-          { role: 'user', parts: [{ text: sanitizedMessage }] }
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 1000,
-        },
+    // 9. Call AI for response based on PRIMARY_AI_PROVIDER setting
+    // P6-09: Respects PRIMARY_AI_PROVIDER env var (default: groq)
+    let rawAssistantMessage: string
+    let usedFallback = false
+    let usedProvider = ''
+
+    if (PRIMARY_AI_PROVIDER === 'groq') {
+      // Try Groq first (FREE), fallback to Gemini
+      console.log('P6-09: Using Groq as primary provider')
+      
+      const groqResponse = await callGroqFallback(
+        systemInstruction,
+        conversationHistory,
+        sanitizedMessage
+      )
+
+      if (groqResponse) {
+        rawAssistantMessage = groqResponse
+        usedProvider = 'groq'
+        console.log('P6-09: Groq primary successful')
+      } else {
+        // Try Gemini as fallback
+        console.warn('P6-09: Groq failed, trying Gemini fallback')
+        try {
+          const geminiResponse = await fetchGeminiWithKeyRotation(
+            'models/gemini-2.0-flash:generateContent',
+            {
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [
+                ...conversationHistory,
+                { role: 'user', parts: [{ text: sanitizedMessage }] }
+              ],
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 1000,
+              },
+            }
+          )
+
+          if (geminiResponse.ok) {
+            const geminiData = await geminiResponse.json()
+            rawAssistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ||
+              'Sorry, I could not generate a response.'
+            usedProvider = 'gemini'
+            usedFallback = true
+            console.log('P6-09: Gemini fallback successful')
+          } else {
+            throw new Error('Both Groq and Gemini failed')
+          }
+        } catch (error) {
+          console.error('P6-09: Both Groq and Gemini failed')
+          throw error
+        }
       }
-    )
+    } else {
+      // Try Gemini first, fallback to Groq (original behavior)
+      console.log('P6-09: Using Gemini as primary provider')
+      
+      try {
+        const geminiResponse = await fetchGeminiWithKeyRotation(
+          'models/gemini-2.0-flash:generateContent',
+          {
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [
+              ...conversationHistory,
+              { role: 'user', parts: [{ text: sanitizedMessage }] }
+            ],
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 1000,
+            },
+          }
+        )
 
-    if (!geminiResponse.ok) {
-      throw new Error(`Gemini API error: ${await geminiResponse.text()}`)
+        if (!geminiResponse.ok) {
+          throw new Error(`Gemini API error: ${await geminiResponse.text()}`)
+        }
+
+        const geminiData = await geminiResponse.json()
+        rawAssistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ||
+          'Sorry, I could not generate a response.'
+        usedProvider = 'gemini'
+      } catch (geminiError) {
+        // Try Groq as fallback
+        console.warn('P6-09: Gemini failed, attempting Groq fallback')
+        
+        const groqResponse = await callGroqFallback(
+          systemInstruction,
+          conversationHistory,
+          sanitizedMessage
+        )
+
+        if (groqResponse) {
+          rawAssistantMessage = groqResponse
+          usedFallback = true
+          usedProvider = 'groq'
+          console.log('P6-09: Successfully used Groq fallback')
+        } else {
+          console.error('P6-09: Both Gemini and Groq failed')
+          throw geminiError
+        }
+      }
     }
-
-    const geminiData = await geminiResponse.json()
-    const rawAssistantMessage = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'Sorry, I could not generate a response.'
 
     // P7-04: Parse structured response if enabled
     let structuredMetadata: StructuredResponse | null = null
@@ -2712,15 +3009,21 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
     // P2-01: Skip analysis if no categories configured
     let ticketSuggestion: TicketSuggestion | null = null
 
-    // SIMPLIFIED: Analyze when AI offers ticket OR customer confirms
-    // Check if AI just offered/is preparing a ticket in current response
+    // Check if AI is PREPARING a ticket in current response (the exact phrase we tell it to use)
+    const aiPreparingTicket =
+      assistantMessage.includes('سأقوم بإعداد تذكرة') ||
+      assistantMessage.includes('إعداد تذكرة الدعم') ||
+      assistantMessage.includes('يرجى الانتظار') ||
+      assistantMessage.includes('prepare the support ticket') ||
+      assistantMessage.includes('preparing ticket')
+
+    // Check if AI is offering ticket OR already preparing
     const aiOfferingTicket =
       assistantMessage.includes('تذكرة') ||
-      assistantMessage.includes('إعداد') ||
       assistantMessage.includes('ticket')
 
     // Check if customer confirmed with yes-like words
-    const customerConfirmed = ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure', 'اوك'].some(word =>
+    const customerConfirmed = ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure', 'اوك', 'ايه', 'اه', 'نعم انشا', 'انشا تذكرة'].some(word =>
       sanitizedMessage.toLowerCase().includes(word.toLowerCase())
     )
 
@@ -2728,14 +3031,17 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
     const historyText = conversationHistory.map(h => h.parts?.[0]?.text || '').join(' ')
     const ticketMentionedBefore = historyText.includes('تذكرة') || historyText.includes('ticket')
 
-    // Analyze if: AI offering ticket NOW, or customer confirmed after ticket was mentioned
-    const shouldAnalyzeForTicket = aiOfferingTicket || (customerConfirmed && ticketMentionedBefore)
+    // ENHANCED: Trigger analysis if:
+    // 1. AI is preparing/offering ticket
+    // 2. OR customer confirmed and ticket was mentioned before
+    // 3. OR customer explicitly asked for ticket
+    const shouldAnalyzeForTicket = aiPreparingTicket || aiOfferingTicket || (customerConfirmed && ticketMentionedBefore)
 
     // P2-05: Check for similar tickets before suggesting new one
     let similarTickets: SimilarTicket[] = []
 
     // Debug ticket analysis conditions
-    console.log(`Ticket analysis: aiOfferingTicket=${aiOfferingTicket}, customerConfirmed=${customerConfirmed}, ticketMentionedBefore=${ticketMentionedBefore}, shouldAnalyze=${shouldAnalyzeForTicket}`)
+    console.log(`Ticket analysis: aiPreparingTicket=${aiPreparingTicket}, aiOfferingTicket=${aiOfferingTicket}, customerConfirmed=${customerConfirmed}, ticketMentionedBefore=${ticketMentionedBefore}, shouldAnalyze=${shouldAnalyzeForTicket}`)
 
     if (analyze_for_ticket && categoriesAvailable && shouldAnalyzeForTicket) {
       // Check if conversation has enough context (at least 2 exchanges)

@@ -56,10 +56,34 @@ export const POST = withSchemaContext(async (request, context) => {
       })
 
       if (error) {
-        await sendEvent({ error: error.message, done: true })
+        console.error('Edge function error:', error)
+        // Try to read the actual error from the response body
+        let errorMessage = error.message
+        if (error.context?.body) {
+          try {
+            const responseBody = await error.context.text()
+            console.error('Edge function error body:', responseBody)
+            const parsed = JSON.parse(responseBody)
+            errorMessage = parsed.error || parsed.message || errorMessage
+          } catch {
+            // Ignore parse errors
+          }
+        }
+        await sendEvent({ error: errorMessage, done: true })
         await writer.close()
         return
       }
+
+      // DEBUG: Log what the edge function returned
+      console.log('Edge function response:', JSON.stringify({
+        hasMessage: !!data?.message,
+        messageLength: data?.message?.length || 0,
+        messagePreview: data?.message?.slice(0, 100),
+        hasError: !!data?.error,
+        error: data?.error,
+        sessionId: data?.session_id,
+        keys: data ? Object.keys(data) : []
+      }))
 
       // If the edge function returns a full response (non-streaming fallback)
       if (data?.message) {
@@ -84,6 +108,13 @@ export const POST = withSchemaContext(async (request, context) => {
           session_id: data.session_id,
           ticket_suggestion: data.ticket_suggestion, // NEW: Include ticket suggestion
           done: true,
+        })
+      } else {
+        // Edge function returned data but no message - send an error
+        console.error('Edge function returned no message:', data)
+        await sendEvent({ 
+          error: data?.error || 'No response from AI', 
+          done: true 
         })
       }
 
