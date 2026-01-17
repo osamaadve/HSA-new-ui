@@ -3,6 +3,29 @@ import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
 import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect } from '@/lib/auth/route-config'
 
+// =====================================================
+// REQUEST-SCOPED CACHE FOR PERFORMANCE OPTIMIZATION
+// =====================================================
+class RequestCache {
+  private cache: Map<string, any> = new Map()
+
+  get<T>(key: string): T | undefined {
+    return this.cache.get(key)
+  }
+
+  set<T>(key: string, value: T): void {
+    this.cache.set(key, value)
+  }
+
+  has(key: string): boolean {
+    return this.cache.has(key)
+  }
+
+  clear(): void {
+    this.cache.clear()
+  }
+}
+
 // Helper to determine user role from various sources (avoids duplication)
 function getUserRole(
   isSystemAdmin: boolean,
@@ -16,36 +39,66 @@ function getUserRole(
   return 'customer'
 }
 
-export async function middleware(req: NextRequest) {
-  // Skip middleware for static files and Next.js internals FIRST
-  // This prevents creating a Supabase client (which triggers token refresh) for every asset
-  const pathname = req.nextUrl.pathname
-
-  if (
-    pathname.startsWith('/_next/static') ||
-    pathname.startsWith('/_next/image') ||
-    pathname.startsWith('/_next/webpack') ||
-    pathname.startsWith('/_next/') ||
-    pathname.startsWith('/favicon') ||
-    pathname.startsWith('/images/') ||
-    pathname.startsWith('/api/') ||
-    pathname.match(/\.(ico|png|jpg|jpeg|svg|css|js|woff|woff2|ttf|eot|json|webp|gif)$/)
-  ) {
-    return NextResponse.next()
+// Helper to check if path is a static asset - optimized for early return
+function isStaticAsset(pathname: string): boolean {
+  // Check file extensions first (fastest check)
+  if (pathname.match(/\.(ico|png|jpg|jpeg|svg|css|js|woff|woff2|ttf|eot|json|webp|gif)$/)) {
+    return true
   }
+  
+  // Check Next.js internal paths
+  if (pathname.startsWith('/_next/')) {
+    return true
+  }
+  
+  // Check common static paths
+  if (pathname.startsWith('/favicon') || pathname.startsWith('/images/')) {
+    return true
+  }
+  
+  return false
+}
 
-  // For public auth pages, skip token refresh entirely when no session cookie present
-  // This prevents "Invalid Refresh Token" errors on login/signup pages
-  const isPublicAuthPage = ['/login', '/signup', '/forgot-password', '/auth/callback'].some(
+// Helper to check if path is an API route
+function isApiRoute(pathname: string): boolean {
+  return pathname.startsWith('/api/')
+}
+
+// Helper to check if path is a public auth page
+function isPublicAuthPage(pathname: string): boolean {
+  return ['/login', '/signup', '/forgot-password', '/auth/callback'].some(
     p => pathname === p || pathname.startsWith(p)
   )
-  const hasSessionCookie = req.cookies.has('sb-access-token') ||
-    Array.from(req.cookies.getAll()).some(c => c.name.includes('supabase') || c.name.includes('sb-'))
+}
 
-  // If it's a public auth page AND user has no session cookies, skip expensive auth check
-  if (isPublicAuthPage && !hasSessionCookie) {
+// Helper to check if request has session cookies
+function hasSessionCookie(req: NextRequest): boolean {
+  return req.cookies.has('sb-access-token') ||
+    Array.from(req.cookies.getAll()).some(c => c.name.includes('supabase') || c.name.includes('sb-'))
+}
+
+export async function middleware(req: NextRequest) {
+  const pathname = req.nextUrl.pathname
+  
+  // ✅ OPTIMIZATION 1: Early return for static assets - NO Supabase client creation
+  // This is the fastest path - check before ANY other operations
+  if (isStaticAsset(pathname)) {
     return NextResponse.next()
   }
+  
+  // ✅ OPTIMIZATION 2: Early return for API routes - they handle their own auth
+  if (isApiRoute(pathname)) {
+    return NextResponse.next()
+  }
+  
+  // ✅ OPTIMIZATION 3: Skip auth checks on public pages without session cookies
+  // This prevents "Invalid Refresh Token" errors on login/signup pages
+  if (isPublicAuthPage(pathname) && !hasSessionCookie(req)) {
+    return NextResponse.next()
+  }
+
+  // Initialize request-scoped cache for this request
+  const requestCache = new RequestCache()
 
   // ✅ SECURITY: Rate limiting check
   const rateLimitIdentifier = getRateLimitIdentifier(req, req.nextUrl.pathname)
@@ -102,17 +155,28 @@ export async function middleware(req: NextRequest) {
     let systemAdminData = null
 
     if (session?.user?.id) {
-      const { data: adminCheck } = await supabase
-        .from('system_admins')
-        .select('id, admin_level, is_active, status, permissions')
-        .eq('auth_user_id', session.user.id)
-        .eq('is_active', true)
-        .eq('status', 'active')
-        .single()
+      // Check cache first
+      const cacheKey = `system_admin:${session.user.id}`
+      if (requestCache.has(cacheKey)) {
+        const cached = requestCache.get<{ isAdmin: boolean; data: any }>(cacheKey)
+        isSystemAdmin = cached!.isAdmin
+        systemAdminData = cached!.data
+      } else {
+        const { data: adminCheck } = await supabase
+          .from('system_admins')
+          .select('id, admin_level, is_active, status, permissions')
+          .eq('auth_user_id', session.user.id)
+          .eq('is_active', true)
+          .eq('status', 'active')
+          .single()
 
-      if (adminCheck) {
-        isSystemAdmin = true
-        systemAdminData = adminCheck
+        if (adminCheck) {
+          isSystemAdmin = true
+          systemAdminData = adminCheck
+        }
+        
+        // Cache the result for this request
+        requestCache.set(cacheKey, { isAdmin: isSystemAdmin, data: systemAdminData })
       }
     }
 
@@ -189,22 +253,36 @@ export async function middleware(req: NextRequest) {
         const userTenantId = jwtClaims?.tenant_id || session.user?.app_metadata?.tenant_id || session.user?.user_metadata?.tenant_id
 
         if (userTenantId && !isSystemAdmin) {
-          const { data: userTenant } = await supabase
-            .from('tenants')
-            .select(`
-              id,
-              name,
-              schema_name,
-              status,
-              mode,
-              subscription_tier,
-              settings,
-              features,
-              limits
-            `)
-            .eq('id', userTenantId)
-            .eq('status', 'active')
-            .single()
+          // Check cache first
+          const cacheKey = `tenant:${userTenantId}`
+          let userTenant
+          
+          if (requestCache.has(cacheKey)) {
+            userTenant = requestCache.get(cacheKey)
+          } else {
+            const { data } = await supabase
+              .from('tenants')
+              .select(`
+                id,
+                name,
+                schema_name,
+                status,
+                mode,
+                subscription_tier,
+                settings,
+                features,
+                limits
+              `)
+              .eq('id', userTenantId)
+              .eq('status', 'active')
+              .single()
+            
+            userTenant = data
+            // Cache the result for this request
+            if (userTenant) {
+              requestCache.set(cacheKey, userTenant)
+            }
+          }
 
           if (userTenant) {
             console.log(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
@@ -226,23 +304,36 @@ export async function middleware(req: NextRequest) {
       return res
     }
 
-    // For tenant subdomains, get tenant information
-    const { data: tenant } = await supabase
-      .from('tenants')
-      .select(`
-        id,
-        name,
-        schema_name,
-        status,
-        mode,
-        subscription_tier,
-        settings,
-        features,
-        limits
-      `)
-      .eq('subdomain', subdomain)
-      .eq('status', 'active')
-      .single()
+    // For tenant subdomains, get tenant information with caching
+    const cacheKey = `tenant:subdomain:${subdomain}`
+    let tenant
+    
+    if (requestCache.has(cacheKey)) {
+      tenant = requestCache.get(cacheKey)
+    } else {
+      const { data } = await supabase
+        .from('tenants')
+        .select(`
+          id,
+          name,
+          schema_name,
+          status,
+          mode,
+          subscription_tier,
+          settings,
+          features,
+          limits
+        `)
+        .eq('subdomain', subdomain)
+        .eq('status', 'active')
+        .single()
+      
+      tenant = data
+      // Cache the result for this request
+      if (tenant) {
+        requestCache.set(cacheKey, tenant)
+      }
+    }
 
     // Validate JWT claims against tenant if user is authenticated
     // ✅ SYSTEM ADMIN: Skip validation for system admins
@@ -346,14 +437,27 @@ export async function middleware(req: NextRequest) {
 
         console.log(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
       } else {
-        // Regular user: Verify tenant access
+        // Regular user: Verify tenant access with caching
         try {
-          const { data: userAccess } = await supabase
-            .from('users')
-            .select('id, role, status')
-            .eq('id', session.user.id)
-            .eq('status', 'active')
-            .single()
+          const cacheKey = `user_access:${session.user.id}`
+          let userAccess
+          
+          if (requestCache.has(cacheKey)) {
+            userAccess = requestCache.get(cacheKey)
+          } else {
+            const { data } = await supabase
+              .from('users')
+              .select('id, role, status')
+              .eq('id', session.user.id)
+              .eq('status', 'active')
+              .single()
+            
+            userAccess = data
+            // Cache the result for this request
+            if (userAccess) {
+              requestCache.set(cacheKey, userAccess)
+            }
+          }
 
           if (!userAccess) {
             console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)

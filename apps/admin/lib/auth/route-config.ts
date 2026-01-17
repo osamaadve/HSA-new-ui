@@ -246,6 +246,23 @@ export const routeConfig: RouteConfig[] = [
   },
 ]
 
+// =====================================================
+// IN-MEMORY ROUTE LOOKUP OPTIMIZATION
+// =====================================================
+// Pre-compute sorted routes and create lookup maps for O(1) access
+const sortedRoutes = [...routeConfig].sort((a, b) => b.path.length - a.path.length)
+
+// Create a Map for exact path lookups (O(1) instead of O(n))
+const exactRouteMap = new Map<string, RouteConfig>()
+routeConfig.forEach(route => {
+  exactRouteMap.set(route.path, route)
+})
+
+// Create a Set for public routes (O(1) lookup)
+const publicRoutePaths = new Set<string>(
+  routeConfig.filter(r => r.allowedRoles.length === 0).map(r => r.path)
+)
+
 /**
  * Get the default redirect path for a role
  */
@@ -265,14 +282,17 @@ export function getDefaultPathForRole(role: UserRole | string): string {
 }
 
 /**
- * Find matching route config for a path
+ * Find matching route config for a path - OPTIMIZED with in-memory lookups
  */
 export function findRouteConfig(pathname: string): RouteConfig | null {
-  // Sort by specificity (longer paths first)
-  const sortedRoutes = [...routeConfig].sort((a, b) => b.path.length - a.path.length)
+  // Try exact match first (O(1))
+  if (exactRouteMap.has(pathname)) {
+    return exactRouteMap.get(pathname)!
+  }
 
+  // Fall back to prefix matching (O(n) but with sorted routes)
   for (const route of sortedRoutes) {
-    if (pathname === route.path || pathname.startsWith(route.path + '/')) {
+    if (pathname.startsWith(route.path + '/')) {
       return route
     }
   }
@@ -281,7 +301,7 @@ export function findRouteConfig(pathname: string): RouteConfig | null {
 }
 
 /**
- * Check if a role has access to a route
+ * Check if a role has access to a route - OPTIMIZED
  */
 export function canAccessRoute(role: UserRole | string, pathname: string): boolean {
   const config = findRouteConfig(pathname)
@@ -300,9 +320,15 @@ export function canAccessRoute(role: UserRole | string, pathname: string): boole
 }
 
 /**
- * Check if a route is public (no authentication required)
+ * Check if a route is public (no authentication required) - OPTIMIZED
  */
 export function isPublicRoute(pathname: string): boolean {
+  // Try exact match first (O(1))
+  if (publicRoutePaths.has(pathname)) {
+    return true
+  }
+  
+  // Fall back to config lookup
   const config = findRouteConfig(pathname)
   return config?.allowedRoles.length === 0
 }

@@ -10,16 +10,21 @@ import dynamic from 'next/dynamic'
 import { toast as shadcnToast } from "@/components/ui/use-toast"
 import { ThemeProvider } from 'next-themes'
 
-// Load Toaster client-side only to avoid hydration mismatch
+// ✅ OPTIMIZATION: Lazy load non-critical providers after first paint
 const Toaster = dynamic(
   () => import("@/components/ui/toaster").then(mod => mod.Toaster),
-  { ssr: false }
+  { 
+    ssr: false,
+    loading: () => null
+  }
 )
 
-// Load NotificationToastProvider client-side only
 const NotificationToastProvider = dynamic(
   () => import("@/components/realtime/notification-toast-provider").then(mod => mod.NotificationToastProvider),
-  { ssr: false }
+  { 
+    ssr: false,
+    loading: () => null
+  }
 )
 
 // Types
@@ -94,69 +99,26 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const [csrfToken, setCsrfToken] = useState<string | null>(null)
   const [sessionManager] = useState(() => getSessionManager())
   const router = useRouter()
-
-  // Initialize session manager with shared Supabase client
-  useEffect(() => {
-    sessionManager.setSupabaseClient(supabase)
-  }, [supabase, sessionManager])
-
-  // Fetch CSRF token on mount
-  useEffect(() => {
-    async function fetchCSRFToken() {
-      try {
-        const response = await fetch('/api/auth/csrf', { cache: 'no-store' })
-        if (response.ok) {
-          const data = await response.json()
-          setCsrfToken(data.token)
-        }
-      } catch (error) {
-        console.error('Failed to fetch CSRF token:', error)
-      }
-    }
-    fetchCSRFToken()
-  }, [])
-
-  // ✅ SESSION: Initialize session manager (only once on mount for authenticated pages)
-  const sessionMonitoringStarted = useRef(false)
   
+  // Track initialization to prevent duplicate API calls
+  const initRef = useRef(false)
+  const sessionMonitoringStarted = useRef(false)
+
+  // ✅ OPTIMIZATION: Coordinate all initialization in a single useEffect to prevent duplicate API calls
   useEffect(() => {
+    // Prevent duplicate initialization
+    if (initRef.current) return
+    initRef.current = true
+    
+    // Initialize session manager with shared Supabase client
+    sessionManager.setSupabaseClient(supabase)
+    
     // Check if we're on a public page
     const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email']
     const isPublicPage = publicPaths.some(path => window.location.pathname.startsWith(path))
-
-    // Don't start session monitoring on public pages
-    if (isPublicPage) {
-      return
-    }
-
-    // Only start monitoring if user is logged in AND we haven't started yet
-    if (!user || loading || sessionMonitoringStarted.current) {
-      return
-    }
-
-    sessionMonitoringStarted.current = true
     
-    // Start session monitoring
-    sessionManager.startMonitoring()
-
-    // Handle session warnings (5 min before expiry)
-    sessionManager.onWarning((timeLeft) => {
-      console.log(`Session expiring in ${formatTimeLeft(timeLeft)}`)
-    })
-
-    // Handle session expiry
-    sessionManager.onExpiry(() => {
-      setUser(null)
-      router.push('/login?error=session_expired')
-    })
-
-    return () => {
-      sessionManager.stopMonitoring()
-      sessionMonitoringStarted.current = false
-    }
-  }, [user, loading]) // Removed sessionManager and router from deps - they don't change
-
-  useEffect(() => {
+    // ✅ OPTIMIZATION: Get initial session WITHOUT triggering refresh
+    // Use getSession() instead of refreshSession() to avoid unnecessary API call on mount
     const getInitialSession = async () => {
       try {
         const { data: { session }, error } = await supabase.auth.getSession()
@@ -188,9 +150,28 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
           setUser(userData)
 
-          // ✅ SESSION: Get session info
+          // ✅ SESSION: Get session info (uses cache if available)
           const info = await sessionManager.getSessionInfo()
           setSessionInfo(info)
+          
+          // ✅ OPTIMIZATION: Only start session monitoring on authenticated pages
+          if (!isPublicPage && !sessionMonitoringStarted.current) {
+            sessionMonitoringStarted.current = true
+            
+            // Start session monitoring
+            sessionManager.startMonitoring()
+
+            // Handle session warnings (5 min before expiry)
+            sessionManager.onWarning((timeLeft) => {
+              console.log(`Session expiring in ${formatTimeLeft(timeLeft)}`)
+            })
+
+            // Handle session expiry
+            sessionManager.onExpiry(() => {
+              setUser(null)
+              router.push('/login?error=session_expired')
+            })
+          }
         }
       } catch (err) {
         console.error('Failed to get session, clearing:', err)
@@ -201,7 +182,24 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false)
     }
 
-    getInitialSession()
+    // ✅ OPTIMIZATION: Fetch CSRF token in parallel with session initialization
+    const fetchCSRFToken = async () => {
+      try {
+        const response = await fetch('/api/auth/csrf', { cache: 'no-store' })
+        if (response.ok) {
+          const data = await response.json()
+          setCsrfToken(data.token)
+        }
+      } catch (error) {
+        console.error('Failed to fetch CSRF token:', error)
+      }
+    }
+    
+    // Execute both in parallel to reduce initialization time
+    Promise.all([
+      getInitialSession(),
+      fetchCSRFToken()
+    ])
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -241,8 +239,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       subscription.unsubscribe()
+      if (sessionMonitoringStarted.current) {
+        sessionManager.stopMonitoring()
+        sessionMonitoringStarted.current = false
+      }
     }
-  }, [supabase])
+  }, [supabase, sessionManager, router])
 
   // ✅ SECURITY: Use new login API with account lockout and session management
   const signIn = async (email: string, password: string, rememberMe?: boolean) => {
@@ -480,10 +482,17 @@ function LoadingProvider({ children }: { children: React.ReactNode }) {
 // Main Providers component
 export function Providers({ children }: ProvidersProps) {
   const [supabase] = useState(() => createClientComponentClient())
+  const [showNotifications, setShowNotifications] = useState(false)
 
   // Mark as hydrated when providers mount
   useEffect(() => {
     document.body.classList.add('hydrated')
+    
+    // ✅ OPTIMIZATION: Defer notification provider until after first paint
+    // This prevents blocking the critical rendering path
+    requestAnimationFrame(() => {
+      setShowNotifications(true)
+    })
   }, [])
 
   return (
@@ -498,9 +507,13 @@ export function Providers({ children }: ProvidersProps) {
           <LoadingProvider>
             <ToastProvider>
               <AuthProvider>
-                <NotificationToastProvider>
-                  {children}
-                </NotificationToastProvider>
+                {showNotifications ? (
+                  <NotificationToastProvider>
+                    {children}
+                  </NotificationToastProvider>
+                ) : (
+                  children
+                )}
               </AuthProvider>
             </ToastProvider>
           </LoadingProvider>
