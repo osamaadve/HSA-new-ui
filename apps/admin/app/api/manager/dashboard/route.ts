@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
+import { cachedJsonResponse, cachePresets } from '@/lib/utils/cache-headers'
 
 // =====================================================
 // Manager Dashboard API
@@ -128,47 +129,49 @@ export const GET = withManagerContext(async (request, context) => {
       (a.current_workload || 0) >= (DEFAULT_MAX_WORKLOAD * 0.8)
     ).length
 
-    return NextResponse.json({
-      data: {
-        // Transform stats to match frontend kpis structure
-        kpis: {
-          total_tickets: (stats?.open_tickets || 0) + (stats?.resolved_this_week || 0),
-          total_tickets_trend: trendPercentages.created_change_pct,
-          open_tickets: stats?.open_tickets || 0,
-          open_tickets_trend: stats?.open_tickets > 5 ? -5 : 0, // Negative is good (fewer open)
-          avg_response_time: stats?.avg_response_time_hours 
-            ? `${stats.avg_response_time_hours}h` 
-            : '0h',
-          response_time_trend: -trendPercentages.response_time_change_pct, // Negative is improvement
-          satisfaction_rate: stats?.sla_compliance_percentage || 100,
-          satisfaction_trend: trendPercentages.resolved_change_pct > 0 ? 2 : 0, // Positive if resolving more
-        },
-        // Ticket trends for chart
-        ticket_trends: ticketTrends,
-        // Transform team performance
-        team_performance: agents.map((member: any) => ({
-          agent_id: member.agent_id,
-          agent_name: member.agent_name || 'غير معروف',
-          assigned: member.current_workload || 0,
-          resolved: member.tickets_resolved || 0,
-          avg_response_time: member.avg_response_minutes 
-            ? `${Math.round(member.avg_response_minutes)}m` 
-            : '0m',
-          status: getAgentStatus(member.current_workload || 0, DEFAULT_MAX_WORKLOAD),
-          csat: 4.5 // Placeholder - no CSAT system yet
-        })),
-        // Alerts from stats
-        alerts: {
-          sla_breaches: stats?.sla_breached || 0,
-          escalations: stats?.escalated_tickets || 0,
-          overloaded_agents: overloadedAgents,
-        },
-        // Keep queue_stats for any components that need it
-        queue_stats: queueStats || {},
-        // SLA compliance stats for dashboard widget
-        sla_stats: slaStats
-      }
-    })
+    const dashboardData = {
+      // Transform stats to match frontend kpis structure
+      kpis: {
+        total_tickets: (stats?.open_tickets || 0) + (stats?.resolved_this_week || 0),
+        total_tickets_trend: trendPercentages.created_change_pct,
+        open_tickets: stats?.open_tickets || 0,
+        open_tickets_trend: stats?.open_tickets > 5 ? -5 : 0, // Negative is good (fewer open)
+        avg_response_time: stats?.avg_response_time_hours 
+          ? `${stats.avg_response_time_hours}h` 
+          : '0h',
+        response_time_trend: -trendPercentages.response_time_change_pct, // Negative is improvement
+        satisfaction_rate: stats?.sla_compliance_percentage || 100,
+        satisfaction_trend: trendPercentages.resolved_change_pct > 0 ? 2 : 0, // Positive if resolving more
+      },
+      // Ticket trends for chart
+      ticket_trends: ticketTrends,
+      // Transform team performance
+      team_performance: agents.map((member: any) => ({
+        agent_id: member.agent_id,
+        agent_name: member.agent_name || 'غير معروف',
+        assigned: member.current_workload || 0,
+        resolved: member.tickets_resolved || 0,
+        avg_response_time: member.avg_response_minutes 
+          ? `${Math.round(member.avg_response_minutes)}m` 
+          : '0m',
+        status: getAgentStatus(member.current_workload || 0, DEFAULT_MAX_WORKLOAD),
+        csat: 4.5 // Placeholder - no CSAT system yet
+      })),
+      // Alerts from stats
+      alerts: {
+        sla_breaches: stats?.sla_breached || 0,
+        escalations: stats?.escalated_tickets || 0,
+        overloaded_agents: overloadedAgents,
+      },
+      // Keep queue_stats for any components that need it
+      queue_stats: queueStats || {},
+      // SLA compliance stats for dashboard widget
+      sla_stats: slaStats
+    }
+
+    // Return response with cache headers for dashboard data
+    // 30 second cache with 60 second stale-while-revalidate
+    return cachedJsonResponse({ data: dashboardData }, cachePresets.dashboard)
 
   } catch (error) {
     console.error('Manager dashboard API error:', error)

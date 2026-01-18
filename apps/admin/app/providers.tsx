@@ -9,6 +9,8 @@ import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { toast as shadcnToast } from "@/components/ui/use-toast"
 import { ThemeProvider } from 'next-themes'
+import { SWRProvider } from '@/lib/context/swr-provider'
+import { NavigationProvider } from '@/components/layout/navigation-provider'
 
 // ✅ OPTIMIZATION: Lazy load non-critical providers after first paint
 const Toaster = dynamic(
@@ -504,19 +506,23 @@ export function Providers({ children }: ProvidersProps) {
           enableSystem
           disableTransitionOnChange
         >
-          <LoadingProvider>
-            <ToastProvider>
-              <AuthProvider>
-                {showNotifications ? (
-                  <NotificationToastProvider>
-                    {children}
-                  </NotificationToastProvider>
-                ) : (
-                  children
-                )}
-              </AuthProvider>
-            </ToastProvider>
-          </LoadingProvider>
+          <NavigationProvider>
+            <SWRProvider>
+              <LoadingProvider>
+                <ToastProvider>
+                  <AuthProvider>
+                    {showNotifications ? (
+                      <NotificationToastProvider>
+                        {children}
+                      </NotificationToastProvider>
+                    ) : (
+                      children
+                    )}
+                  </AuthProvider>
+                </ToastProvider>
+              </LoadingProvider>
+            </SWRProvider>
+          </NavigationProvider>
         </ThemeProvider>
       </CSRFProvider>
     </SupabaseContext.Provider>

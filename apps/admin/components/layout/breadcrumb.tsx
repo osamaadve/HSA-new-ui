@@ -1,4 +1,4 @@
-import Link from "next/link"
+import { NavigationLink } from "@/components/ui/navigation-link"
 import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -22,9 +22,9 @@ export const Breadcrumb = ({ items, className }: BreadcrumbProps) => {
       {items.map((item, index) => {
         const isLast = index === items.length - 1
         const content = item.href && !isLast ? (
-          <Link href={item.href} className="transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <NavigationLink href={item.href} className="transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             {item.label}
-          </Link>
+          </NavigationLink>
         ) : (
           <span className={cn(isLast ? "text-foreground font-semibold" : "")} aria-current={isLast ? "page" : undefined}>
             {item.label}

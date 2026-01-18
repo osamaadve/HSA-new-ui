@@ -10,7 +10,6 @@
 
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Ticket, Clock, CheckCircle, AlertTriangle, TrendingUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +18,7 @@ import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/sha
 import { SLAComplianceCard } from '@/components/dashboard/sla-compliance-card'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { useBusinessHours } from '@/hooks/use-business-hours'
+import { useAgentDashboard } from '@/lib/hooks/use-dashboard-data'
 
 interface DashboardStats {
     assigned_tickets: number
@@ -69,36 +69,17 @@ const defaultStats: DashboardStats = {
 export default function AgentDashboardPage() {
     const router = useRouter()
     const { businessHours } = useBusinessHours()
-    const [stats, setStats] = useState<DashboardStats>(defaultStats)
-    const [loading, setLoading] = useState(true)
+    
+    // Use SWR hook for dashboard data with cache-first loading
+    const { dashboard, isLoading, mutate } = useAgentDashboard()
+    
+    // Merge with defaults to ensure all properties exist
+    const stats = dashboard ? { ...defaultStats, ...dashboard } : defaultStats
 
-    const loadDashboard = useCallback(async () => {
-        try {
-            const response = await fetch('/api/agent/dashboard')
-            if (!response.ok) throw new Error('Failed to load dashboard')
+    // Realtime updates for ticket changes - trigger revalidation
+    useTicketListRealtime(() => mutate())
 
-            const data = await response.json()
-            // Merge with defaults to ensure all properties exist
-            setStats({ ...defaultStats, ...data.data })
-        } catch (error) {
-            console.error('Error loading dashboard:', error)
-        } finally {
-            setLoading(false)
-        }
-    }, [])
-
-    // Realtime updates for ticket changes
-    useTicketListRealtime(() => loadDashboard())
-
-    useEffect(() => {
-        loadDashboard()
-
-        // Auto-refresh every 30 seconds as backup
-        const interval = setInterval(loadDashboard, 30000)
-        return () => clearInterval(interval)
-    }, [loadDashboard])
-
-    if (loading) {
+    if (isLoading) {
         return (
             <div className="flex justify-center py-12">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />

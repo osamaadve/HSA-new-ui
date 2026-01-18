@@ -126,9 +126,12 @@ export async function middleware(req: NextRequest) {
   const res = NextResponse.next()
   const supabase = createMiddlewareClient({ req, res })
 
-  // Add rate limit headers to response
+  // ✅ OPTIMIZATION 4: Batch header operations for better performance
+  const headerBatch = new Map<string, string>()
+  
+  // Add rate limit headers to batch
   Object.entries(getRateLimitHeaders(rateLimitResult)).forEach(([key, value]) => {
-    res.headers.set(key, value)
+    headerBatch.set(key, value)
   })
 
   // Get the hostname from the request
@@ -162,21 +165,29 @@ export async function middleware(req: NextRequest) {
         isSystemAdmin = cached!.isAdmin
         systemAdminData = cached!.data
       } else {
-        const { data: adminCheck } = await supabase
-          .from('system_admins')
-          .select('id, admin_level, is_active, status, permissions')
-          .eq('auth_user_id', session.user.id)
-          .eq('is_active', true)
-          .eq('status', 'active')
-          .single()
+        // ✅ OPTIMIZATION 5: Fast-fail on database query errors
+        try {
+          const { data: adminCheck, error } = await supabase
+            .from('system_admins')
+            .select('id, admin_level, is_active, status, permissions')
+            .eq('auth_user_id', session.user.id)
+            .eq('is_active', true)
+            .eq('status', 'active')
+            .single()
 
-        if (adminCheck) {
-          isSystemAdmin = true
-          systemAdminData = adminCheck
+          // Fast-fail: If query fails, treat as non-admin and continue
+          if (!error && adminCheck) {
+            isSystemAdmin = true
+            systemAdminData = adminCheck
+          }
+          
+          // Cache the result for this request (even if null)
+          requestCache.set(cacheKey, { isAdmin: isSystemAdmin, data: systemAdminData })
+        } catch (dbError) {
+          // Fast-fail: Log error but don't block request
+          console.warn('System admin check failed, continuing as non-admin:', dbError)
+          requestCache.set(cacheKey, { isAdmin: false, data: null })
         }
-        
-        // Cache the result for this request
-        requestCache.set(cacheKey, { isAdmin: isSystemAdmin, data: systemAdminData })
       }
     }
 
@@ -189,13 +200,19 @@ export async function middleware(req: NextRequest) {
       if (isSystemAdmin && systemAdminData && session) {
         console.log(`✅ System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
 
+        // ✅ OPTIMIZATION 6: Batch admin headers
+        headerBatch.set('x-user-id', session.user.id)
+        headerBatch.set('x-user-role', 'system_admin')
+        headerBatch.set('x-admin-level', systemAdminData.admin_level)
+        headerBatch.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+
         // For API routes, pass headers via request so they can be read by API handlers
         if (req.nextUrl.pathname.startsWith('/api/')) {
           const requestHeaders = new Headers(req.headers)
-          requestHeaders.set('x-user-id', session.user.id)
-          requestHeaders.set('x-user-role', 'system_admin')
-          requestHeaders.set('x-admin-level', systemAdminData.admin_level)
-          requestHeaders.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+          // Apply batched headers to request
+          headerBatch.forEach((value, key) => {
+            requestHeaders.set(key, value)
+          })
 
           // Return NextResponse with modified request headers
           return NextResponse.next({
@@ -204,16 +221,14 @@ export async function middleware(req: NextRequest) {
             },
           })
         }
-
-        // For non-API routes, set response headers
-        res.headers.set('x-user-id', session.user.id)
-        res.headers.set('x-user-role', 'system_admin')
-        res.headers.set('x-admin-level', systemAdminData.admin_level)
-        res.headers.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
       }
 
-      // For API routes without admin, return early
+      // For API routes without admin, apply batched headers and return early
       if (req.nextUrl.pathname.startsWith('/api/')) {
+        // Apply batched headers to response
+        headerBatch.forEach((value, key) => {
+          res.headers.set(key, value)
+        })
         return res
       }
 
@@ -241,11 +256,12 @@ export async function middleware(req: NextRequest) {
 
         console.log(`[RBAC] User ${session.user.email} has role: ${userRole}`)
 
-        // Check if user can access this route
+        // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access
         if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
           const redirectPath = getUnauthorizedRedirect(userRole, req.nextUrl.pathname)
           console.warn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
           url.pathname = redirectPath
+          // Fast-fail: Return immediately without further processing
           return NextResponse.redirect(url)
         }
 
@@ -260,46 +276,59 @@ export async function middleware(req: NextRequest) {
           if (requestCache.has(cacheKey)) {
             userTenant = requestCache.get(cacheKey)
           } else {
-            const { data } = await supabase
-              .from('tenants')
-              .select(`
-                id,
-                name,
-                schema_name,
-                status,
-                mode,
-                subscription_tier,
-                settings,
-                features,
-                limits
-              `)
-              .eq('id', userTenantId)
-              .eq('status', 'active')
-              .single()
-            
-            userTenant = data
-            // Cache the result for this request
-            if (userTenant) {
-              requestCache.set(cacheKey, userTenant)
+            // ✅ OPTIMIZATION 8: Fast-fail on tenant lookup errors
+            try {
+              const { data, error } = await supabase
+                .from('tenants')
+                .select(`
+                  id,
+                  name,
+                  schema_name,
+                  status,
+                  mode,
+                  subscription_tier,
+                  settings,
+                  features,
+                  limits
+                `)
+                .eq('id', userTenantId)
+                .eq('status', 'active')
+                .single()
+              
+              // Fast-fail: If query fails, continue without tenant context
+              if (!error && data) {
+                userTenant = data
+                requestCache.set(cacheKey, userTenant)
+              } else {
+                requestCache.set(cacheKey, null)
+              }
+            } catch (dbError) {
+              // Fast-fail: Log error but don't block request
+              console.warn('Tenant lookup failed, continuing without tenant context:', dbError)
+              requestCache.set(cacheKey, null)
             }
           }
 
           if (userTenant) {
             console.log(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
 
-            // Set tenant context headers for realtime and other features
-            // Use encodeURIComponent for non-ASCII characters (like Arabic names)
-            res.headers.set('x-tenant-id', userTenant.id)
-            res.headers.set('x-tenant-name', encodeURIComponent(userTenant.name || ''))
-            res.headers.set('x-tenant-schema', userTenant.schema_name)
-            res.headers.set('x-tenant-mode', userTenant.mode || 'single')
-            res.headers.set('x-tenant-tier', userTenant.subscription_tier || 'basic')
-            res.headers.set('x-tenant-settings', encodeURIComponent(JSON.stringify(userTenant.settings || {})))
-            res.headers.set('x-tenant-features', encodeURIComponent(JSON.stringify(userTenant.features || {})))
-            res.headers.set('x-tenant-limits', encodeURIComponent(JSON.stringify(userTenant.limits || {})))
+            // ✅ OPTIMIZATION 9: Batch tenant context headers
+            headerBatch.set('x-tenant-id', userTenant.id)
+            headerBatch.set('x-tenant-name', encodeURIComponent(userTenant.name || ''))
+            headerBatch.set('x-tenant-schema', userTenant.schema_name)
+            headerBatch.set('x-tenant-mode', userTenant.mode || 'single')
+            headerBatch.set('x-tenant-tier', userTenant.subscription_tier || 'basic')
+            headerBatch.set('x-tenant-settings', encodeURIComponent(JSON.stringify(userTenant.settings || {})))
+            headerBatch.set('x-tenant-features', encodeURIComponent(JSON.stringify(userTenant.features || {})))
+            headerBatch.set('x-tenant-limits', encodeURIComponent(JSON.stringify(userTenant.limits || {})))
           }
         }
       }
+
+      // ✅ OPTIMIZATION 10: Apply all batched headers at once
+      headerBatch.forEach((value, key) => {
+        res.headers.set(key, value)
+      })
 
       return res
     }
@@ -311,48 +340,65 @@ export async function middleware(req: NextRequest) {
     if (requestCache.has(cacheKey)) {
       tenant = requestCache.get(cacheKey)
     } else {
-      const { data } = await supabase
-        .from('tenants')
-        .select(`
-          id,
-          name,
-          schema_name,
-          status,
-          mode,
-          subscription_tier,
-          settings,
-          features,
-          limits
-        `)
-        .eq('subdomain', subdomain)
-        .eq('status', 'active')
-        .single()
-      
-      tenant = data
-      // Cache the result for this request
-      if (tenant) {
-        requestCache.set(cacheKey, tenant)
+      // ✅ OPTIMIZATION 11: Fast-fail on tenant lookup errors
+      try {
+        const { data, error } = await supabase
+          .from('tenants')
+          .select(`
+            id,
+            name,
+            schema_name,
+            status,
+            mode,
+            subscription_tier,
+            settings,
+            features,
+            limits
+          `)
+          .eq('subdomain', subdomain)
+          .eq('status', 'active')
+          .single()
+        
+        // Fast-fail: If query fails, treat as tenant not found
+        if (!error && data) {
+          tenant = data
+          requestCache.set(cacheKey, tenant)
+        } else {
+          requestCache.set(cacheKey, null)
+        }
+      } catch (dbError) {
+        // Fast-fail: Log error and treat as tenant not found
+        console.warn('Tenant lookup failed:', dbError)
+        requestCache.set(cacheKey, null)
       }
     }
 
     // Validate JWT claims against tenant if user is authenticated
     // ✅ SYSTEM ADMIN: Skip validation for system admins
     if (session && jwtClaims && tenant && !isSystemAdmin) {
-      const isValidClaim = await validateTenantAccess(supabase, {
-        authUserId: session.user.id,
-        tenantId: tenant.id,
-        schemaName: tenant.schema_name,
-        claimedTenantId: jwtClaims?.tenant_id,
-        claimedSchemaName: jwtClaims?.schema_name
-      })
+      // ✅ OPTIMIZATION 12: Fast-fail on JWT validation errors
+      try {
+        const isValidClaim = await validateTenantAccess(supabase, {
+          authUserId: session.user.id,
+          tenantId: tenant.id,
+          schemaName: tenant.schema_name,
+          claimedTenantId: jwtClaims?.tenant_id,
+          claimedSchemaName: jwtClaims?.schema_name
+        })
 
-      if (!isValidClaim) {
-        console.warn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
+        if (!isValidClaim) {
+          console.warn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
 
-        // Redirect to login with error - don't call signOut() as it adds more API calls
-        // The invalid session will be cleared when user logs in again
+          // Fast-fail: Redirect immediately without further processing
+          url.pathname = '/login'
+          url.searchParams.set('error', 'invalid_tenant_access')
+          return NextResponse.redirect(url)
+        }
+      } catch (validationError) {
+        // Fast-fail: Log error and redirect to login
+        console.error('JWT validation error:', validationError)
         url.pathname = '/login'
-        url.searchParams.set('error', 'invalid_tenant_access')
+        url.searchParams.set('error', 'validation_error')
         return NextResponse.redirect(url)
       }
     }
@@ -366,7 +412,7 @@ export async function middleware(req: NextRequest) {
     if (!tenant) {
       console.log(`Tenant not found for subdomain: ${subdomain}`)
 
-      // Redirect to main domain with error
+      // Fast-fail: Redirect immediately
       url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
       url.pathname = '/tenant-not-found'
       url.searchParams.set('subdomain', subdomain)
@@ -375,38 +421,39 @@ export async function middleware(req: NextRequest) {
 
     // Handle suspended tenants
     if (tenant.status === 'suspended') {
+      // Fast-fail: Rewrite immediately
       url.pathname = '/suspended'
       return NextResponse.rewrite(url)
     }
 
-    // Set tenant context headers for the application
-    // Use encodeURIComponent for non-ASCII characters (like Arabic names)
-    res.headers.set('x-tenant-id', tenant.id)
-    res.headers.set('x-tenant-name', encodeURIComponent(tenant.name || ''))
-    res.headers.set('x-tenant-schema', tenant.schema_name)
-    res.headers.set('x-tenant-mode', tenant.mode)
-    res.headers.set('x-tenant-tier', tenant.subscription_tier)
-    res.headers.set('x-tenant-settings', encodeURIComponent(JSON.stringify(tenant.settings || {})))
-    res.headers.set('x-tenant-features', encodeURIComponent(JSON.stringify(tenant.features || {})))
-    res.headers.set('x-tenant-limits', encodeURIComponent(JSON.stringify(tenant.limits || {})))
+    // ✅ OPTIMIZATION 13: Batch all tenant context headers
+    headerBatch.set('x-tenant-id', tenant.id)
+    headerBatch.set('x-tenant-name', encodeURIComponent(tenant.name || ''))
+    headerBatch.set('x-tenant-schema', tenant.schema_name)
+    headerBatch.set('x-tenant-mode', tenant.mode)
+    headerBatch.set('x-tenant-tier', tenant.subscription_tier)
+    headerBatch.set('x-tenant-settings', encodeURIComponent(JSON.stringify(tenant.settings || {})))
+    headerBatch.set('x-tenant-features', encodeURIComponent(JSON.stringify(tenant.features || {})))
+    headerBatch.set('x-tenant-limits', encodeURIComponent(JSON.stringify(tenant.limits || {})))
 
     // Set JWT claims headers if available
     if (jwtClaims) {
-      res.headers.set('x-jwt-tenant-verified', String(jwtClaims.tenant_verified || false))
-      res.headers.set('x-jwt-tenant-role', jwtClaims.tenant_role || '')
-      res.headers.set('x-jwt-claims-valid', 'true')
+      headerBatch.set('x-jwt-tenant-verified', String(jwtClaims.tenant_verified || false))
+      headerBatch.set('x-jwt-tenant-role', jwtClaims.tenant_role || '')
+      headerBatch.set('x-jwt-claims-valid', 'true')
     } else {
-      res.headers.set('x-jwt-claims-valid', 'false')
+      headerBatch.set('x-jwt-claims-valid', 'false')
     }
 
     // Set tenant context in Supabase for this request
+    // ✅ OPTIMIZATION 14: Fast-fail on context setting errors
     try {
       await supabase.rpc('set_tenant_context', {
         tenant_schema_name: tenant.schema_name
       })
     } catch (contextError) {
-      console.error('Failed to set tenant context:', contextError)
-      // Continue anyway - context will be set by API calls
+      // Fast-fail: Log error but continue - context will be set by API calls
+      console.warn('Failed to set tenant context, continuing:', contextError)
     }
 
     // Handle authentication for protected routes
@@ -430,14 +477,15 @@ export async function middleware(req: NextRequest) {
     if (session) {
       // ✅ SYSTEM ADMIN: Set admin role in headers for API routes
       if (isSystemAdmin && systemAdminData) {
-        res.headers.set('x-user-id', session.user.id)
-        res.headers.set('x-user-role', 'system_admin')
-        res.headers.set('x-admin-level', systemAdminData.admin_level)
-        res.headers.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+        headerBatch.set('x-user-id', session.user.id)
+        headerBatch.set('x-user-role', 'system_admin')
+        headerBatch.set('x-admin-level', systemAdminData.admin_level)
+        headerBatch.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
 
         console.log(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
       } else {
         // Regular user: Verify tenant access with caching
+        // ✅ OPTIMIZATION 15: Fast-fail on user access check errors
         try {
           const cacheKey = `user_access:${session.user.id}`
           let userAccess
@@ -445,53 +493,60 @@ export async function middleware(req: NextRequest) {
           if (requestCache.has(cacheKey)) {
             userAccess = requestCache.get(cacheKey)
           } else {
-            const { data } = await supabase
+            const { data, error } = await supabase
               .from('users')
               .select('id, role, status')
               .eq('id', session.user.id)
               .eq('status', 'active')
               .single()
             
-            userAccess = data
-            // Cache the result for this request
-            if (userAccess) {
+            // Fast-fail: If query fails, treat as no access
+            if (!error && data) {
+              userAccess = data
               requestCache.set(cacheKey, userAccess)
+            } else {
+              requestCache.set(cacheKey, null)
             }
           }
 
           if (!userAccess) {
             console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
 
-            // Redirect to login with error - don't call signOut() to avoid API rate limiting
-            // The session will be cleared when user logs in again
+            // Fast-fail: Redirect immediately
             url.pathname = '/login'
             url.searchParams.set('error', 'access_denied')
             return NextResponse.redirect(url)
           }
 
-          // Set user context headers
-          res.headers.set('x-user-id', userAccess.id)
-          res.headers.set('x-user-role', userAccess.role)
+          // Batch user context headers
+          headerBatch.set('x-user-id', userAccess.id)
+          headerBatch.set('x-user-role', userAccess.role)
 
           // ✅ RBAC: Route-based access control for tenant users
           if (!canAccessRoute(userAccess.role, req.nextUrl.pathname)) {
             const redirectPath = getUnauthorizedRedirect(userAccess.role, req.nextUrl.pathname)
             console.warn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
             url.pathname = redirectPath
+            // Fast-fail: Return immediately
             return NextResponse.redirect(url)
           }
 
         } catch (userError) {
-          console.error('Error checking user access:', userError)
-          // Continue anyway - let the app handle authorization
+          // Fast-fail: Log error but continue - let the app handle authorization
+          console.warn('Error checking user access, continuing:', userError)
         }
       }
     }
 
-    // Add tenant branding to the response if available
+    // Add tenant branding to the batch if available
     if (tenant.settings?.branding) {
-      res.headers.set('x-tenant-branding', JSON.stringify(tenant.settings.branding))
+      headerBatch.set('x-tenant-branding', JSON.stringify(tenant.settings.branding))
     }
+
+    // ✅ OPTIMIZATION 16: Apply all batched headers at once
+    headerBatch.forEach((value, key) => {
+      res.headers.set(key, value)
+    })
 
     // Log tenant access for analytics
     console.log(`Tenant access: ${subdomain} (${tenant.name}) - User: ${session?.user?.id || 'anonymous'}`)
@@ -499,13 +554,17 @@ export async function middleware(req: NextRequest) {
     return res
 
   } catch (error) {
+    // ✅ OPTIMIZATION 17: Fast-fail error handling
     console.error('Middleware error:', error)
 
-    // On error, redirect to main domain
+    // Fast-fail: Don't retry - redirect immediately to error page
     url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
     url.pathname = '/error'
     url.searchParams.set('message', 'middleware_error')
     return NextResponse.redirect(url)
+  } finally {
+    // Clear request cache to prevent memory leaks
+    requestCache.clear()
   }
 }
 

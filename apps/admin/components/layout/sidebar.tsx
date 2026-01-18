@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { NavigationLink } from "@/components/ui/navigation-link"
 import { Menu, ChevronRight, ChevronLeft } from "lucide-react"
 import * as Dialog from "@radix-ui/react-dialog"
 
@@ -82,7 +82,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
       <nav className="flex-1 space-y-1">
         {items.map((item) => (
           <div key={item.href}>
-            <Link
+            <NavigationLink
               href={item.href}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
@@ -104,11 +104,11 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
                   ) : null}
                 </>
               )}
-            </Link>
+            </NavigationLink>
             {!isCollapsed && item.children ? (
               <div className="ml-10 mt-1 space-y-1 border-l border-border/60 pl-4">
                 {item.children.map((child) => (
-                  <Link
+                  <NavigationLink
                     key={child.href}
                     href={child.href}
                     className={cn(
@@ -117,7 +117,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
                     )}
                   >
                     {child.label}
-                  </Link>
+                  </NavigationLink>
                 ))}
               </div>
             ) : null}
@@ -178,7 +178,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
         </div>
         <nav className="space-y-1">
           {items.map((item) => (
-            <Link
+            <NavigationLink
               key={item.href}
               href={item.href}
               className={cn(
@@ -190,7 +190,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
             >
               <span>{item.icon}</span>
               {item.label}
-            </Link>
+            </NavigationLink>
           ))}
         </nav>
       </Dialog.Content>

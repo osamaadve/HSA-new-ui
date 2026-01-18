@@ -5,6 +5,7 @@ import { Readex_Pro } from 'next/font/google'
 import { Providers } from './providers'
 import { TenantProvider } from '@/lib/tenant-context'
 import { NotificationPermissionBanner } from '@/components/notifications/notification-permission-banner'
+import { PerformanceMonitorDisplay } from '@/components/shared/performance-monitor-display'
 
 const readexPro = Readex_Pro({
   subsets: ['arabic', 'latin'],
@@ -139,6 +140,7 @@ export default function RootLayout({
           <TenantProvider initialTenant={tenantData}>
             {children}
             <NotificationPermissionBanner />
+            <PerformanceMonitorDisplay />
           </TenantProvider>
         </Providers>
       </body>

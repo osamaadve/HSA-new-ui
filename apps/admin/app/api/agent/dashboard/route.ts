@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAgentContext } from '@/lib/api/with-schema-context'
+import { cachedJsonResponse, cachePresets } from '@/lib/utils/cache-headers'
 
 // =====================================================
 // Agent Dashboard API
@@ -134,7 +135,9 @@ export const GET = withAgentContext(async (request, context) => {
       slaCompliance: slaStats.resolution_compliance
     })
 
-    return NextResponse.json({ data: dashboardData })
+    // Return response with cache headers for dashboard data
+    // 30 second cache with 60 second stale-while-revalidate
+    return cachedJsonResponse({ data: dashboardData }, cachePresets.dashboard)
 
   } catch (error) {
     console.error('Agent dashboard API error:', error)

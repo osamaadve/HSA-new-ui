@@ -11,7 +11,7 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import {
@@ -27,6 +27,7 @@ import { SLATrendsChart } from '@/components/dashboard/sla-trends-chart'
 import { TeamPerformanceTable } from '@/components/dashboard/team-performance-table'
 import { BarChart } from '@/components/charts/bar-chart'
 import { useManagerDashboardRealtime } from '@/lib/hooks/use-ticket-realtime'
+import { useManagerDashboard } from '@/lib/hooks/use-dashboard-data'
 
 interface DashboardData {
     kpis: {
@@ -86,35 +87,24 @@ const itemVariants = {
 
 export default function ManagerDashboardPage() {
     const router = useRouter()
-    const [data, setData] = useState<DashboardData | null>(null)
-    const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-    // Real-time subscription for dashboard stats refresh
-    useManagerDashboardRealtime(() => loadDashboard())
+    // Use SWR hook for dashboard data with cache-first loading
+    const { dashboard: data, isLoading: loading, mutate } = useManagerDashboard()
 
-    useEffect(() => {
-        loadDashboard()
-        // Auto-refresh every 5 minutes
-        const interval = setInterval(loadDashboard, 5 * 60 * 1000)
-        return () => clearInterval(interval)
-    }, [])
+    // Real-time subscription for dashboard stats refresh - trigger revalidation
+    useManagerDashboardRealtime(() => {
+        mutate()
+        setLastUpdated(new Date())
+    })
 
-    const loadDashboard = async (isManualRefresh = false) => {
+    const handleManualRefresh = async () => {
+        setRefreshing(true)
         try {
-            if (isManualRefresh) setRefreshing(true)
-
-            const response = await fetch('/api/manager/dashboard')
-            if (!response.ok) throw new Error('Failed to load dashboard')
-
-            const result = await response.json()
-            setData(result.data)
+            await mutate()
             setLastUpdated(new Date())
-        } catch (error) {
-            console.error('Error loading dashboard:', error)
         } finally {
-            setLoading(false)
             setRefreshing(false)
         }
     }
@@ -178,7 +168,7 @@ export default function ManagerDashboardPage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => loadDashboard(true)}
+                        onClick={handleManualRefresh}
                         disabled={refreshing}
                         className="gap-2"
                     >
