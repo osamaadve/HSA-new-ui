@@ -1,0 +1,85 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { landingPageSectionSchema } from '@/lib/validations/landing-page'
+import { z } from 'zod'
+
+/**
+ * PATCH /api/admin/tenants/[id]/landing-page/sections/[sectionId]
+ * Update a landing page section
+ */
+export const PATCH = withSystemAdminContext(
+    async (request: NextRequest, context, { params }) => {
+        const sectionId = params.sectionId
+        const supabase = createSupabaseAdminClient()
+
+        try {
+            const body = await request.json()
+            const validated = landingPageSectionSchema.partial().parse(body)
+
+            const { data, error } = await supabase
+                .from('landing_page_sections')
+                .update(validated)
+                .eq('id', sectionId)
+                .select()
+                .single()
+
+            if (error) {
+                console.error('Error updating section:', error)
+                return NextResponse.json(
+                    { error: 'Failed to update section' },
+                    { status: 500 }
+                )
+            }
+
+            return NextResponse.json(data)
+        } catch (error) {
+            if (error instanceof z.ZodError) {
+                return NextResponse.json(
+                    { error: 'Validation failed', details: error.errors },
+                    { status: 400 }
+                )
+            }
+
+            console.error('Section PATCH error:', error)
+            return NextResponse.json(
+                { error: 'Internal server error' },
+                { status: 500 }
+            )
+        }
+    }
+)
+
+/**
+ * DELETE /api/admin/tenants/[id]/landing-page/sections/[sectionId]
+ * Delete a landing page section
+ */
+export const DELETE = withSystemAdminContext(
+    async (request: NextRequest, context, { params }) => {
+        const sectionId = params.sectionId
+        const supabase = createSupabaseAdminClient()
+
+        try {
+            const { error } = await supabase
+                .from('landing_page_sections')
+                .delete()
+                .eq('id', sectionId)
+
+            if (error) {
+                console.error('Error deleting section:', error)
+                return NextResponse.json(
+                    { error: 'Failed to delete section' },
+                    { status: 500 }
+                )
+            }
+
+            return NextResponse.json({ success: true })
+        } catch (error) {
+            console.error('Section DELETE error:', error)
+            return NextResponse.json(
+                { error: 'Internal server error' },
+                { status: 500 }
+            )
+        }
+    }
+)

@@ -42,6 +42,7 @@ import { IntegrationsTab } from "@/components/tenants/tabs/integrations-tab"
 import { NotificationSettingsTab } from "@/components/tenants/tabs/notification-settings-tab"
 import { BusinessSettingsTab } from "@/components/tenants/tabs/business-settings-tab"
 import { EscalationSettingsTab } from "@/components/tenants/tabs/escalation-settings-tab"
+import { LandingPageTab } from "@/components/tenants/tabs/landing-page-tab"
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -169,6 +170,7 @@ export default function TenantDetailPage() {
                             <TabsTrigger value="notifications">الإشعارات</TabsTrigger>
                             <TabsTrigger value="escalation">التصعيد</TabsTrigger>
                             <TabsTrigger value="settings">الإعدادات</TabsTrigger>
+                            <TabsTrigger value="landing-page">الصفحة المقصودة</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-4">
@@ -302,6 +304,10 @@ export default function TenantDetailPage() {
                                     <BusinessSettingsTab tenant={tenant} />
                                 </CardContent>
                             </Card>
+                        </TabsContent>
+
+                        <TabsContent value="landing-page">
+                            <LandingPageTab tenant={tenant} />
                         </TabsContent>
                     </Tabs>
                 </div>
