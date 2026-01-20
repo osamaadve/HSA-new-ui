@@ -17,7 +17,8 @@ services:
         max-file: '10'
 
     ports:
-      - '127.0.0.1:3005:3000/tcp'
+      # Bind to all IPs for browser access (per WAHA docs: https://waha.devlike.pro/blog/waha-on-docker/)
+      - '3005:3000/tcp'
 
     volumes:
       # Store sessions in the .sessions folder (comment it if you're using MongoDB)
