@@ -191,10 +191,13 @@ async function handleMessageEvent(
     }
 
     // Resolve contact (creates if new, returns auth status)
+    // Determine reply address (use rawChatId for NOWEB @lid format)
+    const replyAddress = message.rawChatId || message.from
+
     const contact = await resolveContact(supabase, tenantId, message.from, message.contactName)
     if (!contact) {
         console.error('Failed to resolve contact:', message.from)
-        await sendFallbackMessage(provider, message.from, 'ai_error')
+        await sendFallbackMessage(provider, replyAddress, 'ai_error')
         return
     }
 
@@ -203,7 +206,7 @@ async function handleMessageEvent(
     const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout)
     if (!session) {
         console.error('Failed to get/create session')
-        await sendFallbackMessage(provider, message.from, 'ai_error')
+        await sendFallbackMessage(provider, replyAddress, 'ai_error')
         return
     }
 
@@ -219,32 +222,47 @@ async function handleMessageEvent(
     const context = await buildAIContext(supabase, schemaName, contact, session, channelConfig)
 
     // Call AI chat RAG
+    // Use contact_id as fallback user_id for unauthenticated WhatsApp users
+    const effectiveUserId = contact.user_id || `whatsapp:${contact.contact_id}`
+    
     let aiResponse: AIResponse
     try {
         aiResponse = await callAIChatRag(
             tenantId,
             session.session_id,
-            contact.user_id,
+            effectiveUserId,
             sanitizedText,
             context
         )
     } catch (error) {
         console.error('AI chat error:', error)
-        await sendFallbackMessage(provider, message.from, 'ai_error')
+        await sendFallbackMessage(provider, replyAddress, 'ai_error')
 
         // Create escalation ticket for failed AI
         await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId)
         return
     }
 
+    // Validate AI response
+    const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
+    if (!responseText) {
+        console.error('AI response empty or missing:', JSON.stringify(aiResponse))
+        await sendFallbackMessage(provider, replyAddress, 'ai_error')
+        return
+    }
+
+    // Use rawChatId for replying (preserves @lid format for NOWEB engine)
+    const replyTo = replyAddress
+    console.log('Sending AI response:', { to: message.from, rawChatId: message.rawChatId, replyTo, textLength: responseText.length })
+
     // Send AI response via WhatsApp
-    const sendResult = await provider.sendTextMessage(message.from, aiResponse.response)
+    const sendResult = await provider.sendTextMessage(replyTo, responseText)
 
     // Store AI response
     await storeMessage(supabase, schemaName, {
         sessionId: session.session_id,
         role: 'assistant',
-        content: aiResponse.response,
+        content: responseText,
         externalMessageId: sendResult.messageId,
         deliveryStatus: sendResult.success ? 'sent' : 'failed',
         metadata: {
