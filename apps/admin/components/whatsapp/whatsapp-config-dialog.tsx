@@ -10,7 +10,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
 import { Loader2, RefreshCw, CheckCircle2, XCircle, QrCode, Smartphone } from "lucide-react"
+import { WhatsAppSessionControls } from "./whatsapp-session-controls"
 
 interface WhatsAppConfigDialogProps {
     open: boolean
@@ -172,6 +174,22 @@ export function WhatsAppConfigDialog({
                                 <span dir="ltr">{sessionStatus.phoneNumber}</span>
                             </p>
                         </div>
+                    )}
+
+                    {/* Session Controls */}
+                    {sessionStatus?.status !== "not_configured" && sessionStatus?.status !== "incomplete_config" && (
+                        <>
+                            <Separator />
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium">إدارة الجلسة</p>
+                                <WhatsAppSessionControls
+                                    tenantId={tenantId}
+                                    sessionStatus={sessionStatus?.status || "disconnected"}
+                                    isConnected={sessionStatus?.isConnected || false}
+                                    onStatusChange={fetchStatus}
+                                />
+                            </div>
+                        </>
                     )}
 
                     {/* QR Code Section */}

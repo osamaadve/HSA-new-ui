@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { Slack, Mail, Webhook, MessageSquare } from "lucide-react"
+import { Slack, Mail, Webhook, MessageSquare, Loader2 } from "lucide-react"
 import { WhatsAppConfigDialog } from "@/components/whatsapp/whatsapp-config-dialog"
 
 interface IntegrationsTabProps {
@@ -25,8 +25,9 @@ interface Integration {
     name: string
     description: string
     icon: React.ReactNode
-    status: "connected" | "disconnected" | "configured"
+    status: "connected" | "disconnected" | "configured" | "scanning"
     enabled: boolean
+    loading?: boolean
 }
 
 export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
@@ -63,8 +64,49 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             icon: <MessageSquare className="h-6 w-6" />,
             status: "disconnected",
             enabled: false,
+            loading: true,
         },
     ])
+
+    // Fetch WhatsApp status on mount and when dialog closes
+    const fetchWhatsAppStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/agent/whatsapp/session-status?tenantId=${tenant.id}`)
+            const data = await response.json()
+            
+            let status: "connected" | "disconnected" | "scanning" = "disconnected"
+            if (data.isConnected) {
+                status = "connected"
+            } else if (data.needsQrScan) {
+                status = "scanning"
+            }
+            
+            setIntegrations(prev => prev.map(int => 
+                int.id === "whatsapp" 
+                    ? { ...int, status, enabled: data.isConnected, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch WhatsApp status:", error)
+            setIntegrations(prev => prev.map(int => 
+                int.id === "whatsapp" 
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
+    useEffect(() => {
+        fetchWhatsAppStatus()
+    }, [fetchWhatsAppStatus])
+
+    // Refresh status when dialog closes
+    const handleWhatsAppDialogChange = (open: boolean) => {
+        setWhatsappDialogOpen(open)
+        if (!open) {
+            fetchWhatsAppStatus()
+        }
+    }
 
     const toggleIntegration = (id: string) => {
         setIntegrations(integrations.map(int =>
@@ -84,6 +126,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             case "connected": return "متصل"
             case "configured": return "مكون"
             case "disconnected": return "غير متصل"
+            case "scanning": return "في انتظار المسح"
             default: return status
         }
     }
@@ -102,12 +145,16 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                                     <div>
                                         <CardTitle className="text-base">{integration.name}</CardTitle>
                                         <div className="flex items-center gap-2 mt-1">
-                                            <Badge
-                                                variant={integration.status === "connected" ? "default" : "secondary"}
-                                                className="text-xs font-normal"
-                                            >
-                                                {getStatusLabel(integration.status)}
-                                            </Badge>
+                                            {integration.loading ? (
+                                                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                                            ) : (
+                                                <Badge
+                                                    variant={integration.status === "connected" ? "default" : integration.status === "scanning" ? "secondary" : "secondary"}
+                                                    className={`text-xs font-normal ${integration.status === "connected" ? "bg-green-500" : ""}`}
+                                                >
+                                                    {getStatusLabel(integration.status)}
+                                                </Badge>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -138,7 +185,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             {/* WhatsApp Config Dialog */}
             <WhatsAppConfigDialog
                 open={whatsappDialogOpen}
-                onOpenChange={setWhatsappDialogOpen}
+                onOpenChange={handleWhatsAppDialogChange}
                 tenantId={tenant.id}
             />
         </>
