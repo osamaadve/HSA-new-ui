@@ -27,16 +27,20 @@ interface WAHAMessagePayload {
     payload: {
         id: string
         timestamp: number
-        from: string
-        to: string
-        body: string
-        hasMedia: boolean
+        from?: string       // WEBJS engine
+        to?: string         // WEBJS engine
+        chatId?: string     // NOWEB engine uses this instead of from/to
+        body?: string
+        text?: string       // NOWEB engine uses 'text' instead of 'body'
+        hasMedia?: boolean
         mediaUrl?: string
-        fromMe: boolean
-        // Profile info
+        fromMe?: boolean
+        // Profile info - varies by engine
         _data?: {
             notifyName?: string
         }
+        // NOWEB engine contact info
+        from_name?: string
     }
 }
 
@@ -100,7 +104,20 @@ export class WAHAProvider implements WhatsAppProvider {
     // =====================================================
 
     async sendTextMessage(to: string, text: string): Promise<SendResult> {
-        const chatId = this.formatChatId(to)
+        // Validate text is provided
+        if (!text || typeof text !== 'string' || text.trim().length === 0) {
+            console.error('WAHA sendText: text is required', { to, text })
+            return {
+                success: false,
+                error: 'Text message is required',
+                errorCode: 'INVALID_TEXT'
+            }
+        }
+
+        // If 'to' already contains @ (raw chatId format), use it directly
+        // Otherwise, format it as a phone number chatId
+        const chatId = to.includes('@') ? to : this.formatChatId(to)
+        console.log('WAHA sendText:', { to, chatId, textLength: text.length, isRawChatId: to.includes('@') })
 
         try {
             const response = await fetch(`${this.serverUrl}/api/sendText`, {
@@ -199,16 +216,28 @@ export class WAHAProvider implements WhatsAppProvider {
             return null
         }
 
+        // Handle different engine payload formats:
+        // - WEBJS uses: from, to, body
+        // - NOWEB uses: chatId, text, from_name
+        const fromChatId = msg.from || msg.chatId || ''
+        const toChatId = msg.to || msg.chatId || ''
+        const messageText = msg.body || msg.text || ''
+        const contactName = msg._data?.notifyName || msg.from_name || undefined
+
+        // Log the raw chatId for debugging
+        console.log('WAHA parseMessage:', { fromChatId, toChatId, hasLid: fromChatId.includes('@lid') })
+
         const parsedMessage: ParsedMessage = {
             messageId: msg.id,
-            from: this.extractPhoneFromChatId(msg.from),
-            to: this.extractPhoneFromChatId(msg.to),
-            text: msg.body || '',
+            from: this.extractPhoneFromChatId(fromChatId),
+            to: this.extractPhoneFromChatId(toChatId),
+            text: messageText,
             timestamp: new Date(msg.timestamp * 1000),
-            isFromMe: msg.fromMe,
+            isFromMe: msg.fromMe || false,
             hasMedia: msg.hasMedia || false,
             mediaUrl: msg.mediaUrl,
-            contactName: msg._data?.notifyName,
+            contactName: contactName,
+            rawChatId: fromChatId,  // Preserve original chatId for replying
             rawPayload: payload,
         }
 
@@ -460,7 +489,10 @@ export class WAHAProvider implements WhatsAppProvider {
         return `${digits}@c.us`
     }
 
-    extractPhoneFromChatId(chatId: string): string {
+    extractPhoneFromChatId(chatId: string | undefined | null): string {
+        if (!chatId) {
+            return ''
+        }
         // Extract from format: 966XXXXXXXXX@c.us or 966XXXXXXXXX@s.whatsapp.net
         const match = chatId.match(/^(\d+)@/)
         if (match) {

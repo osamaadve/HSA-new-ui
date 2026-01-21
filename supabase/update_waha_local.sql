@@ -41,6 +41,8 @@ SET
         '{waha_api_key}',
         '"7f3a9c2d8e1b6f4a5c0d9e8b7a6f5c4d3e2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f"'::jsonb
     ),
+    -- Webhook secret for signature verification (must match WAHA session config)
+    webhook_secret = 'hsa_waha_webhook_secret_2026',
     provider_type = 'waha',
     session_name = 'default',
     is_enabled = true,

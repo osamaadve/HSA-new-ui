@@ -31,6 +31,7 @@ export interface ParsedMessage {
     mediaCaption?: string
     location?: { lat: number; lng: number }
     contactName?: string      // WhatsApp profile name of sender
+    rawChatId?: string        // Original chatId format for replying (e.g., @lid for NOWEB)
     rawPayload: unknown       // Original payload for debugging
 }
 
