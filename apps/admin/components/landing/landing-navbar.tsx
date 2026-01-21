@@ -1,0 +1,178 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { motion, useScroll, useMotionValueEvent } from 'framer-motion'
+import { useTheme } from 'next-themes'
+import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { Menu, X } from 'lucide-react'
+
+export function LandingNavbar() {
+    const [scrolled, setScrolled] = React.useState(false)
+    const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+    const [user, setUser] = React.useState<any>(null)
+    const { scrollY } = useScroll()
+    const { theme, resolvedTheme } = useTheme()
+    const supabase = createClientComponentClient()
+
+    useMotionValueEvent(scrollY, 'change', (latest) => {
+        setScrolled(latest > 50)
+    })
+
+    React.useEffect(() => {
+        const getUser = async () => {
+            const { data: { session } } = await supabase.auth.getSession()
+            setUser(session?.user)
+        }
+        getUser()
+    }, [supabase.auth])
+
+    const navLinks = [
+        { name: 'الرئيسية', href: '#hero' },
+        { name: 'المميزات', href: '#features' },
+        { name: 'الربط والتكامل', href: '#integration' },
+        { name: 'عن المنصة', href: '#about' },
+    ]
+
+    return (
+        <motion.header
+            className={cn(
+                'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b',
+                scrolled
+                    ? 'bg-background/80 backdrop-blur-md border-border/40 shadow-sm'
+                    : 'bg-transparent border-transparent'
+            )}
+            initial={{ y: -100 }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.5 }}
+            dir="rtl"
+        >
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div className="flex h-16 items-center justify-between">
+
+                    {/* Logo */}
+                    <div className="flex-shrink-0 cursor-pointer">
+                        <Link href="/" className="flex items-center gap-3">
+                            <img
+                                src="/branding/logo-gradient-d.svg"
+                                alt="Madad Logo"
+                                className="h-10 w-auto block dark:hidden"
+                            />
+                            <img
+                                src="/branding/logo-gradient-w.svg"
+                                alt="Madad Logo"
+                                className="h-10 w-auto hidden dark:block"
+                            />
+                            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-600 dark:text-white dark:bg-none font-sans">
+                                منصة مدد
+                            </span>
+                        </Link>
+                    </div>
+
+                    {/* Desktop Nav */}
+                    <nav className="hidden md:flex items-center gap-8">
+                        {navLinks.map((link) => (
+                            <Link
+                                key={link.name}
+                                href={link.href}
+                                className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors font-sans"
+                            >
+                                {link.name}
+                            </Link>
+                        ))}
+                    </nav>
+
+                    {/* Right Side Actions */}
+                    <div className="hidden md:flex items-center gap-4">
+                        <ThemeToggle />
+                        {user ? (
+                            <Link
+                                href="/dashboard"
+                                className={cn(buttonVariants({ variant: "default" }), "rounded-full px-6 font-sans")}
+                            >
+                                لوحة التحكم
+                            </Link>
+                        ) : (
+                            <div className="flex items-center gap-2">
+                                <Link
+                                    href="/login"
+                                    className={cn(buttonVariants({ variant: "ghost" }), "rounded-full font-sans")}
+                                >
+                                    تسجيل الدخول
+                                </Link>
+                                <Link
+                                    href="/login?view=sign_up"
+                                    className={cn(buttonVariants({}), "rounded-full shadow-lg hover:shadow-xl transition-all font-sans")}
+                                >
+                                    ابـدأ الآن
+                                </Link>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Mobile Menu Button */}
+                    <div className="md:hidden flex items-center gap-4">
+                        <ThemeToggle />
+                        <button
+                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                            className="text-muted-foreground hover:text-primary"
+                        >
+                            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Mobile Menu */}
+            {mobileMenuOpen && (
+                <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="md:hidden bg-background border-b border-border/40"
+                >
+                    <div className="px-4 py-4 space-y-4 text-right">
+                        {navLinks.map((link) => (
+                            <Link
+                                key={link.name}
+                                href={link.href}
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="block text-base font-medium text-muted-foreground hover:text-primary font-sans"
+                            >
+                                {link.name}
+                            </Link>
+                        ))}
+                        <div className="pt-4 border-t border-border/20 flex flex-col gap-3">
+                            {user ? (
+                                <Link
+                                    href="/dashboard"
+                                    className={cn(buttonVariants({}), "w-full font-sans")}
+                                >
+                                    لوحة التحكم
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link
+                                        href="/login"
+                                        className={cn(buttonVariants({ variant: "outline" }), "w-full font-sans")}
+                                    >
+                                        تسجيل الدخول
+                                    </Link>
+                                    <Link
+                                        href="/login?view=sign_up"
+                                        className={cn(buttonVariants({}), "w-full font-sans")}
+                                    >
+                                        ابـدأ الآن
+                                    </Link>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </motion.div>
+            )}
+        </motion.header>
+    )
+}
