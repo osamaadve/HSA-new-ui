@@ -1,29 +1,20 @@
-import { redirect } from 'next/navigation'
-import { createServerComponentClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { LandingNavbar } from '@/components/landing/landing-navbar'
+import { HeroSection } from '@/components/landing/hero-section'
+import { FeaturesSection } from '@/components/landing/features-section'
+import { AboutSection } from '@/components/landing/about-section'
+import { LandingFooter } from '@/components/landing/landing-footer'
+import { IntegrationSection } from '@/components/landing/integration-section'
 
-/**
- * Root page component
- * Redirects authenticated users to dashboard, unauthenticated to login
- */
-export default async function RootPage() {
-  const supabase = createServerComponentClient({ cookies })
-  
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-
-    if (session) {
-      // User is authenticated, redirect to dashboard
-      redirect('/dashboard')
-    } else {
-      // User is not authenticated, redirect to login
-      redirect('/login')
-    }
-  } catch (error) {
-    console.error('Error checking session:', error)
-    // On error, redirect to login
-    redirect('/login')
-  }
+export default function RootPage() {
+  return (
+    <main className="min-h-screen bg-background">
+      <LandingNavbar />
+      <HeroSection />
+      <FeaturesSection />
+      <IntegrationSection />
+      <AboutSection />
+      <LandingFooter />
+    </main>
+  )
 }
+
