@@ -82,7 +82,15 @@ export const POST = withSchemaContext(async (request, context) => {
         hasError: !!data?.error,
         error: data?.error,
         sessionId: data?.session_id,
-        keys: data ? Object.keys(data) : []
+        keys: data ? Object.keys(data) : [],
+        // NEW: Log ticket_suggestion details for debugging
+        ticketSuggestion: data?.ticket_suggestion ? {
+          should_create_ticket: data.ticket_suggestion.should_create_ticket,
+          confidence: data.ticket_suggestion.confidence,
+          subject: data.ticket_suggestion.subject?.slice(0, 50),
+          category_name: data.ticket_suggestion.category_name,
+          subcategory_name: data.ticket_suggestion.subcategory_name,
+        } : null
       }))
 
       // If the edge function returns a full response (non-streaming fallback)

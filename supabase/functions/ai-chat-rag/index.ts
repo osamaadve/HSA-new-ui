@@ -1101,11 +1101,18 @@ function formatBusinessHoursForPrompt(context: BusinessHoursContext): string {
     prompt += `1. رحب بالعميل بشكل ودي واحترافي\n`
     prompt += `2. اشكره على تواصله معنا\n`
     prompt += `3. أخبره بلطف أننا في عطلة رسمية اليوم (${context.holidayName})\n`
-    prompt += `4. طمئنه أن طلبه مهم وسيتم التعامل معه فور عودة فريق الدعم\n`
-    prompt += `5. إذا كان الأمر عاجلاً، ساعده بإنشاء تذكرة وأكد أنها ستكون أولوية عند العودة\n`
-    prompt += `6. لا تعد بأوقات استجابة محددة خلال العطلة\n`
-    prompt += `\nنموذج رد:\n`
-    prompt += `"شكراً لتواصلك معنا! نحن حالياً في عطلة ${context.holidayName}. سيتم التعامل مع طلبك بكل اهتمام فور عودة فريق الدعم. هل تريد أن أساعدك بإنشاء تذكرة لضمان متابعة طلبك؟"\n`
+    prompt += `4. اسأله عن مشكلته أو احتياجه - ما الذي يحتاج مساعدة به؟\n`
+    prompt += `5. اجمع المعلومات الضرورية: (اسمه، رقم هاتفه/إيميله، وصف المشكلة بالتفصيل)\n`
+    prompt += `6. بعد جمع المعلومات الكافية، اقترح إنشاء تذكرة\n`
+    prompt += `7. لا تعد بأوقات استجابة محددة خلال العطلة\n`
+    prompt += `\n⚠️ مهم جداً: لا تقترح إنشاء تذكرة إلا بعد:\n`
+    prompt += `- فهم المشكلة بوضوح\n`
+    prompt += `- الحصول على اسم العميل (أو على الأقل سؤاله عنه)\n`
+    prompt += `- الحصول على طريقة تواصل (هاتف أو إيميل)\n`
+    prompt += `\nنموذج رد للترحيب الأول:\n`
+    prompt += `"شكراً لتواصلك معنا! نحن حالياً في عطلة ${context.holidayName}. كيف يمكنني مساعدتك؟ ما المشكلة التي تواجهها؟"\n`
+    prompt += `\nنموذج رد بعد جمع المعلومات:\n`
+    prompt += `"فهمت مشكلتك. سيتم التعامل مع طلبك بكل اهتمام فور عودة فريق الدعم. هل تريد أن أساعدك بإنشاء تذكرة لضمان متابعة طلبك؟"\n`
     
   } else if (!context.isWithinBusinessHours) {
     // OUTSIDE BUSINESS HOURS SCENARIO
@@ -1117,14 +1124,21 @@ function formatBusinessHoursForPrompt(context: BusinessHoursContext): string {
     prompt += `1. رحب بالعميل بشكل ودي\n`
     prompt += `2. اشكره على تواصله معنا\n`
     prompt += `3. أخبره بشفافية أن فريق الدعم غير متواجد حالياً\n`
-    prompt += `4. أكد له أن رسالته وصلت وستتم متابعتها\n`
-    prompt += `5. اقترح إنشاء تذكرة دعم لضمان المتابعة\n`
-    prompt += `6. لا تعد باستجابة فورية أو حل سريع\n`
-    prompt += `7. اذكر متى سيتم التعامل مع طلبه (${context.nextAvailable || 'في ساعات العمل'})\n`
-    prompt += `\nنموذج رد:\n`
-    prompt += `"أهلاً بك! شكراً لتواصلك معنا. فريق الدعم غير متواجد حالياً، لكن رسالتك وصلتنا. `
-    prompt += `سيتم التعامل مع طلبك ${context.nextAvailable ? `بدءاً من ${context.nextAvailable}` : 'في أقرب وقت خلال ساعات العمل'}. `
-    prompt += `هل تريد أن أنشئ لك تذكرة لضمان متابعة طلبك؟"\n`
+    prompt += `4. اسأله عن مشكلته أو احتياجه - ما الذي يحتاج مساعدة به؟\n`
+    prompt += `5. اجمع المعلومات الضرورية: (اسمه، رقم هاتفه/إيميله، وصف المشكلة بالتفصيل)\n`
+    prompt += `6. بعد جمع المعلومات الكافية، اقترح إنشاء تذكرة دعم\n`
+    prompt += `7. لا تقترح إنشاء تذكرة قبل فهم المشكلة وجمع المعلومات الأساسية\n`
+    prompt += `8. لا تعد باستجابة فورية أو حل سريع\n`
+    prompt += `\n⚠️ مهم جداً: لا تقترح إنشاء تذكرة إلا بعد:\n`
+    prompt += `- فهم المشكلة بوضوح\n`
+    prompt += `- الحصول على اسم العميل (أو على الأقل سؤاله عنه)\n`
+    prompt += `- الحصول على طريقة تواصل (هاتف أو إيميل)\n`
+    prompt += `\nنموذج رد للترحيب الأول:\n`
+    prompt += `"أهلاً بك! شكراً لتواصلك معنا. فريق الدعم غير متواجد حالياً، لكن يسعدني مساعدتك. `
+    prompt += `كيف يمكنني مساعدتك؟ ما المشكلة التي تواجهها؟"\n`
+    prompt += `\nنموذج رد بعد جمع المعلومات:\n`
+    prompt += `"فهمت مشكلتك. سيتم التعامل مع طلبك ${context.nextAvailable ? `بدءاً من ${context.nextAvailable}` : 'في أقرب وقت خلال ساعات العمل'}. `
+    prompt += `هل تريد أن أنشئ لك تذكرة دعم لضمان متابعة طلبك؟"\n`
     
   } else {
     // WITHIN BUSINESS HOURS - SUPPORT AVAILABLE
@@ -2284,19 +2298,25 @@ assistant: ${assistantResponse}
 
 === DECISION RULES ===
 
-CREATE TICKET (should_create_ticket = true) ONLY when:
+SPECIAL CASE - ASSISTANT PREPARING TICKET:
+If the assistant's last response contains "سأقوم بإعداد تذكرة" or "prepare the support ticket":
+→ This means the AI has already determined a ticket should be created
+→ should_create_ticket = true (unless problem description is completely missing)
+→ Use confidence 0.7-0.9 based on how complete the information is
+→ Extract whatever problem details are available from the conversation
+
+GENERAL RULES:
+CREATE TICKET (should_create_ticket = true) when:
 ✓ Customer described a clear, actionable problem
-✓ Sufficient context gathered (what happened, where, who is affected)
-✓ Conversation has moved past initial information gathering
-✓ Assistant is NOT currently asking clarifying questions
+✓ Basic context available (what issue/request they have)
 ✓ Customer has confirmed or clearly expressed desire for resolution
+✓ OR: Assistant explicitly said they are preparing/creating a ticket
 
 DO NOT CREATE TICKET (should_create_ticket = false) when:
-✗ Assistant just asked a follow-up question
-✗ Problem description is vague or incomplete
-✗ Customer is just asking a general question (FAQ-type)
-✗ This is early in conversation (first 2 messages)
-✗ Customer hasn't provided enough details to act on
+✗ Assistant just asked a follow-up question (ends with ?)
+✗ No problem or request has been described at all
+✗ Customer is just greeting or saying hello
+✗ This is literally the first message with no problem statement
 
 === ACCURACY REQUIREMENTS ===
 • Subject/description MUST reflect ONLY what customer actually said
@@ -2325,6 +2345,18 @@ Respond with ONLY a valid JSON object:
 
 IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket MUST be false.`
 
+  // Helper to parse ticket suggestion from AI response text
+  const parseTicketSuggestion = (text: string): TicketSuggestion | null => {
+    if (!text) return null
+    // Extract JSON from response (handle markdown code blocks)
+    let jsonStr = text
+    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1]
+    }
+    return JSON.parse(jsonStr.trim()) as TicketSuggestion
+  }
+
   try {
     // P6-07: Use key rotation for ticket analysis
     const response = await fetchGeminiWithKeyRotation(
@@ -2339,26 +2371,63 @@ IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket
     )
 
     if (!response.ok) {
-      console.error('Ticket analysis failed:', await response.text())
-      return null
+      const errorText = await response.text()
+      console.error('Ticket analysis Gemini failed:', errorText)
+      throw new Error('Gemini failed for ticket analysis')
     }
 
     const data = await response.json()
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text
-
-    if (!text) return null
-
-    // Extract JSON from response (handle markdown code blocks)
-    let jsonStr = text
-    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/)
-    if (jsonMatch) {
-      jsonStr = jsonMatch[1]
+    return parseTicketSuggestion(text)
+  } catch (geminiError) {
+    // P6-08: Try Groq fallback for ticket analysis
+    console.warn('P6-08: Gemini failed for ticket analysis, trying Groq fallback')
+    
+    if (!GROQ_ENABLED || GROQ_API_KEYS.length === 0) {
+      console.error('P6-08: Groq fallback not available for ticket analysis')
+      return null
     }
 
-    const suggestion = JSON.parse(jsonStr.trim()) as TicketSuggestion
-    return suggestion
-  } catch (error) {
-    console.error('Error analyzing for ticket:', error)
+    // Try each Groq key
+    for (let i = 0; i < GROQ_API_KEYS.length; i++) {
+      const keyIndex = (currentGroqKeyIndex + i) % GROQ_API_KEYS.length
+      const apiKey = GROQ_API_KEYS[keyIndex]
+      const keyEnd = apiKey.slice(-4)
+
+      try {
+        console.log(`P6-08: Trying Groq key ${i + 1} (...${keyEnd}) for ticket analysis`)
+        
+        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              { role: 'user', content: analysisPrompt }
+            ],
+            temperature: 0.2,
+            max_tokens: 1000,
+          }),
+        })
+
+        if (groqResponse.ok) {
+          const data = await groqResponse.json()
+          const text = data.choices?.[0]?.message?.content
+          if (text) {
+            console.log(`P6-08: Groq fallback successful for ticket analysis`)
+            currentGroqKeyIndex = (keyIndex + 1) % GROQ_API_KEYS.length
+            return parseTicketSuggestion(text)
+          }
+        }
+      } catch (groqError) {
+        console.error(`P6-08: Groq key ${i + 1} failed for ticket analysis:`, groqError)
+      }
+    }
+
+    console.error('P6-08: All Groq keys failed for ticket analysis')
     return null
   }
 }
