@@ -163,6 +163,13 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             cell: ({ row }) => row.original.team_name || "-",
         },
         {
+            accessorKey: "district_name",
+            header: "المديرية",
+            cell: ({ row }) => (row.original as any).district_name || (
+                <span className="text-muted-foreground">-</span>
+            ),
+        },
+        {
             accessorKey: "is_active",
             header: "الحالة",
             cell: ({ row }) => (

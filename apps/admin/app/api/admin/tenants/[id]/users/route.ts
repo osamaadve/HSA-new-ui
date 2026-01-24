@@ -19,6 +19,8 @@ const createUserSchema = z.object({
   // New fields for creating new users
   password: z.string().min(8, 'Password must be at least 8 characters').optional(),
   send_invite: z.boolean().default(true), // Send password reset email
+  // Phase 2: District support
+  district_id: z.string().uuid('Invalid district ID').optional().nullable(),
 })
 
 // Validation schema for search/filter params

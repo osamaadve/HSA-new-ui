@@ -12,6 +12,8 @@ const updateUserSchema = z.object({
     avatar_url: z.string().url('Invalid avatar URL').nullable().optional(),
     is_active: z.boolean().optional(),
     password: z.string().min(6, 'Password must be at least 6 characters').optional(),
+    // Phase 2: District support
+    district_id: z.string().uuid('Invalid district ID').nullable().optional(),
 })
 
 /**

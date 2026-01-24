@@ -1,0 +1,152 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { z } from 'zod'
+
+const createServiceSchema = z.object({
+    section_code: z.string().min(2, 'Section code must be at least 2 characters').max(20),
+    section_name_ar: z.string().min(2, 'Section name must be at least 2 characters').max(100),
+    service_name_ar: z.string().min(2, 'Service name must be at least 2 characters').max(200),
+    description_ar: z.string().optional().nullable(),
+    agency_name_ar: z.string().max(200).optional().nullable(),
+    conditions: z.array(z.string()).optional().default([]),
+    required_documents: z.array(z.string()).optional().default([]),
+    fees_text: z.string().max(100).optional().nullable(),
+    fees_amount: z.number().int().optional().nullable(),
+    duration_text: z.string().max(100).optional().nullable(),
+    duration_hours: z.number().int().optional().nullable(),
+    workflow: z.array(z.object({
+        step: z.number(),
+        text: z.string()
+    })).optional().default([]),
+    legal_reference: z.string().optional().nullable(),
+    category_id: z.string().uuid().optional().nullable(),
+    is_active: z.boolean().optional().default(true),
+})
+
+/**
+ * GET /api/admin/tenants/[id]/services
+ * List all services in tenant's service catalog
+ */
+export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+    try {
+        const tenantId = params.id
+        const searchParams = request.nextUrl.searchParams
+
+        console.log('📋 Fetching tenant services:', {
+            tenantId,
+            sectionCode: searchParams.get('section_code'),
+            search: searchParams.get('search'),
+            adminUserId: context.userId
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_get_tenant_services', {
+            p_tenant_id: tenantId,
+            p_section_code: searchParams.get('section_code'),
+            p_search_term: searchParams.get('search'),
+            p_active_only: searchParams.get('active_only') === 'true',
+        })
+
+        if (error) {
+            console.error('❌ Error fetching tenant services:', error)
+            return NextResponse.json(
+                { error: 'Failed to fetch services', details: error.message },
+                { status: 500 }
+            )
+        }
+
+        console.log('✅ Fetched tenant services:', { count: data?.data?.length || 0 })
+
+        return NextResponse.json(data)
+
+    } catch (error) {
+        console.error('❌ Unexpected error in GET /api/admin/tenants/[id]/services:', error)
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})
+
+/**
+ * POST /api/admin/tenants/[id]/services
+ * Create a new service in tenant's service catalog
+ */
+export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+    try {
+        const tenantId = params.id
+        const body = await request.json()
+        const validated = createServiceSchema.parse(body)
+
+        console.log('➕ Creating tenant service:', {
+            tenantId,
+            sectionCode: validated.section_code,
+            serviceName: validated.service_name_ar,
+            adminUserId: context.userId
+        })
+
+        const supabase = createSupabaseAdminClient()
+
+        const { data, error } = await supabase.rpc('admin_create_tenant_service', {
+            p_tenant_id: tenantId,
+            p_section_code: validated.section_code,
+            p_section_name_ar: validated.section_name_ar,
+            p_service_name_ar: validated.service_name_ar,
+            p_description_ar: validated.description_ar,
+            p_agency_name_ar: validated.agency_name_ar,
+            p_conditions: validated.conditions,
+            p_required_documents: validated.required_documents,
+            p_fees_text: validated.fees_text,
+            p_fees_amount: validated.fees_amount,
+            p_duration_text: validated.duration_text,
+            p_duration_hours: validated.duration_hours,
+            p_workflow: validated.workflow,
+            p_legal_reference: validated.legal_reference,
+            p_category_id: validated.category_id,
+            p_is_active: validated.is_active,
+        })
+
+        if (error) {
+            console.error('❌ Error creating tenant service:', error)
+            return NextResponse.json(
+                { error: 'Failed to create service', details: error.message },
+                { status: 500 }
+            )
+        }
+
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to create service' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Created tenant service:', { id: data.id })
+
+        return NextResponse.json(data, { status: 201 })
+
+    } catch (error) {
+        console.error('❌ Unexpected error in POST /api/admin/tenants/[id]/services:', error)
+
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { error: 'Validation failed', details: error.errors },
+                { status: 400 }
+            )
+        }
+
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})

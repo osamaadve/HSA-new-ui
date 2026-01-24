@@ -1,0 +1,341 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { ColumnDef } from "@tanstack/react-table"
+import { Plus, MoreHorizontal, FileText, Pencil, Trash2, BookOpen, Filter } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { DataTable } from "@/components/ui/data-table"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { useToast } from "@/components/ui/use-toast"
+import { Tenant } from "@/lib/types/tenant"
+import { CreateServiceModal } from "../create-service-modal"
+import { EditServiceModal } from "../edit-service-modal"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+
+// Section codes for civil services
+const SECTION_CODES = [
+    { value: "all", label: "جميع الأقسام" },
+    { value: "traffic", label: "المرور والنقل" },
+    { value: "civil_id", label: "الأحوال المدنية" },
+    { value: "real_estate", label: "العقارات والمساحة" },
+    { value: "labor", label: "العمل والشؤون الاجتماعية" },
+    { value: "health", label: "الصحة" },
+    { value: "education", label: "التعليم" },
+    { value: "commerce", label: "التجارة والصناعة" },
+    { value: "general", label: "خدمات عامة" },
+]
+
+interface ServiceCatalogEntry {
+    id: string
+    section_code: string
+    section_name_ar: string
+    service_name_ar: string
+    description_ar: string | null
+    agency_name_ar: string | null
+    conditions: string[]
+    required_documents: string[]
+    fees_text: string | null
+    fees_amount: number | null
+    duration_text: string | null
+    duration_hours: number | null
+    workflow: { step: number; text: string }[]
+    legal_reference: string | null
+    category_id: string | null
+    category_name: string | null
+    is_active: boolean
+    created_at: string
+}
+
+interface ServiceCatalogTabProps {
+    tenant: Tenant
+}
+
+export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
+    const { toast } = useToast()
+    const [services, setServices] = useState<ServiceCatalogEntry[]>([])
+    const [loading, setLoading] = useState(true)
+    const [search, setSearch] = useState("")
+    const [sectionFilter, setSectionFilter] = useState("all")
+    const [createModalOpen, setCreateModalOpen] = useState(false)
+    const [editModalOpen, setEditModalOpen] = useState(false)
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    const [selectedService, setSelectedService] = useState<ServiceCatalogEntry | null>(null)
+    const [generatingArticle, setGeneratingArticle] = useState<string | null>(null)
+
+    const fetchServices = async () => {
+        try {
+            setLoading(true)
+            const params = new URLSearchParams()
+            if (search) params.set("search", search)
+            if (sectionFilter && sectionFilter !== "all") params.set("section_code", sectionFilter)
+
+            const response = await fetch(`/api/admin/tenants/${tenant.id}/services?${params}`)
+            if (!response.ok) throw new Error("Failed to fetch services")
+            const data = await response.json()
+            if (data.success) {
+                setServices(data.data || [])
+            } else {
+                throw new Error(data.error || "Failed to fetch services")
+            }
+        } catch (error) {
+            console.error("Error fetching services:", error)
+            toast({
+                title: "خطأ",
+                description: "فشل في تحميل كتالوج الخدمات",
+                variant: "destructive",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        fetchServices()
+    }, [tenant.id, sectionFilter])
+
+    // Debounced search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchServices()
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [search])
+
+    const handleDelete = async () => {
+        if (!selectedService) return
+        try {
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/services/${selectedService.id}`,
+                { method: "DELETE" }
+            )
+            if (!response.ok) throw new Error("Failed to delete service")
+            const data = await response.json()
+            if (data.success) {
+                toast({ title: "تم الحذف", description: "تم حذف الخدمة بنجاح" })
+                fetchServices()
+            } else {
+                throw new Error(data.error)
+            }
+        } catch (error: any) {
+            toast({
+                title: "خطأ",
+                description: error.message || "فشل في حذف الخدمة",
+                variant: "destructive",
+            })
+        } finally {
+            setDeleteDialogOpen(false)
+            setSelectedService(null)
+        }
+    }
+
+    const handleGenerateArticle = async (service: ServiceCatalogEntry) => {
+        try {
+            setGeneratingArticle(service.id)
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/services/${service.id}/generate-article`,
+                { method: "POST" }
+            )
+            if (!response.ok) throw new Error("Failed to generate article")
+            const data = await response.json()
+            if (data.success) {
+                toast({
+                    title: "تم إنشاء المقالة",
+                    description: "تم إنشاء مقالة قاعدة المعرفة بنجاح",
+                })
+            } else {
+                throw new Error(data.error)
+            }
+        } catch (error: any) {
+            toast({
+                title: "خطأ",
+                description: error.message || "فشل في إنشاء المقالة",
+                variant: "destructive",
+            })
+        } finally {
+            setGeneratingArticle(null)
+        }
+    }
+
+    const columns: ColumnDef<ServiceCatalogEntry>[] = [
+        {
+            accessorKey: "section_name_ar",
+            header: "القسم",
+            cell: ({ row }) => (
+                <Badge variant="outline">{row.original.section_name_ar}</Badge>
+            ),
+        },
+        {
+            accessorKey: "service_name_ar",
+            header: "اسم الخدمة",
+            cell: ({ row }) => (
+                <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium max-w-[300px] truncate">
+                        {row.original.service_name_ar}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            accessorKey: "fees_text",
+            header: "الرسوم",
+            cell: ({ row }) => row.original.fees_text || "-",
+        },
+        {
+            accessorKey: "duration_text",
+            header: "المدة",
+            cell: ({ row }) => row.original.duration_text || "-",
+        },
+        {
+            accessorKey: "category_name",
+            header: "الفئة المرتبطة",
+            cell: ({ row }) => row.original.category_name || (
+                <span className="text-muted-foreground">غير مرتبط</span>
+            ),
+        },
+        {
+            accessorKey: "is_active",
+            header: "الحالة",
+            cell: ({ row }) => (
+                <Badge variant={row.original.is_active ? "default" : "secondary"}>
+                    {row.original.is_active ? "نشط" : "غير نشط"}
+                </Badge>
+            ),
+        },
+        {
+            id: "actions",
+            cell: ({ row }) => (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => {
+                            setSelectedService(row.original)
+                            setEditModalOpen(true)
+                        }}>
+                            <Pencil className="ml-2 h-4 w-4" />
+                            تعديل
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => handleGenerateArticle(row.original)}
+                            disabled={generatingArticle === row.original.id}
+                        >
+                            <BookOpen className="ml-2 h-4 w-4" />
+                            {generatingArticle === row.original.id ? "جاري الإنشاء..." : "إنشاء مقالة KB"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => {
+                                setSelectedService(row.original)
+                                setDeleteDialogOpen(true)
+                            }}
+                        >
+                            <Trash2 className="ml-2 h-4 w-4" />
+                            حذف
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ),
+        },
+    ]
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center gap-4">
+                <Input
+                    placeholder="بحث في الخدمات..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="max-w-sm"
+                />
+                <Select value={sectionFilter} onValueChange={setSectionFilter}>
+                    <SelectTrigger className="w-[200px]">
+                        <Filter className="h-4 w-4 ml-2" />
+                        <SelectValue placeholder="القسم" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {SECTION_CODES.map((section) => (
+                            <SelectItem key={section.value} value={section.value}>
+                                {section.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                <div className="flex-1" />
+                <Button onClick={() => setCreateModalOpen(true)}>
+                    <Plus className="ml-2 h-4 w-4" />
+                    إضافة خدمة
+                </Button>
+            </div>
+
+            <DataTable
+                columns={columns}
+                data={services}
+                loading={loading}
+            />
+
+            <CreateServiceModal
+                tenantId={tenant.id}
+                open={createModalOpen}
+                onOpenChange={setCreateModalOpen}
+                onSuccess={fetchServices}
+            />
+
+            {selectedService && (
+                <EditServiceModal
+                    tenantId={tenant.id}
+                    service={selectedService}
+                    open={editModalOpen}
+                    onOpenChange={setEditModalOpen}
+                    onSuccess={fetchServices}
+                />
+            )}
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>حذف الخدمة</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            هل أنت متأكد من حذف "{selectedService?.service_name_ar}"؟ لا يمكن التراجع عن هذا الإجراء.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-destructive">
+                            حذف
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    )
+}

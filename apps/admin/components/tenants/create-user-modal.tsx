@@ -37,6 +37,7 @@ import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
+import { DistrictSelect } from "./district-select"
 
 
 // Schema for assigning existing user
@@ -48,6 +49,8 @@ const assignUserSchema = z.object({
     team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
     avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
     is_active: z.boolean().optional(),
+    // Phase 3: District support
+    district_id: z.string().uuid().optional().nullable(),
 }).refine(
     (data) => data.role !== "support_agent" || (data.team_id && data.team_id.length > 0),
     {
@@ -64,6 +67,8 @@ const createNewUserSchema = z.object({
     team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
     password: z.string().min(8, "يجب أن تكون كلمة المرور 8 أحرف على الأقل").optional().or(z.literal("")),
     send_invite: z.boolean(),
+    // Phase 3: District support
+    district_id: z.string().uuid().optional().nullable(),
 }).refine(
     (data) => data.role !== "support_agent" || (data.team_id && data.team_id.length > 0),
     {
@@ -113,6 +118,7 @@ export function CreateUserModal({
             team_id: null,
             password: "",
             send_invite: true,
+            district_id: null,
         },
     })
 
@@ -127,6 +133,7 @@ export function CreateUserModal({
             team_id: null,
             avatar_url: null,
             is_active: true,
+            district_id: null,
         },
     })
 
@@ -250,6 +257,7 @@ export function CreateUserModal({
                     team_id: values.team_id,
                     password: values.password || undefined,
                     send_invite: values.send_invite,
+                    district_id: values.district_id || null,
                 }),
             })
 
@@ -425,6 +433,29 @@ export function CreateUserModal({
                                     }}
                                 />
 
+                                {/* Phase 3: District Selector */}
+                                <FormField
+                                    control={createForm.control}
+                                    name="district_id"
+                                    render={({ field }) => (
+                                        <FormItem className="col-span-1 md:col-span-2">
+                                            <FormLabel>المديرية (اختياري)</FormLabel>
+                                            <FormControl>
+                                                <DistrictSelect
+                                                    tenantId={tenant.id}
+                                                    value={field.value}
+                                                    onValueChange={field.onChange}
+                                                    placeholder="اختر المديرية"
+                                                />
+                                            </FormControl>
+                                            <FormDescription>
+                                                المديرية/المنطقة الجغرافية للمستخدم
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
                                 <FormField
                                     control={createForm.control}
                                     name="password"
@@ -594,6 +625,29 @@ export function CreateUserModal({
                                             </FormItem>
                                         )
                                     }}
+                                />
+
+                                {/* Phase 3: District Selector */}
+                                <FormField
+                                    control={assignForm.control}
+                                    name="district_id"
+                                    render={({ field }) => (
+                                        <FormItem className="col-span-1 md:col-span-2">
+                                            <FormLabel>المديرية (اختياري)</FormLabel>
+                                            <FormControl>
+                                                <DistrictSelect
+                                                    tenantId={tenant.id}
+                                                    value={field.value}
+                                                    onValueChange={field.onChange}
+                                                    placeholder="اختر المديرية"
+                                                />
+                                            </FormControl>
+                                            <FormDescription>
+                                                المديرية/المنطقة الجغرافية للمستخدم
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
                                 />
 
                                 <DialogFooter className="col-span-1 md:col-span-2">

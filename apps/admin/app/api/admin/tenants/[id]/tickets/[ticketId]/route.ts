@@ -16,6 +16,9 @@ const updateTicketSchema = z.object({
     metadata: z.record(z.any()).optional(),
     due_date: z.string().datetime().optional().nullable(),
     sla_deadline: z.string().datetime().optional().nullable(),
+    // Phase 2: District and Service Catalog support
+    district_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+    service_catalog_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
 })
 
 /**

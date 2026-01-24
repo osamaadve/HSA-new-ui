@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, Save } from "lucide-react"
+import { Plus, MoreHorizontal, Save, Clock } from "lucide-react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -68,6 +68,11 @@ interface TenantCategory {
     priority_color?: string | null
     response_time_hours?: number | null
     resolution_time_hours?: number | null
+    // Phase 3: Category-level SLA
+    sla_response_hours?: number | null
+    sla_resolution_hours?: number | null
+    icon?: string | null
+    section_code?: string | null
 }
 
 interface TicketSettingsTabProps {
@@ -113,6 +118,36 @@ const categoryColumns: ColumnDef<TenantCategory>[] = [
         cell: ({ row }) => (row.original.default_team_name ? (
             <Badge variant="outline">{row.original.default_team_name}</Badge>
         ) : "-"),
+    },
+    {
+        header: "SLA",
+        id: "sla",
+        cell: ({ row }) => {
+            const cat = row.original
+            // Show category SLA if set, otherwise show priority SLA
+            const responseHours = cat.sla_response_hours || cat.response_time_hours
+            const resolutionHours = cat.sla_resolution_hours || cat.resolution_time_hours
+            const isCategorySLA = cat.sla_response_hours || cat.sla_resolution_hours
+            
+            if (!responseHours && !resolutionHours) return "-"
+            
+            return (
+                <div className={`flex flex-col gap-1 text-xs ${isCategorySLA ? '' : 'opacity-60'}`}>
+                    {responseHours && (
+                        <div className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            <span>{responseHours}س استجابة</span>
+                        </div>
+                    )}
+                    {resolutionHours && (
+                        <div className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            <span>{resolutionHours}س حل</span>
+                        </div>
+                    )}
+                </div>
+            )
+        },
     },
     {
         accessorKey: "child_count",

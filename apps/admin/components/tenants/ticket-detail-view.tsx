@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Calendar, Clock, MessageSquare, Paperclip, User, Users, Tag, Edit, Trash2 } from "lucide-react"
+import { ArrowLeft, Calendar, Clock, MessageSquare, Paperclip, User, Users, Tag, Edit, Trash2, MapPin, FileText } from "lucide-react"
 import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
@@ -55,6 +55,11 @@ interface TicketDetail {
     team_name: string | null
     source: string
     tags: string[]
+    // Phase 3
+    district_id?: string | null
+    district_name?: string | null
+    service_catalog_id?: string | null
+    service_name?: string | null
     due_date: string | null
     first_response_at: string | null
     resolved_at: string | null
@@ -364,6 +369,38 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                 </>
                             )}
 
+                            {/* Phase 3: District Info */}
+                            {ticket.district_name && (
+                                <>
+                                    <Separator />
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2 text-sm">
+                                            <MapPin className="h-4 w-4 text-muted-foreground" />
+                                            <span className="font-medium">المديرية</span>
+                                        </div>
+                                        <div className="mr-6">
+                                            <Badge variant="outline">{ticket.district_name}</Badge>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Phase 3: Service Info */}
+                            {ticket.service_name && (
+                                <>
+                                    <Separator />
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2 text-sm">
+                                            <FileText className="h-4 w-4 text-muted-foreground" />
+                                            <span className="font-medium">الخدمة</span>
+                                        </div>
+                                        <div className="mr-6">
+                                            <Badge variant="outline">{ticket.service_name}</Badge>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
                             <Separator />
 
                             <div className="space-y-2">
@@ -466,30 +503,30 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     </Card>
                 </div>
             </div>
-
-            )
+        </div>
+    )
 }
 
-            function TicketDetailSkeleton() {
+function TicketDetailSkeleton() {
     return (
-            <div className="space-y-6">
-                <div className="flex items-center gap-4">
-                    <Skeleton className="h-10 w-10" />
-                    <div className="space-y-2">
-                        <Skeleton className="h-8 w-48" />
-                        <Skeleton className="h-4 w-96" />
-                    </div>
-                </div>
-                <div className="grid gap-6 md:grid-cols-3">
-                    <div className="md:col-span-2 space-y-6">
-                        <Skeleton className="h-64" />
-                        <Skeleton className="h-96" />
-                    </div>
-                    <div className="space-y-6">
-                        <Skeleton className="h-96" />
-                        <Skeleton className="h-48" />
-                    </div>
+        <div className="space-y-6">
+            <div className="flex items-center gap-4">
+                <Skeleton className="h-10 w-10" />
+                <div className="space-y-2">
+                    <Skeleton className="h-8 w-48" />
+                    <Skeleton className="h-4 w-96" />
                 </div>
             </div>
-            )
+            <div className="grid gap-6 md:grid-cols-3">
+                <div className="md:col-span-2 space-y-6">
+                    <Skeleton className="h-64" />
+                    <Skeleton className="h-96" />
+                </div>
+                <div className="space-y-6">
+                    <Skeleton className="h-96" />
+                    <Skeleton className="h-48" />
+                </div>
+            </div>
+        </div>
+    )
 }

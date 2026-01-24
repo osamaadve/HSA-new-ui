@@ -59,6 +59,11 @@ interface TenantTicket {
     sla_deadline: string
     created_at: string
     updated_at: string
+    // Phase 3
+    district_id?: string | null
+    district_name?: string | null
+    service_catalog_id?: string | null
+    service_name?: string | null
 }
 
 interface TicketManagementTabProps {
@@ -267,6 +272,20 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                 <Badge variant="outline" className="capitalize">
                     {getSourceIcon(row.original.source)}
                 </Badge>
+            ),
+        },
+        {
+            accessorKey: "district_name",
+            header: "المديرية",
+            cell: ({ row }) => row.original.district_name || (
+                <span className="text-muted-foreground">-</span>
+            ),
+        },
+        {
+            accessorKey: "service_name",
+            header: "الخدمة",
+            cell: ({ row }) => row.original.service_name || (
+                <span className="text-muted-foreground">-</span>
             ),
         },
         {

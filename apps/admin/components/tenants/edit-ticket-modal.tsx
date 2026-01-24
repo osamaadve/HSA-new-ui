@@ -34,6 +34,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { DistrictSelect } from "./district-select"
+import { ServiceSelect } from "./service-select"
 
 const editTicketSchema = z.object({
     subject: z.string().min(3, "Subject must be at least 3 characters").max(200).optional(),
@@ -45,6 +47,9 @@ const editTicketSchema = z.object({
     team_id: z.string().uuid("Invalid team").optional().nullable(),
     source: z.enum(["web", "email", "api", "chat", "phone"]).optional(),
     due_date: z.string().optional().nullable(),
+    // Phase 3: District and service fields
+    district_id: z.string().uuid().optional().nullable(),
+    service_catalog_id: z.string().uuid().optional().nullable(),
 })
 
 type EditTicketFormValues = z.infer<typeof editTicketSchema>
@@ -67,6 +72,11 @@ interface TenantTicket {
     team_name?: string | null
     source: "web" | "email" | "api" | "chat" | "phone"
     due_date: string | null
+    // Phase 3
+    district_id?: string | null
+    district_name?: string | null
+    service_catalog_id?: string | null
+    service_name?: string | null
 }
 
 interface EditTicketModalProps {
@@ -102,6 +112,8 @@ export function EditTicketModal({
             description: "",
             status: "open",
             source: "web",
+            district_id: null,
+            service_catalog_id: null,
         },
     })
 
@@ -117,6 +129,8 @@ export function EditTicketModal({
                 team_id: ticket.team_id,
                 source: ticket.source,
                 due_date: ticket.due_date || undefined,
+                district_id: ticket.district_id || null,
+                service_catalog_id: ticket.service_catalog_id || null,
             })
         }
     }, [ticket, open, form])
@@ -410,7 +424,47 @@ export function EditTicketModal({
                             )}
                         />
 
-                        <div className="rounded-lg bg-muted p-4">
+                        {/* Phase 3: District and Service Selectors */}
+                        <FormField
+                            control={form.control}
+                            name="district_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المديرية</FormLabel>
+                                    <FormControl>
+                                        <DistrictSelect
+                                            tenantId={tenant.id}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="service_catalog_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الخدمة المرتبطة</FormLabel>
+                                    <FormControl>
+                                        <ServiceSelect
+                                            tenantId={tenant.id}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        ربط التذكرة بخدمة من كتالوج الخدمات
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <div className="rounded-lg bg-muted p-4 col-span-1 md:col-span-2">
                             <h4 className="font-medium mb-2">معلومات التذكرة</h4>
                             <div className="grid grid-cols-2 gap-2 text-sm">
                                 <div>
@@ -424,7 +478,7 @@ export function EditTicketModal({
                             </div>
                         </div>
 
-                        <DialogFooter>
+                        <DialogFooter className="col-span-1 md:col-span-2">
                             <Button
                                 type="button"
                                 variant="outline"

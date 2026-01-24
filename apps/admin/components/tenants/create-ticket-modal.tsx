@@ -35,6 +35,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
+import { DistrictSelect } from "./district-select"
+import { ServiceSelect } from "./service-select"
 
 const createTicketSchema = z.object({
     subject: z.string().min(3, "Subject must be at least 3 characters").max(200),
@@ -48,6 +50,9 @@ const createTicketSchema = z.object({
     source: z.enum(["web", "email", "api", "chat", "phone"]).default("web"),
     tags: z.array(z.string()).optional(),
     due_date: z.string().optional(),
+    // Phase 3: District and service fields
+    district_id: z.string().uuid().optional().nullable(),
+    service_catalog_id: z.string().uuid().optional().nullable(),
 })
 
 type CreateTicketFormValues = z.infer<typeof createTicketSchema>
@@ -86,6 +91,8 @@ export function CreateTicketModal({
             tags: [],
             priority_id: "",
             requester_id: "",
+            district_id: null,
+            service_catalog_id: null,
         },
     })
 
@@ -332,6 +339,46 @@ export function CreateTicketModal({
                                     </FormControl>
                                     <FormDescription>
                                         موعد نهائي اختياري لحل التذكرة
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        {/* Phase 3: District and Service Selectors */}
+                        <FormField
+                            control={form.control}
+                            name="district_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>المديرية</FormLabel>
+                                    <FormControl>
+                                        <DistrictSelect
+                                            tenantId={tenant.id}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="service_catalog_id"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>الخدمة المرتبطة</FormLabel>
+                                    <FormControl>
+                                        <ServiceSelect
+                                            tenantId={tenant.id}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        ربط التذكرة بخدمة من كتالوج الخدمات
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

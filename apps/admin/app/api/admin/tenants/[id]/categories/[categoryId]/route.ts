@@ -11,6 +11,11 @@ const updateCategorySchema = z.object({
     is_active: z.boolean().optional(),
     default_priority_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
     default_team_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
+    // Phase 2: SLA fields
+    sla_response_hours: z.number().int().positive().optional().nullable(),
+    sla_resolution_hours: z.number().int().positive().optional().nullable(),
+    icon: z.string().max(50).optional().nullable(),
+    section_code: z.string().max(20).optional().nullable(),
 })
 
 /**

@@ -18,6 +18,192 @@ export interface ApiResponse<T = any> {
   }
 }
 
+// Phase 3: Tenant Admin API Response format (from Next.js API routes)
+export interface TenantAdminResponse<T = any> {
+  success: boolean
+  data?: T
+  id?: string  // For POST create operations
+  error?: string
+  details?: string | string[]
+  total?: number  // For paginated lists
+}
+
+// Helper to handle tenant admin API responses
+export async function fetchTenantAdmin<T>(
+  url: string,
+  options?: RequestInit
+): Promise<{ data: T | null; error: string | null }> {
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers,
+      },
+    })
+
+    const result: TenantAdminResponse<T> = await response.json()
+
+    if (!response.ok) {
+      return {
+        data: null,
+        error: result.error || `Request failed with status ${response.status}`,
+      }
+    }
+
+    if (!result.success) {
+      return {
+        data: null,
+        error: result.error || 'Operation failed',
+      }
+    }
+
+    return {
+      data: result.data ?? (result.id ? ({ id: result.id } as T) : null),
+      error: null,
+    }
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : 'Network error',
+    }
+  }
+}
+
+// Phase 3: Tenant Admin API endpoints
+export const tenantAdminApi = {
+  // Districts
+  districts: {
+    list: (tenantId: string, params?: { active_only?: boolean }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.active_only) searchParams.set('active_only', 'true')
+      return fetchTenantAdmin<any[]>(
+        `/api/admin/tenants/${tenantId}/districts?${searchParams}`
+      )
+    },
+    get: (tenantId: string, districtId: string) =>
+      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/districts/${districtId}`),
+    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/districts`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (tenantId: string, districtId: string, data: any) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/districts/${districtId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    delete: (tenantId: string, districtId: string) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/districts/${districtId}`, {
+        method: 'DELETE',
+      }),
+  },
+
+  // Services
+  services: {
+    list: (tenantId: string, params?: { active_only?: boolean; section_code?: string }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.active_only) searchParams.set('active_only', 'true')
+      if (params?.section_code) searchParams.set('section_code', params.section_code)
+      return fetchTenantAdmin<any[]>(
+        `/api/admin/tenants/${tenantId}/services?${searchParams}`
+      )
+    },
+    get: (tenantId: string, serviceId: string) =>
+      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/services/${serviceId}`),
+    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/services`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (tenantId: string, serviceId: string, data: any) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/services/${serviceId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    delete: (tenantId: string, serviceId: string) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/services/${serviceId}`, {
+        method: 'DELETE',
+      }),
+    generateArticle: (tenantId: string, serviceId: string) =>
+      fetchTenantAdmin<{ article_id: string }>(`/api/admin/tenants/${tenantId}/services/${serviceId}/generate-article`, {
+        method: 'POST',
+      }),
+  },
+
+  // Categories (with SLA fields)
+  categories: {
+    list: (tenantId: string) =>
+      fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/categories`),
+    get: (tenantId: string, categoryId: string) =>
+      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`),
+    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/categories`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (tenantId: string, categoryId: string, data: any) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    delete: (tenantId: string, categoryId: string) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`, {
+        method: 'DELETE',
+      }),
+  },
+
+  // Users (with district support)
+  users: {
+    list: (tenantId: string, params?: { search?: string; role?: string; status?: string; limit?: number; offset?: number }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.search) searchParams.set('search', params.search)
+      if (params?.role) searchParams.set('role', params.role)
+      if (params?.status) searchParams.set('status', params.status)
+      if (params?.limit) searchParams.set('limit', params.limit.toString())
+      if (params?.offset) searchParams.set('offset', params.offset.toString())
+      return fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/users?${searchParams}`)
+    },
+    get: (tenantId: string, userId: string) =>
+      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/users/${userId}`),
+    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/users`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (tenantId: string, userId: string, data: any) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+  },
+
+  // Tickets (with district/service support)
+  tickets: {
+    list: (tenantId: string, params?: { search?: string; status?: string; source?: string; limit?: number; offset?: number }) => {
+      const searchParams = new URLSearchParams()
+      if (params?.search) searchParams.set('search', params.search)
+      if (params?.status) searchParams.set('status', params.status)
+      if (params?.source) searchParams.set('source', params.source)
+      if (params?.limit) searchParams.set('limit', params.limit.toString())
+      if (params?.offset) searchParams.set('offset', params.offset.toString())
+      return fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/tickets?${searchParams}`)
+    },
+    get: (tenantId: string, ticketId: string) =>
+      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`),
+    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/tickets`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (tenantId: string, ticketId: string, data: any) =>
+      fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+  },
+}
+
 export interface GenericStringError {
   message: string
 }

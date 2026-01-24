@@ -49,9 +49,11 @@ export interface UpdateTenantRequest {
 export interface TenantUser {
     id: string
     name: string
+    full_name?: string  // Phase 3: Alias for name
     email: string
     role: 'customer' | 'support_agent' | 'support_manager' | 'system_admin'
     status: 'active' | 'inactive' | 'suspended'
+    is_active?: boolean  // Phase 3: Boolean version of status
     team_id?: string
     team_name?: string
     avatar_url?: string
@@ -59,6 +61,9 @@ export interface TenantUser {
     last_login?: string
     created_at: string
     assigned_tickets_count?: number
+    // Phase 3: District support
+    district_id?: string | null
+    district_name?: string | null
 }
 
 export interface CreateTenantUserRequest {
@@ -68,6 +73,8 @@ export interface CreateTenantUserRequest {
     team_id?: string
     phone?: string
     avatar_url?: string
+    // Phase 3: District support
+    district_id?: string | null
 }
 
 export interface UpdateTenantUserRequest {
@@ -78,6 +85,8 @@ export interface UpdateTenantUserRequest {
     status?: TenantUser['status']
     phone?: string
     avatar_url?: string
+    // Phase 3: District support
+    district_id?: string | null
 }
 
 export interface EscalationSettings {
@@ -126,5 +135,103 @@ export interface UpdateTenantTeamRequest {
     settings?: TenantTeam['settings']
     escalation_settings?: EscalationSettings
     is_active?: boolean
+}
+
+// Phase 3: Ticket interface with district/service support
+export interface TenantTicket {
+    id: string
+    ticket_number: number
+    subject: string
+    description: string
+    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+    priority_id: string
+    priority_name?: string
+    category_id: string | null
+    category_name?: string | null
+    requester_id: string
+    requester_name?: string
+    requester_email?: string
+    assignee_id: string | null
+    assignee_name?: string | null
+    assignee_email?: string
+    team_id: string | null
+    team_name?: string | null
+    source: 'web' | 'email' | 'api' | 'chat' | 'phone'
+    tags?: string[]
+    metadata?: any
+    message_count?: number
+    attachment_count?: number
+    due_date?: string | null
+    first_response_at?: string | null
+    resolved_at?: string | null
+    closed_at?: string | null
+    sla_deadline?: string | null
+    created_at: string
+    updated_at: string
+    // Phase 3: District and service support
+    district_id?: string | null
+    district_name?: string | null
+    service_catalog_id?: string | null
+    service_name?: string | null
+}
+
+// Phase 3: Category interface with SLA support
+export interface TenantCategory {
+    id: string
+    name: string
+    description?: string
+    parent_id: string | null
+    parent_name?: string | null
+    is_active: boolean
+    child_count?: number
+    ticket_count?: number
+    created_at: string
+    default_priority_id?: string | null
+    default_priority_name?: string | null
+    default_team_id?: string | null
+    default_team_name?: string | null
+    priority_color?: string | null
+    response_time_hours?: number | null
+    resolution_time_hours?: number | null
+    // Phase 3: Category-level SLA
+    sla_response_hours?: number | null
+    sla_resolution_hours?: number | null
+    icon?: string | null
+    section_code?: string | null
+}
+
+// Phase 3: District interface
+export interface TenantDistrict {
+    id: string
+    code: string
+    name_ar: string
+    name_en?: string | null
+    display_order: number
+    is_active: boolean
+    created_at: string
+    updated_at: string
+}
+
+// Phase 3: Service Catalog interface
+export interface TenantService {
+    id: string
+    section_code: string
+    section_name_ar: string
+    section_name_en?: string | null
+    service_name_ar: string
+    service_name_en?: string | null
+    description_ar?: string | null
+    description_en?: string | null
+    conditions?: string[]
+    required_documents?: string[]
+    fees?: number | null
+    fees_notes?: string | null
+    duration_days?: number | null
+    legal_reference?: string | null
+    workflow?: string[]
+    is_active: boolean
+    linked_category_id?: string | null
+    created_at: string
+    updated_at: string
 }
 

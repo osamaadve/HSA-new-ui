@@ -48,6 +48,11 @@ const createCategorySchema = z.object({
     is_active: z.boolean(),
     default_priority_id: z.string().uuid("الأولوية مطلوبة").optional().nullable(),
     default_team_id: z.string().uuid("فريق غير صالح").optional().nullable(),
+    // Phase 3: SLA fields
+    sla_response_hours: z.coerce.number().int().positive().optional().nullable(),
+    sla_resolution_hours: z.coerce.number().int().positive().optional().nullable(),
+    icon: z.string().max(50).optional().nullable(),
+    section_code: z.string().max(20).optional().nullable(),
 }).refine((data) => {
     // If it's a subcategory, parent_id is required
     if (data.category_type === 'subcategory' && !data.parent_id) {
@@ -100,6 +105,10 @@ export function CreateCategoryModal({
             is_active: true,
             default_priority_id: null,
             default_team_id: null,
+            sla_response_hours: null,
+            sla_resolution_hours: null,
+            icon: null,
+            section_code: null,
         },
     })
 
@@ -144,6 +153,11 @@ export function CreateCategoryModal({
                 // Root categories don't need priority/team
                 default_priority_id: data.category_type === 'root' ? null : data.default_priority_id,
                 default_team_id: data.category_type === 'root' ? null : (data.default_team_id === 'none' ? null : data.default_team_id),
+                // Phase 3: SLA fields
+                sla_response_hours: data.sla_response_hours || null,
+                sla_resolution_hours: data.sla_resolution_hours || null,
+                icon: data.icon || null,
+                section_code: data.section_code || null,
             }
 
             const response = await fetch(`/api/admin/tenants/${tenant.id}/categories`, {
@@ -450,6 +464,59 @@ export function CreateCategoryModal({
                                 />
                             </>
                         )}
+
+                        {/* Phase 3: SLA Fields */}
+                        <div className="col-span-1 md:col-span-2 border-t pt-4 mt-2">
+                            <h4 className="text-sm font-medium mb-3">إعدادات SLA (اختياري)</h4>
+                            <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="sla_response_hours"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>SLA الاستجابة (ساعات)</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    min={1}
+                                                    placeholder="24"
+                                                    {...field}
+                                                    value={field.value || ""}
+                                                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                                />
+                                            </FormControl>
+                                            <FormDescription>
+                                                يتجاوز SLA الأولوية
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="sla_resolution_hours"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>SLA الحل (ساعات)</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    min={1}
+                                                    placeholder="72"
+                                                    {...field}
+                                                    value={field.value || ""}
+                                                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                                />
+                                            </FormControl>
+                                            <FormDescription>
+                                                الوقت المطلوب لحل التذكرة
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </div>
 
                         <FormField
                             control={form.control}

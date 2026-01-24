@@ -35,6 +35,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantUser } from "@/lib/types/tenant"
+import { DistrictSelect } from "./district-select"
 
 const formSchema = z.object({
     email: z.string().email("البريد الإلكتروني غير صالح").optional(),
@@ -44,6 +45,7 @@ const formSchema = z.object({
     avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
     is_active: z.boolean().optional(),
     password: z.string().min(6, "يجب أن تكون كلمة المرور 6 أحرف على الأقل").optional().or(z.literal('')),
+    district_id: z.string().uuid().optional().nullable(),
 })
 
 interface EditUserModalProps {
@@ -75,6 +77,7 @@ export function EditUserModal({
             avatar_url: null,
             is_active: true,
             password: "",
+            district_id: null,
         },
     })
 
@@ -89,6 +92,7 @@ export function EditUserModal({
                 avatar_url: user.avatar_url || null,
                 is_active: (user as any).status === 'active' || (user as any).is_active === true,
                 password: "",
+                district_id: (user as any).district_id || null,
             })
         }
     }, [user, open, form])
@@ -106,6 +110,7 @@ export function EditUserModal({
             if (values.role && values.role !== user.role) updates.role = values.role
             if (values.team_id !== user.team_id) updates.team_id = values.team_id
             if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
+            if (values.district_id !== (user as any).district_id) updates.district_id = values.district_id
 
             const currentStatus = (user as any).status === 'active' || (user as any).is_active === true;
             if (values.is_active !== undefined && values.is_active !== currentStatus) {
@@ -283,6 +288,29 @@ export function EditUserModal({
                                     </FormControl>
                                     <FormDescription>
                                         أدخل كلمة مرور جديدة فقط إذا أردت تغييرها
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        {/* Phase 3: District Selector */}
+                        <FormField
+                            control={form.control}
+                            name="district_id"
+                            render={({ field }) => (
+                                <FormItem className="col-span-1 md:col-span-2">
+                                    <FormLabel>المديرية (اختياري)</FormLabel>
+                                    <FormControl>
+                                        <DistrictSelect
+                                            tenantId={tenant.id}
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                            placeholder="اختر المديرية"
+                                        />
+                                    </FormControl>
+                                    <FormDescription>
+                                        المديرية/المنطقة الجغرافية للمستخدم
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

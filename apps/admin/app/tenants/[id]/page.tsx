@@ -43,6 +43,8 @@ import { NotificationSettingsTab } from "@/components/tenants/tabs/notification-
 import { BusinessSettingsTab } from "@/components/tenants/tabs/business-settings-tab"
 import { EscalationSettingsTab } from "@/components/tenants/tabs/escalation-settings-tab"
 import { LandingPageTab } from "@/components/tenants/tabs/landing-page-tab"
+import { DistrictsTab } from "@/components/tenants/tabs/districts-tab"
+import { ServiceCatalogTab } from "@/components/tenants/tabs/service-catalog-tab"
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -171,6 +173,8 @@ export default function TenantDetailPage() {
                             <TabsTrigger value="escalation">التصعيد</TabsTrigger>
                             <TabsTrigger value="settings">الإعدادات</TabsTrigger>
                             <TabsTrigger value="landing-page">الصفحة المقصودة</TabsTrigger>
+                            <TabsTrigger value="districts">المديريات</TabsTrigger>
+                            <TabsTrigger value="services">كتالوج الخدمات</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-4">
@@ -308,6 +312,34 @@ export default function TenantDetailPage() {
 
                         <TabsContent value="landing-page">
                             <LandingPageTab tenant={tenant} />
+                        </TabsContent>
+
+                        <TabsContent value="districts">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>المديريات</CardTitle>
+                                    <CardDescription>
+                                        إدارة المديريات والمناطق الجغرافية
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <DistrictsTab tenant={tenant} />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        <TabsContent value="services">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>كتالوج الخدمات</CardTitle>
+                                    <CardDescription>
+                                        إدارة كتالوج الخدمات الحكومية والمدنية
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <ServiceCatalogTab tenant={tenant} />
+                                </CardContent>
+                            </Card>
                         </TabsContent>
                     </Tabs>
                 </div>

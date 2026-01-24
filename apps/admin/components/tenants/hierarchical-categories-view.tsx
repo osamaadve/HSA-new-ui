@@ -31,6 +31,11 @@ interface TenantCategory {
     priority_color?: string | null
     response_time_hours?: number | null
     resolution_time_hours?: number | null
+    // Phase 3: Category-level SLA
+    sla_response_hours?: number | null
+    sla_resolution_hours?: number | null
+    icon?: string | null
+    section_code?: string | null
 }
 
 interface HierarchicalCategoriesViewProps {
@@ -223,20 +228,40 @@ export function HierarchicalCategoriesView({
                                             </div>
                                         )}
 
-                                        {/* Response Time */}
-                                        {subCategory.response_time_hours != null && (
-                                            <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
-                                                <Clock className="h-3 w-3" />
-                                                <span>{subCategory.response_time_hours} ساعة استجابة</span>
+                                        {/* Category SLA (overrides priority SLA) */}
+                                        {(subCategory.sla_response_hours || subCategory.sla_resolution_hours) ? (
+                                            <div className="flex items-center gap-2 flex-shrink-0">
+                                                {subCategory.sla_response_hours && (
+                                                    <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
+                                                        <Clock className="h-3 w-3" />
+                                                        <span>{subCategory.sla_response_hours}س استجابة</span>
+                                                    </div>
+                                                )}
+                                                {subCategory.sla_resolution_hours && (
+                                                    <div className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                                                        <Clock className="h-3 w-3" />
+                                                        <span>{subCategory.sla_resolution_hours}س حل</span>
+                                                    </div>
+                                                )}
                                             </div>
-                                        )}
-
-                                        {/* Resolution Time */}
-                                        {subCategory.resolution_time_hours != null && (
-                                            <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
-                                                <Clock className="h-3 w-3" />
-                                                <span>{subCategory.resolution_time_hours} ساعة حل</span>
-                                            </div>
+                                        ) : (
+                                            /* Fallback to priority SLA */
+                                            (subCategory.response_time_hours || subCategory.resolution_time_hours) && (
+                                                <div className="flex items-center gap-2 flex-shrink-0 opacity-60">
+                                                    {subCategory.response_time_hours && (
+                                                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                            <Clock className="h-3 w-3" />
+                                                            <span>{subCategory.response_time_hours}س</span>
+                                                        </div>
+                                                    )}
+                                                    {subCategory.resolution_time_hours && (
+                                                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                            <Clock className="h-3 w-3" />
+                                                            <span>{subCategory.resolution_time_hours}س</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )
                                         )}
 
                                         {/* Status Badge */}
