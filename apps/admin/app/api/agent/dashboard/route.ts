@@ -121,6 +121,10 @@ export const GET = withAgentContext(async (request, context) => {
       agent_name: agentInfo?.full_name || agentInfo?.email || '',
       team_name: agentInfo?.team_name || null,
       team_id: agentInfo?.team_id || null,
+      // NEW: District info from get_user_with_team
+      district_id: agentInfo?.district_id || null,
+      district_name: agentInfo?.district_name || null,
+      district: agentInfo?.district || null,
       // SLA compliance stats
       sla_stats: slaStats
     }

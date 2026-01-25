@@ -166,7 +166,11 @@ export const GET = withManagerContext(async (request, context) => {
       // Keep queue_stats for any components that need it
       queue_stats: queueStats || {},
       // SLA compliance stats for dashboard widget
-      sla_stats: slaStats
+      sla_stats: slaStats,
+      // NEW: District breakdown from get_manager_dashboard_stats
+      tickets_by_district: stats?.tickets_by_district || [],
+      // NEW: Section breakdown from get_manager_dashboard_stats  
+      tickets_by_section: stats?.tickets_by_section || []
     }
 
     // Return response with cache headers for dashboard data

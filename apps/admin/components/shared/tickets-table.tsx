@@ -49,6 +49,11 @@ interface Ticket {
     sla_deadline?: string
     is_escalated?: boolean
     created_at: string
+    // NEW: Civil Services fields
+    district_id?: string
+    district_name?: string
+    service_catalog_id?: string
+    service_name?: string
 }
 
 interface TicketsTableProps {
@@ -248,6 +253,7 @@ export function TicketsTable({
                             <TableHead className="text-right font-semibold h-12 w-[120px]">الأولوية</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[140px]">الحالة</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[140px]">الموظف</TableHead>
+                            <TableHead className="text-right font-semibold h-12 w-[100px]">المنطقة</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[120px]">وقت SLA</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -262,13 +268,14 @@ export function TicketsTable({
                                     <TableCell className="h-20"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
                                     <TableCell className="h-20"><Skeleton className="h-6 w-20 mx-auto" /></TableCell>
                                     <TableCell className="h-20"><Skeleton className="h-4 w-24" /></TableCell>
+                                    <TableCell className="h-20"><Skeleton className="h-4 w-16" /></TableCell>
                                     <TableCell className="h-20"><Skeleton className="h-4 w-20" /></TableCell>
                                 </TableRow>
                             ))
                         ) : tickets.length === 0 ? (
                             // Empty state
                             <TableRow>
-                                <TableCell colSpan={7} className="h-40 text-center">
+                                <TableCell colSpan={8} className="h-40 text-center">
                                     <div className="flex flex-col items-center justify-center text-muted-foreground">
                                         <Clock className="mb-3 h-10 w-10 opacity-50" />
                                         <p className="text-base font-medium">لا توجد تذاكر</p>
@@ -374,6 +381,17 @@ export function TicketsTable({
                                                 <Badge variant="outline" className="border-orange-400 text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 font-medium px-2.5 py-1">
                                                     غير مسند
                                                 </Badge>
+                                            )}
+                                        </TableCell>
+
+                                        {/* District - NEW */}
+                                        <TableCell className="py-4">
+                                            {ticket.district_name ? (
+                                                <Badge variant="outline" className="text-xs px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 border-blue-300 font-medium">
+                                                    {ticket.district_name}
+                                                </Badge>
+                                            ) : (
+                                                <span className="text-sm text-muted-foreground">-</span>
                                             )}
                                         </TableCell>
 

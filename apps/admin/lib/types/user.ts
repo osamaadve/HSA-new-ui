@@ -15,6 +15,13 @@ export interface GlobalUser {
     last_login?: string | null
     created_at: string
     updated_at?: string
+    // Team fields
+    team_id?: string | null
+    team_name?: string | null
+    // District fields (Civil Services)
+    district_id?: string | null
+    district_name?: string | null
+    assigned_tickets_count?: number
 }
 
 export interface CreateUserRequest {
@@ -24,6 +31,8 @@ export interface CreateUserRequest {
     tenant_id?: string
     phone?: string
     avatar_url?: string
+    team_id?: string
+    district_id?: string  // Civil Services district
 }
 
 export interface UpdateUserRequest {
@@ -34,4 +43,6 @@ export interface UpdateUserRequest {
     tenant_id?: string
     phone?: string
     avatar_url?: string
+    team_id?: string
+    district_id?: string  // Civil Services district
 }

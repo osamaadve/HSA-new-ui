@@ -32,6 +32,8 @@ interface DashboardStats {
         priority: { name: string; level: number; color: string } | null
         sla_deadline: string | null
         is_breached: boolean
+        // NEW: District info
+        district?: { id: string; name_ar: string } | null
     }>
     distribution: {
         open: number
@@ -51,6 +53,9 @@ interface DashboardStats {
     agent_name?: string
     team_name?: string | null
     team_id?: string | null
+    // NEW: District info
+    district_id?: string | null
+    district_name?: string | null
 }
 
 const defaultStats: DashboardStats = {
@@ -63,7 +68,10 @@ const defaultStats: DashboardStats = {
     agent_name: '',
     team_name: null,
     team_id: null,
-    sla_stats: undefined
+    sla_stats: undefined,
+    // NEW: District defaults
+    district_id: null,
+    district_name: null
 }
 
 export default function AgentDashboardPage() {
@@ -95,17 +103,29 @@ export default function AgentDashboardPage() {
                     <h1 className="text-3xl font-bold">لوحة التحكم</h1>
                     <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
                 </div>
-                {stats.team_name && (
-                    <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2 text-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                            <circle cx="9" cy="7" r="4"/>
-                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                        </svg>
-                        <span className="text-sm font-medium">{stats.team_name}</span>
-                    </div>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                    {stats.team_name && (
+                        <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2 text-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                            <span className="text-sm font-medium">{stats.team_name}</span>
+                        </div>
+                    )}
+                    {/* NEW: District badge */}
+                    {stats.district_name && (
+                        <div className="flex items-center gap-2 rounded-lg bg-blue-100 dark:bg-blue-900/20 px-4 py-2 text-blue-700 dark:text-blue-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            <span className="text-sm font-medium">{stats.district_name}</span>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* KPI Cards */}

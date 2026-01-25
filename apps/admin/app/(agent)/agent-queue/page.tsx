@@ -46,6 +46,16 @@ interface QueueTicket {
     sla_deadline: string | null
     created_at: string
     wait_time_minutes: number
+    // NEW: Civil Services fields
+    district?: {
+        id: string
+        name_ar: string
+        code: string
+    } | null
+    service?: {
+        id: string
+        service_name_ar: string
+    } | null
 }
 
 export default function AgentQueuePage() {
@@ -57,11 +67,35 @@ export default function AgentQueuePage() {
     const [loading, setLoading] = useState(true)
     const [claiming, setClaiming] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
+    // NEW: District filter
+    const [selectedDistrict, setSelectedDistrict] = useState<string>('')
+    const [districts, setDistricts] = useState<{ id: string; name: string }[]>([])
+
+    // NEW: Load districts for filter
+    useEffect(() => {
+        const loadDistricts = async () => {
+            try {
+                const response = await fetch('/api/support/districts')
+                if (response.ok) {
+                    const result = await response.json()
+                    setDistricts((result.data || []).map((d: any) => ({
+                        id: d.id,
+                        name: d.name_ar || d.name
+                    })))
+                }
+            } catch (error) {
+                console.error('Error loading districts:', error)
+            }
+        }
+        loadDistricts()
+    }, [])
 
     // Define loadQueue first with useCallback
     const loadQueue = useCallback(async () => {
         try {
-            const response = await fetch('/api/agent/queue')
+            const params = new URLSearchParams()
+            if (selectedDistrict) params.set('district_id', selectedDistrict)
+            const response = await fetch(`/api/agent/queue?${params.toString()}`)
             if (!response.ok) throw new Error('Failed to load queue')
 
             const data = await response.json()
@@ -72,7 +106,7 @@ export default function AgentQueuePage() {
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [selectedDistrict])
 
     // Real-time subscription for queue updates
     useQueueRealtime(loadQueue)

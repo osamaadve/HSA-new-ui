@@ -83,6 +83,9 @@ export const GET = withManagerContext(async (request, context) => {
           role: agent.role || 'support_agent',
           team_id: agent.team_id || null,
           team_name: agent.team_name || 'الفريق العام',
+          // NEW: District info from get_enhanced_team_performance
+          district_id: agent.district_id || null,
+          district_name: agent.district_name || null,
           status: getAgentStatus(loadPercentage),
           stats: {
             assigned: currentLoad,

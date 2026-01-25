@@ -99,6 +99,18 @@ export function TicketsTable({ tickets, onUpdate }: TicketsTableProps) {
             },
         },
         {
+            accessorKey: "district_name",
+            header: "District",
+            cell: ({ row }) => {
+                const districtName = row.original.district_name
+                return districtName ? (
+                    <span className="text-sm">{districtName}</span>
+                ) : (
+                    <span className="text-sm text-muted-foreground">-</span>
+                )
+            },
+        },
+        {
             accessorKey: "created_at",
             header: "Created",
             cell: ({ row }) => {

@@ -23,6 +23,7 @@ export const GET = withManagerContext(async (request, context) => {
     const role = searchParams.get('role')
     const status = searchParams.get('status')
     const team = searchParams.get('team')
+    const district = searchParams.get('district')  // NEW: district filter
     const sortBy = searchParams.get('sortBy') || 'created_at'
     const sortOrder = searchParams.get('sortOrder') || 'desc'
 
@@ -48,6 +49,7 @@ export const GET = withManagerContext(async (request, context) => {
         role: role || null,
         status: status || null,
         team_id: team || null,
+        district_id: district || null,  // NEW: district filter
         sortBy,
         sortOrder
       },
@@ -100,6 +102,7 @@ export const POST = withManagerContext(async (request, context) => {
       name,
       role = 'customer',
       team_id,
+      district_id,  // NEW: Civil Services district
       password,
       phone,
       settings = {}
@@ -145,6 +148,7 @@ export const POST = withManagerContext(async (request, context) => {
         name: name.trim(),
         role,
         team_id: team_id || null,
+        district_id: district_id || null,  // NEW: Civil Services district
         phone: phone || null,
         settings: {
           ...settings,
@@ -248,7 +252,7 @@ export const PATCH = withManagerContext(async (request, context) => {
     }
 
     // Validate updates
-    const allowedFields = ['name', 'role', 'status', 'team_id', 'phone', 'settings']
+    const allowedFields = ['name', 'role', 'status', 'team_id', 'district_id', 'phone', 'settings']  // Added district_id
     const validUpdates: any = {}
 
     Object.keys(updates).forEach(key => {

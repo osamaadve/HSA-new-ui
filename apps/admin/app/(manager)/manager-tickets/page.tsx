@@ -59,6 +59,11 @@ interface Ticket {
     assignee_name?: string
     requester_name?: string
     team_name?: string
+    // NEW: Civil Services fields
+    district_id?: string
+    district_name?: string
+    service_catalog_id?: string
+    service_name?: string
 }
 
 interface DashboardData {
@@ -98,6 +103,9 @@ export default function ManagerTicketsPage() {
     const [totalCount, setTotalCount] = useState(0)
     const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
     const [loadingPriorities, setLoadingPriorities] = useState(true)
+    // NEW: District filter
+    const [districts, setDistricts] = useState<{ id: string; name: string }[]>([])
+    const [selectedDistrict, setSelectedDistrict] = useState<string>('')
 
     // Enhanced Dashboard State
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
@@ -122,6 +130,7 @@ export default function ManagerTicketsPage() {
             if (selectedStatuses.length > 0) params.set('status', selectedStatuses.join(','))
             if (selectedPriorities.length > 0) params.set('priority', selectedPriorities.join(','))
             if (selectedAgent) params.set('assignee', selectedAgent)
+            if (selectedDistrict) params.set('district', selectedDistrict)  // NEW: district filter
 
             const response = await fetch(`/api/manager/tickets?${params.toString()}`)
 
@@ -139,7 +148,7 @@ export default function ManagerTicketsPage() {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent])
+    }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent, selectedDistrict])
 
     const loadDashboard = useCallback(async () => {
         try {
@@ -199,6 +208,25 @@ export default function ManagerTicketsPage() {
             }
         }
         loadAgents()
+    }, [])
+
+    // NEW: Load districts for filter
+    useEffect(() => {
+        const loadDistricts = async () => {
+            try {
+                const response = await fetch('/api/support/districts')
+                if (response.ok) {
+                    const result = await response.json()
+                    setDistricts((result.data || []).map((d: any) => ({
+                        id: d.id,
+                        name: d.name_ar || d.name
+                    })))
+                }
+            } catch (error) {
+                console.error('Error loading districts:', error)
+            }
+        }
+        loadDistricts()
     }, [])
 
     // Realtime updates for ticket changes

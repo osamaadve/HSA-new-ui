@@ -23,6 +23,7 @@ export const GET = withAgentContext(async (request, context) => {
     const { searchParams } = new URL(request.url)
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
     let teamId = searchParams.get('team_id') || null
+    const districtId = searchParams.get('district_id') || null  // NEW: district filter
     const showAll = searchParams.get('show_all') === 'true' // Allow override to see all
 
     // If no team_id provided and not requesting all, get agent's team automatically
@@ -44,6 +45,7 @@ export const GET = withAgentContext(async (request, context) => {
       {
         p_tenant_id: context.tenantId,
         p_team_id: teamId,
+        p_district_id: districtId,  // NEW: district filter
         p_limit: limit
       }
     )

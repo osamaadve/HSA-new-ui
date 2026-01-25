@@ -302,6 +302,41 @@ const EXAMPLES_CACHE = new Map<string, { examples: ChatExample[]; timestamp: num
 const EXAMPLES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 // ============================================================
+// CIVIL SERVICES INTEGRATION (Phase 4)
+// ============================================================
+// Service catalog and district context for tenants with civil services
+
+interface ServiceCatalogEntry {
+  id: string
+  name_ar: string
+  name_en: string | null
+  description_ar: string | null
+  section_code: string
+  section_name: string | null
+  category_id: string | null
+  category_name: string | null
+  fee: number | null
+  duration_days: number | null
+  required_documents: string[] | null
+}
+
+interface District {
+  id: string
+  code: string
+  name_ar: string
+  name_en: string | null
+  population: number | null
+  area_km2: number | null
+}
+
+// Caches for civil services data
+const SERVICES_CACHE = new Map<string, { services: ServiceCatalogEntry[]; timestamp: number; available: boolean }>()
+const SERVICES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
+
+const DISTRICTS_CACHE = new Map<string, { districts: District[]; timestamp: number; available: boolean }>()
+const DISTRICTS_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes - districts rarely change
+
+// ============================================================
 // P7-04: Structured Output Mode
 // ============================================================
 // JSON-based responses with action routing for predictable parsing
@@ -2060,6 +2095,10 @@ interface ContextFeatureToggles {
   enableSmartContext: boolean
   // Ticket categories context
   enableCategoryContext: boolean
+  // Civil Services: Service catalog context (Phase 4)
+  enableServiceContext: boolean
+  // Civil Services: District context (Phase 4)
+  enableDistrictContext: boolean
   // P2-05: Similar/duplicate ticket detection
   enableDuplicateDetection: boolean
   // P7-01: Intent classification layer
@@ -2087,6 +2126,8 @@ const DEFAULT_CONTEXT_TOGGLES: ContextFeatureToggles = {
   enableKnowledgeSearch: false,     // DISABLED - makes embedding API calls!
   enableSmartContext: false,        // DISABLED - makes embedding API calls!
   enableCategoryContext: true,      // No API calls - just DB
+  enableServiceContext: false,      // Civil Services - disabled by default (optional feature)
+  enableDistrictContext: false,     // Civil Services - disabled by default (optional feature)
   enableDuplicateDetection: false,
   enableIntentClassification: false, // DISABLED - makes API calls!
   enableFewShotLearning: false,
@@ -2109,6 +2150,12 @@ function getContextToggles(): Partial<ContextFeatureToggles> {
   if (Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') === 'true') result.enableKnowledgeSearch = false
   if (Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') === 'true') result.enableSmartContext = false
   if (Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') === 'true') result.enableCategoryContext = false
+  // Civil Services toggles - ENABLE with env vars (disabled by default)
+  if (Deno.env.get('CONTEXT_ENABLE_SERVICE_CONTEXT') === 'true') result.enableServiceContext = true
+  if (Deno.env.get('CONTEXT_ENABLE_DISTRICT_CONTEXT') === 'true') result.enableDistrictContext = true
+  // Also support disable (in case enabled globally but want to disable per-deployment)
+  if (Deno.env.get('CONTEXT_DISABLE_SERVICE_CONTEXT') === 'true') result.enableServiceContext = false
+  if (Deno.env.get('CONTEXT_DISABLE_DISTRICT_CONTEXT') === 'true') result.enableDistrictContext = false
   if (Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') === 'true') result.enableDuplicateDetection = false
   if (Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') === 'true') result.enableIntentClassification = false
   if (Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') === 'true') result.enableFewShotLearning = false
@@ -2254,6 +2301,172 @@ function buildCategoryContext(categories: Category[]): string {
     .join('\n')
 
   return `\nTICKET CATEGORIES:\n${categoryList}\n`
+}
+
+// ============================================================
+// CIVIL SERVICES: Service Catalog Fetch with Caching
+// ============================================================
+// Gracefully handles tenants without service_catalog table
+
+async function getServicesWithCache(
+  supabase: any,
+  tenantId: string
+): Promise<{ services: ServiceCatalogEntry[]; fromCache: boolean; available: boolean }> {
+  const now = Date.now()
+  const cached = SERVICES_CACHE.get(tenantId)
+
+  // Check if cache is valid
+  if (cached && (now - cached.timestamp) < SERVICES_CACHE_TTL_MS) {
+    console.log(`Civil Services: Using cached services (${cached.services.length} entries, available: ${cached.available})`)
+    return { services: cached.services, fromCache: true, available: cached.available }
+  }
+
+  // Fetch from database using the new RPC function
+  try {
+    const { data: servicesData, error: servicesError } = await supabase.rpc('get_services_for_ai_context', {
+      p_tenant_id: tenantId,
+    })
+
+    if (servicesError) {
+      // Check if error is due to missing table/function (tenant doesn't have civil services)
+      const errorMsg = servicesError.message || ''
+      if (errorMsg.includes('does not exist') || errorMsg.includes('not found') || servicesError.code === '42883') {
+        console.log('Civil Services: Service catalog not available for this tenant (table/function missing)')
+        SERVICES_CACHE.set(tenantId, { services: [], timestamp: now, available: false })
+        return { services: [], fromCache: false, available: false }
+      }
+      console.warn('Civil Services: Service fetch error:', servicesError)
+      // Return stale cache if available
+      if (cached) {
+        return { services: cached.services, fromCache: true, available: cached.available }
+      }
+      return { services: [], fromCache: false, available: false }
+    }
+
+    const services = servicesData?.services || []
+    const available = servicesData?.success === true
+
+    // Update cache
+    SERVICES_CACHE.set(tenantId, { services, timestamp: now, available })
+    console.log(`Civil Services: Fetched and cached ${services.length} services (available: ${available})`)
+    return { services, fromCache: false, available }
+  } catch (e) {
+    console.warn('Civil Services: Could not fetch services:', e)
+    if (cached) {
+      return { services: cached.services, fromCache: true, available: cached.available }
+    }
+    // Mark as unavailable in cache to avoid repeated failed calls
+    SERVICES_CACHE.set(tenantId, { services: [], timestamp: now, available: false })
+    return { services: [], fromCache: false, available: false }
+  }
+}
+
+// Build service catalog context string for AI prompt
+function buildServiceContext(services: ServiceCatalogEntry[]): string {
+  if (!services || services.length === 0) {
+    return ''
+  }
+
+  // Group services by section
+  const bySection = new Map<string, ServiceCatalogEntry[]>()
+  for (const svc of services) {
+    const section = svc.section_name || svc.section_code || 'عام'
+    if (!bySection.has(section)) {
+      bySection.set(section, [])
+    }
+    bySection.get(section)!.push(svc)
+  }
+
+  // Build compact formatted list
+  let result = '\nCIVIL SERVICES CATALOG:\n'
+  for (const [section, svcList] of bySection) {
+    result += `\n## ${section}\n`
+    for (const svc of svcList.slice(0, 10)) { // Limit per section to avoid huge context
+      result += `- ${svc.name_ar}`
+      if (svc.fee) result += ` (رسوم: ${svc.fee} ريال)`
+      if (svc.duration_days) result += ` [${svc.duration_days} يوم]`
+      result += '\n'
+    }
+    if (svcList.length > 10) {
+      result += `  ... و${svcList.length - 10} خدمة أخرى\n`
+    }
+  }
+  return result
+}
+
+// ============================================================
+// CIVIL SERVICES: District Fetch with Caching
+// ============================================================
+// Gracefully handles tenants without districts table
+
+async function getDistrictsWithCache(
+  supabase: any,
+  tenantId: string
+): Promise<{ districts: District[]; fromCache: boolean; available: boolean }> {
+  const now = Date.now()
+  const cached = DISTRICTS_CACHE.get(tenantId)
+
+  // Check if cache is valid
+  if (cached && (now - cached.timestamp) < DISTRICTS_CACHE_TTL_MS) {
+    console.log(`Civil Services: Using cached districts (${cached.districts.length} entries, available: ${cached.available})`)
+    return { districts: cached.districts, fromCache: true, available: cached.available }
+  }
+
+  // Fetch from database using the new RPC function
+  try {
+    const { data: districtData, error: districtError } = await supabase.rpc('get_district_info_for_ai', {
+      p_tenant_id: tenantId,
+    })
+
+    if (districtError) {
+      // Check if error is due to missing table/function
+      const errorMsg = districtError.message || ''
+      if (errorMsg.includes('does not exist') || errorMsg.includes('not found') || districtError.code === '42883') {
+        console.log('Civil Services: Districts not available for this tenant (table/function missing)')
+        DISTRICTS_CACHE.set(tenantId, { districts: [], timestamp: now, available: false })
+        return { districts: [], fromCache: false, available: false }
+      }
+      console.warn('Civil Services: District fetch error:', districtError)
+      if (cached) {
+        return { districts: cached.districts, fromCache: true, available: cached.available }
+      }
+      return { districts: [], fromCache: false, available: false }
+    }
+
+    const districts = districtData?.districts || []
+    const available = districtData?.success === true
+
+    // Update cache
+    DISTRICTS_CACHE.set(tenantId, { districts, timestamp: now, available })
+    console.log(`Civil Services: Fetched and cached ${districts.length} districts (available: ${available})`)
+    return { districts, fromCache: false, available }
+  } catch (e) {
+    console.warn('Civil Services: Could not fetch districts:', e)
+    if (cached) {
+      return { districts: cached.districts, fromCache: true, available: cached.available }
+    }
+    DISTRICTS_CACHE.set(tenantId, { districts: [], timestamp: now, available: false })
+    return { districts: [], fromCache: false, available: false }
+  }
+}
+
+// Build district context string for AI prompt
+function buildDistrictContext(districts: District[]): string {
+  if (!districts || districts.length === 0) {
+    return ''
+  }
+
+  let result = '\nAVAILABLE DISTRICTS/AREAS:\n'
+  for (const dist of districts.slice(0, 20)) { // Limit to avoid huge context
+    result += `- ${dist.name_ar}`
+    if (dist.code) result += ` (${dist.code})`
+    result += '\n'
+  }
+  if (districts.length > 20) {
+    result += `... و${districts.length - 20} منطقة أخرى\n`
+  }
+  result += '\nعند ذكر المواطن لمنطقة معينة، استخدم هذه المعلومات لتوجيه التذكرة بشكل صحيح.\n'
+  return result
 }
 
 // Analyze conversation for ticket creation
@@ -2568,12 +2781,40 @@ serve(async (req) => {
     const { categories, fromCache } = await getCategoriesWithCache(supabase, tenant_id)
     const categoriesAvailable = categories.length > 0
 
+    // 3b. Civil Services: Get services and districts if enabled (Phase 4)
+    let services: ServiceCatalogEntry[] = []
+    let servicesAvailable = false
+    if (toggles.enableServiceContext) {
+      const servicesResult = await getServicesWithCache(supabase, tenant_id)
+      services = servicesResult.services
+      servicesAvailable = servicesResult.available
+    }
+
+    let districts: District[] = []
+    let districtsAvailable = false
+    if (toggles.enableDistrictContext) {
+      const districtsResult = await getDistrictsWithCache(supabase, tenant_id)
+      districts = districtsResult.districts
+      districtsAvailable = districtsResult.available
+    }
+
     // P2-01: Build category context with fallback for empty categories (controlled by toggle)
     let categoryContext = ''
     if (toggles.enableCategoryContext) {
       categoryContext = categoriesAvailable
         ? buildCategoryContext(categories)
         : '\nNOTE: No ticket categories configured. If user wants to create a ticket, ask them to describe their issue and inform them a support agent will categorize it.\n'
+    }
+
+    // Civil Services: Build service and district context (Phase 4)
+    let serviceContext = ''
+    if (toggles.enableServiceContext && servicesAvailable) {
+      serviceContext = buildServiceContext(services)
+    }
+
+    let districtContext = ''
+    if (toggles.enableDistrictContext && districtsAvailable) {
+      districtContext = buildDistrictContext(districts)
     }
 
     // 4. Search knowledge base with query embedding (controlled by toggle)
@@ -2793,7 +3034,7 @@ When a customer needs something you cannot do (like sending a receipt, checking 
 
 === CONTEXT PROVIDED ===
 ${intentContext}${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
-${categoryContext}
+${categoryContext}${serviceContext}${districtContext}
 ${businessHoursContext}
 
 === P7-03: CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
@@ -2849,7 +3090,19 @@ ALWAYS do these things:
 ✅ Maintain a professional, friendly tone at all times
 ✅ Protect customer privacy - never repeat sensitive info unnecessarily
 ✅ When in doubt, err on the side of caution and escalate to human support
-
+${servicesAvailable || districtsAvailable ? `
+=== CIVIL SERVICES GUIDANCE ===
+${servicesAvailable ? `You have access to a CIVIL SERVICES CATALOG above. When citizens ask about:
+- Service requirements: Refer to the catalog for fees, duration, and requirements
+- How to apply: Guide them to the relevant service and offer to create a ticket
+- Service fees: Provide the fee from the catalog if available
+- Processing time: Mention the duration_days if listed` : ''}
+${districtsAvailable ? `
+When the citizen mentions a DISTRICT or AREA:
+- Note the district name for ticket routing
+- If they mention: منطقة, حي, قرية, مدينة + name → extract the location
+- Include the district in the ticket details for proper routing` : ''}
+` : ''}
 === CONFIRMATION HANDLING ===
 When customer says confirmation words like:
 - Arabic: "نعم", "أجل", "موافق", "تمام", "طيب", "اوكي", "صحيح", "ايوة", "اي"
@@ -2923,6 +3176,13 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
     }
     if (conversationSummary) {
       console.log(`P2-08: Using conversation summary (${conversationSummary.length} chars)`)
+    }
+    // Civil Services logging
+    if (servicesAvailable) {
+      console.log(`Civil Services: ${services.length} services included in context`)
+    }
+    if (districtsAvailable) {
+      console.log(`Civil Services: ${districts.length} districts included in context`)
     }
     if (conversationHistory.length > 0) {
       console.log('Last history message:', conversationHistory[conversationHistory.length - 1]?.parts?.[0]?.text?.slice(0, 100))

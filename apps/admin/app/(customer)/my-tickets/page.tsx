@@ -33,6 +33,15 @@ interface Ticket {
     updated_at: string
     unread_count?: number
     last_activity_at?: string
+    // NEW: Civil Services fields
+    district?: {
+        id: string
+        name_ar: string
+    } | null
+    service?: {
+        id: string
+        service_name_ar: string
+    } | null
 }
 
 const statusLabels: Record<string, string> = {

@@ -19,10 +19,17 @@ export const GET = withAuthenticatedContext(async (request, context) => {
       )
     }
 
+    // Parse query parameters
+    const { searchParams } = new URL(request.url)
+    const sectionCode = searchParams.get('section_code')  // NEW: filter by section
+
     // Get active categories from tenant schema
     const { data, error } = await supabase.rpc('list_ticket_categories', {
       p_tenant_id: context.tenantId,
-      p_filters: { is_active: true },
+      p_filters: { 
+        is_active: true,
+        section_code: sectionCode || null  // NEW: section filter
+      },
       p_pagination: { page: 1, limit: 100 }
     })
 

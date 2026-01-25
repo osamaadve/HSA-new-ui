@@ -225,7 +225,8 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
       role: validated.role,
       team_id: validated.team_id || null,
       avatar_url: validated.avatar_url || null,
-      is_active: validated.is_active
+      is_active: validated.is_active,
+      district_id: validated.district_id || null  // NEW: Civil Services district
     }
     
     // Call the database function to create tenant user

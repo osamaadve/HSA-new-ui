@@ -63,6 +63,23 @@ export interface Ticket {
         name: string
     }
 
+    // District fields (Civil Services)
+    district_id?: string
+    district_name?: string
+    district?: {
+        id: string
+        name_ar: string
+        code: string
+    }
+
+    // Service Catalog fields (Civil Services)
+    service_catalog_id?: string
+    service_name?: string
+    service?: {
+        id: string
+        service_name_ar: string
+    }
+
     // Timestamps
     created_at: string
     updated_at: string
@@ -115,6 +132,8 @@ export interface CreateTicketRequest {
     requester_id?: string  // Optional - defaults to current user
     assignee_id?: string
     team_id?: string
+    district_id?: string           // Civil Services district
+    service_catalog_id?: string    // Civil Services service
     source?: string
     tags?: string[]
     metadata?: Record<string, any>
@@ -128,6 +147,8 @@ export interface UpdateTicketRequest {
     category_id?: string
     assignee_id?: string
     team_id?: string
+    district_id?: string           // Civil Services district
+    service_catalog_id?: string    // Civil Services service
     tags?: string[]
     metadata?: Record<string, any>
 }

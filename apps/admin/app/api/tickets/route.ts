@@ -28,6 +28,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const category = searchParams.get('category')
     const assignee = searchParams.get('assignee')
     const team = searchParams.get('team')
+    const district = searchParams.get('district')  // NEW: district filter
     const dateFrom = searchParams.get('dateFrom')
     const dateTo = searchParams.get('dateTo')
     const sortBy = searchParams.get('sortBy') || 'created_at'
@@ -59,6 +60,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
         category: category || null,
         assignee: assignee === 'unassigned' ? null : (assignee || null),
         team: team || null,
+        district: district || null,  // NEW: district filter
         dateFrom: dateFrom || null,
         dateTo: dateTo || null,
         sortBy,
@@ -120,6 +122,8 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       requester_id,
       assignee_id,
       team_id: inputTeamId,
+      district_id,           // NEW: Civil Services district
+      service_catalog_id,    // NEW: Civil Services service
       source = 'web',
       tags = [],
       metadata = {}
@@ -238,6 +242,8 @@ export const POST = withAuthenticatedContext(async (request, context) => {
         requester_id: finalRequesterId,
         assignee_id: assignee_id || null,
         team_id: finalTeamId || null,
+        district_id: district_id || null,           // NEW: Civil Services district
+        service_catalog_id: service_catalog_id || null,  // NEW: Civil Services service
         source,
         tags,
         metadata: {
@@ -287,6 +293,27 @@ export const POST = withAuthenticatedContext(async (request, context) => {
         });
       } catch (assignError) {
         console.warn("Auto-assignment trigger failed:", assignError);
+      }
+    }
+
+    // 7. NEW: Auto-routing integration (Phase 5J)
+    // If ticket has district/service, try auto-routing to find best team/agent
+    if (data?.id && (district_id || service_catalog_id) && !assignee_id) {
+      try {
+        const { data: routingResult, error: routingError } = await supabase.rpc('auto_route_ticket', {
+          p_tenant_id: context.tenantId,
+          p_ticket_id: data.id
+        });
+        
+        if (!routingError && routingResult?.success) {
+          console.log(`[Auto-Routing] Ticket ${data.ticket_number} routed:`, {
+            team: routingResult.assigned_team_name,
+            agent: routingResult.assigned_agent_name,
+            method: routingResult.routing_method
+          });
+        }
+      } catch (routeError) {
+        console.warn("Auto-routing failed (non-critical):", routeError);
       }
     }
 

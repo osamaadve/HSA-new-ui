@@ -121,7 +121,14 @@ export const POST = withSchemaContext(async (request, context) => {
     }
 
     const body = await request.json()
-    const { subject, description, priority_id, category_id } = body
+    const { 
+      subject, 
+      description, 
+      priority_id, 
+      category_id,
+      district_id,         // NEW: Civil Services district
+      service_catalog_id   // NEW: Civil Services service
+    } = body
 
     // Validation
     if (!subject || !description) {
@@ -189,6 +196,8 @@ export const POST = withSchemaContext(async (request, context) => {
         category_id,
         requester_id: context.userId,
         team_id: finalTeamId,
+        district_id: district_id || null,           // NEW: Civil Services district
+        service_catalog_id: service_catalog_id || null,  // NEW: Civil Services service
         source: 'web',
         metadata: {
           created_via: 'customer_portal'

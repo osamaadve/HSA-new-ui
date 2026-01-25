@@ -91,7 +91,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
 
     if (isManager || isAdmin) {
       // Managers can update team members, admins can update anyone
-      const managerFields = ['name', 'role', 'status', 'team_id', 'phone', 'settings', 'email']
+      const managerFields = ['name', 'role', 'status', 'team_id', 'district_id', 'phone', 'settings', 'email']  // Added district_id
       
       Object.keys(updates).forEach(key => {
         if (managerFields.includes(key)) {

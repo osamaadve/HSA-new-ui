@@ -44,6 +44,16 @@ interface AgentTicket {
     sla_deadline: string | null
     created_at: string
     updated_at: string
+    // NEW: Civil Services fields
+    district?: {
+        id: string
+        name_ar: string
+        code: string
+    } | null
+    service?: {
+        id: string
+        service_name_ar: string
+    } | null
 }
 
 export default function AgentTicketsPage() {

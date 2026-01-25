@@ -100,6 +100,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                         assigned_tickets_count: assignedCount,
                         resolved_tickets_count: resolvedCount,
                         avg_response_minutes: avgResponseMinutes,
+                        // NEW: District info from admin_get_tenant_users
+                        district_id: member.district_id || null,
+                        district_name: member.district_name || null,
                         // Status is not tracked in database currently
                         status: member.is_active ? 'offline' : 'offline'
                     }
@@ -111,6 +114,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                         assigned_tickets_count: 0,
                         resolved_tickets_count: 0,
                         avg_response_minutes: 0,
+                        // NEW: District info
+                        district_id: member.district_id || null,
+                        district_name: member.district_name || null,
                         status: 'offline'
                     }
                 }

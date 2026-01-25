@@ -26,6 +26,7 @@ export const GET = withManagerContext(async (request, context) => {
     const status = searchParams.get('status')
     const priority = searchParams.get('priority')
     const search = searchParams.get('search')
+    const district = searchParams.get('district')  // NEW: district filter
 
     // Get tickets using the list_tickets RPC function
     const { data: tickets, error } = await supabase.rpc('list_tickets', {
@@ -35,7 +36,8 @@ export const GET = withManagerContext(async (request, context) => {
       p_filters: {
         status: status || undefined,
         priority: priority || undefined,
-        search: search || undefined
+        search: search || undefined,
+        district: district || undefined  // NEW: district filter
       },
       p_pagination: {
         page,
@@ -61,7 +63,8 @@ export const GET = withManagerContext(async (request, context) => {
       p_filters: {
         status: status || undefined,
         priority: priority || undefined,
-        search: search || undefined
+        search: search || undefined,
+        district: district || undefined  // NEW: district filter
       }
     })
 

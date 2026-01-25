@@ -19,10 +19,15 @@ export const GET = withManagerContext(async (request, context) => {
             )
         }
 
+        // Parse query parameters
+        const { searchParams } = new URL(request.url)
+        const districtId = searchParams.get('district_id') || null  // NEW: district filter
+
         // Use existing RPC function with correct parameter name (p_days_back)
         const { data, error } = await supabase.rpc('get_ticket_trends', {
             p_tenant_id: context.tenantId,
-            p_days_back: 7
+            p_days_back: 7,
+            p_district_id: districtId  // NEW: district filter
         })
 
         if (error) {

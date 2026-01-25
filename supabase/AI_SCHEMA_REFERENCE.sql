@@ -11,6 +11,9 @@
 -- Ticket Status Updates: Added solved status, client evaluation fields,
 --   ticket_status_history table, pending_status_notifications table,
 --   pending_transfer_requests table, status_permissions in teams
+-- Civil Services Updates (Phase 4): Added districts table, service_catalog table,
+--   district_id in users and tickets, service_catalog_id in tickets,
+--   SLA fields and section_code in ticket_categories
 -- 
 -- PURPOSE: This file serves as the canonical reference for AI assistants
 -- when building new features, writing queries, or understanding the 
@@ -56,9 +59,83 @@ CREATE TABLE tenant_{name}.users (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   
+  district_id uuid,                               -- FK to districts (Civil Services)
+  
   CONSTRAINT users_pkey PRIMARY KEY (id),
-  CONSTRAINT users_team_id_fkey FOREIGN KEY (team_id) REFERENCES tenant_{name}.teams(id)
+  CONSTRAINT users_team_id_fkey FOREIGN KEY (team_id) REFERENCES tenant_{name}.teams(id),
+  CONSTRAINT users_district_id_fkey FOREIGN KEY (district_id) REFERENCES tenant_{name}.districts(id)
 );
+
+-- =====================================================
+-- DISTRICTS TABLE (Civil Services)
+-- Administrative districts for location tagging
+-- =====================================================
+CREATE TABLE tenant_{name}.districts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  code character varying(50) NOT NULL UNIQUE,      -- URL-safe code: 'jabal_habashy'
+  name_ar character varying(100) NOT NULL,         -- Arabic name: 'جبل حبشي'
+  name_en character varying(100),                  -- English name: 'Jabal Habashy'
+  parent_district_id uuid,                         -- FK to self for hierarchy
+  district_type character varying(20) DEFAULT 'district'
+    CHECK (district_type IN ('governorate', 'district', 'subdistrict')),
+  display_order integer DEFAULT 0,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT districts_pkey PRIMARY KEY (id),
+  CONSTRAINT districts_parent_fkey FOREIGN KEY (parent_district_id) REFERENCES tenant_{name}.districts(id)
+);
+-- Used for: Customer location tagging, ticket routing, geographic filtering
+
+-- =====================================================
+-- SERVICE_CATALOG TABLE (Civil Services)
+-- Civil service reference data with requirements and fees
+-- =====================================================
+CREATE TABLE tenant_{name}.service_catalog (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  
+  -- Classification
+  section_code character varying(20) NOT NULL,     -- 'traffic', 'civil_id', etc.
+  section_name_ar character varying(100) NOT NULL, -- 'المرور والنقل'
+  section_name_en character varying(100),          -- 'Traffic and Transport'
+  agency_name_ar character varying(200),           -- 'الإدارة العامة للمرور'
+  
+  -- Service Details
+  service_name_ar character varying(200) NOT NULL, -- 'إصدار رخصة قيادة جديدة'
+  service_name_en character varying(200),          -- 'Issue New Driving License'
+  description_ar text,                             -- Full description
+  description_en text,
+  
+  -- Requirements (JSON arrays)
+  conditions jsonb DEFAULT '[]'::jsonb,            -- ["بلوغ 18 سنة", ...]
+  required_documents jsonb DEFAULT '[]'::jsonb,    -- ["البطاقة الشخصية", ...]
+  
+  -- Fees & Duration
+  fees_text character varying(100),                -- 'مجاني' or '2,050 ريال'
+  fees_amount integer,                             -- 2050 (numeric for filtering)
+  duration_text character varying(100),            -- 'يوم واحد'
+  duration_hours integer,                          -- 8 (for SLA calculation)
+  
+  -- Workflow Steps
+  workflow jsonb DEFAULT '[]'::jsonb,              -- [{"step":1,"text":"تقديم الطلب"},...]
+  
+  -- Linking
+  category_id uuid,                                -- FK to ticket_categories (auto-routing)
+  knowledge_article_id uuid,                       -- FK to knowledge_articles (AI/RAG)
+  
+  -- Legal & Meta
+  legal_reference text,                            -- 'قانون المرور رقم 46'
+  display_order integer DEFAULT 0,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  
+  CONSTRAINT service_catalog_pkey PRIMARY KEY (id),
+  CONSTRAINT service_catalog_category_fkey FOREIGN KEY (category_id) REFERENCES tenant_{name}.ticket_categories(id),
+  CONSTRAINT service_catalog_kb_fkey FOREIGN KEY (knowledge_article_id) REFERENCES tenant_{name}.knowledge_articles(id)
+);
+-- Used for: AI chatbot context, auto-routing, service requirements lookup
 
 -- =====================================================
 -- TEAMS TABLE
@@ -155,6 +232,13 @@ CREATE TABLE tenant_{name}.ticket_categories (
   is_active boolean NOT NULL DEFAULT true,
   default_priority_id uuid,                      -- Auto-assign priority for subcategories
   default_team_id uuid,                          -- Auto-route to team for subcategories
+  
+  -- Civil Services SLA fields (Phase 4)
+  sla_response_hours integer,                    -- Override response SLA (takes precedence over priority)
+  sla_resolution_hours integer,                  -- Override resolution SLA
+  icon character varying(50),                    -- Emoji or icon identifier for UI
+  section_code character varying(20),            -- Link to service section ('traffic', 'civil_id', etc.)
+  
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   
   CONSTRAINT ticket_categories_pkey PRIMARY KEY (id),
@@ -166,6 +250,7 @@ CREATE TABLE tenant_{name}.ticket_categories (
     REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL
 );
 -- NOTE: Subcategories (parent_id IS NOT NULL) should have default_priority_id set
+-- Civil Services: category SLA takes precedence over priority SLA when set
 
 -- =====================================================
 -- TICKETS TABLE
@@ -242,6 +327,10 @@ CREATE TABLE tenant_{name}.tickets (
   client_evaluation_rating integer               -- 1-5 star rating
     CHECK (client_evaluation_rating >= 1 AND client_evaluation_rating <= 5),
   
+  -- Civil Services (Phase 4)
+  district_id uuid,                              -- FK to districts (location tagging)
+  service_catalog_id uuid,                       -- FK to service_catalog (service linking)
+  
   -- Chat integration
   chat_session_id uuid,                          -- FK to chat_sessions
   whatsapp_contact_id uuid,                      -- FK to whatsapp_contacts (for WhatsApp tickets)
@@ -258,9 +347,13 @@ CREATE TABLE tenant_{name}.tickets (
   CONSTRAINT tickets_chat_session_id_fkey FOREIGN KEY (chat_session_id) REFERENCES tenant_{name}.chat_sessions(id),
   CONSTRAINT tickets_escalated_from_team_fkey FOREIGN KEY (escalated_from_team_id) REFERENCES tenant_{name}.teams(id) ON DELETE SET NULL,
   CONSTRAINT tickets_escalated_by_fkey FOREIGN KEY (escalated_by_user_id) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL,
-  CONSTRAINT tickets_manager_review_by_fkey FOREIGN KEY (manager_review_requested_by) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL
+  CONSTRAINT tickets_manager_review_by_fkey FOREIGN KEY (manager_review_requested_by) REFERENCES tenant_{name}.users(id) ON DELETE SET NULL,
+  -- Civil Services FKs
+  CONSTRAINT tickets_district_id_fkey FOREIGN KEY (district_id) REFERENCES tenant_{name}.districts(id),
+  CONSTRAINT tickets_service_catalog_id_fkey FOREIGN KEY (service_catalog_id) REFERENCES tenant_{name}.service_catalog(id)
 );
 -- TRIGGER: tr_reset_sla_on_reassignment resets SLA deadlines when team_id or assignee_id changes
+-- Civil Services: district_id auto-inherited from requester, category SLA takes precedence over priority SLA
 
 -- =====================================================
 -- TICKET STATUS HISTORY TABLE

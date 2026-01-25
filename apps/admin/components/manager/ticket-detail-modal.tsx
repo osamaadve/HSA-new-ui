@@ -124,6 +124,23 @@ interface TicketDetail {
     needs_manager_review?: boolean
     manager_review_reason?: string | null
 
+    // NEW: Civil Services fields
+    district_id?: string | null
+    district_name?: string | null
+    district?: {
+        id: string
+        code: string
+        name_ar: string
+        name_en?: string
+    } | null
+    service_catalog_id?: string | null
+    service_name?: string | null
+    service?: {
+        id: string
+        service_name_ar: string
+        service_name_en?: string
+    } | null
+
     // Lifecycle
     created_at: string
     updated_at: string
@@ -306,6 +323,14 @@ function normalizeTicket(data: any): TicketDetail {
         // Manager Review
         needs_manager_review: data.needs_manager_review || false,
         manager_review_reason: data.manager_review_reason,
+
+        // NEW: Civil Services fields
+        district_id: data.district?.id || data.district_id,
+        district_name: data.district?.name_ar || data.district_name,
+        district: data.district,
+        service_catalog_id: data.service?.id || data.service_catalog_id,
+        service_name: data.service?.service_name_ar || data.service_name,
+        service: data.service,
 
         // Dates
         created_at: data.created_at,
@@ -715,6 +740,26 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                                     <Tag className="h-4 w-4 text-muted-foreground" />
                                                     <span className="text-muted-foreground">الفئة:</span>
                                                     <span className="font-medium">{ticket.category_name}</span>
+                                                </div>
+                                            )}
+                                            {/* NEW: District display */}
+                                            {(ticket.district_name || ticket.district?.name_ar) && (
+                                                <div className="flex items-center gap-2">
+                                                    <Tag className="h-4 w-4 text-blue-500" />
+                                                    <span className="text-muted-foreground">المنطقة:</span>
+                                                    <Badge variant="outline" className="bg-blue-50 dark:bg-blue-900/20 border-blue-300">
+                                                        {ticket.district?.name_ar || ticket.district_name}
+                                                    </Badge>
+                                                </div>
+                                            )}
+                                            {/* NEW: Service display */}
+                                            {(ticket.service_name || ticket.service?.service_name_ar) && (
+                                                <div className="flex items-center gap-2">
+                                                    <Tag className="h-4 w-4 text-emerald-500" />
+                                                    <span className="text-muted-foreground">الخدمة:</span>
+                                                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 border-emerald-300">
+                                                        {ticket.service?.service_name_ar || ticket.service_name}
+                                                    </Badge>
                                                 </div>
                                             )}
                                             <div className="flex items-center gap-2">

@@ -37,6 +37,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { DistrictSelect } from "./district-select"
 import { ServiceSelect } from "./service-select"
+import { RoutingPreview } from "@/components/tickets/routing-preview"
 
 const createTicketSchema = z.object({
     subject: z.string().min(3, "Subject must be at least 3 characters").max(200),
@@ -384,6 +385,17 @@ export function CreateTicketModal({
                                 </FormItem>
                             )}
                         />
+
+                        {/* NEW: Auto-routing preview */}
+                        <div className="col-span-1 md:col-span-2">
+                            <RoutingPreview
+                                tenantId={tenant.id}
+                                categoryId={form.watch('category_id')}
+                                districtId={form.watch('district_id')}
+                                serviceId={form.watch('service_catalog_id')}
+                                priorityId={form.watch('priority_id')}
+                            />
+                        </div>
 
                         <DialogFooter className="col-span-1 md:col-span-2">
                             <Button

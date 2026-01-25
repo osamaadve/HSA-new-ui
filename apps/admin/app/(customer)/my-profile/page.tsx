@@ -14,7 +14,8 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useToast } from '@/components/ui/use-toast'
-import { User, Mail, Phone, Shield, Check, Ticket } from 'lucide-react'
+import { User, Mail, Phone, Shield, Check, Ticket, MapPin } from 'lucide-react'
+import { CustomerDistrictSelect } from '@/components/customer/district-select'
 import { useRouter } from 'next/navigation'
 
 interface TicketStats {
@@ -31,11 +32,13 @@ export default function CustomerProfilePage() {
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
+        district_id: null as string | null,
     })
+    const [districtName, setDistrictName] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [hasChanges, setHasChanges] = useState(false)
-    const [originalData, setOriginalData] = useState({ name: '', phone: '' })
+    const [originalData, setOriginalData] = useState({ name: '', phone: '', district_id: null as string | null })
     const [ticketStats, setTicketStats] = useState<TicketStats>({ total: 0, open: 0, closed: 0 })
 
     useEffect(() => {
@@ -46,7 +49,8 @@ export default function CustomerProfilePage() {
     useEffect(() => {
         setHasChanges(
             formData.name !== originalData.name ||
-            formData.phone !== originalData.phone
+            formData.phone !== originalData.phone ||
+            formData.district_id !== originalData.district_id
         )
     }, [formData, originalData])
 
@@ -61,9 +65,11 @@ export default function CustomerProfilePage() {
             const profile = {
                 name: data.data.name || '',
                 phone: data.data.phone || '',
+                district_id: data.data.district_id || null,
             }
             setFormData(profile)
             setOriginalData(profile)
+            setDistrictName(data.data.district_name || null)
         } catch (error) {
             console.error('Error loading profile:', error)
         } finally {
@@ -235,6 +241,23 @@ export default function CustomerProfilePage() {
                                 dir="ltr"
                                 className="h-9 text-sm"
                             />
+                        </div>
+
+                        {/* District - Civil Services Feature */}
+                        <div className="space-y-1.5">
+                            <Label className="text-sm flex items-center gap-1">
+                                <MapPin className="h-3.5 w-3.5" />
+                                المديرية
+                            </Label>
+                            <CustomerDistrictSelect
+                                value={formData.district_id}
+                                onValueChange={(value) => setFormData({ ...formData, district_id: value })}
+                            />
+                            {districtName && formData.district_id === originalData.district_id && (
+                                <p className="text-[10px] text-muted-foreground">
+                                    المديرية الحالية: {districtName}
+                                </p>
+                            )}
                         </div>
 
                         {/* Save Button */}

@@ -37,7 +37,15 @@ export const GET = withManagerContext(async (request, context) => {
             id: c.id,
             name: c.name,
             description: c.description,
-            is_active: c.is_active
+            is_active: c.is_active,
+            // NEW: SLA fields from list_ticket_categories
+            sla_response_hours: c.sla_response_hours,
+            sla_resolution_hours: c.sla_resolution_hours,
+            icon: c.icon,
+            section_code: c.section_code,
+            service_count: c.service_count,
+            default_priority_id: c.default_priority_id,
+            default_team_id: c.default_team_id
         }))
 
         return NextResponse.json({

@@ -249,7 +249,13 @@ export const GET = withManagerContext(async (request, context) => {
           tickets_resolved: a.tickets_resolved || 0,
           avg_response_minutes: a.avg_response_minutes || 0,
           satisfaction_rate: 85 // Placeholder
-        }))
+        })),
+        
+        // NEW: District breakdown from get_manager_dashboard_stats
+        tickets_by_district: analytics.summary?.tickets_by_district || [],
+        
+        // NEW: Section breakdown from get_manager_dashboard_stats
+        tickets_by_section: analytics.summary?.tickets_by_section || []
       },
       meta: {
         period_days: daysBack,

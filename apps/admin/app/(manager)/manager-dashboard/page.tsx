@@ -16,7 +16,7 @@ import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import {
     Ticket, Users2, Clock, CheckCircle2,
-    AlertTriangle, TrendingUp, RefreshCw, Calendar, BarChart3
+    AlertTriangle, TrendingUp, RefreshCw, Calendar, BarChart3, MapPin, Layers
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -67,6 +67,17 @@ interface DashboardData {
         resolution_breached: number
         resolution_compliance: number
     }
+    // NEW: Civil Services breakdown
+    tickets_by_district?: Array<{
+        district_id: string
+        district_name: string
+        ticket_count: number
+    }>
+    tickets_by_section?: Array<{
+        section_code: string
+        section_name: string
+        ticket_count: number
+    }>
 }
 
 // Animation variants
@@ -91,7 +102,8 @@ export default function ManagerDashboardPage() {
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
     // Use SWR hook for dashboard data with cache-first loading
-    const { dashboard: data, isLoading: loading, mutate } = useManagerDashboard()
+    const { dashboard, isLoading: loading, mutate } = useManagerDashboard()
+    const data = (dashboard || {}) as DashboardData
 
     // Real-time subscription for dashboard stats refresh - trigger revalidation
     useManagerDashboardRealtime(() => {
@@ -316,6 +328,79 @@ export default function ManagerDashboardPage() {
                 loading={loading}
                 onViewAll={() => router.push('/manager-team')}
             />
+
+            {/* NEW: District & Section Breakdown */}
+            {(data.tickets_by_district?.length || data.tickets_by_section?.length) ? (
+                <div className="grid gap-6 md:grid-cols-2">
+                    {/* Tickets by District */}
+                    {data.tickets_by_district && data.tickets_by_district.length > 0 && (
+                        <motion.div variants={itemVariants}>
+                            <Card>
+                                <CardHeader className="flex flex-row items-center gap-2">
+                                    <div className="rounded-lg bg-blue-500/10 p-2">
+                                        <MapPin className="h-4 w-4 text-blue-500" />
+                                    </div>
+                                    <CardTitle className="text-lg">التذاكر حسب المنطقة</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="space-y-3">
+                                        {data.tickets_by_district.slice(0, 5).map((item, idx) => (
+                                            <div key={item.district_id || idx} className="flex items-center justify-between">
+                                                <span className="text-sm font-medium">{item.district_name || 'غير محدد'}</span>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
+                                                        <div 
+                                                            className="h-full bg-blue-500 rounded-full" 
+                                                            style={{ 
+                                                                width: `${Math.min(100, (item.ticket_count / Math.max(...data.tickets_by_district!.map(d => d.ticket_count))) * 100)}%` 
+                                                            }} 
+                                                        />
+                                                    </div>
+                                                    <span className="text-sm font-bold text-blue-600 w-8 text-left">{item.ticket_count}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </motion.div>
+                    )}
+
+                    {/* Tickets by Section */}
+                    {data.tickets_by_section && data.tickets_by_section.length > 0 && (
+                        <motion.div variants={itemVariants}>
+                            <Card>
+                                <CardHeader className="flex flex-row items-center gap-2">
+                                    <div className="rounded-lg bg-emerald-500/10 p-2">
+                                        <Layers className="h-4 w-4 text-emerald-500" />
+                                    </div>
+                                    <CardTitle className="text-lg">التذاكر حسب القسم</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="space-y-3">
+                                        {data.tickets_by_section.slice(0, 5).map((item, idx) => (
+                                            <div key={item.section_code || idx} className="flex items-center justify-between">
+                                                <span className="text-sm font-medium">{item.section_name || item.section_code || 'غير محدد'}</span>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
+                                                        <div 
+                                                            className="h-full bg-emerald-500 rounded-full" 
+                                                            style={{ 
+                                                                width: `${Math.min(100, (item.ticket_count / Math.max(...data.tickets_by_section!.map(s => s.ticket_count))) * 100)}%` 
+                                                            }} 
+                                                        />
+                                                    </div>
+                                                    <span className="text-sm font-bold text-emerald-600 w-8 text-left">{item.ticket_count}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </motion.div>
+                    )}
+                </div>
+            ) : null}
 
             {/* SLA Trends Chart */}
             <SLATrendsChart className="mt-6" />

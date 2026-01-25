@@ -9,6 +9,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Upload, X, Clock, Send, Info, AlertTriangle, Calendar } from 'lucide-react'
+import { CustomerServiceSelect } from '@/components/customer/service-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -58,6 +59,7 @@ export default function NewTicketPage() {
         category_id: '',
         priority_id: '',
         description: '',
+        service_catalog_id: '' as string | null, // Civil Services: Optional service selection
     })
 
     const [errors, setErrors] = useState<Record<string, string>>({})
@@ -362,7 +364,7 @@ export default function NewTicketPage() {
     }
 
     const handleCategoryChange = (categoryId: string) => {
-        setFormData(prev => ({ ...prev, category_id: categoryId }))
+        setFormData(prev => ({ ...prev, category_id: categoryId, service_catalog_id: null }))
         const selectedCategory = categories.find(c => c.id === categoryId)
 
         if (
@@ -371,6 +373,16 @@ export default function NewTicketPage() {
         ) {
             setFormData(prev => ({ ...prev, priority_id: selectedCategory.default_priority_id! }))
         }
+    }
+
+    // Handle service selection - can auto-set category
+    const handleServiceChange = (serviceId: string | null, categoryId?: string | null) => {
+        setFormData(prev => ({
+            ...prev,
+            service_catalog_id: serviceId,
+            // Auto-set category if service has one and no category selected yet
+            category_id: (!prev.category_id && categoryId) ? categoryId : prev.category_id
+        }))
     }
 
     const selectedPriority = priorities.find(p => p.id === formData.priority_id)
@@ -530,6 +542,13 @@ export default function NewTicketPage() {
                         <p className="text-xs text-destructive">{errors.category_id}</p>
                     )}
                 </div>
+
+                {/* Service Selection - Civil Services Feature */}
+                <CustomerServiceSelect
+                    value={formData.service_catalog_id}
+                    onValueChange={handleServiceChange}
+                    categoryId={formData.category_id || undefined}
+                />
 
                 {/* Priority */}
                 {shouldShowPrioritySelector() && priorities.length > 0 && (
