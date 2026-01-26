@@ -17,11 +17,13 @@ interface DistrictStats {
 interface TicketsByDistrictProps {
     className?: string
     onDistrictClick?: (districtId: string) => void
+    activeDistrictId?: string | null  // NEW: highlight active district
 }
 
 export function TicketsByDistrict({ 
     className,
-    onDistrictClick 
+    onDistrictClick,
+    activeDistrictId  // NEW: receive active district
 }: TicketsByDistrictProps) {
     const [data, setData] = useState<DistrictStats[]>([])
     const [loading, setLoading] = useState(true)
@@ -113,7 +115,9 @@ export function TicketsByDistrict({
                             onClick={() => onDistrictClick?.(district.district_id)}
                             className={cn(
                                 "w-full text-right transition-colors rounded-lg p-2 -mx-2",
-                                onDistrictClick && "hover:bg-muted/50 cursor-pointer"
+                                onDistrictClick && "hover:bg-muted/50 cursor-pointer",
+                                // NEW: Highlight active district
+                                activeDistrictId === district.district_id && "bg-primary/10 border-l-4 border-primary"
                             )}
                         >
                             <div className="flex items-center justify-between mb-1">

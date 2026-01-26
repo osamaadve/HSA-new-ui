@@ -23,6 +23,7 @@ export const GET = withManagerContext(async (request, context) => {
     const { searchParams } = new URL(request.url)
     const daysBack = parseInt(searchParams.get('days') || '30')
     const type = searchParams.get('type') || 'all' // all, tickets, sla, agents
+    const districtId = searchParams.get('district') || null  // NEW: district filter
 
     const analytics: Record<string, any> = {}
 
@@ -38,7 +39,8 @@ export const GET = withManagerContext(async (request, context) => {
     try {
       const { data: trends } = await supabase.rpc('get_ticket_stats_comparison', {
         p_tenant_id: context.tenantId,
-        p_days_back: daysBack
+        p_days_back: daysBack,
+        p_district_id: districtId
       })
       trendData = trends
     } catch {
@@ -88,8 +90,12 @@ export const GET = withManagerContext(async (request, context) => {
     // Team performance
     if (type === 'all' || type === 'agents') {
       const { data: teamPerformance } = await supabase.rpc(
-        'get_team_performance',
-        { p_tenant_id: context.tenantId, p_days_back: daysBack }
+        'get_enhanced_team_performance',  // Use enhanced version for district support
+        { 
+          p_tenant_id: context.tenantId, 
+          p_days_back: daysBack,
+          p_district_id: districtId  // District filter support
+        }
       )
 
       // Sort by different metrics

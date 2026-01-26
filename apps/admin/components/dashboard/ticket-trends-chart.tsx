@@ -11,15 +11,18 @@ interface TicketTrendsChartProps {
         open: number
     }>
     loading?: boolean
+    districtName?: string | null  // NEW: show filtered district
 }
 
-export function TicketTrendsChart({ data, loading = false }: TicketTrendsChartProps) {
+export function TicketTrendsChart({ data, loading = false, districtName }: TicketTrendsChartProps) {
     if (loading) {
         return (
             <Card>
                 <CardHeader>
                     <CardTitle>Ticket Trends</CardTitle>
-                    <CardDescription>Created vs Resolved tickets over time</CardDescription>
+                    <CardDescription>
+                        {districtName ? `${districtName} - ` : ''}Created vs Resolved tickets over time
+                    </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex h-[300px] items-center justify-center">
@@ -34,7 +37,9 @@ export function TicketTrendsChart({ data, loading = false }: TicketTrendsChartPr
         <Card>
             <CardHeader>
                 <CardTitle>Ticket Trends</CardTitle>
-                <CardDescription>Created vs Resolved tickets over time</CardDescription>
+                <CardDescription>
+                    {districtName ? `${districtName} - ` : ''}Created vs Resolved tickets over time
+                </CardDescription>
             </CardHeader>
             <CardContent>
                 <ResponsiveContainer width="100%" height={300}>

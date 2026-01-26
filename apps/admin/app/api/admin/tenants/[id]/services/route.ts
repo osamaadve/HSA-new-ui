@@ -89,7 +89,7 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
 
         const supabase = createSupabaseAdminClient()
 
-        const { data, error } = await supabase.rpc('admin_create_tenant_service', {
+        const { data, error } = await supabase.rpc('create_service_catalog_entry', {
             p_tenant_id: tenantId,
             p_section_code: validated.section_code,
             p_section_name_ar: validated.section_name_ar,
@@ -105,7 +105,6 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             p_workflow: validated.workflow,
             p_legal_reference: validated.legal_reference,
             p_category_id: validated.category_id,
-            p_is_active: validated.is_active,
         })
 
         if (error) {

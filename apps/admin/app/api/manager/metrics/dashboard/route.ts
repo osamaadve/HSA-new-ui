@@ -14,6 +14,8 @@ export const GET = withManagerContext(async (request, context) => {
         const supabase = await createSupabaseServerClient()
         const { searchParams } = new URL(request.url)
         const daysBack = parseInt(searchParams.get('days') || '7')
+        const districtsParam = searchParams.get('districts') || null  // Multi-district support
+        const districtIds = districtsParam ? districtsParam.split(',').filter(Boolean) : null
 
         if (!context.tenantId) {
             return NextResponse.json(
@@ -78,13 +80,15 @@ export const GET = withManagerContext(async (request, context) => {
             // 2. Team/Agent performance
             supabase.rpc('get_enhanced_team_performance', {
                 p_tenant_id: context.tenantId,
-                p_days_back: daysBack
+                p_days_back: daysBack,
+                p_district_id: districtIds?.[0] || null  // District filter support
             }),
 
             // 3. Period comparison
             supabase.rpc('get_ticket_stats_comparison', {
                 p_tenant_id: context.tenantId,
-                p_days_back: daysBack
+                p_days_back: daysBack,
+                p_district_id: districtIds?.[0] || null  // TODO: Update RPC to support array
             }),
 
             // 4. Evaluation metrics
@@ -95,7 +99,8 @@ export const GET = withManagerContext(async (request, context) => {
             // 5. Ticket trends
             supabase.rpc('get_ticket_trends', {
                 p_tenant_id: context.tenantId,
-                p_days_back: daysBack
+                p_days_back: daysBack,
+                p_district_id: districtIds?.[0] || null  // TODO: Update RPC to support array
             })
         ])
 

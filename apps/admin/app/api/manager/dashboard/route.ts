@@ -58,9 +58,13 @@ export const GET = withManagerContext(async (request, context) => {
 
     // Try to get ticket trends from new function, fallback to manual calculation
     let ticketTrends: Array<{date: string, count: number, resolved: number}> = []
+    const { searchParams } = new URL(request.url)
+    const districtId = searchParams.get('district') || null  // NEW: district filter
+    
     const { data: trendsData, error: trendsError } = await supabase.rpc('get_ticket_trends', {
       p_tenant_id: context.tenantId,
-      p_days_back: 7
+      p_days_back: 7,
+      p_district_id: districtId
     })
     
     if (!trendsError && Array.isArray(trendsData)) {
@@ -89,7 +93,8 @@ export const GET = withManagerContext(async (request, context) => {
     let trendPercentages = { created_change_pct: 0, resolved_change_pct: 0, response_time_change_pct: 0 }
     const { data: comparisonData } = await supabase.rpc('get_ticket_stats_comparison', {
       p_tenant_id: context.tenantId,
-      p_days_back: 7
+      p_days_back: 7,
+      p_district_id: districtId
     })
     if (comparisonData && typeof comparisonData === 'object') {
       trendPercentages = {
