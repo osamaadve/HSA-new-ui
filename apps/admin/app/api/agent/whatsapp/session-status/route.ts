@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
 
         // Fetch the WhatsApp channel configuration
         const { data: channelData, error: channelError } = await supabase.rpc(
-            "get_whatsapp_channel_by_session",
-            { p_session_name: "default" }
+            "get_whatsapp_config",
+            { p_tenant_id: tenantId }
         )
 
         if (channelError || !channelData || channelData.length === 0) {
@@ -35,7 +35,19 @@ export async function GET(req: NextRequest) {
         }
 
         const channel = channelData[0]
+        const providerType = channel.provider_type || 'waha'
         const config = channel.config as { waha_server_url?: string; waha_api_key?: string }
+        
+        // Meta Cloud is always connected - no session management needed
+        if (providerType === 'meta_cloud') {
+            return NextResponse.json({
+                status: 'connected',
+                providerType: 'meta_cloud',
+                isConnected: true,
+                needsQrScan: false,
+                message: 'Meta Cloud API is active'
+            })
+        }
         
         const wahaUrl = config.waha_server_url
         const wahaApiKey = config.waha_api_key
@@ -44,6 +56,7 @@ export async function GET(req: NextRequest) {
         if (!wahaUrl || !wahaApiKey) {
             return NextResponse.json({
                 status: "incomplete_config",
+                providerType: 'waha',
                 isConnected: false,
                 needsQrScan: false,
                 message: "WAHA configuration incomplete"
@@ -62,6 +75,7 @@ export async function GET(req: NextRequest) {
             if (statusResponse.status === 404) {
                 return NextResponse.json({
                     status: "not_found",
+                    providerType: 'waha',
                     isConnected: false,
                     needsQrScan: true,
                     message: "Session not found - needs to be started"
@@ -69,6 +83,7 @@ export async function GET(req: NextRequest) {
             }
             return NextResponse.json({
                 status: "error",
+                providerType: 'waha',
                 isConnected: false,
                 needsQrScan: false,
                 message: `WAHA error: ${statusResponse.status}`
@@ -90,6 +105,7 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
             status: wahaStatus?.toLowerCase() || "unknown",
+            providerType: 'waha',
             isConnected,
             needsQrScan,
             phoneNumber,

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { createSupabaseClient } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -178,7 +178,7 @@ export function WhatsAppConversationPanel({
     const [error, setError] = useState<string | null>(null)
 
     const scrollRef = useRef<HTMLDivElement>(null)
-    const supabase = createClient()
+    const supabase = createSupabaseClient()
 
     // =====================================================
     // DATA FETCHING

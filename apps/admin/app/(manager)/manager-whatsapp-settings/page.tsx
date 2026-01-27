@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { createSupabaseClient } from "@/lib/supabase"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,8 +31,9 @@ import {
     QrCode,
     Wifi,
     WifiOff,
+    Info,
 } from "lucide-react"
-import { useToast } from "@/hooks/use-toast"
+import { useToast } from "@/components/ui/use-toast"
 
 // =====================================================
 // TYPES
@@ -61,9 +62,17 @@ interface WhatsAppConfig {
         messages_per_day: number
     }
     config: {
+        // WAHA fields
         waha_server_url?: string
         waha_api_key?: string
         waha_session_name?: string
+        
+        // Meta Cloud fields
+        phone_number_id?: string
+        access_token?: string
+        business_account_id?: string
+        verify_token?: string
+        app_secret?: string
     }
 }
 
@@ -103,7 +112,7 @@ export default function WhatsAppSettingsPage() {
     }>({ connected: false, checking: false })
 
     const { toast } = useToast()
-    const supabase = createClient()
+    const supabase = createSupabaseClient()
 
     // =====================================================
     // FETCH CONFIG
@@ -392,8 +401,108 @@ export default function WhatsAppSettingsPage() {
                                         />
                                     </div>
                                 </>
+                            )}{/* Meta Cloud Config */}
+                            {config.provider_type === "meta_cloud" && (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Phone Number ID</Label>
+                                        <Input
+                                            dir="ltr"
+                                            placeholder="102590736123456"
+                                            value={config.config.phone_number_id || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, phone_number_id: e.target.value }
+                                                })
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground" dir="ltr">
+                                            From WhatsApp → API Setup in Meta Developer Console
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Access Token</Label>
+                                        <Input
+                                            type="password"
+                                            placeholder="••••••••••••"
+                                            value={config.config.access_token || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, access_token: e.target.value }
+                                                })
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Permanent access token from Meta API Setup
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Business Account ID</Label>
+                                        <Input
+                                            dir="ltr"
+                                            placeholder="123456789012345"
+                                            value={config.config.business_account_id || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, business_account_id: e.target.value }
+                                                })
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            WhatsApp Business Account ID from Meta
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Verify Token</Label>
+                                        <Input
+                                            dir="ltr"
+                                            placeholder="hsa_whatsapp_verify"
+                                            value={config.config.verify_token || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, verify_token: e.target.value }
+                                                })
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Custom token for webhook verification (you create this)
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>App Secret (Optional)</Label>
+                                        <Input
+                                            type="password"
+                                            placeholder="••••••••••••"
+                                            value={config.config.app_secret || ""}
+                                            onChange={(e) =>
+                                                setConfig({
+                                                    ...config,
+                                                    config: { ...config.config, app_secret: e.target.value }
+                                                })
+                                            }
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            For webhook signature verification (recommended)
+                                        </p>
+                                    </div>
+                                    <Alert>
+                                        <Info className="h-4 w-4" />
+                                        <AlertDescription>
+                                            <strong>Setup Instructions:</strong>
+                                            <ol className="list-decimal list-inside mt-2 space-y-1 text-sm">
+                                                <li>Get credentials from Meta Developer Console</li>
+                                                <li>Save this configuration</li>
+                                                <li>Configure webhook URL in Meta Console</li>
+                                                <li>Subscribe to &quot;messages&quot; webhook field</li>
+                                            </ol>
+                                        </AlertDescription>
+                                    </Alert>
+                                </>
                             )}
-
                             {/* Phone Number */}
                             <div className="space-y-2">
                                 <Label>رقم واتساب</Label>
@@ -630,6 +739,46 @@ export default function WhatsAppSettingsPage() {
                                         </Alert>
                                     )}
                                 </>
+                            )}
+
+                            {/* Meta Cloud Status */}
+                            {config.provider_type === "meta_cloud" && (
+                                <div className="space-y-4">
+                                    <Alert>
+                                        <CheckCircle className="h-4 w-4 text-green-500" />
+                                        <AlertDescription>
+                                            <div className="space-y-2">
+                                                <p className="font-medium">Meta Cloud API متصل دائماً</p>
+                                                <p className="text-sm">
+                                                    لا حاجة لمسح QR أو إدارة الجلسات. الخدمة نشطة وجاهزة للاستخدام.
+                                                </p>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+
+                                    {config.config.phone_number_id && (
+                                        <div className="p-4 border rounded-lg space-y-2">
+                                            <Label className="text-muted-foreground">Phone Number ID</Label>
+                                            <p className="text-lg font-mono" dir="ltr">
+                                                {config.config.phone_number_id}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <Alert variant="default">
+                                        <Info className="h-4 w-4" />
+                                        <AlertDescription>
+                                            <p className="font-medium mb-1">Webhook Configuration</p>
+                                            <div className="text-sm space-y-1">
+                                                <p>Configure in Meta Developer Console:</p>
+                                                <code className="block bg-muted p-2 rounded text-xs" dir="ltr">
+                                                    https://[your-project].supabase.co/functions/v1/whatsapp-webhook
+                                                </code>
+                                                <p className="mt-2">Verify Token: <code>{config.config.verify_token || "Not set"}</code></p>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+                                </div>
                             )}
 
                             {config.phone_number && (

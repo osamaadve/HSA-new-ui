@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
 
         // Fetch the WhatsApp channel configuration
         const { data: channelData, error: channelError } = await supabase.rpc(
-            "get_whatsapp_channel_by_session",
-            { p_session_name: "default" }
+            "get_whatsapp_config",
+            { p_tenant_id: tenantId }
         )
 
         if (channelError || !channelData || channelData.length === 0) {

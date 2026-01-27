@@ -51,12 +51,70 @@ const corsHeaders = {
 // =====================================================
 
 serve(async (req) => {
-    // Handle CORS preflight
+    // Handle CORS preflight - no auth required
     if (req.method === 'OPTIONS') {
         return new Response(null, { headers: corsHeaders })
     }
 
-    // Only accept POST requests
+    // Handle Meta Cloud webhook verification (GET request) - MUST BE PUBLIC
+    // Meta doesn't send auth headers during verification
+    if (req.method === 'GET') {
+        const url = new URL(req.url)
+        const mode = url.searchParams.get('hub.mode')
+        const token = url.searchParams.get('hub.verify_token')
+        const challenge = url.searchParams.get('hub.challenge')
+
+        console.log('Webhook verification attempt:', { mode, token: token ? 'provided' : 'missing' })
+
+        // Meta sends hub.mode=subscribe, hub.verify_token=<your token>, hub.challenge=<random>
+        if (mode === 'subscribe' && challenge) {
+            // Initialize Supabase to get verify token from config
+            const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+            
+            // Get all tenants and check their verify tokens
+            const { data: tenants } = await supabase
+                .from('tenants')
+                .select('id, schema_name')
+                .eq('status', 'active')
+
+            if (tenants) {
+                for (const tenant of tenants) {
+                    try {
+                        // Get WhatsApp config directly for this tenant
+                        const { data: configs } = await supabase.rpc('get_whatsapp_config', {
+                            p_tenant_id: tenant.id
+                        })
+
+                        if (configs && configs.length > 0) {
+                            const config = configs[0]
+                            const configuredToken = config.config?.verify_token || 
+                                                   config.config?.verifyToken ||
+                                                   config.webhook_secret
+
+                            console.log('Checking tenant:', tenant.schema_name, 'Token match:', configuredToken === token)
+
+                            if (configuredToken && configuredToken === token) {
+                                console.log('✓ Webhook verified successfully for tenant:', tenant.schema_name)
+                                return new Response(challenge, {
+                                    status: 200,
+                                    headers: { 'Content-Type': 'text/plain' }
+                                })
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error checking tenant:', tenant.schema_name, error)
+                    }
+                }
+            }
+
+            console.error('✗ Webhook verification failed: token mismatch')
+            return new Response('Forbidden', { status: 403 })
+        }
+
+        return new Response('Bad Request', { status: 400 })
+    }
+
+    // Only accept POST requests for webhook events
     if (req.method !== 'POST') {
         return new Response('Method not allowed', { status: 405, headers: corsHeaders })
     }
@@ -172,6 +230,12 @@ async function handleMessageEvent(
     channelConfig: ChannelConfig
 ): Promise<void> {
     const message = event.message!
+
+    // Check if integration is enabled
+    if (channelConfig.is_enabled === false) {
+        console.log('WhatsApp integration disabled for tenant:', tenantId)
+        return
+    }
 
     // Check for duplicate message
     const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId)
