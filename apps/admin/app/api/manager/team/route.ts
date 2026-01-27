@@ -24,6 +24,8 @@ export const GET = withManagerContext(async (request, context) => {
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const daysBack = parseInt(searchParams.get('days') || '7')
+    const districtsParam = searchParams.get('districts') || null  // Multi-district support
+    const districtIds = districtsParam ? districtsParam.split(',').filter(Boolean) : null
 
     // Try to get enhanced team performance with team info, fallback to basic version
     let teamPerformance: any[] = []
@@ -31,7 +33,8 @@ export const GET = withManagerContext(async (request, context) => {
       'get_enhanced_team_performance',
       {
         p_tenant_id: context.tenantId,
-        p_days_back: daysBack
+        p_days_back: daysBack,
+        p_district_id: districtIds?.[0] || null  // District filter support
       }
     )
     

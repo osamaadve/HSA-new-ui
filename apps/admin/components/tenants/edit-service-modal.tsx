@@ -261,7 +261,7 @@ export function EditServiceModal({
                                             render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel>القسم</FormLabel>
-                                                    <Select onValueChange={handleSectionCodeChange} value={field.value || ""}>
+                                                    <Select onValueChange={handleSectionCodeChange} value={field.value ?? ""}>
                                                         <FormControl>
                                                             <SelectTrigger>
                                                                 <SelectValue placeholder="اختر القسم" />
@@ -347,14 +347,17 @@ export function EditServiceModal({
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>الفئة المرتبطة</FormLabel>
-                                                <Select onValueChange={field.onChange} value={field.value || ""}>
+                                                <Select 
+                                                    onValueChange={(val) => field.onChange(val === "none" ? null : val)} 
+                                                    value={field.value ?? "none"}
+                                                >
                                                     <FormControl>
                                                         <SelectTrigger>
                                                             <SelectValue placeholder="اختر الفئة" />
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="">بدون فئة</SelectItem>
+                                                        <SelectItem value="none">بدون فئة</SelectItem>
                                                         {categories.map(cat => (
                                                             <SelectItem key={cat.id} value={cat.id}>
                                                                 {cat.name}
