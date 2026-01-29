@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { Slack, Mail, Webhook, MessageSquare, Loader2 } from "lucide-react"
+import { Slack, Mail, Webhook, MessageSquare, Loader2, Facebook } from "lucide-react"
 import { WhatsAppConfigDialog } from "@/components/whatsapp/whatsapp-config-dialog"
+import { MessengerConfigDialog } from "@/components/messenger/messenger-config-dialog"
 
 interface IntegrationsTabProps {
     tenant: Tenant
@@ -32,6 +33,7 @@ interface Integration {
 
 export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
     const [whatsappDialogOpen, setWhatsappDialogOpen] = useState(false)
+    const [messengerDialogOpen, setMessengerDialogOpen] = useState(false)
     const [integrations, setIntegrations] = useState<Integration[]>([
         {
             id: "slack",
@@ -66,6 +68,15 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             enabled: false,
             loading: true,
         },
+        {
+            id: "messenger",
+            name: "Facebook Messenger",
+            description: "ربط Facebook Messenger لدعم العملاء عبر صفحة الفيسبوك.",
+            icon: <Facebook className="h-6 w-6 text-blue-600" />,
+            status: "disconnected",
+            enabled: false,
+            loading: true,
+        },
     ])
 
     // Fetch WhatsApp status on mount and when dialog closes
@@ -73,23 +84,51 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         try {
             const response = await fetch(`/api/agent/whatsapp/session-status?tenantId=${tenant.id}`)
             const data = await response.json()
-            
+
             let status: "connected" | "disconnected" | "scanning" = "disconnected"
             if (data.isConnected) {
                 status = "connected"
             } else if (data.needsQrScan) {
                 status = "scanning"
             }
-            
-            setIntegrations(prev => prev.map(int => 
-                int.id === "whatsapp" 
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "whatsapp"
                     ? { ...int, status, enabled: data.isConnected, loading: false }
                     : int
             ))
         } catch (error) {
             console.error("Failed to fetch WhatsApp status:", error)
-            setIntegrations(prev => prev.map(int => 
-                int.id === "whatsapp" 
+            setIntegrations(prev => prev.map(int =>
+                int.id === "whatsapp"
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
+    // Fetch Messenger status
+    const fetchMessengerStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/messenger/status?tenantId=${tenant.id}`)
+            const data = await response.json()
+
+            let status: "connected" | "disconnected" | "configured" = "disconnected"
+            if (data.isConfigured && data.isEnabled) {
+                status = "connected"
+            } else if (data.isConfigured) {
+                status = "configured"
+            }
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "messenger"
+                    ? { ...int, status, enabled: data.isEnabled || false, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch Messenger status:", error)
+            setIntegrations(prev => prev.map(int =>
+                int.id === "messenger"
                     ? { ...int, loading: false }
                     : int
             ))
@@ -98,13 +137,21 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
 
     useEffect(() => {
         fetchWhatsAppStatus()
-    }, [fetchWhatsAppStatus])
+        fetchMessengerStatus()
+    }, [fetchWhatsAppStatus, fetchMessengerStatus])
 
     // Refresh status when dialog closes
     const handleWhatsAppDialogChange = (open: boolean) => {
         setWhatsappDialogOpen(open)
         if (!open) {
             fetchWhatsAppStatus()
+        }
+    }
+
+    const handleMessengerDialogChange = (open: boolean) => {
+        setMessengerDialogOpen(open)
+        if (!open) {
+            fetchMessengerStatus()
         }
     }
 
@@ -117,6 +164,8 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
     const handleConfigure = (integrationId: string) => {
         if (integrationId === "whatsapp") {
             setWhatsappDialogOpen(true)
+        } else if (integrationId === "messenger") {
+            setMessengerDialogOpen(true)
         }
         // Add other integration handlers here
     }
@@ -170,8 +219,8 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                             </CardDescription>
                         </CardContent>
                         <CardFooter>
-                            <Button 
-                                variant="outline" 
+                            <Button
+                                variant="outline"
                                 className="w-full"
                                 onClick={() => handleConfigure(integration.id)}
                             >
@@ -186,6 +235,13 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             <WhatsAppConfigDialog
                 open={whatsappDialogOpen}
                 onOpenChange={handleWhatsAppDialogChange}
+                tenantId={tenant.id}
+            />
+
+            {/* Messenger Config Dialog */}
+            <MessengerConfigDialog
+                open={messengerDialogOpen}
+                onOpenChange={handleMessengerDialogChange}
                 tenantId={tenant.id}
             />
         </>
