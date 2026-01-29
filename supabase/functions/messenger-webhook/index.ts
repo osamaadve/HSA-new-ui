@@ -1,0 +1,822 @@
+/**
+ * Messenger Webhook Edge Function
+ * 
+ * Receives incoming Facebook Messenger messages from Meta,
+ * processes them through the AI chatbot, and sends responses.
+ * 
+ * Features:
+ * - Webhook signature verification
+ * - Message deduplication
+ * - Contact resolution
+ * - AI chat integration via ai-chat-rag
+ * - Graceful degradation with fallback messages
+ * - Ticket creation support
+ * 
+ * Following the same patterns as whatsapp-webhook
+ */
+
+import { serve } from 'https://deno.land/std@0.208.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import {
+    createMessengerProviderFromChannelConfig,
+    sanitizeMessengerContent,
+    MESSENGER_FALLBACK_MESSAGES,
+    type MessengerProvider,
+    type MessengerWebhookEvent,
+} from '../_shared/messenger-providers/mod.ts'
+
+// =====================================================
+// CONFIGURATION
+// =====================================================
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const AI_CHAT_RAG_URL = `${SUPABASE_URL}/functions/v1/ai-chat-rag`
+
+// Session timeout in minutes
+const SESSION_TIMEOUT_MINUTES = 30
+
+// =====================================================
+// CORS HEADERS
+// =====================================================
+
+const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-hub-signature-256',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+}
+
+// =====================================================
+// MAIN HANDLER
+// =====================================================
+
+serve(async (req) => {
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+        return new Response(null, { headers: corsHeaders })
+    }
+
+    // Handle Meta webhook verification (GET request)
+    if (req.method === 'GET') {
+        return handleVerificationChallenge(req)
+    }
+
+    // Only accept POST requests for webhook events
+    if (req.method !== 'POST') {
+        return new Response('Method not allowed', { status: 405, headers: corsHeaders })
+    }
+
+    const startTime = Date.now()
+
+    try {
+        // Get raw body for signature verification
+        const rawBody = await req.text()
+
+        // Parse body
+        let payload: unknown
+        try {
+            payload = JSON.parse(rawBody)
+        } catch {
+            console.error('Messenger: Invalid JSON payload')
+            return new Response('Invalid JSON', { status: 400, headers: corsHeaders })
+        }
+
+        // Extract page ID from payload
+        const pageId = extractPageId(payload)
+        if (!pageId) {
+            console.warn('Messenger: No page ID in webhook payload')
+            return new Response('Missing page ID', { status: 400, headers: corsHeaders })
+        }
+
+        // Initialize Supabase client
+        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Get tenant from page ID
+        const tenantInfo = await getTenantFromPageId(supabase, pageId)
+        if (!tenantInfo) {
+            console.error('Messenger: Tenant not found for page:', pageId)
+            return new Response('Tenant not found', { status: 404, headers: corsHeaders })
+        }
+
+        const { tenantId, schemaName, channelConfig } = tenantInfo
+
+        // Create provider from channel config
+        const provider = createMessengerProviderFromChannelConfig(channelConfig)
+        if (!provider) {
+            console.error('Messenger: Failed to create provider for tenant:', tenantId)
+            return new Response('Provider not configured', { status: 500, headers: corsHeaders })
+        }
+
+        // Verify webhook signature
+        const signature = req.headers.get('x-hub-signature-256')
+        if (!provider.verifyWebhookSignature(signature, rawBody)) {
+            console.error('SECURITY: Invalid Messenger webhook signature', {
+                tenantId,
+                pageId,
+                ip: req.headers.get('x-forwarded-for'),
+            })
+            return new Response('Unauthorized', { status: 401, headers: corsHeaders })
+        }
+
+        // Parse webhook event
+        const event = provider.parseWebhookPayload(payload)
+        if (!event) {
+            // Not a message event we care about, acknowledge and return
+            return new Response(JSON.stringify({ status: 'ignored' }), {
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            })
+        }
+
+        // Handle different event types
+        switch (event.type) {
+            case 'message':
+                await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'message.delivery':
+                await handleDeliveryEvent(supabase, schemaName, event)
+                break
+
+            case 'message.read':
+                await handleReadEvent(supabase, schemaName, event)
+                break
+
+            case 'postback':
+                await handlePostbackEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            default:
+                console.log('Messenger: Unhandled event type:', event.type)
+        }
+
+        const duration = Date.now() - startTime
+        console.log(`Messenger webhook processed in ${duration}ms`, { tenantId, eventType: event.type })
+
+        return new Response(JSON.stringify({ status: 'ok', duration }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+
+    } catch (error) {
+        console.error('Messenger webhook handler error:', error)
+        return new Response(
+            JSON.stringify({ error: 'Internal server error' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+    }
+})
+
+// =====================================================
+// VERIFICATION CHALLENGE
+// =====================================================
+
+async function handleVerificationChallenge(req: Request): Promise<Response> {
+    const url = new URL(req.url)
+    const mode = url.searchParams.get('hub.mode')
+    const token = url.searchParams.get('hub.verify_token')
+    const challenge = url.searchParams.get('hub.challenge')
+
+    console.log('Messenger: Webhook verification attempt:', { mode, token: token ? 'provided' : 'missing' })
+
+    if (mode === 'subscribe' && challenge) {
+        // Initialize Supabase to get verify token from config
+        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Get all tenants and check their verify tokens
+        const { data: tenants } = await supabase
+            .from('tenants')
+            .select('id, schema_name')
+            .eq('status', 'active')
+
+        if (tenants) {
+            for (const tenant of tenants) {
+                try {
+                    // Get Messenger config for this tenant
+                    const { data: configs } = await supabase.rpc('get_messenger_config', {
+                        p_tenant_id: tenant.id
+                    })
+
+                    if (configs && configs.length > 0) {
+                        const config = configs[0]
+                        const configuredToken = config.config?.verify_token ||
+                            config.config?.verifyToken ||
+                            config.webhook_secret
+
+                        console.log('Messenger: Checking tenant:', tenant.schema_name, 'Token match:', configuredToken === token)
+
+                        if (configuredToken && configuredToken === token) {
+                            console.log('✓ Messenger webhook verified for tenant:', tenant.schema_name)
+                            return new Response(challenge, {
+                                status: 200,
+                                headers: { 'Content-Type': 'text/plain' }
+                            })
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error checking tenant for Messenger:', tenant.schema_name, error)
+                }
+            }
+        }
+
+        console.error('✗ Messenger webhook verification failed: token mismatch')
+        return new Response('Forbidden', { status: 403 })
+    }
+
+    return new Response('Bad Request', { status: 400 })
+}
+
+// =====================================================
+// MESSAGE HANDLING
+// =====================================================
+
+async function handleMessageEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: MessengerProvider,
+    tenantId: string,
+    schemaName: string,
+    event: MessengerWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const message = event.message!
+
+    // Check if integration is enabled
+    if (channelConfig.is_enabled === false) {
+        console.log('Messenger: Integration disabled for tenant:', tenantId)
+        return
+    }
+
+    // Check for duplicate message
+    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId, 'messenger')
+    if (isDuplicate) {
+        console.log('Messenger: Duplicate message ignored:', message.messageId)
+        return
+    }
+
+    // Mark message as processed (deduplication)
+    await markMessageProcessed(supabase, tenantId, message.messageId, 'messenger')
+
+    // Sanitize message content
+    const sanitizedText = sanitizeMessengerContent(message.text)
+    if (!sanitizedText.trim()) {
+        console.log('Messenger: Empty message ignored after sanitization')
+        return
+    }
+
+    // Get sender profile from Facebook
+    let senderName: string | undefined
+    if (provider.getSenderProfile) {
+        const profile = await provider.getSenderProfile(message.senderId)
+        if (profile?.firstName) {
+            senderName = `${profile.firstName} ${profile.lastName || ''}`.trim()
+        }
+    }
+
+    // Resolve contact
+    const contact = await resolveMessengerContact(supabase, tenantId, message.senderId, senderName)
+    if (!contact) {
+        console.error('Messenger: Failed to resolve contact:', message.senderId)
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    // Get or create chat session
+    const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
+    const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout, 'messenger')
+    if (!session) {
+        console.error('Messenger: Failed to get/create session')
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    // Store incoming message
+    await storeMessage(supabase, schemaName, {
+        sessionId: session.session_id,
+        role: 'user',
+        content: sanitizedText,
+        externalMessageId: message.messageId,
+        channel: 'messenger',
+    })
+
+    // Build context for AI
+    const context = buildAIContext(contact, session, channelConfig)
+
+    // Call AI chat RAG
+    const effectiveUserId = contact.user_id || `messenger:${contact.contact_id}`
+
+    let aiResponse: AIResponse
+    try {
+        aiResponse = await callAIChatRag(
+            tenantId,
+            session.session_id,
+            effectiveUserId,
+            sanitizedText,
+            context
+        )
+    } catch (error) {
+        console.error('Messenger: AI chat error:', error)
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId, 'messenger')
+        return
+    }
+
+    // Validate AI response
+    const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
+    if (!responseText) {
+        console.error('Messenger: AI response empty')
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    console.log('Messenger: Sending AI response:', { to: message.senderId, textLength: responseText.length })
+
+    // Send AI response via Messenger
+    const sendResult = await provider.sendTextMessage(message.senderId, responseText)
+
+    // Store AI response
+    await storeMessage(supabase, schemaName, {
+        sessionId: session.session_id,
+        role: 'assistant',
+        content: responseText,
+        externalMessageId: sendResult.messageId,
+        deliveryStatus: sendResult.success ? 'sent' : 'failed',
+        channel: 'messenger',
+        metadata: {
+            sources: aiResponse.sources,
+            ticket_suggestion: aiResponse.ticket_suggestion,
+        },
+    })
+
+    // Handle ticket creation if suggested
+    if (aiResponse.ticket_suggestion?.should_create_ticket) {
+        await handleTicketSuggestion(
+            supabase,
+            schemaName,
+            tenantId,
+            contact,
+            aiResponse.ticket_suggestion,
+            provider,
+            message.senderId
+        )
+    }
+}
+
+// =====================================================
+// DELIVERY & READ EVENTS
+// =====================================================
+
+async function handleDeliveryEvent(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    event: MessengerWebhookEvent
+): Promise<void> {
+    if (!event.delivery?.messageIds?.length) return
+
+    for (const messageId of event.delivery.messageIds) {
+        await supabase.rpc('execute_sql', {
+            sql: `
+                UPDATE ${schemaName}.chat_messages
+                SET delivery_status = 'delivered', updated_at = NOW()
+                WHERE external_message_id = $1 AND channel = 'messenger'
+            `,
+            params: [messageId],
+        })
+    }
+}
+
+async function handleReadEvent(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    event: MessengerWebhookEvent
+): Promise<void> {
+    // Mark all messages before watermark as read
+    if (!event.read?.watermark) return
+
+    const watermarkDate = new Date(event.read.watermark)
+
+    await supabase.rpc('execute_sql', {
+        sql: `
+            UPDATE ${schemaName}.chat_messages
+            SET delivery_status = 'read', updated_at = NOW()
+            WHERE channel = 'messenger' 
+            AND role = 'assistant'
+            AND created_at <= $1
+            AND delivery_status != 'read'
+        `,
+        params: [watermarkDate.toISOString()],
+    })
+}
+
+// =====================================================
+// POSTBACK HANDLING (Button Clicks)
+// =====================================================
+
+async function handlePostbackEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: MessengerProvider,
+    tenantId: string,
+    schemaName: string,
+    event: MessengerWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    if (!event.postback) return
+
+    const { title, payload } = event.postback
+
+    console.log('Messenger: Postback received:', { title, payload })
+
+    // Handle specific postback payloads
+    if (payload === 'GET_STARTED') {
+        // Welcome message for new users
+        const welcomeMessage = channelConfig.auth_settings?.unauthenticated_greeting ||
+            'مرحباً بك! كيف يمكنني مساعدتك اليوم؟'
+        await provider.sendTextMessage(event.message?.senderId || '', welcomeMessage)
+    } else if (payload.startsWith('CREATE_TICKET')) {
+        // Handle ticket creation from button
+        await provider.sendTextMessage(
+            event.message?.senderId || '',
+            'سيتم إنشاء تذكرة دعم لك. يرجى وصف مشكلتك بالتفصيل.'
+        )
+    }
+}
+
+// =====================================================
+// HELPER FUNCTIONS
+// =====================================================
+
+function extractPageId(payload: unknown): string | null {
+    const p = payload as { entry?: Array<{ id: string }> }
+    return p.entry?.[0]?.id || null
+}
+
+interface TenantInfo {
+    tenantId: string
+    schemaName: string
+    channelConfig: ChannelConfig
+}
+
+interface ChannelConfig {
+    provider_type: string
+    config: Record<string, unknown>
+    webhook_secret?: string
+    is_enabled?: boolean
+    auth_settings?: {
+        session_timeout_minutes?: number
+        authenticated_greeting?: string
+        unauthenticated_greeting?: string
+    }
+}
+
+async function getTenantFromPageId(
+    supabase: ReturnType<typeof createClient>,
+    pageId: string
+): Promise<TenantInfo | null> {
+    // Find tenant by Messenger page ID
+    const { data, error } = await supabase.rpc('get_messenger_channel_by_page_id', {
+        p_page_id: pageId,
+    })
+
+    if (error) {
+        console.error('Error getting tenant from page ID:', error)
+        return null
+    }
+
+    if (data && data.length > 0) {
+        const channel = data[0]
+        return {
+            tenantId: channel.tenant_id,
+            schemaName: channel.tenant_schema_name,
+            channelConfig: {
+                provider_type: channel.provider_type,
+                config: channel.config,
+                webhook_secret: channel.webhook_secret,
+                auth_settings: channel.auth_settings,
+                is_enabled: channel.is_enabled,
+            },
+        }
+    }
+
+    return null
+}
+
+async function checkMessageProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    messageId: string,
+    channel: string
+): Promise<boolean> {
+    const { data } = await supabase.rpc('check_message_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+        p_channel: channel,
+    })
+    return data === true
+}
+
+async function markMessageProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    messageId: string,
+    channel: string
+): Promise<void> {
+    await supabase.rpc('mark_message_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+        p_channel: channel,
+    })
+}
+
+interface ContactInfo {
+    contact_id: string
+    user_id: string | null
+    auth_status: string
+    display_name: string | null
+}
+
+async function resolveMessengerContact(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    psid: string,
+    displayName?: string
+): Promise<ContactInfo | null> {
+    const { data, error } = await supabase.rpc('resolve_messenger_contact', {
+        p_tenant_id: tenantId,
+        p_psid: psid,
+        p_display_name: displayName,
+    })
+
+    if (error) {
+        console.error('resolve_messenger_contact error:', error)
+        return null
+    }
+
+    return data?.[0] || null
+}
+
+interface SessionInfo {
+    session_id: string
+    is_new_session: boolean
+    user_id: string | null
+}
+
+async function getOrCreateSession(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    contactId: string,
+    timeoutMinutes: number,
+    channel: string
+): Promise<SessionInfo | null> {
+    const { data, error } = await supabase.rpc('create_chat_session', {
+        p_tenant_id: tenantId,
+        p_contact_id: contactId,
+        p_channel: channel,
+        p_session_timeout_minutes: timeoutMinutes,
+    })
+
+    if (error) {
+        console.error('create_chat_session error:', error)
+        return null
+    }
+
+    return data?.[0] || null
+}
+
+interface MessageData {
+    sessionId: string
+    role: 'user' | 'assistant' | 'agent' | 'system'
+    content: string
+    externalMessageId?: string
+    deliveryStatus?: string
+    channel: string
+    metadata?: Record<string, unknown>
+}
+
+async function storeMessage(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    data: MessageData
+): Promise<void> {
+    await supabase.rpc('execute_sql', {
+        sql: `
+            INSERT INTO ${schemaName}.chat_messages 
+                (session_id, role, content, external_message_id, delivery_status, channel, metadata)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `,
+        params: [
+            data.sessionId,
+            data.role,
+            data.content,
+            data.externalMessageId,
+            data.deliveryStatus || 'sent',
+            data.channel,
+            JSON.stringify(data.metadata || {}),
+        ],
+    })
+}
+
+interface AIContext {
+    channel: 'messenger'
+    auth_status: string
+    customer_name?: string
+    is_new_session: boolean
+    greeting?: string
+}
+
+function buildAIContext(
+    contact: ContactInfo,
+    session: SessionInfo,
+    channelConfig: ChannelConfig
+): AIContext {
+    const context: AIContext = {
+        channel: 'messenger',
+        auth_status: contact.auth_status,
+        is_new_session: session.is_new_session,
+    }
+
+    if (contact.display_name) {
+        context.customer_name = contact.display_name
+    }
+
+    if (contact.auth_status === 'authenticated') {
+        context.greeting = channelConfig.auth_settings?.authenticated_greeting
+    } else {
+        context.greeting = channelConfig.auth_settings?.unauthenticated_greeting
+    }
+
+    return context
+}
+
+interface AIResponse {
+    response?: string
+    message?: string
+    text?: string
+    sources?: Array<{ title: string; url?: string }>
+    ticket_suggestion?: {
+        should_create_ticket: boolean
+        subject?: string
+        description?: string
+        category_id?: string
+        priority?: string
+    }
+}
+
+async function callAIChatRag(
+    tenantId: string,
+    sessionId: string,
+    userId: string,
+    message: string,
+    context: AIContext
+): Promise<AIResponse> {
+    const response = await fetch(AI_CHAT_RAG_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: tenantId,
+            session_id: sessionId,
+            user_id: userId,
+            message,
+            channel: 'messenger',
+            context,
+        }),
+    })
+
+    if (!response.ok) {
+        const error = await response.text()
+        throw new Error(`AI chat failed: ${error}`)
+    }
+
+    return await response.json()
+}
+
+async function sendFallbackMessage(
+    provider: MessengerProvider,
+    recipientId: string,
+    type: keyof typeof MESSENGER_FALLBACK_MESSAGES.ar
+): Promise<void> {
+    const message = MESSENGER_FALLBACK_MESSAGES.ar[type]
+    await provider.sendTextMessage(recipientId, message)
+}
+
+async function createEscalationTicket(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    contact: ContactInfo,
+    originalMessage: string,
+    error: unknown,
+    tenantId: string,
+    channel: string
+): Promise<void> {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+
+    console.log('Messenger: Creating escalation ticket for AI failure', {
+        contactId: contact.contact_id,
+        error: errorMessage,
+    })
+
+    try {
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level DESC
+                LIMIT 1
+            `,
+            params: [],
+        })
+
+        if (!categories?.[0]) {
+            console.error('No categories found for escalation ticket')
+            return
+        }
+
+        const { category_id, priority_id } = categories[0]
+
+        const ticketData = {
+            subject: `[ماسنجر] رسالة تحتاج تصعيد - فشل المساعد الذكي`,
+            description: `تم استلام رسالة من عميل عبر ماسنجر ولم يتمكن المساعد الذكي من معالجتها.
+
+**رسالة العميل:**
+${originalMessage}
+
+**سبب الفشل:**
+${errorMessage}
+
+**معلومات التواصل:**
+- معرف جهة الاتصال: ${contact.contact_id}
+- حالة المصادقة: ${contact.auth_status}`,
+            category_id,
+            priority_id,
+            source: channel,
+            requester_id: contact.user_id || null,
+        }
+
+        const { error: ticketError } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id || null,
+        })
+
+        if (ticketError) {
+            console.error('Failed to create escalation ticket:', ticketError)
+        } else {
+            console.log('Escalation ticket created for Messenger contact:', contact.contact_id)
+        }
+    } catch (err) {
+        console.error('Exception creating escalation ticket:', err)
+    }
+}
+
+async function handleTicketSuggestion(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    tenantId: string,
+    contact: ContactInfo,
+    suggestion: AIResponse['ticket_suggestion'],
+    provider: MessengerProvider,
+    recipientId: string
+): Promise<void> {
+    if (!suggestion?.should_create_ticket) return
+
+    try {
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level ASC
+                LIMIT 1
+            `,
+            params: [],
+        })
+
+        if (!categories?.[0]) return
+
+        const ticketData = {
+            subject: suggestion.subject || 'تذكرة من ماسنجر',
+            description: suggestion.description || '',
+            category_id: suggestion.category_id || categories[0].category_id,
+            priority_id: categories[0].priority_id,
+            source: 'messenger',
+            requester_id: contact.user_id || null,
+        }
+
+        const { data, error } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id || null,
+        })
+
+        if (!error && data?.[0]?.ticket_number) {
+            await provider.sendTextMessage(
+                recipientId,
+                `✅ تم إنشاء تذكرة دعم برقم #${data[0].ticket_number}. سيتواصل معك فريق الدعم قريباً.`
+            )
+        }
+    } catch (err) {
+        console.error('Error creating ticket from suggestion:', err)
+    }
+}
