@@ -6,7 +6,7 @@ import { z } from 'zod'
 // Validation schema for tenant updates
 const updateTenantSchema = z.object({
   name: z.string().min(2).max(100).optional(),
-  status: z.enum(['active', 'suspended', 'inactive']).optional(),
+  status: z.enum(['active', 'suspended', 'archived']).optional(),
   subscription_tier: z.enum(['starter', 'professional', 'enterprise']).optional(),
   settings: z.record(z.any()).optional(),
   features: z.record(z.any()).optional(),
@@ -74,7 +74,9 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 
     // Parse and validate request body
     const body = await request.json()
+    console.log('📝 PATCH Tenant Body:', body)
     const validatedData = updateTenantSchema.parse(body)
+    console.log('✅ Validated Data:', validatedData)
 
     // Use database function for tenant update (includes validation and audit logging)
     const { data: result, error } = await supabase.rpc('update_tenant', {
@@ -87,14 +89,17 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     })
 
     if (error) {
-      console.error('Error updating tenant:', error)
+      console.error('❌ Error updating tenant (RPC failure):', error)
       return NextResponse.json(
         { error: 'Failed to update tenant' },
         { status: 500 }
       )
     }
 
+    console.log('🔍 Update Tenant Result:', result)
+
     if (!result.success) {
+      console.warn('⚠️ Update Tenant Failed (Logic):', result.error)
       return NextResponse.json(
         { error: result.error || 'Failed to update tenant' },
         { status: 400 }

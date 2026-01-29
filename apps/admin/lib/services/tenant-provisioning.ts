@@ -16,6 +16,7 @@ export interface TenantProvisioningRequest {
   owner_name: string
   company_size?: string
   industry?: string
+  template_id?: string
 }
 
 export interface TenantProvisioningResult {
@@ -63,6 +64,7 @@ export const tenantProvisioningSchema = z.object({
   owner_name: z.string().min(2).max(100),
   company_size: z.string().optional(),
   industry: z.string().optional(),
+  template_id: z.string().uuid().optional(),
 })
 
 /**
@@ -122,7 +124,8 @@ export class TenantProvisioningService {
           owner_name_param: validatedData.owner_name,
           tenant_plan_param: validatedData.plan,
           company_size_param: validatedData.company_size,
-          industry_param: validatedData.industry
+          industry_param: validatedData.industry,
+          template_id_param: validatedData.template_id || null
         })
 
       if (error || !result?.success) {

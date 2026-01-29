@@ -98,13 +98,14 @@ export default function TemplatesPage() {
 
   const handleSetDefault = async (templateId: string) => {
     try {
-      const response = await fetch(`/api/admin/templates/${templateId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_default: true }),
+      const response = await fetch(`/api/admin/templates/${templateId}/set-default`, {
+        method: 'POST',
       })
 
-      if (!response.ok) throw new Error('Failed to update template')
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || 'Failed to set default template')
+      }
 
       toast({
         title: "تم بنجاح",
@@ -113,10 +114,10 @@ export default function TemplatesPage() {
       })
 
       fetchTemplates()
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "خطأ",
-        description: "فشل في تحديث القالب",
+        description: error.message || "فشل في تحديث القالب",
         variant: "destructive",
       })
     }

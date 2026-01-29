@@ -151,14 +151,16 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
       )
     }
 
-    // Get force_delete from query params
+    // Get force_delete and drop_schema from query params
     const { searchParams } = new URL(request.url)
     const forceDelete = searchParams.get('force') === 'true'
+    const dropSchema = searchParams.get('drop_schema') === 'true'
 
     // Call delete_template function
     const { data: result, error } = await supabase.rpc('delete_template', {
       template_id_param: id,
-      force_delete: forceDelete
+      force_delete: forceDelete,
+      drop_schema: dropSchema
     })
 
     if (error) {
