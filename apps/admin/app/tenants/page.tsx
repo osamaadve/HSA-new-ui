@@ -36,6 +36,7 @@ export default function TenantsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [loading, setLoading] = useState(true)
+  const [isCreating, setIsCreating] = useState(false)
 
   const [createFormData, setCreateFormData] = useState({
     name: "",
@@ -86,7 +87,10 @@ export default function TenantsPage() {
   const filteredTenants = tenants
 
   const handleCreate = async () => {
+    if (isCreating) return
+
     try {
+      setIsCreating(true)
       // Map subscription_tier to plan for the API
       const payload = {
         ...createFormData,
@@ -103,6 +107,12 @@ export default function TenantsPage() {
 
       if (!response.ok) {
         const error = await response.json()
+        
+        // Handle duplicate subdomain error specifically
+        if (error.error && error.error.includes("tenants_subdomain_key")) {
+          throw new Error("هذا النطاق الفرعي مستخدم بالفعل. الرجاء اختيار نطاق آخر.")
+        }
+        
         throw new Error(error.error || "Failed to create tenant")
       }
 
@@ -132,6 +142,8 @@ export default function TenantsPage() {
         description: error.message || "فشل في إنشاء المستأجر",
         variant: "destructive",
       })
+    } finally {
+      setIsCreating(false)
     }
   }
 
@@ -217,6 +229,7 @@ export default function TenantsPage() {
                   <SelectItem value="all">جميع الحالات</SelectItem>
                   <SelectItem value="active">نشط</SelectItem>
                   <SelectItem value="suspended">معلق</SelectItem>
+                  <SelectItem value="archived">مؤرشف</SelectItem>
                   <SelectItem value="provisioning">قيد التوفير</SelectItem>
                 </SelectField>
 
@@ -373,9 +386,13 @@ export default function TenantsPage() {
               <X className="h-4 w-4" />
               إلغاء
             </Button>
-            <Button onClick={handleCreate}>
-              <Save className="h-4 w-4" />
-              إنشاء المستأجر
+            <Button onClick={handleCreate} disabled={isCreating}>
+              {isCreating ? (
+                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <Save className="mr-2 h-4 w-4" />
+              )}
+              {isCreating ? "جاري الإنشاء..." : "إنشاء المستأجر"}
             </Button>
           </ModalFooter>
         </ModalContent>

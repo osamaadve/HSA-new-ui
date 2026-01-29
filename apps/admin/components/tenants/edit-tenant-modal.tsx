@@ -109,7 +109,7 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
                         >
                             <SelectItem value="active">نشط</SelectItem>
                             <SelectItem value="suspended">معلق</SelectItem>
-                            <SelectItem value="inactive">غير نشط</SelectItem>
+                            <SelectItem value="archived">مؤرشف</SelectItem>
                         </SelectField>
 
                         <SelectField

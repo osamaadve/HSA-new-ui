@@ -6,7 +6,7 @@ import { z } from 'zod'
 // Validation schema for tenant updates
 const updateTenantSchema = z.object({
   name: z.string().min(2).max(100).optional(),
-  status: z.enum(['active', 'suspended', 'inactive']).optional(),
+  status: z.enum(['active', 'suspended', 'archived']).optional(),
   subscription_tier: z.enum(['starter', 'professional', 'enterprise']).optional(),
   settings: z.record(z.any()).optional(),
   features: z.record(z.any()).optional(),

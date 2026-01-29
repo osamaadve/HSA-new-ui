@@ -34,6 +34,7 @@ export interface TemplatePreview {
     name: string
     industry: string
     icon: string
+    seed_data_tables?: string[]
   }
   preview: {
     teams: TemplateTeamPreview[]
@@ -46,6 +47,7 @@ export interface TemplateTeamPreview {
   id: string
   name: string
   description: string | null
+  is_active?: boolean
 }
 
 export interface TemplatePriorityPreview {
@@ -54,12 +56,14 @@ export interface TemplatePriorityPreview {
   level: number
   color: string | null
   response_time_hours: number
+  resolution_time_hours?: number
 }
 
 export interface TemplateCategoryPreview {
   id: string
   name: string
   description: string | null
+  is_active?: boolean
 }
 
 export interface CreateTemplateRequest {
@@ -94,6 +98,7 @@ export interface TemplateResponse {
   stats?: {
     tenant_count: number
     schema_exists: boolean
+    table_count?: number
   }
   error?: string
 }

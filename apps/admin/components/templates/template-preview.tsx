@@ -131,7 +131,7 @@ export function TemplatePreview({ templateId, className }: TemplatePreviewProps)
               />
               <span className="text-sm">{priority.name}</span>
               <span className="text-xs text-muted-foreground">
-                {priority.response_time_hours}h SLA
+                {priority.response_time_hours}h / {priority.resolution_time_hours || 24}h
               </span>
             </div>
           ))}
