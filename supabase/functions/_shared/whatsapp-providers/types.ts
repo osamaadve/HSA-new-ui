@@ -143,7 +143,7 @@ export interface WhatsAppProvider {
      * @param signature The signature header value
      * @param payload The raw request body as string
      */
-    verifyWebhookSignature(signature: string | null, payload: string): boolean
+    verifyWebhookSignature(signature: string | null, payload: string): Promise<boolean> | boolean
 
     // =====================================================
     // SESSION MANAGEMENT (for WAHA-like providers)

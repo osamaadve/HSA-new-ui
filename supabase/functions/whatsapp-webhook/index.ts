@@ -120,15 +120,25 @@ serve(async (req) => {
     }
 
     const startTime = Date.now()
+    
+    console.log('=== Webhook POST Request Received ===')
+    console.log('Headers:', {
+        'x-hub-signature-256': req.headers.get('x-hub-signature-256'),
+        'x-waha-signature': req.headers.get('x-waha-signature'),
+        'user-agent': req.headers.get('user-agent'),
+        'content-type': req.headers.get('content-type'),
+    })
 
     try {
         // Get raw body for signature verification
         const rawBody = await req.text()
+        console.log('Raw body received, length:', rawBody.length)
 
         // Parse body
         let payload: unknown
         try {
             payload = JSON.parse(rawBody)
+            console.log('Payload parsed successfully')
         } catch {
             console.error('Invalid JSON payload')
             return new Response('Invalid JSON', { status: 400, headers: corsHeaders })
@@ -136,6 +146,8 @@ serve(async (req) => {
 
         // Extract session/tenant info from payload
         const sessionName = extractSessionName(payload)
+        console.log('Session name extracted:', sessionName)
+        
         if (!sessionName) {
             console.warn('No session name in webhook payload')
             return new Response('Missing session', { status: 400, headers: corsHeaders })
@@ -146,15 +158,25 @@ serve(async (req) => {
 
         // Get tenant from session name (format: tenant_<name>)
         const tenantInfo = await getTenantFromSession(supabase, sessionName)
+        console.log('Tenant lookup result:', tenantInfo ? 'Found' : 'Not found')
+        
         if (!tenantInfo) {
             console.error('Tenant not found for session:', sessionName)
             return new Response('Tenant not found', { status: 404, headers: corsHeaders })
         }
 
         const { tenantId, schemaName, channelConfig } = tenantInfo
+        console.log('Tenant info:', {
+            tenantId,
+            schemaName,
+            providerType: channelConfig.provider_type,
+            hasWebhookSecret: !!channelConfig.webhook_secret,
+        })
 
         // Create provider from channel config
         const provider = createProviderFromChannelConfig(channelConfig)
+        console.log('Provider created:', provider ? provider.name : 'Failed')
+        
         if (!provider) {
             console.error('Failed to create provider for tenant:', tenantId)
             return new Response('Provider not configured', { status: 500, headers: corsHeaders })
@@ -165,7 +187,8 @@ serve(async (req) => {
             req.headers.get('x-hub-signature-256') ||
             req.headers.get('x-twilio-signature')
 
-        if (!provider.verifyWebhookSignature(signature, rawBody)) {
+        const isValidSignature = await provider.verifyWebhookSignature(signature, rawBody)
+        if (!isValidSignature) {
             console.error('SECURITY: Invalid webhook signature', {
                 tenantId,
                 sessionName,
