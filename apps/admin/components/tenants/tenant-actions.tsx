@@ -61,11 +61,14 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
 
         try {
             setLoading(true)
-            const response = await fetch(`/api/admin/tenants/${tenant.id}`, {
+            const response = await fetch(`/api/admin/tenants/${tenant.id}?force=true`, {
                 method: "DELETE",
             })
 
-            if (!response.ok) throw new Error("Failed to delete tenant")
+            if (!response.ok) {
+                const data = await response.json()
+                throw new Error(data.error || "Failed to delete tenant")
+            }
 
             toast({
                 title: "نجاح",
@@ -73,10 +76,10 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 variant: "success",
             })
             onUpdate?.()
-        } catch (error) {
+        } catch (error: any) {
             toast({
                 title: "خطأ",
-                description: "فشل حذف المستأجر",
+                description: error.message || "فشل حذف المستأجر",
                 variant: "destructive",
             })
         } finally {

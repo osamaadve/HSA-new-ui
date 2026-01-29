@@ -15,6 +15,8 @@ export function TenantStatusBadge({ status, className }: TenantStatusBadgeProps)
                 return "warning"
             case "inactive":
                 return "secondary"
+            case "archived":
+                return "destructive"
             default:
                 return "outline"
         }
@@ -28,6 +30,8 @@ export function TenantStatusBadge({ status, className }: TenantStatusBadgeProps)
                 return "معلق"
             case "inactive":
                 return "غير نشط"
+            case "archived":
+                return "مؤرشف"
             default:
                 return status
         }

@@ -229,6 +229,7 @@ export default function TenantsPage() {
                   <SelectItem value="all">جميع الحالات</SelectItem>
                   <SelectItem value="active">نشط</SelectItem>
                   <SelectItem value="suspended">معلق</SelectItem>
+                  <SelectItem value="archived">مؤرشف</SelectItem>
                   <SelectItem value="provisioning">قيد التوفير</SelectItem>
                 </SelectField>
 
