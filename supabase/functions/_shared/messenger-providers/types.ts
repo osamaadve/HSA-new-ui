@@ -45,11 +45,15 @@ export interface MessengerSendResult {
  * Webhook event types
  */
 export type MessengerWebhookEventType =
-    | 'message'           // New message received
-    | 'message.read'      // Message was read
-    | 'message.delivery'  // Message delivered
-    | 'postback'          // Button click
-    | 'optin'             // User opted in
+    | 'message'              // New text message received
+    | 'message.media'        // Media message (image, video, audio, file)
+    | 'message.read'         // Message was read
+    | 'message.delivery'     // Message delivered
+    | 'postback'             // Button click
+    | 'optin'                // User opted in
+    | 'pass_thread_control'  // O3: Thread control passed to this app
+    | 'take_thread_control'  // O3: Thread control taken by primary receiver
+    | 'request_thread_control' // O3: Thread control requested by app
 
 /**
  * Parsed webhook event
@@ -69,6 +73,13 @@ export interface MessengerWebhookEvent {
     postback?: {
         title: string
         payload: string
+    }
+    // O3: Handover protocol events
+    handover?: {
+        newOwnerAppId?: string
+        previousOwnerAppId?: string
+        requestedOwnerAppId?: string
+        metadata?: string
     }
     rawPayload: unknown
 }
@@ -135,7 +146,7 @@ export interface MessengerProvider {
      * @param signature The signature header value
      * @param payload The raw request body as string
      */
-    verifyWebhookSignature(signature: string | null, payload: string): boolean
+    verifyWebhookSignature(signature: string | null, payload: string): Promise<boolean> | boolean
 
     /**
      * Handle Meta verification challenge
@@ -162,6 +173,25 @@ export interface MessengerProvider {
         lastName?: string
         profilePic?: string
     } | null>
+
+    /**
+     * Send an action to the user (typing indicator, mark as read)
+     * @param recipientId PSID of recipient
+     * @param action The action to send
+     */
+    sendAction?(
+        recipientId: string,
+        action: 'typing_on' | 'typing_off' | 'mark_seen'
+    ): Promise<void>
+
+    /**
+     * P6: Check connection health and validate access token
+     */
+    checkHealth?(): Promise<{
+        healthy: boolean
+        error?: string
+        pageName?: string
+    }>
 }
 
 // =====================================================
@@ -197,10 +227,13 @@ export type MessengerProviderConfig = MetaMessengerConfig
 // =====================================================
 
 /**
- * Sanitize incoming message content
+ * Sanitize incoming message content for Messenger
  * - Remove script tags
- * - Escape HTML entities
+ * - Remove HTML tags but keep content
  * - Limit length
+ * 
+ * Note: Messenger expects plain text, NOT HTML entities.
+ * Escaping & to &amp; would display as literal "&amp;" to users.
  */
 export function sanitizeMessengerContent(text: string, maxLength = 2000): string {
     if (!text) return ''
@@ -208,16 +241,11 @@ export function sanitizeMessengerContent(text: string, maxLength = 2000): string
     // Remove script tags
     let clean = text.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
 
-    // Escape HTML entities
-    clean = clean
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
+    // Remove HTML tags but keep content (Messenger is plain text)
+    clean = clean.replace(/<[^>]*>/g, '')
 
     // Limit length (Messenger max is 2000 chars)
-    return clean.substring(0, maxLength)
+    return clean.substring(0, maxLength).trim()
 }
 
 /**

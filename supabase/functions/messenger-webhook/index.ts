@@ -36,6 +36,13 @@ const AI_CHAT_RAG_URL = `${SUPABASE_URL}/functions/v1/ai-chat-rag`
 // Session timeout in minutes
 const SESSION_TIMEOUT_MINUTES = 30
 
+// Rate limiting configuration
+const RATE_LIMIT_MESSAGES = 10       // Max messages per window
+const RATE_LIMIT_WINDOW_MS = 60000   // 1 minute window
+
+// In-memory rate limiter (per contact)
+const rateLimitMap = new Map<string, { count: number; windowStart: number }>()
+
 // =====================================================
 // CORS HEADERS
 // =====================================================
@@ -109,7 +116,7 @@ serve(async (req) => {
 
         // Verify webhook signature
         const signature = req.headers.get('x-hub-signature-256')
-        if (!provider.verifyWebhookSignature(signature, rawBody)) {
+        if (!await provider.verifyWebhookSignature(signature, rawBody)) {
             console.error('SECURITY: Invalid Messenger webhook signature', {
                 tenantId,
                 pageId,
@@ -131,6 +138,11 @@ serve(async (req) => {
         switch (event.type) {
             case 'message':
                 await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'message.media':
+                // P1: Acknowledge media messages
+                await handleMediaMessageEvent(provider, event)
                 break
 
             case 'message.delivery':
@@ -244,15 +256,23 @@ async function handleMessageEvent(
         return
     }
 
-    // Check for duplicate message
-    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId, 'messenger')
+    // Check for duplicate message (early exit, before any DB operations)
+    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId)
     if (isDuplicate) {
         console.log('Messenger: Duplicate message ignored:', message.messageId)
         return
     }
 
-    // Mark message as processed (deduplication)
-    await markMessageProcessed(supabase, tenantId, message.messageId, 'messenger')
+    // M4: Rate limiting check
+    const isRateLimited = checkRateLimit(message.senderId)
+    if (isRateLimited) {
+        console.log('Messenger: Rate limit exceeded for:', message.senderId)
+        await provider.sendTextMessage(
+            message.senderId,
+            'عذراً، أنت ترسل رسائل بسرعة كبيرة. يرجى الانتظار لحظة ثم المحاولة مرة أخرى.'
+        )
+        return
+    }
 
     // Sanitize message content
     const sanitizedText = sanitizeMessengerContent(message.text)
@@ -278,6 +298,9 @@ async function handleMessageEvent(
         return
     }
 
+    // Mark message as processed (with contact_id for tracking)
+    await markMessageProcessed(supabase, tenantId, message.messageId, contact.contact_id)
+
     // Get or create chat session
     const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
     const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout, 'messenger')
@@ -302,6 +325,12 @@ async function handleMessageEvent(
     // Call AI chat RAG
     const effectiveUserId = contact.user_id || `messenger:${contact.contact_id}`
 
+    // Send typing indicator while AI is processing
+    if (provider.sendAction) {
+        await provider.sendAction(message.senderId, 'mark_seen')
+        await provider.sendAction(message.senderId, 'typing_on')
+    }
+
     let aiResponse: AIResponse
     try {
         aiResponse = await callAIChatRag(
@@ -313,6 +342,9 @@ async function handleMessageEvent(
         )
     } catch (error) {
         console.error('Messenger: AI chat error:', error)
+        if (provider.sendAction) {
+            await provider.sendAction(message.senderId, 'typing_off')
+        }
         await sendFallbackMessage(provider, message.senderId, 'ai_error')
         await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId, 'messenger')
         return
@@ -382,6 +414,43 @@ async function handleDeliveryEvent(
     }
 }
 
+/**
+ * P1: Handle media messages (images, videos, audio, files)
+ * Sends acknowledgment instead of silently ignoring
+ */
+async function handleMediaMessageEvent(
+    provider: MessengerProvider,
+    event: MessengerWebhookEvent
+): Promise<void> {
+    const message = event.message
+    if (!message) return
+
+    const mediaType = message.mediaType || 'file'
+    console.log('[Messenger] Processing media message:', {
+        senderId: message.senderId,
+        mediaType,
+        messageId: message.messageId
+    })
+
+    // Map media types to Arabic acknowledgments
+    const mediaMessages: Record<string, string> = {
+        image: 'شكراً لإرسال الصورة. حالياً، أستطيع معالجة الرسائل النصية فقط. كيف يمكنني مساعدتك؟',
+        video: 'شكراً لإرسال الفيديو. حالياً، أستطيع معالجة الرسائل النصية فقط. كيف يمكنني مساعدتك؟',
+        audio: 'شكراً لإرسال الرسالة الصوتية. حالياً، أستطيع معالجة الرسائل النصية فقط. كيف يمكنني مساعدتك؟',
+        file: 'شكراً لإرسال الملف. حالياً، أستطيع معالجة الرسائل النصية فقط. كيف يمكنني مساعدتك؟',
+        fallback: 'شكراً لرسالتك. حالياً، أستطيع معالجة الرسائل النصية فقط. كيف يمكنني مساعدتك؟',
+    }
+
+    const responseMessage = mediaMessages[mediaType] || mediaMessages.fallback
+
+    // Mark as seen, then send acknowledgment
+    if (provider.sendAction) {
+        await provider.sendAction(message.senderId, 'mark_seen')
+    }
+
+    await provider.sendTextMessage(message.senderId, responseMessage)
+}
+
 async function handleReadEvent(
     supabase: ReturnType<typeof createClient>,
     schemaName: string,
@@ -421,26 +490,98 @@ async function handlePostbackEvent(
 
     const { title, payload } = event.postback
 
-    console.log('Messenger: Postback received:', { title, payload })
+    // Extract sender ID from rawPayload (it's in the messaging object)
+    const rawPayload = event.rawPayload as { sender?: { id: string } }
+    const senderId = rawPayload?.sender?.id || event.message?.senderId
+    
+    if (!senderId) {
+        console.error('Messenger: No sender ID found in postback event')
+        return
+    }
+
+    console.log('Messenger: Postback received:', { title, payload, senderId })
 
     // Handle specific postback payloads
     if (payload === 'GET_STARTED') {
-        // Welcome message for new users
+        // Get sender profile for better welcome
+        let senderName: string | undefined
+        if (provider.getSenderProfile) {
+            const profile = await provider.getSenderProfile(senderId)
+            if (profile?.firstName) {
+                senderName = `${profile.firstName} ${profile.lastName || ''}`.trim()
+            }
+        }
+
+        // Resolve or create contact
+        const contact = await resolveMessengerContact(supabase, tenantId, senderId, senderName)
+        if (!contact) {
+            console.error('Messenger: Failed to resolve contact on GET_STARTED')
+            return
+        }
+
+        // Create session
+        const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || 30
+        const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout, 'messenger')
+        if (!session) {
+            console.error('Messenger: Failed to create session on GET_STARTED')
+        }
+
+        // Send welcome message
         const welcomeMessage = channelConfig.auth_settings?.unauthenticated_greeting ||
             'مرحباً بك! كيف يمكنني مساعدتك اليوم؟'
-        await provider.sendTextMessage(event.message?.senderId || '', welcomeMessage)
+        await provider.sendTextMessage(senderId, welcomeMessage)
+
     } else if (payload.startsWith('CREATE_TICKET')) {
-        // Handle ticket creation from button
+        // Resolve contact first
+        const contact = await resolveMessengerContact(supabase, tenantId, senderId)
+        if (!contact) {
+            await provider.sendTextMessage(senderId, 'عذراً، حدث خطأ. يرجى المحاولة مرة أخرى.')
+            return
+        }
+
+        // Send ticket creation prompt
         await provider.sendTextMessage(
-            event.message?.senderId || '',
+            senderId,
             'سيتم إنشاء تذكرة دعم لك. يرجى وصف مشكلتك بالتفصيل.'
         )
+
+    } else {
+        // Unknown postback - log and ignore
+        console.log('Messenger: Unhandled postback payload:', payload)
     }
 }
 
 // =====================================================
 // HELPER FUNCTIONS
 // =====================================================
+
+/**
+ * M4: Check if sender is rate limited
+ * Uses a sliding window rate limiter
+ */
+function checkRateLimit(senderId: string): boolean {
+    const now = Date.now()
+    const entry = rateLimitMap.get(senderId)
+
+    if (!entry) {
+        // First message from this sender
+        rateLimitMap.set(senderId, { count: 1, windowStart: now })
+        return false
+    }
+
+    // Check if we're in the same window
+    if (now - entry.windowStart < RATE_LIMIT_WINDOW_MS) {
+        entry.count++
+        if (entry.count > RATE_LIMIT_MESSAGES) {
+            return true // Rate limited
+        }
+        return false
+    }
+
+    // New window, reset counter
+    rateLimitMap.set(senderId, { count: 1, windowStart: now })
+    return false
+}
 
 function extractPageId(payload: unknown): string | null {
     const p = payload as { entry?: Array<{ id: string }> }
@@ -500,13 +641,11 @@ async function getTenantFromPageId(
 async function checkMessageProcessed(
     supabase: ReturnType<typeof createClient>,
     tenantId: string,
-    messageId: string,
-    channel: string
+    messageId: string
 ): Promise<boolean> {
-    const { data } = await supabase.rpc('check_message_processed', {
+    const { data } = await supabase.rpc('check_messenger_processed', {
         p_tenant_id: tenantId,
         p_message_id: messageId,
-        p_channel: channel,
     })
     return data === true
 }
@@ -515,12 +654,12 @@ async function markMessageProcessed(
     supabase: ReturnType<typeof createClient>,
     tenantId: string,
     messageId: string,
-    channel: string
+    contactId: string
 ): Promise<void> {
-    await supabase.rpc('mark_message_processed', {
+    await supabase.rpc('mark_messenger_processed', {
         p_tenant_id: tenantId,
         p_message_id: messageId,
-        p_channel: channel,
+        p_contact_id: contactId,
     })
 }
 
