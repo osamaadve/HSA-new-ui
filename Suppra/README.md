@@ -64,7 +64,7 @@ Suppra/
 | Web Application | ✅ 95% |
 | AI Integration | ✅ 100% |
 | WhatsApp | ✅ 100% |
-| Messenger | ❌ 0% |
+| Messenger | ✅ 100% |
 | Instagram | ❌ 0% |
 | Analytics | 🟡 70% |
 | Billing | ❌ 0% |
