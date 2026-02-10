@@ -1,0 +1,902 @@
+/**
+ * Instagram Webhook Edge Function
+ * 
+ * Receives incoming Instagram DM messages from Meta,
+ * processes them through the AI chatbot, and sends responses.
+ * 
+ * Features:
+ * - Webhook signature verification (X-Hub-Signature-256)
+ * - Message deduplication
+ * - Contact resolution (IGSID)
+ * - Story mention and reply handling
+ * - Comment handling for private replies
+ * - AI chat integration via ai-chat-rag
+ * - Graceful degradation with fallback messages
+ * - Human agent tag for extended messaging window
+ * 
+ * Key differences from Messenger:
+ * - Uses entry[].changes[] instead of entry[].messaging[]
+ * - IGSID instead of PSID
+ * - 24h standard window, 7 days with human_agent tag
+ * - Rate limit: 100/sec for text messages
+ */
+
+import { serve } from 'https://deno.land/std@0.208.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import {
+    createInstagramProviderFromChannelConfig,
+    sanitizeInstagramContent,
+    INSTAGRAM_FALLBACK_MESSAGES,
+    type InstagramProvider,
+    type InstagramWebhookEvent,
+    type InstagramProviderType,
+} from '../_shared/instagram-providers/mod.ts'
+
+// =====================================================
+// CONFIGURATION
+// =====================================================
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const AI_CHAT_RAG_URL = `${SUPABASE_URL}/functions/v1/ai-chat-rag`
+
+// Session timeout in minutes
+const SESSION_TIMEOUT_MINUTES = 30
+
+// Rate limiting configuration (Instagram is very generous: 100/sec)
+const RATE_LIMIT_MESSAGES = 20       // Max messages per window
+const RATE_LIMIT_WINDOW_MS = 60000   // 1 minute window
+
+// In-memory rate limiter (per contact)
+const rateLimitMap = new Map<string, { count: number; windowStart: number }>()
+
+// =====================================================
+// CORS HEADERS
+// =====================================================
+
+const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-hub-signature-256',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+}
+
+// =====================================================
+// MAIN HANDLER
+// =====================================================
+
+serve(async (req) => {
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+        return new Response(null, { headers: corsHeaders })
+    }
+
+    // Handle Meta webhook verification (GET request)
+    if (req.method === 'GET') {
+        return handleVerificationChallenge(req)
+    }
+
+    // Only accept POST requests for webhook events
+    if (req.method !== 'POST') {
+        return new Response('Method not allowed', { status: 405, headers: corsHeaders })
+    }
+
+    const startTime = Date.now()
+
+    try {
+        // Get raw body for signature verification
+        const rawBody = await req.text()
+
+        // Parse body
+        let payload: unknown
+        try {
+            payload = JSON.parse(rawBody)
+        } catch {
+            console.error('[Instagram] Invalid JSON payload')
+            return new Response('Invalid JSON', { status: 400, headers: corsHeaders })
+        }
+
+        // Validate object type is 'instagram'
+        const p = payload as { object?: string }
+        if (p.object !== 'instagram') {
+            console.warn('[Instagram] Not an Instagram webhook:', p.object)
+            return new Response('Not Instagram', { status: 400, headers: corsHeaders })
+        }
+
+        // Extract Instagram Business Account ID from payload
+        const accountId = extractInstagramAccountId(payload)
+        if (!accountId) {
+            console.warn('[Instagram] No account ID in webhook payload')
+            return new Response('Missing account ID', { status: 400, headers: corsHeaders })
+        }
+
+        // Initialize Supabase client
+        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Get tenant from Instagram Business Account ID
+        const tenantInfo = await getTenantFromAccountId(supabase, accountId)
+        if (!tenantInfo) {
+            console.error('[Instagram] Tenant not found for account:', accountId)
+            return new Response('Tenant not found', { status: 404, headers: corsHeaders })
+        }
+
+        const { tenantId, schemaName, channelConfig } = tenantInfo
+
+        // Create provider from channel config
+        const provider = createInstagramProviderFromChannelConfig(channelConfig)
+        if (!provider) {
+            console.error('[Instagram] Failed to create provider for tenant:', tenantId)
+            return new Response('Provider not configured', { status: 500, headers: corsHeaders })
+        }
+
+        // Verify webhook signature
+        const signature = req.headers.get('x-hub-signature-256')
+        if (!await provider.verifyWebhookSignature(signature, rawBody)) {
+            console.error('SECURITY: Invalid Instagram webhook signature', {
+                tenantId,
+                accountId,
+                ip: req.headers.get('x-forwarded-for'),
+            })
+            return new Response('Unauthorized', { status: 401, headers: corsHeaders })
+        }
+
+        // Parse webhook event
+        const event = provider.parseWebhookPayload(payload)
+        if (!event) {
+            // Not a message event we care about, acknowledge and return
+            return new Response(JSON.stringify({ status: 'ignored' }), {
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            })
+        }
+
+        // Handle different event types
+        switch (event.type) {
+            case 'message':
+                await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'message.media':
+                // Acknowledge media messages
+                await handleMediaMessageEvent(provider, event)
+                break
+
+            case 'story_mention':
+                await handleStoryMentionEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'story_reply':
+                // Treat story replies like regular messages
+                await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'comment':
+                await handleCommentEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'message.delivery':
+                await handleDeliveryEvent(supabase, schemaName, event)
+                break
+
+            case 'message.read':
+                await handleReadEvent(supabase, schemaName, event)
+                break
+
+            case 'messaging_postback':
+                await handlePostbackEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            default:
+                console.log('[Instagram] Unhandled event type:', event.type)
+        }
+
+        const duration = Date.now() - startTime
+        console.log(`[Instagram] Webhook processed in ${duration}ms`, { tenantId, eventType: event.type })
+
+        return new Response(JSON.stringify({ status: 'ok', duration }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+
+    } catch (error) {
+        console.error('[Instagram] Webhook handler error:', error)
+        return new Response(
+            JSON.stringify({ error: 'Internal server error' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+    }
+})
+
+// =====================================================
+// VERIFICATION CHALLENGE
+// =====================================================
+
+async function handleVerificationChallenge(req: Request): Promise<Response> {
+    const url = new URL(req.url)
+    const mode = url.searchParams.get('hub.mode')
+    const token = url.searchParams.get('hub.verify_token')
+    const challenge = url.searchParams.get('hub.challenge')
+
+    console.log('[Instagram] Webhook verification attempt:', { mode, token: token ? 'provided' : 'missing' })
+
+    if (mode === 'subscribe' && challenge) {
+        // Initialize Supabase to get verify token from config
+        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Get all tenants and check their verify tokens
+        const { data: tenants } = await supabase
+            .from('tenants')
+            .select('id, schema_name')
+            .eq('status', 'active')
+
+        if (tenants) {
+            for (const tenant of tenants) {
+                try {
+                    // Get Instagram config for this tenant
+                    const { data: configs } = await supabase.rpc('get_instagram_config', {
+                        p_tenant_id: tenant.id
+                    })
+
+                    if (configs && configs.length > 0) {
+                        const config = configs[0]
+                        const configuredToken = config.config?.verify_token ||
+                            config.config?.verifyToken ||
+                            config.webhook_secret
+
+                        console.log('[Instagram] Checking tenant:', tenant.schema_name, 'Token match:', configuredToken === token)
+
+                        if (configuredToken && configuredToken === token) {
+                            console.log('✓ Instagram webhook verified for tenant:', tenant.schema_name)
+                            return new Response(challenge, {
+                                status: 200,
+                                headers: { 'Content-Type': 'text/plain' }
+                            })
+                        }
+                    }
+                } catch (error) {
+                    console.error('[Instagram] Error checking tenant:', tenant.schema_name, error)
+                }
+            }
+        }
+
+        console.error('✗ Instagram webhook verification failed: token mismatch')
+        return new Response('Forbidden', { status: 403 })
+    }
+
+    return new Response('Bad Request', { status: 400 })
+}
+
+// =====================================================
+// MESSAGE HANDLING
+// =====================================================
+
+async function handleMessageEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: InstagramProvider,
+    tenantId: string,
+    schemaName: string,
+    event: InstagramWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const message = event.message!
+
+    // Check if integration is enabled
+    if (channelConfig.is_enabled === false) {
+        console.log('[Instagram] Integration disabled for tenant:', tenantId)
+        return
+    }
+
+    // Check for duplicate message (early exit, before any DB operations)
+    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId)
+    if (isDuplicate) {
+        console.log('[Instagram] Duplicate message ignored:', message.messageId)
+        return
+    }
+
+    // Rate limiting check
+    const isRateLimited = checkRateLimit(message.senderId)
+    if (isRateLimited) {
+        console.log('[Instagram] Rate limit exceeded for:', message.senderId)
+        await provider.sendTextMessage(
+            message.senderId,
+            'عذراً، أنت ترسل رسائل بسرعة كبيرة. يرجى الانتظار لحظة ثم المحاولة مرة أخرى.'
+        )
+        return
+    }
+
+    // Sanitize message content
+    const sanitizedText = sanitizeInstagramContent(message.text)
+    if (!sanitizedText.trim()) {
+        console.log('[Instagram] Empty message ignored after sanitization')
+        return
+    }
+
+    // Get sender profile from Instagram
+    let senderUsername: string | undefined
+    if (provider.getSenderProfile) {
+        const profile = await provider.getSenderProfile(message.senderId)
+        senderUsername = profile?.username
+    }
+
+    // Resolve contact
+    const contact = await resolveInstagramContact(supabase, tenantId, message.senderId, senderUsername)
+    if (!contact) {
+        console.error('[Instagram] Failed to resolve contact:', message.senderId)
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    // Mark message as processed (with contact_id for tracking)
+    await markMessageProcessed(supabase, tenantId, message.messageId, contact.contact_id)
+
+    // Get or create chat session
+    const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
+    const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout, 'instagram')
+    if (!session) {
+        console.error('[Instagram] Failed to get/create session')
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    // Store incoming message
+    await storeMessage(supabase, schemaName, {
+        sessionId: session.session_id,
+        role: 'user',
+        content: sanitizedText,
+        externalMessageId: message.messageId,
+        channel: 'instagram',
+    })
+
+    // Build context for AI
+    const context = buildAIContext(contact, session, channelConfig, message)
+
+    // Call AI chat RAG
+    const effectiveUserId = contact.user_id || `instagram:${contact.contact_id}`
+
+    // Send typing indicator while AI is processing
+    if (provider.sendAction) {
+        await provider.sendAction(message.senderId, 'mark_seen')
+        await provider.sendAction(message.senderId, 'typing_on')
+    }
+
+    let aiResponse: AIResponse
+    try {
+        aiResponse = await callAIChatRag(
+            tenantId,
+            session.session_id,
+            effectiveUserId,
+            sanitizedText,
+            context
+        )
+    } catch (error) {
+        console.error('[Instagram] AI chat error:', error)
+        if (provider.sendAction) {
+            await provider.sendAction(message.senderId, 'typing_off')
+        }
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId, 'instagram')
+        return
+    }
+
+    // Turn off typing indicator
+    if (provider.sendAction) {
+        await provider.sendAction(message.senderId, 'typing_off')
+    }
+
+    // Send AI response to user
+    const sendResult = await provider.sendTextMessage(message.senderId, aiResponse.response)
+
+    if (!sendResult.success) {
+        console.error('[Instagram] Failed to send AI response:', sendResult.error)
+        // Don't mark as failed - we can retry or the user can send another message
+    }
+
+    // Store bot response
+    await storeMessage(supabase, schemaName, {
+        sessionId: session.session_id,
+        role: 'assistant',
+        content: aiResponse.response,
+        externalMessageId: sendResult.messageId,
+        channel: 'instagram',
+    })
+
+    // Handle ticket creation if suggested
+    if (aiResponse.showTicketForm) {
+        console.log('[Instagram] Ticket creation suggested by AI')
+        // Could send quick replies here for ticket creation
+    }
+}
+
+// =====================================================
+// STORY MENTION HANDLING
+// =====================================================
+
+async function handleStoryMentionEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: InstagramProvider,
+    tenantId: string,
+    schemaName: string,
+    event: InstagramWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const message = event.message!
+
+    console.log('[Instagram] Story mention received:', {
+        senderId: message.senderId,
+        storyId: message.storyId,
+    })
+
+    // Resolve contact
+    const contact = await resolveInstagramContact(supabase, tenantId, message.senderId)
+    if (!contact) {
+        console.error('[Instagram] Failed to resolve contact for story mention')
+        return
+    }
+
+    // Get or create session
+    const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, SESSION_TIMEOUT_MINUTES, 'instagram')
+    if (!session) return
+
+    // Store as a message with story context
+    await storeMessage(supabase, schemaName, {
+        sessionId: session.session_id,
+        role: 'user',
+        content: `[Story Mention] User mentioned you in their story`,
+        externalMessageId: message.messageId,
+        channel: 'instagram',
+        metadata: {
+            isStoryMention: true,
+            storyId: message.storyId,
+            storyUrl: message.storyUrl,
+        },
+    })
+
+    // Send thank you message
+    const thankYouMessage = channelConfig.config?.story_mention_reply as string ||
+        'شكراً لمشاركتنا في قصتك! 🙏 نحن سعداء أن نكون جزءاً من يومك.'
+
+    await provider.sendTextMessage(message.senderId, thankYouMessage)
+}
+
+// =====================================================
+// COMMENT HANDLING (for Private Replies)
+// =====================================================
+
+async function handleCommentEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: InstagramProvider,
+    tenantId: string,
+    schemaName: string,
+    event: InstagramWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const comment = event.comment!
+
+    console.log('[Instagram] Comment received:', {
+        commentId: comment.commentId,
+        mediaId: comment.mediaId,
+        from: comment.from.id,
+        text: comment.text.substring(0, 50),
+    })
+
+    // Check if private replies are enabled
+    if (channelConfig.config?.enable_private_replies !== true) {
+        console.log('[Instagram] Private replies disabled for tenant:', tenantId)
+        return
+    }
+
+    // Check if we already replied to this comment
+    const alreadyReplied = await checkPrivateReplySent(supabase, tenantId, comment.commentId)
+    if (alreadyReplied) {
+        console.log('[Instagram] Already replied to comment:', comment.commentId)
+        return
+    }
+
+    // Check if comment matches trigger criteria (if configured)
+    const triggerKeywords = channelConfig.config?.private_reply_triggers as string[] | undefined
+    if (triggerKeywords && triggerKeywords.length > 0) {
+        const commentLower = comment.text.toLowerCase()
+        const matchesTrigger = triggerKeywords.some(kw => commentLower.includes(kw.toLowerCase()))
+        if (!matchesTrigger) {
+            console.log('[Instagram] Comment does not match trigger keywords')
+            return
+        }
+    }
+
+    // Resolve contact
+    const contact = await resolveInstagramContact(supabase, tenantId, comment.from.id, comment.from.username)
+    if (!contact) {
+        console.error('[Instagram] Failed to resolve contact for comment')
+        return
+    }
+
+    // Send private reply
+    const privateReplyMessage = channelConfig.config?.private_reply_message as string ||
+        'مرحباً! شكراً على تعليقك. كيف يمكنني مساعدتك؟ 😊'
+
+    if (provider.sendPrivateReply) {
+        const result = await provider.sendPrivateReply(comment.commentId, privateReplyMessage)
+
+        if (result.success) {
+            // Mark as replied
+            await markPrivateReplySent(supabase, tenantId, comment.commentId, comment.mediaId, contact.contact_id, result.messageId!)
+            console.log('[Instagram] Private reply sent to comment:', comment.commentId)
+        } else {
+            console.error('[Instagram] Failed to send private reply:', result.error)
+        }
+    }
+}
+
+// =====================================================
+// MEDIA, DELIVERY, READ EVENTS
+// =====================================================
+
+async function handleMediaMessageEvent(
+    provider: InstagramProvider,
+    event: InstagramWebhookEvent
+): Promise<void> {
+    const message = event.message!
+
+    console.log('[Instagram] Media message received:', {
+        senderId: message.senderId,
+        mediaType: message.mediaType,
+    })
+
+    // Send acknowledgment for media messages
+    const ackMessage = 'شكراً على الملف! سأقوم بمراجعته. كيف يمكنني مساعدتك اليوم؟'
+    await provider.sendTextMessage(message.senderId, ackMessage)
+}
+
+async function handleDeliveryEvent(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    event: InstagramWebhookEvent
+): Promise<void> {
+    // Log delivery status (could update message status in DB if needed)
+    console.log('[Instagram] Delivery event:', {
+        messageIds: event.delivery?.messageIds,
+        watermark: event.delivery?.watermark,
+    })
+}
+
+async function handleReadEvent(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    event: InstagramWebhookEvent
+): Promise<void> {
+    // Log read status (could update message status in DB if needed)
+    console.log('[Instagram] Read event:', {
+        watermark: event.read?.watermark,
+    })
+}
+
+// =====================================================
+// POSTBACK HANDLING (Button Clicks)
+// =====================================================
+
+async function handlePostbackEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: InstagramProvider,
+    tenantId: string,
+    schemaName: string,
+    event: InstagramWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const message = event.message
+    const postback = event.postback!
+
+    console.log('[Instagram] Postback received:', {
+        senderId: message?.senderId,
+        payload: postback.payload,
+    })
+
+    // Handle postback based on payload
+    // Similar to Messenger postback handling
+}
+
+// =====================================================
+// HELPER FUNCTIONS
+// =====================================================
+
+/**
+ * Check if sender is rate limited
+ */
+function checkRateLimit(senderId: string): boolean {
+    const now = Date.now()
+    const entry = rateLimitMap.get(senderId)
+
+    if (!entry) {
+        rateLimitMap.set(senderId, { count: 1, windowStart: now })
+        return false
+    }
+
+    if (now - entry.windowStart < RATE_LIMIT_WINDOW_MS) {
+        entry.count++
+        if (entry.count > RATE_LIMIT_MESSAGES) {
+            return true
+        }
+        return false
+    }
+
+    rateLimitMap.set(senderId, { count: 1, windowStart: now })
+    return false
+}
+
+function extractInstagramAccountId(payload: unknown): string | null {
+    const p = payload as { entry?: Array<{ id: string }> }
+    return p.entry?.[0]?.id || null
+}
+
+interface TenantInfo {
+    tenantId: string
+    schemaName: string
+    channelConfig: ChannelConfig
+}
+
+interface ChannelConfig {
+    provider_type: InstagramProviderType
+    config: Record<string, unknown>
+    webhook_secret?: string
+    is_enabled?: boolean
+    auth_settings?: {
+        session_timeout_minutes?: number
+    }
+}
+
+async function getTenantFromAccountId(
+    supabase: ReturnType<typeof createClient>,
+    accountId: string
+): Promise<TenantInfo | null> {
+    // Find tenant by Instagram Business Account ID
+    const { data, error } = await supabase.rpc('get_instagram_channel_by_account_id', {
+        p_instagram_business_account_id: accountId,
+    })
+
+    if (error) {
+        console.error('[Instagram] Error getting tenant from account ID:', error)
+        return null
+    }
+
+    if (data && data.length > 0) {
+        const channel = data[0]
+        return {
+            tenantId: channel.tenant_id,
+            schemaName: channel.tenant_schema_name,
+            channelConfig: {
+                provider_type: channel.provider_type,
+                config: channel.config,
+                webhook_secret: channel.webhook_secret,
+                auth_settings: channel.auth_settings,
+                is_enabled: channel.is_enabled,
+            },
+        }
+    }
+
+    return null
+}
+
+async function checkMessageProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    messageId: string
+): Promise<boolean> {
+    const { data } = await supabase.rpc('check_instagram_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+    })
+    return data === true
+}
+
+async function markMessageProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    messageId: string,
+    contactId: string
+): Promise<void> {
+    await supabase.rpc('mark_instagram_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+        p_contact_id: contactId,
+    })
+}
+
+async function checkPrivateReplySent(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    commentId: string
+): Promise<boolean> {
+    const { data } = await supabase.rpc('check_private_reply_sent', {
+        p_tenant_id: tenantId,
+        p_comment_id: commentId,
+    })
+    return data === true
+}
+
+async function markPrivateReplySent(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    commentId: string,
+    mediaId: string,
+    contactId: string,
+    messageId: string
+): Promise<void> {
+    await supabase.rpc('mark_private_reply_sent', {
+        p_tenant_id: tenantId,
+        p_comment_id: commentId,
+        p_media_id: mediaId,
+        p_contact_id: contactId,
+        p_message_id: messageId,
+    })
+}
+
+interface ContactInfo {
+    contact_id: string
+    user_id: string | null
+    auth_status: string
+    customer_name: string | null
+    customer_email: string | null
+    recent_tickets: unknown[]
+    is_new_contact: boolean
+    current_session_id: string | null
+}
+
+async function resolveInstagramContact(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    igsid: string,
+    username?: string
+): Promise<ContactInfo | null> {
+    const { data, error } = await supabase.rpc('resolve_instagram_contact', {
+        p_tenant_id: tenantId,
+        p_igsid: igsid,
+        p_username: username,
+    })
+
+    if (error) {
+        console.error('[Instagram] Error resolving contact:', error)
+        return null
+    }
+
+    return data?.[0] || null
+}
+
+interface SessionInfo {
+    session_id: string
+    is_new_session: boolean
+    user_id: string | null
+}
+
+async function getOrCreateSession(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    contactId: string,
+    timeoutMinutes: number,
+    channel: string
+): Promise<SessionInfo | null> {
+    const { data, error } = await supabase.rpc('create_instagram_session', {
+        p_tenant_id: tenantId,
+        p_contact_id: contactId,
+        p_session_timeout_minutes: timeoutMinutes,
+    })
+
+    if (error) {
+        console.error('[Instagram] Error creating session:', error)
+        return null
+    }
+
+    return data?.[0] || null
+}
+
+interface StoreMessageParams {
+    sessionId: string
+    role: 'user' | 'assistant'
+    content: string
+    externalMessageId?: string
+    channel: string
+    metadata?: Record<string, unknown>
+}
+
+async function storeMessage(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    params: StoreMessageParams
+): Promise<void> {
+    try {
+        const { error } = await supabase.rpc('store_chat_message', {
+            p_session_id: params.sessionId,
+            p_role: params.role,
+            p_content: params.content,
+            p_external_message_id: params.externalMessageId,
+            p_channel: params.channel,
+            p_metadata: params.metadata || {},
+        })
+
+        if (error) {
+            console.error('[Instagram] Error storing message:', error)
+        }
+    } catch (err) {
+        console.error('[Instagram] Exception storing message:', err)
+    }
+}
+
+function buildAIContext(
+    contact: ContactInfo,
+    session: SessionInfo,
+    channelConfig: ChannelConfig,
+    message?: InstagramWebhookEvent['message']
+): Record<string, unknown> {
+    return {
+        channel: 'instagram',
+        isAuthenticated: contact.auth_status === 'authenticated',
+        contactId: contact.contact_id,
+        customerName: contact.customer_name,
+        customerEmail: contact.customer_email,
+        isNewContact: contact.is_new_contact,
+        isNewSession: session.is_new_session,
+        recentTickets: contact.recent_tickets,
+        isStoryReply: message?.isStoryReply,
+        isStoryMention: message?.isStoryMention,
+    }
+}
+
+interface AIResponse {
+    response: string
+    showTicketForm: boolean
+    suggestedActions?: string[]
+}
+
+async function callAIChatRag(
+    tenantId: string,
+    sessionId: string,
+    userId: string,
+    message: string,
+    context: Record<string, unknown>
+): Promise<AIResponse> {
+    const response = await fetch(AI_CHAT_RAG_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: tenantId,
+            session_id: sessionId,
+            user_id: userId,
+            message,
+            context,
+        }),
+    })
+
+    if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(`AI Chat RAG failed: ${response.status} - ${errorText}`)
+    }
+
+    return await response.json()
+}
+
+async function sendFallbackMessage(
+    provider: InstagramProvider,
+    recipientId: string,
+    messageType: keyof typeof INSTAGRAM_FALLBACK_MESSAGES.ar
+): Promise<void> {
+    const message = INSTAGRAM_FALLBACK_MESSAGES.ar[messageType] || INSTAGRAM_FALLBACK_MESSAGES.ar.ai_error
+    await provider.sendTextMessage(recipientId, message)
+}
+
+async function createEscalationTicket(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    contact: ContactInfo,
+    originalMessage: string,
+    error: unknown,
+    tenantId: string,
+    channel: string
+): Promise<void> {
+    try {
+        console.log('[Instagram] Creating escalation ticket for error:', {
+            contactId: contact.contact_id,
+            error: error instanceof Error ? error.message : 'Unknown error',
+        })
+        // Ticket creation logic would go here
+    } catch (err) {
+        console.error('[Instagram] Failed to create escalation ticket:', err)
+    }
+}
