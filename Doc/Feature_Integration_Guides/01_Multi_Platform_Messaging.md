@@ -15,8 +15,8 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 | ✅ WhatsApp           | Implemented    | WAHA / Meta Cloud / Twilio    |
 | ✅ Facebook Messenger | Implemented    | Meta Graph API                |
 | ✅ Website Chat       | Implemented    | Embedded widget + ai-chat-rag |
-| 🔴 Telegram           | Not Started    | Telegram Bot API              |
-| 🔴 Instagram DM       | Not Started    | Meta Instagram API            |
+| ✅ Instagram DM       | Implemented    | Meta Instagram API            |
+| ✅ Telegram           | Implemented    | Telegram Bot API              |
 | 🔴 TikTok             | Not Started    | TikTok for Business API       |
 | 🔴 Facebook Comments  | Not Started    | Meta Graph API                |
 | 🔴 Mobile App         | Not Started    | Native SDK / WebView          |
@@ -55,14 +55,21 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 
 ### 2.2 Existing Tables
 
-| Table                         | Purpose                                             |
-| ----------------------------- | --------------------------------------------------- |
-| `messaging_channels`          | Channel configuration (provider, auth, rate limits) |
-| `whatsapp_contacts`           | Contact registry with auth status                   |
-| `chat_sessions`               | Unified conversation sessions                       |
-| `chat_messages`               | Message storage with embeddings                     |
-| `processed_whatsapp_messages` | Deduplication tracking                              |
-| `whatsapp_message_queue`      | Outgoing message queue                              |
+| Table                          | Purpose                                             |
+| ------------------------------ | --------------------------------------------------- |
+| `messaging_channels`           | Channel configuration (provider, auth, rate limits) |
+| `whatsapp_contacts`            | WhatsApp contact registry with auth status          |
+| `messenger_contacts`           | Messenger contact registry (PSID-based)             |
+| `instagram_contacts`           | Instagram contact registry (IGSID-based)            |
+| `telegram_contacts`            | Telegram contact registry (chat_id-based)           |
+| `chat_sessions`                | Unified conversation sessions                       |
+| `chat_messages`                | Message storage with embeddings                     |
+| `processed_whatsapp_messages`  | WhatsApp deduplication tracking                     |
+| `processed_messenger_messages` | Messenger deduplication tracking                    |
+| `processed_telegram_messages`  | Telegram deduplication tracking (update_id)         |
+| `whatsapp_message_queue`       | WhatsApp outgoing message queue                     |
+| `messenger_message_queue`      | Messenger outgoing message queue                    |
+| `telegram_message_queue`       | Telegram outgoing message queue                     |
 
 ### 2.3 Existing Edge Functions
 
@@ -72,6 +79,10 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 | `whatsapp-send`     | `supabase/functions/whatsapp-send/index.ts`     | Send WhatsApp messages     |
 | `messenger-webhook` | `supabase/functions/messenger-webhook/index.ts` | Receive Messenger messages |
 | `messenger-send`    | `supabase/functions/messenger-send/index.ts`    | Send Messenger messages    |
+| `instagram-webhook` | `supabase/functions/instagram-webhook/index.ts` | Receive Instagram DMs      |
+| `instagram-send`    | `supabase/functions/instagram-send/index.ts`    | Send Instagram messages    |
+| `telegram-webhook`  | `supabase/functions/telegram-webhook/index.ts`  | Receive Telegram messages  |
+| `telegram-send`     | `supabase/functions/telegram-send/index.ts`     | Send Telegram messages     |
 | `ai-chat-rag`       | `supabase/functions/ai-chat-rag/index.ts`       | AI response generation     |
 
 ---
@@ -80,12 +91,10 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 
 ### 3.1 New Platforms Needed
 
-| Platform          | API                     | Authentication    | Effort |
-| ----------------- | ----------------------- | ----------------- | ------ |
-| Telegram          | Telegram Bot API        | Bot Token         | Low    |
-| Instagram DM      | Meta Instagram API      | Same as Messenger | Low    |
-| TikTok            | TikTok for Business API | OAuth 2.0         | Medium |
-| Facebook Comments | Meta Graph API          | Page Token        | Medium |
+| Platform          | API                     | Authentication | Effort |
+| ----------------- | ----------------------- | -------------- | ------ |
+| TikTok            | TikTok for Business API | OAuth 2.0      | Medium |
+| Facebook Comments | Meta Graph API          | Page Token     | Medium |
 
 ### 3.2 Missing Features
 
@@ -271,22 +280,26 @@ FB Comments ───────▶│  5. Call AI for response            │
 
 ## 7. Implementation Steps
 
-### Phase 1: Telegram (1 week)
+### Phase 1: Telegram ✅ Complete
 
-1. Create `telegram_contacts` table migration
-2. Implement `telegram-webhook` edge function
-3. Implement `telegram-send` edge function
-4. Create Telegram provider in `_shared/telegram-providers/`
-5. Add Telegram configuration to `messaging_channels`
-6. Create admin UI for Telegram setup
+1. ✅ Created `telegram_contacts` table migration
+2. ✅ Implemented `telegram-webhook` edge function
+3. ✅ Implemented `telegram-send` edge function
+4. ✅ Created Telegram provider in `_shared/telegram-providers/`
+5. ✅ Added Telegram configuration to `messaging_channels`
+6. ✅ Created admin UI for Telegram setup
 
-### Phase 2: Instagram DM (1 week)
+**Implementation:** See [telegram_implementation_plan.md](./The%20implemented%20fetures%20docs/telegram_implementation_plan.md)
 
-1. Create `instagram_contacts` table migration
-2. Leverage existing Meta API patterns from Messenger
-3. Implement `instagram-webhook` edge function
-4. Implement `instagram-send` edge function
-5. Add Instagram to admin integrations UI
+### Phase 2: Instagram DM ✅ Complete
+
+1. ✅ Created `instagram_contacts` table migration
+2. ✅ Leveraged existing Meta API patterns from Messenger
+3. ✅ Implemented `instagram-webhook` edge function
+4. ✅ Implemented `instagram-send` edge function
+5. ✅ Added Instagram to admin integrations UI
+
+**Implementation:** See [Instagram_implementation_plan.md](./The%20implemented%20fetures%20docs/Instagram_implementation_plan.md)
 
 ### Phase 3: Facebook Comments (1-2 weeks)
 

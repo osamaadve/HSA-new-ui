@@ -1,7 +1,7 @@
 # HSA Feature Integration Guides
 
-> **Version:** 1.0  
-> **Last Updated:** February 2026  
+> **Version:** 1.2  
+> **Last Updated:** February 11, 2026  
 > **Status:** Reference Documentation
 
 ---
@@ -35,20 +35,37 @@
 │  └───────────────────────────────────────────────────────────────────────┘ │
 │                                                                             │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐       │
-│  │   WHATSAPP  │  │  MESSENGER  │  │   AI CHAT   │  │   TICKETS   │       │
-│  │   ───────   │  │   ────────  │  │   ───────   │  │   ────────  │       │
-│  │ ✅ WAHA     │  │ ✅ Meta API │  │ ✅ Gemini   │  │ ✅ Full     │       │
-│  │ ✅ Meta API │  │ ✅ Webhook  │  │ ✅ Groq     │  │   lifecycle │       │
-│  │ ✅ Twilio   │  │ ✅ Postback │  │ ✅ RAG      │  │ ✅ SLA      │       │
+│  │   WHATSAPP  │  │  MESSENGER  │  │  INSTAGRAM  │  │  TELEGRAM   │       │
+│  │   ───────   │  │   ────────  │  │   ────────  │  │  ────────   │       │
+│  │ ✅ WAHA     │  │ ✅ Meta API │  │ ✅ Meta API │  │ ✅ Bot API  │       │
+│  │ ✅ Meta API │  │ ✅ Webhook  │  │ ✅ Webhook  │  │ ✅ Webhook  │       │
+│  │ ✅ Twilio   │  │ ✅ Postback │  │ ✅ Private  │  │ ✅ Commands │       │
+│  │             │  │             │  │   Replies   │  │             │       │
 │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘       │
 │                                                                             │
+│  ┌─────────────┐                                                           │
+│  │   AI CHAT   │                                                           │
+│  │   ───────   │                                                           │
+│  │ ✅ Gemini   │                                                           │
+│  │ ✅ Groq     │                                                           │
+│  │ ✅ RAG      │                                                           │
+│  └─────────────┘                                                           │
+│                                                                             │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐       │
-│  │  KNOWLEDGE  │  │   TEAMS     │  │   USERS     │  │ CIVIL SVCS  │       │
-│  │   BASE      │  │   ────      │  │   ─────     │  │   ────────  │       │
-│  │ ✅ Articles │  │ ✅ Auto     │  │ ✅ 4 Roles  │  │ ✅ Catalog  │       │
-│  │ ✅ Vectors  │  │   assignment│  │ ✅ RBAC     │  │ ✅ Districts│       │
-│  │ ✅ RAG      │  │ ✅ Escalate │  │ ✅ Auth     │  │ ✅ Sections │       │
+│  │   TICKETS   │  │  KNOWLEDGE  │  │   TEAMS     │  │   USERS     │       │
+│  │   ────────  │  │   BASE      │  │   ────      │  │   ─────     │       │
+│  │ ✅ Full     │  │ ✅ Articles │  │ ✅ Auto     │  │ ✅ 4 Roles  │       │
+│  │   lifecycle │  │ ✅ Vectors  │  │   assignment│  │ ✅ RBAC     │       │
+│  │ ✅ SLA      │  │ ✅ RAG      │  │ ✅ Escalate │  │ ✅ Auth     │       │
 │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘       │
+│                                                                             │
+│  ┌─────────────┐                                                           │
+│  │ CIVIL SVCS  │                                                           │
+│  │   ────────  │                                                           │
+│  │ ✅ Catalog  │                                                           │
+│  │ ✅ Districts│                                                           │
+│  │ ✅ Sections │                                                           │
+│  └─────────────┘                                                           │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -65,9 +82,9 @@
 | ----------------- | -------------- | ---------------------------------------------------- |
 | WhatsApp          | ✅ Complete    | `whatsapp-webhook`, `whatsapp-send` edge functions   |
 | Messenger         | ✅ Complete    | `messenger-webhook`, `messenger-send` edge functions |
+| Instagram DM      | ✅ Complete    | `instagram-webhook`, `instagram-send` edge functions |
 | Website Chat      | ✅ Complete    | `ai-chat-rag` edge function + widget                 |
-| Telegram          | 🔴 Not Started | Needs new edge function                              |
-| Instagram DM      | 🔴 Not Started | Same Meta API as Messenger                           |
+| Telegram          | ✅ Complete    | `telegram-webhook`, `telegram-send` edge functions   |
 | TikTok            | 🔴 Not Started | TikTok for Business API                              |
 | Facebook Comments | 🔴 Not Started | Meta Graph API                                       |
 | Mobile App        | 🔴 Not Started | SDK integration                                      |
@@ -178,16 +195,16 @@
 
 ## 📊 Implementation Priority Matrix
 
-| Feature              | Business Value | Technical Effort | Priority Score |
-| -------------------- | -------------- | ---------------- | -------------- |
-| Telegram Integration | High           | Low              | ⭐⭐⭐⭐⭐     |
-| Instagram DM         | High           | Low              | ⭐⭐⭐⭐⭐     |
-| Mass Messaging       | High           | Medium           | ⭐⭐⭐⭐       |
-| Order Management     | High           | High             | ⭐⭐⭐⭐       |
-| Notifications        | Medium         | Medium           | ⭐⭐⭐         |
-| TikTok Integration   | Medium         | Medium           | ⭐⭐⭐         |
-| Unified Publishing   | Medium         | High             | ⭐⭐           |
-| Invoice Generation   | Low            | Medium           | ⭐⭐           |
+| Feature              | Business Value | Technical Effort | Priority Score | Status      |
+| -------------------- | -------------- | ---------------- | -------------- | ----------- |
+| Instagram DM         | High           | Low              | ⭐⭐⭐⭐⭐     | ✅ Complete |
+| Telegram Integration | High           | Low              | ⭐⭐⭐⭐⭐     | ✅ Complete |
+| Mass Messaging       | High           | Medium           | ⭐⭐⭐⭐       | 🔴 Pending  |
+| Order Management     | High           | High             | ⭐⭐⭐⭐       | 🔴 Pending  |
+| Notifications        | Medium         | Medium           | ⭐⭐⭐         | 🔴 Pending  |
+| TikTok Integration   | Medium         | Medium           | ⭐⭐⭐         | 🔴 Pending  |
+| Unified Publishing   | Medium         | High             | ⭐⭐           | 🔴 Pending  |
+| Invoice Generation   | Low            | Medium           | ⭐⭐           | 🔴 Pending  |
 
 ---
 
@@ -202,6 +219,8 @@
 | Embeddings     | text-embedding-004 (768 dim)              | RAG search                     |
 | WhatsApp       | WAHA, Meta Cloud API, Twilio              | Multi-provider                 |
 | Messenger      | Meta Graph API                            | Facebook Messenger             |
+| Instagram      | Meta Graph API                            | Instagram DM + Private Replies |
+| Telegram       | Telegram Bot API                          | Bot webhook + commands         |
 | Database       | PostgreSQL with pgvector                  | Vector search                  |
 
 ---
