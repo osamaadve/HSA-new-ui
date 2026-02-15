@@ -81,16 +81,16 @@
 
 ### Current State
 
-| Platform          | Status         | Implementation                                       |
-| ----------------- | -------------- | ---------------------------------------------------- |
-| WhatsApp          | ✅ Complete    | `whatsapp-webhook`, `whatsapp-send` edge functions   |
-| Messenger         | ✅ Complete    | `messenger-webhook`, `messenger-send` edge functions |
-| Instagram DM      | ✅ Complete    | `instagram-webhook`, `instagram-send` edge functions |
-| Website Chat      | ✅ Complete    | `ai-chat-rag` edge function + widget                 |
-| Telegram          | ✅ Complete    | `telegram-webhook`, `telegram-send` edge functions   |
-| TikTok            | 🔴 Not Started | TikTok for Business API                              |
-| Facebook Comments | 🔴 Not Started | Meta Graph API                                       |
-| Mobile App        | 🔴 Not Started | SDK integration                                      |
+| Platform          | Status         | Implementation                                        |
+| ----------------- | -------------- | ----------------------------------------------------- |
+| WhatsApp          | ✅ Complete    | `whatsapp-webhook`, `whatsapp-send` edge functions    |
+| Messenger         | ✅ Complete    | `messenger-webhook`, `messenger-send` edge functions  |
+| Instagram DM      | ✅ Complete    | `instagram-webhook`, `instagram-send` edge functions  |
+| Website Chat      | ✅ Complete    | `ai-chat-rag` edge function + widget                  |
+| Telegram          | ✅ Complete    | `telegram-webhook`, `telegram-send` edge functions    |
+| TikTok            | ✅ Complete    | TikTok for Business API (tiktok-webhook, tiktok-send) |
+| Facebook Comments | 🔴 Not Started | Meta Graph API                                        |
+| Mobile App        | 🔴 Not Started | SDK integration                                       |
 
 **See:** [01_Multi_Platform_Messaging.md](./01_Multi_Platform_Messaging.md)
 
@@ -209,7 +209,7 @@
 | Mass Messaging       | High           | Medium           | ⭐⭐⭐⭐       | ✅ Complete |
 | Order Management     | High           | High             | ⭐⭐⭐⭐       | � **NEXT**  |
 | Notifications        | Medium         | Medium           | ⭐⭐⭐         | 🔴 Pending  |
-| TikTok Integration   | Medium         | Medium           | ⭐⭐⭐         | 🔴 Pending  |
+| TikTok Integration   | Medium         | Medium           | ⭐⭐⭐         | ✅ Complete |
 | Unified Publishing   | Medium         | High             | ⭐⭐           | 🔴 Pending  |
 | Invoice Generation   | Low            | Medium           | ⭐⭐           | 🔴 Pending  |
 

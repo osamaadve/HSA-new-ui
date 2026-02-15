@@ -1,0 +1,581 @@
+/**
+ * TikTok Webhook Handler
+ * 
+ * Receives and processes incoming TikTok events:
+ * - Comments on videos
+ * - Direct messages (when API approved)
+ * - Follow events
+ * - Authorization revocation
+ * 
+ * Follows the same pattern as messenger-webhook and telegram-webhook.
+ */
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
+import { corsHeaders } from '../_shared/cors.ts'
+import {
+    createTikTokProviderFromChannelConfig,
+    TikTokWebhookEvent,
+    TIKTOK_FALLBACK_MESSAGES,
+} from '../_shared/tiktok-providers/mod.ts'
+
+// Environment variables
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+
+// Initialize Supabase client
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+/**
+ * Main handler for TikTok webhook
+ */
+Deno.serve(async (req: Request) => {
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+        return new Response('ok', { headers: corsHeaders })
+    }
+
+    const startTime = Date.now()
+    const url = new URL(req.url)
+    
+    try {
+        // Extract tenant_id from query parameter (same pattern as Telegram)
+        const tenantId = url.searchParams.get('tenant_id')
+        
+        if (!tenantId) {
+            console.error('[TikTok Webhook] Missing tenant_id parameter')
+            return new Response(
+                JSON.stringify({ error: 'Missing tenant_id parameter' }),
+                { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // Handle webhook verification challenge (if TikTok uses one)
+        if (req.method === 'GET') {
+            const challenge = url.searchParams.get('challenge')
+            if (challenge) {
+                console.log('[TikTok Webhook] Verification challenge received')
+                return new Response(challenge, {
+                    status: 200,
+                    headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
+                })
+            }
+        }
+
+        // Only accept POST for actual webhooks
+        if (req.method !== 'POST') {
+            return new Response(
+                JSON.stringify({ error: 'Method not allowed' }),
+                { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // Get raw body for signature verification
+        const rawBody = await req.text()
+        let payload: unknown
+
+        try {
+            payload = JSON.parse(rawBody)
+        } catch {
+            console.error('[TikTok Webhook] Invalid JSON payload')
+            return new Response(
+                JSON.stringify({ error: 'Invalid JSON' }),
+                { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        console.log('[TikTok Webhook] Received payload:', JSON.stringify(payload).substring(0, 500))
+
+        // Get TikTok configuration for tenant
+        const { data: config, error: configError } = await supabase
+            .rpc('get_tiktok_config', { p_tenant_id: tenantId })
+            .single()
+
+        if (configError || !config) {
+            console.error('[TikTok Webhook] Config not found:', configError)
+            return new Response(
+                JSON.stringify({ error: 'TikTok not configured for this tenant' }),
+                { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        if (!config.is_enabled) {
+            console.log('[TikTok Webhook] Channel is disabled for tenant:', tenantId)
+            return new Response(
+                JSON.stringify({ status: 'ignored', reason: 'channel_disabled' }),
+                { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // Create provider instance
+        const provider = createTikTokProviderFromChannelConfig({
+            provider_type: config.provider_type || 'tiktok_business',
+            config: config.config || {},
+            webhook_secret: config.webhook_secret,
+        })
+
+        if (!provider) {
+            console.error('[TikTok Webhook] Failed to create provider')
+            return new Response(
+                JSON.stringify({ error: 'Provider configuration invalid' }),
+                { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // Verify webhook signature
+        const signature = req.headers.get('x-tiktok-signature') || req.headers.get('x-signature')
+        const timestamp = req.headers.get('x-tiktok-timestamp')
+        
+        if (config.webhook_secret && signature) {
+            const isValid = await provider.verifyWebhookSignature(signature, rawBody, timestamp || undefined)
+            if (!isValid) {
+                console.error('[TikTok Webhook] Invalid signature')
+                return new Response(
+                    JSON.stringify({ error: 'Invalid signature' }),
+                    { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                )
+            }
+        }
+
+        // Parse webhook event
+        const event = provider.parseWebhookPayload(payload)
+
+        if (!event) {
+            console.warn('[TikTok Webhook] Could not parse event')
+            return new Response(
+                JSON.stringify({ status: 'ignored', reason: 'unparseable_event' }),
+                { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        // Process based on event type
+        const result = await processEvent(tenantId, config, provider, event)
+
+        const duration = Date.now() - startTime
+        console.log(`[TikTok Webhook] Processed ${event.type} in ${duration}ms`)
+
+        return new Response(
+            JSON.stringify({ status: 'processed', ...result }),
+            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+
+    } catch (error) {
+        console.error('[TikTok Webhook] Unhandled error:', error)
+        return new Response(
+            JSON.stringify({ error: 'Internal server error' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+    }
+})
+
+/**
+ * Process a TikTok webhook event
+ */
+async function processEvent(
+    tenantId: string,
+    config: Record<string, unknown>,
+    provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
+    event: TikTokWebhookEvent
+): Promise<{ eventType: string; processed: boolean; details?: unknown }> {
+    
+    switch (event.type) {
+        case 'comment':
+        case 'comment.reply':
+            return await processCommentEvent(tenantId, config, provider, event)
+        
+        case 'direct_message':
+            return await processDirectMessageEvent(tenantId, config, provider, event)
+        
+        case 'follow':
+            return await processFollowEvent(tenantId, event)
+        
+        case 'authorization.revoke':
+            return await processAuthorizationRevokeEvent(tenantId, event)
+        
+        default:
+            console.log(`[TikTok Webhook] Unhandled event type: ${event.type}`)
+            return { eventType: event.type, processed: false }
+    }
+}
+
+/**
+ * Process a comment event
+ */
+async function processCommentEvent(
+    tenantId: string,
+    config: Record<string, unknown>,
+    provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
+    event: TikTokWebhookEvent
+): Promise<{ eventType: string; processed: boolean; details?: unknown }> {
+    
+    const comment = event.comment
+    if (!comment) {
+        return { eventType: event.type, processed: false }
+    }
+
+    // Check for duplicate processing
+    const messageId = `comment_${comment.commentId}`
+    const { data: isProcessed } = await supabase.rpc('check_tiktok_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+    })
+
+    if (isProcessed) {
+        console.log('[TikTok Webhook] Comment already processed:', comment.commentId)
+        return { eventType: event.type, processed: false, details: { reason: 'duplicate' } }
+    }
+
+    // Mark as processed immediately to prevent race conditions
+    await supabase.rpc('mark_tiktok_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: messageId,
+        p_contact_id: null,
+    })
+
+    // Store the comment
+    const { data: commentRecord, error: commentError } = await supabase.rpc('upsert_tiktok_comment', {
+        p_tenant_id: tenantId,
+        p_comment_id: comment.commentId,
+        p_video_id: comment.videoId,
+        p_from_open_id: comment.fromOpenId,
+        p_from_username: comment.fromUsername || null,
+        p_from_display_name: comment.fromDisplayName || null,
+        p_message: comment.message,
+        p_parent_comment_id: comment.parentCommentId || null,
+    })
+
+    if (commentError) {
+        console.error('[TikTok Webhook] Failed to store comment:', commentError)
+    }
+
+    // Resolve or create contact
+    const { data: contactData, error: contactError } = await supabase.rpc('resolve_tiktok_contact', {
+        p_tenant_id: tenantId,
+        p_open_id: comment.fromOpenId,
+        p_username: comment.fromUsername || null,
+        p_display_name: comment.fromDisplayName || null,
+        p_union_id: comment.fromUnionId || null,
+        p_avatar_url: comment.fromAvatarUrl || null,
+    })
+
+    if (contactError) {
+        console.error('[TikTok Webhook] Failed to resolve contact:', contactError)
+        return { eventType: event.type, processed: false, details: { error: contactError.message } }
+    }
+
+    const contact = Array.isArray(contactData) ? contactData[0] : contactData
+
+    // Create or get session
+    const { data: sessionData, error: sessionError } = await supabase.rpc('create_tiktok_session', {
+        p_tenant_id: tenantId,
+        p_contact_id: contact.contact_id,
+        p_session_timeout_minutes: (config.auth_settings as Record<string, unknown>)?.session_timeout_minutes || 30,
+    })
+
+    if (sessionError) {
+        console.error('[TikTok Webhook] Failed to create session:', sessionError)
+    }
+
+    const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
+
+    // Store message in chat_messages
+    if (session?.session_id) {
+        const { error: msgError } = await supabase
+            .from('chat_messages')
+            .insert({
+                session_id: session.session_id,
+                role: 'user',
+                content: comment.message,
+                channel: 'tiktok',
+                metadata: {
+                    comment_id: comment.commentId,
+                    video_id: comment.videoId,
+                    is_reply: comment.isReply,
+                    parent_comment_id: comment.parentCommentId,
+                },
+            })
+
+        if (msgError) {
+            console.error('[TikTok Webhook] Failed to store chat message:', msgError)
+        }
+    }
+
+    // Check if auto-reply is enabled
+    const authSettings = config.auth_settings as Record<string, unknown> || {}
+    const autoReplyEnabled = authSettings.auto_reply_enabled !== false
+
+    if (autoReplyEnabled && provider) {
+        // Call AI for response
+        try {
+            const aiResponse = await callAiChat(tenantId, session?.session_id, comment.message, contact)
+            
+            if (aiResponse) {
+                // Reply to the comment
+                const sendResult = await provider.replyToComment(
+                    comment.videoId,
+                    comment.commentId,
+                    aiResponse
+                )
+
+                if (sendResult.success) {
+                    // Update comment with reply
+                    await supabase.rpc('update_tiktok_comment_reply', {
+                        p_tenant_id: tenantId,
+                        p_comment_id: comment.commentId,
+                        p_reply_message: aiResponse,
+                        p_reply_comment_id: sendResult.messageId || null,
+                    })
+
+                    // Store AI response in chat_messages
+                    if (session?.session_id) {
+                        await supabase.from('chat_messages').insert({
+                            session_id: session.session_id,
+                            role: 'assistant',
+                            content: aiResponse,
+                            channel: 'tiktok',
+                            delivery_status: 'sent',
+                            metadata: {
+                                reply_comment_id: sendResult.messageId,
+                                original_comment_id: comment.commentId,
+                            },
+                        })
+                    }
+                } else {
+                    console.error('[TikTok Webhook] Failed to send reply:', sendResult.error)
+                }
+            }
+        } catch (aiError) {
+            console.error('[TikTok Webhook] AI chat error:', aiError)
+        }
+    }
+
+    return {
+        eventType: event.type,
+        processed: true,
+        details: {
+            commentId: comment.commentId,
+            contactId: contact?.contact_id,
+            sessionId: session?.session_id,
+        },
+    }
+}
+
+/**
+ * Process a direct message event (when API is approved)
+ */
+async function processDirectMessageEvent(
+    tenantId: string,
+    config: Record<string, unknown>,
+    provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
+    event: TikTokWebhookEvent
+): Promise<{ eventType: string; processed: boolean; details?: unknown }> {
+    
+    const message = event.message
+    if (!message) {
+        return { eventType: event.type, processed: false }
+    }
+
+    // Check for duplicate processing
+    const { data: isProcessed } = await supabase.rpc('check_tiktok_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: message.messageId,
+    })
+
+    if (isProcessed) {
+        console.log('[TikTok Webhook] Message already processed:', message.messageId)
+        return { eventType: event.type, processed: false, details: { reason: 'duplicate' } }
+    }
+
+    // Mark as processed
+    await supabase.rpc('mark_tiktok_processed', {
+        p_tenant_id: tenantId,
+        p_message_id: message.messageId,
+        p_contact_id: null,
+    })
+
+    // Resolve or create contact
+    const { data: contactData, error: contactError } = await supabase.rpc('resolve_tiktok_contact', {
+        p_tenant_id: tenantId,
+        p_open_id: message.senderId,
+        p_username: message.senderUsername || null,
+        p_display_name: message.senderDisplayName || null,
+        p_union_id: message.senderUnionId || null,
+        p_avatar_url: message.senderAvatarUrl || null,
+    })
+
+    if (contactError) {
+        console.error('[TikTok Webhook] Failed to resolve contact:', contactError)
+        return { eventType: event.type, processed: false, details: { error: contactError.message } }
+    }
+
+    const contact = Array.isArray(contactData) ? contactData[0] : contactData
+
+    // Create or get session
+    const { data: sessionData } = await supabase.rpc('create_tiktok_session', {
+        p_tenant_id: tenantId,
+        p_contact_id: contact.contact_id,
+        p_session_timeout_minutes: (config.auth_settings as Record<string, unknown>)?.session_timeout_minutes || 30,
+    })
+
+    const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
+
+    // Store message
+    if (session?.session_id) {
+        await supabase.from('chat_messages').insert({
+            session_id: session.session_id,
+            role: 'user',
+            content: message.text,
+            channel: 'tiktok',
+            metadata: {
+                message_id: message.messageId,
+                has_media: message.hasMedia,
+                media_type: message.mediaType,
+            },
+        })
+    }
+
+    // Generate AI response and send DM
+    const authSettings = config.auth_settings as Record<string, unknown> || {}
+    const autoReplyEnabled = authSettings.auto_reply_enabled !== false
+
+    if (autoReplyEnabled && provider) {
+        try {
+            const aiResponse = await callAiChat(tenantId, session?.session_id, message.text, contact)
+            
+            if (aiResponse) {
+                const sendResult = await provider.sendDirectMessage(message.senderId, aiResponse)
+
+                if (sendResult.success && session?.session_id) {
+                    await supabase.from('chat_messages').insert({
+                        session_id: session.session_id,
+                        role: 'assistant',
+                        content: aiResponse,
+                        channel: 'tiktok',
+                        delivery_status: 'sent',
+                        metadata: { external_message_id: sendResult.messageId },
+                    })
+                }
+            }
+        } catch (aiError) {
+            console.error('[TikTok Webhook] AI chat error:', aiError)
+        }
+    }
+
+    return {
+        eventType: event.type,
+        processed: true,
+        details: {
+            messageId: message.messageId,
+            contactId: contact?.contact_id,
+            sessionId: session?.session_id,
+        },
+    }
+}
+
+/**
+ * Process a follow event
+ */
+async function processFollowEvent(
+    tenantId: string,
+    event: TikTokWebhookEvent
+): Promise<{ eventType: string; processed: boolean; details?: unknown }> {
+    
+    const follow = event.follow
+    if (!follow) {
+        return { eventType: event.type, processed: false }
+    }
+
+    // Create contact for the new follower
+    const { data: contactData } = await supabase.rpc('resolve_tiktok_contact', {
+        p_tenant_id: tenantId,
+        p_open_id: follow.followerOpenId,
+        p_username: follow.followerUsername || null,
+        p_display_name: null,
+        p_union_id: null,
+        p_avatar_url: null,
+    })
+
+    const contact = Array.isArray(contactData) ? contactData[0] : contactData
+
+    console.log('[TikTok Webhook] New follower:', follow.followerOpenId)
+
+    return {
+        eventType: event.type,
+        processed: true,
+        details: {
+            followerOpenId: follow.followerOpenId,
+            contactId: contact?.contact_id,
+            isNewContact: contact?.is_new_contact,
+        },
+    }
+}
+
+/**
+ * Process an authorization revoke event
+ */
+async function processAuthorizationRevokeEvent(
+    tenantId: string,
+    event: TikTokWebhookEvent
+): Promise<{ eventType: string; processed: boolean; details?: unknown }> {
+    
+    const auth = event.authorization
+    if (!auth) {
+        return { eventType: event.type, processed: false }
+    }
+
+    console.log('[TikTok Webhook] Authorization revoked for:', auth.openId)
+
+    // Could disable the channel or notify admin
+    // For now, just log and return
+
+    return {
+        eventType: event.type,
+        processed: true,
+        details: {
+            openId: auth.openId,
+            revokedAt: auth.revokedAt,
+        },
+    }
+}
+
+/**
+ * Call AI chat for generating response
+ */
+async function callAiChat(
+    tenantId: string,
+    sessionId: string | null,
+    userMessage: string,
+    contact: Record<string, unknown>
+): Promise<string | null> {
+    try {
+        // Call ai-chat-rag edge function
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat-rag`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                tenant_id: tenantId,
+                session_id: sessionId,
+                message: userMessage,
+                channel: 'tiktok',
+                customer_context: {
+                    name: contact.customer_name,
+                    auth_status: contact.auth_status,
+                    platform: 'tiktok',
+                },
+            }),
+        })
+
+        if (!response.ok) {
+            console.error('[TikTok Webhook] AI chat failed:', response.status)
+            return TIKTOK_FALLBACK_MESSAGES.ar.ai_error
+        }
+
+        const data = await response.json()
+        return data.response || data.message || null
+    } catch (error) {
+        console.error('[TikTok Webhook] AI chat exception:', error)
+        return TIKTOK_FALLBACK_MESSAGES.ar.ai_error
+    }
+}
