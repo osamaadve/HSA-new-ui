@@ -1,0 +1,772 @@
+/**
+ * Broadcast Sender Edge Function
+ * 
+ * Processes broadcast queues and sends messages across multiple channels.
+ * Designed to be called via:
+ * - pg_cron (scheduled job every minute)
+ * - Manual trigger from admin API (start broadcast)
+ * - Supabase webhook on broadcast status change
+ * 
+ * Features:
+ * - Multi-channel dispatch (WhatsApp, Messenger, Instagram, Telegram, Email)
+ * - Rate limiting per channel
+ * - Quiet hours respect
+ * - Batch processing with configurable size
+ * - Pause-aware (checks broadcast status before each batch)
+ * - Automatic completion detection
+ * - Error handling with retry tracking
+ * 
+ * Architecture:
+ * - Fetches pending broadcasts with status='sending'
+ * - Gets batches of pending recipients
+ * - Dispatches to existing *-send edge functions
+ * - Updates recipient status and broadcast counters
+ */
+
+import { serve } from 'https://deno.land/std@0.208.0/http/server.ts'
+import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+// =====================================================
+// CONFIGURATION
+// =====================================================
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+
+// Processing limits
+const MAX_BROADCASTS_PER_RUN = 5
+const DEFAULT_BATCH_SIZE = 50
+
+// Edge function URLs (same Supabase project)
+const EDGE_FUNCTION_BASE = `${SUPABASE_URL}/functions/v1`
+
+// =====================================================
+// CORS HEADERS
+// =====================================================
+
+const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+// =====================================================
+// TYPES
+// =====================================================
+
+interface BroadcastSenderRequest {
+    tenant_id?: string           // Optional: process only this tenant
+    broadcast_id?: string        // Optional: process only this broadcast
+    batch_size?: number          // Optional: override default batch size
+    dry_run?: boolean            // Optional: don't actually send, just log
+}
+
+interface Broadcast {
+    id: string
+    tenant_id: string
+    schema_name: string
+    name: string
+    message_text: string
+    subject: string | null
+    channels: string[]
+    message_template_id: string | null
+    message_template_params: unknown[]
+    messages_per_second: number
+    respect_quiet_hours: boolean
+    quiet_start_time: string
+    quiet_end_time: string
+    timezone: string
+    status: string
+}
+
+interface Recipient {
+    id: string
+    user_id: string | null
+    phone_number: string | null
+    email: string | null
+    display_name: string | null
+    whatsapp_contact_id: string | null
+    messenger_contact_id: string | null
+    instagram_contact_id: string | null
+    telegram_contact_id: string | null
+}
+
+interface ChannelResult {
+    channel: string
+    success: boolean
+    message_id?: string
+    error?: string
+}
+
+interface ProcessingStats {
+    broadcasts_processed: number
+    recipients_processed: number
+    messages_sent: number
+    messages_failed: number
+    messages_skipped: number
+}
+
+// =====================================================
+// MAIN HANDLER
+// =====================================================
+
+serve(async (req) => {
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+        return new Response(null, { headers: corsHeaders })
+    }
+
+    // Accept both GET (for cron) and POST (for manual trigger)
+    if (req.method !== 'POST' && req.method !== 'GET') {
+        return new Response('Method not allowed', { status: 405, headers: corsHeaders })
+    }
+
+    const startTime = Date.now()
+    const stats: ProcessingStats = {
+        broadcasts_processed: 0,
+        recipients_processed: 0,
+        messages_sent: 0,
+        messages_failed: 0,
+        messages_skipped: 0,
+    }
+
+    try {
+        // Parse request body (for POST) or use defaults (for GET/cron)
+        let params: BroadcastSenderRequest = {}
+        if (req.method === 'POST') {
+            try {
+                params = await req.json()
+            } catch {
+                // Empty body is OK
+            }
+        }
+
+        const batchSize = params.batch_size || DEFAULT_BATCH_SIZE
+        const dryRun = params.dry_run || false
+
+        // Initialize Supabase client
+        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Get broadcasts ready to process
+        const broadcasts = await getActiveBroadcasts(supabase, params.tenant_id, params.broadcast_id)
+
+        if (broadcasts.length === 0) {
+            return new Response(
+                JSON.stringify({
+                    success: true,
+                    message: 'No active broadcasts to process',
+                    stats,
+                    duration_ms: Date.now() - startTime,
+                }),
+                { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
+        console.log(`[Broadcast] Processing ${broadcasts.length} active broadcast(s)`)
+
+        // Process each broadcast
+        for (const broadcast of broadcasts) {
+            // Check if we should pause for quiet hours
+            if (broadcast.respect_quiet_hours && isQuietHours(
+                broadcast.timezone,
+                broadcast.quiet_start_time,
+                broadcast.quiet_end_time
+            )) {
+                console.log(`[Broadcast] ${broadcast.id} - Skipping due to quiet hours`)
+                continue
+            }
+
+            // Get rate limit delay
+            const delayMs = Math.ceil(1000 / broadcast.messages_per_second)
+
+            // Get batch of pending recipients
+            const recipients = await getNextBatch(supabase, broadcast.tenant_id, broadcast.id, batchSize)
+
+            if (recipients.length === 0) {
+                // Check if broadcast is complete
+                const isComplete = await checkBroadcastComplete(supabase, broadcast.tenant_id, broadcast.id)
+                if (isComplete) {
+                    console.log(`[Broadcast] ${broadcast.id} - Completed`)
+                }
+                continue
+            }
+
+            console.log(`[Broadcast] ${broadcast.id} - Processing ${recipients.length} recipients`)
+
+            // Process each recipient
+            for (const recipient of recipients) {
+                // Check if broadcast was paused/cancelled
+                const currentStatus = await getBroadcastStatus(supabase, broadcast.tenant_id, broadcast.id)
+                if (currentStatus !== 'sending') {
+                    console.log(`[Broadcast] ${broadcast.id} - Status changed to ${currentStatus}, stopping`)
+                    break
+                }
+
+                // Send to recipient across all channels
+                const results = await sendToRecipient(
+                    supabase,
+                    broadcast,
+                    recipient,
+                    dryRun
+                )
+
+                // Update recipient status
+                const overallStatus = determineOverallStatus(results)
+                const channelStatus = results.reduce((acc, r) => {
+                    acc[r.channel] = r.success ? 'sent' : 'failed'
+                    return acc
+                }, {} as Record<string, string>)
+
+                const errorMessage = results
+                    .filter(r => !r.success && r.error)
+                    .map(r => `${r.channel}: ${r.error}`)
+                    .join('; ')
+
+                await updateRecipientStatus(
+                    supabase,
+                    broadcast.tenant_id,
+                    recipient.id,
+                    overallStatus,
+                    channelStatus,
+                    errorMessage || null
+                )
+
+                // Update broadcast counters
+                if (overallStatus === 'sent' || overallStatus === 'delivered') {
+                    await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'sent_count')
+                    stats.messages_sent++
+                } else if (overallStatus === 'failed') {
+                    await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'failed_count')
+                    stats.messages_failed++
+                } else if (overallStatus === 'skipped') {
+                    await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'skipped_count')
+                    stats.messages_skipped++
+                }
+
+                stats.recipients_processed++
+
+                // Rate limiting delay
+                if (delayMs > 0) {
+                    await sleep(delayMs)
+                }
+            }
+
+            stats.broadcasts_processed++
+
+            // Check if broadcast is complete after processing batch
+            await checkBroadcastComplete(supabase, broadcast.tenant_id, broadcast.id)
+        }
+
+        return new Response(
+            JSON.stringify({
+                success: true,
+                message: `Processed ${stats.broadcasts_processed} broadcast(s)`,
+                stats,
+                duration_ms: Date.now() - startTime,
+            }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+
+    } catch (error) {
+        console.error('[Broadcast] Error:', error)
+        return new Response(
+            JSON.stringify({
+                success: false,
+                error: error instanceof Error ? error.message : 'Internal server error',
+                stats,
+                duration_ms: Date.now() - startTime,
+            }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+    }
+})
+
+// =====================================================
+// DATABASE FUNCTIONS
+// =====================================================
+
+async function getActiveBroadcasts(
+    supabase: SupabaseClient,
+    tenantId?: string,
+    broadcastId?: string
+): Promise<Broadcast[]> {
+    // Iterate through active tenants and find broadcasts with status='sending'
+    const { data: tenants, error: tenantsError } = await supabase
+        .from('tenants')
+        .select('id, schema_name')
+        .eq('is_active', true)
+
+    if (tenantsError || !tenants?.length) {
+        console.error('[Broadcast] Failed to get tenants:', tenantsError)
+        return []
+    }
+
+    const broadcasts: Broadcast[] = []
+
+    for (const tenant of tenants) {
+        if (tenantId && tenant.id !== tenantId) continue
+
+        try {
+            const { data, error } = await supabase.rpc('execute_sql', {
+                sql: `
+                    SELECT 
+                        id,
+                        name,
+                        message_text,
+                        subject,
+                        channels,
+                        message_template_id,
+                        message_template_params,
+                        messages_per_second,
+                        respect_quiet_hours,
+                        quiet_start_time::text,
+                        quiet_end_time::text,
+                        timezone,
+                        status
+                    FROM ${tenant.schema_name}.broadcasts
+                    WHERE status = 'sending'
+                    AND (scheduled_at IS NULL OR scheduled_at <= NOW())
+                    ${broadcastId ? `AND id = '${broadcastId}'` : ''}
+                    LIMIT ${MAX_BROADCASTS_PER_RUN}
+                `,
+                params: [],
+            })
+
+            if (error) {
+                console.error(`[Broadcast] Failed to get broadcasts for ${tenant.schema_name}:`, error)
+                continue
+            }
+
+            if (data?.length) {
+                for (const b of data) {
+                    broadcasts.push({
+                        ...b,
+                        tenant_id: tenant.id,
+                        schema_name: tenant.schema_name,
+                        channels: typeof b.channels === 'string' ? JSON.parse(b.channels) : b.channels,
+                    })
+                }
+            }
+        } catch (err) {
+            console.error(`[Broadcast] Error querying ${tenant.schema_name}:`, err)
+        }
+    }
+
+    return broadcasts
+}
+
+async function getNextBatch(
+    supabase: SupabaseClient,
+    tenantId: string,
+    broadcastId: string,
+    batchSize: number
+): Promise<Recipient[]> {
+    const { data, error } = await supabase.rpc('get_next_broadcast_batch', {
+        p_tenant_id: tenantId,
+        p_broadcast_id: broadcastId,
+        p_batch_size: batchSize,
+    })
+
+    if (error) {
+        console.error('[Broadcast] Failed to get batch:', error)
+        return []
+    }
+
+    return data || []
+}
+
+async function getBroadcastStatus(
+    supabase: SupabaseClient,
+    tenantId: string,
+    broadcastId: string
+): Promise<string> {
+    const { data } = await supabase.rpc('get_broadcast_stats', {
+        p_tenant_id: tenantId,
+        p_broadcast_id: broadcastId,
+    })
+
+    return data?.[0]?.status || 'unknown'
+}
+
+async function updateRecipientStatus(
+    supabase: SupabaseClient,
+    tenantId: string,
+    recipientId: string,
+    status: string,
+    channelStatus: Record<string, string>,
+    errorMessage: string | null
+): Promise<void> {
+    await supabase.rpc('update_recipient_status', {
+        p_tenant_id: tenantId,
+        p_recipient_id: recipientId,
+        p_status: status,
+        p_channel_status: channelStatus,
+        p_error_message: errorMessage,
+    })
+}
+
+async function incrementBroadcastCounter(
+    supabase: SupabaseClient,
+    tenantId: string,
+    broadcastId: string,
+    counter: string
+): Promise<void> {
+    await supabase.rpc('increment_broadcast_counter', {
+        p_tenant_id: tenantId,
+        p_broadcast_id: broadcastId,
+        p_counter: counter,
+    })
+}
+
+async function checkBroadcastComplete(
+    supabase: SupabaseClient,
+    tenantId: string,
+    broadcastId: string
+): Promise<boolean> {
+    const { data } = await supabase.rpc('check_broadcast_complete', {
+        p_tenant_id: tenantId,
+        p_broadcast_id: broadcastId,
+    })
+
+    return data === true
+}
+
+// =====================================================
+// CHANNEL DISPATCH FUNCTIONS
+// =====================================================
+
+async function sendToRecipient(
+    supabase: SupabaseClient,
+    broadcast: Broadcast,
+    recipient: Recipient,
+    dryRun: boolean
+): Promise<ChannelResult[]> {
+    const results: ChannelResult[] = []
+    const channels = broadcast.channels || ['whatsapp']
+
+    for (const channel of channels) {
+        try {
+            if (dryRun) {
+                console.log(`[Broadcast] DRY RUN - Would send to ${recipient.phone_number || recipient.email} via ${channel}`)
+                results.push({ channel, success: true, message_id: 'dry_run' })
+                continue
+            }
+
+            let result: ChannelResult
+
+            switch (channel) {
+                case 'whatsapp':
+                    result = await sendViaWhatsApp(broadcast, recipient)
+                    break
+                case 'messenger':
+                    result = await sendViaMessenger(broadcast, recipient)
+                    break
+                case 'instagram':
+                    result = await sendViaInstagram(broadcast, recipient)
+                    break
+                case 'telegram':
+                    result = await sendViaTelegram(broadcast, recipient)
+                    break
+                case 'email':
+                    result = await sendViaEmail(supabase, broadcast, recipient)
+                    break
+                default:
+                    result = { channel, success: false, error: `Unknown channel: ${channel}` }
+            }
+
+            results.push(result)
+
+        } catch (error) {
+            console.error(`[Broadcast] Error sending via ${channel}:`, error)
+            results.push({
+                channel,
+                success: false,
+                error: error instanceof Error ? error.message : 'Unknown error',
+            })
+        }
+    }
+
+    return results
+}
+
+async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Promise<ChannelResult> {
+    if (!recipient.phone_number) {
+        return { channel: 'whatsapp', success: false, error: 'No phone number' }
+    }
+
+    const response = await fetch(`${EDGE_FUNCTION_BASE}/whatsapp-send`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: broadcast.tenant_id,
+            phone_number: recipient.phone_number,
+            message: broadcast.message_text,
+            message_type: broadcast.message_template_id ? 'template' : 'text',
+            store_message: false, // Don't store broadcast messages in chat history
+        }),
+    })
+
+    const data = await response.json()
+
+    return {
+        channel: 'whatsapp',
+        success: data.success === true,
+        message_id: data.message_id,
+        error: data.error,
+    }
+}
+
+async function sendViaMessenger(broadcast: Broadcast, recipient: Recipient): Promise<ChannelResult> {
+    // messenger_contact_id is a UUID reference to messenger_contacts table
+    // We need to resolve it to the actual PSID (platform_user_id)
+    if (!recipient.messenger_contact_id) {
+        return { channel: 'messenger', success: false, error: 'No Messenger contact' }
+    }
+
+    // Resolve platform ID via direct SQL lookup
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const { data: contactData } = await supabase.rpc('execute_sql', {
+        sql: `SELECT platform_user_id FROM ${broadcast.schema_name}.messenger_contacts WHERE id = $1 LIMIT 1`,
+        params: [recipient.messenger_contact_id],
+    })
+
+    const psid = contactData?.[0]?.platform_user_id
+    if (!psid) {
+        return { channel: 'messenger', success: false, error: 'Could not resolve Messenger PSID' }
+    }
+
+    const response = await fetch(`${EDGE_FUNCTION_BASE}/messenger-send`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: broadcast.tenant_id,
+            recipient_id: psid,
+            message: broadcast.message_text,
+            message_type: 'text',
+        }),
+    })
+
+    const data = await response.json()
+
+    return {
+        channel: 'messenger',
+        success: data.success === true,
+        message_id: data.message_id,
+        error: data.error,
+    }
+}
+
+async function sendViaInstagram(broadcast: Broadcast, recipient: Recipient): Promise<ChannelResult> {
+    // instagram_contact_id is a UUID reference to instagram_contacts table
+    // We need to resolve it to the actual IGSID (platform_user_id)
+    if (!recipient.instagram_contact_id) {
+        return { channel: 'instagram', success: false, error: 'No Instagram contact' }
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const { data: contactData } = await supabase.rpc('execute_sql', {
+        sql: `SELECT platform_user_id FROM ${broadcast.schema_name}.instagram_contacts WHERE id = $1 LIMIT 1`,
+        params: [recipient.instagram_contact_id],
+    })
+
+    const igsid = contactData?.[0]?.platform_user_id
+    if (!igsid) {
+        return { channel: 'instagram', success: false, error: 'Could not resolve Instagram IGSID' }
+    }
+
+    const response = await fetch(`${EDGE_FUNCTION_BASE}/instagram-send`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: broadcast.tenant_id,
+            recipient_id: igsid,
+            message: broadcast.message_text,
+            message_type: 'text',
+        }),
+    })
+
+    const data = await response.json()
+
+    return {
+        channel: 'instagram',
+        success: data.success === true,
+        message_id: data.message_id,
+        error: data.error,
+    }
+}
+
+async function sendViaTelegram(broadcast: Broadcast, recipient: Recipient): Promise<ChannelResult> {
+    // telegram_contact_id is a UUID reference to telegram_contacts table
+    // We need to resolve it to the actual Telegram chat_id (numeric)
+    if (!recipient.telegram_contact_id) {
+        return { channel: 'telegram', success: false, error: 'No Telegram contact' }
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const { data: contactData } = await supabase.rpc('execute_sql', {
+        sql: `SELECT telegram_chat_id FROM ${broadcast.schema_name}.telegram_contacts WHERE id = $1 LIMIT 1`,
+        params: [recipient.telegram_contact_id],
+    })
+
+    const chatId = contactData?.[0]?.telegram_chat_id
+    if (!chatId) {
+        return { channel: 'telegram', success: false, error: 'Could not resolve Telegram chat ID' }
+    }
+
+    const response = await fetch(`${EDGE_FUNCTION_BASE}/telegram-send`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+            tenant_id: broadcast.tenant_id,
+            chat_id: chatId,
+            message: broadcast.message_text,
+            message_type: 'text',
+        }),
+    })
+
+    const data = await response.json()
+
+    return {
+        channel: 'telegram',
+        success: data.success === true,
+        message_id: data.message_id,
+        error: data.error,
+    }
+}
+
+async function sendViaEmail(
+    supabase: SupabaseClient,
+    broadcast: Broadcast,
+    recipient: Recipient
+): Promise<ChannelResult> {
+    if (!recipient.email) {
+        return { channel: 'email', success: false, error: 'No email address' }
+    }
+
+    // Get email config for tenant to check if enabled and within daily limit
+    const { data: emailConfig } = await supabase.rpc('get_email_config', {
+        p_tenant_id: broadcast.tenant_id,
+    })
+
+    if (!emailConfig?.length || !emailConfig[0].is_enabled) {
+        return { channel: 'email', success: false, error: 'Email not configured' }
+    }
+
+    const config = emailConfig[0]
+
+    // Check daily limit (don't increment here — email-send handles incrementing)
+    if (config.sent_today >= config.daily_limit) {
+        return { channel: 'email', success: false, error: 'Daily email limit reached' }
+    }
+
+    // Call email-send edge function
+    try {
+        const response = await fetch(`${EDGE_FUNCTION_BASE}/email-send`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+            body: JSON.stringify({
+                tenant_id: broadcast.tenant_id,
+                to: recipient.email,
+                subject: broadcast.subject || broadcast.name,
+                body: broadcast.message_text,
+                recipient_name: recipient.display_name,
+            }),
+        })
+
+        const data = await response.json()
+
+        return {
+            channel: 'email',
+            success: data.success === true,
+            message_id: data.message_id,
+            error: data.error,
+        }
+    } catch (error) {
+        // email-send function may not exist yet
+        return {
+            channel: 'email',
+            success: false,
+            error: error instanceof Error ? error.message : 'Email send failed',
+        }
+    }
+}
+
+// =====================================================
+// UTILITY FUNCTIONS
+// =====================================================
+
+function isQuietHours(timezone: string, quietStart: string, quietEnd: string): boolean {
+    try {
+        // Get current time in the specified timezone
+        const now = new Date()
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        })
+
+        const parts = formatter.formatToParts(now)
+        const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0')
+        const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0')
+        const currentMinutes = hour * 60 + minute
+
+        // Parse quiet hours (format: "HH:MM:SS" or "HH:MM")
+        const parseTime = (timeStr: string): number => {
+            const [h, m] = timeStr.split(':').map(Number)
+            return h * 60 + m
+        }
+
+        const startMinutes = parseTime(quietStart)
+        const endMinutes = parseTime(quietEnd)
+
+        // Handle overnight quiet hours (e.g., 21:00 - 08:00)
+        if (startMinutes > endMinutes) {
+            // Quiet hours span midnight
+            return currentMinutes >= startMinutes || currentMinutes < endMinutes
+        } else {
+            // Normal range (e.g., 22:00 - 06:00 where start < end wouldn't make sense, but handle anyway)
+            return currentMinutes >= startMinutes && currentMinutes < endMinutes
+        }
+    } catch (error) {
+        console.error('[Broadcast] Error checking quiet hours:', error)
+        return false // Default to not quiet hours on error
+    }
+}
+
+function determineOverallStatus(results: ChannelResult[]): string {
+    if (results.length === 0) {
+        return 'skipped'
+    }
+
+    const successCount = results.filter(r => r.success).length
+    const failCount = results.filter(r => !r.success).length
+
+    if (successCount === results.length) {
+        return 'sent'
+    } else if (failCount === results.length) {
+        return 'failed'
+    } else {
+        // Partial success - at least one channel worked
+        return 'sent'
+    }
+}
+
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms))
+}
