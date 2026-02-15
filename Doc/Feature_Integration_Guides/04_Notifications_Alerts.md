@@ -65,17 +65,19 @@ CREATE TABLE tenant_{name}.whatsapp_message_queue (
 );
 ```
 
-### 2.2 What's Missing
+### 2.2 What's Missing / Updated Status
 
-| Feature                 | Status     | Priority |
-| ----------------------- | ---------- | -------- |
-| Order notifications     | 🔴 Missing | High     |
-| Booking reminders       | 🔴 Missing | High     |
-| Promotional campaigns   | 🔴 Missing | Medium   |
-| Email notifications     | 🔴 Missing | High     |
-| Scheduled notifications | 🔴 Missing | High     |
-| Offer management        | 🔴 Missing | Medium   |
-| Template management     | 🔴 Partial | Medium   |
+| Feature                 | Status       | Priority | Notes                                                          |
+| ----------------------- | ------------ | -------- | -------------------------------------------------------------- |
+| Order notifications     | 🔴 Missing   | High     |                                                                |
+| Booking reminders       | 🔴 Missing   | High     |                                                                |
+| Promotional campaigns   | ✅ Available | Medium   | Mass Messaging feature provides broadcast/campaign infra       |
+| Email notifications     | ✅ Available | High     | `email-send` edge function + `email_config` table (Feb 2026)   |
+| Scheduled notifications | � Partial    | High     | Broadcast scheduling exists; per-event scheduling still needed |
+| Offer management        | 🔴 Missing   | Medium   |                                                                |
+| Template management     | 🔴 Partial   | Medium   |                                                                |
+
+> **Note:** The Mass Messaging feature (implemented Feb 2026) provides the infrastructure for promotional campaigns and email delivery. See [06_Mass_Messaging.md](./06_Mass_Messaging.md) for details.
 
 ---
 
