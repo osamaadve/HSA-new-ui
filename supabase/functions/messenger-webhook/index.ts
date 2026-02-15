@@ -157,6 +157,20 @@ serve(async (req) => {
                 await handlePostbackEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
                 break
 
+            // Facebook Page Comment events
+            case 'feed.comment':
+            case 'feed.comment.reply':
+                await handleCommentEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
+                break
+
+            case 'feed.comment.edit':
+                await handleCommentEditEvent(supabase, tenantId, event)
+                break
+
+            case 'feed.comment.remove':
+                await handleCommentRemoveEvent(supabase, tenantId, event)
+                break
+
             default:
                 console.log('Messenger: Unhandled event type:', event.type)
         }
@@ -958,4 +972,258 @@ async function handleTicketSuggestion(
     } catch (err) {
         console.error('Error creating ticket from suggestion:', err)
     }
+}
+
+// =====================================================
+// FACEBOOK COMMENT HANDLING
+// =====================================================
+
+/**
+ * Handle new Facebook comment or reply to comment
+ */
+async function handleCommentEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: MessengerProvider,
+    tenantId: string,
+    schemaName: string,
+    event: MessengerWebhookEvent,
+    channelConfig: ChannelConfig
+): Promise<void> {
+    const comment = event.comment
+    if (!comment) {
+        console.warn('Facebook Comments: No comment data in event')
+        return
+    }
+
+    // Check if comments integration is enabled
+    const commentsEnabled = channelConfig.config?.comments_enabled === true
+    if (!commentsEnabled) {
+        console.log('Facebook Comments: Comments integration not enabled for tenant:', tenantId)
+        return
+    }
+
+    // Check for duplicate comment (deduplication)
+    const isDuplicate = await checkCommentProcessed(supabase, tenantId, comment.commentId)
+    if (isDuplicate) {
+        console.log('Facebook Comments: Duplicate comment ignored:', comment.commentId)
+        return
+    }
+
+    console.log('Facebook Comments: Processing new comment:', {
+        commentId: comment.commentId,
+        postId: comment.postId,
+        fromUser: comment.fromUserName,
+        isReply: comment.isReply,
+    })
+
+    // Store the comment
+    const { data: commentData, error: storeError } = await supabase.rpc('resolve_facebook_comment', {
+        p_tenant_id: tenantId,
+        p_comment_id: comment.commentId,
+        p_post_id: comment.postId,
+        p_page_id: event.pageId,
+        p_from_user_id: comment.fromUserId,
+        p_from_user_name: comment.fromUserName,
+        p_message: comment.message,
+        p_parent_comment_id: comment.parentCommentId || null,
+        p_attachment_url: comment.attachmentUrl || null,
+        p_attachment_type: comment.attachmentType || null,
+        p_permalink_url: comment.permalinkUrl || null,
+    })
+
+    if (storeError) {
+        console.error('Facebook Comments: Error storing comment:', storeError)
+        return
+    }
+
+    // Mark as processed for deduplication
+    await markCommentProcessed(supabase, tenantId, comment.commentId)
+
+    const isNewComment = commentData?.[0]?.is_new_comment
+
+    // Check if auto-reply is enabled
+    const autoReplyEnabled = channelConfig.config?.auto_reply_comments === true
+    if (autoReplyEnabled && isNewComment && comment.message) {
+        await handleAutoReplyToComment(supabase, provider, tenantId, schemaName, comment, channelConfig)
+    }
+
+    console.log('Facebook Comments: Comment processed successfully:', comment.commentId)
+}
+
+/**
+ * Handle AI auto-reply to a Facebook comment
+ */
+async function handleAutoReplyToComment(
+    supabase: ReturnType<typeof createClient>,
+    provider: MessengerProvider,
+    tenantId: string,
+    schemaName: string,
+    comment: MessengerWebhookEvent['comment'],
+    channelConfig: ChannelConfig
+): Promise<void> {
+    if (!comment) return
+
+    try {
+        // Call AI to generate response (using same ai-chat-rag)
+        const aiResponse = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat-rag`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            },
+            body: JSON.stringify({
+                tenant_id: tenantId,
+                message: comment.message,
+                channel: 'facebook_comment',
+                context: {
+                    channel: 'facebook_comment',
+                    comment_id: comment.commentId,
+                    post_id: comment.postId,
+                    from_user: comment.fromUserName,
+                    is_reply: comment.isReply,
+                },
+            }),
+        })
+
+        if (!aiResponse.ok) {
+            console.error('Facebook Comments: AI response failed')
+            return
+        }
+
+        const aiData = await aiResponse.json()
+        const responseText = aiData.response || aiData.message || aiData.text
+
+        if (!responseText) {
+            console.log('Facebook Comments: AI returned empty response, skipping auto-reply')
+            return
+        }
+
+        // Reply to the comment using Graph API
+        const replyResult = await replyToComment(provider, comment.commentId, responseText)
+
+        if (replyResult.success) {
+            // Mark comment as replied
+            await supabase.rpc('mark_comment_replied', {
+                p_tenant_id: tenantId,
+                p_comment_id: comment.commentId,
+                p_reply_message: responseText,
+                p_reply_comment_id: replyResult.commentId || '',
+            })
+            console.log('Facebook Comments: Auto-replied to comment:', comment.commentId)
+        } else {
+            console.error('Facebook Comments: Failed to reply:', replyResult.error)
+        }
+    } catch (error) {
+        console.error('Facebook Comments: Auto-reply error:', error)
+    }
+}
+
+/**
+ * Reply to a Facebook comment via Graph API
+ */
+async function replyToComment(
+    provider: MessengerProvider,
+    commentId: string,
+    message: string
+): Promise<{ success: boolean; commentId?: string; error?: string }> {
+    try {
+        // Access the provider's internal properties for Graph API call
+        const providerAny = provider as unknown as {
+            pageAccessToken: string
+            baseUrl: string
+        }
+
+        const response = await fetch(
+            `${providerAny.baseUrl}/${commentId}/comments?access_token=${providerAny.pageAccessToken}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message }),
+            }
+        )
+
+        if (!response.ok) {
+            const error = await response.json()
+            return { success: false, error: error.error?.message || `HTTP ${response.status}` }
+        }
+
+        const data = await response.json()
+        return { success: true, commentId: data.id }
+    } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : 'Failed' }
+    }
+}
+
+/**
+ * Handle comment edit event
+ */
+async function handleCommentEditEvent(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    event: MessengerWebhookEvent
+): Promise<void> {
+    const comment = event.comment
+    if (!comment) return
+
+    console.log('Facebook Comments: Comment edited:', comment.commentId)
+
+    // Update the comment message in database
+    await supabase.rpc('resolve_facebook_comment', {
+        p_tenant_id: tenantId,
+        p_comment_id: comment.commentId,
+        p_post_id: comment.postId,
+        p_page_id: event.pageId,
+        p_message: comment.message,
+    })
+}
+
+/**
+ * Handle comment remove event
+ */
+async function handleCommentRemoveEvent(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    event: MessengerWebhookEvent
+): Promise<void> {
+    const comment = event.comment
+    if (!comment) return
+
+    console.log('Facebook Comments: Comment removed:', comment.commentId)
+
+    // Update comment status to hidden/removed
+    await supabase.rpc('update_comment_status', {
+        p_tenant_id: tenantId,
+        p_comment_id: comment.commentId,
+        p_status: 'hidden',
+        p_is_hidden: true,
+    })
+}
+
+/**
+ * Check if comment was already processed
+ */
+async function checkCommentProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    commentId: string
+): Promise<boolean> {
+    const { data } = await supabase.rpc('check_facebook_comment_processed', {
+        p_tenant_id: tenantId,
+        p_comment_id: commentId,
+    })
+    return data === true
+}
+
+/**
+ * Mark comment as processed for deduplication
+ */
+async function markCommentProcessed(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    commentId: string
+): Promise<void> {
+    await supabase.rpc('mark_facebook_comment_processed', {
+        p_tenant_id: tenantId,
+        p_comment_id: commentId,
+    })
 }

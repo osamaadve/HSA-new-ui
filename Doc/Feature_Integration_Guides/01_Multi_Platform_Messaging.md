@@ -17,8 +17,8 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 | ✅ Website Chat       | Implemented    | Embedded widget + ai-chat-rag |
 | ✅ Instagram DM       | Implemented    | Meta Instagram API            |
 | ✅ Telegram           | Implemented    | Telegram Bot API              |
+| ✅ Facebook Comments  | Implemented    | Meta Graph API                |
 | 🔴 TikTok             | Not Started    | TikTok for Business API       |
-| 🔴 Facebook Comments  | Not Started    | Meta Graph API                |
 | 🔴 Mobile App         | Not Started    | Native SDK / WebView          |
 
 ---
@@ -301,12 +301,15 @@ FB Comments ───────▶│  5. Call AI for response            │
 
 **Implementation:** See [Instagram_implementation_plan.md](./The%20implemented%20fetures%20docs/Instagram_implementation_plan.md)
 
-### Phase 3: Facebook Comments (1-2 weeks)
+### Phase 3: Facebook Comments ✅ Complete
 
-1. Create `facebook_comments` table migration
-2. Implement `facebook-comments` edge function (webhook + send)
-3. Create agent UI for comment moderation
-4. Add reply and ticket creation actions
+1. ✅ Created `facebook_comments` table migration
+2. ✅ Extended `messenger-webhook` to handle comment events
+3. ✅ Implemented `facebook-comments-reply` edge function
+4. ✅ Created agent UI for comment moderation
+5. ✅ Added reply, private reply, hide, and ticket creation actions
+
+**Implementation:** See [facebook_comments_implementation_plan.md](./The%20implemented%20fetures%20docs/facebook_comments_implementation_plan.md)
 
 ### Phase 4: TikTok (2 weeks)
 
