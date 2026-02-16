@@ -15,6 +15,12 @@ import {
   BookOpen,
   Clock,
   Timer,
+  Megaphone,
+  Contact2,
+  MessageCircle,
+  Instagram,
+  Send,
+  Music2,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -73,6 +79,16 @@ export const supportManagerNavigation: NavigationItem[] = [
     icon: <MessageSquare className="h-4 w-4" />,
   },
   {
+    label: "البث",
+    href: "/manager-broadcasts",
+    icon: <Megaphone className="h-4 w-4" />,
+  },
+  {
+    label: "قوائم الاتصال",
+    href: "/manager-contact-lists",
+    icon: <Contact2 className="h-4 w-4" />,
+  },
+  {
     label: "التصعيدات",
     href: "/manager-escalations",
     icon: <Shield className="h-4 w-4" />,
@@ -101,6 +117,32 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "التحليلات",
     href: "/manager-analytics",
     icon: <BarChart3 className="h-4 w-4" />,
+  },
+  {
+    label: "واتساب",
+    href: "/manager-whatsapp-settings",
+    icon: <MessageCircle className="h-4 w-4" />,
+  },
+  {
+    label: "ماسنجر",
+    href: "/manager-messenger-settings",
+    icon: <MessageSquare className="h-4 w-4" />,
+  },
+  {
+    label: "انستجرام",
+    href: "/manager-instagram-settings",
+    icon: <Instagram className="h-4 w-4" />,
+  },
+  {
+    label: "تليجرام",
+    href: "/manager-telegram-settings",
+    icon: <Send className="h-4 w-4" />,
+  },
+  {
+    label: "تيك توك",
+    href: "/manager-tiktok-settings",
+    icon: <Music2 className="h-4 w-4" />,
+    status: "new",
   },
 ]
 

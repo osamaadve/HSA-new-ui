@@ -200,6 +200,42 @@ export const routeConfig: RouteConfig[] = [
     requiresTenant: true,
     redirectTo: '/manager-dashboard'
   },
+  {
+    path: '/manager-messenger-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-instagram-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-telegram-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-tiktok-settings',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-broadcasts',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
+    path: '/manager-contact-lists',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
 
   // ========== AGENT SPECIFIC ROUTES ==========
   {
