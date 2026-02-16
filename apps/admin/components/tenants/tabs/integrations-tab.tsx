@@ -13,9 +13,12 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { Slack, Mail, Webhook, MessageSquare, Loader2, Facebook } from "lucide-react"
+import { Slack, Mail, Webhook, MessageSquare, Loader2, Facebook, Send, Instagram, Music2 } from "lucide-react"
 import { WhatsAppConfigDialog } from "@/components/whatsapp/whatsapp-config-dialog"
 import { MessengerConfigDialog } from "@/components/messenger/messenger-config-dialog"
+import { TelegramConfigDialog } from "@/components/telegram/telegram-config-dialog"
+import { InstagramConfigDialog } from "@/components/instagram/instagram-config-dialog"
+import { TikTokConfigDialog } from "@/components/tiktok/tiktok-config-dialog"
 
 interface IntegrationsTabProps {
     tenant: Tenant
@@ -34,6 +37,9 @@ interface Integration {
 export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
     const [whatsappDialogOpen, setWhatsappDialogOpen] = useState(false)
     const [messengerDialogOpen, setMessengerDialogOpen] = useState(false)
+    const [telegramDialogOpen, setTelegramDialogOpen] = useState(false)
+    const [instagramDialogOpen, setInstagramDialogOpen] = useState(false)
+    const [tiktokDialogOpen, setTiktokDialogOpen] = useState(false)
     const [integrations, setIntegrations] = useState<Integration[]>([
         {
             id: "slack",
@@ -73,6 +79,33 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             name: "Facebook Messenger",
             description: "ربط Facebook Messenger لدعم العملاء عبر صفحة الفيسبوك.",
             icon: <Facebook className="h-6 w-6 text-blue-600" />,
+            status: "disconnected",
+            enabled: false,
+            loading: true,
+        },
+        {
+            id: "telegram",
+            name: "Telegram",
+            description: "ربط Telegram Bot للتواصل مع العملاء عبر تليجرام.",
+            icon: <Send className="h-6 w-6 text-blue-500" />,
+            status: "disconnected",
+            enabled: false,
+            loading: true,
+        },
+        {
+            id: "instagram",
+            name: "Instagram Direct",
+            description: "ربط Instagram Direct Messages والرد على التعليقات.",
+            icon: <Instagram className="h-6 w-6 text-pink-600" />,
+            status: "disconnected",
+            enabled: false,
+            loading: true,
+        },
+        {
+            id: "tiktok",
+            name: "TikTok",
+            description: "ربط حساب TikTok Business للرد على التعليقات.",
+            icon: <Music2 className="h-6 w-6" />,
             status: "disconnected",
             enabled: false,
             loading: true,
@@ -135,10 +168,97 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         }
     }, [tenant.id])
 
+    // Fetch Telegram status
+    const fetchTelegramStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/telegram/status?tenantId=${tenant.id}`)
+            const data = await response.json()
+
+            let status: "connected" | "disconnected" | "configured" = "disconnected"
+            if (data.isConfigured && data.isEnabled) {
+                status = "connected"
+            } else if (data.isConfigured) {
+                status = "configured"
+            }
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "telegram"
+                    ? { ...int, status, enabled: data.isEnabled || false, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch Telegram status:", error)
+            setIntegrations(prev => prev.map(int =>
+                int.id === "telegram"
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
+    // Fetch Instagram status
+    const fetchInstagramStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/instagram/status?tenantId=${tenant.id}`)
+            const data = await response.json()
+
+            let status: "connected" | "disconnected" | "configured" = "disconnected"
+            if (data.isConfigured && data.isEnabled) {
+                status = "connected"
+            } else if (data.isConfigured) {
+                status = "configured"
+            }
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "instagram"
+                    ? { ...int, status, enabled: data.isEnabled || false, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch Instagram status:", error)
+            setIntegrations(prev => prev.map(int =>
+                int.id === "instagram"
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
+    // Fetch TikTok status
+    const fetchTikTokStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/tiktok/status?tenantId=${tenant.id}`)
+            const data = await response.json()
+
+            let status: "connected" | "disconnected" | "configured" = "disconnected"
+            if (data.healthy) {
+                status = "connected"
+            } else if (data.isConfigured) {
+                status = "configured"
+            }
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "tiktok"
+                    ? { ...int, status, enabled: data.isEnabled || false, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch TikTok status:", error)
+            setIntegrations(prev => prev.map(int =>
+                int.id === "tiktok"
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
     useEffect(() => {
         fetchWhatsAppStatus()
         fetchMessengerStatus()
-    }, [fetchWhatsAppStatus, fetchMessengerStatus])
+        fetchTelegramStatus()
+        fetchInstagramStatus()
+        fetchTikTokStatus()
+    }, [fetchWhatsAppStatus, fetchMessengerStatus, fetchTelegramStatus, fetchInstagramStatus, fetchTikTokStatus])
 
     // Refresh status when dialog closes
     const handleWhatsAppDialogChange = (open: boolean) => {
@@ -155,6 +275,27 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         }
     }
 
+    const handleTelegramDialogChange = (open: boolean) => {
+        setTelegramDialogOpen(open)
+        if (!open) {
+            fetchTelegramStatus()
+        }
+    }
+
+    const handleInstagramDialogChange = (open: boolean) => {
+        setInstagramDialogOpen(open)
+        if (!open) {
+            fetchInstagramStatus()
+        }
+    }
+
+    const handleTiktokDialogChange = (open: boolean) => {
+        setTiktokDialogOpen(open)
+        if (!open) {
+            fetchTikTokStatus()
+        }
+    }
+
     const toggleIntegration = (id: string) => {
         setIntegrations(integrations.map(int =>
             int.id === id ? { ...int, enabled: !int.enabled } : int
@@ -166,8 +307,13 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             setWhatsappDialogOpen(true)
         } else if (integrationId === "messenger") {
             setMessengerDialogOpen(true)
+        } else if (integrationId === "telegram") {
+            setTelegramDialogOpen(true)
+        } else if (integrationId === "instagram") {
+            setInstagramDialogOpen(true)
+        } else if (integrationId === "tiktok") {
+            setTiktokDialogOpen(true)
         }
-        // Add other integration handlers here
     }
 
     const getStatusLabel = (status: string) => {
@@ -242,6 +388,27 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             <MessengerConfigDialog
                 open={messengerDialogOpen}
                 onOpenChange={handleMessengerDialogChange}
+                tenantId={tenant.id}
+            />
+
+            {/* Telegram Config Dialog */}
+            <TelegramConfigDialog
+                open={telegramDialogOpen}
+                onOpenChange={handleTelegramDialogChange}
+                tenantId={tenant.id}
+            />
+
+            {/* Instagram Config Dialog */}
+            <InstagramConfigDialog
+                open={instagramDialogOpen}
+                onOpenChange={handleInstagramDialogChange}
+                tenantId={tenant.id}
+            />
+
+            {/* TikTok Config Dialog */}
+            <TikTokConfigDialog
+                open={tiktokDialogOpen}
+                onOpenChange={handleTiktokDialogChange}
                 tenantId={tenant.id}
             />
         </>

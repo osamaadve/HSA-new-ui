@@ -1119,39 +1119,17 @@ async function handleAutoReplyToComment(
 }
 
 /**
- * Reply to a Facebook comment via Graph API
+ * Reply to a Facebook comment via the provider's replyToComment method
  */
 async function replyToComment(
     provider: MessengerProvider,
     commentId: string,
     message: string
 ): Promise<{ success: boolean; commentId?: string; error?: string }> {
-    try {
-        // Access the provider's internal properties for Graph API call
-        const providerAny = provider as unknown as {
-            pageAccessToken: string
-            baseUrl: string
-        }
-
-        const response = await fetch(
-            `${providerAny.baseUrl}/${commentId}/comments?access_token=${providerAny.pageAccessToken}`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message }),
-            }
-        )
-
-        if (!response.ok) {
-            const error = await response.json()
-            return { success: false, error: error.error?.message || `HTTP ${response.status}` }
-        }
-
-        const data = await response.json()
-        return { success: true, commentId: data.id }
-    } catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : 'Failed' }
+    if (!provider.replyToComment) {
+        return { success: false, error: 'Provider does not support comment replies' }
     }
+    return provider.replyToComment(commentId, message)
 }
 
 /**

@@ -216,6 +216,16 @@ export interface MessengerProvider {
         error?: string
         pageName?: string
     }>
+
+    /**
+     * Reply to a Facebook Page comment (public comment reply, not private DM)
+     * @param commentId The ID of the comment to reply to
+     * @param message The reply text
+     */
+    replyToComment?(
+        commentId: string,
+        message: string
+    ): Promise<{ success: boolean; commentId?: string; error?: string }>
 }
 
 // =====================================================

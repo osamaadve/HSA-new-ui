@@ -230,13 +230,22 @@ serve(async (req) => {
         // Store message in database if session_id provided
         if (body.session_id && result.success && messageType !== 'private_reply') {
             try {
-                await supabase.rpc('store_chat_message', {
-                    p_session_id: body.session_id,
-                    p_role: body.agent_id ? 'agent' : 'assistant',
-                    p_content: sanitizedMessage,
-                    p_external_message_id: result.messageId,
-                    p_channel: 'instagram',
-                    p_metadata: { agent_id: body.agent_id },
+                const schemaName = channelConfig.tenant_schema_name
+
+                await supabase.rpc('execute_sql', {
+                    sql: `
+                        INSERT INTO ${schemaName}.chat_messages 
+                            (session_id, role, content, external_message_id, delivery_status, channel, agent_id)
+                        VALUES ($1, $2, $3, $4, $5, 'instagram', $6)
+                    `,
+                    params: [
+                        body.session_id,
+                        body.agent_id ? 'agent' : 'assistant',
+                        sanitizedMessage,
+                        result.messageId,
+                        'sent',
+                        body.agent_id || null,
+                    ],
                 })
             } catch (err) {
                 console.error('[Instagram] Failed to store message:', err)

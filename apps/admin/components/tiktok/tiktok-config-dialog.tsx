@@ -152,11 +152,7 @@ export function TikTokConfigDialog({
         setConnectionStatus("unknown")
         
         try {
-            const response = await fetch("/api/messenger/tiktok/status", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: tenantId }),
-            })
+            const response = await fetch(`/api/tiktok/status?tenantId=${tenantId}`)
 
             const data = await response.json()
 
@@ -201,7 +197,7 @@ export function TikTokConfigDialog({
             return
         }
 
-        const redirectUri = `${window.location.origin}/api/messenger/tiktok/callback`
+        const redirectUri = `${window.location.origin}/api/tiktok/callback`
         const scopes = [
             "user.info.basic",
             "user.info.profile", 
@@ -448,7 +444,7 @@ export function TikTokConfigDialog({
                                     <div className="flex items-center gap-2">
                                         <Input
                                             readOnly
-                                            value={`${typeof window !== "undefined" ? window.location.origin : ""}/api/messenger/tiktok/callback`}
+                                            value={`${typeof window !== "undefined" ? window.location.origin : ""}/api/tiktok/callback`}
                                             dir="ltr"
                                             className="text-xs"
                                         />
@@ -456,7 +452,7 @@ export function TikTokConfigDialog({
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => copyToClipboard(
-                                                `${window.location.origin}/api/messenger/tiktok/callback`,
+                                                `${window.location.origin}/api/tiktok/callback`,
                                                 "Redirect URI"
                                             )}
                                         >

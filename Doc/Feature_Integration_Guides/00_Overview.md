@@ -89,7 +89,7 @@
 | Website Chat      | ✅ Complete    | `ai-chat-rag` edge function + widget                  |
 | Telegram          | ✅ Complete    | `telegram-webhook`, `telegram-send` edge functions    |
 | TikTok            | ✅ Complete    | TikTok for Business API (tiktok-webhook, tiktok-send) |
-| Facebook Comments | 🔴 Not Started | Meta Graph API                                        |
+| Facebook Comments | ✅ Complete   | Meta Graph API                                        |
 | Mobile App        | 🔴 Not Started | SDK integration                                       |
 
 **See:** [01_Multi_Platform_Messaging.md](./01_Multi_Platform_Messaging.md)

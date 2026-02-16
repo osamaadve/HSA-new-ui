@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -17,7 +16,6 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Missing message" }, { status: 400 })
         }
 
-        // For comment replies, require video_id and comment_id
         if (message_type === "comment_reply" && (!video_id || !comment_id)) {
             return NextResponse.json(
                 { error: "Missing video_id or comment_id for comment reply" },
@@ -25,7 +23,6 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Call the tiktok-send edge function
         const response = await fetch(`${supabaseUrl}/functions/v1/tiktok-send`, {
             method: "POST",
             headers: {

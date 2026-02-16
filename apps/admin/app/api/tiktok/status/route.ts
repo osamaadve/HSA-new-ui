@@ -4,15 +4,34 @@ import { createClient } from "@supabase/supabase-js"
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
+export async function GET(request: NextRequest) {
+    const tenantId = request.nextUrl.searchParams.get("tenantId")
+    if (!tenantId) {
+        return NextResponse.json({ error: "Missing tenantId parameter" }, { status: 400 })
+    }
+    return handleStatusCheck(tenantId)
+}
+
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json()
-        const { tenant_id } = body
+        const tenant_id = body.tenant_id
 
         if (!tenant_id) {
             return NextResponse.json({ error: "Missing tenant_id" }, { status: 400 })
         }
+        return handleStatusCheck(tenant_id)
+    } catch (error) {
+        console.error("[TikTok Status] Error:", error)
+        return NextResponse.json(
+            { healthy: false, error: "Internal server error" },
+            { status: 500 }
+        )
+    }
+}
 
+async function handleStatusCheck(tenant_id: string) {
+    try {
         const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
         // Get TikTok config
@@ -23,6 +42,8 @@ export async function POST(request: NextRequest) {
         if (configError || !configData) {
             return NextResponse.json({
                 healthy: false,
+                isConfigured: false,
+                isEnabled: false,
                 error: "TikTok not configured",
             })
         }
@@ -35,6 +56,8 @@ export async function POST(request: NextRequest) {
         if (!config.is_enabled) {
             return NextResponse.json({
                 healthy: false,
+                isConfigured: true,
+                isEnabled: false,
                 error: "TikTok channel is disabled",
             })
         }
@@ -44,6 +67,8 @@ export async function POST(request: NextRequest) {
         if (!tiktokConfig.access_token) {
             return NextResponse.json({
                 healthy: false,
+                isConfigured: true,
+                isEnabled: true,
                 error: "No access token configured",
             })
         }
@@ -97,6 +122,8 @@ export async function POST(request: NextRequest) {
 
                         return NextResponse.json({
                             healthy: true,
+                            isConfigured: true,
+                            isEnabled: true,
                             message: "Token refreshed successfully",
                         })
                     }
@@ -104,6 +131,8 @@ export async function POST(request: NextRequest) {
 
                 return NextResponse.json({
                     healthy: false,
+                    isConfigured: true,
+                    isEnabled: true,
                     error: userInfoData.error.message || "Token validation failed",
                 })
             }
@@ -112,6 +141,8 @@ export async function POST(request: NextRequest) {
 
             return NextResponse.json({
                 healthy: true,
+                isConfigured: true,
+                isEnabled: true,
                 username: user?.username,
                 displayName: user?.display_name,
                 avatarUrl: user?.avatar_url,
@@ -121,6 +152,8 @@ export async function POST(request: NextRequest) {
             console.error("[TikTok Status] API error:", apiError)
             return NextResponse.json({
                 healthy: false,
+                isConfigured: true,
+                isEnabled: true,
                 error: "Failed to connect to TikTok API",
             })
         }

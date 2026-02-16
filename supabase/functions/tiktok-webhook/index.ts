@@ -148,7 +148,8 @@ Deno.serve(async (req: Request) => {
         }
 
         // Process based on event type
-        const result = await processEvent(tenantId, config, provider, event)
+        const schemaName = config.tenant_schema_name as string
+        const result = await processEvent(tenantId, schemaName, config, provider, event)
 
         const duration = Date.now() - startTime
         console.log(`[TikTok Webhook] Processed ${event.type} in ${duration}ms`)
@@ -172,6 +173,7 @@ Deno.serve(async (req: Request) => {
  */
 async function processEvent(
     tenantId: string,
+    schemaName: string,
     config: Record<string, unknown>,
     provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
     event: TikTokWebhookEvent
@@ -180,10 +182,10 @@ async function processEvent(
     switch (event.type) {
         case 'comment':
         case 'comment.reply':
-            return await processCommentEvent(tenantId, config, provider, event)
+            return await processCommentEvent(tenantId, schemaName, config, provider, event)
         
         case 'direct_message':
-            return await processDirectMessageEvent(tenantId, config, provider, event)
+            return await processDirectMessageEvent(tenantId, schemaName, config, provider, event)
         
         case 'follow':
             return await processFollowEvent(tenantId, event)
@@ -202,6 +204,7 @@ async function processEvent(
  */
 async function processCommentEvent(
     tenantId: string,
+    schemaName: string,
     config: Record<string, unknown>,
     provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
     event: TikTokWebhookEvent
@@ -278,23 +281,27 @@ async function processCommentEvent(
     const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
 
     // Store message in chat_messages
-    if (session?.session_id) {
-        const { error: msgError } = await supabase
-            .from('chat_messages')
-            .insert({
-                session_id: session.session_id,
-                role: 'user',
-                content: comment.message,
-                channel: 'tiktok',
-                metadata: {
-                    comment_id: comment.commentId,
-                    video_id: comment.videoId,
-                    is_reply: comment.isReply,
-                    parent_comment_id: comment.parentCommentId,
-                },
+    if (session?.session_id && schemaName) {
+        try {
+            await supabase.rpc('execute_sql', {
+                sql: `
+                    INSERT INTO ${schemaName}.chat_messages 
+                        (session_id, role, content, channel, metadata)
+                    VALUES ($1, $2, $3, 'tiktok', $4)
+                `,
+                params: [
+                    session.session_id,
+                    'user',
+                    comment.message,
+                    JSON.stringify({
+                        comment_id: comment.commentId,
+                        video_id: comment.videoId,
+                        is_reply: comment.isReply,
+                        parent_comment_id: comment.parentCommentId,
+                    }),
+                ],
             })
-
-        if (msgError) {
+        } catch (msgError) {
             console.error('[TikTok Webhook] Failed to store chat message:', msgError)
         }
     }
@@ -326,17 +333,22 @@ async function processCommentEvent(
                     })
 
                     // Store AI response in chat_messages
-                    if (session?.session_id) {
-                        await supabase.from('chat_messages').insert({
-                            session_id: session.session_id,
-                            role: 'assistant',
-                            content: aiResponse,
-                            channel: 'tiktok',
-                            delivery_status: 'sent',
-                            metadata: {
-                                reply_comment_id: sendResult.messageId,
-                                original_comment_id: comment.commentId,
-                            },
+                    if (session?.session_id && schemaName) {
+                        await supabase.rpc('execute_sql', {
+                            sql: `
+                                INSERT INTO ${schemaName}.chat_messages 
+                                    (session_id, role, content, channel, delivery_status, metadata)
+                                VALUES ($1, $2, $3, 'tiktok', 'sent', $4)
+                            `,
+                            params: [
+                                session.session_id,
+                                'assistant',
+                                aiResponse,
+                                JSON.stringify({
+                                    reply_comment_id: sendResult.messageId,
+                                    original_comment_id: comment.commentId,
+                                }),
+                            ],
                         })
                     }
                 } else {
@@ -364,6 +376,7 @@ async function processCommentEvent(
  */
 async function processDirectMessageEvent(
     tenantId: string,
+    schemaName: string,
     config: Record<string, unknown>,
     provider: ReturnType<typeof createTikTokProviderFromChannelConfig>,
     event: TikTokWebhookEvent
@@ -419,18 +432,28 @@ async function processDirectMessageEvent(
     const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
 
     // Store message
-    if (session?.session_id) {
-        await supabase.from('chat_messages').insert({
-            session_id: session.session_id,
-            role: 'user',
-            content: message.text,
-            channel: 'tiktok',
-            metadata: {
-                message_id: message.messageId,
-                has_media: message.hasMedia,
-                media_type: message.mediaType,
-            },
-        })
+    if (session?.session_id && schemaName) {
+        try {
+            await supabase.rpc('execute_sql', {
+                sql: `
+                    INSERT INTO ${schemaName}.chat_messages 
+                        (session_id, role, content, channel, metadata)
+                    VALUES ($1, $2, $3, 'tiktok', $4)
+                `,
+                params: [
+                    session.session_id,
+                    'user',
+                    message.text,
+                    JSON.stringify({
+                        message_id: message.messageId,
+                        has_media: message.hasMedia,
+                        media_type: message.mediaType,
+                    }),
+                ],
+            })
+        } catch (err) {
+            console.error('[TikTok Webhook] Failed to store message:', err)
+        }
     }
 
     // Generate AI response and send DM
@@ -444,14 +467,19 @@ async function processDirectMessageEvent(
             if (aiResponse) {
                 const sendResult = await provider.sendDirectMessage(message.senderId, aiResponse)
 
-                if (sendResult.success && session?.session_id) {
-                    await supabase.from('chat_messages').insert({
-                        session_id: session.session_id,
-                        role: 'assistant',
-                        content: aiResponse,
-                        channel: 'tiktok',
-                        delivery_status: 'sent',
-                        metadata: { external_message_id: sendResult.messageId },
+                if (sendResult.success && session?.session_id && schemaName) {
+                    await supabase.rpc('execute_sql', {
+                        sql: `
+                            INSERT INTO ${schemaName}.chat_messages 
+                                (session_id, role, content, channel, delivery_status, metadata)
+                            VALUES ($1, $2, $3, 'tiktok', 'sent', $4)
+                        `,
+                        params: [
+                            session.session_id,
+                            'assistant',
+                            aiResponse,
+                            JSON.stringify({ external_message_id: sendResult.messageId }),
+                        ],
                     })
                 }
             }

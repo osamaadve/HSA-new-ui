@@ -720,6 +720,41 @@ export class MetaMessengerProvider implements MessengerProvider {
     }
 
     // =====================================================
+    // COMMENT REPLY
+    // =====================================================
+
+    /**
+     * Reply to a Facebook Page comment (public comment reply via Graph API)
+     * @param commentId The ID of the comment to reply to
+     * @param message The reply text
+     */
+    async replyToComment(
+        commentId: string,
+        message: string
+    ): Promise<{ success: boolean; commentId?: string; error?: string }> {
+        try {
+            const response = await fetch(
+                `${this.baseUrl}/${commentId}/comments?access_token=${this.pageAccessToken}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message }),
+                }
+            )
+
+            if (!response.ok) {
+                const error = await response.json()
+                return { success: false, error: error.error?.message || `HTTP ${response.status}` }
+            }
+
+            const data = await response.json()
+            return { success: true, commentId: data.id }
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : 'Failed' }
+        }
+    }
+
+    // =====================================================
     // CONVERSATIONS API (O1)
     // =====================================================
 

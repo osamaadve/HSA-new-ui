@@ -11,30 +11,22 @@ export async function GET(request: NextRequest) {
     const error = searchParams.get("error")
     const errorDescription = searchParams.get("error_description")
 
-    // Handle error from TikTok
     if (error) {
         console.error("[TikTok Callback] OAuth error:", error, errorDescription)
         return new NextResponse(
             generateCallbackHtml(false, errorDescription || error),
-            {
-                status: 200,
-                headers: { "Content-Type": "text/html" },
-            }
+            { status: 200, headers: { "Content-Type": "text/html" } }
         )
     }
 
     if (!code || !state) {
         return new NextResponse(
             generateCallbackHtml(false, "Missing code or state parameter"),
-            {
-                status: 200,
-                headers: { "Content-Type": "text/html" },
-            }
+            { status: 200, headers: { "Content-Type": "text/html" } }
         )
     }
 
     try {
-        // Decode state to get tenant_id
         const stateData = JSON.parse(atob(state))
         const tenantId = stateData.tenant_id
 
@@ -44,7 +36,6 @@ export async function GET(request: NextRequest) {
 
         const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-        // Get existing config to retrieve client credentials
         const { data: configData, error: configError } = await supabase
             .rpc("get_tiktok_config", { p_tenant_id: tenantId })
             .single()
@@ -62,16 +53,13 @@ export async function GET(request: NextRequest) {
             throw new Error("Missing client credentials in configuration")
         }
 
-        // Exchange code for access token
-        const redirectUri = `${request.nextUrl.origin}/api/messenger/tiktok/callback`
+        const redirectUri = `${request.nextUrl.origin}/api/tiktok/callback`
 
         const tokenResponse = await fetch(
             "https://open.tiktokapis.com/v2/oauth/token/",
             {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                },
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: new URLSearchParams({
                     client_key: clientKey,
                     client_secret: clientSecret,
@@ -89,7 +77,6 @@ export async function GET(request: NextRequest) {
             throw new Error(tokenData.error.message || "Failed to exchange code for token")
         }
 
-        // Update configuration with tokens
         const { error: updateError } = await supabase.rpc("update_tiktok_config", {
             p_tenant_id: tenantId,
             p_is_enabled: true,
@@ -110,7 +97,6 @@ export async function GET(request: NextRequest) {
             throw new Error("Failed to save tokens")
         }
 
-        // Success - return HTML that closes the popup
         return new NextResponse(generateCallbackHtml(true), {
             status: 200,
             headers: { "Content-Type": "text/html" },
@@ -119,10 +105,7 @@ export async function GET(request: NextRequest) {
         console.error("[TikTok Callback] Error:", err)
         return new NextResponse(
             generateCallbackHtml(false, err instanceof Error ? err.message : "Unknown error"),
-            {
-                status: 200,
-                headers: { "Content-Type": "text/html" },
-            }
+            { status: 200, headers: { "Content-Type": "text/html" } }
         )
     }
 }
@@ -171,15 +154,8 @@ function generateCallbackHtml(success: boolean, errorMessage?: string): string {
             margin: 0 auto 20px;
             font-size: 40px;
         }
-        h1 {
-            margin: 0 0 16px;
-            font-size: 24px;
-        }
-        p {
-            margin: 0 0 24px;
-            opacity: 0.8;
-            font-size: 16px;
-        }
+        h1 { margin: 0 0 16px; font-size: 24px; }
+        p { margin: 0 0 24px; opacity: 0.8; font-size: 16px; }
         button {
             background: ${bgColor};
             color: white;
@@ -190,9 +166,7 @@ function generateCallbackHtml(success: boolean, errorMessage?: string): string {
             cursor: pointer;
             transition: opacity 0.2s;
         }
-        button:hover {
-            opacity: 0.9;
-        }
+        button:hover { opacity: 0.9; }
     </style>
 </head>
 <body>
@@ -203,7 +177,6 @@ function generateCallbackHtml(success: boolean, errorMessage?: string): string {
         <button onclick="window.close()">إغلاق النافذة</button>
     </div>
     <script>
-        // Notify parent window
         if (window.opener) {
             window.opener.postMessage({
                 type: 'tiktok_oauth_callback',
@@ -211,8 +184,6 @@ function generateCallbackHtml(success: boolean, errorMessage?: string): string {
                 error: ${errorMessage ? `"${errorMessage}"` : "null"}
             }, '*');
         }
-        
-        // Auto-close after 3 seconds on success
         ${success ? "setTimeout(() => window.close(), 3000);" : ""}
     </script>
 </body>

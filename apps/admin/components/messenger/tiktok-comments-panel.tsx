@@ -170,7 +170,7 @@ export function TikTokCommentsPanel({ tenantId }: TikTokCommentsPanelProps) {
 
         setSending(comment.id)
         try {
-            const response = await fetch("/api/messenger/tiktok/send", {
+            const response = await fetch("/api/tiktok/send", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

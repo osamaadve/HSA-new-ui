@@ -182,37 +182,54 @@ Deno.serve(async (req: Request) => {
 
             // Queue message for tracking
             if (openId) {
-                await supabase.from('tiktok_message_queue').insert({
-                    contact_id: contactId || null,
-                    open_id: openId,
-                    message_text: body.message,
-                    message_type: 'text',
-                    status: result.success ? 'sent' : 'failed',
-                    external_message_id: result.messageId || null,
-                    last_error: result.error || null,
-                    sent_at: result.success ? new Date().toISOString() : null,
-                    metadata: body.metadata || {},
-                })
+                const schemaName = config.tenant_schema_name as string
+                if (schemaName) {
+                    await supabase.rpc('execute_sql', {
+                        sql: `
+                            INSERT INTO ${schemaName}.tiktok_message_queue 
+                                (contact_id, open_id, message_text, message_type, status, external_message_id, last_error, sent_at, metadata)
+                            VALUES ($1, $2, $3, 'text', $4, $5, $6, $7, $8)
+                        `,
+                        params: [
+                            contactId || null,
+                            openId,
+                            body.message,
+                            result.success ? 'sent' : 'failed',
+                            result.messageId || null,
+                            result.error || null,
+                            result.success ? new Date().toISOString() : null,
+                            JSON.stringify(body.metadata || {}),
+                        ],
+                    })
+                }
             }
         }
 
         // Store in chat_messages if session provided
         if (body.session_id && result.success) {
-            await supabase.from('chat_messages').insert({
-                session_id: body.session_id,
-                role: 'assistant',
-                content: body.message,
-                channel: 'tiktok',
-                delivery_status: 'sent',
-                agent_id: body.agent_id || null,
-                metadata: {
-                    message_type: messageType,
-                    external_message_id: result.messageId,
-                    video_id: body.video_id,
-                    comment_id: body.comment_id,
-                    ...body.metadata,
-                },
-            })
+            const schemaName = config.tenant_schema_name as string
+            if (schemaName) {
+                await supabase.rpc('execute_sql', {
+                    sql: `
+                        INSERT INTO ${schemaName}.chat_messages 
+                            (session_id, role, content, channel, delivery_status, agent_id, metadata)
+                        VALUES ($1, $2, $3, 'tiktok', 'sent', $4, $5)
+                    `,
+                    params: [
+                        body.session_id,
+                        body.agent_id ? 'agent' : 'assistant',
+                        body.message,
+                        body.agent_id || null,
+                        JSON.stringify({
+                            message_type: messageType,
+                            external_message_id: result.messageId,
+                            video_id: body.video_id,
+                            comment_id: body.comment_id,
+                            ...body.metadata,
+                        }),
+                    ],
+                })
+            }
         }
 
         const duration = Date.now() - startTime
@@ -268,6 +285,12 @@ export async function processMessageQueue(tenantId: string): Promise<{
             return stats
         }
 
+        const schemaName = config.tenant_schema_name as string
+        if (!schemaName) {
+            console.error('[TikTok Queue] No schema name for tenant')
+            return stats
+        }
+
         const provider = createTikTokProviderFromChannelConfig({
             provider_type: config.provider_type || 'tiktok_business',
             config: config.config || {},
@@ -280,14 +303,17 @@ export async function processMessageQueue(tenantId: string): Promise<{
         }
 
         // Get pending messages
-        const { data: pendingMessages } = await supabase
-            .from('tiktok_message_queue')
-            .select('*')
-            .eq('status', 'pending')
-            .lte('scheduled_at', new Date().toISOString())
-            .lt('retry_count', 5)
-            .order('scheduled_at', { ascending: true })
-            .limit(10)
+        const { data: pendingMessages } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT * FROM ${schemaName}.tiktok_message_queue
+                WHERE status = 'pending'
+                AND scheduled_at <= NOW()
+                AND retry_count < 5
+                ORDER BY scheduled_at ASC
+                LIMIT 10
+            `,
+            params: [],
+        })
 
         if (!pendingMessages?.length) {
             return stats
@@ -300,38 +326,47 @@ export async function processMessageQueue(tenantId: string): Promise<{
                 const result = await provider.sendDirectMessage(msg.open_id, msg.message_text)
 
                 if (result.success) {
-                    await supabase
-                        .from('tiktok_message_queue')
-                        .update({
-                            status: 'sent',
-                            external_message_id: result.messageId,
-                            sent_at: new Date().toISOString(),
-                        })
-                        .eq('id', msg.id)
+                    await supabase.rpc('execute_sql', {
+                        sql: `
+                            UPDATE ${schemaName}.tiktok_message_queue
+                            SET status = 'sent', external_message_id = $1, sent_at = NOW()
+                            WHERE id = $2
+                        `,
+                        params: [result.messageId, msg.id],
+                    })
 
                     stats.succeeded++
                 } else {
-                    const newRetryCount = msg.retry_count + 1
-                    await supabase
-                        .from('tiktok_message_queue')
-                        .update({
-                            status: newRetryCount >= msg.max_retries ? 'failed' : 'pending',
-                            retry_count: newRetryCount,
-                            last_error: result.error,
-                        })
-                        .eq('id', msg.id)
+                    const newRetryCount = (msg.retry_count || 0) + 1
+                    await supabase.rpc('execute_sql', {
+                        sql: `
+                            UPDATE ${schemaName}.tiktok_message_queue
+                            SET status = $1, retry_count = $2, last_error = $3
+                            WHERE id = $4
+                        `,
+                        params: [
+                            newRetryCount >= (msg.max_retries || 5) ? 'failed' : 'pending',
+                            newRetryCount,
+                            result.error,
+                            msg.id,
+                        ],
+                    })
 
                     stats.failed++
                 }
             } catch (error) {
                 console.error('[TikTok Queue] Message send error:', error)
-                await supabase
-                    .from('tiktok_message_queue')
-                    .update({
-                        retry_count: msg.retry_count + 1,
-                        last_error: error instanceof Error ? error.message : 'Unknown error',
-                    })
-                    .eq('id', msg.id)
+                await supabase.rpc('execute_sql', {
+                    sql: `
+                        UPDATE ${schemaName}.tiktok_message_queue
+                        SET retry_count = retry_count + 1, last_error = $1
+                        WHERE id = $2
+                    `,
+                    params: [
+                        error instanceof Error ? error.message : 'Unknown error',
+                        msg.id,
+                    ],
+                })
 
                 stats.failed++
             }
