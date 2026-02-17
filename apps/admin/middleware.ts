@@ -333,6 +333,15 @@ export async function middleware(req: NextRequest) {
       return res
     }
 
+    // ✅ LANDING PAGE: For tenant subdomains, check if this is a public landing page request
+    // If user is NOT authenticated and accessing root "/", serve the tenant's landing page
+    const isRootPath = pathname === '/' || pathname === ''
+    if (isRootPath && !session) {
+      console.log(`[LANDING] Unauthenticated access to tenant subdomain: ${subdomain}, serving landing page`)
+      url.pathname = `/landing/${subdomain}`
+      return NextResponse.rewrite(url)
+    }
+
     // For tenant subdomains, get tenant information with caching
     const cacheKey = `tenant:subdomain:${subdomain}`
     let tenant

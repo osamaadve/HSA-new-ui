@@ -56,10 +56,42 @@ export const PATCH = withSystemAdminContext(
  */
 export const DELETE = withSystemAdminContext(
     async (request: NextRequest, context, { params }) => {
+        const tenantId = params.id
         const sectionId = params.sectionId
         const supabase = createSupabaseAdminClient()
 
         try {
+            // Verify section belongs to the tenant's config before deleting
+            const { data: section, error: fetchError } = await supabase
+                .from('landing_page_sections')
+                .select(`
+                    id,
+                    config_id,
+                    landing_page_configs!inner (
+                        tenant_id
+                    )
+                `)
+                .eq('id', sectionId)
+                .single()
+
+            if (fetchError || !section) {
+                return NextResponse.json(
+                    { error: 'Section not found' },
+                    { status: 404 }
+                )
+            }
+
+            // Check tenant ownership
+            const sectionTenantId = (section as any).landing_page_configs?.tenant_id
+            if (sectionTenantId !== tenantId) {
+                console.warn(`Tenant ownership mismatch: section belongs to ${sectionTenantId}, requested by ${tenantId}`)
+                return NextResponse.json(
+                    { error: 'Section does not belong to this tenant' },
+                    { status: 403 }
+                )
+            }
+
+            // Now safe to delete
             const { error } = await supabase
                 .from('landing_page_sections')
                 .delete()
