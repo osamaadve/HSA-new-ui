@@ -51,6 +51,17 @@ CREATE INDEX IF NOT EXISTS idx_telegram_contacts_username ON template.telegram_c
 CREATE INDEX IF NOT EXISTS idx_telegram_contacts_user_id ON template.telegram_contacts(user_id);
 CREATE INDEX IF NOT EXISTS idx_telegram_contacts_auth_status ON template.telegram_contacts(auth_status);
 
+-- Helper function: set_updated_at (required by the trigger below)
+CREATE OR REPLACE FUNCTION template.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END;
+$$;
+
 -- Trigger for updated_at on telegram_contacts
 CREATE OR REPLACE TRIGGER set_telegram_contacts_updated_at
     BEFORE UPDATE ON template.telegram_contacts
