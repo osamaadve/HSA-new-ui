@@ -976,6 +976,22 @@ END;
 $function$;
 
 -- =====================================================
+-- GRANT PERMISSIONS
+-- =====================================================
+
+-- Grant execute permissions on public functions
+GRANT EXECUTE ON FUNCTION public.get_telegram_config(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.resolve_telegram_contact(uuid, text, text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_telegram_config(uuid, text, boolean, text, text, jsonb, jsonb, jsonb, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.check_telegram_processed(uuid, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.mark_telegram_processed(uuid, text, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.cleanup_processed_telegram_messages(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_telegram_session(uuid, uuid, integer) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_telegram_contact_by_id(uuid, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_telegram_contacts(uuid, integer) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_telegram_conversation(uuid, uuid, integer) TO authenticated, service_role;
+
+-- =====================================================
 -- SUCCESS MESSAGE
 -- =====================================================
 DO $$

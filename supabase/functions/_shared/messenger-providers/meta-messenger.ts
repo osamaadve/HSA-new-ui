@@ -24,7 +24,7 @@ interface MetaMessengerWebhookPayload {
     entry: Array<{
         id: string  // Page ID
         time: number
-        messaging: Array<{
+        messaging?: Array<{
             sender: { id: string }       // PSID
             recipient: { id: string }    // Page ID
             timestamp: number
@@ -59,6 +59,26 @@ interface MetaMessengerWebhookPayload {
             request_thread_control?: {
                 requested_owner_app_id: string
                 metadata?: string
+            }
+        }>
+        // Facebook Page Feed changes (comments, posts, etc.)
+        changes?: Array<{
+            field: string  // 'feed' for comments
+            value: {
+                item: string  // 'comment', 'post', 'reaction', etc.
+                verb: 'add' | 'edit' | 'remove' | 'hide' | 'unhide'
+                comment_id?: string
+                post_id?: string
+                parent_id?: string  // Parent comment ID for replies
+                from?: {
+                    id: string
+                    name: string
+                }
+                message?: string
+                created_time?: number
+                permalink_url?: string
+                photo?: string
+                video?: string
             }
         }>
     }>
@@ -700,6 +720,41 @@ export class MetaMessengerProvider implements MessengerProvider {
     }
 
     // =====================================================
+    // COMMENT REPLY
+    // =====================================================
+
+    /**
+     * Reply to a Facebook Page comment (public comment reply via Graph API)
+     * @param commentId The ID of the comment to reply to
+     * @param message The reply text
+     */
+    async replyToComment(
+        commentId: string,
+        message: string
+    ): Promise<{ success: boolean; commentId?: string; error?: string }> {
+        try {
+            const response = await fetch(
+                `${this.baseUrl}/${commentId}/comments?access_token=${this.pageAccessToken}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message }),
+                }
+            )
+
+            if (!response.ok) {
+                const error = await response.json()
+                return { success: false, error: error.error?.message || `HTTP ${response.status}` }
+            }
+
+            const data = await response.json()
+            return { success: true, commentId: data.id }
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : 'Failed' }
+        }
+    }
+
+    // =====================================================
     // CONVERSATIONS API (O1)
     // =====================================================
 
@@ -989,10 +1044,21 @@ export class MetaMessengerProvider implements MessengerProvider {
             }
 
             const entry = payload.entry?.[0]
-            const messaging = entry?.messaging?.[0]
+            if (!entry) {
+                console.warn('Messenger: No entry in payload')
+                return null
+            }
 
+            // Check for feed changes (comments) first
+            const feedChange = entry.changes?.find(c => c.field === 'feed' && c.value?.item === 'comment')
+            if (feedChange) {
+                return this.parseCommentEvent(feedChange.value, entry.id, payload)
+            }
+
+            // Then check for messaging events
+            const messaging = entry.messaging?.[0]
             if (!messaging) {
-                console.warn('Messenger: No messaging event in payload')
+                console.warn('Messenger: No messaging or feed event in payload')
                 return null
             }
 
@@ -1083,7 +1149,7 @@ export class MetaMessengerProvider implements MessengerProvider {
     }
 
     private parseMessageEvent(
-        messaging: MetaMessengerWebhookPayload['entry'][0]['messaging'][0],
+        messaging: NonNullable<MetaMessengerWebhookPayload['entry'][0]['messaging']>[0],
         pageId: string
     ): MessengerWebhookEvent | null {
         const msg = messaging.message!
@@ -1139,7 +1205,7 @@ export class MetaMessengerProvider implements MessengerProvider {
     }
 
     private parsePostbackEvent(
-        messaging: MetaMessengerWebhookPayload['entry'][0]['messaging'][0],
+        messaging: NonNullable<MetaMessengerWebhookPayload['entry'][0]['messaging']>[0],
         pageId: string
     ): MessengerWebhookEvent {
         return {
@@ -1151,6 +1217,68 @@ export class MetaMessengerProvider implements MessengerProvider {
                 payload: messaging.postback!.payload,
             },
             rawPayload: messaging,
+        }
+    }
+
+    /**
+     * Parse Facebook Page comment webhook event
+     */
+    private parseCommentEvent(
+        value: NonNullable<MetaMessengerWebhookPayload['entry'][0]['changes']>[0]['value'],
+        pageId: string,
+        rawPayload: unknown
+    ): MessengerWebhookEvent | null {
+        if (!value.comment_id || !value.post_id) {
+            console.warn('Messenger: Comment event missing comment_id or post_id')
+            return null
+        }
+
+        // Determine event type based on verb
+        let eventType: MessengerWebhookEvent['type']
+        switch (value.verb) {
+            case 'add':
+                eventType = value.parent_id ? 'feed.comment.reply' : 'feed.comment'
+                break
+            case 'edit':
+                eventType = 'feed.comment.edit'
+                break
+            case 'remove':
+                eventType = 'feed.comment.remove'
+                break
+            default:
+                eventType = 'feed.comment'
+        }
+
+        // Determine attachment type and URL
+        let attachmentUrl: string | undefined
+        let attachmentType: string | undefined
+        if (value.photo) {
+            attachmentUrl = value.photo
+            attachmentType = 'photo'
+        } else if (value.video) {
+            attachmentUrl = value.video
+            attachmentType = 'video'
+        }
+
+        return {
+            type: eventType,
+            pageId: pageId,
+            timestamp: value.created_time ? new Date(value.created_time * 1000) : new Date(),
+            comment: {
+                commentId: value.comment_id,
+                postId: value.post_id,
+                parentCommentId: value.parent_id,
+                fromUserId: value.from?.id || '',
+                fromUserName: value.from?.name || '',
+                message: value.message || '',
+                permalinkUrl: value.permalink_url,
+                attachmentUrl,
+                attachmentType,
+                verb: value.verb,
+                isReply: !!value.parent_id,
+                createdTime: value.created_time ? new Date(value.created_time * 1000) : new Date(),
+            },
+            rawPayload,
         }
     }
 

@@ -54,6 +54,10 @@ export type MessengerWebhookEventType =
     | 'pass_thread_control'  // O3: Thread control passed to this app
     | 'take_thread_control'  // O3: Thread control taken by primary receiver
     | 'request_thread_control' // O3: Thread control requested by app
+    | 'feed.comment'         // Facebook page comment received
+    | 'feed.comment.reply'   // Reply to a comment
+    | 'feed.comment.edit'    // Comment edited
+    | 'feed.comment.remove'  // Comment removed/deleted
 
 /**
  * Parsed webhook event
@@ -81,7 +85,27 @@ export interface MessengerWebhookEvent {
         requestedOwnerAppId?: string
         metadata?: string
     }
+    // Facebook Page Comment event
+    comment?: FacebookCommentEvent
     rawPayload: unknown
+}
+
+/**
+ * Facebook Page Comment event structure
+ */
+export interface FacebookCommentEvent {
+    commentId: string           // Facebook Comment ID
+    postId: string              // Facebook Post ID
+    parentCommentId?: string    // Parent comment ID for replies
+    fromUserId: string          // Commenter's Facebook User ID
+    fromUserName: string        // Commenter's display name
+    message: string             // Comment text content
+    permalinkUrl?: string       // Direct link to comment
+    attachmentUrl?: string      // Media attachment if any
+    attachmentType?: string     // Type of attachment (photo, video, etc.)
+    verb: 'add' | 'edit' | 'remove' | 'hide' | 'unhide'  // Action type
+    isReply: boolean            // Is this a reply to another comment
+    createdTime: Date           // When the comment was created
 }
 
 // =====================================================
@@ -192,6 +216,16 @@ export interface MessengerProvider {
         error?: string
         pageName?: string
     }>
+
+    /**
+     * Reply to a Facebook Page comment (public comment reply, not private DM)
+     * @param commentId The ID of the comment to reply to
+     * @param message The reply text
+     */
+    replyToComment?(
+        commentId: string,
+        message: string
+    ): Promise<{ success: boolean; commentId?: string; error?: string }>
 }
 
 // =====================================================

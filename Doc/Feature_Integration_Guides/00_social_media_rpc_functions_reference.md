@@ -155,6 +155,101 @@
 "full_definition": "CREATE OR REPLACE FUNCTION template.update_whatsapp_config(p_provider_type text DEFAULT NULL::text, p_is_enabled boolean DEFAULT NULL::boolean, p_session_name text DEFAULT NULL::text, p_phone_number text DEFAULT NULL::text, p_auth_settings jsonb DEFAULT NULL::jsonb, p_rate_limits jsonb DEFAULT NULL::jsonb, p_config jsonb DEFAULT NULL::jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\nAS $function$\r\nDECLARE\r\n v_channel_id UUID;\r\nBEGIN\r\n SELECT id INTO v_channel_id\r\n FROM template.messaging_channels\r\n WHERE channel_type = 'whatsapp'\r\n LIMIT 1;\r\n \r\n IF v_channel_id IS NULL THEN\r\n -- Create new config\r\n INSERT INTO template.messaging_channels (\r\n channel_type,\r\n provider_type,\r\n is_enabled,\r\n session_name,\r\n phone_number,\r\n auth_settings,\r\n rate_limits,\r\n config\r\n ) VALUES (\r\n 'whatsapp',\r\n COALESCE(p_provider_type, 'waha'),\r\n COALESCE(p_is_enabled, false),\r\n p_session_name,\r\n p_phone_number,\r\n COALESCE(p_auth_settings, '{\"allow_guest_tickets\": true}'::jsonb),\r\n COALESCE(p_rate_limits, '{\"messages_per_minute\": 30}'::jsonb),\r\n COALESCE(p_config, '{}'::jsonb)\r\n );\r\n ELSE\r\n -- Update existing config\r\n UPDATE template.messaging_channels\r\n SET\r\n provider_type = COALESCE(p_provider_type, provider_type),\r\n is_enabled = COALESCE(p_is_enabled, is_enabled),\r\n session_name = COALESCE(p_session_name, session_name),\r\n phone_number = COALESCE(p_phone_number, phone_number),\r\n auth_settings = COALESCE(p_auth_settings, auth_settings),\r\n rate_limits = COALESCE(p_rate_limits, rate_limits),\r\n config = COALESCE(p_config, config),\r\n updated_at = now()\r\n WHERE id = v_channel_id;\r\n END IF;\r\n \r\n RETURN TRUE;\r\nEND;\r\n$function$\n"
 },
 {
+"schema_name": "public",
+"function_name": "create_contact_list",
+"full_definition": "CREATE OR REPLACE FUNCTION public.create_contact_list(p_tenant_id uuid, p_name text, p_description text DEFAULT NULL, p_list_type text DEFAULT 'manual', p_filter_criteria jsonb DEFAULT '{}'::jsonb, p_created_by uuid DEFAULT NULL)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.create_contact_list via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "add_list_members",
+"full_definition": "CREATE OR REPLACE FUNCTION public.add_list_members(p_tenant_id uuid, p_list_id uuid, p_members jsonb)\n RETURNS TABLE(added_count integer, skipped_count integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.add_list_members via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "remove_list_members",
+"full_definition": "CREATE OR REPLACE FUNCTION public.remove_list_members(p_tenant_id uuid, p_list_id uuid, p_member_ids uuid[])\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.remove_list_members via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "get_contact_lists",
+"full_definition": "CREATE OR REPLACE FUNCTION public.get_contact_lists(p_tenant_id uuid, p_include_inactive boolean DEFAULT false)\n RETURNS TABLE(id uuid, name character varying, description text, list_type character varying, filter_criteria jsonb, contact_count integer, last_sync_at timestamptz, is_active boolean, created_by uuid, created_at timestamptz, updated_at timestamptz)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.get_contact_lists via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "get_list_members",
+"full_definition": "CREATE OR REPLACE FUNCTION public.get_list_members(p_tenant_id uuid, p_list_id uuid, p_limit integer DEFAULT 100, p_offset integer DEFAULT 0, p_subscribed_only boolean DEFAULT true)\n RETURNS TABLE(id uuid, user_id uuid, phone_number character varying, email character varying, display_name character varying, is_subscribed boolean, tags jsonb, custom_fields jsonb, created_at timestamptz)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.get_list_members via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "create_broadcast",
+"full_definition": "CREATE OR REPLACE FUNCTION public.create_broadcast(p_tenant_id uuid, p_name text, p_message_text text, p_channels jsonb DEFAULT '[\"whatsapp\"]'::jsonb, p_list_id uuid DEFAULT NULL, p_audience_type text DEFAULT 'list', p_audience_filter jsonb DEFAULT '{}'::jsonb, p_subject text DEFAULT NULL, p_message_template_id text DEFAULT NULL, p_message_template_params jsonb DEFAULT '[]'::jsonb, p_schedule_type text DEFAULT 'immediate', p_scheduled_at timestamptz DEFAULT NULL, p_timezone text DEFAULT 'Asia/Riyadh', p_messages_per_second integer DEFAULT 10, p_respect_quiet_hours boolean DEFAULT true, p_quiet_start_time time DEFAULT '21:00', p_quiet_end_time time DEFAULT '08:00', p_description text DEFAULT NULL, p_created_by uuid DEFAULT NULL)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.create_broadcast via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "start_broadcast",
+"full_definition": "CREATE OR REPLACE FUNCTION public.start_broadcast(p_tenant_id uuid, p_broadcast_id uuid)\n RETURNS TABLE(success boolean, message text, recipient_count integer)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.start_broadcast via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "pause_broadcast",
+"full_definition": "CREATE OR REPLACE FUNCTION public.pause_broadcast(p_tenant_id uuid, p_broadcast_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.pause_broadcast via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "cancel_broadcast",
+"full_definition": "CREATE OR REPLACE FUNCTION public.cancel_broadcast(p_tenant_id uuid, p_broadcast_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.cancel_broadcast via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "get_next_broadcast_batch",
+"full_definition": "CREATE OR REPLACE FUNCTION public.get_next_broadcast_batch(p_tenant_id uuid, p_broadcast_id uuid, p_batch_size integer DEFAULT 50)\n RETURNS TABLE(id uuid, user_id uuid, phone_number character varying, email character varying, display_name character varying, whatsapp_contact_id uuid, messenger_contact_id uuid, instagram_contact_id uuid, telegram_contact_id uuid)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.get_next_broadcast_batch via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "update_recipient_status",
+"full_definition": "CREATE OR REPLACE FUNCTION public.update_recipient_status(p_tenant_id uuid, p_recipient_id uuid, p_status text, p_channel_status jsonb DEFAULT NULL, p_error_message text DEFAULT NULL)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.update_recipient_status via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "increment_broadcast_counter",
+"full_definition": "CREATE OR REPLACE FUNCTION public.increment_broadcast_counter(p_tenant_id uuid, p_broadcast_id uuid, p_counter text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.increment_broadcast_counter via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "get_broadcast_stats",
+"full_definition": "CREATE OR REPLACE FUNCTION public.get_broadcast_stats(p_tenant_id uuid, p_broadcast_id uuid)\n RETURNS TABLE(id uuid, name character varying, description text, status character varying, channels jsonb, total_recipients integer, sent_count integer, delivered_count integer, read_count integer, failed_count integer, skipped_count integer, progress_percent numeric, started_at timestamptz, completed_at timestamptz, created_at timestamptz)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.get_broadcast_stats via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "list_broadcasts",
+"full_definition": "CREATE OR REPLACE FUNCTION public.list_broadcasts(p_tenant_id uuid, p_status text DEFAULT NULL, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)\n RETURNS TABLE(id uuid, name character varying, description text, status character varying, channels jsonb, audience_type character varying, total_recipients integer, sent_count integer, failed_count integer, schedule_type character varying, scheduled_at timestamptz, started_at timestamptz, completed_at timestamptz, created_by uuid, created_at timestamptz)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.list_broadcasts via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "check_broadcast_complete",
+"full_definition": "CREATE OR REPLACE FUNCTION public.check_broadcast_complete(p_tenant_id uuid, p_broadcast_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.check_broadcast_complete via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "get_email_config",
+"full_definition": "CREATE OR REPLACE FUNCTION public.get_email_config(p_tenant_id uuid)\n RETURNS TABLE(id uuid, provider character varying, config jsonb, from_email character varying, from_name character varying, reply_to character varying, is_enabled boolean, daily_limit integer, rate_limit_per_second integer, sent_today integer, last_sent_at timestamptz)\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.get_email_config via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "update_email_config",
+"full_definition": "CREATE OR REPLACE FUNCTION public.update_email_config(p_tenant_id uuid, p_provider text DEFAULT NULL, p_config jsonb DEFAULT NULL, p_from_email text DEFAULT NULL, p_from_name text DEFAULT NULL, p_reply_to text DEFAULT NULL, p_is_enabled boolean DEFAULT NULL, p_daily_limit integer DEFAULT NULL, p_rate_limit_per_second integer DEFAULT NULL)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.update_email_config via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "increment_email_sent",
+"full_definition": "CREATE OR REPLACE FUNCTION public.increment_email_sent(p_tenant_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.increment_email_sent via tenant schema"
+},
+{
+"schema_name": "public",
+"function_name": "unsubscribe_list_member",
+"full_definition": "CREATE OR REPLACE FUNCTION public.unsubscribe_list_member(p_tenant_id uuid, p_list_id uuid, p_phone_number text DEFAULT NULL, p_email text DEFAULT NULL)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n-- Routes to template.unsubscribe_list_member via tenant schema"
+},
+{
 "schema_name": "template",
 "function_name": "verify_whatsapp_linking",
 "full_definition": "CREATE OR REPLACE FUNCTION template.verify_whatsapp_linking(p_contact_id uuid, p_otp text)\n RETURNS TABLE(success boolean, user_id uuid, user_email text, message text)\n LANGUAGE plpgsql\nAS $function$\r\n DECLARE\r\n v_contact RECORD;\r\n v_user_id UUID;\r\n v_user_email TEXT;\r\n BEGIN\r\n -- Get contact with verification info\r\n SELECT \* INTO v_contact\r\n FROM template.whatsapp_contacts\r\n WHERE id = p_contact_id;\r\n \r\n IF v_contact IS NULL THEN\r\n RETURN QUERY SELECT FALSE, NULL::UUID, NULL::TEXT, 'Contact not found'::TEXT;\r\n RETURN;\r\n END IF;\r\n \r\n -- Check if OTP expired\r\n IF v_contact.verification_expires_at < now() THEN\r\n RETURN QUERY SELECT FALSE, NULL::UUID, NULL::TEXT, 'Verification code expired'::TEXT;\r\n RETURN;\r\n END IF;\r\n \r\n -- Check OTP attempts\r\n IF v_contact.verification_attempts >= 3 THEN\r\n RETURN QUERY SELECT FALSE, NULL::UUID, NULL::TEXT, 'Too many attempts'::TEXT;\r\n RETURN;\r\n END IF;\r\n \r\n -- Verify OTP\r\n IF v_contact.verification_code = p_otp THEN\r\n -- Get or create user\r\n SELECT id, email INTO v_user_id, v_user_email\r\n FROM template.users\r\n WHERE email = v_contact.pending_email;\r\n \r\n IF v_user_id IS NULL THEN\r\n -- Create new customer user\r\n INSERT INTO template.users (email, role, status)\r\n VALUES (v_contact.pending_email, 'customer', 'active')\r\n RETURNING id, email INTO v_user_id, v_user_email;\r\n END IF;\r\n \r\n -- Link contact to user\r\n UPDATE template.whatsapp_contacts\r\n SET \r\n user_id = v_user_id,\r\n auth_status = 'authenticated',\r\n verification_code = NULL,\r\n verification_expires_at = NULL,\r\n verification_attempts = 0,\r\n pending_email = NULL,\r\n last_verified_at = now(),\r\n updated_at = now()\r\n WHERE id = p_contact_id;\r\n \r\n RETURN QUERY SELECT TRUE, v_user_id, v_user_email, 'Successfully linked'::TEXT;\r\n ELSE\r\n -- Increment attempts\r\n UPDATE template.whatsapp_contacts\r\n SET verification_attempts = verification_attempts + 1\r\n WHERE id = p_contact_id;\r\n \r\n RETURN QUERY SELECT FALSE, NULL::UUID, NULL::TEXT, 'Invalid verification code'::TEXT;\r\n END IF;\r\n END;\r\n $function$\n"

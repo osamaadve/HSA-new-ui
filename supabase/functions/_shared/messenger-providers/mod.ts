@@ -23,6 +23,7 @@ export type {
     MessengerSendResult,
     MessengerWebhookEventType,
     MessengerWebhookEvent,
+    FacebookCommentEvent,
     MessengerProvider,
     MessengerBaseConfig,
     MetaMessengerConfig,

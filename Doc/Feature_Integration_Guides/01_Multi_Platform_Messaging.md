@@ -17,8 +17,8 @@ Enable the HSA system to receive and respond to customer messages across 8+ plat
 | ✅ Website Chat       | Implemented    | Embedded widget + ai-chat-rag |
 | ✅ Instagram DM       | Implemented    | Meta Instagram API            |
 | ✅ Telegram           | Implemented    | Telegram Bot API              |
-| 🔴 TikTok             | Not Started    | TikTok for Business API       |
-| 🔴 Facebook Comments  | Not Started    | Meta Graph API                |
+| ✅ Facebook Comments  | Implemented    | Meta Graph API                |
+| ✅ TikTok             | Implemented    | TikTok for Business API       |
 | 🔴 Mobile App         | Not Started    | Native SDK / WebView          |
 
 ---
@@ -301,19 +301,27 @@ FB Comments ───────▶│  5. Call AI for response            │
 
 **Implementation:** See [Instagram_implementation_plan.md](./The%20implemented%20fetures%20docs/Instagram_implementation_plan.md)
 
-### Phase 3: Facebook Comments (1-2 weeks)
+### Phase 3: Facebook Comments ✅ Complete
 
-1. Create `facebook_comments` table migration
-2. Implement `facebook-comments` edge function (webhook + send)
-3. Create agent UI for comment moderation
-4. Add reply and ticket creation actions
+1. ✅ Created `facebook_comments` table migration
+2. ✅ Extended `messenger-webhook` to handle comment events
+3. ✅ Implemented `facebook-comments-reply` edge function
+4. ✅ Created agent UI for comment moderation
+5. ✅ Added reply, private reply, hide, and ticket creation actions
 
-### Phase 4: TikTok (2 weeks)
+**Implementation:** See [facebook_comments_implementation_plan.md](./The%20implemented%20fetures%20docs/facebook_comments_implementation_plan.md)
 
-1. Apply for TikTok for Business API access
-2. Create TikTok provider abstraction
-3. Implement webhook and send functions
-4. Add TikTok configuration UI
+### Phase 4: TikTok ✅ Complete
+
+1. ✅ Created `tiktok_contacts` table migration
+2. ✅ Created `tiktok_comments` table for comment tracking
+3. ✅ Implemented `tiktok-webhook` edge function
+4. ✅ Implemented `tiktok-send` edge function
+5. ✅ Created TikTok provider in `_shared/tiktok-providers/`
+6. ✅ Added TikTok configuration UI and comments panel
+7. ✅ OAuth flow for account connection
+
+**Implementation:** See [tiktok_implementation_plan.md](./The%20implemented%20fetures%20docs/tiktok_implementation_plan.md)
 
 ### Phase 5: Unified Inbox (2 weeks)
 

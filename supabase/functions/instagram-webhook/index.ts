@@ -380,27 +380,48 @@ async function handleMessageEvent(
         await provider.sendAction(message.senderId, 'typing_off')
     }
 
+    // Validate AI response
+    const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
+    if (!responseText) {
+        console.error('[Instagram] AI response empty')
+        await sendFallbackMessage(provider, message.senderId, 'ai_error')
+        return
+    }
+
+    console.log('[Instagram] Sending AI response:', { to: message.senderId, textLength: responseText.length })
+
     // Send AI response to user
-    const sendResult = await provider.sendTextMessage(message.senderId, aiResponse.response)
+    const sendResult = await provider.sendTextMessage(message.senderId, responseText)
 
     if (!sendResult.success) {
         console.error('[Instagram] Failed to send AI response:', sendResult.error)
-        // Don't mark as failed - we can retry or the user can send another message
     }
 
     // Store bot response
     await storeMessage(supabase, schemaName, {
         sessionId: session.session_id,
         role: 'assistant',
-        content: aiResponse.response,
+        content: responseText,
         externalMessageId: sendResult.messageId,
+        deliveryStatus: sendResult.success ? 'sent' : 'failed',
         channel: 'instagram',
+        metadata: {
+            sources: aiResponse.sources,
+            ticket_suggestion: aiResponse.ticket_suggestion,
+        },
     })
 
     // Handle ticket creation if suggested
-    if (aiResponse.showTicketForm) {
-        console.log('[Instagram] Ticket creation suggested by AI')
-        // Could send quick replies here for ticket creation
+    if (aiResponse.ticket_suggestion?.should_create_ticket) {
+        await handleTicketSuggestion(
+            supabase,
+            schemaName,
+            tenantId,
+            contact,
+            aiResponse.ticket_suggestion,
+            provider,
+            message.senderId
+        )
     }
 }
 
@@ -789,6 +810,7 @@ interface StoreMessageParams {
     role: 'user' | 'assistant'
     content: string
     externalMessageId?: string
+    deliveryStatus?: string
     channel: string
     metadata?: Record<string, unknown>
 }
@@ -799,18 +821,22 @@ async function storeMessage(
     params: StoreMessageParams
 ): Promise<void> {
     try {
-        const { error } = await supabase.rpc('store_chat_message', {
-            p_session_id: params.sessionId,
-            p_role: params.role,
-            p_content: params.content,
-            p_external_message_id: params.externalMessageId,
-            p_channel: params.channel,
-            p_metadata: params.metadata || {},
+        await supabase.rpc('execute_sql', {
+            sql: `
+                INSERT INTO ${schemaName}.chat_messages 
+                    (session_id, role, content, external_message_id, delivery_status, channel, metadata)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `,
+            params: [
+                params.sessionId,
+                params.role,
+                params.content,
+                params.externalMessageId,
+                params.deliveryStatus || 'sent',
+                params.channel,
+                JSON.stringify(params.metadata || {}),
+            ],
         })
-
-        if (error) {
-            console.error('[Instagram] Error storing message:', error)
-        }
     } catch (err) {
         console.error('[Instagram] Exception storing message:', err)
     }
@@ -837,9 +863,17 @@ function buildAIContext(
 }
 
 interface AIResponse {
-    response: string
-    showTicketForm: boolean
-    suggestedActions?: string[]
+    response?: string
+    message?: string
+    text?: string
+    sources?: Array<{ title: string; url?: string }>
+    ticket_suggestion?: {
+        should_create_ticket: boolean
+        subject?: string
+        description?: string
+        category_id?: string
+        priority?: string
+    }
 }
 
 async function callAIChatRag(
@@ -881,6 +915,58 @@ async function sendFallbackMessage(
     await provider.sendTextMessage(recipientId, message)
 }
 
+async function handleTicketSuggestion(
+    supabase: ReturnType<typeof createClient>,
+    schemaName: string,
+    tenantId: string,
+    contact: ContactInfo,
+    suggestion: AIResponse['ticket_suggestion'],
+    provider: InstagramProvider,
+    recipientId: string
+): Promise<void> {
+    if (!suggestion?.should_create_ticket) return
+
+    try {
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level ASC
+                LIMIT 1
+            `,
+            params: [],
+        })
+
+        if (!categories?.[0]) return
+
+        const ticketData = {
+            subject: suggestion.subject || 'تذكرة من انستقرام',
+            description: suggestion.description || '',
+            category_id: suggestion.category_id || categories[0].category_id,
+            priority_id: categories[0].priority_id,
+            source: 'instagram',
+            requester_id: contact.user_id || null,
+        }
+
+        const { data, error } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id || null,
+        })
+
+        if (!error && data?.[0]?.ticket_number) {
+            await provider.sendTextMessage(
+                recipientId,
+                `✅ تم إنشاء تذكرة دعم برقم #${data[0].ticket_number}. سيتواصل معك فريق الدعم قريباً.`
+            )
+        }
+    } catch (err) {
+        console.error('[Instagram] Error creating ticket from suggestion:', err)
+    }
+}
+
 async function createEscalationTicket(
     supabase: ReturnType<typeof createClient>,
     schemaName: string,
@@ -890,13 +976,64 @@ async function createEscalationTicket(
     tenantId: string,
     channel: string
 ): Promise<void> {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+
+    console.log('[Instagram] Creating escalation ticket for AI failure', {
+        contactId: contact.contact_id,
+        error: errorMessage,
+    })
+
     try {
-        console.log('[Instagram] Creating escalation ticket for error:', {
-            contactId: contact.contact_id,
-            error: error instanceof Error ? error.message : 'Unknown error',
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level DESC
+                LIMIT 1
+            `,
+            params: [],
         })
-        // Ticket creation logic would go here
+
+        if (!categories?.[0]) {
+            console.error('[Instagram] No categories found for escalation ticket')
+            return
+        }
+
+        const { category_id, priority_id } = categories[0]
+
+        const ticketData = {
+            subject: `[انستقرام] رسالة تحتاج تصعيد - فشل المساعد الذكي`,
+            description: `تم استلام رسالة من عميل عبر انستقرام ولم يتمكن المساعد الذكي من معالجتها.
+
+**رسالة العميل:**
+${originalMessage}
+
+**سبب الفشل:**
+${errorMessage}
+
+**معلومات التواصل:**
+- معرف جهة الاتصال: ${contact.contact_id}
+- حالة المصادقة: ${contact.auth_status}`,
+            category_id,
+            priority_id,
+            source: channel,
+            requester_id: contact.user_id || null,
+        }
+
+        const { error: ticketError } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id || null,
+        })
+
+        if (ticketError) {
+            console.error('[Instagram] Failed to create escalation ticket:', ticketError)
+        } else {
+            console.log('[Instagram] Escalation ticket created for contact:', contact.contact_id)
+        }
     } catch (err) {
-        console.error('[Instagram] Failed to create escalation ticket:', err)
+        console.error('[Instagram] Exception creating escalation ticket:', err)
     }
 }
