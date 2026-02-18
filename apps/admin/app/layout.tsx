@@ -139,8 +139,12 @@ export default function RootLayout({
         <Providers>
           <TenantProvider initialTenant={tenantData}>
             {children}
-            <NotificationPermissionBanner />
-            <PerformanceMonitorDisplay />
+            <div data-notification-banner>
+              <NotificationPermissionBanner />
+            </div>
+            <div data-performance-monitor>
+              <PerformanceMonitorDisplay />
+            </div>
           </TenantProvider>
         </Providers>
       </body>

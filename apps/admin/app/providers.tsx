@@ -116,7 +116,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     sessionManager.setSupabaseClient(supabase)
     
     // Check if we're on a public page
-    const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email']
+    const publicPaths = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/landing']
     const isPublicPage = publicPaths.some(path => window.location.pathname.startsWith(path))
     
     // ✅ OPTIMIZATION: Get initial session WITHOUT triggering refresh

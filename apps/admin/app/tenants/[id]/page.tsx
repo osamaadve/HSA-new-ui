@@ -116,7 +116,7 @@ export default function TenantDetailPage() {
             <AppShell
                 navigation={systemAdminNavigation}
                 title={tenant.name}
-                description={`${tenant.subdomain}.yourdomain.com`}
+                description={`${tenant.subdomain}.${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`}
                 breadcrumbs={[
                     { label: "لوحة التحكم", href: "/dashboard" },
                     { label: "المستأجرين", href: "/tenants" },

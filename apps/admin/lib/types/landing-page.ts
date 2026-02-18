@@ -31,11 +31,14 @@ export type SectionType =
     | 'hero'
     | 'features'
     | 'services'
+    | 'products'
     | 'about'
     | 'statistics'
     | 'testimonials'
     | 'faq'
     | 'contact'
+    | 'gallery'
+    | 'pricing'
     | 'custom'
 
 export interface LandingPageSection {
@@ -131,4 +134,28 @@ export interface ContactSectionContent {
     phone?: string
     address?: string
     show_form?: boolean
+    auto_channels?: boolean
+    channels?: ('whatsapp' | 'messenger' | 'telegram' | 'instagram')[]
+}
+
+// Dynamic section content for data-bound sections
+export interface DynamicSectionContent {
+    heading?: string
+    description?: string
+    items?: any[]
+    data_source?: 'static' | 'catalog'
+    catalog_type?: 'services' | 'products'
+    section_code?: string
+    category_id?: string
+    featured_only?: boolean
+    max_items?: number
+    display_style?: 'grid' | 'list' | 'carousel'
+}
+
+export interface ServicesSectionContent extends DynamicSectionContent {
+    heading: string
+}
+
+export interface ProductsSectionContent extends DynamicSectionContent {
+    heading: string
 }

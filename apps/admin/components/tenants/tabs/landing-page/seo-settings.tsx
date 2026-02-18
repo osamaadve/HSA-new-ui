@@ -156,7 +156,7 @@ export function SeoSettings({ form, onUpdate }: Props) {
                             {form.watch('page_title') || 'عنوان الصفحة'}
                         </p>
                         <p className="text-green-600 text-sm">
-                            https://yourdomain.com
+                            https://{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}
                         </p>
                         <p className="text-sm text-gray-600">
                             {form.watch('meta_description') || 'وصف الصفحة سيظهر هنا...'}

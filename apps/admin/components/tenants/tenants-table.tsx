@@ -22,7 +22,7 @@ export function TenantsTable({ data, onUpdate }: TenantsTableProps) {
             render: (_, row): React.ReactNode => (
                 <div>
                     <p className="font-semibold">{row.name}</p>
-                    <p className="text-xs text-muted-foreground">{row.subdomain}.yourdomain.com</p>
+                    <p className="text-xs text-muted-foreground">{row.subdomain}.{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}</p>
                 </div>
             ),
         },
