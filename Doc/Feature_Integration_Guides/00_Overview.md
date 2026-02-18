@@ -89,7 +89,7 @@
 | Website Chat      | ✅ Complete    | `ai-chat-rag` edge function + widget                  |
 | Telegram          | ✅ Complete    | `telegram-webhook`, `telegram-send` edge functions    |
 | TikTok            | ✅ Complete    | TikTok for Business API (tiktok-webhook, tiktok-send) |
-| Facebook Comments | ✅ Complete   | Meta Graph API                                        |
+| Facebook Comments | ✅ Complete    | Meta Graph API                                        |
 | Mobile App        | 🔴 Not Started | SDK integration                                       |
 
 **See:** [01_Multi_Platform_Messaging.md](./01_Multi_Platform_Messaging.md)
@@ -114,15 +114,19 @@
 
 ## 3. Product & Service Display
 
-**Goal:** Showcase products and services directly through chat and portal.
+**Goal:** Showcase products and services directly through chat, portal, and tenant landing pages.
 
 ### Current State
 
 - ✅ `service_catalog` table with 8 sections, 29+ services
 - ✅ Knowledge base with embeddings for AI search
 - ✅ Service details: fees, documents, workflow steps
-- 🔴 No product inventory table
+- 🔴 No `products` table for commercial/e-commerce tenants
+- 🔴 No product inventory or images
 - 🔴 No image gallery per service
+- 🔴 Landing page services section not linked to catalog (uses static JSONB)
+
+> **Dependency:** Landing page Dynamic Section Binding (Phase 5) will be implemented after core product/service features are complete.
 
 **See:** [03_Product_Service_Display.md](./03_Product_Service_Display.md)
 

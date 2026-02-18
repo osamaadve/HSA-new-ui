@@ -22,6 +22,17 @@ const createServiceSchema = z.object({
     legal_reference: z.string().optional().nullable(),
     category_id: z.string().uuid().optional().nullable(),
     is_active: z.boolean().optional().default(true),
+    // New fields for Product & Service Display
+    thumbnail_url: z.string().url().optional().nullable(),
+    images: z.array(z.object({
+        url: z.string().url(),
+        alt_ar: z.string().optional(),
+        alt_en: z.string().optional(),
+        order: z.number().optional()
+    })).optional().default([]),
+    video_url: z.string().url().optional().nullable(),
+    gallery_enabled: z.boolean().optional().default(true),
+    is_featured: z.boolean().optional().default(false),
 })
 
 /**
@@ -105,6 +116,12 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             p_workflow: validated.workflow,
             p_legal_reference: validated.legal_reference,
             p_category_id: validated.category_id,
+            // New fields for Product & Service Display
+            p_thumbnail_url: validated.thumbnail_url,
+            p_images: validated.images,
+            p_video_url: validated.video_url,
+            p_gallery_enabled: validated.gallery_enabled,
+            p_is_featured: validated.is_featured,
         })
 
         if (error) {

@@ -22,6 +22,17 @@ const updateServiceSchema = z.object({
     legal_reference: z.string().optional().nullable(),
     category_id: z.string().uuid().optional().nullable(),
     is_active: z.boolean().optional(),
+    // New fields for Product & Service Display
+    thumbnail_url: z.string().url().optional().nullable(),
+    images: z.array(z.object({
+        url: z.string().url(),
+        alt_ar: z.string().optional(),
+        alt_en: z.string().optional(),
+        order: z.number().optional()
+    })).optional(),
+    video_url: z.string().url().optional().nullable(),
+    gallery_enabled: z.boolean().optional(),
+    is_featured: z.boolean().optional(),
 })
 
 /**

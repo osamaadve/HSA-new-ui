@@ -45,6 +45,7 @@ import { EscalationSettingsTab } from "@/components/tenants/tabs/escalation-sett
 import { LandingPageTab } from "@/components/tenants/tabs/landing-page-tab"
 import { DistrictsTab } from "@/components/tenants/tabs/districts-tab"
 import { ServiceCatalogTab } from "@/components/tenants/tabs/service-catalog-tab"
+import { ProductsTab } from "@/components/tenants/tabs/products-tab"
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -175,6 +176,7 @@ export default function TenantDetailPage() {
                             <TabsTrigger value="landing-page">الصفحة المقصودة</TabsTrigger>
                             <TabsTrigger value="districts">المديريات</TabsTrigger>
                             <TabsTrigger value="services">كتالوج الخدمات</TabsTrigger>
+                            <TabsTrigger value="products">المنتجات</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-4">
@@ -338,6 +340,20 @@ export default function TenantDetailPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <ServiceCatalogTab tenant={tenant} />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        <TabsContent value="products">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>المنتجات والفئات</CardTitle>
+                                    <CardDescription>
+                                        إدارة المنتجات وفئات المنتجات
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <ProductsTab tenant={tenant} />
                                 </CardContent>
                             </Card>
                         </TabsContent>

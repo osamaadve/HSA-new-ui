@@ -40,11 +40,14 @@ export async function GET(request: NextRequest) {
         const categoryId = searchParams.get('category_id')
 
         // Get active services for the tenant
+        // Note: Using search_tenant_services for better search/filter support
+        // The admin_get_tenant_services RPC doesn't have p_category_id param
         const { data: services, error: servicesError } = await supabase
             .rpc('admin_get_tenant_services', {
                 p_tenant_id: tenantId,
                 p_active_only: true,
-                p_category_id: categoryId || null
+                p_section_code: searchParams.get('section_code') || null,
+                p_search_term: searchParams.get('search') || null
             })
 
         if (servicesError) {

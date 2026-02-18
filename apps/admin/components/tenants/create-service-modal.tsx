@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, Plus, X } from "lucide-react"
+import { Loader2, Plus, X, Image, Star, Video, Trash2 } from "lucide-react"
 
 import {
     Dialog,
@@ -68,6 +68,17 @@ const formSchema = z.object({
     legal_reference: z.string().optional().nullable(),
     category_id: z.string().uuid().optional().nullable(),
     is_active: z.boolean().default(true),
+    // Media fields
+    thumbnail_url: z.string().url().optional().nullable().or(z.literal("")),
+    images: z.array(z.object({
+        url: z.string().url(),
+        alt_ar: z.string().optional(),
+        alt_en: z.string().optional(),
+        order: z.coerce.number().optional()
+    })).default([]),
+    video_url: z.string().url().optional().nullable().or(z.literal("")),
+    gallery_enabled: z.boolean().default(true),
+    is_featured: z.boolean().default(false),
 })
 
 type FormValues = z.infer<typeof formSchema>
@@ -112,6 +123,12 @@ export function CreateServiceModal({
             legal_reference: "",
             category_id: null,
             is_active: true,
+            // Media defaults
+            thumbnail_url: "",
+            images: [],
+            video_url: "",
+            gallery_enabled: true,
+            is_featured: false,
         },
     })
 
@@ -128,6 +145,11 @@ export function CreateServiceModal({
     const { fields: workflowFields, append: appendWorkflow, remove: removeWorkflow } = useFieldArray({
         control: form.control,
         name: "workflow"
+    })
+
+    const { fields: imageFields, append: appendImage, remove: removeImage } = useFieldArray({
+        control: form.control,
+        name: "images"
     })
 
     // Fetch categories for linking
@@ -216,11 +238,12 @@ export function CreateServiceModal({
                     <form onSubmit={form.handleSubmit(onSubmit)}>
                         <ScrollArea className="h-[60vh] pl-4">
                             <Tabs defaultValue="basic" className="w-full">
-                                <TabsList className="grid w-full grid-cols-4 mb-4">
+                                <TabsList className="grid w-full grid-cols-5 mb-4">
                                     <TabsTrigger value="basic">أساسي</TabsTrigger>
                                     <TabsTrigger value="requirements">المتطلبات</TabsTrigger>
                                     <TabsTrigger value="fees">الرسوم والمدة</TabsTrigger>
                                     <TabsTrigger value="workflow">الإجراءات</TabsTrigger>
+                                    <TabsTrigger value="media">الوسائط</TabsTrigger>
                                 </TabsList>
 
                                 <TabsContent value="basic" className="space-y-4">
@@ -564,6 +587,148 @@ export function CreateServiceModal({
                                             </FormItem>
                                         )}
                                     />
+                                </TabsContent>
+
+                                <TabsContent value="media" className="space-y-4">
+                                    <FormField
+                                        control={form.control}
+                                        name="thumbnail_url"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>صورة مصغرة</FormLabel>
+                                                <FormControl>
+                                                    <div className="flex gap-2">
+                                                        <Input
+                                                            placeholder="https://example.com/image.jpg"
+                                                            {...field}
+                                                            value={field.value || ""}
+                                                        />
+                                                        {field.value && (
+                                                            <img
+                                                                src={field.value}
+                                                                alt="Thumbnail preview"
+                                                                className="h-10 w-10 rounded object-cover"
+                                                                onError={(e) => (e.currentTarget.style.display = 'none')}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                </FormControl>
+                                                <FormDescription>رابط الصورة المصغرة للعرض في القوائم</FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <div>
+                                        <FormLabel className="flex items-center gap-2">
+                                            <Image className="h-4 w-4" />
+                                            معرض الصور
+                                        </FormLabel>
+                                        <FormDescription className="mb-2">
+                                            أضف صور إضافية للخدمة
+                                        </FormDescription>
+                                        {imageFields.map((field, index) => (
+                                            <div key={field.id} className="flex items-center gap-2 mb-2 p-2 border rounded">
+                                                <span className="text-muted-foreground text-sm w-6">{index + 1}</span>
+                                                <Input
+                                                    {...form.register(`images.${index}.url`)}
+                                                    placeholder="رابط الصورة"
+                                                    className="flex-1"
+                                                />
+                                                <Input
+                                                    {...form.register(`images.${index}.alt_ar`)}
+                                                    placeholder="وصف الصورة"
+                                                    className="w-32"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => removeImage(index)}
+                                                >
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => appendImage({ url: "", alt_ar: "", order: imageFields.length + 1 })}
+                                        >
+                                            <Plus className="h-4 w-4 ml-2" />
+                                            إضافة صورة
+                                        </Button>
+                                    </div>
+
+                                    <FormField
+                                        control={form.control}
+                                        name="video_url"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="flex items-center gap-2">
+                                                    <Video className="h-4 w-4" />
+                                                    رابط الفيديو
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        placeholder="https://youtube.com/watch?v=..."
+                                                        {...field}
+                                                        value={field.value || ""}
+                                                    />
+                                                </FormControl>
+                                                <FormDescription>رابط فيديو يوتيوب أو فيميو</FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <FormField
+                                            control={form.control}
+                                            name="gallery_enabled"
+                                            render={({ field }) => (
+                                                <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                                                    <div className="space-y-0.5">
+                                                        <FormLabel>تفعيل المعرض</FormLabel>
+                                                        <FormDescription>
+                                                            عرض الصور في صفحة الخدمة
+                                                        </FormDescription>
+                                                    </div>
+                                                    <FormControl>
+                                                        <Switch
+                                                            checked={field.value}
+                                                            onCheckedChange={field.onChange}
+                                                        />
+                                                    </FormControl>
+                                                </FormItem>
+                                            )}
+                                        />
+
+                                        <FormField
+                                            control={form.control}
+                                            name="is_featured"
+                                            render={({ field }) => (
+                                                <FormItem className="flex items-center justify-between rounded-lg border p-3 border-amber-200 bg-amber-50/50">
+                                                    <div className="space-y-0.5">
+                                                        <FormLabel className="flex items-center gap-2">
+                                                            <Star className="h-4 w-4 text-amber-500" />
+                                                            خدمة مميزة
+                                                        </FormLabel>
+                                                        <FormDescription>
+                                                            عرض في الصفحة الرئيسية
+                                                        </FormDescription>
+                                                    </div>
+                                                    <FormControl>
+                                                        <Switch
+                                                            checked={field.value}
+                                                            onCheckedChange={field.onChange}
+                                                        />
+                                                    </FormControl>
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
                                 </TabsContent>
                             </Tabs>
                         </ScrollArea>

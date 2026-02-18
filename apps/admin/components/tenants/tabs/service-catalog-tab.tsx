@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, FileText, Pencil, Trash2, BookOpen, Filter } from "lucide-react"
+import { Plus, MoreHorizontal, FileText, Pencil, Trash2, BookOpen, Filter, Star, Image } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DataTable } from "@/components/ui/data-table"
@@ -69,6 +69,12 @@ interface ServiceCatalogEntry {
     category_name: string | null
     is_active: boolean
     created_at: string
+    // Media fields
+    thumbnail_url?: string | null
+    images?: { url: string; alt_ar?: string }[]
+    video_url?: string | null
+    gallery_enabled?: boolean
+    is_featured?: boolean
 }
 
 interface ServiceCatalogTabProps {
@@ -183,6 +189,27 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
 
     const columns: ColumnDef<ServiceCatalogEntry>[] = [
         {
+            accessorKey: "thumbnail_url",
+            header: "",
+            cell: ({ row }) => (
+                <div className="w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center">
+                    {row.original.thumbnail_url ? (
+                        <img
+                            src={row.original.thumbnail_url}
+                            alt={row.original.service_name_ar}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                                e.currentTarget.style.display = 'none'
+                                e.currentTarget.parentElement!.innerHTML = '<svg class="h-4 w-4 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'
+                            }}
+                        />
+                    ) : (
+                        <Image className="h-4 w-4 text-muted-foreground" />
+                    )}
+                </div>
+            ),
+        },
+        {
             accessorKey: "section_name_ar",
             header: "القسم",
             cell: ({ row }) => (
@@ -194,8 +221,10 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
             header: "اسم الخدمة",
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium max-w-[300px] truncate">
+                    {row.original.is_featured && (
+                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                    )}
+                    <span className="font-medium max-w-[250px] truncate">
                         {row.original.service_name_ar}
                     </span>
                 </div>
