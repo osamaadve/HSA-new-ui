@@ -1007,7 +1007,7 @@ BEGIN
     SELECT id, schema_name INTO v_tenant_id, v_schema_name
     FROM public.tenants
     WHERE subdomain = p_tenant_subdomain
-    AND is_active = true;
+    AND status = 'active';
     
     IF v_tenant_id IS NULL THEN
         RETURN jsonb_build_object(

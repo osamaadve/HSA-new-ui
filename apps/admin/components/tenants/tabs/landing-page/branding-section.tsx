@@ -8,53 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Upload, X, Palette, Check } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '@/components/ui/use-toast'
-import type { LandingPageConfig } from '@/lib/types/landing-page'
+import type { LandingPageConfig, ColorTemplate } from '@/lib/types/landing-page'
+import { COLOR_TEMPLATE_PRESETS } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
 
-const COLOR_PRESETS = [
-    {
-        name: 'أزرق احترافي',
-        primary: '#3B82F6',
-        secondary: '#1E40AF',
-        accent: '#F59E0B',
-        background: '#FFFFFF'
-    },
-    {
-        name: 'أخضر طبيعي',
-        primary: '#10B981',
-        secondary: '#047857',
-        accent: '#F59E0B',
-        background: '#FFFFFF'
-    },
-    {
-        name: 'بنفسجي أنيق',
-        primary: '#8B5CF6',
-        secondary: '#6D28D9',
-        accent: '#EC4899',
-        background: '#FFFFFF'
-    },
-    {
-        name: 'أحمر جريء',
-        primary: '#EF4444',
-        secondary: '#B91C1C',
-        accent: '#F59E0B',
-        background: '#FFFFFF'
-    },
-    {
-        name: 'داكن عصري',
-        primary: '#6366F1',
-        secondary: '#4F46E5',
-        accent: '#22D3EE',
-        background: '#0F172A'
-    },
-    {
-        name: 'ذهبي فاخر',
-        primary: '#D97706',
-        secondary: '#92400E',
-        accent: '#059669',
-        background: '#FFFBEB'
-    }
-]
+// Use centralized color templates from types
 
 const FONT_OPTIONS = [
     { value: 'Inter', label: 'Inter', preview: 'Aa' },
@@ -214,14 +172,14 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                     <CardDescription>اختر قالب ألوان جاهز أو خصص ألوانك</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
-                        {COLOR_PRESETS.map((preset) => {
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                        {COLOR_TEMPLATE_PRESETS.map((preset) => {
                             const isSelected = 
-                                form.watch('color_primary') === preset.primary &&
-                                form.watch('color_secondary') === preset.secondary
+                                form.watch('color_primary')?.toLowerCase() === preset.primary.toLowerCase() &&
+                                form.watch('color_secondary')?.toLowerCase() === preset.secondary.toLowerCase()
                             return (
                                 <button
-                                    key={preset.name}
+                                    key={preset.id}
                                     type="button"
                                     onClick={() => {
                                         form.setValue('color_primary', preset.primary)
@@ -231,7 +189,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         onUpdate()
                                     }}
                                     className={cn(
-                                        "relative p-3 rounded-lg border-2 transition-all text-right",
+                                        "relative p-3 rounded-lg border-2 transition-all text-right hover:scale-105",
                                         isSelected ? "border-primary ring-2 ring-primary/20" : "border-gray-200 hover:border-gray-300"
                                     )}
                                 >
@@ -240,13 +198,16 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                             <Check className="h-3 w-3 text-white" />
                                         </div>
                                     )}
-                                    <div className="flex gap-1 mb-2">
+                                    <div className="flex gap-1 mb-2 justify-center">
                                         <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.primary }} />
                                         <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.secondary }} />
                                         <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.accent }} />
-                                        <div className="w-6 h-6 rounded-full border" style={{ backgroundColor: preset.background }} />
                                     </div>
-                                    <span className="text-sm font-medium">{preset.name}</span>
+                                    <span className="text-xs font-medium text-center block">{preset.name}</span>
+                                    <div
+                                        className="mt-2 h-2 rounded-full"
+                                        style={{ background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})` }}
+                                    />
                                 </button>
                             )
                         })}

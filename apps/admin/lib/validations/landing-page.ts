@@ -28,6 +28,252 @@ export const landingPageConfigSchema = z.object({
     cta_url: z.string().url().nullable().optional(),
     cta_style: z.enum(['primary', 'secondary', 'outline', 'ghost']).optional(),
     cta_size: z.enum(['sm', 'default', 'lg']).optional(),
+    theme_settings: z.any().optional(),
+    header_settings: z.any().optional(),
+    footer_settings: z.any().optional(),
+    banner_settings: z.any().optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Theme Settings Validation Schemas (Phase 1)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const themeTypographySchema = z.object({
+    headingFont: z.string().max(100).nullable().optional(),
+    bodyFont: z.string().max(100).nullable().optional(),
+    headingWeight: z.enum(['400', '500', '600', '700', '800']).or(z.number().int().min(400).max(800)).optional(),
+    baseFontSize: z.enum(['14', '16', '18']).or(z.number().int().min(12).max(24)).optional(),
+    lineHeight: z.enum(['tight', 'normal', 'relaxed']).optional(),
+})
+
+export const themeColorsSchema = z.object({
+    textPrimary: hexColorSchema.nullable().optional(),
+    textSecondary: hexColorSchema.nullable().optional(),
+    textMuted: hexColorSchema.optional(),
+    border: hexColorSchema.optional(),
+    cardBackground: hexColorSchema.optional(),
+})
+
+export const themeSpacingSchema = z.object({
+    sectionPadding: z.enum(['compact', 'normal', 'spacious']).optional(),
+    containerWidth: z.enum(['narrow', 'default', 'wide', 'full']).optional(),
+})
+
+export const themeStyleSchema = z.object({
+    borderRadius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+    shadowIntensity: z.enum(['none', 'subtle', 'medium', 'strong']).optional(),
+    cardStyle: z.enum(['flat', 'bordered', 'elevated']).optional(),
+})
+
+export const themeAnimationsSchema = z.object({
+    enabled: z.boolean().optional(),
+    speed: z.enum(['slow', 'normal', 'fast']).optional(),
+    type: z.enum(['fade', 'slide', 'scale']).optional(),
+})
+
+export const themeSettingsSchema = z.object({
+    typography: themeTypographySchema.optional(),
+    colors: themeColorsSchema.optional(),
+    spacing: themeSpacingSchema.optional(),
+    style: themeStyleSchema.optional(),
+    animations: themeAnimationsSchema.optional(),
+    mode: z.enum(['light', 'dark', 'auto']).optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Header & Footer Settings Validation Schemas
+// ═══════════════════════════════════════════════════════════════════════
+
+export const navItemSchema = z.object({
+    label: z.string().min(1).max(50),
+    href: z.string().max(500),
+    type: z.enum(['link', 'section', 'external']),
+})
+
+export const socialLinkSchema = z.object({
+    platform: z.enum(['whatsapp', 'instagram', 'twitter', 'facebook', 'linkedin', 'tiktok', 'youtube', 'snapchat']),
+    url: z.string().url().max(500),
+})
+
+export const headerSettingsSchema = z.object({
+    style: z.enum(['transparent', 'solid', 'gradient']).optional(),
+    sticky: z.boolean().optional(),
+    showLogo: z.boolean().optional(),
+    showTenantName: z.boolean().optional(),
+    showCta: z.boolean().optional(),
+    navItems: z.array(navItemSchema).max(10).optional(),
+    autoGenerateSectionLinks: z.boolean().optional(),
+    showPhone: z.boolean().optional(),
+    showEmail: z.boolean().optional(),
+    socialLinks: z.array(socialLinkSchema).max(10).optional(),
+    layout: z.enum(['logo-left', 'logo-center', 'logo-right']).optional(),
+    height: z.enum(['compact', 'normal', 'tall']).optional(),
+    // Phase 5 additions
+    showThemeToggle: z.boolean().optional(),
+    showLanguageSelector: z.boolean().optional(),
+    availableLanguages: z.array(z.enum(['ar', 'en'])).optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Banner Settings Validation Schema (Phase 5)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const bannerSettingsSchema = z.object({
+    enabled: z.boolean().optional(),
+    text: z.string().max(200).optional(),
+    linkText: z.string().max(50).optional(),
+    linkUrl: z.string().max(500).optional(),
+    backgroundColor: hexColorSchema.optional(),
+    textColor: hexColorSchema.optional(),
+    position: z.enum(['top', 'bottom']).optional(),
+    dismissible: z.boolean().optional(),
+    icon: z.string().max(10).optional(),
+})
+
+export const footerLinkSchema = z.object({
+    label: z.string().min(1).max(50),
+    href: z.string().max(500),
+})
+
+export const footerColumnSchema = z.object({
+    title: z.string().min(1).max(100),
+    links: z.array(footerLinkSchema).max(10),
+})
+
+export const footerSettingsSchema = z.object({
+    style: z.enum(['simple', 'columns', 'centered']).optional(),
+    showLogo: z.boolean().optional(),
+    showCopyright: z.boolean().optional(),
+    copyrightText: z.string().max(200).nullable().optional(),
+    columns: z.array(footerColumnSchema).max(4).optional(),
+    showSocialLinks: z.boolean().optional(),
+    socialLinks: z.array(socialLinkSchema).max(10).optional(),
+    showContactInfo: z.boolean().optional(),
+    backgroundColor: hexColorSchema.nullable().optional(),
+    textColor: hexColorSchema.nullable().optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Section Style Override Validation Schemas (Phase 3)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const sectionBackgroundSchema = z.object({
+    type: z.enum(['color', 'gradient', 'image']),
+    color: hexColorSchema.optional(),
+    gradient: z.object({
+        from: hexColorSchema,
+        to: hexColorSchema,
+        direction: z.enum(['to-b', 'to-r', 'to-br', 'to-bl', 'to-t', 'to-l']),
+    }).optional(),
+    image: z.object({
+        url: z.string().url(),
+        overlay: hexColorSchema.optional(),
+        overlayOpacity: z.number().min(0).max(100).optional(),
+        position: z.enum(['cover', 'contain', 'fixed']),
+    }).optional(),
+})
+
+export const sectionPaddingSchema = z.object({
+    top: z.enum(['none', 'sm', 'md', 'lg', 'xl']),
+    bottom: z.enum(['none', 'sm', 'md', 'lg', 'xl']),
+})
+
+export const sectionLayoutSchema = z.object({
+    alignment: z.enum(['left', 'center', 'right']),
+    columns: z.enum(['2', '3', '4']).or(z.number().int().min(2).max(4)).optional(),
+    maxWidth: z.enum(['narrow', 'default', 'wide', 'full']).optional(),
+})
+
+export const sectionAnimationSchema = z.object({
+    type: z.enum(['none', 'fade', 'slide-up', 'slide-right', 'scale']),
+    delay: z.number().min(0).max(2000).optional(),
+})
+
+export const sectionVisibilitySchema = z.object({
+    desktop: z.boolean(),
+    tablet: z.boolean(),
+    mobile: z.boolean(),
+})
+
+export const sectionStyleOverridesSchema = z.object({
+    background: sectionBackgroundSchema.optional(),
+    padding: sectionPaddingSchema.optional(),
+    layout: sectionLayoutSchema.optional(),
+    animation: sectionAnimationSchema.optional(),
+    visibility: sectionVisibilitySchema.optional(),
+    customClass: z.string().max(200).optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Hero Enhanced Content Validation Schemas (Phase 4)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const heroBackgroundSchema = z.object({
+    type: z.enum(['color', 'gradient', 'image', 'video']),
+    color: hexColorSchema.optional(),
+    gradient: z.object({
+        from: hexColorSchema,
+        to: hexColorSchema,
+        direction: z.enum(['to-b', 'to-r', 'to-br', 'to-bl']),
+    }).optional(),
+    image: z.object({
+        url: z.string().url(),
+        overlay: hexColorSchema.optional(),
+        overlayOpacity: z.number().min(0).max(100).optional(),
+        position: z.enum(['cover', 'contain', 'fixed']),
+        parallax: z.boolean().optional(),
+    }).optional(),
+    video: z.object({
+        url: z.string().url(),
+        poster: z.string().url().optional(),
+        overlay: hexColorSchema.optional(),
+        overlayOpacity: z.number().min(0).max(100).optional(),
+    }).optional(),
+})
+
+export const heroCtaSchema = z.object({
+    text: z.string().min(1).max(50),
+    url: z.string().max(500),
+    style: z.enum(['primary', 'secondary', 'outline', 'ghost']),
+    size: z.enum(['sm', 'md', 'lg']),
+    icon: z.string().max(10).optional(),
+})
+
+export const heroLayoutSchema = z.object({
+    variant: z.enum(['centered', 'left-aligned', 'right-aligned', 'split-image-right', 'split-image-left']),
+    height: z.enum(['auto', 'screen', 'large', 'medium']),
+    contentWidth: z.enum(['narrow', 'default', 'wide']),
+    verticalAlign: z.enum(['top', 'center', 'bottom']),
+})
+
+export const heroMediaSchema = z.object({
+    type: z.enum(['none', 'image', 'video', 'lottie']),
+    url: z.string().url().optional(),
+    alt: z.string().max(200).optional(),
+    position: z.enum(['background', 'side', 'floating']),
+    size: z.enum(['small', 'medium', 'large', 'full']).optional(),
+})
+
+export const heroDecorationSchema = z.object({
+    showPattern: z.boolean().optional(),
+    showBlobs: z.boolean().optional(),
+    showParticles: z.boolean().optional(),
+    patternColor: hexColorSchema.optional(),
+    blobColors: z.array(hexColorSchema).max(3).optional(),
+})
+
+export const heroEnhancedContentSchema = z.object({
+    heading: z.string().min(1).max(200),
+    subheading: z.string().max(500).optional(),
+    badge: z.string().max(50).optional(),
+    badgeColor: hexColorSchema.optional(),
+    ctas: z.array(heroCtaSchema).max(3).optional(),
+    media: heroMediaSchema.optional(),
+    layout: heroLayoutSchema.optional(),
+    background: heroBackgroundSchema.optional(),
+    decoration: heroDecorationSchema.optional(),
+    textColor: hexColorSchema.optional(),
+    headingSize: z.enum(['default', 'large', 'xl']).optional(),
 })
 
 // Section content validation (base — accepts any JSON for backward compatibility)

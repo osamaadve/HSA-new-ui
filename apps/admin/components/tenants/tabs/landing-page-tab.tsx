@@ -8,7 +8,7 @@ import type { LandingPageData, LandingPageConfig } from '@/lib/types/landing-pag
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
-import { Loader2, Save, Eye, EyeOff, RotateCcw, Rocket, PanelRightClose, PanelRight } from 'lucide-react'
+import { Loader2, Save, Eye, EyeOff, RotateCcw, Rocket, PanelRightClose, PanelRight, MoreHorizontal } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Form } from '@/components/ui/form'
 import { BrandingSection } from './landing-page/branding-section'
@@ -16,6 +16,14 @@ import { SectionBuilder } from './landing-page/section-builder'
 import { CtaConfiguration } from './landing-page/cta-configuration'
 import { SeoSettings } from './landing-page/seo-settings'
 import { PreviewPanel } from './landing-page/preview-panel'
+import { ThemeSettingsSection } from './landing-page/theme-settings'
+import { HeaderSettingsSection } from './landing-page/header-settings'
+import { FooterSettingsSection } from './landing-page/footer-settings'
+import { BannerSettingsEditor } from './landing-page/banner-settings'
+import { ColorTemplateSelector } from './landing-page/color-template-selector'
+import { VersionHistory } from './landing-page/version-history'
+import { ExportImport } from './landing-page/export-import'
+import type { BannerSettings, ColorTemplate } from '@/lib/types/landing-page'
 
 interface Props {
     tenant: {
@@ -272,6 +280,18 @@ export function LandingPageTab({ tenant }: Props) {
                         <Eye className="h-4 w-4 ml-2" />
                         فتح في نافذة
                     </Button>
+                    <VersionHistory
+                        configId={data?.config?.id}
+                        tenantId={tenant.id}
+                        currentConfig={data?.config || null}
+                        currentSections={data?.sections || []}
+                        onRestore={fetchLandingPage}
+                    />
+                    <ExportImport
+                        configId={data?.config?.id}
+                        tenantId={tenant.id}
+                        onImport={fetchLandingPage}
+                    />
                     <Button
                         variant="outline"
                         size="sm"
@@ -339,8 +359,12 @@ export function LandingPageTab({ tenant }: Props) {
                 <div className="min-w-0">
                     <Form {...form}>
                         <Tabs defaultValue="branding" className="w-full">
-                            <TabsList className="grid w-full grid-cols-4">
-                                <TabsTrigger value="branding">العلامة التجارية</TabsTrigger>
+                            <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
+                                <TabsTrigger value="branding">العلامة</TabsTrigger>
+                                <TabsTrigger value="theme">المظهر</TabsTrigger>
+                                <TabsTrigger value="header">الترويسة</TabsTrigger>
+                                <TabsTrigger value="banner">البانر</TabsTrigger>
+                                <TabsTrigger value="footer">التذييل</TabsTrigger>
                                 <TabsTrigger value="sections">الأقسام</TabsTrigger>
                                 <TabsTrigger value="cta">CTA</TabsTrigger>
                                 <TabsTrigger value="seo">SEO</TabsTrigger>
@@ -350,6 +374,47 @@ export function LandingPageTab({ tenant }: Props) {
                                 <BrandingSection
                                     form={form}
                                     tenantId={tenant.id}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="theme" className="space-y-6 mt-4">
+                                <ThemeSettingsSection
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="header" className="space-y-6 mt-4">
+                                <HeaderSettingsSection
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="banner" className="space-y-6 mt-4">
+                                <BannerSettingsEditor
+                                    settings={form.watch('banner_settings') || {}}
+                                    onChange={(settings: BannerSettings) => {
+                                        form.setValue('banner_settings', settings)
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="footer" className="space-y-6 mt-4">
+                                <FooterSettingsSection
+                                    form={form}
                                     onUpdate={() => {
                                         setHasChanges(true)
                                         refreshPreview()

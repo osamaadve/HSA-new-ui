@@ -17,6 +17,18 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+    FeaturesItemsEditor,
+    StatisticsItemsEditor,
+    TestimonialsItemsEditor,
+    FaqItemsEditor,
+    GalleryItemsEditor,
+    PricingItemsEditor,
+} from './section-item-editors'
+import { SectionStyleEditor } from './section-style-editor'
+import { HeroSettingsEditor } from './hero-settings-editor'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Paintbrush, FileText as ContentIcon } from 'lucide-react'
 
 interface Props {
     sections: LandingPageSection[]
@@ -369,252 +381,382 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                         <DialogTitle>تعديل القسم - {editingSection ? SECTION_TYPE_LABELS[editingSection.section_type] : ''}</DialogTitle>
                     </DialogHeader>
                     {editingSection && (
-                        <div className="space-y-4 py-4">
-                            {/* Common Fields */}
-                            <div className="space-y-2">
-                                <Label>العنوان</Label>
-                                <Input
-                                    value={editingSection.content?.heading || ''}
-                                    onChange={(e) => {
-                                        setEditingSection({
-                                            ...editingSection,
-                                            content: { ...editingSection.content, heading: e.target.value }
-                                        })
-                                    }}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>الوصف</Label>
-                                <Textarea
-                                    value={editingSection.content?.description || ''}
-                                    onChange={(e) => {
-                                        setEditingSection({
-                                            ...editingSection,
-                                            content: { ...editingSection.content, description: e.target.value }
-                                        })
-                                    }}
-                                    rows={3}
-                                />
-                            </div>
+                        <Tabs defaultValue="content" className="w-full">
+                            <TabsList className="grid w-full grid-cols-2 mb-4">
+                                <TabsTrigger value="content" className="flex items-center gap-2">
+                                    <ContentIcon className="h-4 w-4" />
+                                    المحتوى
+                                </TabsTrigger>
+                                <TabsTrigger value="style" className="flex items-center gap-2">
+                                    <Paintbrush className="h-4 w-4" />
+                                    التنسيق
+                                </TabsTrigger>
+                            </TabsList>
 
-                            {/* Services/Products Dynamic Data Source */}
-                            {(editingSection.section_type === 'services' || editingSection.section_type === 'products') && (
-                                <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <Database className="h-4 w-4" />
-                                        <Label className="font-semibold">مصدر البيانات</Label>
-                                    </div>
-                                    
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-sm">جلب من قاعدة البيانات تلقائياً</span>
-                                        <Switch
-                                            checked={editingSection.content?.data_source === 'catalog'}
-                                            onCheckedChange={(checked) => {
-                                                setEditingSection({
-                                                    ...editingSection,
-                                                    content: { 
-                                                        ...editingSection.content, 
-                                                        data_source: checked ? 'catalog' : 'static'
-                                                    }
-                                                })
-                                            }}
-                                        />
-                                    </div>
+                            <TabsContent value="content" className="space-y-4">
+                                {/* Hero Section - Enhanced Editor */}
+                                {editingSection.section_type === 'hero' ? (
+                                    <HeroSettingsEditor
+                                        content={editingSection.content || { heading: '' }}
+                                        onChange={(content) => {
+                                            setEditingSection({
+                                                ...editingSection,
+                                                content
+                                            })
+                                        }}
+                                    />
+                                ) : (
+                                    <>
+                                        {/* Common Fields */}
+                                        <div className="space-y-2">
+                                            <Label>العنوان</Label>
+                                            <Input
+                                                value={editingSection.content?.heading || ''}
+                                                onChange={(e) => {
+                                                    setEditingSection({
+                                                        ...editingSection,
+                                                        content: { ...editingSection.content, heading: e.target.value }
+                                                    })
+                                                }}
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>الوصف</Label>
+                                            <Textarea
+                                                value={editingSection.content?.description || ''}
+                                                onChange={(e) => {
+                                                    setEditingSection({
+                                                        ...editingSection,
+                                                        content: { ...editingSection.content, description: e.target.value }
+                                                    })
+                                                }}
+                                                rows={3}
+                                            />
+                                        </div>
 
-                                    {editingSection.content?.data_source === 'catalog' && (
-                                        <>
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <Label>طريقة العرض</Label>
-                                                    <Select
-                                                        value={editingSection.content?.display_style || 'grid'}
-                                                        onValueChange={(value) => {
-                                                            setEditingSection({
-                                                                ...editingSection,
-                                                                content: { ...editingSection.content, display_style: value }
-                                                            })
-                                                        }}
-                                                    >
-                                                        <SelectTrigger>
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {DISPLAY_STYLES.map(style => (
-                                                                <SelectItem key={style.value} value={style.value}>
-                                                                    {style.label}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label>الحد الأقصى للعناصر</Label>
-                                                    <Input
-                                                        type="number"
-                                                        min={1}
-                                                        max={20}
-                                                        value={editingSection.content?.max_items || 6}
-                                                        onChange={(e) => {
-                                                            setEditingSection({
-                                                                ...editingSection,
-                                                                content: { ...editingSection.content, max_items: parseInt(e.target.value) || 6 }
-                                                            })
-                                                        }}
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-sm">عرض المميزة فقط</span>
-                                                <Switch
-                                                    checked={editingSection.content?.featured_only || false}
-                                                    onCheckedChange={(checked) => {
+                                        {/* Features Items Editor */}
+                                        {editingSection.section_type === 'features' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <FeaturesItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
                                                         setEditingSection({
                                                             ...editingSection,
-                                                            content: { ...editingSection.content, featured_only: checked }
+                                                            content: { ...editingSection.content, items }
                                                         })
                                                     }}
                                                 />
                                             </div>
+                                        )}
 
-                                            {editingSection.section_type === 'services' && (
-                                                <div className="space-y-2">
-                                                    <Label>تصفية حسب القسم (اختياري)</Label>
-                                                    <Input
-                                                        value={editingSection.content?.section_code || ''}
-                                                        onChange={(e) => {
+                                        {/* Statistics Items Editor */}
+                                        {editingSection.section_type === 'statistics' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <StatisticsItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Testimonials Items Editor */}
+                                        {editingSection.section_type === 'testimonials' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <TestimonialsItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* FAQ Items Editor */}
+                                        {editingSection.section_type === 'faq' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <FaqItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Gallery Items Editor */}
+                                        {editingSection.section_type === 'gallery' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <GalleryItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Pricing Items Editor */}
+                                        {editingSection.section_type === 'pricing' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <PricingItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Services/Products Dynamic Data Source */}
+                                        {(editingSection.section_type === 'services' || editingSection.section_type === 'products') && (
+                                            <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <Database className="h-4 w-4" />
+                                                    <Label className="font-semibold">مصدر البيانات</Label>
+                                                </div>
+                                                
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-sm">جلب من قاعدة البيانات تلقائياً</span>
+                                                    <Switch
+                                                        checked={editingSection.content?.data_source === 'catalog'}
+                                                        onCheckedChange={(checked) => {
                                                             setEditingSection({
                                                                 ...editingSection,
-                                                                content: { ...editingSection.content, section_code: e.target.value }
+                                                                content: { 
+                                                                    ...editingSection.content, 
+                                                                    data_source: checked ? 'catalog' : 'static'
+                                                                }
                                                             })
                                                         }}
-                                                        placeholder="مثال: traffic, civil_id"
                                                     />
                                                 </div>
-                                            )}
 
-                                            {editingSection.section_type === 'products' && (
-                                                <div className="space-y-2">
-                                                    <Label>معرف الفئة (اختياري)</Label>
-                                                    <Input
-                                                        value={editingSection.content?.category_id || ''}
-                                                        onChange={(e) => {
-                                                            setEditingSection({
-                                                                ...editingSection,
-                                                                content: { ...editingSection.content, category_id: e.target.value }
-                                                            })
-                                                        }}
-                                                        placeholder="UUID للفئة"
-                                                    />
-                                                </div>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
-                            )}
+                                                {editingSection.content?.data_source === 'catalog' && (
+                                                    <>
+                                                        <div className="grid grid-cols-2 gap-4">
+                                                            <div className="space-y-2">
+                                                                <Label>طريقة العرض</Label>
+                                                                <Select
+                                                                    value={editingSection.content?.display_style || 'grid'}
+                                                                    onValueChange={(value) => {
+                                                                        setEditingSection({
+                                                                            ...editingSection,
+                                                                            content: { ...editingSection.content, display_style: value }
+                                                                        })
+                                                                    }}
+                                                                >
+                                                                    <SelectTrigger>
+                                                                        <SelectValue />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent>
+                                                                        {DISPLAY_STYLES.map(style => (
+                                                                            <SelectItem key={style.value} value={style.value}>
+                                                                                {style.label}
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label>الحد الأقصى للعناصر</Label>
+                                                                <Input
+                                                                    type="number"
+                                                                    min={1}
+                                                                    max={20}
+                                                                    value={editingSection.content?.max_items || 6}
+                                                                    onChange={(e) => {
+                                                                        setEditingSection({
+                                                                            ...editingSection,
+                                                                            content: { ...editingSection.content, max_items: parseInt(e.target.value) || 6 }
+                                                                        })
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                        </div>
 
-                            {/* Contact Section - Messaging Channels */}
-                            {editingSection.section_type === 'contact' && (
-                                <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <FileText className="h-4 w-4" />
-                                        <Label className="font-semibold">معلومات الاتصال</Label>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label>البريد الإلكتروني</Label>
-                                            <Input
-                                                type="email"
-                                                value={editingSection.content?.email || ''}
-                                                onChange={(e) => {
-                                                    setEditingSection({
-                                                        ...editingSection,
-                                                        content: { ...editingSection.content, email: e.target.value }
-                                                    })
-                                                }}
-                                                placeholder="info@example.com"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>رقم الهاتف</Label>
-                                            <Input
-                                                value={editingSection.content?.phone || ''}
-                                                onChange={(e) => {
-                                                    setEditingSection({
-                                                        ...editingSection,
-                                                        content: { ...editingSection.content, phone: e.target.value }
-                                                    })
-                                                }}
-                                                placeholder="+966..."
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <Label>العنوان</Label>
-                                        <Input
-                                            value={editingSection.content?.address || ''}
-                                            onChange={(e) => {
-                                                setEditingSection({
-                                                    ...editingSection,
-                                                    content: { ...editingSection.content, address: e.target.value }
-                                                })
-                                            }}
-                                            placeholder="عنوان المكتب"
-                                        />
-                                    </div>
-
-                                    <div className="border-t pt-4 mt-4">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <span className="text-sm font-medium">تفعيل أزرار المراسلة التلقائية</span>
-                                            <Switch
-                                                checked={editingSection.content?.auto_channels || false}
-                                                onCheckedChange={(checked) => {
-                                                    setEditingSection({
-                                                        ...editingSection,
-                                                        content: { ...editingSection.content, auto_channels: checked }
-                                                    })
-                                                }}
-                                            />
-                                        </div>
-                                        
-                                        {editingSection.content?.auto_channels && (
-                                            <div className="space-y-2">
-                                                <Label className="text-xs text-muted-foreground">
-                                                    سيتم عرض أزرار القنوات المُفعّلة في إعدادات المراسلة تلقائياً
-                                                </Label>
-                                                <div className="flex flex-wrap gap-2">
-                                                    {MESSAGING_CHANNELS.map(channel => {
-                                                        const channels = editingSection.content?.channels || []
-                                                        const isSelected = channels.includes(channel.value)
-                                                        return (
-                                                            <Button
-                                                                key={channel.value}
-                                                                type="button"
-                                                                size="sm"
-                                                                variant={isSelected ? "default" : "outline"}
-                                                                onClick={() => {
-                                                                    const newChannels = isSelected
-                                                                        ? channels.filter((c: string) => c !== channel.value)
-                                                                        : [...channels, channel.value]
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-sm">عرض المميزة فقط</span>
+                                                            <Switch
+                                                                checked={editingSection.content?.featured_only || false}
+                                                                onCheckedChange={(checked) => {
                                                                     setEditingSection({
                                                                         ...editingSection,
-                                                                        content: { ...editingSection.content, channels: newChannels }
+                                                                        content: { ...editingSection.content, featured_only: checked }
                                                                     })
                                                                 }}
-                                                            >
-                                                                {channel.label}
-                                                            </Button>
-                                                        )
-                                                    })}
+                                                            />
+                                                        </div>
+
+                                                        {editingSection.section_type === 'services' && (
+                                                            <div className="space-y-2">
+                                                                <Label>تصفية حسب القسم (اختياري)</Label>
+                                                                <Input
+                                                                    value={editingSection.content?.section_code || ''}
+                                                                    onChange={(e) => {
+                                                                        setEditingSection({
+                                                                            ...editingSection,
+                                                                            content: { ...editingSection.content, section_code: e.target.value }
+                                                                        })
+                                                                    }}
+                                                                    placeholder="مثال: traffic, civil_id"
+                                                                />
+                                                            </div>
+                                                        )}
+
+                                                        {editingSection.section_type === 'products' && (
+                                                            <div className="space-y-2">
+                                                                <Label>معرف الفئة (اختياري)</Label>
+                                                                <Input
+                                                                    value={editingSection.content?.category_id || ''}
+                                                                    onChange={(e) => {
+                                                                        setEditingSection({
+                                                                            ...editingSection,
+                                                                            content: { ...editingSection.content, category_id: e.target.value }
+                                                                        })
+                                                                    }}
+                                                                    placeholder="UUID للفئة"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Contact Section - Messaging Channels */}
+                                        {editingSection.section_type === 'contact' && (
+                                            <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <FileText className="h-4 w-4" />
+                                                    <Label className="font-semibold">معلومات الاتصال</Label>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="space-y-2">
+                                                        <Label>البريد الإلكتروني</Label>
+                                                        <Input
+                                                            type="email"
+                                                            value={editingSection.content?.email || ''}
+                                                            onChange={(e) => {
+                                                                setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, email: e.target.value }
+                                                                })
+                                                            }}
+                                                            placeholder="info@example.com"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label>رقم الهاتف</Label>
+                                                        <Input
+                                                            value={editingSection.content?.phone || ''}
+                                                            onChange={(e) => {
+                                                                setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, phone: e.target.value }
+                                                                })
+                                                            }}
+                                                            placeholder="+966..."
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label>العنوان</Label>
+                                                    <Input
+                                                        value={editingSection.content?.address || ''}
+                                                        onChange={(e) => {
+                                                            setEditingSection({
+                                                                ...editingSection,
+                                                                content: { ...editingSection.content, address: e.target.value }
+                                                            })
+                                                        }}
+                                                        placeholder="عنوان المكتب"
+                                                    />
+                                                </div>
+
+                                                <div className="border-t pt-4 mt-4">
+                                                    <div className="flex items-center justify-between mb-4">
+                                                        <span className="text-sm font-medium">تفعيل أزرار المراسلة التلقائية</span>
+                                                        <Switch
+                                                            checked={editingSection.content?.auto_channels || false}
+                                                            onCheckedChange={(checked) => {
+                                                                setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, auto_channels: checked }
+                                                                })
+                                                            }}
+                                                        />
+                                                    </div>
+                                                    
+                                                    {editingSection.content?.auto_channels && (
+                                                        <div className="space-y-2">
+                                                            <Label className="text-xs text-muted-foreground">
+                                                                سيتم عرض أزرار القنوات المُفعّلة في إعدادات المراسلة تلقائياً
+                                                            </Label>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {MESSAGING_CHANNELS.map(channel => {
+                                                                    const channels = editingSection.content?.channels || []
+                                                                    const isSelected = channels.includes(channel.value)
+                                                                    return (
+                                                                        <Button
+                                                                            key={channel.value}
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            variant={isSelected ? "default" : "outline"}
+                                                                            onClick={() => {
+                                                                                const newChannels = isSelected
+                                                                                    ? channels.filter((c: string) => c !== channel.value)
+                                                                                    : [...channels, channel.value]
+                                                                                setEditingSection({
+                                                                                    ...editingSection,
+                                                                                    content: { ...editingSection.content, channels: newChannels }
+                                                                                })
+                                                                            }}
+                                                                        >
+                                                                            {channel.label}
+                                                                        </Button>
+                                                                    )
+                                                                })}
+                                                            </div>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+                                    </>
+                                )}
+                            </TabsContent>
+
+                            <TabsContent value="style" className="space-y-4">
+                                <SectionStyleEditor
+                                    styleOverrides={editingSection.content?.style_overrides || {}}
+                                    onChange={(overrides) => {
+                                        setEditingSection({
+                                            ...editingSection,
+                                            content: { ...editingSection.content, style_overrides: overrides }
+                                        })
+                                    }}
+                                />
+                            </TabsContent>
+                        </Tabs>
                     )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setEditingSection(null)}>

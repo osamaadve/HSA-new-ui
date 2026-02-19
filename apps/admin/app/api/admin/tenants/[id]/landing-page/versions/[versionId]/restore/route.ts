@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+
+/**
+ * POST /api/admin/tenants/[id]/landing-page/versions/[versionId]/restore
+ * Restore a specific version
+ */
+export const POST = withSystemAdminContext(
+    async (request: NextRequest, context, { params }) => {
+        const { id: tenantId, versionId } = params
+        const supabase = createSupabaseAdminClient()
+
+        // Get the version to restore
+        const { data: version, error: versionError } = await supabase
+            .from('landing_page_versions')
+            .select('*')
+            .eq('id', versionId)
+            .single()
+
+        if (versionError || !version) {
+            return NextResponse.json(
+                { error: 'Version not found' },
+                { status: 404 }
+            )
+        }
+
+        // Get current config
+        const { data: config } = await supabase
+            .from('landing_page_configs')
+            .select('id')
+            .eq('tenant_id', tenantId)
+            .single()
+
+        if (!config) {
+            return NextResponse.json(
+                { error: 'Landing page config not found' },
+                { status: 404 }
+            )
+        }
+
+        // Restore config from snapshot (preserve id, tenant_id, created_at)
+        const configSnapshot = version.config_snapshot as Record<string, unknown>
+        // Exclude fields that shouldn't be restored
+        const { id: _id, tenant_id: _tenantId, created_at: _createdAt, ...configData } = configSnapshot
+        
+        const { error: configError } = await supabase
+            .from('landing_page_configs')
+            .update({
+                ...configData,
+                status: 'draft', // Reset to draft after restore
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', config.id)
+
+        if (configError) {
+            console.error('Error restoring config:', configError)
+            return NextResponse.json(
+                { error: 'Failed to restore config' },
+                { status: 500 }
+            )
+        }
+
+        // Delete current sections
+        await supabase
+            .from('landing_page_sections')
+            .delete()
+            .eq('config_id', config.id)
+
+        // Restore sections from snapshot
+        const sectionsSnapshot = version.sections_snapshot as Record<string, unknown>[]
+        if (sectionsSnapshot && sectionsSnapshot.length > 0) {
+            const sectionsToInsert = sectionsSnapshot.map((section, index) => {
+                // Destructure to exclude id, created_at, updated_at - let DB generate them
+                const { id, created_at, updated_at, config_id: _configId, display_order: _displayOrder, ...sectionData } = section as Record<string, unknown>
+                return {
+                    ...sectionData,
+                    config_id: config.id,
+                    display_order: index + 1, // 1-indexed (positive_display_order constraint)
+                }
+            })
+
+            const { error: sectionsError } = await supabase
+                .from('landing_page_sections')
+                .insert(sectionsToInsert)
+
+            if (sectionsError) {
+                console.error('Error restoring sections:', sectionsError)
+                return NextResponse.json(
+                    { error: 'Failed to restore sections' },
+                    { status: 500 }
+                )
+            }
+        }
+
+        return NextResponse.json({ success: true })
+    }
+)
