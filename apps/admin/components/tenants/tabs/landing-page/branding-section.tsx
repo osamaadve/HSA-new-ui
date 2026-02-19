@@ -5,10 +5,25 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Upload, X } from 'lucide-react'
+import { Upload, X, Palette, Check } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '@/components/ui/use-toast'
-import type { LandingPageConfig } from '@/lib/types/landing-page'
+import type { LandingPageConfig, ColorTemplate } from '@/lib/types/landing-page'
+import { COLOR_TEMPLATE_PRESETS } from '@/lib/types/landing-page'
+import { cn } from '@/lib/utils'
+
+// Use centralized color templates from types
+
+const FONT_OPTIONS = [
+    { value: 'Inter', label: 'Inter', preview: 'Aa' },
+    { value: 'Cairo', label: 'Cairo (عربي)', preview: 'أب' },
+    { value: 'Tajawal', label: 'Tajawal (عربي)', preview: 'أب' },
+    { value: 'Almarai', label: 'Almarai (عربي)', preview: 'أب' },
+    { value: 'Noto Sans Arabic', label: 'Noto Sans Arabic', preview: 'أب' },
+    { value: 'Roboto', label: 'Roboto', preview: 'Aa' },
+    { value: 'Open Sans', label: 'Open Sans', preview: 'Aa' },
+    { value: 'Poppins', label: 'Poppins', preview: 'Aa' }
+]
 
 interface Props {
     form: UseFormReturn<Partial<LandingPageConfig>>
@@ -147,11 +162,94 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                 </CardContent>
             </Card>
 
-            {/* Colors */}
+            {/* Color Presets */}
             <Card>
                 <CardHeader>
-                    <CardTitle>الألوان</CardTitle>
-                    <CardDescription>اختر ألوان علامتك التجارية</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                        <Palette className="h-5 w-5" />
+                        قوالب الألوان
+                    </CardTitle>
+                    <CardDescription>اختر قالب ألوان جاهز أو خصص ألوانك</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                        {COLOR_TEMPLATE_PRESETS.map((preset) => {
+                            const isSelected = 
+                                form.watch('color_primary')?.toLowerCase() === preset.primary.toLowerCase() &&
+                                form.watch('color_secondary')?.toLowerCase() === preset.secondary.toLowerCase()
+                            return (
+                                <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() => {
+                                        form.setValue('color_primary', preset.primary)
+                                        form.setValue('color_secondary', preset.secondary)
+                                        form.setValue('color_accent', preset.accent)
+                                        form.setValue('color_background', preset.background)
+                                        onUpdate()
+                                    }}
+                                    className={cn(
+                                        "relative p-3 rounded-lg border-2 transition-all text-right hover:scale-105",
+                                        isSelected ? "border-primary ring-2 ring-primary/20" : "border-gray-200 hover:border-gray-300"
+                                    )}
+                                >
+                                    {isSelected && (
+                                        <div className="absolute top-2 left-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
+                                            <Check className="h-3 w-3 text-white" />
+                                        </div>
+                                    )}
+                                    <div className="flex gap-1 mb-2 justify-center">
+                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.primary }} />
+                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.secondary }} />
+                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.accent }} />
+                                    </div>
+                                    <span className="text-xs font-medium text-center block">{preset.name}</span>
+                                    <div
+                                        className="mt-2 h-2 rounded-full"
+                                        style={{ background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})` }}
+                                    />
+                                </button>
+                            )
+                        })}
+                    </div>
+
+                    {/* Color Preview Bar */}
+                    <div className="mb-6 p-4 rounded-lg border" style={{ backgroundColor: form.watch('color_background') || '#FFFFFF' }}>
+                        <div className="flex items-center gap-4 mb-3">
+                            <div 
+                                className="px-4 py-2 rounded-lg text-white font-medium"
+                                style={{ backgroundColor: form.watch('color_primary') || '#3B82F6' }}
+                            >
+                                زر أساسي
+                            </div>
+                            <div 
+                                className="px-4 py-2 rounded-lg text-white font-medium"
+                                style={{ backgroundColor: form.watch('color_secondary') || '#1E40AF' }}
+                            >
+                                زر ثانوي
+                            </div>
+                            <div 
+                                className="px-4 py-2 rounded-lg text-white font-medium"
+                                style={{ backgroundColor: form.watch('color_accent') || '#F59E0B' }}
+                            >
+                                تمييز
+                            </div>
+                        </div>
+                        <p style={{ color: form.watch('color_primary') || '#3B82F6' }} className="font-semibold">
+                            هذا نص عنوان بلون أساسي
+                        </p>
+                        <p style={{ color: form.watch('color_secondary') || '#1E40AF' }} className="text-sm">
+                            هذا نص فرعي بلون ثانوي
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Custom Colors */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>تخصيص الألوان</CardTitle>
+                    <CardDescription>عدّل الألوان يدوياً حسب رغبتك</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="grid grid-cols-2 gap-4">
@@ -307,31 +405,57 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>عائلة الخط</FormLabel>
-                                <FormControl>
-                                    <select
-                                        className="w-full px-3 py-2 border rounded-md"
-                                        {...field}
-                                        value={field.value || 'Inter'}
-                                        onChange={(e) => {
-                                            field.onChange(e.target.value)
-                                            onUpdate()
-                                        }}
-                                    >
-                                        <option value="Inter">Inter</option>
-                                        <option value="Cairo">Cairo (عربي)</option>
-                                        <option value="Tajawal">Tajawal (عربي)</option>
-                                        <option value="Almarai">Almarai (عربي)</option>
-                                        <option value="Roboto">Roboto</option>
-                                        <option value="Open Sans">Open Sans</option>
-                                    </select>
-                                </FormControl>
-                                <FormDescription>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+                                    {FONT_OPTIONS.map((font) => {
+                                        const isSelected = field.value === font.value
+                                        return (
+                                            <button
+                                                key={font.value}
+                                                type="button"
+                                                onClick={() => {
+                                                    field.onChange(font.value)
+                                                    onUpdate()
+                                                }}
+                                                className={cn(
+                                                    "relative p-4 rounded-lg border-2 transition-all text-center",
+                                                    isSelected ? "border-primary ring-2 ring-primary/20" : "border-gray-200 hover:border-gray-300"
+                                                )}
+                                                style={{ fontFamily: font.value }}
+                                            >
+                                                {isSelected && (
+                                                    <div className="absolute top-2 right-2 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
+                                                        <Check className="h-2.5 w-2.5 text-white" />
+                                                    </div>
+                                                )}
+                                                <div className="text-2xl mb-1">{font.preview}</div>
+                                                <div className="text-xs text-gray-600">{font.label}</div>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                                <FormDescription className="mt-3">
                                     سيتم تطبيق هذا الخط على جميع النصوص في الصفحة
                                 </FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}
                     />
+
+                    {/* Font Preview */}
+                    <div 
+                        className="mt-4 p-4 rounded-lg border bg-gray-50"
+                        style={{ fontFamily: form.watch('font_family') || 'Inter' }}
+                    >
+                        <p className="text-2xl font-bold mb-2" style={{ color: form.watch('color_primary') || '#3B82F6' }}>
+                            مرحباً بكم في موقعنا
+                        </p>
+                        <p className="text-lg mb-2" style={{ color: form.watch('color_secondary') || '#1E40AF' }}>
+                            Welcome to our website
+                        </p>
+                        <p className="text-sm text-gray-600">
+                            هذا نص تجريبي لمعاينة الخط المختار. This is sample text to preview the selected font.
+                        </p>
+                    </div>
                 </CardContent>
             </Card>
         </div>

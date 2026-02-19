@@ -97,7 +97,7 @@ dist
 
 # Gatsby files
 .cache/
-public
+# public  # DISABLED - conflicts with apps/admin/app/api/public/ routes
 
 # Storybook build outputs
 .out

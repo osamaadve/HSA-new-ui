@@ -8,13 +8,22 @@ import type { LandingPageData, LandingPageConfig } from '@/lib/types/landing-pag
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
-import { Loader2, Save, Eye, RotateCcw, Rocket } from 'lucide-react'
+import { Loader2, Save, Eye, EyeOff, RotateCcw, Rocket, PanelRightClose, PanelRight, MoreHorizontal } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Form } from '@/components/ui/form'
 import { BrandingSection } from './landing-page/branding-section'
 import { SectionBuilder } from './landing-page/section-builder'
 import { CtaConfiguration } from './landing-page/cta-configuration'
 import { SeoSettings } from './landing-page/seo-settings'
+import { PreviewPanel } from './landing-page/preview-panel'
+import { ThemeSettingsSection } from './landing-page/theme-settings'
+import { HeaderSettingsSection } from './landing-page/header-settings'
+import { FooterSettingsSection } from './landing-page/footer-settings'
+import { BannerSettingsEditor } from './landing-page/banner-settings'
+import { ColorTemplateSelector } from './landing-page/color-template-selector'
+import { VersionHistory } from './landing-page/version-history'
+import { ExportImport } from './landing-page/export-import'
+import type { BannerSettings, ColorTemplate } from '@/lib/types/landing-page'
 
 interface Props {
     tenant: {
@@ -30,6 +39,8 @@ export function LandingPageTab({ tenant }: Props) {
     const [isSaving, setIsSaving] = useState(false)
     const [data, setData] = useState<LandingPageData | null>(null)
     const [hasChanges, setHasChanges] = useState(false)
+    const [showPreview, setShowPreview] = useState(true)
+    const [previewKey, setPreviewKey] = useState(0)
 
     const form = useForm<Partial<LandingPageConfig>>({
         resolver: zodResolver(landingPageConfigSchema)
@@ -147,6 +158,36 @@ export function LandingPageTab({ tenant }: Props) {
         }
     }
 
+    const handleUnpublish = async () => {
+        if (!confirm('هل أنت متأكد من إلغاء نشر الصفحة؟ ستبقى التخصيصات محفوظة كمسودة.')) {
+            return
+        }
+
+        setIsLoading(true)
+        try {
+            const res = await fetch(`/api/admin/tenants/${tenant.id}/landing-page/unpublish`, {
+                method: 'POST'
+            })
+
+            if (!res.ok) throw new Error('Failed to unpublish')
+
+            toast({
+                title: "نجاح",
+                description: "تم إلغاء نشر الصفحة - الآن في وضع المسودة"
+            })
+            await fetchLandingPage()
+        } catch (error) {
+            console.error('Error unpublishing:', error)
+            toast({
+                title: "خطأ",
+                description: "فشل في إلغاء النشر",
+                variant: "destructive"
+            })
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
     const handleReset = async () => {
         if (!confirm('هل أنت متأكد من إعادة تعيين الصفحة إلى القالب الافتراضي؟ سيتم فقدان جميع التخصيصات.')) {
             return
@@ -179,12 +220,11 @@ export function LandingPageTab({ tenant }: Props) {
 
     const handlePreview = () => {
         if (tenant.subdomain) {
-            // For development: use localhost with subdomain path
-            // For production: would use https://${tenant.subdomain}.yourdomain.com
+            const domain = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
             const isDev = process.env.NODE_ENV === 'development' || window.location.hostname === 'localhost'
             const previewUrl = isDev
                 ? `http://localhost:3000/landing/${tenant.subdomain}`
-                : `https://${tenant.subdomain}.yourdomain.com`
+                : `https://${tenant.subdomain}.${domain}`
             window.open(previewUrl, '_blank')
         } else {
             // Fallback: use tenant ID for preview
@@ -200,8 +240,12 @@ export function LandingPageTab({ tenant }: Props) {
         )
     }
 
+    const refreshPreview = () => {
+        setPreviewKey(prev => prev + 1)
+    }
+
     return (
-        <div className="space-y-6" dir="rtl">
+        <div className="space-y-4" dir="rtl">
             {/* Header */}
             <div className="flex justify-between items-center">
                 <div>
@@ -213,14 +257,44 @@ export function LandingPageTab({ tenant }: Props) {
                 <div className="flex gap-2">
                     <Button
                         variant="outline"
-                        onClick={handlePreview}
-                        disabled={!data?.config || data.config.status !== 'published'}
+                        size="sm"
+                        onClick={() => setShowPreview(!showPreview)}
                     >
-                        <Eye className="h-4 w-4 ml-2" />
-                        معاينة
+                        {showPreview ? (
+                            <>
+                                <PanelRightClose className="h-4 w-4 ml-2" />
+                                إخفاء المعاينة
+                            </>
+                        ) : (
+                            <>
+                                <PanelRight className="h-4 w-4 ml-2" />
+                                إظهار المعاينة
+                            </>
+                        )}
                     </Button>
                     <Button
                         variant="outline"
+                        size="sm"
+                        onClick={handlePreview}
+                    >
+                        <Eye className="h-4 w-4 ml-2" />
+                        فتح في نافذة
+                    </Button>
+                    <VersionHistory
+                        configId={data?.config?.id}
+                        tenantId={tenant.id}
+                        currentConfig={data?.config || null}
+                        currentSections={data?.sections || []}
+                        onRestore={fetchLandingPage}
+                    />
+                    <ExportImport
+                        configId={data?.config?.id}
+                        tenantId={tenant.id}
+                        onImport={fetchLandingPage}
+                    />
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={handleReset}
                         disabled={isLoading}
                     >
@@ -228,6 +302,7 @@ export function LandingPageTab({ tenant }: Props) {
                         إعادة تعيين
                     </Button>
                     <Button
+                        size="sm"
                         onClick={form.handleSubmit(handleSave)}
                         disabled={isSaving || !hasChanges}
                     >
@@ -236,15 +311,27 @@ export function LandingPageTab({ tenant }: Props) {
                         ) : (
                             <Save className="h-4 w-4 ml-2" />
                         )}
-                        حفظ التغييرات
+                        حفظ
                     </Button>
                     <Button
+                        size="sm"
                         onClick={handlePublish}
                         disabled={isLoading || data?.config?.status === 'published'}
                     >
                         <Rocket className="h-4 w-4 ml-2" />
                         نشر
                     </Button>
+                    {data?.config?.status === 'published' && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleUnpublish}
+                            disabled={isLoading}
+                        >
+                            <EyeOff className="h-4 w-4 ml-2" />
+                            إلغاء النشر
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -266,48 +353,120 @@ export function LandingPageTab({ tenant }: Props) {
                 </div>
             )}
 
-            {/* Main Content Tabs */}
-            <Form {...form}>
-                <Tabs defaultValue="branding" className="w-full">
-                    <TabsList className="grid w-full grid-cols-4">
-                        <TabsTrigger value="branding">العلامة التجارية</TabsTrigger>
-                        <TabsTrigger value="sections">الأقسام</TabsTrigger>
-                        <TabsTrigger value="cta">الدعوة لاتخاذ إجراء</TabsTrigger>
-                        <TabsTrigger value="seo">تحسين محركات البحث</TabsTrigger>
-                    </TabsList>
+            {/* Main Content - Split View */}
+            <div className={`grid gap-4 ${showPreview ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
+                {/* Settings Panel */}
+                <div className="min-w-0">
+                    <Form {...form}>
+                        <Tabs defaultValue="branding" className="w-full">
+                            <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
+                                <TabsTrigger value="branding">العلامة</TabsTrigger>
+                                <TabsTrigger value="theme">المظهر</TabsTrigger>
+                                <TabsTrigger value="header">الترويسة</TabsTrigger>
+                                <TabsTrigger value="banner">البانر</TabsTrigger>
+                                <TabsTrigger value="footer">التذييل</TabsTrigger>
+                                <TabsTrigger value="sections">الأقسام</TabsTrigger>
+                                <TabsTrigger value="cta">CTA</TabsTrigger>
+                                <TabsTrigger value="seo">SEO</TabsTrigger>
+                            </TabsList>
 
-                    <TabsContent value="branding" className="space-y-6 mt-6">
-                        <BrandingSection
-                            form={form}
+                            <TabsContent value="branding" className="space-y-6 mt-4">
+                                <BrandingSection
+                                    form={form}
+                                    tenantId={tenant.id}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="theme" className="space-y-6 mt-4">
+                                <ThemeSettingsSection
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="header" className="space-y-6 mt-4">
+                                <HeaderSettingsSection
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="banner" className="space-y-6 mt-4">
+                                <BannerSettingsEditor
+                                    settings={form.watch('banner_settings') || {}}
+                                    onChange={(settings: BannerSettings) => {
+                                        form.setValue('banner_settings', settings)
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="footer" className="space-y-6 mt-4">
+                                <FooterSettingsSection
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="sections" className="space-y-6 mt-4">
+                                <SectionBuilder
+                                    sections={data?.sections || []}
+                                    configId={data?.config?.id}
+                                    tenantId={tenant.id}
+                                    onUpdate={() => {
+                                        fetchLandingPage()
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="cta" className="space-y-6 mt-4">
+                                <CtaConfiguration
+                                    form={form}
+                                    onUpdate={() => {
+                                        setHasChanges(true)
+                                        refreshPreview()
+                                    }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="seo" className="space-y-6 mt-4">
+                                <SeoSettings
+                                    form={form}
+                                    onUpdate={() => setHasChanges(true)}
+                                />
+                            </TabsContent>
+                        </Tabs>
+                    </Form>
+                </div>
+
+                {/* Preview Panel */}
+                {showPreview && (
+                    <div className="min-w-0 sticky top-4">
+                        <PreviewPanel
+                            key={previewKey}
+                            tenantSlug={tenant.subdomain}
                             tenantId={tenant.id}
-                            onUpdate={() => setHasChanges(true)}
+                            isPublished={data?.config?.status === 'published'}
+                            onRefresh={refreshPreview}
                         />
-                    </TabsContent>
-
-                    <TabsContent value="sections" className="space-y-6 mt-6">
-                        <SectionBuilder
-                            sections={data?.sections || []}
-                            configId={data?.config?.id}
-                            tenantId={tenant.id}
-                            onUpdate={fetchLandingPage}
-                        />
-                    </TabsContent>
-
-                    <TabsContent value="cta" className="space-y-6 mt-6">
-                        <CtaConfiguration
-                            form={form}
-                            onUpdate={() => setHasChanges(true)}
-                        />
-                    </TabsContent>
-
-                    <TabsContent value="seo" className="space-y-6 mt-6">
-                        <SeoSettings
-                            form={form}
-                            onUpdate={() => setHasChanges(true)}
-                        />
-                    </TabsContent>
-                </Tabs>
-            </Form>
+                    </div>
+                )}
+            </div>
         </div>
     )
 }

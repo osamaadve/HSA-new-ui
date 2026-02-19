@@ -26,6 +26,7 @@ export const routeConfig: RouteConfig[] = [
   { path: '/verify-email', allowedRoles: [] as UserRole[] },
   { path: '/auth', allowedRoles: [] as UserRole[] },
   { path: '/design-system', allowedRoles: [] as UserRole[] },
+  { path: '/landing', allowedRoles: [] as UserRole[] },
 
   // ========== SYSTEM ADMIN ONLY ==========
   {

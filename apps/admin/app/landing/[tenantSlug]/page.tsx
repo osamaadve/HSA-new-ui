@@ -2,388 +2,495 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import type { LandingPageData } from '@/lib/types/landing-page'
 import { Loader2 } from 'lucide-react'
+import type { LandingPageData, LandingPageSection, BannerSettings } from '@/lib/types/landing-page'
 
-export default function LandingPagePreview() {
-    const params = useParams()
-    const tenantSlug = params.tenantSlug as string
+// Import section components and utilities
+import {
+    landingStyles,
+    generateCssVariables,
+    generateThemeStyles,
+    extractTheme,
+    isSystemFont,
+    getGoogleFontUrl,
+    LandingHeader,
+    LandingFooter,
+    LandingBanner,
+    HeroSection,
+    FeaturesSection,
+    ServicesSection,
+    ProductsSection,
+    AboutSection,
+    StatisticsSection,
+    TestimonialsSection,
+    FaqSection,
+    ContactSection,
+    GallerySection,
+    PricingSection,
+    CustomSection,
+    type LandingTheme,
+} from '@/components/landing/sections'
+import type { LandingPageConfig } from '@/lib/types/landing-page'
+
+// ─────────────────────────────────────────────────────────────
+// Dark Mode Hook
+// ─────────────────────────────────────────────────────────────
+function useDarkMode(config: LandingPageConfig | undefined, tenantSlug: string) {
+    const [isDarkMode, setIsDarkMode] = useState(false)
+    const [mounted, setMounted] = useState(false)
+
+    useEffect(() => {
+        setMounted(true)
+        if (!config) return
+
+        // Check localStorage first
+        const storageKey = `landing_theme_${tenantSlug}`
+        const stored = localStorage.getItem(storageKey)
+        if (stored) {
+            setIsDarkMode(stored === 'dark')
+            return
+        }
+
+        // Check config setting
+        const mode = config.theme_settings?.mode
+        if (mode === 'dark') {
+            setIsDarkMode(true)
+        } else if (mode === 'auto') {
+            setIsDarkMode(window.matchMedia('(prefers-color-scheme: dark)').matches)
+        }
+    }, [config, tenantSlug])
+
+    const toggleDarkMode = () => {
+        setIsDarkMode(prev => {
+            const newValue = !prev
+            localStorage.setItem(`landing_theme_${tenantSlug}`, newValue ? 'dark' : 'light')
+            return newValue
+        })
+    }
+
+    return { isDarkMode: mounted ? isDarkMode : false, toggleDarkMode }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Section Renderer Component
+// ─────────────────────────────────────────────────────────────
+interface SectionRendererProps {
+    section: LandingPageSection
+    theme: LandingTheme
+    tenantSlug: string
+    config: LandingPageData['config']
+}
+
+function SectionRenderer({ section, theme, tenantSlug, config }: SectionRendererProps) {
+    switch (section.section_type) {
+        case 'hero':
+            return <HeroSection section={section} theme={theme} config={config} />
+        case 'features':
+            return <FeaturesSection section={section} theme={theme} />
+        case 'services':
+            return <ServicesSection section={section} theme={theme} tenantSlug={tenantSlug} />
+        case 'products':
+            return <ProductsSection section={section} theme={theme} tenantSlug={tenantSlug} />
+        case 'about':
+            return <AboutSection section={section} theme={theme} />
+        case 'statistics':
+            return <StatisticsSection section={section} theme={theme} />
+        case 'testimonials':
+            return <TestimonialsSection section={section} theme={theme} />
+        case 'faq':
+            return <FaqSection section={section} theme={theme} />
+        case 'contact':
+            return <ContactSection section={section} theme={theme} tenantSlug={tenantSlug} />
+        case 'gallery':
+            return <GallerySection section={section} theme={theme} />
+        case 'pricing':
+            return <PricingSection section={section} theme={theme} />
+        case 'custom':
+        default:
+            return <CustomSection section={section} theme={theme} />
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Loading State Component (Skeleton)
+// ─────────────────────────────────────────────────────────────
+function LoadingState() {
+    return (
+        <div className="min-h-screen bg-gray-50">
+            {/* Header skeleton */}
+            <div className="h-16 bg-white border-b border-gray-100 px-6 flex items-center justify-between">
+                <div className="h-10 w-32 bg-gray-200 rounded animate-pulse" />
+                <div className="flex gap-6">
+                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+                </div>
+                <div className="h-10 w-28 bg-gray-200 rounded-full animate-pulse" />
+            </div>
+            
+            {/* Hero skeleton */}
+            <div className="min-h-[85vh] flex items-center justify-center px-6 bg-gradient-to-br from-gray-100 to-gray-200">
+                <div className="text-center max-w-4xl mx-auto">
+                    <div className="h-8 w-32 mx-auto mb-6 bg-gray-300 rounded-full animate-pulse" />
+                    <div className="h-12 w-3/4 mx-auto mb-4 bg-gray-300 rounded animate-pulse" />
+                    <div className="h-12 w-1/2 mx-auto mb-6 bg-gray-300 rounded animate-pulse" />
+                    <div className="h-6 w-2/3 mx-auto mb-2 bg-gray-300 rounded animate-pulse" />
+                    <div className="h-6 w-1/2 mx-auto mb-8 bg-gray-300 rounded animate-pulse" />
+                    <div className="h-14 w-48 mx-auto bg-gray-300 rounded-full animate-pulse" />
+                </div>
+            </div>
+            
+            {/* Sections skeleton */}
+            <div className="py-24 px-6 bg-white">
+                <div className="max-w-6xl mx-auto">
+                    <div className="text-center mb-12">
+                        <div className="h-10 w-64 mx-auto mb-4 bg-gray-200 rounded animate-pulse" />
+                        <div className="h-5 w-96 mx-auto bg-gray-200 rounded animate-pulse" />
+                    </div>
+                    <div className="grid md:grid-cols-3 gap-8">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="p-8 rounded-2xl bg-gray-50">
+                                <div className="h-14 w-14 bg-gray-200 rounded-xl mb-5 animate-pulse" />
+                                <div className="h-6 w-3/4 bg-gray-200 rounded mb-3 animate-pulse" />
+                                <div className="h-4 w-full bg-gray-200 rounded mb-2 animate-pulse" />
+                                <div className="h-4 w-5/6 bg-gray-200 rounded animate-pulse" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+// ─────────────────────────────────────────────────────────────
+// Error State Component
+// ─────────────────────────────────────────────────────────────
+function ErrorState({ message }: { message: string }) {
+    return (
+        <div
+            className="min-h-screen flex items-center justify-center"
+            style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' }}
+        >
+            <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
+                <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+                    <span className="text-3xl">⚠️</span>
+                </div>
+                <h1 className="text-2xl font-bold text-gray-800 mb-2">الصفحة غير متوفرة</h1>
+                <p className="text-gray-500">{message}</p>
+            </div>
+        </div>
+    )
+}
+
+// ─────────────────────────────────────────────────────────────
+// Not Published State Component
+// ─────────────────────────────────────────────────────────────
+function NotPublishedState() {
+    return (
+        <div
+            className="min-h-screen flex items-center justify-center"
+            style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' }}
+        >
+            <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
+                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
+                    <span className="text-3xl">🚧</span>
+                </div>
+                <h1 className="text-2xl font-bold text-gray-800 mb-2">لم يتم نشر الصفحة بعد</h1>
+                <p className="text-gray-500">الصفحة المقصودة لم يتم نشرها بعد</p>
+            </div>
+        </div>
+    )
+}
+
+// ─────────────────────────────────────────────────────────────
+// Simple Cache for Landing Page Data
+// ─────────────────────────────────────────────────────────────
+const landingPageCache = new Map<string, { data: LandingPageData; timestamp: number }>()
+const CACHE_TTL = 60 * 1000 // 1 minute cache TTL
+
+// ─────────────────────────────────────────────────────────────
+// Custom Hook: Fetch Landing Page Data (with SWR-like caching)
+// ─────────────────────────────────────────────────────────────
+function useLandingPageData(tenantSlug: string) {
     const [data, setData] = useState<LandingPageData | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [refreshKey, setRefreshKey] = useState(0)
 
-    useEffect(() => {
-        const fetchLandingPage = async () => {
-            try {
-                const res = await fetch(`/api/public/landing-page/${tenantSlug}`)
-                if (!res.ok) {
-                    const err = await res.json()
-                    throw new Error(err.error || 'Failed to load')
-                }
-                const landingData = await res.json()
-                setData(landingData)
-            } catch (err) {
-                setError(err instanceof Error ? err.message : 'An error occurred')
-            } finally {
-                setLoading(false)
+    // Function to fetch landing page data
+    const fetchLandingPage = async (skipCache = false) => {
+        const cacheKey = tenantSlug
+
+        // Check cache first (stale-while-revalidate pattern)
+        const cached = landingPageCache.get(cacheKey)
+        const now = Date.now()
+        
+        if (cached && !skipCache) {
+            // Return cached data immediately
+            setData(cached.data)
+            setLoading(false)
+            
+            // If cache is still fresh, don't revalidate
+            if (now - cached.timestamp < CACHE_TTL) {
+                return
             }
         }
 
+        try {
+            const queryString = typeof window !== 'undefined' ? window.location.search : ''
+            const apiUrl = `/api/public/landing-page/${tenantSlug}${queryString}`
+
+            const res = await fetch(apiUrl, {
+                cache: skipCache ? 'no-store' : 'default',
+                headers: skipCache ? {} : {
+                    'Cache-Control': 'max-age=60, stale-while-revalidate=300',
+                },
+            })
+            
+            if (!res.ok) {
+                const err = await res.json()
+                throw new Error(err.error || 'Failed to load')
+            }
+            
+            const landingData = await res.json()
+            
+            // Update cache
+            landingPageCache.set(cacheKey, { data: landingData, timestamp: Date.now() })
+            setData(landingData)
+        } catch (err) {
+            // Only set error if we don't have cached data
+            if (!cached) {
+                setError(err instanceof Error ? err.message : 'An error occurred')
+            }
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    // Initial fetch
+    useEffect(() => {
         if (tenantSlug) {
+            const cached = landingPageCache.get(tenantSlug)
+            if (!cached) {
+                setLoading(true)
+            }
             fetchLandingPage()
         }
+    }, [tenantSlug, refreshKey])
+
+    // Listen for refresh messages from parent window (admin editor iframe)
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent) => {
+            // Validate origin if needed
+            if (event.data?.type === 'LANDING_PAGE_REFRESH') {
+                // Clear cache and refetch
+                landingPageCache.delete(tenantSlug)
+                setRefreshKey(prev => prev + 1)
+            }
+            
+            // Handle live preview data updates
+            if (event.data?.type === 'LANDING_PAGE_PREVIEW_UPDATE') {
+                const previewData = event.data.payload as LandingPageData
+                if (previewData) {
+                    setData(previewData)
+                }
+            }
+        }
+
+        window.addEventListener('message', handleMessage)
+        return () => window.removeEventListener('message', handleMessage)
     }, [tenantSlug])
 
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
-            </div>
-        )
+    // Manual refresh function
+    const refresh = () => {
+        landingPageCache.delete(tenantSlug)
+        setRefreshKey(prev => prev + 1)
     }
 
-    if (error) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="text-center">
-                    <h1 className="text-2xl font-bold text-gray-800 mb-2">الصفحة غير متوفرة</h1>
-                    <p className="text-gray-600">{error}</p>
-                </div>
-            </div>
-        )
-    }
+    return { data, loading, error, refresh }
+}
 
-    if (!data || !data.config) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50">
-                <div className="text-center">
-                    <h1 className="text-2xl font-bold text-gray-800 mb-2">لم يتم نشر الصفحة بعد</h1>
-                    <p className="text-gray-600">الصفحة المقصودة لم يتم نشرها بعد</p>
-                </div>
-            </div>
-        )
-    }
+// ─────────────────────────────────────────────────────────────
+// Custom Hook: Dynamic Google Fonts Loading (Optimized)
+// Supports multiple fonts: main font + heading/body fonts from theme
+// ─────────────────────────────────────────────────────────────
+function useGoogleFonts(config: LandingPageConfig | undefined) {
+    useEffect(() => {
+        if (!config) return
+
+        // Collect all unique fonts to load
+        const fontsToLoad = new Set<string>()
+        
+        // Main font family
+        if (config.font_family) {
+            fontsToLoad.add(config.font_family)
+        }
+        
+        // Theme heading font
+        if (config.theme_settings?.typography?.headingFont) {
+            fontsToLoad.add(config.theme_settings.typography.headingFont)
+        }
+        
+        // Theme body font
+        if (config.theme_settings?.typography?.bodyFont) {
+            fontsToLoad.add(config.theme_settings.typography.bodyFont)
+        }
+
+        // Filter out system fonts
+        const googleFonts = Array.from(fontsToLoad).filter(f => !isSystemFont(f))
+        
+        if (googleFonts.length === 0) return
+
+        // Add preconnect to Google Fonts domains (once)
+        const preconnectId = 'google-fonts-preconnect'
+        if (!document.getElementById(preconnectId)) {
+            const preconnect1 = document.createElement('link')
+            preconnect1.id = preconnectId
+            preconnect1.rel = 'preconnect'
+            preconnect1.href = 'https://fonts.googleapis.com'
+            document.head.appendChild(preconnect1)
+
+            const preconnect2 = document.createElement('link')
+            preconnect2.rel = 'preconnect'
+            preconnect2.href = 'https://fonts.gstatic.com'
+            preconnect2.crossOrigin = 'anonymous'
+            document.head.appendChild(preconnect2)
+        }
+
+        // Load each font
+        googleFonts.forEach((fontFamily, index) => {
+            const fontUrl = getGoogleFontUrl(fontFamily)
+            const linkId = `dynamic-google-font-${index}`
+
+            // Skip if already loaded
+            const existingLink = document.getElementById(linkId) as HTMLLinkElement | null
+            if (existingLink && existingLink.href === fontUrl) {
+                return
+            }
+
+            // Remove old link if different font
+            if (existingLink) {
+                existingLink.remove()
+            }
+
+            const link = document.createElement('link')
+            link.id = linkId
+            link.rel = 'stylesheet'
+            link.href = fontUrl
+            link.media = 'print' // Load non-blocking
+            link.onload = () => { link.media = 'all' } // Apply once loaded
+            document.head.appendChild(link)
+        })
+
+        // Add font-display: swap CSS (once)
+        const styleId = 'font-display-swap'
+        if (!document.getElementById(styleId)) {
+            const style = document.createElement('style')
+            style.id = styleId
+            style.textContent = `
+                @font-face {
+                    font-display: swap !important;
+                }
+            `
+            document.head.appendChild(style)
+        }
+
+        // Cleanup: remove font links on unmount
+        return () => {
+            googleFonts.forEach((_, index) => {
+                const el = document.getElementById(`dynamic-google-font-${index}`)
+                if (el) el.remove()
+            })
+        }
+    }, [config?.font_family, config?.theme_settings?.typography?.headingFont, config?.theme_settings?.typography?.bodyFont])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Main Landing Page Component
+// ─────────────────────────────────────────────────────────────
+export default function LandingPagePreview() {
+    const params = useParams()
+    const tenantSlug = params.tenantSlug as string
+
+    const { data, loading, error } = useLandingPageData(tenantSlug)
+    const { isDarkMode, toggleDarkMode } = useDarkMode(data?.config, tenantSlug)
+
+    // Load Google Fonts dynamically (main font + theme typography fonts)
+    useGoogleFonts(data?.config)
+
+    // Handle loading/error/not-published states
+    if (loading) return <LoadingState />
+    if (error) return <ErrorState message={error} />
+    if (!data || !data.config) return <NotPublishedState />
 
     const { config, sections } = data
+    const theme = extractTheme(config)
+
+    // Generate CSS variables from theme
+    const cssVars = generateCssVariables(theme)
+    
+    // Generate theme styles from theme_settings
+    const themeStyles = generateThemeStyles(config.theme_settings, config.font_family || 'Cairo')
+
+    // Debug: Log font settings
+    console.log('[Landing] Font settings:', {
+        font_family: config.font_family,
+        headingFont: config.theme_settings?.typography?.headingFont,
+        bodyFont: config.theme_settings?.typography?.bodyFont,
+        theme_settings: config.theme_settings
+    })
 
     return (
         <div
-            className="min-h-screen"
+            dir="rtl"
+            className={`lp-root min-h-screen ${isDarkMode ? 'lp-dark' : ''}`}
             style={{
-                fontFamily: config.font_family || 'Inter, sans-serif',
-                backgroundColor: config.color_background || '#FFFFFF'
+                backgroundColor: isDarkMode ? 'var(--lp-bg)' : theme.background,
+                color: isDarkMode ? 'var(--lp-text)' : '#1f2937',
             }}
         >
-            {/* Header with Logo */}
-            {config.logo_url && config.logo_position === 'header' && (
-                <header className="py-4 px-6 flex justify-center border-b">
-                    <img
-                        src={config.logo_url}
-                        alt="Logo"
-                        className="h-12 object-contain"
-                    />
-                </header>
+            <style>{landingStyles}</style>
+            <style>{cssVars}</style>
+            <style>{themeStyles}</style>
+
+            {/* ═══════════════ BANNER (Top Position) ═══════════════ */}
+            {config.banner_settings?.enabled && config.banner_settings?.position === 'top' && (
+                <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
             )}
 
-            {/* Sections */}
-            {sections.map((section) => (
-                <section
-                    key={section.id}
-                    className="py-16 px-6"
-                    style={section.style_overrides || {}}
-                >
-                    <div className="max-w-6xl mx-auto">
-                        {/* Hero Section */}
-                        {section.section_type === 'hero' && (
-                            <div className="text-center py-20">
-                                {/* Logo in Hero position */}
-                                {config.logo_url && config.logo_position === 'hero' && (
-                                    <img
-                                        src={config.logo_url}
-                                        alt="Logo"
-                                        className="h-20 mx-auto mb-8 object-contain"
-                                    />
-                                )}
-                                <h1
-                                    className="text-5xl font-bold mb-6"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'مرحباً بك'}
-                                </h1>
-                                {section.content?.subheading && (
-                                    <p className="text-xl text-gray-600 mb-8">
-                                        {section.content.subheading}
-                                    </p>
-                                )}
-                                {config.cta_enabled && config.cta_text && (
-                                    <a
-                                        href={config.cta_url || '#'}
-                                        className="inline-block px-8 py-4 rounded-lg font-semibold text-lg transition-all hover:opacity-90"
-                                        style={{
-                                            backgroundColor: config.color_primary,
-                                            color: '#FFFFFF'
-                                        }}
-                                    >
-                                        {config.cta_text}
-                                    </a>
-                                )}
-                            </div>
+            {/* ═══════════════ HEADER ═══════════════ */}
+            <LandingHeader config={config} theme={theme} tenantSlug={tenantSlug} sections={sections} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />
+
+            {/* ═══════════════ SECTIONS ═══════════════ */}
+            <main id="main-content">
+                {sections.map((section, sectionIndex) => (
+                    <div key={section.id} id={section.section_key || `section-${section.id}`}>
+                        {/* Divider between sections (skip before first) */}
+                        {sectionIndex > 0 && section.section_type !== 'hero' && (
+                            <div className="lp-section-divider" />
                         )}
 
-                        {/* Features Section */}
-                        {section.section_type === 'features' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-12"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'مميزاتنا'}
-                                </h2>
-                                {section.content?.description && (
-                                    <p className="text-gray-600 mb-12 max-w-2xl mx-auto">
-                                        {section.content.description}
-                                    </p>
-                                )}
-                                {section.content?.items && (
-                                    <div className="grid md:grid-cols-3 gap-8">
-                                        {section.content.items.map((item: any, index: number) => (
-                                            <div key={index} className="p-6 rounded-lg bg-gray-50">
-                                                {item.icon && (
-                                                    <div className="text-4xl mb-4">{item.icon}</div>
-                                                )}
-                                                <h3 className="text-xl font-semibold mb-2" style={{ color: config.color_secondary }}>
-                                                    {item.title}
-                                                </h3>
-                                                <p className="text-gray-600">{item.description}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Contact Section */}
-                        {section.section_type === 'contact' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-6"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'تواصل معنا'}
-                                </h2>
-                                {section.content?.description && (
-                                    <p className="text-gray-600 mb-8">{section.content.description}</p>
-                                )}
-                                <div className="space-y-4 text-gray-700">
-                                    {section.content?.email && (
-                                        <p>البريد: {section.content.email}</p>
-                                    )}
-                                    {section.content?.phone && (
-                                        <p>الهاتف: {section.content.phone}</p>
-                                    )}
-                                    {section.content?.address && (
-                                        <p>العنوان: {section.content.address}</p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Services Section */}
-                        {section.section_type === 'services' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-12"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'خدماتنا'}
-                                </h2>
-                                {section.content?.description && (
-                                    <p className="text-gray-600 mb-12 max-w-2xl mx-auto">
-                                        {section.content.description}
-                                    </p>
-                                )}
-                                {section.content?.items && (
-                                    <div className="grid md:grid-cols-3 gap-8">
-                                        {section.content.items.map((item: any, index: number) => (
-                                            <div key={index} className="p-6 rounded-lg bg-gray-50 hover:shadow-lg transition-shadow">
-                                                {item.icon && (
-                                                    <div className="text-4xl mb-4">{item.icon}</div>
-                                                )}
-                                                <h3 className="text-xl font-semibold mb-2" style={{ color: config.color_secondary }}>
-                                                    {item.title}
-                                                </h3>
-                                                <p className="text-gray-600">{item.description}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* About Section */}
-                        {section.section_type === 'about' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-6"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'من نحن'}
-                                </h2>
-                                {section.content?.description && (
-                                    <p className="text-gray-600 max-w-3xl mx-auto leading-relaxed text-lg">
-                                        {section.content.description}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Statistics Section */}
-                        {section.section_type === 'statistics' && (
-                            <div className="text-center">
-                                {section.content?.heading && (
-                                    <h2
-                                        className="text-3xl font-bold mb-12"
-                                        style={{ color: config.color_primary }}
-                                    >
-                                        {section.content.heading}
-                                    </h2>
-                                )}
-                                {section.content?.items && (
-                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-                                        {section.content.items.map((item: any, index: number) => (
-                                            <div key={index} className="p-6">
-                                                {item.icon && (
-                                                    <div className="text-3xl mb-2" style={{ color: config.color_accent }}>
-                                                        {item.icon}
-                                                    </div>
-                                                )}
-                                                <div
-                                                    className="text-4xl font-bold mb-2"
-                                                    style={{ color: config.color_primary }}
-                                                >
-                                                    {item.value}
-                                                </div>
-                                                <div className="text-gray-600">{item.label}</div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Testimonials Section */}
-                        {section.section_type === 'testimonials' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-12"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'آراء العملاء'}
-                                </h2>
-                                {section.content?.items && (
-                                    <div className="grid md:grid-cols-3 gap-8">
-                                        {section.content.items.map((item: any, index: number) => (
-                                            <div key={index} className="p-6 rounded-lg bg-gray-50 text-right">
-                                                <p className="text-gray-600 mb-4 italic">"{item.content}"</p>
-                                                <div className="flex items-center gap-3">
-                                                    {item.avatar_url ? (
-                                                        <img
-                                                            src={item.avatar_url}
-                                                            alt={item.name}
-                                                            className="w-12 h-12 rounded-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div
-                                                            className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold"
-                                                            style={{ backgroundColor: config.color_secondary }}
-                                                        >
-                                                            {item.name?.charAt(0) || '؟'}
-                                                        </div>
-                                                    )}
-                                                    <div>
-                                                        <div className="font-semibold">{item.name}</div>
-                                                        {item.role && (
-                                                            <div className="text-sm text-gray-500">{item.role}</div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                {item.rating && (
-                                                    <div className="mt-3 text-yellow-500">
-                                                        {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* FAQ Section */}
-                        {section.section_type === 'faq' && (
-                            <div>
-                                <h2
-                                    className="text-3xl font-bold mb-12 text-center"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || 'الأسئلة الشائعة'}
-                                </h2>
-                                {section.content?.items && (
-                                    <div className="max-w-3xl mx-auto space-y-4">
-                                        {section.content.items.map((item: any, index: number) => (
-                                            <details
-                                                key={index}
-                                                className="group p-4 rounded-lg bg-gray-50 cursor-pointer"
-                                            >
-                                                <summary
-                                                    className="font-semibold list-none flex justify-between items-center"
-                                                    style={{ color: config.color_secondary }}
-                                                >
-                                                    {item.question}
-                                                    <span className="transition-transform group-open:rotate-180">▼</span>
-                                                </summary>
-                                                <p className="mt-4 text-gray-600 leading-relaxed">
-                                                    {item.answer}
-                                                </p>
-                                            </details>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Custom Section (fallback) */}
-                        {section.section_type === 'custom' && (
-                            <div className="text-center">
-                                <h2
-                                    className="text-3xl font-bold mb-6"
-                                    style={{ color: config.color_primary }}
-                                >
-                                    {section.content?.heading || section.section_key}
-                                </h2>
-                                {section.content?.description && (
-                                    <p className="text-gray-600">{section.content.description}</p>
-                                )}
-                            </div>
-                        )}
+                        {/* Render section based on type */}
+                        <SectionRenderer
+                            section={section}
+                            theme={theme}
+                            tenantSlug={tenantSlug}
+                            config={config}
+                        />
                     </div>
-                </section>
-            ))}
+                ))}
+            </main>
 
-            {/* Footer */}
-            <footer
-                className="py-8 text-center text-sm"
-                style={{ backgroundColor: config.color_secondary, color: '#FFFFFF' }}
-            >
-                {config.logo_url && config.logo_position === 'footer' && (
-                    <img
-                        src={config.logo_url}
-                        alt="Logo"
-                        className="h-8 mx-auto mb-4"
-                    />
-                )}
-                <p>© {new Date().getFullYear()} جميع الحقوق محفوظة</p>
-            </footer>
+            {/* ═══════════════ FOOTER ═══════════════ */}
+            <LandingFooter config={config} theme={theme} />
+
+            {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
+            {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (
+                <div className="fixed bottom-0 left-0 right-0 z-50">
+                    <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
+                </div>
+            )}
         </div>
     )
 }

@@ -125,6 +125,14 @@ export default function RootLayout({
         `}</style>
 
 
+        {/* Google Fonts for landing page editor preview */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link 
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700&family=Almarai:wght@300;400;700;800&family=Noto+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Open+Sans:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" 
+          rel="stylesheet" 
+        />
+
         {/* Security headers via meta tags */}
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
         <meta httpEquiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
@@ -139,8 +147,12 @@ export default function RootLayout({
         <Providers>
           <TenantProvider initialTenant={tenantData}>
             {children}
-            <NotificationPermissionBanner />
-            <PerformanceMonitorDisplay />
+            <div data-notification-banner>
+              <NotificationPermissionBanner />
+            </div>
+            <div data-performance-monitor>
+              <PerformanceMonitorDisplay />
+            </div>
           </TenantProvider>
         </Providers>
       </body>

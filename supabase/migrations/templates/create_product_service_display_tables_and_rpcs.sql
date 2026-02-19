@@ -1007,7 +1007,7 @@ BEGIN
     SELECT id, schema_name INTO v_tenant_id, v_schema_name
     FROM public.tenants
     WHERE subdomain = p_tenant_subdomain
-    AND is_active = true;
+    AND status = 'active';
     
     IF v_tenant_id IS NULL THEN
         RETURN jsonb_build_object(
@@ -1118,7 +1118,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1161,7 +1161,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1195,7 +1195,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1229,7 +1229,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1261,7 +1261,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1361,7 +1361,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1401,7 +1401,7 @@ DECLARE
     v_schema_name TEXT;
 BEGIN
     SELECT schema_name INTO v_schema_name
-    FROM public.tenants WHERE id = p_tenant_id AND status = 'active';
+    FROM public.tenants WHERE tenants.id = p_tenant_id AND status = 'active';
     
     IF v_schema_name IS NULL THEN
         RAISE EXCEPTION 'Tenant not found or inactive: %', p_tenant_id;
@@ -1955,10 +1955,18 @@ BEGIN
         v_set_clauses := array_append(v_set_clauses, format('display_order = %s', (p_data->>'display_order')::INT));
     END IF;
     IF p_data ? 'is_featured' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_featured = %s', (p_data->>'is_featured')::BOOLEAN));
+        IF (p_data->>'is_featured')::BOOLEAN THEN
+            v_set_clauses := array_append(v_set_clauses, 'is_featured = TRUE');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, 'is_featured = FALSE');
+        END IF;
     END IF;
     IF p_data ? 'is_active' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_active = %s', (p_data->>'is_active')::BOOLEAN));
+        IF (p_data->>'is_active')::BOOLEAN THEN
+            v_set_clauses := array_append(v_set_clauses, 'is_active = TRUE');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, 'is_active = FALSE');
+        END IF;
     END IF;
     IF p_data ? 'metadata' THEN
         v_set_clauses := array_append(v_set_clauses, format('metadata = %L::jsonb', p_data->'metadata'));
@@ -2128,10 +2136,18 @@ BEGIN
         END IF;
     END IF;
     IF p_data ? 'price' THEN
-        v_set_clauses := array_append(v_set_clauses, format('price = %s', COALESCE((p_data->>'price')::DECIMAL, 'NULL')));
+        IF p_data->>'price' IS NULL OR p_data->>'price' = 'null' THEN
+            v_set_clauses := array_append(v_set_clauses, 'price = NULL');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, format('price = %s', (p_data->>'price')::DECIMAL));
+        END IF;
     END IF;
     IF p_data ? 'sale_price' THEN
-        v_set_clauses := array_append(v_set_clauses, format('sale_price = %s', COALESCE((p_data->>'sale_price')::DECIMAL, 'NULL')));
+        IF p_data->>'sale_price' IS NULL OR p_data->>'sale_price' = 'null' THEN
+            v_set_clauses := array_append(v_set_clauses, 'sale_price = NULL');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, format('sale_price = %s', (p_data->>'sale_price')::DECIMAL));
+        END IF;
     END IF;
     IF p_data ? 'currency' THEN
         v_set_clauses := array_append(v_set_clauses, format('currency = %L', p_data->>'currency'));
@@ -2152,7 +2168,11 @@ BEGIN
         v_set_clauses := array_append(v_set_clauses, format('stock_quantity = %s', (p_data->>'stock_quantity')::INT));
     END IF;
     IF p_data ? 'track_inventory' THEN
-        v_set_clauses := array_append(v_set_clauses, format('track_inventory = %s', (p_data->>'track_inventory')::BOOLEAN));
+        IF (p_data->>'track_inventory')::BOOLEAN THEN
+            v_set_clauses := array_append(v_set_clauses, 'track_inventory = TRUE');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, 'track_inventory = FALSE');
+        END IF;
     END IF;
     IF p_data ? 'low_stock_threshold' THEN
         v_set_clauses := array_append(v_set_clauses, format('low_stock_threshold = %s', (p_data->>'low_stock_threshold')::INT));
@@ -2164,10 +2184,18 @@ BEGIN
         v_set_clauses := array_append(v_set_clauses, format('specifications = %L::jsonb', p_data->'specifications'));
     END IF;
     IF p_data ? 'is_featured' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_featured = %s', (p_data->>'is_featured')::BOOLEAN));
+        IF (p_data->>'is_featured')::BOOLEAN THEN
+            v_set_clauses := array_append(v_set_clauses, 'is_featured = TRUE');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, 'is_featured = FALSE');
+        END IF;
     END IF;
     IF p_data ? 'is_active' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_active = %s', (p_data->>'is_active')::BOOLEAN));
+        IF (p_data->>'is_active')::BOOLEAN THEN
+            v_set_clauses := array_append(v_set_clauses, 'is_active = TRUE');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, 'is_active = FALSE');
+        END IF;
     END IF;
     IF p_data ? 'display_order' THEN
         v_set_clauses := array_append(v_set_clauses, format('display_order = %s', (p_data->>'display_order')::INT));

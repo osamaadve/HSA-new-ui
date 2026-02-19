@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
-import { landingPageSectionSchema } from '@/lib/validations/landing-page'
+import { landingPageSectionBaseSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
 /**
@@ -15,7 +15,7 @@ export const PATCH = withSystemAdminContext(
 
         try {
             const body = await request.json()
-            const validated = landingPageSectionSchema.partial().parse(body)
+            const validated = landingPageSectionBaseSchema.partial().parse(body)
 
             const { data, error } = await supabase
                 .from('landing_page_sections')
