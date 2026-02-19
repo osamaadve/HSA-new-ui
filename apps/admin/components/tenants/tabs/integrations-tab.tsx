@@ -41,14 +41,14 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
     const [instagramDialogOpen, setInstagramDialogOpen] = useState(false)
     const [tiktokDialogOpen, setTiktokDialogOpen] = useState(false)
     const [integrations, setIntegrations] = useState<Integration[]>([
-        {
-            id: "slack",
-            name: "Slack",
-            description: "تلقي إشعارات التذاكر والرد مباشرة من قنوات سلاك.",
-            icon: <Slack className="h-6 w-6" />,
-            status: "connected",
-            enabled: true,
-        },
+        // {
+        //     id: "slack",
+        //     name: "Slack",
+        //     description: "تلقي إشعارات التذاكر والرد مباشرة من قنوات سلاك.",
+        //     icon: <Slack className="h-6 w-6" />,
+        //     status: "connected",
+        //     enabled: true,
+        // },
         {
             id: "email",
             name: "SMTP / البريد الإلكتروني",
@@ -57,14 +57,14 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             status: "configured",
             enabled: true,
         },
-        {
-            id: "webhook",
-            name: "Webhooks",
-            description: "إرسال حمولات JSON إلى عناوين URL خارجية عند أحداث التذاكر.",
-            icon: <Webhook className="h-6 w-6" />,
-            status: "disconnected",
-            enabled: false,
-        },
+        // {
+        //     id: "webhook",
+        //     name: "Webhooks",
+        //     description: "إرسال حمولات JSON إلى عناوين URL خارجية عند أحداث التذاكر.",
+        //     icon: <Webhook className="h-6 w-6" />,
+        //     status: "disconnected",
+        //     enabled: false,
+        // },
         {
             id: "whatsapp",
             name: "WhatsApp Business",
