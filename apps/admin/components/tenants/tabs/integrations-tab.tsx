@@ -49,14 +49,14 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         //     status: "connected",
         //     enabled: true,
         // },
-        {
-            id: "email",
-            name: "SMTP / البريد الإلكتروني",
-            description: "تكوين خوادم البريد الإلكتروني المخصصة لإرسال تحديثات التذاكر.",
-            icon: <Mail className="h-6 w-6" />,
-            status: "configured",
-            enabled: true,
-        },
+        // {
+        //     id: "email",
+        //     name: "SMTP / البريد الإلكتروني",
+        //     description: "تكوين خوادم البريد الإلكتروني المخصصة لإرسال تحديثات التذاكر.",
+        //     icon: <Mail className="h-6 w-6" />,
+        //     status: "configured",
+        //     enabled: true,
+        // },
         // {
         //     id: "webhook",
         //     name: "Webhooks",
