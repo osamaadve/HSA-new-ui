@@ -109,6 +109,19 @@ file_size_limit = "50MiB"
 [functions.custom-access-token]
 verify_jwt = false
 
+# Webhook functions — must NOT require JWT since Meta/Telegram call them externally
+[functions.instagram-webhook]
+verify_jwt = false
+
+[functions.messenger-webhook]
+verify_jwt = false
+
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.telegram-webhook]
+verify_jwt = false
+
 [analytics]
 enabled = false
 

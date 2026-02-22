@@ -13,9 +13,23 @@
 --   - Delivery tracking and analytics
 --   - Unsubscribe management
 -- =====================================================
+-- =====================================================
+-- Template SCHEMA FUNCTIONS (UTILITY)
+-- =====================================================
+
+-- Utility function for updated_at triggers
+CREATE OR REPLACE FUNCTION template.set_updated_at()
+RETURNS TRIGGER 
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END;
+$$;
 
 -- =====================================================
--- TEMPLATE SCHEMA TABLES
+-- Template SCHEMA TABLES
 -- =====================================================
 
 -- Contact Lists: Named groups of contacts for targeting

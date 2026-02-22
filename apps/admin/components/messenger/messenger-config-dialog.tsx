@@ -101,9 +101,14 @@ export function MessengerConfigDialog({
                 .rpc("update_messenger_config", {
                     p_tenant_id: tenantId,
                     p_is_enabled: config.is_enabled,
+                    // Pass individual fields so the RPC can handle either individual or p_config merge path
+                    p_page_id: config.config.page_id || null,
+                    p_page_name: config.config.page_name || null,
+                    p_page_access_token: config.config.page_access_token || null,
+                    p_webhook_secret: config.config.app_secret || null,
                     p_config: config.config,
                     p_auth_settings: null,
-                    p_rate_limits: null
+                    p_rate_limits: null,
                 })
 
             if (error) throw error
@@ -120,10 +125,11 @@ export function MessengerConfigDialog({
 
         } catch (err) {
             console.error("Error saving config:", err)
+            const message = err instanceof Error ? err.message : (err as { message?: string })?.message || "فشل في حفظ الإعدادات"
             toast({
                 variant: "destructive",
                 title: "خطأ",
-                description: "فشل في حفظ الإعدادات",
+                description: message,
             })
         } finally {
             setSaving(false)

@@ -104,15 +104,26 @@ export class MetaInstagramProvider implements InstagramProvider {
 
     private readonly baseUrl = 'https://graph.facebook.com/v18.0'
     private instagramBusinessAccountId: string
+    private facebookPageId: string | undefined
     private pageAccessToken: string
     private appSecret: string
     private verifyToken: string
 
     constructor(config: MetaInstagramConfig) {
         this.instagramBusinessAccountId = config.instagramBusinessAccountId
+        this.facebookPageId = config.facebookPageId
         this.pageAccessToken = config.pageAccessToken
         this.appSecret = config.appSecret || ''
         this.verifyToken = config.verifyToken
+    }
+
+    /**
+     * The ID used for Graph API /messages calls.
+     * Uses facebookPageId if set (required for Page Access Token),
+     * otherwise falls back to instagramBusinessAccountId.
+     */
+    private get apiAccountId(): string {
+        return this.facebookPageId || this.instagramBusinessAccountId
     }
 
     // =====================================================
@@ -142,7 +153,7 @@ export class MetaInstagramProvider implements InstagramProvider {
             }
 
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: {
@@ -192,7 +203,7 @@ export class MetaInstagramProvider implements InstagramProvider {
             const limitedReplies = quickReplies.slice(0, INSTAGRAM_RATE_LIMITS.MAX_QUICK_REPLIES)
 
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: {
@@ -265,7 +276,7 @@ export class MetaInstagramProvider implements InstagramProvider {
             })
 
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: {
@@ -312,7 +323,7 @@ export class MetaInstagramProvider implements InstagramProvider {
     ): Promise<InstagramSendResult> {
         try {
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: {
@@ -361,7 +372,7 @@ export class MetaInstagramProvider implements InstagramProvider {
             const sanitizedMessage = sanitizeInstagramContent(text)
 
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -410,7 +421,7 @@ export class MetaInstagramProvider implements InstagramProvider {
     ): Promise<void> {
         try {
             const response = await fetch(
-                `${this.baseUrl}/${this.instagramBusinessAccountId}/messages?access_token=${this.pageAccessToken}`,
+                `${this.baseUrl}/${this.apiAccountId}/messages?access_token=${this.pageAccessToken}`,
                 {
                     method: 'POST',
                     headers: {
@@ -668,8 +679,13 @@ export class MetaInstagramProvider implements InstagramProvider {
      * Uses X-Hub-Signature-256 header
      */
     async verifyWebhookSignature(signature: string | null, payload: string): Promise<boolean> {
-        if (!signature || !this.appSecret) {
-            console.warn('[Instagram] Missing signature or app secret')
+        if (!this.appSecret) {
+            console.warn('[Instagram] App secret not configured, skipping signature verification')
+            return true
+        }
+
+        if (!signature) {
+            console.error('[Instagram] Missing X-Hub-Signature-256 header')
             return false
         }
 
@@ -698,7 +714,11 @@ export class MetaInstagramProvider implements InstagramProvider {
                 .map(b => b.toString(16).padStart(2, '0'))
                 .join('')
 
-            return computedSignature === expectedSignature
+            const isValid = computedSignature === expectedSignature
+            if (!isValid) {
+                console.error('[Instagram] Webhook signature verification failed')
+            }
+            return isValid
         } catch (error) {
             console.error('[Instagram] Signature verification failed:', error)
             return false

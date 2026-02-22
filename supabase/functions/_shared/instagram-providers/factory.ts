@@ -61,9 +61,13 @@ export function createInstagramProviderFromChannelConfig(channelConfig: {
                 const metaConfig: MetaInstagramConfig = {
                     providerType: 'meta_instagram',
                     instagramBusinessAccountId: config.instagram_business_account_id as string || '',
+                    // facebook_page_id is the Page ID used for Graph API calls (/{page-id}/messages)
+                    // instagram_business_account_id is used for webhook tenant lookup (entry[0].id)
+                    // These are TWO DIFFERENT IDs — both must be stored in config
+                    facebookPageId: config.facebook_page_id as string || undefined,
                     pageAccessToken: config.page_access_token as string || '',
-                    appSecret: config.app_secret as string || webhook_secret || '',
-                    verifyToken: config.verify_token as string || 'suppra_instagram_verify',
+                    appSecret: config.app_secret as string || '',
+                    verifyToken: config.verify_token as string || webhook_secret as string || 'suppra_instagram_verify',
                 }
 
                 if (!metaConfig.instagramBusinessAccountId || !metaConfig.pageAccessToken) {

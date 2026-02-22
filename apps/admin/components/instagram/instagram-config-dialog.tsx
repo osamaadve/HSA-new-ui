@@ -30,6 +30,7 @@ interface InstagramConfig {
     is_enabled: boolean
     config: {
         instagram_business_account_id?: string
+        facebook_page_id?: string
         page_access_token?: string
         app_secret?: string
         verify_token?: string
@@ -231,7 +232,27 @@ export function InstagramConfigDialog({
                                             })}
                                         />
                                         <p className="text-xs text-muted-foreground">
-                                            معرف حساب Instagram Business المربوط بصفحة Facebook
+                                            معرف حساب Instagram Business — يُستخدم للتعرف على المستأجر عند وصول الرسائل (entry[0].id)
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <Label className="flex items-center gap-1">
+                                            Facebook Page ID
+                                            <span className="text-xs font-normal text-destructive">(مطلوب للإرسال)</span>
+                                        </Label>
+                                        <Input
+                                            dir="ltr"
+                                            placeholder="565595954854784"
+                                            value={config.config.facebook_page_id || ""}
+                                            onChange={(e) => setConfig({
+                                                ...config,
+                                                config: { ...config.config, facebook_page_id: e.target.value }
+                                            })}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            معرف صفحة Facebook المرتبطة بحساب Instagram — يُستخدم في نقطة نهاية API لإرسال الرسائل.
+                                            ابحث عنه عبر: <code className="bg-muted px-1 rounded" dir="ltr">GET /me/accounts</code>
                                         </p>
                                     </div>
                                     <div className="space-y-2">
@@ -445,8 +466,9 @@ export function InstagramConfigDialog({
                                     <li>أدخل Verify Token الذي أنشأته</li>
                                     <li>اشترك في أحداث messages و comments</li>
                                     <li>اربط صفحة الفيسبوك المرتبطة بحساب Instagram Business</li>
-                                    <li>انسخ Instagram Business Account ID من Graph API Explorer</li>
-                                    <li>استخدم نفس Page Access Token من Messenger</li>
+                                    <li>انسخ <strong>Instagram Business Account ID</strong> من Graph API: <code className="bg-muted px-1 rounded" dir="ltr">GET /me?fields=instagram_business_account</code></li>
+                                    <li>انسخ <strong>Facebook Page ID</strong> من Graph API: <code className="bg-muted px-1 rounded" dir="ltr">GET /me/accounts</code></li>
+                                    <li>أنشئ Page Access Token للصفحة (وليس System User Token)</li>
                                 </ol>
                             </AlertDescription>
                         </Alert>
@@ -472,8 +494,13 @@ export function InstagramConfigDialog({
                                 <div>
                                     <p className="font-medium text-pink-900 dark:text-pink-100">الحساب مربوط</p>
                                     <p className="text-sm text-pink-700 dark:text-pink-300" dir="ltr">
-                                        Account ID: {config.config.instagram_business_account_id}
+                                        IG Account ID: {config.config.instagram_business_account_id}
                                     </p>
+                                    {config.config.facebook_page_id && (
+                                        <p className="text-sm text-pink-700 dark:text-pink-300" dir="ltr">
+                                            FB Page ID: {config.config.facebook_page_id}
+                                        </p>
+                                    )}
                                     {config.config.account_name && (
                                         <p className="text-sm text-pink-700 dark:text-pink-300">
                                             {config.config.account_name}

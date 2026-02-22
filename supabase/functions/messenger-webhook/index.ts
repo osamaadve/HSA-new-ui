@@ -75,9 +75,17 @@ serve(async (req) => {
 
     const startTime = Date.now()
 
+    console.log('=== Messenger Webhook POST Received ===')
+    console.log('Headers:', {
+        'x-hub-signature-256': req.headers.get('x-hub-signature-256') ? 'present' : 'missing',
+        'user-agent': req.headers.get('user-agent'),
+        'content-type': req.headers.get('content-type'),
+    })
+
     try {
         // Get raw body for signature verification
         const rawBody = await req.text()
+        console.log('Messenger: Raw body received, length:', rawBody.length)
 
         // Parse body
         let payload: unknown
@@ -725,7 +733,7 @@ async function getOrCreateSession(
     })
 
     if (error) {
-        console.error('create_chat_session error:', error)
+         console.error('create_chat_session error:', JSON.stringify(error))  //
         return null
     }
 

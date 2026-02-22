@@ -277,8 +277,9 @@ export interface InstagramBaseConfig {
  */
 export interface MetaInstagramConfig extends InstagramBaseConfig {
     providerType: 'meta_instagram'
-    instagramBusinessAccountId: string
-    pageAccessToken: string          // Same token used for Messenger
+    instagramBusinessAccountId: string  // Used for webhook tenant lookup (entry[0].id from Meta)
+    facebookPageId?: string             // Facebook Page ID — used for Graph API /messages endpoint
+    pageAccessToken: string             // Page Access Token (must be Page token, not System User token)
     appSecret?: string
     verifyToken: string
 }

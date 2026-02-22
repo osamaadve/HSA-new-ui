@@ -56,14 +56,24 @@ export function createMessengerProviderFromChannelConfig(channelConfig: {
     const { provider_type, config, webhook_secret } = channelConfig
 
     try {
-        switch (provider_type) {
+        // Normalize provider_type: treat any meta-based type (including incorrect 'waha') as meta_messenger
+        // if the config has page_id and page_access_token
+        const effectiveProviderType = provider_type === 'meta_messenger' ||
+            (config.page_id && config.page_access_token)
+            ? 'meta_messenger'
+            : provider_type
+
+        switch (effectiveProviderType) {
             case 'meta_messenger': {
                 const metaConfig: MetaMessengerConfig = {
                     providerType: 'meta_messenger',
                     pageId: config.page_id as string || '',
                     pageAccessToken: config.page_access_token as string || '',
-                    appSecret: config.app_secret as string || webhook_secret || '',
-                    verifyToken: config.verify_token as string || 'suppra_messenger_verify',
+                    // IMPORTANT: appSecret is the Facebook App Secret (for HMAC signature verification).
+                    // It must come from config.app_secret ONLY — NOT from webhook_secret.
+                    // webhook_secret in the DB is the verify token (used for GET challenge), not the app secret.
+                    appSecret: config.app_secret as string || '',
+                    verifyToken: config.verify_token as string || webhook_secret as string || 'suppra_messenger_verify',
                 }
 
                 if (!metaConfig.pageId || !metaConfig.pageAccessToken) {
@@ -72,6 +82,10 @@ export function createMessengerProviderFromChannelConfig(channelConfig: {
                         hasToken: !!metaConfig.pageAccessToken,
                     })
                     return null
+                }
+
+                if (provider_type !== 'meta_messenger') {
+                    console.warn(`[Messenger] provider_type is '${provider_type}' but config has page_id — treating as meta_messenger. Fix the DB!`)
                 }
 
                 return new MetaMessengerProvider(metaConfig)
