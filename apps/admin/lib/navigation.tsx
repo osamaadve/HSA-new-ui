@@ -35,11 +35,11 @@ export const systemAdminNavigation: NavigationItem[] = [
     href: "/tenants",
     icon: <Building2 className="h-4 w-4" />,
   },
-  {
-    label: "القوالب",
-    href: "/templates",
-    icon: <LayoutTemplate className="h-4 w-4" />,
-  },
+  // {
+  //   label: "القوالب",
+  //   href: "/templates",
+  //   icon: <LayoutTemplate className="h-4 w-4" />,
+  // },
   {
     label: "المستخدمين",
     href: "/global-users",
