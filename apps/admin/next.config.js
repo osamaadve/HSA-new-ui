@@ -62,6 +62,11 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'avatars.githubusercontent.com',
       },
+      {
+        // PERFORMANCE: Enable next/image optimization for dicebear avatars
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+      },
     ],
   },
   // ✅ SECURITY FIX: Removed SERVICE_ROLE_KEY from client-side bundle

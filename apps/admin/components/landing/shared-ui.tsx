@@ -1,6 +1,6 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import { cn } from '@/lib/utils'
 import { forwardRef } from 'react'
 
@@ -58,7 +58,7 @@ export const FadeIn = ({
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -66,7 +66,7 @@ export const FadeIn = ({
             className={className}
         >
             {children}
-        </motion.div>
+        </MotionDiv>
     )
 }
 

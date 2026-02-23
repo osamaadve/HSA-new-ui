@@ -1,62 +1,42 @@
 /**
- * Customer Portal Layout
+ * Customer Portal Layout (Server Component)
  * 
  * Main layout for customer-scoped pages.
- * - Restricts access to customer role only
- * - Provides customer-specific navigation
- * - Uses existing AppShell component
+ * - Reads auth info from middleware headers (no client-side auth checks)
+ * - Role access is enforced by middleware
+ * - Provides customer-specific navigation via CustomerShell
+ * - Includes ChatWidget for customer support
  */
 
-'use client'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { CustomerShell } from './customer-shell'
 
-import { useEffect } from 'react'
-import { useRouter, usePathname } from 'next/navigation'
-import { useAuth } from '@/app/providers'
-import { AppShell } from '@/components/layout/app-shell'
-import { customerNavigation } from '@/lib/navigation'
-import { getDefaultPathForRole } from '@/lib/auth/route-config'
-import { ChatWidget } from '@/components/chat/chat-widget'
-
-export default function CustomerLayout({
-    children,
+export default async function CustomerLayout({
+  children,
 }: {
-    children: React.ReactNode
+  children: React.ReactNode
 }) {
-    const { user, loading } = useAuth()
-    const router = useRouter()
-    const pathname = usePathname()
-
-    useEffect(() => {
-        if (!loading && user && user.role !== 'customer') {
-            // Redirect non-customers to their role-appropriate dashboard
-            router.replace(getDefaultPathForRole(user.role))
-        }
-    }, [user, loading, router])
-
-    if (loading) {
-        return (
-            <div className="flex h-screen items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-        )
-    }
-
-    if (!user || user.role !== 'customer') {
-        return null
-    }
-
-    return (
-        <>
-            <AppShell
-                navigation={customerNavigation}
-                activeHref={pathname}
-                title="مركز المساعدة"
-                description="تتبع طلبات الدعم الخاصة بك"
-                breadcrumbs={[]}
-            >
-                {children}
-            </AppShell>
-            <ChatWidget position="bottom-right" />
-        </>
-    )
+  const headersList = await headers()
+  
+  // Read auth info from middleware headers (already validated by middleware)
+  const userId = headersList.get('x-user-id')
+  const userRole = headersList.get('x-user-role')
+  
+  // Middleware already handles auth redirects, but double-check for safety
+  if (!userId) {
+    redirect('/login')
+  }
+  
+  // Customer layout is only for customers
+  // Middleware handles role-based routing, but verify for safety
+  if (userRole && userRole !== 'customer') {
+    redirect('/unauthorized')
+  }
+  
+  return (
+    <CustomerShell userRole={userRole || 'customer'}>
+      {children}
+    </CustomerShell>
+  )
 }

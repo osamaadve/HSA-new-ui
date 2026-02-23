@@ -3,15 +3,19 @@
 import { NavigationLink } from "@/components/ui/navigation-link"
 import { Menu, ChevronRight, ChevronLeft } from "lucide-react"
 import * as Dialog from "@radix-ui/react-dialog"
+import Image from "next/image"
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
+// Icon component type for tree-shakeable navigation
+export type IconComponent = React.ComponentType<{ className?: string }>
+
 export interface NavigationItem {
   label: string
   href: string
-  icon: React.ReactNode
+  icon: IconComponent // Store component reference, not JSX instance
   badge?: string
   status?: "beta" | "new"
   children?: Array<{
@@ -39,17 +43,23 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         "mb-8 flex items-center px-2",
         isCollapsed ? "justify-center" : "gap-4"
       )}>
-        {/* Logo Container */}
+        {/* Logo Container - PERFORMANCE: Using next/image for optimization */}
         <div className="relative flex-shrink-0">
-          <img
+          <Image
             src="/branding/logo-gradient-d.svg"
             alt="Maded Logo"
-            className={cn("block dark:hidden w-auto transition-all", isCollapsed ? "h-8" : "h-12")}
+            width={isCollapsed ? 32 : 48}
+            height={isCollapsed ? 32 : 48}
+            className={cn("block dark:hidden transition-all", isCollapsed ? "h-8 w-8" : "h-12 w-12")}
+            priority
           />
-          <img
+          <Image
             src="/branding/logo-gradient-w.svg"
             alt="Maded Logo"
-            className={cn("hidden dark:block w-auto transition-all", isCollapsed ? "h-8" : "h-12")}
+            width={isCollapsed ? 32 : 48}
+            height={isCollapsed ? 32 : 48}
+            className={cn("hidden dark:block transition-all", isCollapsed ? "h-8 w-8" : "h-12 w-12")}
+            priority
           />
         </div>
 
@@ -93,7 +103,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
               )}
               title={isCollapsed ? item.label : undefined}
             >
-              <span className="text-base">{item.icon}</span>
+              <item.icon className="h-4 w-4" />
               {!isCollapsed && (
                 <>
                   <span className="flex-1">{item.label}</span>
@@ -152,17 +162,23 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
           "mb-8 flex items-center px-2",
           "gap-4" // isCollapsed is always false for mobile sidebar
         )}>
-          {/* Logo Container */}
+          {/* Logo Container - PERFORMANCE: Using next/image for optimization */}
           <div className="relative flex-shrink-0">
-            <img
+            <Image
               src="/branding/logo-gradient-d.svg"
               alt="Maded Logo"
-              className={cn("block dark:hidden w-auto transition-all", "h-12")} // isCollapsed is always false for mobile sidebar
+              width={48}
+              height={48}
+              className="block dark:hidden h-12 w-12 transition-all"
+              priority
             />
-            <img
+            <Image
               src="/branding/logo-gradient-w.svg"
               alt="Maded Logo"
-              className={cn("hidden dark:block w-auto transition-all", "h-12")} // isCollapsed is always false for mobile sidebar
+              width={48}
+              height={48}
+              className="hidden dark:block h-12 w-12 transition-all"
+              priority
             />
           </div>
 
@@ -188,7 +204,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <span>{item.icon}</span>
+              <item.icon className="h-4 w-4" />
               {item.label}
             </NavigationLink>
           ))}

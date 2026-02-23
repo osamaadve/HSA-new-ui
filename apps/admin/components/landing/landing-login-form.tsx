@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import { LogIn, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,7 +43,7 @@ export function LandingLoginForm() {
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
@@ -94,6 +94,6 @@ export function LandingLoginForm() {
             <div className="mt-6 text-center text-xs text-muted-foreground font-sans">
                 <p>محمي بواسطة أنظمة أمان متقدمة.</p>
             </div>
-        </motion.div>
+        </MotionDiv>
     )
 }

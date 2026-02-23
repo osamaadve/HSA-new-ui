@@ -7,7 +7,8 @@
 
 'use client'
 
-import { motion } from 'framer-motion'
+import { memo } from 'react'
+import { MotionDiv } from '@/components/lazy'
 import { Clock, CheckCircle2, AlertTriangle, Target } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -64,36 +65,28 @@ function ProgressRing({
                     />
                 </svg>
                 {/* Progress ring */}
-                <motion.svg 
+                <svg 
                     className="absolute -rotate-90"
                     width={size} 
                     height={size}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: delay / 1000 }}
                 >
-                    <motion.circle
+                    <circle
                         className={cn('fill-none', colorClasses[color])}
                         strokeWidth={strokeWidth}
                         strokeLinecap="round"
                         r={radius}
                         cx={size / 2}
                         cy={size / 2}
-                        initial={{ strokeDasharray: circumference, strokeDashoffset: circumference }}
-                        animate={{ strokeDashoffset: offset }}
-                        transition={{ duration: 1, delay: delay / 1000, ease: 'easeOut' }}
+                        strokeDasharray={circumference}
+                        strokeDashoffset={offset}
+                        style={{ transition: `stroke-dashoffset 1s ease-out ${delay / 1000}s` }}
                     />
-                </motion.svg>
+                </svg>
                 {/* Center text */}
                 <div className="absolute inset-0 flex items-center justify-center">
-                    <motion.span 
-                        className="text-lg font-bold"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: (delay + 500) / 1000 }}
-                    >
+                    <span className="text-lg font-bold">
                         {Math.round(value)}%
-                    </motion.span>
+                    </span>
                 </div>
             </div>
             <span className="text-xs text-muted-foreground font-medium">{label}</span>
@@ -134,7 +127,8 @@ function StatItem({
     )
 }
 
-export function SLAComplianceCard({
+// PERFORMANCE: Memoized to prevent re-renders when parent updates
+export const SLAComplianceCard = memo(function SLAComplianceCard({
     responseCompliance,
     resolutionCompliance,
     responseMet,
@@ -163,7 +157,7 @@ export function SLAComplianceCard({
     const overallCompliance = (responseCompliance + resolutionCompliance) / 2
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: delay / 1000 }}
@@ -244,8 +238,11 @@ export function SLAComplianceCard({
                     </div>
                 </CardContent>
             </Card>
-        </motion.div>
+        </MotionDiv>
     )
-}
+})
+
+// Display name for debugging
+SLAComplianceCard.displayName = 'SLAComplianceCard'
 
 export default SLAComplianceCard

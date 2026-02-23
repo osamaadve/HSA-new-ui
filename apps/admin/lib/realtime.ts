@@ -500,6 +500,7 @@ export function usePresence() {
 }
 
 // Hook for connection status
+// PERFORMANCE: Increased polling interval from 1s to 5s to reduce re-renders
 export function useRealtimeStatus() {
   const realtime = useRealtime()
   const [status, setStatus] = useState<'CLOSED' | 'CONNECTING' | 'OPEN'>('CLOSED')
@@ -507,9 +508,13 @@ export function useRealtimeStatus() {
   useEffect(() => {
     if (!realtime) return
 
+    // Check immediately on mount
+    setStatus(realtime.getConnectionStatus())
+
+    // Poll every 5 seconds instead of 1 second to reduce re-renders
     const interval = setInterval(() => {
       setStatus(realtime.getConnectionStatus())
-    }, 1000)
+    }, 5000)
 
     return () => clearInterval(interval)
   }, [realtime])

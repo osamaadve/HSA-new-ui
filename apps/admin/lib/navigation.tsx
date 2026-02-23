@@ -24,31 +24,29 @@ import {
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
+// Navigation items now store component references (not JSX instances)
+// This enables tree-shaking and prevents recreation on every import
+
 export const systemAdminNavigation: NavigationItem[] = [
   {
     label: "لوحة التحكم",
     href: "/dashboard",
-    icon: <LayoutDashboard className="h-4 w-4" />,
+    icon: LayoutDashboard,
   },
   {
     label: "المستأجرين",
     href: "/tenants",
-    icon: <Building2 className="h-4 w-4" />,
+    icon: Building2,
   },
-  // {
-  //   label: "القوالب",
-  //   href: "/templates",
-  //   icon: <LayoutTemplate className="h-4 w-4" />,
-  // },
   {
     label: "المستخدمين",
     href: "/global-users",
-    icon: <Users className="h-4 w-4" />,
+    icon: Users,
   },
   {
     label: "مسؤولي النظام",
     href: "/system-admins",
-    icon: <Shield className="h-4 w-4" />,
+    icon: Shield,
   },
 ]
 
@@ -56,92 +54,92 @@ export const supportManagerNavigation: NavigationItem[] = [
   {
     label: "لوحة التحكم",
     href: "/manager-dashboard",
-    icon: <LayoutDashboard className="h-4 w-4" />,
+    icon: LayoutDashboard,
   },
   {
     label: "التذاكر",
     href: "/manager-tickets",
-    icon: <Ticket className="h-4 w-4" />,
+    icon: Ticket,
   },
   {
     label: "الفريق",
     href: "/manager-team",
-    icon: <Users2 className="h-4 w-4" />,
+    icon: Users2,
   },
   {
     label: "قاعدة المعرفة",
     href: "/knowledge-base",
-    icon: <BookOpen className="h-4 w-4" />,
+    icon: BookOpen,
   },
   {
     label: "المحادثات",
     href: "/manager-conversations",
-    icon: <MessageSquare className="h-4 w-4" />,
+    icon: MessageSquare,
   },
   {
     label: "البث",
     href: "/manager-broadcasts",
-    icon: <Megaphone className="h-4 w-4" />,
+    icon: Megaphone,
   },
   {
     label: "قوائم الاتصال",
     href: "/manager-contact-lists",
-    icon: <Contact2 className="h-4 w-4" />,
+    icon: Contact2,
   },
   {
     label: "التصعيدات",
     href: "/manager-escalations",
-    icon: <Shield className="h-4 w-4" />,
+    icon: Shield,
   },
   {
     label: "إعدادات التصعيد",
     href: "/manager-escalation-settings",
-    icon: <Settings className="h-4 w-4" />,
+    icon: Settings,
   },
   {
     label: "صلاحيات الفريق",
     href: "/manager-team-permissions",
-    icon: <ShieldCheck className="h-4 w-4" />,
+    icon: ShieldCheck,
   },
   {
     label: "إعدادات SLA",
     href: "/manager-sla-settings",
-    icon: <Clock className="h-4 w-4" />,
+    icon: Clock,
   },
   {
     label: "تحليلات SLA",
     href: "/manager-sla-analytics",
-    icon: <Timer className="h-4 w-4" />,
+    icon: Timer,
   },
   {
     label: "التحليلات",
     href: "/manager-analytics",
-    icon: <BarChart3 className="h-4 w-4" />,
+    icon: BarChart3,
   },
   {
     label: "واتساب",
     href: "/manager-whatsapp-settings",
-    icon: <MessageCircle className="h-4 w-4" />,
+    icon: MessageCircle,
   },
   {
     label: "ماسنجر",
     href: "/manager-messenger-settings",
-    icon: <MessageSquare className="h-4 w-4" />,
+    icon: MessageSquare,
   },
   {
     label: "انستجرام",
     href: "/manager-instagram-settings",
-    icon: <Instagram className="h-4 w-4" />,
+    icon: Instagram,
   },
   {
     label: "تليجرام",
     href: "/manager-telegram-settings",
-    icon: <Send className="h-4 w-4" />,
+    icon: Send,
   },
   {
     label: "تيك توك",
     href: "/manager-tiktok-settings",
-    icon: <Music2 className="h-4 w-4" />,
+    icon: Music2,
     status: "new",
   },
 ]
@@ -150,27 +148,27 @@ export const supportAgentNavigation: NavigationItem[] = [
   {
     label: "لوحة التحكم",
     href: "/agent-dashboard",
-    icon: <LayoutDashboard className="h-4 w-4" />,
+    icon: LayoutDashboard,
   },
   {
     label: "الطابور",
     href: "/agent-queue",
-    icon: <ClipboardList className="h-4 w-4" />,
+    icon: ClipboardList,
   },
   {
     label: "تذاكري",
     href: "/agent-tickets",
-    icon: <Ticket className="h-4 w-4" />,
+    icon: Ticket,
   },
   {
     label: "طلبات التمديد",
     href: "/agent-extension-requests",
-    icon: <Clock className="h-4 w-4" />,
+    icon: Clock,
   },
   {
     label: "قاعدة المعرفة",
     href: "/agent-knowledge",
-    icon: <ClipboardList className="h-4 w-4" />,
+    icon: ClipboardList,
   },
 ]
 
@@ -178,17 +176,17 @@ export const customerNavigation: NavigationItem[] = [
   {
     label: "تذاكري",
     href: "/my-tickets",
-    icon: <Ticket className="h-4 w-4" />,
+    icon: Ticket,
   },
   {
     label: "طلب جديد",
     href: "/my-tickets/new",
-    icon: <Upload className="h-4 w-4" />,
+    icon: Upload,
   },
   {
     label: "الملف الشخصي",
     href: "/my-profile",
-    icon: <Users className="h-4 w-4" />,
+    icon: Users,
   },
 ]
 

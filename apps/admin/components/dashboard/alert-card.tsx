@@ -6,8 +6,9 @@
 
 'use client'
 
-import { motion } from 'framer-motion'
+import { memo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { MotionDiv } from '@/components/lazy'
 import { AlertTriangle, TrendingUp, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -47,7 +48,8 @@ const typeConfig = {
     }
 }
 
-export function AlertCard({
+// PERFORMANCE: Memoized to prevent re-renders when parent updates
+export const AlertCard = memo(function AlertCard({
     type,
     count,
     title,
@@ -59,8 +61,13 @@ export function AlertCard({
     const config = typeConfig[type]
     const Icon = config.icon
 
+    // PERFORMANCE: Memoize click handler to maintain stable reference
+    const handleClick = useCallback(() => {
+        if (href) router.push(href)
+    }, [href, router])
+
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4, delay: delay / 1000 }}
@@ -69,7 +76,7 @@ export function AlertCard({
                 config.bg,
                 config.border
             )}
-            onClick={() => href && router.push(href)}
+            onClick={handleClick}
         >
             <div className="flex items-center gap-3">
                 <div className={cn('rounded-lg p-2', config.iconBg)}>
@@ -80,7 +87,7 @@ export function AlertCard({
                     <p className="text-sm text-muted-foreground">{description}</p>
                 </div>
             </div>
-            <motion.div
+            <MotionDiv
                 className={cn('text-2xl font-bold', config.countColor)}
                 initial={{ scale: 0.5 }}
                 animate={{ scale: 1 }}
@@ -92,9 +99,12 @@ export function AlertCard({
                 }}
             >
                 {count}
-            </motion.div>
-        </motion.div>
+            </MotionDiv>
+        </MotionDiv>
     )
-}
+})
+
+// Display name for debugging
+AlertCard.displayName = 'AlertCard'
 
 export default AlertCard

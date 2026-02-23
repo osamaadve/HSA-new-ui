@@ -12,7 +12,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { MotionDiv, AnimatePresence } from '@/components/lazy'
 import { useRouter } from 'next/navigation'
 import {
     AlertTriangle, Clock, TrendingUp, RefreshCw,
@@ -261,7 +261,7 @@ export default function ManagerEscalationsPage() {
 
     return (
         <>
-            <motion.div
+            <MotionDiv
                 className="space-y-6 p-1"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -290,7 +290,7 @@ export default function ManagerEscalationsPage() {
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0 }}
@@ -306,9 +306,9 @@ export default function ManagerEscalationsPage() {
                                 </div>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </MotionDiv>
 
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
@@ -324,9 +324,9 @@ export default function ManagerEscalationsPage() {
                                 </div>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </MotionDiv>
 
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
@@ -342,9 +342,9 @@ export default function ManagerEscalationsPage() {
                                 </div>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </MotionDiv>
 
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
@@ -360,7 +360,7 @@ export default function ManagerEscalationsPage() {
                                 </div>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </MotionDiv>
                 </div>
 
                 {/* Filters */}
@@ -429,7 +429,7 @@ export default function ManagerEscalationsPage() {
                                 </p>
                             </div>
                         ) : (
-                            <motion.div
+                            <MotionDiv
                                 className="divide-y"
                                 variants={containerVariants}
                                 initial="hidden"
@@ -442,7 +442,7 @@ export default function ManagerEscalationsPage() {
                                     const TypeIcon = typeCfg.icon
 
                                     return (
-                                        <motion.div
+                                        <MotionDiv
                                             key={escalation.id}
                                             variants={itemVariants}
                                             className={cn(
@@ -567,14 +567,14 @@ export default function ManagerEscalationsPage() {
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
-                                        </motion.div>
+                                        </MotionDiv>
                                     )
                                 })}
-                            </motion.div>
+                            </MotionDiv>
                         )}
                     </CardContent>
                 </Card>
-            </motion.div>
+            </MotionDiv>
             {/* SLA Override Dialog */}
             <Dialog open={overrideDialogOpen} onOpenChange={setOverrideDialogOpen}>
                 <DialogContent className="sm:max-w-md">

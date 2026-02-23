@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, ReactNode } from 'react'
+import { createContext, useContext, ReactNode, useCallback, useMemo } from 'react'
 
 export interface TenantData {
   id: string
@@ -15,6 +15,7 @@ export interface TenantData {
       primaryColor?: string
       secondaryColor?: string
       companyName?: string
+      [key: string]: string | undefined
     }
     theme?: 'light' | 'dark' | 'system'
     language?: string
@@ -75,22 +76,23 @@ export function TenantProvider({ children, initialTenant }: TenantProviderProps)
 
   const isMultiTenant = tenant?.mode === 'multi'
 
-  const hasFeature = (feature: string): boolean => {
+  // PERFORMANCE: Memoize helper functions to prevent re-creation on every render
+  const hasFeature = useCallback((feature: string): boolean => {
     if (!tenant) return false
     return Boolean(tenant.features[feature])
-  }
+  }, [tenant])
 
-  const getLimit = (limitType: string): number | undefined => {
+  const getLimit = useCallback((limitType: string): number | undefined => {
     if (!tenant) return undefined
     return tenant.limits[limitType]
-  }
+  }, [tenant])
 
-  const getBrandingValue = (key: string): string | undefined => {
+  const getBrandingValue = useCallback((key: string): string | undefined => {
     if (!tenant) return undefined
     return tenant.settings.branding?.[key]
-  }
+  }, [tenant])
 
-  const isFeatureEnabled = (feature: string): boolean => {
+  const isFeatureEnabled = useCallback((feature: string): boolean => {
     if (!tenant) return false
     
     // Check if feature is explicitly enabled
@@ -127,10 +129,25 @@ export function TenantProvider({ children, initialTenant }: TenantProviderProps)
 
     const tierLevel = tenant.subscription_tier as keyof typeof tierFeatures
     return tierFeatures[tierLevel]?.includes(feature) || false
-  }
+  }, [tenant])
 
-  const canAccessFeature = (feature: string, userRole?: string): boolean => {
-    if (!isFeatureEnabled(feature)) return false
+  const canAccessFeature = useCallback((feature: string, userRole?: string): boolean => {
+    if (!tenant) return false
+    
+    // Check if feature is enabled first
+    const featureEnabled = (() => {
+      if (tenant.features[feature] === true) return true
+      if (tenant.features[feature] === false) return false
+      const tierFeatures = {
+        basic: ['tickets', 'users', 'teams'],
+        professional: ['tickets', 'users', 'teams', 'file_upload', 'ai_chat', 'api_access'],
+        enterprise: ['tickets', 'users', 'teams', 'file_upload', 'ai_chat', 'api_access', 'white_label', 'custom_domain', 'sla_automation']
+      }
+      const tierLevel = tenant.subscription_tier as keyof typeof tierFeatures
+      return tierFeatures[tierLevel]?.includes(feature) || false
+    })()
+    
+    if (!featureEnabled) return false
     
     // Role-based feature access
     const roleFeatureAccess = {
@@ -163,9 +180,10 @@ export function TenantProvider({ children, initialTenant }: TenantProviderProps)
     if (allowedFeatures.includes('*')) return true
     
     return allowedFeatures.includes(feature)
-  }
+  }, [tenant])
 
-  const contextValue: TenantContextType = {
+  // PERFORMANCE: Memoize context value to prevent consumer re-renders
+  const contextValue = useMemo<TenantContextType>(() => ({
     tenant,
     isMultiTenant,
     hasFeature,
@@ -173,7 +191,7 @@ export function TenantProvider({ children, initialTenant }: TenantProviderProps)
     getBrandingValue,
     isFeatureEnabled,
     canAccessFeature
-  }
+  }), [tenant, isMultiTenant, hasFeature, getLimit, getBrandingValue, isFeatureEnabled, canAccessFeature])
 
   return (
     <TenantContext.Provider value={contextValue}>

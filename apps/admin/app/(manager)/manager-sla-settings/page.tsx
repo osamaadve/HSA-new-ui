@@ -12,7 +12,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/app/providers'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import {
     Clock, Settings, AlertTriangle, Calendar, RefreshCw,
     Save, Loader2, Building2, Timer, Bell, ChevronRight,
@@ -398,10 +398,7 @@ export default function ManagerSLASettingsPage() {
 
             const data = await response.json()
 
-            console.log('🔍 Manager Teams API Response:', data)
-
             if (data?.success && data?.teams) {
-                console.log('✅ Teams found:', data.teams.length)
                 // Transform teams to include SLA settings
                 const teamsWithSLA = data.teams.map((team: any) => ({
                     id: team.id,
@@ -411,10 +408,7 @@ export default function ManagerSLASettingsPage() {
                     holidays: team.settings?.holidays || [],
                     timezone: team.settings?.timezone || 'Asia/Riyadh'
                 }))
-                console.log('📋 Transformed teams:', teamsWithSLA)
                 setManagerTeams(teamsWithSLA)
-            } else {
-                console.log('⚠️ No teams or unsuccessful response:', data)
             }
         } catch (error: any) {
             console.error('❌ Error loading manager teams:', error)
@@ -733,7 +727,7 @@ export default function ManagerSLASettingsPage() {
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="container mx-auto py-6 space-y-6"
@@ -1635,6 +1629,6 @@ export default function ManagerSLASettingsPage() {
                     />
                 </TabsContent>
             </Tabs>
-        </motion.div>
+        </MotionDiv>
     )
 }

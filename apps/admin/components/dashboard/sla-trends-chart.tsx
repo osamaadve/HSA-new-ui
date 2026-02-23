@@ -8,7 +8,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import { TrendingUp, Calendar } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -110,7 +110,7 @@ export function SLATrendsChart({
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
@@ -180,7 +180,7 @@ export function SLATrendsChart({
                     )}
                 </CardContent>
             </Card>
-        </motion.div>
+        </MotionDiv>
     )
 }
 

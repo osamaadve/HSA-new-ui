@@ -14,7 +14,7 @@ function ProfileContent() {
   const { user, updateUser } = useAuth()
   const { tenant } = useTenant()
   const { primaryColor } = useTenantBranding()
-  const { addToast } = useToast()
+  const { showToast } = useToast()
 
   const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -47,7 +47,6 @@ function ProfileContent() {
     try {
       await updateUser({
         name: formData.name,
-        phone: formData.phone,
         avatar_url: formData.avatar_url,
         settings: {
           ...user.settings,
@@ -58,18 +57,10 @@ function ProfileContent() {
         }
       })
 
-      addToast({
-        type: 'success',
-        title: 'تم تحديث الملف الشخصي',
-        description: 'تم تحديث ملفك الشخصي بنجاح.'
-      })
+      showToast('تم تحديث ملفك الشخصي بنجاح', 'success')
       setIsEditing(false)
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'فشل التحديث',
-        description: 'فشل تحديث الملف الشخصي. يرجى المحاولة مرة أخرى.'
-      })
+      showToast('فشل تحديث الملف الشخصي. يرجى المحاولة مرة أخرى', 'error')
     } finally {
       setLoading(false)
     }
@@ -79,20 +70,12 @@ function ProfileContent() {
     e.preventDefault()
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      addToast({
-        type: 'error',
-        title: 'كلمات المرور غير متطابقة',
-        description: 'كلمة المرور الجديدة والتأكيد غير متطابقين.'
-      })
+      showToast('كلمة المرور الجديدة والتأكيد غير متطابقين', 'error')
       return
     }
 
     if (passwordData.newPassword.length < 8) {
-      addToast({
-        type: 'error',
-        title: 'كلمة المرور قصيرة',
-        description: 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.'
-      })
+      showToast('يجب أن تكون كلمة المرور 8 أحرف على الأقل', 'error')
       return
     }
 
@@ -101,11 +84,7 @@ function ProfileContent() {
     try {
       // Here you would call your password change API
       // For now, just show success
-      addToast({
-        type: 'success',
-        title: 'تم تغيير كلمة المرور',
-        description: 'تم تغيير كلمة المرور بنجاح.'
-      })
+      showToast('تم تغيير كلمة المرور بنجاح', 'success')
 
       setPasswordData({
         currentPassword: '',
@@ -113,11 +92,7 @@ function ProfileContent() {
         confirmPassword: ''
       })
     } catch (error) {
-      addToast({
-        type: 'error',
-        title: 'فشل تغيير كلمة المرور',
-        description: 'فشل تغيير كلمة المرور. يرجى المحاولة مرة أخرى.'
-      })
+      showToast('فشل تغيير كلمة المرور. يرجى المحاولة مرة أخرى', 'error')
     } finally {
       setLoading(false)
     }
@@ -181,7 +156,7 @@ function ProfileContent() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">آخر دخول:</span>
-                  <span>{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'لم يسجل'}</span>
+                  <span>{(user as any).last_login ? new Date((user as any).last_login).toLocaleDateString() : 'لم يسجل'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">عضو منذ:</span>

@@ -7,7 +7,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import { Settings, RefreshCw, Users2, Loader2, AlertCircle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -63,7 +63,7 @@ export default function ManagerEscalationSettingsPage() {
     const selectedTeam = teams.find(t => t.id === selectedTeamId)
 
     return (
-        <motion.div
+        <MotionDiv
             className="space-y-6 p-1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -161,6 +161,6 @@ export default function ManagerEscalationSettingsPage() {
                     )}
                 </div>
             )}
-        </motion.div>
+        </MotionDiv>
     )
 }

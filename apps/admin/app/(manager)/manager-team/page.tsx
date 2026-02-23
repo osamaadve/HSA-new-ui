@@ -13,7 +13,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { MotionDiv, AnimatePresence, staggerContainerVariants, slideUpVariants } from '@/components/lazy'
 import {
     Users2, Search, RefreshCw, Monitor, Coffee, Clock,
     Filter, ChevronDown, Star, MessageSquare, CheckCircle2,
@@ -214,7 +214,7 @@ export default function ManagerTeamPage() {
     const hasActiveFilters = searchQuery || selectedStatus || selectedWorkload || selectedTeam
 
     return (
-        <motion.div
+        <MotionDiv
             className="space-y-6 p-1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -428,7 +428,7 @@ export default function ManagerTeamPage() {
                             </h2>
                         )}
 
-                        <motion.div
+                        <MotionDiv
                             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
                             variants={containerVariants}
                             initial="hidden"
@@ -443,7 +443,7 @@ export default function ManagerTeamPage() {
                                 const StatusIcon = statusCfg.icon
 
                                 return (
-                                    <motion.div
+                                    <MotionDiv
                                         key={member.id}
                                         variants={cardVariants}
                                         layout
@@ -546,10 +546,10 @@ export default function ManagerTeamPage() {
                                                 </div>
                                             </CardContent>
                                         </Card>
-                                    </motion.div>
+                                    </MotionDiv>
                                 )
                             })}
-                        </motion.div>
+                        </MotionDiv>
                     </div>
                 ))
             )}
@@ -643,6 +643,6 @@ export default function ManagerTeamPage() {
                     )}
                 </DialogContent>
             </Dialog>
-        </motion.div>
+        </MotionDiv>
     )
 }

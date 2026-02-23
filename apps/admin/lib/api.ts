@@ -234,39 +234,50 @@ export interface SortParams {
 
 export type QueryParams = PaginationParams & FilterParams & SortParams
 
+// Singleton Supabase client for ApiClient
+let apiClientSupabase: ReturnType<typeof createSupabaseClient> | null = null
+
+function getApiClientSupabase() {
+  if (!apiClientSupabase) {
+    apiClientSupabase = createSupabaseClient()
+  }
+  return apiClientSupabase
+}
+
 // Base API Client Class
 export class ApiClient {
-  private supabase = createSupabaseClient()
-  private retryCount = 0
+  private supabase = getApiClientSupabase() // Use singleton Supabase client
 
+  /**
+   * Handle API request with retry logic
+   * @param operation - The async operation to execute
+   * @param retryCount - Current retry count (passed as parameter to avoid concurrent request interference)
+   */
   private async handleRequest<T>(
     operation: () => Promise<{ data: T | null; error: any }>,
-    retryOnFailure = true
+    retryCount = 0
   ): Promise<ApiResponse<T>> {
     try {
       const result = await operation()
 
       if (result.error) {
-        if (retryOnFailure && this.retryCount < MAX_RETRY_ATTEMPTS && this.shouldRetry(result.error)) {
-          this.retryCount++
-          await this.delay(RETRY_DELAY * this.retryCount)
-          return this.handleRequest(operation, false)
+        // Retry logic with count passed as parameter (fixes concurrent request bug)
+        if (retryCount < MAX_RETRY_ATTEMPTS && this.shouldRetry(result.error)) {
+          await this.delay(RETRY_DELAY * (retryCount + 1))
+          return this.handleRequest(operation, retryCount + 1)
         }
 
-        this.retryCount = 0
         return {
           error: result.error.message || 'An error occurred',
           data: undefined
         }
       }
 
-      this.retryCount = 0
       return {
         data: result.data ?? undefined,
         message: 'Success'
       }
     } catch (error) {
-      this.retryCount = 0
       return {
         error: error instanceof Error ? error.message : 'Unknown error occurred'
       }

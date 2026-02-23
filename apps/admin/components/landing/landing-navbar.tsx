@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { motion, useScroll, useMotionValueEvent } from 'framer-motion'
+// Motion components removed - using CSS animations instead
 import { useTheme } from 'next-themes'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
@@ -14,13 +14,17 @@ export function LandingNavbar() {
     const [scrolled, setScrolled] = React.useState(false)
     const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
     const [user, setUser] = React.useState<any>(null)
-    const { scrollY } = useScroll()
     const { theme, resolvedTheme } = useTheme()
     const supabase = createClientComponentClient()
 
-    useMotionValueEvent(scrollY, 'change', (latest) => {
-        setScrolled(latest > 50)
-    })
+    // Use standard scroll event instead of framer-motion hooks
+    React.useEffect(() => {
+        const handleScroll = () => {
+            setScrolled(window.scrollY > 50)
+        }
+        window.addEventListener('scroll', handleScroll, { passive: true })
+        return () => window.removeEventListener('scroll', handleScroll)
+    }, [])
 
     React.useEffect(() => {
         const getUser = async () => {
@@ -38,16 +42,13 @@ export function LandingNavbar() {
     ]
 
     return (
-        <motion.header
+        <header
             className={cn(
-                'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b',
+                'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b animate-in slide-in-from-top',
                 scrolled
                     ? 'bg-background/80 backdrop-blur-md border-border/40 shadow-sm'
                     : 'bg-transparent border-transparent'
             )}
-            initial={{ y: -100 }}
-            animate={{ y: 0 }}
-            transition={{ duration: 0.5 }}
             dir="rtl"
         >
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -128,11 +129,8 @@ export function LandingNavbar() {
 
             {/* Mobile Menu */}
             {mobileMenuOpen && (
-                <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="md:hidden bg-background border-b border-border/40"
+                <div
+                    className="md:hidden bg-background border-b border-border/40 animate-in fade-in slide-in-from-top duration-200"
                 >
                     <div className="px-4 py-4 space-y-4 text-right">
                         {navLinks.map((link) => (
@@ -171,8 +169,8 @@ export function LandingNavbar() {
                             )}
                         </div>
                     </div>
-                </motion.div>
+                </div>
             )}
-        </motion.header>
+        </header>
     )
 }

@@ -11,7 +11,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { MotionDiv, AnimatePresence } from '@/components/lazy'
 import {
     MessageSquare, Search, RefreshCw, ChevronDown,
     User, Clock, Lock, Send, ArrowRight, UserPlus, AlertTriangle,
@@ -412,7 +412,7 @@ export default function ConversationMonitoringPage() {
     }
 
     return (
-        <motion.div
+        <MotionDiv
             className="space-y-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -573,7 +573,7 @@ export default function ConversationMonitoringPage() {
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     <AnimatePresence mode="popLayout">
                         {filteredConversations.map((conv, index) => (
-                            <motion.div
+                            <MotionDiv
                                 key={conv.id}
                                 layout
                                 initial={{ opacity: 0, y: 20 }}
@@ -641,7 +641,7 @@ export default function ConversationMonitoringPage() {
                                         </div>
                                     </CardContent>
                                 </Card>
-                            </motion.div>
+                            </MotionDiv>
                         ))}
                     </AnimatePresence>
                 </div>
@@ -740,7 +740,7 @@ export default function ConversationMonitoringPage() {
                                             // Render system messages as dividers
                                             if (isSystemMessage) {
                                                 return (
-                                                    <motion.div
+                                                    <MotionDiv
                                                         key={message.id}
                                                         initial={{ opacity: 0, y: 10 }}
                                                         animate={{ opacity: 1, y: 0 }}
@@ -754,13 +754,13 @@ export default function ConversationMonitoringPage() {
                                                             </span>
                                                         </div>
                                                         <div className="flex-1 border-t border-muted" />
-                                                    </motion.div>
+                                                    </MotionDiv>
                                                 )
                                             }
 
                                             // Regular messages
                                             return (
-                                                <motion.div
+                                                <MotionDiv
                                                     key={message.id}
                                                     initial={{ opacity: 0, y: 10 }}
                                                     animate={{ opacity: 1, y: 0 }}
@@ -809,7 +809,7 @@ export default function ConversationMonitoringPage() {
                                                             <span>{formatTime(message.created_at)}</span>
                                                         </div>
                                                     </div>
-                                                </motion.div>
+                                                </MotionDiv>
                                             )
                                         })}
                                         <div ref={messagesEndRef} />
@@ -969,6 +969,6 @@ export default function ConversationMonitoringPage() {
                     </div>
                 </DialogContent>
             </Dialog>
-        </motion.div>
+        </MotionDiv>
     )
 }

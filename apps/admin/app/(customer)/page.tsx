@@ -1,22 +1,12 @@
 /**
- * Customer Portal Home - Redirect to Tickets
+ * Customer Portal Home - Server-side Redirect to Tickets
+ * 
+ * PERFORMANCE: Uses server-side redirect instead of client-side
+ * for instant navigation without JS hydration.
  */
 
-'use client'
-
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { redirect } from 'next/navigation'
 
 export default function CustomerHomePage() {
-    const router = useRouter()
-
-    useEffect(() => {
-        router.replace('/my-tickets')
-    }, [router])
-
-    return (
-        <div className="flex h-screen items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        </div>
-    )
+    redirect('/my-tickets')
 }

@@ -7,8 +7,8 @@
 
 'use client'
 
-import { ReactNode } from 'react'
-import { motion } from 'framer-motion'
+import { ReactNode, memo } from 'react'
+import { MotionDiv } from '@/components/lazy'
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -51,7 +51,8 @@ const variantColors = {
     }
 }
 
-export function KPICard({
+// PERFORMANCE: Memoized to prevent re-renders when parent updates
+export const KPICard = memo(function KPICard({
     title,
     value,
     trend,
@@ -65,7 +66,7 @@ export function KPICard({
     const isPositiveTrend = trend !== undefined && trend >= 0
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: delay / 1000 }}
@@ -113,7 +114,7 @@ export function KPICard({
                                 const max = Math.max(...sparklineData)
                                 const height = max > 0 ? (value / max) * 100 : 0
                                 return (
-                                    <motion.div
+                                    <MotionDiv
                                         key={i}
                                         className={cn('flex-1 rounded-sm', colors.text, 'opacity-60')}
                                         style={{ backgroundColor: 'currentColor' }}
@@ -127,8 +128,11 @@ export function KPICard({
                     )}
                 </CardContent>
             </Card>
-        </motion.div>
+        </MotionDiv>
     )
-}
+})
+
+// Display name for debugging
+KPICard.displayName = 'KPICard'
 
 export default KPICard

@@ -38,13 +38,14 @@ export const swrPresets = {
   /**
    * Dashboard data - frequent updates, short cache
    * - 30 second deduplication
-   * - Revalidate on focus
+   * - No revalidate on focus (use real-time subscriptions instead)
    * - Revalidate on reconnect
    */
   dashboard: {
     dedupingInterval: 30000, // 30 seconds
-    revalidateOnFocus: true,
+    revalidateOnFocus: false, // Use real-time subscriptions for updates
     revalidateOnReconnect: true,
+    focusThrottleInterval: 60000, // 1 minute throttle if focus revalidation is needed
     refreshInterval: 0, // No automatic polling
     errorRetryCount: 3,
     errorRetryInterval: 5000,
@@ -89,13 +90,14 @@ export const swrPresets = {
   /**
    * User-specific data - moderate updates, medium cache
    * - 1 minute deduplication
-   * - Revalidate on focus
+   * - No revalidate on focus (throttled)
    * - Revalidate on reconnect
    */
   userSpecific: {
     dedupingInterval: 60000, // 1 minute
-    revalidateOnFocus: true,
+    revalidateOnFocus: false,
     revalidateOnReconnect: true,
+    focusThrottleInterval: 120000, // 2 minute throttle
     refreshInterval: 0,
     errorRetryCount: 3,
     errorRetryInterval: 5000,
@@ -124,12 +126,17 @@ export const swrPresets = {
 /**
  * Global SWR configuration
  * Applied to all useSWR hooks unless overridden
+ * 
+ * Performance optimizations:
+ * - revalidateOnFocus: false - prevents burst of requests on tab switch
+ * - focusThrottleInterval: 60000 - throttles focus refetches to once per minute
  */
 export const globalSWRConfig: SWRConfiguration = {
   fetcher: defaultFetcher,
   dedupingInterval: 30000, // Default 30 second deduplication
-  revalidateOnFocus: true,
+  revalidateOnFocus: false, // Disabled to prevent tab-switch refetch bursts
   revalidateOnReconnect: true,
+  focusThrottleInterval: 60000, // Throttle focus refetches to once per minute
   shouldRetryOnError: true,
   errorRetryCount: 3,
   errorRetryInterval: 5000,

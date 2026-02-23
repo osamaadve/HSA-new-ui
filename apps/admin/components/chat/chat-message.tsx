@@ -1,10 +1,16 @@
 "use client"
 
-import ReactMarkdown from "react-markdown"
+import dynamic from "next/dynamic"
 import remarkGfm from "remark-gfm"
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism"
 import { cn } from "@/lib/utils"
+
+// Lazy load heavy markdown and syntax highlighter components
+const ReactMarkdown = dynamic(() => import("react-markdown"), { ssr: false })
+const SyntaxHighlighter = dynamic(
+  () => import("react-syntax-highlighter").then((mod) => mod.Prism),
+  { ssr: false }
+)
 import { ThumbsUp, ThumbsDown, Check, ExternalLink, Copy, Clock, Loader2, AlertCircle } from "lucide-react"
 import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"

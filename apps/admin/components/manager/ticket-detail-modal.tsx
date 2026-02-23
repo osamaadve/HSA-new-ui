@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { StatusHistoryTimeline } from "@/components/tickets/status-history-timeline"
 import { TransferHistory } from "@/components/manager/transfer-history"
-import { motion, AnimatePresence } from "framer-motion"
+import { MotionDiv, AnimatePresence } from "@/components/lazy"
 import {
     X, Clock, User, Users, Tag, Calendar, MessageSquare,
     AlertTriangle, CheckCircle2, Loader2, ChevronLeft, ExternalLink,
@@ -502,7 +502,7 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
             {open && (
                 <>
                     {/* Backdrop */}
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -511,7 +511,7 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                     />
 
                     {/* Slide-over Panel */}
-                    <motion.div
+                    <MotionDiv
                         initial={{ x: '100%' }}
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
@@ -993,7 +993,7 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                 <p className="text-muted-foreground">التذكرة غير موجودة</p>
                             </div>
                         )}
-                    </motion.div>
+                    </MotionDiv>
                 </>
             )
             }

@@ -1,9 +1,12 @@
 "use client"
 
 import { useMemo } from "react"
-import ReactMarkdown from "react-markdown"
+import dynamic from "next/dynamic"
 import remarkGfm from "remark-gfm"
 import { cn } from "@/lib/utils"
+
+// Lazy load heavy markdown component
+const ReactMarkdown = dynamic(() => import("react-markdown"), { ssr: false })
 import { Clock } from "lucide-react"
 import { RichCard, RichCardCarousel } from "./rich-card"
 import type { RichCardData } from "@/lib/chat/formatters"

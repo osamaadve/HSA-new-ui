@@ -13,7 +13,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { motion } from 'framer-motion'
+import { MotionDiv, MotionSpan, staggerContainerVariants, slideUpVariants } from '@/components/lazy'
 import {
     TrendingUp, TrendingDown, Clock, CheckCircle2,
     AlertTriangle, BarChart3, PieChart as PieChartIcon,
@@ -167,7 +167,7 @@ export default function ManagerAnalyticsPage() {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `analytics-${dateRange.from.toISOString().split('T')[0]}-${dateRange.to.toISOString().split('T')[0]}.json`
+        a.download = `analytics-${dateRange.start.toISOString().split('T')[0]}-${dateRange.end.toISOString().split('T')[0]}.json`
         a.click()
         URL.revokeObjectURL(url)
     }
@@ -206,14 +206,14 @@ export default function ManagerAnalyticsPage() {
     if (!data) return null
 
     return (
-        <motion.div
+        <MotionDiv
             className="space-y-6 p-1"
             variants={containerVariants}
             initial="hidden"
             animate="visible"
         >
             {/* Header */}
-            <motion.div
+            <MotionDiv
                 className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
                 variants={itemVariants}
             >
@@ -244,11 +244,11 @@ export default function ManagerAnalyticsPage() {
                         <Download className="h-4 w-4" />
                     </Button>
                 </div>
-            </motion.div>
+            </MotionDiv>
 
             {/* KPI Cards */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
@@ -263,9 +263,9 @@ export default function ManagerAnalyticsPage() {
                             </div>
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
 
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
@@ -280,9 +280,9 @@ export default function ManagerAnalyticsPage() {
                             </div>
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
 
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
@@ -297,9 +297,9 @@ export default function ManagerAnalyticsPage() {
                             </div>
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
 
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-200/50">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
@@ -314,13 +314,13 @@ export default function ManagerAnalyticsPage() {
                             </div>
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
             </div>
 
             {/* Charts Row */}
             <div className="grid gap-6 lg:grid-cols-2">
                 {/* Ticket Volume Chart */}
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -348,10 +348,10 @@ export default function ManagerAnalyticsPage() {
                             />
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
 
                 {/* SLA Compliance */}
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -375,7 +375,7 @@ export default function ManagerAnalyticsPage() {
                                             fill="none"
                                             className="text-muted-foreground/20"
                                         />
-                                        <motion.circle
+                                        <circle
                                             cx="80"
                                             cy="80"
                                             r="70"
@@ -384,20 +384,13 @@ export default function ManagerAnalyticsPage() {
                                             fill="none"
                                             strokeDasharray={`${(data.sla_compliance?.percentage ?? 0) * 4.4} 440`}
                                             strokeLinecap="round"
-                                            initial={{ strokeDasharray: '0 440' }}
-                                            animate={{ strokeDasharray: `${(data.sla_compliance?.percentage ?? 0) * 4.4} 440` }}
-                                            transition={{ duration: 1, ease: 'easeOut' }}
+                                            style={{ transition: 'stroke-dasharray 1s ease-out' }}
                                         />
                                     </svg>
                                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                        <motion.span
-                                            className="text-3xl font-bold"
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            transition={{ delay: 0.5 }}
-                                        >
+                                        <span className="text-3xl font-bold">
                                             {data.sla_compliance?.percentage ?? 0}%
-                                        </motion.span>
+                                        </span>
                                         <span className="text-sm text-muted-foreground">نسبة الالتزام</span>
                                     </div>
                                 </div>
@@ -422,13 +415,13 @@ export default function ManagerAnalyticsPage() {
                             </div>
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
             </div>
 
             {/* Distribution Charts */}
             <div className="grid gap-6 lg:grid-cols-2">
                 {/* Priority Distribution */}
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card>
                         <CardHeader>
                             <div className="flex items-center gap-2">
@@ -447,10 +440,10 @@ export default function ManagerAnalyticsPage() {
                             />
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
 
                 {/* Status Distribution */}
-                <motion.div variants={itemVariants}>
+                <MotionDiv variants={itemVariants}>
                     <Card>
                         <CardHeader>
                             <div className="flex items-center gap-2">
@@ -469,11 +462,11 @@ export default function ManagerAnalyticsPage() {
                             />
                         </CardContent>
                     </Card>
-                </motion.div>
+                </MotionDiv>
             </div>
 
             {/* Team Performance Table */}
-            <motion.div variants={itemVariants}>
+            <MotionDiv variants={itemVariants}>
                 <Card>
                     <CardHeader>
                         <div className="flex items-center gap-2">
@@ -546,7 +539,7 @@ export default function ManagerAnalyticsPage() {
                         </Table>
                     </CardContent>
                 </Card>
-            </motion.div>
-        </motion.div>
+            </MotionDiv>
+        </MotionDiv>
     )
 }

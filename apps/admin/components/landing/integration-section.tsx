@@ -1,7 +1,7 @@
 'use client'
 
-import { SectionContainer, FadeIn, GradientText } from './shared-ui'
 import { motion } from 'framer-motion'
+import { SectionContainer, FadeIn, GradientText } from './shared-ui'
 import { MessageCircle, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 

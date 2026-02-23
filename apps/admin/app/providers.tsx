@@ -1,9 +1,9 @@
 'use client'
 
-import React, { createContext, useContext, ReactNode, useState, useEffect, useRef } from 'react'
+import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js' // Used in context typing
-import { CSRFProvider, useSecureFetch } from '@/lib/security/csrf-provider'
+import { CSRFProvider, useCSRF, useSecureFetch } from '@/lib/security/csrf-provider'
 import { getSessionManager, formatTimeLeft } from '@/lib/security/session-manager'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
@@ -98,7 +98,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionInfo, setSessionInfo] = useState<any>(null)
   // Use the shared Supabase client from context to prevent duplicate token refresh calls
   const supabase = useSupabase()
-  const [csrfToken, setCsrfToken] = useState<string | null>(null)
+  // ✅ FIX: Use CSRF token from CSRFProvider instead of fetching separately
+  const { token: csrfToken } = useCSRF()
   const [sessionManager] = useState(() => getSessionManager())
   const router = useRouter()
   
@@ -165,7 +166,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
             // Handle session warnings (5 min before expiry)
             sessionManager.onWarning((timeLeft) => {
-              console.log(`Session expiring in ${formatTimeLeft(timeLeft)}`)
+              // Session warning handled silently
             })
 
             // Handle session expiry
@@ -184,30 +185,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false)
     }
 
-    // ✅ OPTIMIZATION: Fetch CSRF token in parallel with session initialization
-    const fetchCSRFToken = async () => {
-      try {
-        const response = await fetch('/api/auth/csrf', { cache: 'no-store' })
-        if (response.ok) {
-          const data = await response.json()
-          setCsrfToken(data.token)
-        }
-      } catch (error) {
-        console.error('Failed to fetch CSRF token:', error)
-      }
-    }
-    
-    // Execute both in parallel to reduce initialization time
-    Promise.all([
-      getInitialSession(),
-      fetchCSRFToken()
-    ])
+    // ✅ FIX: CSRF token is now fetched by CSRFProvider (no duplicate fetch)
+    // Just run session initialization
+    getInitialSession()
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('Auth state change:', event, session ? 'has session' : 'no session')
-        
         if (event === 'SIGNED_IN' && session?.user) {
           // Role priority: app_metadata.tenant_role > user_metadata.role > 'customer'
           const userRole = session.user.app_metadata?.tenant_role ||
@@ -251,22 +235,22 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   // ✅ SECURITY: Use new login API with account lockout and session management
   const signIn = async (email: string, password: string, rememberMe?: boolean) => {
     try {
-      // Get CSRF token - ensure we have a valid token before proceeding
-      let tokenToUse: string = csrfToken || ''
-      if (!tokenToUse) {
-        const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' })
-        if (csrfResponse.ok) {
-          const data = await csrfResponse.json()
-          tokenToUse = data.token
-          setCsrfToken(data.token)
-        } else {
-          console.error('Failed to fetch CSRF token:', csrfResponse.status)
-          return { error: 'Failed to initialize security token. Please refresh the page.' }
+      // ✅ FIX: Use CSRF token from context, with fallback fetch if not available
+      let token = csrfToken
+      if (!token) {
+        // Fallback: fetch token directly if context token not ready
+        try {
+          const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'include' })
+          if (csrfResponse.ok) {
+            const csrfData = await csrfResponse.json()
+            token = csrfData.token
+          }
+        } catch (e) {
+          console.error('Failed to fetch CSRF token:', e)
         }
       }
 
-      if (!tokenToUse) {
-        console.error('No CSRF token available')
+      if (!token) {
         return { error: 'Security token not available. Please refresh the page.' }
       }
 
@@ -275,7 +259,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-CSRF-Token': tokenToUse
+          'X-CSRF-Token': token
         },
         body: JSON.stringify({ email, password, rememberMe })
       })
@@ -387,18 +371,19 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // PERFORMANCE: Memoize context value to prevent consumer re-renders
+  const authValue = useMemo(() => ({
+    user,
+    loading,
+    signIn,
+    signOut,
+    updateUser,
+    sessionInfo,
+    extendSession
+  }), [user, loading, sessionInfo])
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        signIn,
-        signOut,
-        updateUser,
-        sessionInfo,
-        extendSession
-      }}
-    >
+    <AuthContext.Provider value={authValue}>
       {children}
     </AuthContext.Provider>
   )

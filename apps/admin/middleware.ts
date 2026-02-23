@@ -4,6 +4,22 @@ import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimi
 import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect } from '@/lib/auth/route-config'
 
 // =====================================================
+// PERFORMANCE: Development-only logging
+// =====================================================
+const isDev = process.env.NODE_ENV === 'development'
+
+// Conditional logging - only logs in development
+const devLog = (message: string, ...args: any[]) => {
+  if (isDev) console.log(message, ...args)
+}
+const devWarn = (message: string, ...args: any[]) => {
+  if (isDev) console.warn(message, ...args)
+}
+const devError = (message: string, ...args: any[]) => {
+  if (isDev) console.error(message, ...args)
+}
+
+// =====================================================
 // REQUEST-SCOPED CACHE FOR PERFORMANCE OPTIMIZATION
 // =====================================================
 class RequestCache {
@@ -185,7 +201,7 @@ export async function middleware(req: NextRequest) {
           requestCache.set(cacheKey, { isAdmin: isSystemAdmin, data: systemAdminData })
         } catch (dbError) {
           // Fast-fail: Log error but don't block request
-          console.warn('System admin check failed, continuing as non-admin:', dbError)
+          devWarn('System admin check failed, continuing as non-admin:', dbError)
           requestCache.set(cacheKey, { isAdmin: false, data: null })
         }
       }
@@ -198,7 +214,7 @@ export async function middleware(req: NextRequest) {
     if (isLocalhost || isAdminSubdomain) {
       // Set system admin headers if applicable
       if (isSystemAdmin && systemAdminData && session) {
-        console.log(`✅ System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+        devLog(`✅ System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
 
         // ✅ OPTIMIZATION 6: Batch admin headers
         headerBatch.set('x-user-id', session.user.id)
@@ -254,12 +270,12 @@ export async function middleware(req: NextRequest) {
         // Determine user role from: system_admin check, JWT claims, or session metadata
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
 
-        console.log(`[RBAC] User ${session.user.email} has role: ${userRole}`)
+        devLog(`[RBAC] User ${session.user.email} has role: ${userRole}`)
 
         // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access
         if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
           const redirectPath = getUnauthorizedRedirect(userRole, req.nextUrl.pathname)
-          console.warn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
+          devWarn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
           url.pathname = redirectPath
           // Fast-fail: Return immediately without further processing
           return NextResponse.redirect(url)
@@ -271,10 +287,10 @@ export async function middleware(req: NextRequest) {
         if (userTenantId && !isSystemAdmin) {
           // Check cache first
           const cacheKey = `tenant:${userTenantId}`
-          let userTenant
+          let userTenant: TenantData | null | undefined
           
           if (requestCache.has(cacheKey)) {
-            userTenant = requestCache.get(cacheKey)
+            userTenant = requestCache.get<TenantData | null>(cacheKey)
           } else {
             // ✅ OPTIMIZATION 8: Fast-fail on tenant lookup errors
             try {
@@ -304,13 +320,13 @@ export async function middleware(req: NextRequest) {
               }
             } catch (dbError) {
               // Fast-fail: Log error but don't block request
-              console.warn('Tenant lookup failed, continuing without tenant context:', dbError)
+              devWarn('Tenant lookup failed, continuing without tenant context:', dbError)
               requestCache.set(cacheKey, null)
             }
           }
 
           if (userTenant) {
-            console.log(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
+            devLog(`[TENANT] Found tenant for localhost user: ${userTenant.name} (${userTenant.schema_name})`)
 
             // ✅ OPTIMIZATION 9: Batch tenant context headers
             headerBatch.set('x-tenant-id', userTenant.id)
@@ -337,17 +353,17 @@ export async function middleware(req: NextRequest) {
     // If user is NOT authenticated and accessing root "/", serve the tenant's landing page
     const isRootPath = pathname === '/' || pathname === ''
     if (isRootPath && !session) {
-      console.log(`[LANDING] Unauthenticated access to tenant subdomain: ${subdomain}, serving landing page`)
+      devLog(`[LANDING] Unauthenticated access to tenant subdomain: ${subdomain}, serving landing page`)
       url.pathname = `/landing/${subdomain}`
       return NextResponse.rewrite(url)
     }
 
     // For tenant subdomains, get tenant information with caching
     const cacheKey = `tenant:subdomain:${subdomain}`
-    let tenant
+    let tenant: TenantData | null | undefined
     
     if (requestCache.has(cacheKey)) {
-      tenant = requestCache.get(cacheKey)
+      tenant = requestCache.get<TenantData | null>(cacheKey)
     } else {
       // ✅ OPTIMIZATION 11: Fast-fail on tenant lookup errors
       try {
@@ -377,7 +393,7 @@ export async function middleware(req: NextRequest) {
         }
       } catch (dbError) {
         // Fast-fail: Log error and treat as tenant not found
-        console.warn('Tenant lookup failed:', dbError)
+        devWarn('Tenant lookup failed:', dbError)
         requestCache.set(cacheKey, null)
       }
     }
@@ -396,7 +412,7 @@ export async function middleware(req: NextRequest) {
         })
 
         if (!isValidClaim) {
-          console.warn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
+          devWarn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
 
           // Fast-fail: Redirect immediately without further processing
           url.pathname = '/login'
@@ -405,7 +421,7 @@ export async function middleware(req: NextRequest) {
         }
       } catch (validationError) {
         // Fast-fail: Log error and redirect to login
-        console.error('JWT validation error:', validationError)
+        devError('JWT validation error:', validationError)
         url.pathname = '/login'
         url.searchParams.set('error', 'validation_error')
         return NextResponse.redirect(url)
@@ -414,12 +430,12 @@ export async function middleware(req: NextRequest) {
 
     // ✅ SYSTEM ADMIN: Log admin access for audit
     if (isSystemAdmin && tenant) {
-      console.log(`System admin ${session?.user.email} accessing tenant: ${tenant.name} (${tenant.id})`)
+      devLog(`System admin ${session?.user.email} accessing tenant: ${tenant.name} (${tenant.id})`)
     }
 
     // Handle tenant not found or inactive
     if (!tenant) {
-      console.log(`Tenant not found for subdomain: ${subdomain}`)
+      devLog(`Tenant not found for subdomain: ${subdomain}`)
 
       // Fast-fail: Redirect immediately
       url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
@@ -462,7 +478,7 @@ export async function middleware(req: NextRequest) {
       })
     } catch (contextError) {
       // Fast-fail: Log error but continue - context will be set by API calls
-      console.warn('Failed to set tenant context, continuing:', contextError)
+      devWarn('Failed to set tenant context, continuing:', contextError)
     }
 
     // Handle authentication for protected routes
@@ -491,16 +507,16 @@ export async function middleware(req: NextRequest) {
         headerBatch.set('x-admin-level', systemAdminData.admin_level)
         headerBatch.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
 
-        console.log(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+        devLog(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
       } else {
         // Regular user: Verify tenant access with caching
         // ✅ OPTIMIZATION 15: Fast-fail on user access check errors
         try {
           const cacheKey = `user_access:${session.user.id}`
-          let userAccess
+          let userAccess: UserAccess | null | undefined
           
           if (requestCache.has(cacheKey)) {
-            userAccess = requestCache.get(cacheKey)
+            userAccess = requestCache.get<UserAccess | null>(cacheKey)
           } else {
             const { data, error } = await supabase
               .from('users')
@@ -519,7 +535,7 @@ export async function middleware(req: NextRequest) {
           }
 
           if (!userAccess) {
-            console.log(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
+            devLog(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
 
             // Fast-fail: Redirect immediately
             url.pathname = '/login'
@@ -534,7 +550,7 @@ export async function middleware(req: NextRequest) {
           // ✅ RBAC: Route-based access control for tenant users
           if (!canAccessRoute(userAccess.role, req.nextUrl.pathname)) {
             const redirectPath = getUnauthorizedRedirect(userAccess.role, req.nextUrl.pathname)
-            console.warn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
+            devWarn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
             url.pathname = redirectPath
             // Fast-fail: Return immediately
             return NextResponse.redirect(url)
@@ -542,7 +558,7 @@ export async function middleware(req: NextRequest) {
 
         } catch (userError) {
           // Fast-fail: Log error but continue - let the app handle authorization
-          console.warn('Error checking user access, continuing:', userError)
+          devWarn('Error checking user access, continuing:', userError)
         }
       }
     }
@@ -558,13 +574,13 @@ export async function middleware(req: NextRequest) {
     })
 
     // Log tenant access for analytics
-    console.log(`Tenant access: ${subdomain} (${tenant.name}) - User: ${session?.user?.id || 'anonymous'}`)
+    devLog(`Tenant access: ${subdomain} (${tenant.name}) - User: ${session?.user?.id || 'anonymous'}`)
 
     return res
 
   } catch (error) {
     // ✅ OPTIMIZATION 17: Fast-fail error handling
-    console.error('Middleware error:', error)
+    devError('Middleware error:', error)
 
     // Fast-fail: Don't retry - redirect immediately to error page
     url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
@@ -594,6 +610,24 @@ export const config = {
 // =====================================================
 // JWT CLAIMS UTILITIES FOR MIDDLEWARE
 // =====================================================
+
+interface TenantData {
+  id: string
+  name: string
+  schema_name: string
+  status: string
+  mode: string
+  subscription_tier: string
+  settings: Record<string, any>
+  features: Record<string, any>
+  limits: Record<string, any>
+}
+
+interface UserAccess {
+  id: string
+  role: string
+  status: string
+}
 
 interface JWTClaims {
   tenant_id?: string
@@ -626,7 +660,7 @@ function parseJWTPayload(token: string): JWTClaims {
     )
     return JSON.parse(jsonPayload)
   } catch (error) {
-    console.error('Error parsing JWT payload in middleware:', error)
+    devError('Error parsing JWT payload in middleware:', error)
     return {}
   }
 }
@@ -643,7 +677,7 @@ async function validateTenantAccess(
 
     // Basic claim validation
     if (claimedTenantId !== tenantId || claimedSchemaName !== schemaName) {
-      console.warn('JWT claims mismatch:', { claimedTenantId, tenantId, claimedSchemaName, schemaName })
+      devWarn('JWT claims mismatch:', { claimedTenantId, tenantId, claimedSchemaName, schemaName })
       return false
     }
 
@@ -656,14 +690,14 @@ async function validateTenantAccess(
       })
 
     if (error) {
-      console.error('Error validating JWT claims:', error)
+      devError('Error validating JWT claims:', error)
       return false
     }
 
     return isValid === true
 
   } catch (error) {
-    console.error('Tenant access validation error:', error)
+    devError('Tenant access validation error:', error)
     return false
   }
 }

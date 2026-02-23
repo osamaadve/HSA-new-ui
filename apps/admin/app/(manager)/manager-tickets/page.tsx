@@ -13,7 +13,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import { useRouter } from 'next/navigation'
 import {
     RefreshCw, Search, Filter,
@@ -281,7 +281,7 @@ export default function ManagerTicketsPage() {
     }
 
     return (
-        <motion.div
+        <MotionDiv
             className="space-y-6 p-1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -524,6 +524,6 @@ export default function ManagerTicketsPage() {
                 }}
                 onUpdate={() => loadTickets()}
             />
-        </motion.div>
+        </MotionDiv>
     )
 }

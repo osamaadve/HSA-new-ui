@@ -6,8 +6,8 @@
 
 'use client'
 
-import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
+import { MotionDiv } from '@/components/lazy'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -66,7 +66,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.4 }}
@@ -91,7 +91,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
                             const statusCfg = statusConfig[status]
 
                             return (
-                                <motion.div
+                                <MotionDiv
                                     key={id}
                                     className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/30"
                                     initial={{ opacity: 0, x: -20 }}
@@ -122,7 +122,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
                                         <p className="text-sm text-muted-foreground">متوسط الاستجابة</p>
                                         <p className="font-medium">{member.avg_response_time}</p>
                                     </div>
-                                </motion.div>
+                                </MotionDiv>
                             )
                         })}
 
@@ -134,7 +134,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
                     </div>
                 </CardContent>
             </Card>
-        </motion.div>
+        </MotionDiv>
     )
 }
 

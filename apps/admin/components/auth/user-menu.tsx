@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Badge, RoleBadge } from '@/components/ui/badge'
 import { useAuth } from '@/app/providers'
@@ -63,9 +64,11 @@ export function UserMenu() {
           }}
         >
           {user.avatar_url ? (
-            <img
+            <Image
               src={user.avatar_url}
               alt={user.name || 'User'}
+              width={40}
+              height={40}
               className="h-10 w-10 rounded-full object-cover"
             />
           ) : (
@@ -85,9 +88,11 @@ export function UserMenu() {
               style={{ backgroundColor: primaryColor }}
             >
               {user.avatar_url ? (
-                <img
+                <Image
                   src={user.avatar_url}
                   alt={user.name || 'User'}
+                  width={48}
+                  height={48}
                   className="h-12 w-12 rounded-full object-cover"
                 />
               ) : (

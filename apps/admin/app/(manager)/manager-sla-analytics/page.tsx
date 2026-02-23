@@ -12,7 +12,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { MotionDiv } from '@/components/lazy'
 import {
     BarChart3, TrendingUp, TrendingDown, Clock, Users, Filter,
     RefreshCw, Loader2, CheckCircle2, XCircle, AlertTriangle,
@@ -206,7 +206,7 @@ export default function SLAAnalyticsPage() {
     }
 
     return (
-        <motion.div
+        <MotionDiv
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="container mx-auto py-6 space-y-6"
@@ -586,6 +586,6 @@ export default function SLAAnalyticsPage() {
                     )}
                 </TabsContent>
             </Tabs>
-        </motion.div>
+        </MotionDiv>
     )
 }

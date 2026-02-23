@@ -1,0 +1,105 @@
+"use client"
+
+import { useState, type ReactNode } from "react"
+import { usePathname } from "next/navigation"
+import { AppHeader } from "@/components/layout/header"
+import { AppSidebar, MobileSidebar } from "@/components/layout/sidebar"
+import { systemAdminNavigation } from "@/lib/navigation"
+
+interface AdminShellProps {
+  children: ReactNode
+  userRole?: string
+}
+
+// Page metadata for breadcrumbs and titles
+const pageMetadata: Record<string, { title: string; description: string; breadcrumbs: { label: string; href?: string }[] }> = {
+  '/dashboard': {
+    title: 'لوحة التحكم',
+    description: 'نظرة عامة على النظام',
+    breadcrumbs: [{ label: 'لوحة التحكم' }]
+  },
+  '/users': {
+    title: 'إدارة المستخدمين',
+    description: 'إدارة حسابات المستخدمين والصلاحيات',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'المستخدمون' }]
+  },
+  '/teams': {
+    title: 'إدارة الفرق',
+    description: 'إدارة فرق الدعم وإعداداتها',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'الفرق' }]
+  },
+  '/tickets': {
+    title: 'إدارة التذاكر',
+    description: 'عرض وإدارة جميع التذاكر',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'التذاكر' }]
+  },
+  '/tenants': {
+    title: 'المستأجرين',
+    description: 'إدارة المستأجرين والاشتراكات',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'المستأجرين' }]
+  },
+  '/global-users': {
+    title: 'إدارة المستخدمين',
+    description: 'لوحة تحكم شاملة لإدارة المستخدمين عبر جميع المستأجرين',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'المستخدمين' }]
+  },
+  '/system-admins': {
+    title: 'مسؤولي النظام',
+    description: 'إدارة مسؤولي النظام وصلاحياتهم',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'مسؤولي النظام' }]
+  },
+  '/templates': {
+    title: 'إدارة القوالب',
+    description: 'إدارة قوالب خاصة بالصناعة لتوفير المستأجرين',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'القوالب' }]
+  },
+  '/analytics': {
+    title: 'التحليلات',
+    description: 'تحليلات وتقارير الأداء',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'التحليلات' }]
+  },
+}
+
+/**
+ * AdminShell - Shared layout shell for system admin pages
+ * 
+ * PERFORMANCE: This shell is rendered once in the layout and persists
+ * across page navigations, preventing full re-renders of sidebar/header.
+ */
+export function AdminShell({ children, userRole = 'system_admin' }: AdminShellProps) {
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const pathname = usePathname()
+  
+  // Get metadata for current page, fallback to defaults
+  const metadata = pageMetadata[pathname] || {
+    title: 'لوحة التحكم',
+    description: '',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }]
+  }
+
+  return (
+    <div className="flex min-h-screen flex-row-reverse bg-background text-foreground">
+      <AppSidebar
+        items={systemAdminNavigation}
+        activeHref={pathname}
+        isCollapsed={isSidebarCollapsed}
+        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+      />
+      <div className="flex flex-1 flex-col">
+        <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
+          <MobileSidebar items={systemAdminNavigation} activeHref={pathname} />
+          <div className="text-right">
+            <p className="text-sm font-semibold">نظام إدارة التذاكر HSA</p>
+            <p className="text-xs text-muted-foreground">منصة عربية متعددة المستأجرين</p>
+          </div>
+        </div>
+        <AppHeader
+          title={metadata.title}
+          description={metadata.description}
+          breadcrumbs={metadata.breadcrumbs}
+        />
+        <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+      </div>
+    </div>
+  )
+}
