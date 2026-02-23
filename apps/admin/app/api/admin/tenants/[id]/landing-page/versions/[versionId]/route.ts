@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, RouteParams } from '@/lib/api/with-schema-context'
 
 /**
  * DELETE /api/admin/tenants/[id]/landing-page/versions/[versionId]
  * Delete a specific version
  */
 export const DELETE = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const { versionId } = params
+    async (request: NextRequest, context, routeParams) => {
+        const versionId = (routeParams as RouteParams)?.params?.versionId
         const supabase = createSupabaseAdminClient()
 
         const { error } = await supabase

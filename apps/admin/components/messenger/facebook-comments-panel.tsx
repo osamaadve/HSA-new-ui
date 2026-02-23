@@ -99,7 +99,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
       const { data, error } = await supabase.rpc('get_pending_comments', {
         p_tenant_id: tenantId,
         p_limit: 50,
-      })
+      } as any)
 
       if (error) throw error
       setComments(data || [])
@@ -120,7 +120,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
       const { data, error } = await supabase.rpc('get_comments_stats', {
         p_tenant_id: tenantId,
         p_days: 7,
-      })
+      } as any)
 
       if (error) throw error
       setStats(data?.[0] || null)

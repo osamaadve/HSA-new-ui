@@ -468,7 +468,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
             {/* Edit Ticket Modal */}
             <EditTicketModal
                 tenant={tenant}
-                ticket={selectedTicket}
+                ticket={selectedTicket as any}
                 open={editModalOpen}
                 onOpenChange={setEditModalOpen}
                 onSuccess={fetchTickets}

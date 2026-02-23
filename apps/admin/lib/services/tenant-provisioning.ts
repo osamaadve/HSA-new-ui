@@ -3,8 +3,7 @@
  * Handles automated tenant creation and management
  */
 
-import { createServerComponentClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createSupabaseRouteHandlerClient } from '@/lib/supabase'
 import { z } from 'zod'
 
 // Types
@@ -74,7 +73,7 @@ export class TenantProvisioningService {
   private supabase
 
   constructor() {
-    this.supabase = createServerComponentClient({ cookies })
+    this.supabase = createSupabaseRouteHandlerClient()
   }
 
   /**

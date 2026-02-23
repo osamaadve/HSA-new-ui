@@ -85,7 +85,7 @@ export const StatCard = ({
   trend,
   color = "blue",
 }: StatCardProps) => {
-  const colorMap: Record<StatCardProps["color"], string> = {
+  const colorMap: Record<NonNullable<StatCardProps["color"]>, string> = {
     blue: "text-primary-600",
     green: "text-success-600",
     orange: "text-warning-600",

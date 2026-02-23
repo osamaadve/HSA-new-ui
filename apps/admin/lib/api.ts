@@ -6,16 +6,19 @@ const MAX_RETRY_ATTEMPTS = 3
 const RETRY_DELAY = 1000
 
 // API Response types
+export interface PaginationMeta {
+  total?: number
+  page?: number
+  limit?: number
+  hasMore?: boolean
+  totalPages?: number
+}
+
 export interface ApiResponse<T = any> {
   data?: T
   error?: string
   message?: string
-  meta?: {
-    total?: number
-    page?: number
-    limit?: number
-    hasMore?: boolean
-  }
+  meta?: PaginationMeta
 }
 
 // Phase 3: Tenant Admin API Response format (from Next.js API routes)

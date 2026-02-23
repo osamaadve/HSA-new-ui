@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, RouteParams } from '@/lib/api/with-schema-context'
 
 // Enhanced holiday interface
 interface Holiday {
@@ -8,10 +8,11 @@ interface Holiday {
     name: string
 }
 
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const dateToDelete = params.date // From route params
+        const params = (routeParams as RouteParams)?.params as { id?: string; date?: string } | undefined
+        const tenantId = params?.id
+        const dateToDelete = params?.date // From route params
 
         if (!dateToDelete) {
             return NextResponse.json({ error: 'Date is required' }, { status: 400 })

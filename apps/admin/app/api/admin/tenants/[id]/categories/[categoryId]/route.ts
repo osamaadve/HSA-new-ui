@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for updating a category
@@ -25,10 +25,10 @@ const updateCategorySchema = z.object({
  * VALIDATION: Subcategories (parent_id IS NOT NULL) MUST have a default_priority_id.
  * This validation checks the RESULTING state after applying the update.
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const categoryId = params.categoryId
+        const tenantId = getRouteId(routeParams)
+        const categoryId = (routeParams as RouteParams)?.params?.categoryId
 
         const body = await request.json()
         const validated = updateCategorySchema.parse(body)
@@ -86,7 +86,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_category', {
             tenant_id_param: tenantId,
             category_id_param: categoryId,
-            category_data: validated as any
+            category_data: validated as Record<string, unknown>
         })
 
         if (error) {
@@ -136,10 +136,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * DELETE /api/admin/tenants/[id]/categories/[categoryId]
  * Delete a category from tenant's isolated schema
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const categoryId = params.categoryId
+        const tenantId = getRouteId(routeParams)
+        const categoryId = (routeParams as RouteParams)?.params?.categoryId
 
         console.log('🗑️ Deleting tenant category:', {
             tenantId,

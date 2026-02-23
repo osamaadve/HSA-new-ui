@@ -6,12 +6,11 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createSupabaseRouteHandlerClient } from '@/lib/supabase'
 
 export async function GET(request: NextRequest) {
     try {
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Get current user
         const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -37,7 +36,7 @@ export async function GET(request: NextRequest) {
 
         // Get optional category filter from query params
         const { searchParams } = new URL(request.url)
-        const categoryId = searchParams.get('category_id')
+        const _categoryId = searchParams.get('category_id')
 
         // Get active services for the tenant
         // Note: Using search_tenant_services for better search/filter support

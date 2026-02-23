@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * GET /api/admin/tenants/[id]/landing-page/versions
  * List all versions for the tenant's landing page
  */
 export const GET = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         // Get config ID for this tenant
@@ -44,8 +44,8 @@ export const GET = withSystemAdminContext(
  * Create a new version snapshot
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const supabase = createSupabaseAdminClient()
 

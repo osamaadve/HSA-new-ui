@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for updating a priority
@@ -17,10 +17,10 @@ const updatePrioritySchema = z.object({
  * PATCH /api/admin/tenants/[id]/priorities/[priorityId]
  * Update a priority in tenant's isolated schema
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const priorityId = params.priorityId
+        const tenantId = getRouteId(routeParams)
+        const priorityId = (routeParams as RouteParams)?.params?.priorityId
 
         const body = await request.json()
         const validated = updatePrioritySchema.parse(body)
@@ -37,7 +37,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_priority', {
             tenant_id_param: tenantId,
             priority_id_param: priorityId,
-            priority_data: validated as any
+            priority_data: validated as Record<string, unknown>
         })
 
         if (error) {
@@ -89,10 +89,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * 
  * Returns 409 Conflict if priority has dependencies (subcategories or active tickets)
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const priorityId = params.priorityId
+        const tenantId = getRouteId(routeParams)
+        const priorityId = (routeParams as RouteParams)?.params?.priorityId
 
         console.log('🗑️ Deleting tenant priority:', {
             tenantId,

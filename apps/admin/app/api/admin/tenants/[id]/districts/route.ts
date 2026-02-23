@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const createDistrictSchema = z.object({
@@ -15,9 +15,9 @@ const createDistrictSchema = z.object({
  * GET /api/admin/tenants/[id]/districts
  * List all districts in tenant's isolated schema
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const searchParams = request.nextUrl.searchParams
         const activeOnly = searchParams.get('active_only') === 'true'
 
@@ -59,9 +59,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * POST /api/admin/tenants/[id]/districts
  * Create a new district in tenant's isolated schema
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const validated = createDistrictSchema.parse(body)
 

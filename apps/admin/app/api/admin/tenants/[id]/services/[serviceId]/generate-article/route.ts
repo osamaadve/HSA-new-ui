@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/admin/tenants/[id]/services/[serviceId]/generate-article
@@ -9,10 +9,10 @@ import { withSystemAdminContext } from '@/lib/api/with-schema-context'
  * This creates a structured KB article that can be used for AI/RAG
  * to help answer citizen questions about government services.
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const serviceId = params.serviceId
+        const tenantId = getRouteId(routeParams)
+        const serviceId = (routeParams as RouteParams)?.params?.serviceId
 
         console.log('📝 Generating KB article from service:', {
             tenantId,

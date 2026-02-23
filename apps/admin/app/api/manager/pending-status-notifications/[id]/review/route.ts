@@ -1,20 +1,16 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
-
-interface RouteParams {
-    params: { id: string }
-}
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/manager/pending-status-notifications/[id]/review
  * Manager action to reject or reassign a pending ticket
  * Body: { action: 'reject' | 'reassign', notes?: string, new_assignee_id?: string }
  */
-export const POST = withManagerContext(async (request, context, { params }: RouteParams) => {
+export const POST = withManagerContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const notificationId = params.id
+        const notificationId = getRouteId(routeParams)
 
         if (!context.tenantId) {
             return NextResponse.json(

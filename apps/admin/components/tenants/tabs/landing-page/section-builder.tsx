@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { LandingPageSection } from '@/lib/types/landing-page'
+import type { LandingPageSection, HeroEnhancedContent } from '@/lib/types/landing-page'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Plus, GripVertical, Eye, EyeOff, Edit, Trash2, Database, FileText, ChevronUp, ChevronDown } from 'lucide-react'
@@ -397,7 +397,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                 {/* Hero Section - Enhanced Editor */}
                                 {editingSection.section_type === 'hero' ? (
                                     <HeroSettingsEditor
-                                        content={editingSection.content || { heading: '' }}
+                                        content={(editingSection.content as HeroEnhancedContent) || { heading: '' }}
                                         onChange={(content) => {
                                             setEditingSection({
                                                 ...editingSection,

@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 
 /**
  * GET /api/admin/tenants/[id]/priorities/[priorityId]/dependencies
  * Get categories and tickets using this priority
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const priorityId = params.priorityId
+        const tenantId = getRouteId(routeParams)
+        const priorityId = (routeParams as RouteParams)?.params?.priorityId
         const supabase = createSupabaseAdminClient()
 
         const { data, error } = await supabase.rpc('admin_get_priority_dependencies', {

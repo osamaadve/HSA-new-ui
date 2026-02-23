@@ -39,6 +39,8 @@ interface User {
   tenant_id?: string | null
   avatar_url?: string
   settings?: any
+  app_metadata?: Record<string, any>
+  user_metadata?: Record<string, any>
 }
 
 interface ProvidersProps {

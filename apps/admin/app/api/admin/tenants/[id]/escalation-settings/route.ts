@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // =====================================================
@@ -36,11 +36,11 @@ const updateSettingsSchema = z.object({
 
 export const GET = withSystemAdminContext(async (
   request: NextRequest,
-  context: any,
-  { params }: { params: { id: string } }
+  context,
+  routeParams
 ) => {
   try {
-    const tenantId = params.id
+    const tenantId = getRouteId(routeParams)
     
     if (!tenantId) {
       return NextResponse.json(
@@ -87,11 +87,11 @@ export const GET = withSystemAdminContext(async (
 
 export const PATCH = withSystemAdminContext(async (
   request: NextRequest,
-  context: any,
-  { params }: { params: { id: string } }
+  context,
+  routeParams
 ) => {
   try {
-    const tenantId = params.id
+    const tenantId = getRouteId(routeParams)
     
     if (!tenantId) {
       return NextResponse.json(

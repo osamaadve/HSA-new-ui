@@ -17,6 +17,19 @@ npm install
 # Start development server
 npm run dev
 
+# Build and start production server
+npm run start:prod
+
+# Build and start on port 3001
+npm run start:prod:port
+
+# Just build
+npm run build:admin
+
+# Just start (after build)
+npm run start:admin
+
+
 # Access admin panel
 http://localhost:3000
 ```

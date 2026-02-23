@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
@@ -9,8 +9,8 @@ import { z } from 'zod'
  * Fetch landing page configuration for a tenant
  */
 export const GET = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         try {
@@ -42,8 +42,8 @@ export const GET = withSystemAdminContext(
  * Update landing page configuration
  */
 export const PUT = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         try {
@@ -95,8 +95,8 @@ export const PUT = withSystemAdminContext(
  * Initialize landing page configuration for a tenant
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         try {

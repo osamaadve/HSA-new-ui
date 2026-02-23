@@ -140,6 +140,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next()
+  // @ts-expect-error - Type mismatch between monorepo Next.js versions
   const supabase = createMiddlewareClient({ req, res })
 
   // ✅ OPTIMIZATION 4: Batch header operations for better performance

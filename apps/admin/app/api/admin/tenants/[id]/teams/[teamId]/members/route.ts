@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
-import { createSupabaseAdminClient } from '@/lib/supabase'
+import { createSupabaseAdminClient, createSupabaseRouteHandlerClient } from '@/lib/supabase'
 
 interface RouteParams {
     params: Promise<{
@@ -17,7 +15,7 @@ interface RouteParams {
 export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
         const { id: tenantId, teamId } = await params
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Check authentication
         const { data: { session }, error: authError } = await supabase.auth.getSession()
@@ -67,11 +65,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
         // Filter users by team_id
         const allUsers = data.users || []
-        const teamMembers = allUsers.filter((user: any) => user.team_id === teamId)
+        const teamMembers = allUsers.filter((user: { team_id: string | null }) => user.team_id === teamId)
 
         // Fetch real stats for each team member
         const membersWithStats = await Promise.all(
-            teamMembers.map(async (member: any) => {
+            teamMembers.map(async (member: { id: string; team_id: string | null; full_name?: string; email?: string; avatar_url?: string; role?: string; status?: string; district_id?: string; district_name?: string; is_active?: boolean }) => {
                 try {
                     // Get agent dashboard stats for real ticket counts
                     const { data: statsData, error: statsError } = await adminSupabase.rpc(
@@ -158,7 +156,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             )
         }
 
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Check authentication
         const { data: { session }, error: authError } = await supabase.auth.getSession()
@@ -191,13 +189,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         })
 
         const allUsers = usersData?.users || []
-        const usersToAdd = allUsers.filter((u: any) => user_ids.includes(u.id))
-        const managersToAdd = usersToAdd.filter((u: any) => u.role === 'support_manager' && u.is_active)
+        type UserRecord = { id: string; team_id: string | null; role: string; is_active: boolean; full_name?: string; email?: string }
+        const usersToAdd = allUsers.filter((u: UserRecord) => user_ids.includes(u.id))
+        const managersToAdd = usersToAdd.filter((u: UserRecord) => u.role === 'support_manager' && u.is_active)
 
         // If adding a manager, check if team already has one
         if (managersToAdd.length > 0) {
-            const teamMembers = allUsers.filter((u: any) => u.team_id === teamId)
-            const existingManager = teamMembers.find((u: any) =>
+            const teamMembers = allUsers.filter((u: UserRecord) => u.team_id === teamId)
+            const existingManager = teamMembers.find((u: UserRecord) =>
                 u.role === 'support_manager' &&
                 u.is_active &&
                 !user_ids.includes(u.id)
@@ -292,7 +291,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
     try {
-        const { id: tenantId, teamId } = await params
+        const { id: tenantId } = await params
         const body = await request.json()
         const { user_id } = body
 
@@ -303,7 +302,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
             )
         }
 
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Check authentication
         const { data: { session }, error: authError } = await supabase.auth.getSession()

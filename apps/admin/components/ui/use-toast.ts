@@ -138,6 +138,13 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
+export interface ToastContextType {
+  toasts: ToasterToast[]
+  toast: (props: Toast) => { id: string; dismiss: () => void; update: (props: ToasterToast) => void }
+  dismiss: (toastId?: string) => void
+  addToast: (toast: Toast) => void
+}
+
 function toast({ ...props }: Toast) {
   const id = genId()
 
@@ -184,6 +191,7 @@ function useToast() {
     ...state,
     toast,
     dismiss: (toastId?: string) => dispatch({ type: "DISMISS_TOAST", toastId }),
+    addToast: toast, // Alias for toast function
   }
 }
 

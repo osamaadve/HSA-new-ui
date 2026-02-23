@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
-import { cookies } from "next/headers"
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
+import { createSupabaseAdminClient, createSupabaseRouteHandlerClient } from "@/lib/supabase"
 
-const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabaseAdmin = createSupabaseAdminClient()
 
 // GET - List user's favorites
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
     try {
-        const cookieStore = cookies()
-        const supabase = createServerComponentClient({ cookies: () => cookieStore })
+        const supabase = createSupabaseRouteHandlerClient()
         
         const { data: { user }, error: authError } = await supabase.auth.getUser()
         if (authError || !user) {
@@ -48,7 +42,7 @@ export async function GET(request: NextRequest) {
             success: true,
             data: data || [],
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in favorites API:", error)
         return NextResponse.json(
             { success: false, error: "Internal server error" },
@@ -60,8 +54,7 @@ export async function GET(request: NextRequest) {
 // POST - Add to favorites
 export async function POST(request: NextRequest) {
     try {
-        const cookieStore = cookies()
-        const supabase = createServerComponentClient({ cookies: () => cookieStore })
+        const supabase = createSupabaseRouteHandlerClient()
         
         const { data: { user }, error: authError } = await supabase.auth.getUser()
         if (authError || !user) {
@@ -115,7 +108,7 @@ export async function POST(request: NextRequest) {
             success: true,
             data: data,
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in favorites API:", error)
         return NextResponse.json(
             { success: false, error: "Internal server error" },

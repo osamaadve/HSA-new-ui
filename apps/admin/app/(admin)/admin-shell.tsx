@@ -66,7 +66,7 @@ const pageMetadata: Record<string, { title: string; description: string; breadcr
  * PERFORMANCE: This shell is rendered once in the layout and persists
  * across page navigations, preventing full re-renders of sidebar/header.
  */
-export function AdminShell({ children, userRole = 'system_admin' }: AdminShellProps) {
+export function AdminShell({ children }: AdminShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const pathname = usePathname()
   

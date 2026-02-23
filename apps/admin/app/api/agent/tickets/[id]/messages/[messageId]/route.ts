@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAgentContext } from '@/lib/api/with-schema-context'
+import { withAgentContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Agent Single Message API
@@ -11,12 +11,13 @@ import { withAgentContext } from '@/lib/api/with-schema-context'
 
 export const GET = withAgentContext(async (
   request: NextRequest,
-  context: any,
-  { params }: { params: Promise<{ id: string; messageId: string }> }
+  context,
+  routeParams
 ) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const { id: ticketId, messageId } = await params
+    const ticketId = getRouteId(routeParams)
+    const messageId = (routeParams as RouteParams)?.params?.messageId
 
     if (!context.tenantId || !context.userId) {
       return NextResponse.json(

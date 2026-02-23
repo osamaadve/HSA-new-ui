@@ -1,5 +1,7 @@
 export type TicketStatus = "open" | "in_progress" | "pending" | "resolved" | "solved" | "closed"
 
+export type TicketPriorityLevel = "low" | "medium" | "high" | "urgent"
+
 export interface TicketPriority {
     id: string
     name: string
@@ -95,6 +97,11 @@ export interface Ticket {
     // Counters
     message_count?: number
     attachment_count?: number
+
+    // Additional fields
+    customer_name?: string
+    sla_breached?: boolean
+    tenant_name?: string
 }
 
 export interface TicketMessage {
@@ -222,4 +229,8 @@ export interface EscalationThresholds {
     warning_percent: number      // Default: 50
     critical_percent: number     // Default: 80
     auto_escalate_percent: number // Default: 100
+}
+
+export interface TicketDetails extends Ticket {
+    sla_status?: 'on_track' | 'at_risk' | 'breached'
 }

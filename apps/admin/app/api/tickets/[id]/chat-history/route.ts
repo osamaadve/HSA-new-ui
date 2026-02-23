@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSchemaContext } from '@/lib/api/with-schema-context'
+import { withSchemaContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Ticket Chat History API
 // GET /api/tickets/[id]/chat-history - Get linked chat history
 // =====================================================
 
-export const GET = withSchemaContext(async (request, context, params) => {
+export const GET = withSchemaContext(async (request, context, routeParams) => {
   try {
     const supabase = createSupabaseAdminClient()
 
@@ -18,7 +18,7 @@ export const GET = withSchemaContext(async (request, context, params) => {
       )
     }
 
-    const ticketId = params?.params?.id
+    const ticketId = getRouteId(routeParams)
     if (!ticketId) {
       return NextResponse.json(
         { error: 'Ticket ID required' },

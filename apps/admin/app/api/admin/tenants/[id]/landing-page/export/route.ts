@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * GET /api/admin/tenants/[id]/landing-page/export
  * Export landing page as JSON
  */
 export const GET = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         // Get config

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
+import { withAuthenticatedContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Customer Ticket Detail API
@@ -8,10 +8,10 @@ import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 // GET /api/customer/tickets/[id] - Get ticket detail
 // =====================================================
 
-export const GET = withAuthenticatedContext(async (request, context, params) => {
+export const GET = withAuthenticatedContext(async (request, context, routeParams) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params?.params?.id
+    const ticketId = getRouteId(routeParams)
 
     if (!context.tenantId || !context.userId) {
       return NextResponse.json(

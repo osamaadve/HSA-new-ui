@@ -4,14 +4,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { withAgentContext } from '@/lib/api/with-schema-context'
+import { withAgentContext, getRouteId } from '@/lib/api/with-schema-context'
 import { createSupabaseServerClient } from '@/lib/supabase'
 
-export const POST = withAgentContext(async (request, context, params) => {
+export const POST = withAgentContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const resolvedParams = await params
-        const requestId = resolvedParams?.params?.id
+        const requestId = getRouteId(routeParams)
 
         if (!requestId) {
             return NextResponse.json(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for creating a ticket
@@ -51,9 +51,9 @@ const querySchema = z.object({
  * - team_id: UUID
  * - source: enum (web, email, api, chat, phone)
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const { searchParams } = new URL(request.url)
         
         // Validate and parse query parameters
@@ -150,9 +150,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * - due_date: datetime (optional)
  * - sla_deadline: datetime (optional)
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         
         // Validate request body

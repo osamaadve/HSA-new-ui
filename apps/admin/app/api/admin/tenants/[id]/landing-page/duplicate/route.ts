@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/duplicate
  * Duplicate landing page configuration
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const supabase = createSupabaseAdminClient()
 
@@ -56,7 +56,7 @@ export const POST = withSystemAdminContext(
         // Copy sections
         if (existingSections && existingSections.length > 0) {
             const newSections = existingSections.map(section => {
-                const { id: _sid, config_id: _cid, created_at: _sca, updated_at: _sua, ...sectionData } = section
+                const { id: _1, config_id: _2, created_at: _3, updated_at: _4, ...sectionData } = section
                 return {
                     ...sectionData,
                     config_id: newConfig.id,

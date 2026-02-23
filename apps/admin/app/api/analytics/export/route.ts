@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createSupabaseRouteHandlerClient } from '@/lib/supabase'
 
 /**
  * POST /api/analytics/export
@@ -16,7 +15,7 @@ import { cookies } from 'next/headers'
 export async function POST(request: NextRequest) {
     try {
         // Create Supabase client
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Check authentication
         const { data: { session }, error: authError } = await supabase.auth.getSession()
@@ -83,8 +82,8 @@ export async function POST(request: NextRequest) {
         }
 
         // Fetch data based on report type
-        let data: any
-        let error: any
+        let data: unknown
+        let error: { message: string } | null = null
 
         switch (report_type) {
             case 'tickets':
@@ -171,7 +170,7 @@ export async function POST(request: NextRequest) {
 /**
  * Convert data to CSV format
  */
-function convertToCSV(data: any, reportType: string): string {
+function convertToCSV(data: unknown, reportType: string): string {
     if (!data) return ''
 
     // Handle different report types
@@ -189,7 +188,7 @@ function convertToCSV(data: any, reportType: string): string {
             'Current Workload'
         ]
 
-        const rows = data.map((agent: any) => [
+        const rows = (data as Array<Record<string, unknown>>).map((agent) => [
             agent.agent_name || '',
             agent.email || '',
             agent.tickets_handled || 0,
@@ -207,7 +206,7 @@ function convertToCSV(data: any, reportType: string): string {
     if (reportType === 'category_matrix' && Array.isArray(data)) {
         // Category-priority matrix
         const headers = ['Category', 'Priority', 'Count']
-        const rows = data.map((item: any) => [
+        const rows = (data as Array<Record<string, unknown>>).map((item) => [
             item.category || '',
             item.priority || '',
             item.count || 0
@@ -216,9 +215,9 @@ function convertToCSV(data: any, reportType: string): string {
     }
 
     // For object data (tickets, sla, satisfaction), flatten to key-value pairs
-    if (typeof data === 'object' && !Array.isArray(data)) {
+    if (typeof data === 'object' && !Array.isArray(data) && data !== null) {
         const rows: string[] = ['Metric,Value']
-        flattenObject(data, '', rows)
+        flattenObject(data as Record<string, unknown>, '', rows)
         return rows.join('\n')
     }
 
@@ -228,12 +227,12 @@ function convertToCSV(data: any, reportType: string): string {
 /**
  * Flatten nested object for CSV export
  */
-function flattenObject(obj: any, prefix: string, rows: string[]): void {
+function flattenObject(obj: Record<string, unknown>, prefix: string, rows: string[]): void {
     for (const [key, value] of Object.entries(obj)) {
         const fullKey = prefix ? `${prefix}.${key}` : key
 
         if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-            flattenObject(value, fullKey, rows)
+            flattenObject(value as Record<string, unknown>, fullKey, rows)
         } else {
             const stringValue = typeof value === 'object' ? JSON.stringify(value) : String(value)
             rows.push(`"${fullKey}","${stringValue.replace(/"/g, '""')}"`)

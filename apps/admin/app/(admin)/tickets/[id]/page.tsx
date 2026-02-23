@@ -93,6 +93,7 @@ export default function AdminTicketDetailPage() {
       loadTicketDetails()
       loadMessages()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticketId])
 
   const loadTicketDetails = async () => {
@@ -135,7 +136,7 @@ export default function AdminTicketDetailPage() {
         setTicket(response.data as TicketDetails)
         showToast(`Status updated to ${status.replace('_', ' ')}`, 'success')
       }
-    } catch (error) {
+    } catch (_error) {
       showToast('Failed to update status', 'error')
     } finally {
       setUpdating(false)
@@ -234,7 +235,7 @@ export default function AdminTicketDetailPage() {
                       setMessages(prev => [...prev, newMsg])
                       showToast(data.is_internal ? 'Internal note added' : 'Message sent', 'success')
                     }
-                  } catch (error) {
+                  } catch {
                     showToast('Failed to send message', 'error')
                   }
                 }}
@@ -259,7 +260,7 @@ export default function AdminTicketDetailPage() {
               {ticket.priority && (
                 <div className="flex justify-between items-center">
                   <span className="text-muted-foreground">Priority</span>
-                  <PriorityBadge priority={ticket.priority.name as any} />
+                  <PriorityBadge priority={ticket.priority} />
                 </div>
               )}
 

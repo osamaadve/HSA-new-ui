@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for creating a priority
@@ -17,9 +17,9 @@ const createPrioritySchema = z.object({
  * GET /api/admin/tenants/[id]/priorities
  * Get all priorities from tenant's isolated schema
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         
         console.log('🔍 Fetching tenant priorities:', {
             tenantId,
@@ -66,9 +66,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * POST /api/admin/tenants/[id]/priorities
  * Create a new priority in tenant's isolated schema
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         
         // Validate request body
@@ -85,7 +85,7 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
         
         const { data, error } = await supabase.rpc('admin_create_tenant_priority', {
             tenant_id_param: tenantId,
-            priority_data: validated as any,
+            priority_data: validated as Record<string, unknown>,
         })
         
         if (error) {

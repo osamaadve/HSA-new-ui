@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { format, formatDistanceToNow } from "date-fns"
 import { ColumnDef } from "@tanstack/react-table"
 import { DataTable } from "@/components/ui/data-table"
-import { Ticket } from "@/lib/types/ticket"
+import { Ticket, TicketPriorityLevel } from "@/lib/types/ticket"
 import { TicketStatusBadge } from "./ticket-status-badge"
 import { TicketPriorityBadge } from "./ticket-priority-badge"
 import { TicketActions } from "./ticket-actions"
@@ -69,7 +69,7 @@ export function TicketsTable({ tickets, onUpdate }: TicketsTableProps) {
                 const ticket = row.original
                 return (
                     <div className="flex items-center gap-2">
-                        <TicketPriorityBadge priority={ticket.priority} />
+                        <TicketPriorityBadge priority={(ticket.priority_name ?? 'medium') as TicketPriorityLevel} />
                         {ticket.sla_breached && (
                             <TooltipProvider>
                                 <Tooltip>
@@ -87,10 +87,10 @@ export function TicketsTable({ tickets, onUpdate }: TicketsTableProps) {
             },
         },
         {
-            accessorKey: "assigned_to_name",
+            accessorKey: "assignee_name",
             header: "Assigned To",
             cell: ({ row }) => {
-                const assignee = row.original.assigned_to_name
+                const assignee = row.original.assignee_name
                 return assignee ? (
                     <span className="text-sm">{assignee}</span>
                 ) : (

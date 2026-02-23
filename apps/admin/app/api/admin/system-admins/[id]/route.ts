@@ -18,12 +18,10 @@ import type { UpdateSystemAdminRequest } from '@/lib/types/system-admin'
 export const GET = withSuperAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const adminId = params?.params?.id || params?.id
+    const routeParams = params as { params?: { id?: string }; id?: string }
+    const adminId = routeParams?.params?.id || routeParams?.id
     
     // Context already validates super admin access
-    // Allow viewing own profile or any profile for super admins
-    const isSelf = context.adminId === adminId
-
     // Get admin details
     const { data: admin, error } = await supabase
       .from('system_admins')
@@ -57,7 +55,8 @@ export const GET = withSuperAdminContext(async (request, context, params) => {
 export const PATCH = withSuperAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const adminId = params?.params?.id || params?.id
+    const routeParams = params as { params?: { id?: string }; id?: string }
+    const adminId = routeParams?.params?.id || routeParams?.id
     
     // Context already validates super admin access
     const body: UpdateSystemAdminRequest = await request.json()
@@ -107,7 +106,8 @@ export const PATCH = withSuperAdminContext(async (request, context, params) => {
 export const DELETE = withSuperAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const adminId = params?.params?.id || params?.id
+    const routeParams = params as { params?: { id?: string }; id?: string }
+    const adminId = routeParams?.params?.id || routeParams?.id
     
     // Context already validates super admin access
     // Prevent self-deletion

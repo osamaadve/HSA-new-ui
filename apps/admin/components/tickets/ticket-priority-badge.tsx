@@ -1,14 +1,14 @@
 import { Badge } from "@/components/ui/badge"
 import { ArrowDown, Minus, ArrowUp, AlertTriangle } from "lucide-react"
-import { TicketPriority } from "@/lib/types/ticket"
+import { TicketPriorityLevel } from "@/lib/types/ticket"
 
 interface TicketPriorityBadgeProps {
-    priority: TicketPriority
+    priority: TicketPriorityLevel
 }
 
 export function TicketPriorityBadge({ priority }: TicketPriorityBadgeProps) {
     const variants: Record<
-        TicketPriority,
+        TicketPriorityLevel,
         { label: string; icon: React.ReactNode; variant: "default" | "secondary" | "destructive" | "outline"; className: string }
     > = {
         low: {

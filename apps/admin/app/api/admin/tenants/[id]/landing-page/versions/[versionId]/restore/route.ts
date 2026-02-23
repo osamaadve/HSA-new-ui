@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/versions/[versionId]/restore
  * Restore a specific version
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const { id: tenantId, versionId } = params
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
+        const versionId = (routeParams as RouteParams)?.params?.versionId
         const supabase = createSupabaseAdminClient()
 
         // Get the version to restore
@@ -72,7 +73,7 @@ export const POST = withSystemAdminContext(
         if (sectionsSnapshot && sectionsSnapshot.length > 0) {
             const sectionsToInsert = sectionsSnapshot.map((section, index) => {
                 // Destructure to exclude id, created_at, updated_at - let DB generate them
-                const { id, created_at, updated_at, config_id: _configId, display_order: _displayOrder, ...sectionData } = section as Record<string, unknown>
+                const { id: _a, created_at: _b, updated_at: _c, config_id: _d, display_order: _e, ...sectionData } = section as Record<string, unknown>
                 return {
                     ...sectionData,
                     config_id: config.id,

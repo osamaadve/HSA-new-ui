@@ -9,6 +9,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { schemaContextManager } from '@/lib/context/schema-context-manager'
 import { ContextNotSetError } from '@/lib/context/schema-context-types'
 
+// Helper type for extracting route params safely
+export type RouteParams = { params?: { id?: string; [key: string]: string | undefined }; id?: string; [key: string]: unknown }
+
+// Helper function to extract ID from params safely
+export function getRouteId(params: Record<string, unknown> | undefined): string | undefined {
+  const p = params as RouteParams | undefined
+  return p?.params?.id || p?.id
+}
+
 export type ApiHandler = (
   request: NextRequest,
   context: {
@@ -17,7 +26,7 @@ export type ApiHandler = (
     userId?: string
     userRole?: string
   },
-  params?: any  // Third parameter for Next.js dynamic routes
+  params?: Record<string, unknown>  // Third parameter for Next.js dynamic routes
 ) => Promise<NextResponse> | NextResponse
 
 export interface WithSchemaContextOptions {
@@ -59,20 +68,18 @@ function getContextFromHeaders(request: NextRequest): {
 export function withSchemaContext(
   handler: ApiHandler,
   options: WithSchemaContextOptions = {}
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
   const {
     requireContext = true,
     validate = true,
     allowedRoles
   } = options
 
-  return async (request: NextRequest, params?: any): Promise<NextResponse> => {
+  return async (request: NextRequest, params?: Record<string, unknown>): Promise<NextResponse> => {
     try {
       // Get Supabase client to check session directly
-      const { createServerComponentClient } = await import('@supabase/auth-helpers-nextjs')
-      const { cookies } = await import('next/headers')
-      const cookieStore = cookies()
-      const supabase = createServerComponentClient({ cookies: () => cookieStore })
+      const { createSupabaseRouteHandlerClient } = await import('@/lib/supabase')
+      const supabase = createSupabaseRouteHandlerClient()
       
       // Get session directly (more reliable than middleware headers for API routes)
       const { data: { session } } = await supabase.auth.getSession()
@@ -151,7 +158,12 @@ export function withSchemaContext(
             tenantId = mapping.tenant_id
           }
           if (!schemaName && mapping.tenants) {
-            schemaName = (mapping.tenants as any).schema_name
+            const tenants = mapping.tenants as unknown
+            if (Array.isArray(tenants) && tenants.length > 0) {
+              schemaName = (tenants[0] as { schema_name: string }).schema_name
+            } else if (tenants && typeof tenants === 'object' && 'schema_name' in tenants) {
+              schemaName = (tenants as { schema_name: string }).schema_name
+            }
           }
           
           console.log(`✅ User role from tenant mapping: ${userRole}, tenant: ${tenantId}`)
@@ -213,7 +225,7 @@ export function withSchemaContext(
           tenantId,
           schemaName,
           userId: userId || undefined,
-          userRole: userRole as any,
+          userRole: userRole as 'system_admin' | 'support_manager' | 'support_agent' | 'customer' | undefined,
           validate
         })
       }
@@ -274,9 +286,9 @@ export function withSchemaContext(
  * Wrapper for public API routes that don't require tenant context
  */
 export function withoutSchemaContext(
-  handler: (request: NextRequest, params?: any) => Promise<NextResponse> | NextResponse
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
-  return async (request: NextRequest, params?: any): Promise<NextResponse> => {
+  handler: (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> | NextResponse
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
+  return async (request: NextRequest, params?: Record<string, unknown>): Promise<NextResponse> => {
     try {
       return await handler(request, params)
     } catch (error) {
@@ -298,7 +310,7 @@ export function withoutSchemaContext(
  */
 export function withSystemAdminContext(
   handler: ApiHandler
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
   return withSchemaContext(handler, {
     requireContext: false,  // System admins don't need tenant context
     validate: false,        // Skip validation for system admins
@@ -311,7 +323,7 @@ export function withSystemAdminContext(
  */
 export function withManagerContext(
   handler: ApiHandler
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
   return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
@@ -324,7 +336,7 @@ export function withManagerContext(
  */
 export function withAgentContext(
   handler: ApiHandler
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
   return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
@@ -337,7 +349,7 @@ export function withAgentContext(
  */
 export function withAuthenticatedContext(
   handler: ApiHandler
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
   return withSchemaContext(handler, {
     requireContext: true,
     validate: true,
@@ -357,7 +369,7 @@ export type SuperAdminHandler = (
     adminLevel: string
     email: string
   },
-  params?: any
+  params?: Record<string, unknown>
 ) => Promise<NextResponse> | NextResponse
 
 /**

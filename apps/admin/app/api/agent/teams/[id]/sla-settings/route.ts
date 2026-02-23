@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAgentContext } from '@/lib/api/with-schema-context'
+import { withAgentContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // GET /api/agent/teams/[id]/sla-settings - Get team SLA settings (agent view)
 export const GET = withAgentContext(async (request: NextRequest, context, params) => {
     try {
-        const teamId = params.params.id
+        const teamId = getRouteId(params)
         const supabase = await createSupabaseServerClient()
 
         const { data, error } = await supabase.rpc('get_team_sla_settings', {

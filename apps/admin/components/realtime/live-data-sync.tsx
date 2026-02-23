@@ -128,7 +128,7 @@ export function LiveTicketList({
       onDataChange={onTicketChange}
       transformPayload={(payload) => {
         // Add any ticket-specific transformations here
-        return payload.new || payload.old
+        return payload.new || payload.old || null
       }}
     >
       {children}
@@ -162,7 +162,7 @@ export function LiveUserList({
           const { settings, login_attempts, ...safeRecord } = record
           return safeRecord
         }
-        return record
+        return record || null
       }}
     >
       {children}
@@ -198,7 +198,7 @@ export function LiveMessageList({
         }
       }}
       transformPayload={(payload) => {
-        return payload.new || payload.old
+        return payload.new || payload.old || null
       }}
     >
       {children}

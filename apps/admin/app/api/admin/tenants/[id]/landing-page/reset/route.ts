@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/reset
  * Reset landing page to default template
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         try {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { landingPageSectionSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
@@ -9,8 +9,8 @@ import { z } from 'zod'
  * Create a new landing page section
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         try {

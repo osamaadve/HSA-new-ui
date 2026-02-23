@@ -22,6 +22,9 @@ export interface GlobalUser {
     district_id?: string | null
     district_name?: string | null
     assigned_tickets_count?: number
+    // Metadata fields
+    app_metadata?: Record<string, any>
+    user_metadata?: Record<string, any>
 }
 
 export interface CreateUserRequest {

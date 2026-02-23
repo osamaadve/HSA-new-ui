@@ -78,11 +78,11 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
     const style: SectionStyleOverrides = {
         ...DEFAULT_STYLE,
         ...styleOverrides,
-        background: { ...DEFAULT_STYLE.background, ...styleOverrides?.background },
-        padding: { ...DEFAULT_STYLE.padding, ...styleOverrides?.padding },
-        layout: { ...DEFAULT_STYLE.layout, ...styleOverrides?.layout },
-        animation: { ...DEFAULT_STYLE.animation, ...styleOverrides?.animation },
-        visibility: { ...DEFAULT_STYLE.visibility, ...styleOverrides?.visibility },
+        background: { ...DEFAULT_STYLE.background, ...(styleOverrides?.background || {}) } as SectionBackground,
+        padding: { ...DEFAULT_STYLE.padding, ...(styleOverrides?.padding || {}) } as SectionPadding,
+        layout: { ...DEFAULT_STYLE.layout, ...(styleOverrides?.layout || {}) } as SectionLayout,
+        animation: { ...DEFAULT_STYLE.animation, ...(styleOverrides?.animation || {}) } as SectionAnimation,
+        visibility: { ...DEFAULT_STYLE.visibility, ...(styleOverrides?.visibility || {}) } as SectionVisibility,
     }
 
     const updateStyle = (path: string, value: any) => {

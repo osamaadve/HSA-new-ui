@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Enhanced working hours interface
@@ -18,11 +18,6 @@ interface WorkingHours {
     thursday: WorkingDayConfig
     friday: WorkingDayConfig
     saturday: WorkingDayConfig
-}
-
-interface Holiday {
-    date: string
-    name: string
 }
 
 // Default enhanced working hours (Arabic work week: Sun-Thu)
@@ -65,14 +60,14 @@ const businessSettingsSchema = z.object({
 /**
  * Helper: Convert legacy format to enhanced format
  */
-function convertLegacyToEnhanced(data: any): any {
+function convertLegacyToEnhanced(data: Record<string, unknown>): Record<string, unknown> {
     const result = { ...data }
     
     // Convert legacy working_days to enhanced working_hours if needed
     if (!result.working_hours && result.working_days) {
-        const legacyDays: number[] = result.working_days || [0, 1, 2, 3, 4]
-        const legacyStart = result.working_hours_start || '08:00'
-        const legacyEnd = result.working_hours_end || '17:00'
+        const legacyDays = (result.working_days as number[]) || [0, 1, 2, 3, 4]
+        const legacyStart = (result.working_hours_start as string) || '08:00'
+        const legacyEnd = (result.working_hours_end as string) || '17:00'
         
         result.working_hours = {
             sunday: { enabled: legacyDays.includes(0), start: legacyStart, end: legacyEnd },
@@ -110,9 +105,9 @@ function convertLegacyToEnhanced(data: any): any {
  * GET /api/admin/tenants/[id]/business-settings
  * Get business settings for a tenant (returns enhanced format)
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         const { data, error } = await supabase.rpc('admin_get_tenant_business_settings', {
@@ -154,16 +149,16 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * PUT /api/admin/tenants/[id]/business-settings
  * Update business settings (accepts both formats, stores enhanced)
  */
-export const PUT = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PUT = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const validated = businessSettingsSchema.parse(body)
 
         const supabase = createSupabaseAdminClient()
 
         // Prepare settings - prioritize enhanced fields
-        const settingsToSave: Record<string, any> = {}
+        const settingsToSave: Record<string, unknown> = {}
         
         if (validated.timezone) {
             settingsToSave.timezone = validated.timezone

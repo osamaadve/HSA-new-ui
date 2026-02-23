@@ -27,6 +27,11 @@ export function TicketStatusBadge({ status }: TicketStatusBadgeProps) {
             variant: "default",
             className: "bg-green-500 hover:bg-green-600",
         },
+        solved: {
+            label: "Solved",
+            variant: "default",
+            className: "bg-green-600 hover:bg-green-700",
+        },
         closed: {
             label: "Closed",
             variant: "secondary",

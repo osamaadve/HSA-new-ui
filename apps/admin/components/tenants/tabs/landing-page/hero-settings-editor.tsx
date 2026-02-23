@@ -87,9 +87,9 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
     const hero: HeroEnhancedContent = {
         ...DEFAULT_CONTENT,
         ...content,
-        layout: { ...DEFAULT_CONTENT.layout, ...content?.layout },
-        background: { ...DEFAULT_CONTENT.background, ...content?.background },
-        decoration: { ...DEFAULT_CONTENT.decoration, ...content?.decoration },
+        layout: { ...DEFAULT_CONTENT.layout, ...(content?.layout || {}) } as HeroLayout,
+        background: { ...DEFAULT_CONTENT.background, ...(content?.background || {}) } as HeroBackground,
+        decoration: { ...DEFAULT_CONTENT.decoration, ...(content?.decoration || {}) },
     }
 
     const update = (field: keyof HeroEnhancedContent, value: any) => {

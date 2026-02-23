@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Manager Knowledge Base Article Detail API
@@ -9,10 +9,10 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // DELETE /api/manager/knowledge/articles/[id] - Delete article
 // =====================================================
 
-export const GET = withManagerContext(async (request, context, { params }) => {
+export const GET = withManagerContext(async (request, context, routeParams) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const { id } = await params
+    const id = getRouteId(routeParams)
 
     if (!context.tenantId) {
       return NextResponse.json(
@@ -51,10 +51,10 @@ export const GET = withManagerContext(async (request, context, { params }) => {
   }
 })
 
-export const PUT = withManagerContext(async (request, context, { params }) => {
+export const PUT = withManagerContext(async (request, context, routeParams) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const { id } = await params
+    const id = getRouteId(routeParams)
     const updates = await request.json()
 
     if (!context.tenantId || !context.userId) {
@@ -96,10 +96,10 @@ export const PUT = withManagerContext(async (request, context, { params }) => {
   }
 })
 
-export const DELETE = withManagerContext(async (request, context, { params }) => {
+export const DELETE = withManagerContext(async (request, context, routeParams) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const { id } = await params
+    const id = getRouteId(routeParams)
 
     if (!context.tenantId) {
       return NextResponse.json(

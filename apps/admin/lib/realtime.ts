@@ -4,6 +4,9 @@ import { useTenant } from './tenant-context'
 import { useAuth } from '@/app/providers'
 import { useEffect, useRef, useState } from 'react'
 
+// Export RealtimeChannel for external use
+export { RealtimeChannel } from '@supabase/supabase-js'
+
 
 
 export interface RealtimeSubscription {

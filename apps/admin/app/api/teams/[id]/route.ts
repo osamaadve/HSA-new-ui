@@ -3,7 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
   withManagerContext,
-  withSystemAdminContext 
+  withSystemAdminContext,
+  getRouteId
 } from '@/lib/api/with-schema-context'
 
 // =====================================================
@@ -17,7 +18,7 @@ import {
 export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const teamId = params.params.id
+    const teamId = getRouteId(params)
 
     if (!teamId) {
       return NextResponse.json(
@@ -61,7 +62,7 @@ export const GET = withAuthenticatedContext(async (request, context, params) => 
 export const PATCH = withManagerContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const teamId = params.params.id
+    const teamId = getRouteId(params)
 
     if (!teamId) {
       return NextResponse.json(
@@ -132,7 +133,7 @@ export const PATCH = withManagerContext(async (request, context, params) => {
 export const DELETE = withManagerContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const teamId = params.params.id
+    const teamId = getRouteId(params)
 
     if (!teamId) {
       return NextResponse.json(

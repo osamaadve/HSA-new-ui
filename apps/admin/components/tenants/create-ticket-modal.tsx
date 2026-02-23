@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { X } from "lucide-react"
@@ -83,7 +83,7 @@ export function CreateTicketModal({
     const [isLoading, setIsLoading] = useState(false)
 
     const form = useForm<CreateTicketFormValues>({
-        resolver: zodResolver(createTicketSchema),
+        resolver: zodResolver(createTicketSchema) as Resolver<CreateTicketFormValues>,
         defaultValues: {
             subject: "",
             description: "",

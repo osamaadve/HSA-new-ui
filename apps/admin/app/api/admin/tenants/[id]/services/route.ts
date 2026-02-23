@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const createServiceSchema = z.object({
@@ -39,9 +39,9 @@ const createServiceSchema = z.object({
  * GET /api/admin/tenants/[id]/services
  * List all services in tenant's service catalog
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const searchParams = request.nextUrl.searchParams
 
         console.log('📋 Fetching tenant services:', {
@@ -85,9 +85,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * POST /api/admin/tenants/[id]/services
  * Create a new service in tenant's service catalog
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const validated = createServiceSchema.parse(body)
 

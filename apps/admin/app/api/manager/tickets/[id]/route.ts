@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Get Single Ticket API for Manager
@@ -10,14 +10,14 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const GET = withManagerContext(async (
   request: NextRequest,
-  context: any,
-  params?: any
+  context,
+  routeParams
 ) => {
   try {
     const supabase = await createSupabaseServerClient()
 
     // Get ticket ID from params (like agent route does)
-    const ticketId = params?.params?.id
+    const ticketId = getRouteId(routeParams)
 
     // Fallback: extract from URL if not in params
     const finalTicketId = ticketId || (() => {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for tenant updates
@@ -18,7 +18,7 @@ const updateTenantSchema = z.object({
  */
 export const GET = withSystemAdminContext(async (request, context, params) => {
   try {
-    const tenantId = params.params.id
+    const tenantId = getRouteId(params)
     const supabase = createSupabaseAdminClient()
 
     // Use database function for tenant retrieval
@@ -69,7 +69,7 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
  */
 export const PATCH = withSystemAdminContext(async (request, context, params) => {
   try {
-    const tenantId = params.params.id
+    const tenantId = getRouteId(params)
     const supabase = createSupabaseAdminClient()
 
     // Parse and validate request body
@@ -134,7 +134,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
  */
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
-    const tenantId = params.params.id
+    const tenantId = getRouteId(params)
     const supabase = createSupabaseAdminClient()
 
     // Check for force delete flag

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { landingPageSectionBaseSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
@@ -9,8 +9,8 @@ import { z } from 'zod'
  * Update a landing page section
  */
 export const PATCH = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const sectionId = params.sectionId
+    async (request: NextRequest, context, routeParams) => {
+        const sectionId = (routeParams as RouteParams)?.params?.sectionId
         const supabase = createSupabaseAdminClient()
 
         try {
@@ -55,9 +55,9 @@ export const PATCH = withSystemAdminContext(
  * Delete a landing page section
  */
 export const DELETE = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
-        const tenantId = params.id
-        const sectionId = params.sectionId
+    async (request: NextRequest, context, routeParams) => {
+        const tenantId = getRouteId(routeParams)
+        const sectionId = (routeParams as RouteParams)?.params?.sectionId
         const supabase = createSupabaseAdminClient()
 
         try {
@@ -82,7 +82,7 @@ export const DELETE = withSystemAdminContext(
             }
 
             // Check tenant ownership
-            const sectionTenantId = (section as any).landing_page_configs?.tenant_id
+            const sectionTenantId = (section as { landing_page_configs?: { tenant_id?: string } }).landing_page_configs?.tenant_id
             if (sectionTenantId !== tenantId) {
                 console.warn(`Tenant ownership mismatch: section belongs to ${sectionTenantId}, requested by ${tenantId}`)
                 return NextResponse.json(

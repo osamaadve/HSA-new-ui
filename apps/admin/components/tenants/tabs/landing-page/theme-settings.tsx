@@ -141,11 +141,13 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
         animations: { ...DEFAULT_THEME.animations, ...form.watch('theme_settings')?.animations },
     }
 
-    const updateTheme = (path: string, value: any) => {
-        const current = form.getValues('theme_settings') || {}
+    const updateTheme = (path: string, value: string | number | boolean) => {
+        const current = form.getValues('theme_settings') || {} as ThemeSettingsType
         const keys = path.split('.')
-        let obj = { ...current }
-        let ref = obj
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let obj: any = { ...current }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let ref: any = obj
 
         for (let i = 0; i < keys.length - 1; i++) {
             ref[keys[i]] = { ...ref[keys[i]] }
@@ -153,7 +155,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
         }
         ref[keys[keys.length - 1]] = value
 
-        form.setValue('theme_settings', obj)
+        form.setValue('theme_settings', obj as ThemeSettingsType)
         onUpdate()
     }
 
@@ -290,12 +292,12 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                 <Input
                                     type="color"
                                     value={themeSettings.colors.textMuted}
-                                    onChange={(e) => updateTheme('colors.textMuted', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.textMuted', e.target.value)}
                                     className="h-10 w-16"
                                 />
                                 <Input
                                     value={themeSettings.colors.textMuted}
-                                    onChange={(e) => updateTheme('colors.textMuted', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.textMuted', e.target.value)}
                                     placeholder="#6B7280"
                                 />
                             </div>
@@ -308,12 +310,12 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                 <Input
                                     type="color"
                                     value={themeSettings.colors.border}
-                                    onChange={(e) => updateTheme('colors.border', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.border', e.target.value)}
                                     className="h-10 w-16"
                                 />
                                 <Input
                                     value={themeSettings.colors.border}
-                                    onChange={(e) => updateTheme('colors.border', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.border', e.target.value)}
                                     placeholder="#E5E7EB"
                                 />
                             </div>
@@ -326,12 +328,12 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                 <Input
                                     type="color"
                                     value={themeSettings.colors.cardBackground}
-                                    onChange={(e) => updateTheme('colors.cardBackground', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.cardBackground', e.target.value)}
                                     className="h-10 w-16"
                                 />
                                 <Input
                                     value={themeSettings.colors.cardBackground}
-                                    onChange={(e) => updateTheme('colors.cardBackground', e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateTheme('colors.cardBackground', e.target.value)}
                                     placeholder="#FFFFFF"
                                 />
                             </div>

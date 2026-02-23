@@ -64,8 +64,10 @@ export default function TicketsAnalyticsPage() {
                 setTimeSeries(combined)
             }
 
-            if (matrixRes.data) {
+            if (matrixRes.data && Array.isArray(matrixRes.data)) {
                 setCategoryMatrix(matrixRes.data)
+            } else {
+                setCategoryMatrix([] as any[])
             }
         } catch (error) {
             console.error('Failed to load ticket analytics:', error)

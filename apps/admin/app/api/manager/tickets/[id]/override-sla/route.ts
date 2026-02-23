@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // Manager Ticket SLA Override API
@@ -8,10 +8,10 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // POST /api/manager/tickets/[id]/override-sla
 // =====================================================
 
-export const POST = withManagerContext(async (request, context, params) => {
+export const POST = withManagerContext(async (request, context, routeParams) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params?.params?.id
+    const ticketId = getRouteId(routeParams)
 
     if (!context.tenantId || !context.userId) {
       return NextResponse.json(

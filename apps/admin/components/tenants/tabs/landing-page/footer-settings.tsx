@@ -42,7 +42,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
     }
 
     const updateFooter = (field: keyof FooterSettingsType, value: any) => {
-        const current = form.getValues('footer_settings') || {}
+        const current = form.getValues('footer_settings') || {} as FooterSettingsType
         form.setValue('footer_settings', { ...current, [field]: value })
         onUpdate()
     }

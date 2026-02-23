@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
-  withSystemAdminContext 
+  withSystemAdminContext,
+  getRouteId
 } from '@/lib/api/with-schema-context'
 
 // =====================================================
@@ -16,7 +17,7 @@ import {
 export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const userId = params.params.id
+    const userId = getRouteId(params)
 
     // Check permissions - users can view themselves, managers/admins can view all
     if (context.userId !== userId && !['system_admin', 'support_manager'].includes(context.userRole || '')) {
@@ -61,7 +62,7 @@ export const GET = withAuthenticatedContext(async (request, context, params) => 
 export const PATCH = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const userId = params.params.id
+    const userId = getRouteId(params)
     const updates = await request.json()
 
     // Check permissions
@@ -148,7 +149,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const userId = params.params.id
+    const userId = getRouteId(params)
 
     // Prevent self-deactivation
     if (context.userId === userId) {

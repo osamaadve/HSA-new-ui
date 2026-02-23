@@ -9,7 +9,7 @@ import { z } from 'zod'
  * Reorder landing page sections (drag & drop)
  */
 export const POST = withSystemAdminContext(
-    async (request: NextRequest, context, { params }) => {
+    async (request: NextRequest, _context, _routeParams) => {
         const supabase = createSupabaseAdminClient()
 
         try {

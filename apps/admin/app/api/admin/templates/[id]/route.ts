@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schemas
@@ -22,7 +22,7 @@ const updateTemplateSchema = z.object({
 export const GET = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const id = params.params.id
+    const id = getRouteId(params)
 
     // Validate UUID
     if (!id || !z.string().uuid().safeParse(id).success) {
@@ -70,7 +70,7 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
 export const PATCH = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const id = params.params.id
+    const id = getRouteId(params)
 
     // Validate UUID
     if (!id || !z.string().uuid().safeParse(id).success) {
@@ -141,7 +141,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const id = params.params.id
+    const id = getRouteId(params)
 
     // Validate UUID
     if (!id || !z.string().uuid().safeParse(id).success) {

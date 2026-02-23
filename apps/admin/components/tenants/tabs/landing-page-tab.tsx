@@ -283,8 +283,8 @@ export function LandingPageTab({ tenant }: Props) {
                     <VersionHistory
                         configId={data?.config?.id}
                         tenantId={tenant.id}
-                        currentConfig={data?.config || null}
-                        currentSections={data?.sections || []}
+                        currentConfig={data?.config ? data.config as unknown as Record<string, unknown> : null}
+                        currentSections={data?.sections ? data.sections as unknown as Record<string, unknown>[] : []}
                         onRestore={fetchLandingPage}
                     />
                     <ExportImport

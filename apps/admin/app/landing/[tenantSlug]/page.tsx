@@ -35,7 +35,7 @@ import type { LandingPageConfig } from '@/lib/types/landing-page'
 // ─────────────────────────────────────────────────────────────
 // Dark Mode Hook
 // ─────────────────────────────────────────────────────────────
-function useDarkMode(config: LandingPageConfig | undefined, tenantSlug: string) {
+function useDarkMode(config: LandingPageConfig | null | undefined, tenantSlug: string) {
     const [isDarkMode, setIsDarkMode] = useState(false)
     const [mounted, setMounted] = useState(false)
 
@@ -78,7 +78,7 @@ interface SectionRendererProps {
     section: LandingPageSection
     theme: LandingTheme
     tenantSlug: string
-    config: LandingPageData['config']
+    config: LandingPageConfig
 }
 
 function SectionRenderer({ section, theme, tenantSlug, config }: SectionRendererProps) {
@@ -315,7 +315,7 @@ function useLandingPageData(tenantSlug: string) {
 // Custom Hook: Dynamic Google Fonts Loading (Optimized)
 // Supports multiple fonts: main font + heading/body fonts from theme
 // ─────────────────────────────────────────────────────────────
-function useGoogleFonts(config: LandingPageConfig | undefined) {
+function useGoogleFonts(config: LandingPageConfig | null | undefined) {
     useEffect(() => {
         if (!config) return
 

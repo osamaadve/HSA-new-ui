@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * POST /api/admin/users/[id]/reset-password
@@ -14,7 +14,7 @@ import { withSystemAdminContext } from '@/lib/api/with-schema-context'
  */
 export const POST = withSystemAdminContext(async (request, context, params) => {
   try {
-    const userId = params.params.id
+    const userId = getRouteId(params)
     const supabase = createSupabaseAdminClient()
 
     // Get user data

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const createCategorySchema = z.object({
@@ -22,9 +22,9 @@ const createCategorySchema = z.object({
  * GET /api/admin/tenants/[id]/product-categories
  * List all product categories for a tenant
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const searchParams = request.nextUrl.searchParams
         const parentId = searchParams.get('parent_id')
         const includeInactive = searchParams.get('include_inactive') === 'true'
@@ -72,9 +72,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * POST /api/admin/tenants/[id]/product-categories
  * Create a new product category
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const validated = createCategorySchema.parse(body)
 

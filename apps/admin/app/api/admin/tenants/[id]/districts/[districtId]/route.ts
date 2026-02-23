@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const updateDistrictSchema = z.object({
@@ -15,10 +15,10 @@ const updateDistrictSchema = z.object({
  * GET /api/admin/tenants/[id]/districts/[districtId]
  * Get a single district by ID from tenant's isolated schema
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const districtId = params.districtId
+        const tenantId = getRouteId(routeParams)
+        const districtId = (routeParams as RouteParams)?.params?.districtId
 
         console.log('🔍 Fetching tenant district:', {
             tenantId,
@@ -65,10 +65,10 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * PATCH /api/admin/tenants/[id]/districts/[districtId]
  * Update a district in tenant's isolated schema
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const districtId = params.districtId
+        const tenantId = getRouteId(routeParams)
+        const districtId = (routeParams as RouteParams)?.params?.districtId
         const body = await request.json()
         const validated = updateDistrictSchema.parse(body)
 
@@ -84,7 +84,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_district', {
             p_tenant_id: tenantId,
             p_district_id: districtId,
-            p_data: validated as any,
+            p_data: validated as Record<string, unknown>,
         })
 
         if (error) {
@@ -134,10 +134,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * DELETE /api/admin/tenants/[id]/districts/[districtId]
  * Delete a district from tenant's isolated schema
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const districtId = params.districtId
+        const tenantId = getRouteId(routeParams)
+        const districtId = (routeParams as RouteParams)?.params?.districtId
 
         console.log('🗑️ Deleting tenant district:', {
             tenantId,

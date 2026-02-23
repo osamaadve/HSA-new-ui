@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
+import { withAuthenticatedContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // =====================================================
 // GET /api/tickets/[id]/status-history
@@ -10,7 +10,7 @@ import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
 export const GET = withAuthenticatedContext(async (request, context, params) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const ticketId = params.params.id
+        const ticketId = getRouteId(params)
 
         // First verify user has access to this ticket
         const { data: ticket, error: ticketError } = await supabase.rpc('get_ticket', {

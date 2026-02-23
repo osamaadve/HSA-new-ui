@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
+import { withAuthenticatedContext, getRouteId } from '@/lib/api/with-schema-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
  * PATCH /api/notifications/[id]
  * Marks a notification as read
  */
-export const PATCH = withAuthenticatedContext(async (request, context, params) => {
+export const PATCH = withAuthenticatedContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
 
@@ -19,7 +19,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
             )
         }
 
-        const notificationId = params?.params?.id
+        const notificationId = getRouteId(routeParams)
         if (!notificationId) {
             return NextResponse.json(
                 { error: 'Notification ID is required' },
@@ -69,7 +69,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
  * DELETE /api/notifications/[id]
  * Deletes a notification
  */
-export const DELETE = withAuthenticatedContext(async (request, context, params) => {
+export const DELETE = withAuthenticatedContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
 
@@ -80,7 +80,7 @@ export const DELETE = withAuthenticatedContext(async (request, context, params) 
             )
         }
 
-        const notificationId = params?.params?.id
+        const notificationId = getRouteId(routeParams)
         if (!notificationId) {
             return NextResponse.json(
                 { error: 'Notification ID is required' },

@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
           value={`${data?.performance.avg_response_time.toFixed(1)}h`}
           description="First response"
           trend={{ value: -12, isPositive: true }}
-          color="yellow"
+          color="orange"
           icon={<Clock className="h-5 w-5" />}
         />
         <StatCard
@@ -279,7 +279,7 @@ export default function AnalyticsPage() {
           value={`${data?.performance.resolution_rate.toFixed(1)}%`}
           description="Successfully resolved"
           trend={{ value: 5.2, isPositive: true }}
-          color="purple"
+          color="violet"
           icon={<TrendingUp className="h-5 w-5" />}
         />
         <StatCard

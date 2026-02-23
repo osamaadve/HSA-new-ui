@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
-  withSystemAdminContext 
+  withSystemAdminContext,
+  getRouteId
 } from '@/lib/api/with-schema-context'
 import { createNotification, createBatchNotifications, getTeamMemberIds, NotificationTemplates } from '@/lib/notifications'
 
@@ -17,7 +18,7 @@ import { createNotification, createBatchNotifications, getTeamMemberIds, Notific
 export const GET = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params.params.id
+    const ticketId = getRouteId(params)
 
     // Call RPC function with role-based access
     const { data, error } = await supabase.rpc('get_ticket', {
@@ -61,7 +62,7 @@ export const GET = withAuthenticatedContext(async (request, context, params) => 
 export const PATCH = withAuthenticatedContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params.params.id
+    const ticketId = getRouteId(params)
     const updates = await request.json()
 
     // Validate updates based on user role
@@ -233,7 +234,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params.params.id
+    const ticketId = getRouteId(params)
 
     // Call RPC function (soft delete)
     const { data, error } = await supabase.rpc('delete_ticket', {

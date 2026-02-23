@@ -276,7 +276,7 @@ export function EscalateTicketModal({
                 )}
 
                 {/* Cooldown Warning */}
-                {escalationStatus && escalationStatus.cooldown_remaining_minutes !== null && escalationStatus.cooldown_remaining_minutes > 0 && (
+                {escalationStatus && escalationStatus.cooldown_remaining_minutes != null && escalationStatus.cooldown_remaining_minutes > 0 && (
                     <Alert variant="default" className="border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950">
                         <Clock className="h-4 w-4 text-orange-600" />
                         <AlertDescription className="text-orange-800 dark:text-orange-200">
@@ -406,7 +406,7 @@ export function EscalateTicketModal({
                                         loading ||
                                         !canEscalate ||
                                         escalationStatus?.remaining_escalations === 0 ||
-                                        (escalationStatus && escalationStatus.cooldown_remaining_minutes !== null && escalationStatus.cooldown_remaining_minutes > 0)
+                                        Boolean(escalationStatus && escalationStatus.cooldown_remaining_minutes != null && escalationStatus.cooldown_remaining_minutes > 0)
                                     }
                                     className="bg-orange-600 hover:bg-orange-700"
                                 >

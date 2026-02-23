@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAgentContext } from '@/lib/api/with-schema-context'
+import { withAgentContext, getRouteId } from '@/lib/api/with-schema-context'
 import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
@@ -9,10 +9,10 @@ import { createNotification, NotificationTemplates } from '@/lib/notifications'
 // PATCH /api/agent/tickets/[id]/status - Update ticket status
 // =====================================================
 
-export const PATCH = withAgentContext(async (request, context, params) => {
+export const PATCH = withAgentContext(async (request, context, routeParams) => {
   try {
     const supabase = await createSupabaseServerClient()
-    const ticketId = params?.params?.id
+    const ticketId = getRouteId(routeParams)
 
     if (!context.tenantId || !context.userId) {
       return NextResponse.json(

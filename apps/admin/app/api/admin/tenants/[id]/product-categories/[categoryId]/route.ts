@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const updateCategorySchema = z.object({
@@ -22,10 +22,10 @@ const updateCategorySchema = z.object({
  * GET /api/admin/tenants/[id]/product-categories/[categoryId]
  * Get a single product category by ID
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const categoryId = params.categoryId
+        const tenantId = getRouteId(routeParams)
+        const categoryId = (routeParams as RouteParams)?.params?.categoryId
 
         console.log('🔍 Fetching product category:', {
             tenantId,
@@ -72,10 +72,10 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * PATCH /api/admin/tenants/[id]/product-categories/[categoryId]
  * Update a product category
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const categoryId = params.categoryId
+        const tenantId = getRouteId(routeParams)
+        const categoryId = (routeParams as RouteParams)?.params?.categoryId
         const body = await request.json()
         const validated = updateCategorySchema.parse(body)
 
@@ -91,7 +91,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_product_category', {
             p_tenant_id: tenantId,
             p_category_id: categoryId,
-            p_data: validated as any,
+            p_data: validated as Record<string, unknown>,
         })
 
         if (error) {
@@ -141,10 +141,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * DELETE /api/admin/tenants/[id]/product-categories/[categoryId]
  * Delete a product category
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const categoryId = params.categoryId
+        const tenantId = getRouteId(routeParams)
+        const categoryId = (routeParams as RouteParams)?.params?.categoryId
 
         console.log('🗑️ Deleting product category:', {
             tenantId,

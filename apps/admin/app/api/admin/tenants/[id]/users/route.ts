@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for user creation - supports both "create new" and "assign existing"
@@ -43,9 +43,9 @@ const querySchema = z.object({
  * - role: customer|support_agent|support_manager
  * - status: boolean (is_active filter)
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
   try {
-    const tenantId = params.id
+    const tenantId = getRouteId(routeParams)
     const { searchParams } = new URL(request.url)
     
     // Validate and parse query parameters
@@ -134,9 +134,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * - password: string (optional, only for creating new users, min 8 chars)
  * - send_invite: boolean (default true, sends password reset email if no password provided)
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
   try {
-    const tenantId = params.id
+    const tenantId = getRouteId(routeParams)
     const body = await request.json()
     
     // Validate request body

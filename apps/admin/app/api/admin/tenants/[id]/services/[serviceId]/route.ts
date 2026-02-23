@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const updateServiceSchema = z.object({
@@ -45,10 +45,10 @@ const updateServiceSchema = z.object({
  * GET /api/admin/tenants/[id]/services/[serviceId]
  * Get a single service by ID from tenant's service catalog
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const serviceId = params.serviceId
+        const tenantId = getRouteId(routeParams)
+        const serviceId = (routeParams as RouteParams)?.params?.serviceId
 
         console.log('🔍 Fetching tenant service:', {
             tenantId,
@@ -95,10 +95,10 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * PATCH /api/admin/tenants/[id]/services/[serviceId]
  * Update a service in tenant's service catalog
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const serviceId = params.serviceId
+        const tenantId = getRouteId(routeParams)
+        const serviceId = (routeParams as RouteParams)?.params?.serviceId
         const body = await request.json()
         const validated = updateServiceSchema.parse(body)
 
@@ -114,7 +114,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_service', {
             p_tenant_id: tenantId,
             p_service_id: serviceId,
-            p_data: validated as any,
+            p_data: validated as Record<string, unknown>,
         })
 
         if (error) {
@@ -164,10 +164,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * DELETE /api/admin/tenants/[id]/services/[serviceId]
  * Delete a service from tenant's service catalog
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const serviceId = params.serviceId
+        const tenantId = getRouteId(routeParams)
+        const serviceId = (routeParams as RouteParams)?.params?.serviceId
 
         console.log('🗑️ Deleting tenant service:', {
             tenantId,

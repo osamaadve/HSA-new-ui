@@ -1,4 +1,4 @@
-import { createClientComponentClient, createServerComponentClient } from '@supabase/auth-helpers-nextjs'
+import { createClientComponentClient, createServerComponentClient, createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
 import { createClient } from '@supabase/supabase-js'
 
 // Singleton client instance - shared across all modules to prevent duplicate token refresh
@@ -26,6 +26,7 @@ export const createSupabaseServerClient = async () => {
   // Dynamic import to avoid importing next/headers at module level
   const { cookies } = await import('next/headers')
   const cookieStore = cookies()
+  // @ts-expect-error - cookies() type mismatch between Next.js 14 and @supabase/auth-helpers-nextjs
   return createServerComponentClient({ cookies: () => cookieStore })
 }
 
@@ -40,6 +41,15 @@ export const createSupabaseAdminClient = () => {
       persistSession: false
     }
   })
+}
+
+// Route handler client wrapper - handles Next.js 14 async cookies() compatibility
+// Must be called from API routes only (server-side)
+export const createSupabaseRouteHandlerClient = () => {
+  // Dynamic require to avoid bundling next/headers in client components
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { cookies } = require('next/headers')
+  return createRouteHandlerClient({ cookies })
 }
 
 // Database types

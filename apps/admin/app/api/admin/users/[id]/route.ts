@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // =====================================================
@@ -59,7 +59,7 @@ async function logAuditTrail(supabase: any, params: {
  */
 export const GET = withSystemAdminContext(async (request, context, params) => {
   try {
-    const userId = params.params.id
+    const userId = getRouteId(params)
     const supabase = createSupabaseAdminClient()
 
     // Use database function to get user
@@ -118,7 +118,7 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
  */
 export const PATCH = withSystemAdminContext(async (request, context, params) => {
   try {
-    const userId = params.params.id as string
+    const userId = getRouteId(params)
     if (!userId) {
       return NextResponse.json(
         { error: 'User ID is required' },
@@ -256,7 +256,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
  */
 export const DELETE = withSystemAdminContext(async (request, context, params) => {
   try {
-    const userId = params.params.id as string
+    const userId = getRouteId(params)
     if (!userId) {
       return NextResponse.json(
         { error: 'User ID is required' },

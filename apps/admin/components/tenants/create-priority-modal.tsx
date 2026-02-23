@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 
@@ -56,7 +56,7 @@ export function CreatePriorityModal({
     const [isLoading, setIsLoading] = useState(false)
 
     const form = useForm<CreatePriorityFormValues>({
-        resolver: zodResolver(createPrioritySchema),
+        resolver: zodResolver(createPrioritySchema) as Resolver<CreatePriorityFormValues>,
         defaultValues: {
             name: "",
             level: 5,

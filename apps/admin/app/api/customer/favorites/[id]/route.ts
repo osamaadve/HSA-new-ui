@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
-import { cookies } from "next/headers"
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
+import { createSupabaseAdminClient, createSupabaseRouteHandlerClient } from "@/lib/supabase"
 
-const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabaseAdmin = createSupabaseAdminClient()
 
 export async function DELETE(
     request: NextRequest,
     { params }: { params: { id: string } }
 ) {
     try {
-        const cookieStore = cookies()
-        const supabase = createServerComponentClient({ cookies: () => cookieStore })
+        const supabase = createSupabaseRouteHandlerClient()
         
         const { data: { user }, error: authError } = await supabase.auth.getUser()
         if (authError || !user) {
@@ -32,7 +26,7 @@ export async function DELETE(
             )
         }
 
-        const { data, error } = await supabaseAdmin.rpc("remove_customer_favorite", {
+        const { error } = await supabaseAdmin.rpc("remove_customer_favorite", {
             p_tenant_id: tenantId,
             p_user_id: user.id,
             p_favorite_id: params.id,
@@ -47,7 +41,7 @@ export async function DELETE(
         }
 
         return NextResponse.json({ success: true })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in favorites API:", error)
         return NextResponse.json(
             { success: false, error: "Internal server error" },

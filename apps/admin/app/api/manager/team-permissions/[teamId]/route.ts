@@ -1,19 +1,15 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
-
-interface RouteParams {
-    params: { teamId: string }
-}
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 /**
  * GET /api/manager/team-permissions/[teamId]
  * Get team status permissions
  */
-export const GET = withManagerContext(async (request, context, { params }: RouteParams) => {
+export const GET = withManagerContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const teamId = params.teamId
+        const teamId = getRouteId(routeParams)
 
         if (!context.schemaName) {
             return NextResponse.json(
@@ -52,10 +48,10 @@ export const GET = withManagerContext(async (request, context, { params }: Route
  * POST /api/manager/team-permissions/[teamId]
  * Update team status permissions
  */
-export const POST = withManagerContext(async (request, context, { params }: RouteParams) => {
+export const POST = withManagerContext(async (request, context, routeParams) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const teamId = params.teamId
+        const teamId = getRouteId(routeParams)
 
         if (!context.schemaName) {
             return NextResponse.json(

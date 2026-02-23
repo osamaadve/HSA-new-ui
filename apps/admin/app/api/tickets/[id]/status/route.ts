@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withAuthenticatedContext } from '@/lib/api/with-schema-context'
+import { withAuthenticatedContext, getRouteId } from '@/lib/api/with-schema-context'
 import { createNotification, NotificationTemplates } from '@/lib/notifications'
 
 // =====================================================
@@ -11,7 +11,7 @@ import { createNotification, NotificationTemplates } from '@/lib/notifications'
 export const POST = withAuthenticatedContext(async (request, context, params) => {
     try {
         const supabase = await createSupabaseServerClient()
-        const ticketId = params.params.id
+        const ticketId = getRouteId(params)
         const body = await request.json()
 
         const {

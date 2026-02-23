@@ -30,7 +30,8 @@ const defaultStats = {
 async function fetchAgentDashboard() {
   const headersList = await headers()
   const host = headersList.get('host') || 'localhost:3000'
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http'
+  const isLocalhost = host.includes('localhost') || host.includes('127.0.0.1')
+  const protocol = isLocalhost ? 'http' : 'https'
   const baseUrl = `${protocol}://${host}`
 
   try {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for escalation settings
@@ -50,9 +50,9 @@ const querySchema = z.object({
  * - search: string (searches name and description)
  * - status: boolean (is_active filter)
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const { searchParams } = new URL(request.url)
         
         // Validate and parse query parameters (use undefined for missing values to trigger defaults)
@@ -138,9 +138,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  *   }
  * - is_active: boolean (optional, default true)
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         
         // Validate request body

@@ -96,7 +96,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
         }
     }
 
-    const columns: TableColumn<SystemAdmin>[] = [
+    const columns: TableColumn<SystemAdmin & Record<string, unknown>>[] = [
         {
             key: "full_name",
             label: "الاسم",
@@ -194,7 +194,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
         <>
             <DataTable
                 columns={columns}
-                data={data}
+                data={data as (SystemAdmin & Record<string, unknown>)[]}
                 emptyState={
                     <div className="flex flex-col items-center justify-center py-8 text-center">
                         <p className="text-muted-foreground">لا يوجد مسؤولو نظام.</p>

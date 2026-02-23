@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 // Validation schema for updating a ticket
@@ -26,10 +26,10 @@ const updateTicketSchema = z.object({
  * Get a single ticket's details from tenant's isolated schema
  * Includes full details: priority, category, requester, assignee, team, messages, attachments
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const ticketId = params.ticketId
+        const tenantId = getRouteId(routeParams)
+        const ticketId = (routeParams as RouteParams)?.params?.ticketId
         
         console.log('🔍 Fetching tenant ticket:', {
             tenantId,
@@ -82,10 +82,10 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  * Update a ticket's details in tenant's isolated schema
  * Auto-sets timestamps based on status changes
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const ticketId = params.ticketId
+        const tenantId = getRouteId(routeParams)
+        const ticketId = (routeParams as RouteParams)?.params?.ticketId
 
         // Parse and validate request body
         const body = await request.json()
@@ -159,10 +159,10 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * Query params:
  * - hard: boolean (if true, permanently delete; default: soft delete/close)
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
-        const ticketId = params.ticketId
+        const tenantId = getRouteId(routeParams)
+        const ticketId = (routeParams as RouteParams)?.params?.ticketId
         const { searchParams } = new URL(request.url)
         const hardDelete = searchParams.get('hard') === 'true'
 

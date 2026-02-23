@@ -98,7 +98,7 @@ export function ConversationPanel({
             </CardHeader>
 
             {/* Messages Container */}
-            <CardContent
+            <div
                 ref={scrollContainerRef}
                 onScroll={handleScroll}
                 className="flex-1 overflow-y-auto p-4 space-y-1 relative"
@@ -176,7 +176,7 @@ export function ConversationPanel({
                         رسائل جديدة
                     </Button>
                 )}
-            </CardContent>
+            </div>
 
             {/* Input Area */}
             <div className="p-4 border-t shrink-0">

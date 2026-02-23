@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
-import { cookies } from 'next/headers'
+import { createSupabaseRouteHandlerClient } from '@/lib/supabase'
 
 /**
  * GET /api/analytics/time-series
@@ -16,7 +15,7 @@ import { cookies } from 'next/headers'
 export async function GET(request: NextRequest) {
     try {
         // Create Supabase client
-        const supabase = createRouteHandlerClient({ cookies })
+        const supabase = createSupabaseRouteHandlerClient()
 
         // Check authentication
         const { data: { session }, error: authError } = await supabase.auth.getSession()

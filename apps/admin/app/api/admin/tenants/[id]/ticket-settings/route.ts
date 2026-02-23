@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
 
 const ticketSettingsSchema = z.object({
@@ -17,9 +17,9 @@ const ticketSettingsSchema = z.object({
     allow_customer_team_selection: z.boolean().optional(),
 })
 
-export const GET = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
 
         const { data, error } = await supabase.rpc('admin_get_tenant_ticket_settings', {
@@ -55,9 +55,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
     }
 })
 
-export const PUT = withSystemAdminContext(async (request: NextRequest, context, { params }) => {
+export const PUT = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
-        const tenantId = params.id
+        const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const validated = ticketSettingsSchema.parse(body)
 

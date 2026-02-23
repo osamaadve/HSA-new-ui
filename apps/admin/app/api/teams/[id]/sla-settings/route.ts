@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
-import { withManagerContext } from '@/lib/api/with-schema-context'
+import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
 // GET /api/teams/[id]/sla-settings - Get team SLA settings
 export const GET = withManagerContext(async (request: NextRequest, context, params) => {
     try {
-        const teamId = params.params.id
+        const teamId = getRouteId(params)
         const supabase = await createSupabaseServerClient()
 
         const { data, error } = await supabase.rpc('get_team_sla_settings', {
@@ -32,7 +32,7 @@ export const GET = withManagerContext(async (request: NextRequest, context, para
 // PUT /api/teams/[id]/sla-settings - Update team SLA settings
 export const PUT = withManagerContext(async (request: NextRequest, context, params) => {
     try {
-        const teamId = params.params.id
+        const teamId = getRouteId(params)
         const body = await request.json()
         const supabase = await createSupabaseServerClient()
 
@@ -77,7 +77,7 @@ export const PUT = withManagerContext(async (request: NextRequest, context, para
 // POST /api/teams/[id]/sla-settings - Copy tenant settings to team
 export const POST = withManagerContext(async (request: NextRequest, context, params) => {
     try {
-        const teamId = params.params.id
+        const teamId = getRouteId(params)
         const supabase = await createSupabaseServerClient()
 
         // Get tenant business settings
