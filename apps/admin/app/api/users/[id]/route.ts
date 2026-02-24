@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
@@ -78,7 +78,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
     }
 
     // Validate updates based on permissions
-    const allowedUpdates: any = {}
+    const allowedUpdates: Record<string, unknown> = {}
 
     if (isSelfUpdate) {
       // Users can update their own profile fields

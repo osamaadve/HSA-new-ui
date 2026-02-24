@@ -145,7 +145,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
         const current = form.getValues('theme_settings') || {} as ThemeSettingsType
         const keys = path.split('.')
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let obj: any = { ...current }
+        const obj: any = { ...current }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let ref: any = obj
 

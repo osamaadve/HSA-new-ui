@@ -136,7 +136,7 @@ export default function AdminTicketDetailPage() {
         setTicket(response.data as TicketDetails)
         showToast(`Status updated to ${status.replace('_', ' ')}`, 'success')
       }
-    } catch (_error) {
+    } catch {
       showToast('Failed to update status', 'error')
     } finally {
       setUpdating(false)

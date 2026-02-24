@@ -29,7 +29,7 @@
 
   let isOpen = false;
   let sessionId = null;
-  let messages = [];
+  // Messages are managed in the DOM, not in memory
 
   // Check domain authorization
   async function checkDomain() {
@@ -270,7 +270,7 @@
 
         if (data.session_id) sessionId = data.session_id;
         addMessage('assistant', data.message || 'عذراً، حدث خطأ.');
-      } catch (e) {
+      } catch {
         hideTyping();
         addMessage('assistant', 'عذراً، حدث خطأ في الاتصال.');
       }

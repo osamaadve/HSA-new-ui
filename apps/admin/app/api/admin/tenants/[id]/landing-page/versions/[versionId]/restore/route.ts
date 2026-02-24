@@ -43,6 +43,7 @@ export const POST = withSystemAdminContext(
         // Restore config from snapshot (preserve id, tenant_id, created_at)
         const configSnapshot = version.config_snapshot as Record<string, unknown>
         // Exclude fields that shouldn't be restored
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id: _id, tenant_id: _tenantId, created_at: _createdAt, ...configData } = configSnapshot
         
         const { error: configError } = await supabase
@@ -73,6 +74,7 @@ export const POST = withSystemAdminContext(
         if (sectionsSnapshot && sectionsSnapshot.length > 0) {
             const sectionsToInsert = sectionsSnapshot.map((section, index) => {
                 // Destructure to exclude id, created_at, updated_at - let DB generate them
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { id: _a, created_at: _b, updated_at: _c, config_id: _d, display_order: _e, ...sectionData } = section as Record<string, unknown>
                 return {
                     ...sectionData,

@@ -25,7 +25,7 @@ export interface Ticket {
     status: TicketStatus
     source?: string
     tags?: string[]
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
 
     // Relationships (using schema-consistent names)
     priority_id?: string
@@ -143,7 +143,7 @@ export interface CreateTicketRequest {
     service_catalog_id?: string    // Civil Services service
     source?: string
     tags?: string[]
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
 }
 
 export interface UpdateTicketRequest {
@@ -157,7 +157,7 @@ export interface UpdateTicketRequest {
     district_id?: string           // Civil Services district
     service_catalog_id?: string    // Civil Services service
     tags?: string[]
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
 }
 
 export interface TicketActivityEvent {
@@ -167,7 +167,7 @@ export interface TicketActivityEvent {
     description: string
     created_by: string
     created_at: string
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
 }
 
 // =====================================================
@@ -234,3 +234,4 @@ export interface EscalationThresholds {
 export interface TicketDetails extends Ticket {
     sla_status?: 'on_track' | 'at_risk' | 'breached'
 }
+

@@ -36,7 +36,8 @@ export async function GET(request: NextRequest) {
 
         // Get optional category filter from query params
         const { searchParams } = new URL(request.url)
-        const _categoryId = searchParams.get('category_id')
+        // Category filter available for future use
+        // const categoryId = searchParams.get('category_id')
 
         // Get active services for the tenant
         // Note: Using search_tenant_services for better search/filter support

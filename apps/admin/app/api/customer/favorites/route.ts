@@ -4,7 +4,7 @@ import { createSupabaseAdminClient, createSupabaseRouteHandlerClient } from "@/l
 const supabaseAdmin = createSupabaseAdminClient()
 
 // GET - List user's favorites
-export async function GET(_request: NextRequest) {
+export async function GET() {
     try {
         const supabase = createSupabaseRouteHandlerClient()
         

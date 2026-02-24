@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { sessionManager } from '@/lib/auth/session-manager'
-import { NextRequest } from 'next/server'
+// import { NextRequest } from 'next/server' // Prepared for future middleware tests
 
 // Test data interfaces
 interface TestTenant {
@@ -17,18 +17,18 @@ interface TestTenant {
   schemaName: string
 }
 
-interface TestUser {
-  id: string
-  email: string
-  name: string
-  role: string
-  tenantId: string
-}
+// interface TestUser { // Prepared for future test expansion
+//   id: string
+//   email: string
+//   name: string
+//   role: string
+//   tenantId: string
+// }
 
 // Test setup
 let testTenants: TestTenant[] = []
-let testUsers: TestUser[] = []
-let supabase: any
+// const testUsers: TestUser[] = [] // Prepared for future test expansion
+let supabase: unknown
 
 describe('Multi-Tenant Authentication Isolation', () => {
   beforeAll(async () => {
@@ -105,12 +105,12 @@ describe('Multi-Tenant Authentication Isolation', () => {
     })
 
     it('should prevent access with invalid tenant context', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/admin/users', {
-        headers: {
-          'x-tenant-id': 'invalid-tenant-id',
-          'x-tenant-schema': 'invalid_schema'
-        }
-      })
+      // const mockRequest = new NextRequest('http://localhost:3000/api/admin/users', {
+      //   headers: {
+      //     'x-tenant-id': 'invalid-tenant-id',
+      //     'x-tenant-schema': 'invalid_schema'
+      //   }
+      // })
 
       // This should fail tenant context validation
       try {
@@ -233,15 +233,15 @@ describe('Multi-Tenant Authentication Isolation', () => {
 
     it('should validate tenant context in middleware', async () => {
       // Test middleware tenant context validation
-      const validContext = {
-        tenant: { id: testTenants[0].id, schema_name: testTenants[0].schemaName },
-        user: { id: 'test-user', role: 'support_manager' }
-      }
+      // const validContext = {
+      //   tenant: { id: testTenants[0].id, schema_name: testTenants[0].schemaName },
+      //   user: { id: 'test-user', role: 'support_manager' }
+      // }
 
-      const invalidContext = {
-        tenant: { id: 'invalid-id', schema_name: 'invalid_schema' },
-        user: { id: 'test-user', role: 'support_manager' }
-      }
+      // const invalidContext = {
+      //   tenant: { id: 'invalid-id', schema_name: 'invalid_schema' },
+      //   user: { id: 'test-user', role: 'support_manager' }
+      // }
 
       // These would be tested with the actual middleware functions
       // expect(validateTenantContext(validContext)).toBe(true)

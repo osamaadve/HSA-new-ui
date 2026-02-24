@@ -49,7 +49,7 @@ export interface AdminPreferences {
   theme: 'light' | 'dark' | 'system'
   language: string
   dashboard_layout: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface NotificationSettings {
@@ -65,7 +65,7 @@ export interface AdminActivity {
   action: string
   resource_type?: string
   resource_id?: string
-  details: Record<string, any>
+  details: Record<string, unknown>
   ip_address?: string
   user_agent?: string
   success: boolean
@@ -101,3 +101,4 @@ export interface ListSystemAdminsParams {
   include_inactive?: boolean
   admin_level_filter?: AdminLevel
 }
+

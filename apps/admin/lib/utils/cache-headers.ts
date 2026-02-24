@@ -127,7 +127,7 @@ export function withCacheHeaders(
  * @returns NextResponse with cache headers
  */
 export function cachedJsonResponse(
-  data: any,
+  data: unknown,
   options: CacheOptions,
   status: number = 200
 ): NextResponse {
@@ -308,7 +308,7 @@ export function getCacheOptionsForRoute(pathname: string): CacheOptions | null {
  * @returns NextResponse with appropriate cache headers
  */
 export function autoCachedResponse(
-  data: any,
+  data: unknown,
   pathname: string,
   status: number = 200
 ): NextResponse {
@@ -321,3 +321,4 @@ export function autoCachedResponse(
   // Default response without specific caching
   return NextResponse.json(data, { status })
 }
+

@@ -9,13 +9,13 @@ import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRol
 const isDev = process.env.NODE_ENV === 'development'
 
 // Conditional logging - only logs in development
-const devLog = (message: string, ...args: any[]) => {
+const devLog = (message: string, ...args: unknown[]) => {
   if (isDev) console.log(message, ...args)
 }
-const devWarn = (message: string, ...args: any[]) => {
+const devWarn = (message: string, ...args: unknown[]) => {
   if (isDev) console.warn(message, ...args)
 }
-const devError = (message: string, ...args: any[]) => {
+const devError = (message: string, ...args: unknown[]) => {
   if (isDev) console.error(message, ...args)
 }
 
@@ -23,7 +23,7 @@ const devError = (message: string, ...args: any[]) => {
 // REQUEST-SCOPED CACHE FOR PERFORMANCE OPTIMIZATION
 // =====================================================
 class RequestCache {
-  private cache: Map<string, any> = new Map()
+  private cache: Map<string, unknown> = new Map()
 
   get<T>(key: string): T | undefined {
     return this.cache.get(key)
@@ -46,7 +46,7 @@ class RequestCache {
 function getUserRole(
   isSystemAdmin: boolean,
   jwtClaims: JWTClaims | null,
-  session: any
+  session: unknown
 ): string {
   if (isSystemAdmin) return 'system_admin'
   if (jwtClaims?.tenant_role) return jwtClaims.tenant_role
@@ -178,7 +178,7 @@ export async function middleware(req: NextRequest) {
       // Check cache first
       const cacheKey = `system_admin:${session.user.id}`
       if (requestCache.has(cacheKey)) {
-        const cached = requestCache.get<{ isAdmin: boolean; data: any }>(cacheKey)
+        const cached = requestCache.get<{ isAdmin: boolean; data: unknown }>(cacheKey)
         isSystemAdmin = cached!.isAdmin
         systemAdminData = cached!.data
       } else {
@@ -619,9 +619,9 @@ interface TenantData {
   status: string
   mode: string
   subscription_tier: string
-  settings: Record<string, any>
-  features: Record<string, any>
-  limits: Record<string, any>
+  settings: Record<string, unknown>
+  features: Record<string, unknown>
+  limits: Record<string, unknown>
 }
 
 interface UserAccess {
@@ -635,7 +635,7 @@ interface JWTClaims {
   schema_name?: string
   tenant_role?: string
   tenant_verified?: boolean
-  [key: string]: any
+  [key: string]: unknown
 }
 
 interface TenantAccessValidation {
@@ -670,7 +670,7 @@ function parseJWTPayload(token: string): JWTClaims {
  * Validate tenant access using JWT claims
  */
 async function validateTenantAccess(
-  supabase: any,
+  supabase: unknown,
   validation: TenantAccessValidation
 ): Promise<boolean> {
   try {
@@ -702,3 +702,9 @@ async function validateTenantAccess(
     return false
   }
 }
+
+
+
+
+
+

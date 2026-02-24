@@ -12,17 +12,37 @@ import { useAuth } from '@/app/providers'
 // with toast notifications and auto-refresh callbacks
 // =====================================================
 
+interface TicketRecord {
+  id: string
+  ticket_number?: string
+  subject?: string
+  status?: string
+  assignee_id?: string | null
+  requester_id?: string
+  team_id?: string
+  is_escalated?: boolean
+  [key: string]: unknown
+}
+
+interface MessageRecord {
+  id: string
+  ticket_id: string
+  sender_id?: string
+  content?: string
+  [key: string]: unknown
+}
+
 interface TicketRealtimeOptions {
   // For single ticket pages (detail view)
   ticketId?: string
 
   // Callbacks for different events
-  onTicketUpdate?: (ticket: any) => void
-  onStatusChange?: (ticket: any, oldStatus: string, newStatus: string) => void
-  onNewMessage?: (message: any) => void
-  onAssignment?: (ticket: any) => void
-  onNewTicket?: (ticket: any) => void
-  onEscalation?: (ticket: any) => void
+  onTicketUpdate?: (ticket: TicketRecord) => void
+  onStatusChange?: (ticket: TicketRecord, oldStatus: string, newStatus: string) => void
+  onNewMessage?: (message: MessageRecord) => void
+  onAssignment?: (ticket: TicketRecord) => void
+  onNewTicket?: (ticket: TicketRecord) => void
+  onEscalation?: (ticket: TicketRecord) => void
 
   // Options
   enableToasts?: boolean
@@ -53,7 +73,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
   // Hook initialized - ready for realtime events
 
   // Ticket table subscription callback
-  const handleTicketChange = useCallback((payload: RealtimePayload) => {
+  const handleTicketChange = useCallback((payload: RealtimePayload<TicketRecord>) => {
     const ticket = payload.new
     const oldTicket = payload.old
 
@@ -138,7 +158,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
   }, [ticketId, onTicketUpdate, onStatusChange, onAssignment, onNewTicket, onEscalation, enableToasts, toast, user])
 
   // Message table subscription callback
-  const handleMessageChange = useCallback((payload: RealtimePayload) => {
+  const handleMessageChange = useCallback((payload: RealtimePayload<MessageRecord>) => {
     const message = payload.new
 
     if (!message) return
@@ -199,6 +219,8 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
 export function useTicketListRealtime(onRefresh: () => void) {
   const lastRefreshRef = useRef<number>(0)
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  // User context available for future role-based filtering
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { user } = useAuth()
 
   const handleRefresh = useCallback(() => {
@@ -243,12 +265,12 @@ export function useTicketListRealtime(onRefresh: () => void) {
 // Hook for queue page (Agent)
 export function useQueueRealtime(onRefresh: () => void) {
   // Wrap the callback with logging
-  const handleNewTicket = useCallback((ticket: any) => {
+  const handleNewTicket = useCallback((ticket: TicketRecord) => {
     console.log('🆕 Queue: New ticket detected, refreshing...', ticket?.id)
     onRefresh()
   }, [onRefresh])
 
-  const handleAssignment = useCallback((ticket: any) => {
+  const handleAssignment = useCallback((ticket: TicketRecord) => {
     console.log('📋 Queue: Assignment changed, refreshing...', ticket?.id)
     onRefresh()
   }, [onRefresh])
@@ -265,8 +287,8 @@ export function useQueueRealtime(onRefresh: () => void) {
 // Supports both positional args and options object
 export function useTicketDetailRealtime(
   ticketId: string,
-  optionsOrOnTicketUpdate?: { onTicketUpdate?: (ticket?: any) => void; onNewMessage?: (message?: any) => void } | ((ticket?: any) => void),
-  onNewMessage?: (message?: any) => void
+  optionsOrOnTicketUpdate?: { onTicketUpdate?: (ticket?: TicketRecord) => void; onNewMessage?: (message?: MessageRecord) => void } | ((ticket?: TicketRecord) => void),
+  onNewMessage?: (message?: MessageRecord) => void
 ) {
   // Handle both calling conventions
   const options = typeof optionsOrOnTicketUpdate === 'function'

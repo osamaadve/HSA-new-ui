@@ -4,7 +4,7 @@ export type TenantStatus = "active" | "suspended" | "inactive"
 export interface TenantSettings {
     company_size?: string
     industry?: string
-    [key: string]: any
+    [key: string]: unknown
 }
 
 export interface TenantFeatures {
@@ -110,7 +110,7 @@ export interface TenantTeam {
         max_tickets_per_agent?: number
         auto_assign?: boolean
         sla_escalation_enabled?: boolean
-        [key: string]: any
+        [key: string]: unknown
     }
     escalation_settings?: EscalationSettings
     is_active: boolean
@@ -158,7 +158,7 @@ export interface TenantTicket {
     team_name?: string | null
     source: 'web' | 'email' | 'api' | 'chat' | 'phone'
     tags?: string[]
-    metadata?: any
+    metadata?: Record<string, unknown>
     message_count?: number
     attachment_count?: number
     due_date?: string | null

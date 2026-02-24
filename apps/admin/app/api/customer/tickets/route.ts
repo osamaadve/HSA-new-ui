@@ -182,7 +182,7 @@ export const POST = withSchemaContext(async (request, context) => {
     }
 
     // 4. Determine Team
-    let finalTeamId = category.default_team_id;
+    const finalTeamId = category.default_team_id;
 
     // --- LOGIC CHAIN END ---
 

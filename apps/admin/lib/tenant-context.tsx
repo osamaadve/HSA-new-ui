@@ -21,7 +21,7 @@ export interface TenantData {
     language?: string
     timezone?: string
     features?: string[]
-    [key: string]: any
+    [key: string]: string | string[] | Record<string, unknown> | undefined
   }
   features: {
     tickets?: boolean
@@ -36,13 +36,13 @@ export interface TenantData {
     white_label?: boolean
     custom_domain?: boolean
     sla_automation?: boolean
-    [key: string]: any
+    [key: string]: boolean | string | string[] | number | undefined
   }
   limits: {
     max_users?: number
     max_tickets_per_month?: number
     max_storage_gb?: number
-    [key: string]: any
+    [key: string]: number | undefined
   }
 }
 
@@ -214,6 +214,7 @@ export function useTenantBranding() {
 }
 
 export function useTenantFeatures() {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { tenant, isFeatureEnabled, canAccessFeature } = useTenant()
   
   return {

@@ -29,14 +29,14 @@ export interface MatrixData {
  * Transform time series data for line/area charts
  */
 export function transformTimeSeriesData(
-    data: any[],
+    data: Record<string, unknown>[],
     valueKey: string = 'value',
     dateKey: string = 'date'
 ): TimeSeriesPoint[] {
     if (!Array.isArray(data)) return []
 
     return data.map(item => ({
-        date: formatDateLabel(item[dateKey]),
+        date: formatDateLabel(String(item[dateKey] ?? '')),
         value: Number(item[valueKey]) || 0
     }))
 }
@@ -45,7 +45,7 @@ export function transformTimeSeriesData(
  * Combine multiple time series into a single dataset for comparison
  */
 export function combineTimeSeries(
-    datasets: { data: any[]; key: string; label: string }[],
+    datasets: { data: Record<string, unknown>[]; key: string; label: string }[],
     dateKey: string = 'date'
 ): ComparisonData[] {
     if (!datasets.length || !datasets[0].data?.length) return []
@@ -54,7 +54,7 @@ export function combineTimeSeries(
 
     return primaryData.map((item, index) => {
         const result: ComparisonData = {
-            name: formatDateLabel(item[dateKey])
+            name: formatDateLabel(String(item[dateKey] ?? ''))
         }
 
         datasets.forEach(dataset => {
@@ -69,7 +69,7 @@ export function combineTimeSeries(
  * Transform distribution data for pie/donut charts
  */
 export function transformDistributionData(
-    data: Record<string, number> | any[],
+    data: Record<string, number> | Array<{ name: string; value?: number; count?: number; color?: string }>,
     colorMap?: Record<string, string>
 ): DistributionItem[] {
     // Handle object format { key: value }
@@ -93,7 +93,7 @@ export function transformDistributionData(
  * Transform data for bar charts (horizontal or vertical)
  */
 export function transformComparisonData(
-    data: any[],
+    data: Record<string, unknown>[],
     nameKey: string,
     valueKeys: string[]
 ): ComparisonData[] {
@@ -101,7 +101,7 @@ export function transformComparisonData(
 
     return data.map(item => {
         const result: ComparisonData = {
-            name: formatLabel(item[nameKey])
+            name: formatLabel(String(item[nameKey] ?? ''))
         }
 
         valueKeys.forEach(key => {
@@ -116,7 +116,7 @@ export function transformComparisonData(
  * Transform matrix data for heatmap visualization
  */
 export function transformMatrixData(
-    data: any[],
+    data: Record<string, unknown>[],
     categoryKey: string = 'category',
     priorityKey: string = 'priority',
     countKey: string = 'count'
@@ -124,8 +124,8 @@ export function transformMatrixData(
     if (!Array.isArray(data)) return []
 
     return data.map(item => ({
-        category: formatLabel(item[categoryKey]),
-        priority: formatLabel(item[priorityKey]),
+        category: formatLabel(String(item[categoryKey] ?? '')),
+        priority: formatLabel(String(item[priorityKey] ?? '')),
         count: Number(item[countKey]) || 0
     }))
 }

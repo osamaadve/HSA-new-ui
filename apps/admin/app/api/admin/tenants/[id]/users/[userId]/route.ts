@@ -117,7 +117,8 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         }
 
         // Remove password from validated data before sending to RPC
-        const { password, ...userDataWithoutPassword } = validated as any
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...userDataWithoutPassword } = validated as Record<string, unknown>
 
         // If only password was updated and no other fields, return success
         if (hasPasswordUpdate && Object.keys(userDataWithoutPassword).length === 0) {

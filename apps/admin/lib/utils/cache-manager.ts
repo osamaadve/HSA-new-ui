@@ -6,7 +6,7 @@
  * Integrates with performance monitoring to track cache hits and misses.
  */
 
-export interface CacheEntry<T = any> {
+export interface CacheEntry<T = unknown> {
   data: T;
   timestamp: number;
   ttl: number;

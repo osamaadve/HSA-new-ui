@@ -23,8 +23,8 @@ export interface GlobalUser {
     district_name?: string | null
     assigned_tickets_count?: number
     // Metadata fields
-    app_metadata?: Record<string, any>
-    user_metadata?: Record<string, any>
+    app_metadata?: Record<string, unknown>
+    user_metadata?: Record<string, unknown>
 }
 
 export interface CreateUserRequest {
@@ -49,3 +49,4 @@ export interface UpdateUserRequest {
     team_id?: string
     district_id?: string  // Civil Services district
 }
+

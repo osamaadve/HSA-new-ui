@@ -320,8 +320,8 @@ export interface LandingPageSection {
     section_key: string
     is_visible: boolean
     display_order: number
-    content: Record<string, any>
-    style_overrides: Record<string, any>
+    content: Record<string, unknown>
+    style_overrides: Record<string, unknown>
     created_at: string
     updated_at: string
 }
@@ -414,7 +414,7 @@ export interface ContactSectionContent {
 export interface DynamicSectionContent {
     heading?: string
     description?: string
-    items?: any[]
+    items?: unknown[]
     data_source?: 'static' | 'catalog'
     catalog_type?: 'services' | 'products'
     section_code?: string
@@ -431,4 +431,5 @@ export interface ServicesSectionContent extends DynamicSectionContent {
 export interface ProductsSectionContent extends DynamicSectionContent {
     heading: string
 }
+
 

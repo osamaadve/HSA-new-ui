@@ -16,10 +16,10 @@ export interface RealtimeSubscription {
 
 export type RealtimeEvent = 'INSERT' | 'UPDATE' | 'DELETE' | '*'
 
-export interface RealtimePayload {
+export interface RealtimePayload<T = Record<string, unknown>> {
   eventType: RealtimeEvent
-  new?: Record<string, any>
-  old?: Record<string, any>
+  new?: T
+  old?: T
   errors?: string[]
   schema: string
   table: string
@@ -53,9 +53,10 @@ export class RealtimeManager {
       event?: RealtimeEvent
       filter?: string
       callback: (payload: RealtimePayload) => void
-      onError?: (error: any) => void
+      onError?: (error: Error) => void
     }
   ): RealtimeSubscription {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { event = '*', filter, callback, onError } = options
     
     if (!this.tenantSchema) {
@@ -81,14 +82,15 @@ export class RealtimeManager {
     
     channel
       .on(
-        'postgres_changes' as any,
+        // @ts-expect-error - Supabase types don't match runtime API
+        'postgres_changes',
         {
           event,
           schema: this.tenantSchema ?? undefined,
           table,
           filter: finalFilter
         },
-        (payload: any) => {
+        (payload: { eventType: RealtimeEvent; new?: Record<string, unknown>; old?: Record<string, unknown>; errors?: string[]; schema: string; table: string; commit_timestamp: string }) => {
           // Debug: log received events
           console.log('📥 Realtime payload:', table, payload.eventType, payload.new?.id || payload.old?.id)
           
@@ -130,7 +132,7 @@ export class RealtimeManager {
   // Subscribe to custom events (for notifications, etc.)
   subscribeToEvents(
     eventName: string,
-    callback: (payload: any) => void
+    callback: (payload: Record<string, unknown>) => void
   ): RealtimeSubscription {
     const channelName = `events:${this.tenantSchema}:${this.userId}`
     
@@ -156,7 +158,7 @@ export class RealtimeManager {
 
   // Subscribe to presence (online users)
   subscribeToPresence(
-    callback: (presenceState: Record<string, any>) => void
+    callback: (presenceState: Record<string, unknown[]>) => void
   ): RealtimeSubscription {
     const channelName = `presence:${this.tenantSchema}`
     
@@ -203,7 +205,7 @@ export class RealtimeManager {
   }
 
   // Send real-time event
-  sendEvent(eventName: string, payload: any) {
+  sendEvent(eventName: string, payload: Record<string, unknown>) {
     const channelName = `events:${this.tenantSchema}:broadcast`
     
     const channel = this.supabase.channel(channelName)
@@ -277,7 +279,7 @@ export class RealtimeManager {
   }
 
   // Check if user has access to a specific record
-  private hasAccessToRecord(table: string, payload: any): boolean {
+  private hasAccessToRecord(table: string, payload: { new?: Record<string, unknown>; old?: Record<string, unknown> }): boolean {
     if (!this.userRole || this.userRole === 'system_admin') return true
 
     const record = payload.new || payload.old
@@ -475,7 +477,7 @@ export function useRealtimeSubscription(
 // Hook for online presence
 export function usePresence() {
   const realtime = useRealtime()
-  const [presenceState, setPresenceState] = useState<Record<string, any>>({})
+  const [presenceState, setPresenceState] = useState<Record<string, unknown[]>>({})
   const subscriptionRef = useRef<RealtimeSubscription | null>(null)
 
   useEffect(() => {

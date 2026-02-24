@@ -47,7 +47,7 @@ export const createSupabaseAdminClient = () => {
 // Must be called from API routes only (server-side)
 export const createSupabaseRouteHandlerClient = () => {
   // Dynamic require to avoid bundling next/headers in client components
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
   const { cookies } = require('next/headers')
   return createRouteHandlerClient({ cookies })
 }
@@ -64,10 +64,10 @@ export interface Database {
           schema_name: string
           mode: 'single' | 'multi'
           status: 'active' | 'suspended' | 'archived'
-          limits: Record<string, any>
+          limits: Record<string, unknown>
           subscription_tier: 'basic' | 'professional' | 'enterprise'
-          settings: Record<string, any>
-          features: Record<string, any>
+          settings: Record<string, unknown>
+          features: Record<string, unknown>
           created_at: string
           updated_at: string
         }
@@ -78,10 +78,10 @@ export interface Database {
           schema_name: string
           mode?: 'single' | 'multi'
           status?: 'active' | 'suspended' | 'archived'
-          limits?: Record<string, any>
+          limits?: Record<string, unknown>
           subscription_tier?: 'basic' | 'professional' | 'enterprise'
-          settings?: Record<string, any>
-          features?: Record<string, any>
+          settings?: Record<string, unknown>
+          features?: Record<string, unknown>
           created_at?: string
           updated_at?: string
         }
@@ -92,10 +92,10 @@ export interface Database {
           schema_name?: string
           mode?: 'single' | 'multi'
           status?: 'active' | 'suspended' | 'archived'
-          limits?: Record<string, any>
+          limits?: Record<string, unknown>
           subscription_tier?: 'basic' | 'professional' | 'enterprise'
-          settings?: Record<string, any>
-          features?: Record<string, any>
+          settings?: Record<string, unknown>
+          features?: Record<string, unknown>
           created_at?: string
           updated_at?: string
         }
@@ -108,7 +108,7 @@ export interface Database {
           action: string
           table_name: string
           record_id: string | null
-          changes: Record<string, any>
+          changes: Record<string, unknown>
           user_id: string | null
           ip_address: string | null
           user_agent: string | null
@@ -121,7 +121,7 @@ export interface Database {
           action: string
           table_name: string
           record_id?: string | null
-          changes?: Record<string, any>
+          changes?: Record<string, unknown>
           user_id?: string | null
           ip_address?: string | null
           user_agent?: string | null
@@ -134,7 +134,7 @@ export interface Database {
           action?: string
           table_name?: string
           record_id?: string | null
-          changes?: Record<string, any>
+          changes?: Record<string, unknown>
           user_id?: string | null
           ip_address?: string | null
           user_agent?: string | null
@@ -197,7 +197,7 @@ export interface TenantTables {
       password_hash: string | null
       avatar_url: string | null
       phone: string | null
-      settings: Record<string, any>
+      settings: Record<string, unknown>
       last_login: string | null
       login_attempts: number
       locked_until: string | null
@@ -214,7 +214,7 @@ export interface TenantTables {
       password_hash?: string | null
       avatar_url?: string | null
       phone?: string | null
-      settings?: Record<string, any>
+      settings?: Record<string, unknown>
       last_login?: string | null
       login_attempts?: number
       locked_until?: string | null
@@ -231,7 +231,7 @@ export interface TenantTables {
       password_hash?: string | null
       avatar_url?: string | null
       phone?: string | null
-      settings?: Record<string, any>
+      settings?: Record<string, unknown>
       last_login?: string | null
       login_attempts?: number
       locked_until?: string | null
@@ -252,7 +252,7 @@ export interface TenantTables {
       team_id: string | null
       customer_id: string
       source: 'web' | 'email' | 'api' | 'chat' | 'phone'
-      metadata: Record<string, any>
+      metadata: Record<string, unknown>
       tags: string[]
       created_at: string
       updated_at: string
@@ -268,7 +268,7 @@ export interface TenantTables {
       id: string
       name: string
       description: string | null
-      settings: Record<string, any>
+      settings: Record<string, unknown>
       is_active: boolean
       created_at: string
       updated_at: string
@@ -335,7 +335,7 @@ export class SupabaseHelper {
     action: string
     table_name: string
     record_id?: string
-    changes?: Record<string, any>
+    changes?: Record<string, unknown>
     user_id?: string
     ip_address?: string
     user_agent?: string

@@ -227,7 +227,7 @@ export const POST = withAuthenticatedContext(async (request, context) => {
     // If team is manually specified, we might keep it, or enforce category default?
     // Usually manual override is allowed for agents, but for logic chain, category drives it.
     // Let's assume inputTeamId takes precedence if user has permission, but let's default to category details.
-    let finalTeamId = inputTeamId || category.default_team_id;
+    const finalTeamId = inputTeamId || category.default_team_id;
 
     // --- LOGIC CHAIN END ---
 

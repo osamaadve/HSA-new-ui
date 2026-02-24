@@ -1,6 +1,232 @@
 import { createSupabaseClient } from './supabase'
 
+// ============================================================================
+// Domain Types for Tenant Admin API
+// ============================================================================
+
+export interface District {
+  id: string
+  name: string
+  code: string
+  description?: string
+  is_active: boolean
+  tenant_id: string
+  created_at: string
+  updated_at: string
+}
+
+export interface DistrictCreateInput {
+  name: string
+  code: string
+  description?: string
+  is_active?: boolean
+}
+
+export interface DistrictUpdateInput {
+  name?: string
+  code?: string
+  description?: string
+  is_active?: boolean
+}
+
+export interface Service {
+  id: string
+  name: string
+  code: string
+  description?: string
+  section_code?: string
+  is_active: boolean
+  tenant_id: string
+  article_id?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ServiceCreateInput {
+  name: string
+  code: string
+  description?: string
+  section_code?: string
+  is_active?: boolean
+}
+
+export interface ServiceUpdateInput {
+  name?: string
+  code?: string
+  description?: string
+  section_code?: string
+  is_active?: boolean
+}
+
+export interface Category {
+  id: string
+  name: string
+  description?: string
+  color?: string
+  parent_id?: string
+  is_active: boolean
+  sla_response_hours?: number
+  sla_resolution_hours?: number
+  tenant_id: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CategoryCreateInput {
+  name: string
+  description?: string
+  color?: string
+  parent_id?: string
+  is_active?: boolean
+  sla_response_hours?: number
+  sla_resolution_hours?: number
+}
+
+export interface CategoryUpdateInput {
+  name?: string
+  description?: string
+  color?: string
+  parent_id?: string
+  is_active?: boolean
+  sla_response_hours?: number
+  sla_resolution_hours?: number
+}
+
+export interface TenantUser {
+  id: string
+  email: string
+  name?: string
+  role: 'system_admin' | 'support_manager' | 'support_agent' | 'customer'
+  status: 'active' | 'inactive' | 'suspended'
+  team_id?: string
+  avatar_url?: string
+  phone?: string
+  district_id?: string
+  last_login?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface UserCreateInput {
+  email: string
+  name?: string
+  role?: 'system_admin' | 'support_manager' | 'support_agent' | 'customer'
+  status?: 'active' | 'inactive' | 'suspended'
+  team_id?: string
+  phone?: string
+  district_id?: string
+  password?: string
+}
+
+export interface UserUpdateInput {
+  name?: string
+  role?: 'system_admin' | 'support_manager' | 'support_agent' | 'customer'
+  status?: 'active' | 'inactive' | 'suspended'
+  team_id?: string
+  phone?: string
+  district_id?: string
+}
+
+export interface Ticket {
+  id: string
+  ticket_number: string
+  title: string
+  description?: string
+  status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+  priority_id: string
+  category_id: string
+  assignee_id?: string
+  team_id?: string
+  customer_id: string
+  source: 'web' | 'email' | 'api' | 'chat' | 'phone'
+  district_id?: string
+  service_id?: string
+  tags?: string[]
+  metadata?: Record<string, unknown>
+  created_at: string
+  updated_at: string
+  sla_deadline?: string
+}
+
+export interface TicketCreateInput {
+  title: string
+  description?: string
+  priority_id: string
+  category_id: string
+  customer_id: string
+  source?: 'web' | 'email' | 'api' | 'chat' | 'phone'
+  district_id?: string
+  service_id?: string
+  tags?: string[]
+}
+
+export interface TicketUpdateInput {
+  title?: string
+  description?: string
+  status?: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed' | string
+  priority_id?: string
+  category_id?: string
+  assignee_id?: string
+  team_id?: string
+  district_id?: string
+  service_id?: string
+  tags?: string[]
+}
+
+export interface TicketMessage {
+  id: string
+  ticket_id: string
+  user_id: string
+  content?: string
+  message?: string
+  message_type?: 'reply' | 'note' | 'system'
+  is_internal: boolean
+  attachments?: string[]
+  created_at: string
+  user?: TenantUser
+}
+
+export interface TicketMessageCreateInput {
+  ticket_id: string
+  content?: string
+  message?: string
+  message_type?: 'reply' | 'note' | 'system'
+  is_internal?: boolean
+  attachments?: string[]
+  user_id?: string
+}
+
+export interface SupabaseError {
+  message: string
+  code?: string
+  status?: number
+}
+
+export interface FileInfo {
+  id?: string
+  name: string
+  bucket_id?: string
+  owner?: string
+  created_at?: string
+  updated_at?: string
+  last_accessed_at?: string
+  metadata?: Record<string, string> | null
+}
+
+export interface RealtimePayload<T = unknown> {
+  eventType: 'INSERT' | 'UPDATE' | 'DELETE'
+  new: T
+  old: T
+  schema: string
+  table: string
+}
+
+// ============================================================================
 // Base API configuration
+// ============================================================================
+
+// Base API configuration
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const API_BASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const MAX_RETRY_ATTEMPTS = 3
 const RETRY_DELAY = 1000
@@ -14,7 +240,7 @@ export interface PaginationMeta {
   totalPages?: number
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   data?: T
   error?: string
   message?: string
@@ -22,7 +248,7 @@ export interface ApiResponse<T = any> {
 }
 
 // Phase 3: Tenant Admin API Response format (from Next.js API routes)
-export interface TenantAdminResponse<T = any> {
+export interface TenantAdminResponse<T = unknown> {
   success: boolean
   data?: T
   id?: string  // For POST create operations
@@ -80,18 +306,18 @@ export const tenantAdminApi = {
     list: (tenantId: string, params?: { active_only?: boolean }) => {
       const searchParams = new URLSearchParams()
       if (params?.active_only) searchParams.set('active_only', 'true')
-      return fetchTenantAdmin<any[]>(
+      return fetchTenantAdmin<District[]>(
         `/api/admin/tenants/${tenantId}/districts?${searchParams}`
       )
     },
     get: (tenantId: string, districtId: string) =>
-      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/districts/${districtId}`),
-    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<District>(`/api/admin/tenants/${tenantId}/districts/${districtId}`),
+    create: (tenantId: string, data: DistrictCreateInput) =>
       fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/districts`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (tenantId: string, districtId: string, data: any) =>
+    update: (tenantId: string, districtId: string, data: DistrictUpdateInput) =>
       fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/districts/${districtId}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -108,18 +334,18 @@ export const tenantAdminApi = {
       const searchParams = new URLSearchParams()
       if (params?.active_only) searchParams.set('active_only', 'true')
       if (params?.section_code) searchParams.set('section_code', params.section_code)
-      return fetchTenantAdmin<any[]>(
+      return fetchTenantAdmin<Service[]>(
         `/api/admin/tenants/${tenantId}/services?${searchParams}`
       )
     },
     get: (tenantId: string, serviceId: string) =>
-      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/services/${serviceId}`),
-    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<Service>(`/api/admin/tenants/${tenantId}/services/${serviceId}`),
+    create: (tenantId: string, data: ServiceCreateInput) =>
       fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/services`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (tenantId: string, serviceId: string, data: any) =>
+    update: (tenantId: string, serviceId: string, data: ServiceUpdateInput) =>
       fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/services/${serviceId}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -137,15 +363,15 @@ export const tenantAdminApi = {
   // Categories (with SLA fields)
   categories: {
     list: (tenantId: string) =>
-      fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/categories`),
+      fetchTenantAdmin<Category[]>(`/api/admin/tenants/${tenantId}/categories`),
     get: (tenantId: string, categoryId: string) =>
-      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`),
-    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<Category>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`),
+    create: (tenantId: string, data: CategoryCreateInput) =>
       fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/categories`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (tenantId: string, categoryId: string, data: any) =>
+    update: (tenantId: string, categoryId: string, data: CategoryUpdateInput) =>
       fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/categories/${categoryId}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -165,16 +391,16 @@ export const tenantAdminApi = {
       if (params?.status) searchParams.set('status', params.status)
       if (params?.limit) searchParams.set('limit', params.limit.toString())
       if (params?.offset) searchParams.set('offset', params.offset.toString())
-      return fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/users?${searchParams}`)
+      return fetchTenantAdmin<TenantUser[]>(`/api/admin/tenants/${tenantId}/users?${searchParams}`)
     },
     get: (tenantId: string, userId: string) =>
-      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/users/${userId}`),
-    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<TenantUser>(`/api/admin/tenants/${tenantId}/users/${userId}`),
+    create: (tenantId: string, data: UserCreateInput) =>
       fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/users`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (tenantId: string, userId: string, data: any) =>
+    update: (tenantId: string, userId: string, data: UserUpdateInput) =>
       fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/users/${userId}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -190,16 +416,16 @@ export const tenantAdminApi = {
       if (params?.source) searchParams.set('source', params.source)
       if (params?.limit) searchParams.set('limit', params.limit.toString())
       if (params?.offset) searchParams.set('offset', params.offset.toString())
-      return fetchTenantAdmin<any[]>(`/api/admin/tenants/${tenantId}/tickets?${searchParams}`)
+      return fetchTenantAdmin<Ticket[]>(`/api/admin/tenants/${tenantId}/tickets?${searchParams}`)
     },
     get: (tenantId: string, ticketId: string) =>
-      fetchTenantAdmin<any>(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`),
-    create: (tenantId: string, data: any) =>
+      fetchTenantAdmin<Ticket>(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`),
+    create: (tenantId: string, data: TicketCreateInput) =>
       fetchTenantAdmin<{ id: string }>(`/api/admin/tenants/${tenantId}/tickets`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    update: (tenantId: string, ticketId: string, data: any) =>
+    update: (tenantId: string, ticketId: string, data: TicketUpdateInput) =>
       fetchTenantAdmin<void>(`/api/admin/tenants/${tenantId}/tickets/${ticketId}`, {
         method: 'PATCH',
         body: JSON.stringify(data),
@@ -227,7 +453,8 @@ export interface FilterParams {
   dateFrom?: string
   dateTo?: string
   tags?: string[]
-  [key: string]: any
+  ticket_id?: string
+  [key: string]: string | string[] | number | undefined
 }
 
 export interface SortParams {
@@ -257,7 +484,7 @@ export class ApiClient {
    * @param retryCount - Current retry count (passed as parameter to avoid concurrent request interference)
    */
   private async handleRequest<T>(
-    operation: () => Promise<{ data: T | null; error: any }>,
+    operation: () => Promise<{ data: T | null; error: SupabaseError | null }>,
     retryCount = 0
   ): Promise<ApiResponse<T>> {
     try {
@@ -287,11 +514,11 @@ export class ApiClient {
     }
   }
 
-  private shouldRetry(error: any): boolean {
+  private shouldRetry(error: SupabaseError): boolean {
     // Retry on network errors, timeouts, or server errors
     return error?.code === 'PGRST301' || // Connection error
       error?.code === 'PGRST116' || // Timeout
-      (error?.status >= 500 && error?.status < 600) // Server errors
+      (error?.status !== undefined && error.status >= 500 && error.status < 600) // Server errors
   }
 
   private delay(ms: number): Promise<void> {
@@ -491,7 +718,7 @@ export class ApiClient {
       offset?: number
       sortBy?: 'name' | 'updated_at' | 'created_at'
     }
-  ): Promise<ApiResponse<any[]>> {
+  ): Promise<ApiResponse<FileInfo[]>> {
     return this.handleRequest(async () => {
       return await this.supabase.storage
         .from(bucket)
@@ -506,7 +733,7 @@ export class ApiClient {
   // Advanced query operations
   async executeRpc<T>(
     functionName: string,
-    params?: Record<string, any>
+    params?: Record<string, unknown>
   ): Promise<ApiResponse<T>> {
     return this.handleRequest(async () => {
       return await this.supabase.rpc(functionName, params)
@@ -544,13 +771,14 @@ export class ApiClient {
   }
 
   // Subscription for real-time updates
-  subscribeToChanges(
+  subscribeToChanges<T = unknown>(
     table: string,
-    callback: (payload: any) => void,
+    callback: (payload: RealtimePayload<T>) => void,
     filter?: string
   ) {
-    let channel = this.supabase
+    const channel = this.supabase
       .channel(`${table}-changes`)
+      // @ts-expect-error - Supabase types don't match runtime API
       .on('postgres_changes', {
         event: '*',
         schema: 'public', // This would be dynamic based on tenant
@@ -615,8 +843,8 @@ export const api = {
       team:teams(*)
     `),
 
-    create: (data: any) => getApiClient().create('tickets', data),
-    update: (id: string, data: any) => getApiClient().update('tickets', id, data),
+    create: (data: TicketCreateInput) => getApiClient().create('tickets', data),
+    update: (id: string, data: TicketUpdateInput) => getApiClient().update('tickets', id, data),
     delete: (id: string) => getApiClient().delete('tickets', id),
 
     assign: (ticketId: string, assigneeId: string) =>
@@ -634,7 +862,7 @@ export const api = {
         user:users(id, name, email, avatar_url, role)
       `),
 
-    addMessage: (data: any) => getApiClient().create('ticket_messages', data),
+    addMessage: (data: TicketMessageCreateInput) => getApiClient().create('ticket_messages', data),
 
     search: (searchTerm: string, params?: QueryParams) =>
       getApiClient().search('tickets', searchTerm, ['title', 'description', 'ticket_number'], params)
@@ -652,8 +880,8 @@ export const api = {
       team:teams(*)
     `),
 
-    create: (data: any) => getApiClient().create('users', data),
-    update: (id: string, data: any) => getApiClient().update('users', id, data),
+    create: (data: UserCreateInput) => getApiClient().create('users', data),
+    update: (id: string, data: UserUpdateInput) => getApiClient().update('users', id, data),
     delete: (id: string) => getApiClient().delete('users', id),
 
     search: (searchTerm: string, params?: QueryParams) =>
@@ -672,20 +900,20 @@ export const api = {
       members:users(id, name, email, role, status)
     `),
 
-    create: (data: any) => getApiClient().create('teams', data),
-    update: (id: string, data: any) => getApiClient().update('teams', id, data),
+    create: (data: Partial<{ name: string; description: string; settings: Record<string, unknown>; is_active: boolean }>) => getApiClient().create('teams', data),
+    update: (id: string, data: Partial<{ name: string; description: string; settings: Record<string, unknown>; is_active: boolean }>) => getApiClient().update('teams', id, data),
     delete: (id: string) => getApiClient().delete('teams', id)
   },
 
   // Files API
   files: {
-    upload: (bucket: string, path: string, file: File, options?: any) =>
+    upload: (bucket: string, path: string, file: File, options?: { upsert?: boolean; metadata?: Record<string, string>; onProgress?: (progress: number) => void }) =>
       getApiClient().uploadFile(bucket, path, file, options),
 
     delete: (bucket: string, path: string) =>
       getApiClient().deleteFile(bucket, path),
 
-    list: (bucket: string, path?: string, options?: any) =>
+    list: (bucket: string, path?: string, options?: { limit?: number; offset?: number; sortBy?: 'name' | 'updated_at' | 'created_at' }) =>
       getApiClient().listFiles(bucket, path, options)
   },
 

@@ -61,7 +61,7 @@ export function calculateBusinessHoursSLA(
 
   // Calculate business minutes between now and deadline
   let businessMinutes = 0
-  let currentDate = new Date(localNow)
+  const currentDate = new Date(localNow)
   let isOutsideHours = false
   let nextWorkStart: Date | undefined
   let delayReason: string | undefined
