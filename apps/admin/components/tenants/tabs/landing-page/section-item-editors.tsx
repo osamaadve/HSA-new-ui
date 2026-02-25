@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
-import { Plus, Trash2, GripVertical, Star } from 'lucide-react'
+import { Plus, Trash2, Star } from 'lucide-react'
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Common Icons for selection
@@ -130,7 +130,7 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد مميزات. اضغط "إضافة ميزة" لإضافة عنصر جديد.
+                    لا توجد مميزات. اضغط &quot;إضافة ميزة&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="space-y-3 max-h-[300px] overflow-y-auto">
@@ -212,7 +212,7 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد إحصائيات. اضغط "إضافة إحصائية" لإضافة عنصر جديد.
+                    لا توجد إحصائيات. اضغط &quot;إضافة إحصائية&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
@@ -289,7 +289,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد آراء. اضغط "إضافة رأي" لإضافة عنصر جديد.
+                    لا توجد آراء. اضغط &quot;إضافة رأي&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="space-y-3 max-h-[300px] overflow-y-auto">
@@ -394,7 +394,7 @@ export function FaqItemsEditor({ items = [], onChange }: FaqItemsEditorProps) {
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد أسئلة. اضغط "إضافة سؤال" لإضافة عنصر جديد.
+                    لا توجد أسئلة. اضغط &quot;إضافة سؤال&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="space-y-3 max-h-[300px] overflow-y-auto">
@@ -466,7 +466,7 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد صور. اضغط "إضافة صورة" لإضافة عنصر جديد.
+                    لا توجد صور. اضغط &quot;إضافة صورة&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
@@ -574,7 +574,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
             
             {items.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
-                    لا توجد خطط أسعار. اضغط "إضافة خطة" لإضافة عنصر جديد.
+                    لا توجد خطط أسعار. اضغط &quot;إضافة خطة&quot; لإضافة عنصر جديد.
                 </p>
             ) : (
                 <div className="space-y-4 max-h-[400px] overflow-y-auto">

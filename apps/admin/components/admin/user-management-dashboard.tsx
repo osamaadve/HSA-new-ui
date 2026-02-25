@@ -39,8 +39,6 @@ export default function UserManagementDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
-  const [showBulkActions, setShowBulkActions] = useState(false)
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null)
 
   const roles = [
@@ -119,17 +117,6 @@ export default function UserManagementDashboard() {
     } finally {
       setLoading(false)
     }
-  }
-
-  const toggleUserSelection = (userId: string) => {
-    const newSelection = new Set(selectedUsers)
-    if (newSelection.has(userId)) {
-      newSelection.delete(userId)
-    } else {
-      newSelection.add(userId)
-    }
-    setSelectedUsers(newSelection)
-    setShowBulkActions(newSelection.size > 0)
   }
 
   const getRoleInfo = (role: string) => {

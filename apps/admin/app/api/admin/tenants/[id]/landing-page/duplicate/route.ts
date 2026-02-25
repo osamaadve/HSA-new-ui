@@ -34,6 +34,7 @@ export const POST = withSystemAdminContext(
             .order('display_order')
 
         // Create new config (copy)
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id: _id, created_at: _ca, updated_at: _ua, published_at: _pa, ...configData } = existingConfig
         const { data: newConfig, error: createError } = await supabase
             .from('landing_page_configs')
@@ -56,6 +57,7 @@ export const POST = withSystemAdminContext(
         // Copy sections
         if (existingSections && existingSections.length > 0) {
             const newSections = existingSections.map(section => {
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { id: _1, config_id: _2, created_at: _3, updated_at: _4, ...sectionData } = section
                 return {
                     ...sectionData,

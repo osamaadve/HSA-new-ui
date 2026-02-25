@@ -775,10 +775,10 @@ export default function InstagramSettingsPage() {
                                             </span>
                                         </li>
                                         <li>أنشئ تطبيق جديد أو استخدم تطبيق موجود</li>
-                                        <li>أضف منتج "Instagram" للتطبيق</li>
-                                        <li>في "Webhooks"، أضف عنوان Callback URL أعلاه</li>
+                                        <li>أضف منتج &quot;Instagram&quot; للتطبيق</li>
+                                        <li>في &quot;Webhooks&quot;، أضف عنوان Callback URL أعلاه</li>
                                         <li>أدخل Verify Token الذي أنشأته</li>
-                                        <li>اشترك في أحداث "messages" و "comments"</li>
+                                        <li>اشترك في أحداث &quot;messages&quot; و &quot;comments&quot;</li>
                                         <li>اربط صفحة Facebook المرتبطة بحساب Instagram Business</li>
                                         <li>انسخ Instagram Business Account ID من Graph API Explorer</li>
                                         <li>استخدم نفس Page Access Token</li>

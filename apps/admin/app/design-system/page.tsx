@@ -2,20 +2,8 @@
 
 import { useState } from 'react'
 import {
-    Bell,
-    Check,
-    ChevronRight,
-    CreditCard,
-    Globe,
-    Home,
-    Keyboard,
-    Settings,
-    User,
     Mail,
-    Search,
     Plus,
-    Trash,
-    Edit,
     MoreHorizontal,
     Terminal,
     AlertCircle
@@ -45,7 +33,6 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
     Table,
     TableBody,
@@ -59,7 +46,6 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Progress } from '@/components/ui/progress'
@@ -74,7 +60,6 @@ import {
     DialogTrigger
 } from '@/components/ui/dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { BarChart } from '@/components/charts/bar-chart'
 import { TicketStatusBadge, PriorityBadge } from '@/components/shared/ticket-badges'
 import { ConversationPanel } from '@/components/shared/conversation'
@@ -474,7 +459,7 @@ export default function DesignSystemPage() {
                                             <DialogHeader>
                                                 <DialogTitle>Edit profile</DialogTitle>
                                                 <DialogDescription>
-                                                    Make changes to your profile here. Click save when you're done.
+                                                    Make changes to your profile here. Click save when you&apos;re done.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <DialogFooter>
@@ -678,7 +663,7 @@ export default function DesignSystemPage() {
                                             <DialogHeader>
                                                 <DialogTitle>Edit profile</DialogTitle>
                                                 <DialogDescription>
-                                                    Make changes to your profile here. Click save when you're done.
+                                                    Make changes to your profile here. Click save when you&apos;re done.
                                                 </DialogDescription>
                                             </DialogHeader>
                                             <DialogFooter>

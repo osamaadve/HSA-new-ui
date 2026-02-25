@@ -14,13 +14,12 @@
 import { useState, useEffect } from 'react'
 import { MotionDiv } from '@/components/lazy'
 import {
-    BarChart3, TrendingUp, TrendingDown, Clock, Users, Filter,
-    RefreshCw, Loader2, CheckCircle2, XCircle, AlertTriangle,
-    Calendar, Download, ChevronDown, Timer, MessageCircle
+    BarChart3, Clock, Users,
+    RefreshCw, Loader2, AlertTriangle,
+    Calendar, Timer, MessageCircle
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -31,12 +30,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useToast } from '@/components/ui/use-toast'
 import { createSupabaseClient } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
@@ -189,12 +182,6 @@ export default function SLAAnalyticsPage() {
         if (rate >= 90) return 'text-emerald-600'
         if (rate >= 70) return 'text-amber-600'
         return 'text-red-600'
-    }
-
-    const getComplianceBg = (rate: number) => {
-        if (rate >= 90) return 'bg-emerald-500'
-        if (rate >= 70) return 'bg-amber-500'
-        return 'bg-red-500'
     }
 
     if (loading) {

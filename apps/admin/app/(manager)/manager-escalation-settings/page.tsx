@@ -8,12 +8,10 @@
 
 import { useState, useEffect } from 'react'
 import { MotionDiv } from '@/components/lazy'
-import { Settings, RefreshCw, Users2, Loader2, AlertCircle } from 'lucide-react'
+import { RefreshCw, Users2, Loader2, AlertCircle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ManagerEscalationSettingsPanel } from '@/components/manager/manager-escalation-settings-panel'
 import { PendingEscalationRequests } from '@/components/manager/pending-escalation-requests'
 import { cn } from '@/lib/utils'

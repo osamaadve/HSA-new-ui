@@ -14,10 +14,10 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { MotionDiv, AnimatePresence } from '@/components/lazy'
 import {
     MessageSquare, Search, RefreshCw, ChevronDown,
-    User, Clock, Lock, Send, ArrowRight, UserPlus, AlertTriangle,
-    Users, Eye, PenLine, X, ArrowLeft, Filter, MessageCircle, Tag
+    Clock, Lock, UserPlus,
+    Users, Eye, PenLine, ArrowLeft, Filter, MessageCircle, Tag
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -84,13 +84,6 @@ const statusConfig = {
     active: { label: 'نشطة', color: 'bg-emerald-500', textColor: 'text-emerald-600', bgLight: 'bg-emerald-50' },
     pending: { label: 'معلقة', color: 'bg-amber-500', textColor: 'text-amber-600', bgLight: 'bg-amber-50' },
     resolved: { label: 'محلولة', color: 'bg-slate-400', textColor: 'text-slate-600', bgLight: 'bg-slate-50' },
-}
-
-const priorityConfig = {
-    low: { label: 'منخفضة', color: 'bg-slate-500' },
-    medium: { label: 'متوسطة', color: 'bg-blue-500' },
-    high: { label: 'عالية', color: 'bg-orange-500' },
-    critical: { label: 'حرجة', color: 'bg-rose-500' },
 }
 
 export default function ConversationMonitoringPage() {
@@ -287,7 +280,7 @@ export default function ConversationMonitoringPage() {
         }
     }
 
-    const reassignTicket = async (agentId: string) => {
+    const reassignTicket = async () => {
         if (!selectedConversation) return
 
         setReassigning(true)

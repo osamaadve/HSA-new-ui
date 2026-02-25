@@ -618,10 +618,10 @@ export default function MessengerSettingsPage() {
                                             </span>
                                         </li>
                                         <li>أنشئ تطبيق جديد أو استخدم تطبيق موجود</li>
-                                        <li>أضف منتج "Messenger" للتطبيق</li>
-                                        <li>في "Webhooks"، أضف عنوان Callback URL أعلاه</li>
+                                        <li>أضف منتج &quot;Messenger&quot; للتطبيق</li>
+                                        <li>في &quot;Webhooks&quot;، أضف عنوان Callback URL أعلاه</li>
                                         <li>أدخل Verify Token الذي أنشأته</li>
-                                        <li>اشترك في أحداث "messages" و "messaging_postbacks"</li>
+                                        <li>اشترك في أحداث &quot;messages&quot; و &quot;messaging_postbacks&quot;</li>
                                         <li>اربط صفحة الفيسبوك بالتطبيق</li>
                                         <li>انسخ Page Access Token وأضفه هنا</li>
                                     </ol>
@@ -633,7 +633,7 @@ export default function MessengerSettingsPage() {
                                 <MessageCircle className="h-4 w-4" />
                                 <AlertDescription>
                                     <div className="space-y-2">
-                                        <p className="font-medium">إعداد زر "البدء"</p>
+                                        <p className="font-medium">إعداد زر &quot;البدء&quot;</p>
                                         <p className="text-sm">
                                             لإضافة زر ترحيب تلقائي للعملاء الجدد، أضف Get Started Button:
                                         </p>

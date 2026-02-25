@@ -10,28 +10,13 @@
  * - Auto-assignment routes to correct team
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 
 /**
  * E2E Test Configuration
  * Note: These tests require a running dev server and test database
  * Run with: npm run test:e2e
  */
-
-const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3000';
-const TEST_TENANT_ID = process.env.TEST_TENANT_ID || 'test-tenant';
-
-// Helper function to simulate API calls
-async function apiCall(endpoint: string, options?: RequestInit) {
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
-    ...options,
-  });
-  return response;
-}
 
 describe('E2E: Enterprise Ticketing Workflow', () => {
   // Test data storage
@@ -140,12 +125,6 @@ describe('E2E: Enterprise Ticketing Workflow', () => {
     });
 
     it('Step 2.2: Customer selects category and sees SLA preview', async () => {
-      const selectedCategory = {
-        id: createdCategoryId,
-        name: 'Network Issues',
-        default_priority_id: createdPriorityId,
-      };
-
       const slaPreview = {
         response_time_hours: 4,
         resolution_time_hours: 24,
@@ -201,9 +180,7 @@ describe('E2E: Enterprise Ticketing Workflow', () => {
       // Business hours: 08:00-16:00 (8h per day)
       // 2h remaining Sunday + 2h Monday = 10:00 Monday
 
-      const ticketCreatedAt = new Date('2025-01-05T14:00:00+03:00'); // Sunday 14:00 Riyadh
       const responseTimeHours = 4;
-      const workingHoursPerDay = 8;
 
       // Hours remaining on creation day
       const hoursRemainingSunday = 2; // 14:00 to 16:00
@@ -234,7 +211,6 @@ describe('E2E: Enterprise Ticketing Workflow', () => {
 
     it('Step 3.3: SLA skips holidays', async () => {
       const holidays = ['2025-09-23']; // Saudi National Day
-      const ticketDate = '2025-09-22'; // Day before holiday
 
       // If SLA would land on holiday, skip to next business day
       expect(holidays.includes('2025-09-23')).toBe(true);
@@ -291,18 +267,6 @@ describe('E2E: Enterprise Ticketing Workflow', () => {
   // ==========================================================================
   describe('Workflow 5: Priority Change SLA Prediction', () => {
     it('Step 5.1: Predict SLA impact when changing priority', async () => {
-      const currentPriority = {
-        id: createdPriorityId,
-        name: 'High',
-        sla_hours: 4,
-      };
-
-      const newPriority = {
-        id: 'low-priority-id',
-        name: 'Low',
-        sla_hours: 24,
-      };
-
       const prediction = {
         current_deadline: '2025-01-06T12:00:00Z',
         new_deadline: '2025-01-07T08:00:00Z',

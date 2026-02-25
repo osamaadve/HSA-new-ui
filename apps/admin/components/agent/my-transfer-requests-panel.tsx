@@ -84,7 +84,7 @@ export function MyTransferRequestsPanel({ ticketId, onRequestCancelled }: MyTran
             } else {
                 toast({ title: 'خطأ', description: data.error, variant: 'destructive' })
             }
-        } catch (error) {
+        } catch {
             toast({ title: 'خطأ', description: 'حدث خطأ في إلغاء الطلب', variant: 'destructive' })
         } finally {
             setCancellingId(null)

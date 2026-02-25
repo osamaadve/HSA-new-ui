@@ -92,8 +92,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   const [handoffRequested, setHandoffRequested] = useState(false)
   // NEW: Track current ticket suggestion from AI
   const [pendingTicketSuggestion, setPendingTicketSuggestion] = useState<TicketSuggestion | null>(null)
-  // P2-03: Network status tracking
-  const [isOnline, setIsOnline] = useState(true)
+  // P2-03: Network status tracking - retries
   const [retryCount, setRetryCount] = useState(0)
   const MAX_CLIENT_RETRIES = 2
   // P2-06: Rate limiting state
@@ -114,14 +113,12 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   // P2-03: Track online/offline status
   useEffect(() => {
     const handleOnline = () => {
-      setIsOnline(true)
       toast({
         title: "اتصال مستعاد",
         description: "تم استعادة الاتصال بالإنترنت",
       })
     }
     const handleOffline = () => {
-      setIsOnline(false)
       toast({
         title: "غير متصل",
         description: "تحقق من اتصالك بالإنترنت",
@@ -131,7 +128,6 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
-    setIsOnline(navigator.onLine)
     
     return () => {
       window.removeEventListener('online', handleOnline)

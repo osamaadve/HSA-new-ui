@@ -104,7 +104,7 @@ export function ProtectedRoute({
           </div>
           <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
           <p className="text-muted-foreground mb-2">
-            You don't have permission to access this page.
+            You don&apos;t have permission to access this page.
           </p>
           <p className="text-sm text-muted-foreground mb-4">
             Required role: {requiredRoles.join(' or ')} | Your role: {user.role}

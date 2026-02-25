@@ -14,7 +14,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/app/providers'
 import { MotionDiv } from '@/components/lazy'
 import {
-    Clock, Settings, AlertTriangle, Calendar, RefreshCw,
+    Clock, AlertTriangle, Calendar, RefreshCw,
     Save, Loader2, Building2, Timer, Bell, ChevronRight,
     CheckCircle2, XCircle, Search, Filter, ChevronDown, X, AlertCircle, User, Users, Copy
 } from 'lucide-react'
@@ -29,7 +29,6 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/components/ui/use-toast'
 import { createSupabaseClient } from '@/lib/supabase'
-import { SLAExtensionList, PendingExtensionsBadge } from '@/components/sla'
 import { SLAExtensionReviewDialog } from '@/components/sla/sla-extension-review-dialog'
 import { SLAExtensionRequest } from '@/lib/types/ticket'
 import { cn } from '@/lib/utils'
@@ -40,11 +39,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '@/components/ui/collapsible'
 
 // Enhanced per-day working hours configuration
 interface WorkingDayConfig {
@@ -144,7 +138,6 @@ export default function ManagerSLASettingsPage() {
     // Holiday management state
     const [newHolidayDate, setNewHolidayDate] = useState('')
     const [newHolidayName, setNewHolidayName] = useState('')
-    const [addingHoliday, setAddingHoliday] = useState(false)
 
     // Team SLA settings state
     interface TeamWithSLA {
@@ -431,7 +424,7 @@ export default function ManagerSLASettingsPage() {
         try {
             setSaving(true)
 
-            const { data, error } = await supabase.rpc('admin_update_tenant_business_settings', {
+            const { error } = await supabase.rpc('admin_update_tenant_business_settings', {
                 p_tenant_id: tenantId,
                 p_settings: {
                     timezone: businessSettings.timezone,
@@ -634,7 +627,7 @@ export default function ManagerSLASettingsPage() {
             if (!response.ok) throw new Error('Failed to save')
 
             toast({ title: 'تم الحفظ', description: 'تم حفظ إعدادات SLA للفريق بنجاح' })
-        } catch (error: unknown) {
+        } catch {
             toast({ title: 'خطأ', description: 'فشل في حفظ إعدادات الفريق', variant: 'destructive' })
         } finally {
             setSavingTeamSLA(false)
@@ -668,7 +661,7 @@ export default function ManagerSLASettingsPage() {
             }
 
             toast({ title: 'تم النسخ', description: 'تم نسخ إعدادات المستأجر إلى الفريق' })
-        } catch (error: unknown) {
+        } catch {
             toast({ title: 'خطأ', description: 'فشل نسخ الإعدادات', variant: 'destructive' })
         } finally {
             setCopyingFromTenant(false)
@@ -693,7 +686,7 @@ export default function ManagerSLASettingsPage() {
         try {
             setSaving(true)
 
-            const { data, error } = await supabase.rpc('admin_update_tenant_escalation_settings', {
+            const { error } = await supabase.rpc('admin_update_tenant_escalation_settings', {
                 tenant_id_param: tenantId,
                 p_settings: {
                     auto_escalation_enabled: escalationSettings.auto_escalation_enabled,

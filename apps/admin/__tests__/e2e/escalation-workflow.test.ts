@@ -11,35 +11,14 @@
  * and should be run with: npm run test:e2e
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 
 // Test configuration
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3000';
 const TEST_TIMEOUT = 30000;
 
-// Mock user sessions
-const AGENT_SESSION = {
-  user_id: 'agent-test-uuid',
-  role: 'support_agent',
-  team_id: 'team-a-uuid',
-  tenant_id: 'test-tenant-uuid',
-};
-
-const MANAGER_SESSION = {
-  user_id: 'manager-test-uuid',
-  role: 'support_manager',
-  team_ids: ['team-a-uuid', 'team-b-uuid'],
-  tenant_id: 'test-tenant-uuid',
-};
-
-const ADMIN_SESSION = {
-  user_id: 'admin-test-uuid',
-  role: 'system_admin',
-  tenant_id: 'test-tenant-uuid',
-};
-
 // Helper functions
-async function createTestTicket(teamId: string): Promise<string> {
+async function createTestTicket(): Promise<string> {
   // This would create a test ticket in the database
   // Returns ticket ID
   return 'test-ticket-uuid';
@@ -364,7 +343,7 @@ describe('Escalation Performance Tests', () => {
   it('should complete escalation within acceptable time', async () => {
     const startTime = Date.now();
     
-    const response = await fetch(`${BASE_URL}/api/agent/tickets/test-ticket-uuid/escalate`, {
+    await fetch(`${BASE_URL}/api/agent/tickets/test-ticket-uuid/escalate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -383,7 +362,7 @@ describe('Escalation Performance Tests', () => {
   it('should return escalation targets quickly', async () => {
     const startTime = Date.now();
     
-    const response = await fetch(
+    await fetch(
       `${BASE_URL}/api/agent/tickets/test-ticket-uuid/escalation-targets`
     );
 

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useForm, type FieldPath } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Calendar as CalendarIcon, Clock, Trash2, Plus, Save } from "lucide-react"
+import { Calendar as CalendarIcon, Trash2, Plus, Save } from "lucide-react"
 import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
@@ -18,7 +18,6 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -34,31 +33,9 @@ import { cn } from "@/lib/utils"
 import { Tenant } from "@/lib/types/tenant"
 
 // Types matching Backend API
-interface WorkingDay {
-    enabled: boolean
-    start: string
-    end: string
-}
-
-interface WorkingHours {
-    monday: WorkingDay
-    tuesday: WorkingDay
-    wednesday: WorkingDay
-    thursday: WorkingDay
-    friday: WorkingDay
-    saturday: WorkingDay
-    sunday: WorkingDay
-}
-
 interface Holiday {
     date: string
     name: string
-}
-
-interface BusinessSettings {
-    timezone: string
-    working_hours: WorkingHours
-    holidays: Holiday[]
 }
 
 const DAYS = [

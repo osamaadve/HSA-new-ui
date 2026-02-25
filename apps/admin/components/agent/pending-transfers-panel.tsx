@@ -82,7 +82,7 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
             } else {
                 toast({ title: 'خطأ', description: data.error, variant: 'destructive' })
             }
-        } catch (error) {
+        } catch {
             toast({ title: 'خطأ', description: 'حدث خطأ في معالجة الطلب', variant: 'destructive' })
         } finally {
             setProcessingId(null)
@@ -119,7 +119,7 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
             } else {
                 toast({ title: 'خطأ', description: data.error, variant: 'destructive' })
             }
-        } catch (error) {
+        } catch {
             toast({ title: 'خطأ', description: 'حدث خطأ في معالجة الطلب', variant: 'destructive' })
         } finally {
             setProcessingId(null)
