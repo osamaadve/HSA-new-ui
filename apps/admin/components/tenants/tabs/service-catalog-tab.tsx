@@ -147,10 +147,10 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
             } else {
                 throw new Error(data.error)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في حذف الخدمة",
+                description: error instanceof Error ? error.message : "فشل في حذف الخدمة",
                 variant: "destructive",
             })
         } finally {
@@ -176,10 +176,10 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
             } else {
                 throw new Error(data.error)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في إنشاء المقالة",
+                description: error instanceof Error ? error.message : "فشل في إنشاء المقالة",
                 variant: "destructive",
             })
         } finally {

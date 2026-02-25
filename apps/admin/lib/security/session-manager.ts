@@ -106,6 +106,16 @@ export class ActivityTracker {
   }
 }
 
+/** Cached session info structure */
+interface SessionInfo {
+  expiresAt: Date
+  timeLeft: number
+  isExpiringSoon: boolean
+  lastActivity: Date
+  idleTime: number
+  isIdle: boolean
+}
+
 /**
  * Session manager for handling session lifecycle
  */
@@ -115,7 +125,7 @@ export class SessionManager {
   private sessionCheckInterval: NodeJS.Timeout | null = null
   private warningCallbacks: ((timeLeft: number) => void)[] = []
   private expiryCallbacks: (() => void)[] = []
-  private cachedSession: { data: any; timestamp: number } | null = null
+  private cachedSession: { data: SessionInfo; timestamp: number } | null = null
   private isMonitoring = false
   private lastRefreshAttempt: number = 0
   private refreshInProgress: boolean = false

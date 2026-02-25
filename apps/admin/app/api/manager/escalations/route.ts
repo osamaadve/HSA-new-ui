@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
+import { SupabaseClient } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -25,7 +26,7 @@ export const GET = withManagerContext(async (request, context) => {
     const type = searchParams.get('type')
 
     // Try enhanced function first, fallback to list_tickets
-    let escalations: any[] = []
+    let escalations: Record<string, unknown>[] = []
 
     try {
       const { data, error } = await supabase.rpc('list_escalated_tickets', {
@@ -63,7 +64,35 @@ export const GET = withManagerContext(async (request, context) => {
 /**
  * Fallback to list_tickets if list_escalated_tickets doesn't exist
  */
-async function fallbackToListTickets(supabase: any, context: any) {
+interface FallbackContext {
+  tenantId: string
+  userId?: string
+}
+
+interface EscalationTicket {
+  id?: string
+  ticket_id?: string
+  ticket_number?: string
+  subject?: string
+  description?: string
+  status?: string
+  is_escalated?: boolean
+  sla_deadline?: string
+  priority_name?: string
+  priority_level?: number
+  priority_color?: string
+  category_name?: string
+  assignee_id?: string
+  assignee_name?: string
+  requester_id?: string
+  requester_name?: string
+  requester_email?: string
+  created_at?: string
+  updated_at?: string
+  escalated_at?: string
+}
+
+async function fallbackToListTickets(supabase: SupabaseClient, context: FallbackContext) {
   const { data, error } = await supabase.rpc('list_tickets', {
     p_tenant_id: context.tenantId,
     p_user_id: context.userId,
@@ -84,9 +113,9 @@ async function fallbackToListTickets(supabase: any, context: any) {
   const tickets = Array.isArray(data) ? data : []
 
   return tickets
-    .filter((t: any) => t.is_escalated === true ||
+    .filter((t: EscalationTicket) => t.is_escalated === true ||
       (t.sla_deadline && new Date(t.sla_deadline) < new Date()))
-    .map((t: any) => {
+    .map((t: EscalationTicket) => {
       const slaDeadline = t.sla_deadline ? new Date(t.sla_deadline) : null
       const now = new Date()
       const hoursRemaining = slaDeadline

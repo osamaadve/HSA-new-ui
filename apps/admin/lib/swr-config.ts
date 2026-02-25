@@ -7,6 +7,15 @@
 
 import { SWRConfiguration } from 'swr'
 
+/** Extended Error with HTTP response info for SWR error handling */
+interface FetchError extends Error {
+  info?: Record<string, unknown>
+  status?: number
+}
+
+/** Allowed value types for SWR cache key parameters */
+type SWRKeyParamValue = string | number | boolean | null | undefined
+
 /**
  * Default fetcher function for SWR
  * Handles API requests with proper error handling
@@ -23,8 +32,8 @@ export const defaultFetcher = async (url: string) => {
     const error = new Error('An error occurred while fetching the data.')
     // Attach extra info to the error object
     const errorInfo = await response.json().catch(() => ({}))
-    ;(error as any).info = errorInfo
-    ;(error as any).status = response.status
+    ;(error as FetchError).info = errorInfo
+    ;(error as FetchError).status = response.status
     throw error
   }
 
@@ -180,7 +189,7 @@ export const globalSWRConfig: SWRConfiguration = {
  */
 export function createSWRKey(
   endpoint: string,
-  params?: Record<string, any>
+  params?: Record<string, SWRKeyParamValue>
 ): string {
   if (!params || Object.keys(params).length === 0) {
     return endpoint
@@ -192,7 +201,7 @@ export function createSWRKey(
     .reduce((acc, key) => {
       acc[key] = params[key]
       return acc
-    }, {} as Record<string, any>)
+    }, {} as Record<string, SWRKeyParamValue>)
 
   const queryString = new URLSearchParams(
     Object.entries(sortedParams).map(([key, value]) => [
@@ -209,7 +218,7 @@ export function createSWRKey(
  * Useful for cache invalidation after mutations
  */
 export function invalidateSWRPattern(
-  cache: Map<string, any>,
+  cache: Map<string, unknown>,
   pattern: string | RegExp
 ): void {
   const regex = typeof pattern === 'string' ? new RegExp(pattern) : pattern
@@ -225,7 +234,7 @@ export function invalidateSWRPattern(
  * Helper to get all cached keys matching a pattern
  */
 export function getCachedKeys(
-  cache: Map<string, any>,
+  cache: Map<string, unknown>,
   pattern?: string | RegExp
 ): string[] {
   if (!pattern) {
@@ -239,14 +248,14 @@ export function getCachedKeys(
 /**
  * Helper to clear all SWR cache
  */
-export function clearSWRCache(cache: Map<string, any>): void {
+export function clearSWRCache(cache: Map<string, unknown>): void {
   cache.clear()
 }
 
 /**
  * Helper to get cache statistics
  */
-export function getSWRCacheStats(cache: Map<string, any>): {
+export function getSWRCacheStats(cache: Map<string, unknown>): {
   size: number
   keys: string[]
   memoryEstimate: number

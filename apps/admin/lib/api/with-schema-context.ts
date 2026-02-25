@@ -388,8 +388,8 @@ export type SuperAdminHandler = (
  */
 export function withSuperAdminContext(
   handler: SuperAdminHandler
-): (request: NextRequest, params?: any) => Promise<NextResponse> {
-  return async (request: NextRequest, params?: any): Promise<NextResponse> => {
+): (request: NextRequest, params?: Record<string, unknown>) => Promise<NextResponse> {
+  return async (request: NextRequest, params?: Record<string, unknown>): Promise<NextResponse> => {
     try {
       // Import dynamically to avoid issues with Next.js
       const { createSupabaseServerClient } = await import('@/lib/supabase')
@@ -417,7 +417,7 @@ export function withSuperAdminContext(
       }
 
       // Extract admin info from the response
-      const admin = adminData as any
+      const admin = adminData as { id: string; admin_level: string; email: string }
       
       // Check if user is a super admin
       const isSuperAdmin = admin.admin_level === 'super_admin' ||

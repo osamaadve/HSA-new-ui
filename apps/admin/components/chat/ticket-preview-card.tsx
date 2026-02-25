@@ -87,8 +87,8 @@ export function TicketPreviewCard({
         priority_name: currentCategory.priority_name,
       }
       await onCreateTicket(modifiedSuggestion)
-    } catch (err: any) {
-      setError(err.message || "Failed to create ticket")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create ticket")
     } finally {
       setIsCreating(false)
     }
@@ -153,8 +153,8 @@ export function TicketPreviewCard({
           onSuggestionUpdated(updatedSuggestion)
         }
       }
-    } catch (err: any) {
-      setError(err.message || "فشل إعادة التحليل")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "فشل إعادة التحليل")
     } finally {
       setIsReanalyzing(false)
     }

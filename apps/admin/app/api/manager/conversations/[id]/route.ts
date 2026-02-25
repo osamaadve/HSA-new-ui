@@ -10,7 +10,7 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const GET = withManagerContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()
@@ -51,7 +51,7 @@ export const GET = withManagerContext(async (
     console.log('📩 Raw messages from DB:', JSON.stringify(messages, null, 2))
 
     // Transform messages to expected format
-    const formattedMessages = (messages || []).map((msg: any) => ({
+    const formattedMessages = (messages || []).map((msg: { id: string; content: string; is_internal?: boolean; sender?: { id: string; name: string; role?: string; avatar_url?: string }; created_at: string }) => ({
       id: msg.id,
       content: msg.content,
       is_internal: msg.is_internal || false,

@@ -78,7 +78,7 @@ export default function AgentQueuePage() {
                 const response = await fetch('/api/support/districts')
                 if (response.ok) {
                     const result = await response.json()
-                    setDistricts((result.data || []).map((d: any) => ({
+                    setDistricts((result.data || []).map((d: { id: string; name_ar?: string; name?: string }) => ({
                         id: d.id,
                         name: d.name_ar || d.name
                     })))
@@ -127,7 +127,7 @@ export default function AgentQueuePage() {
 
             if (!response.ok) {
                 const error = await response.json()
-                throw new Error(error.message || 'Failed to claim ticket')
+                throw new Error(error instanceof Error ? error.message : 'Failed to claim ticket')
             }
 
             toast({
@@ -137,10 +137,10 @@ export default function AgentQueuePage() {
 
             // Redirect to ticket detail
             router.push(`/agent-tickets/${ticketId}`)
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'فشل في المطالبة بالتذكرة',
-                description: error.message || 'حدث خطأ غير متوقع',
+                description: error instanceof Error ? error.message : 'حدث خطأ غير متوقع',
                 variant: 'destructive',
             })
             setClaiming(null)
@@ -218,7 +218,7 @@ export default function AgentQueuePage() {
                                             #{ticket.ticket_number}
                                         </span>
                                         <PriorityBadge priority={ticket.priority} />
-                                        <TicketStatusBadge status={ticket.status as any} />
+                                        <TicketStatusBadge status={ticket.status} />
                                     </div>
                                     {ticket.sla_deadline && (
                                         <SLACountdown

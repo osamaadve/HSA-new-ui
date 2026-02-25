@@ -13,7 +13,7 @@ const updateTicketSchema = z.object({
     assignee_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
     team_id: z.string().uuid('Must be a valid UUID').optional().nullable(),
     tags: z.array(z.string()).optional(),
-    metadata: z.record(z.any()).optional(),
+    metadata: z.record(z.unknown()).optional(),
     due_date: z.string().datetime().optional().nullable(),
     sla_deadline: z.string().datetime().optional().nullable(),
     // Phase 2: District and Service Catalog support
@@ -103,7 +103,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_ticket', {
             tenant_id_param: tenantId,
             ticket_id_param: ticketId,
-            ticket_data: validated as any
+            ticket_data: validated as Record<string, unknown>
         })
 
         if (error) {

@@ -107,7 +107,7 @@ export function UserMenu() {
                 {user.email}
               </p>
               <div className="mt-1">
-                <RoleBadge role={user.role as any} size="sm" />
+                <RoleBadge role={user.role as 'system_admin' | 'support_manager' | 'support_agent' | 'customer'} size="sm" />
               </div>
             </div>
           </div>

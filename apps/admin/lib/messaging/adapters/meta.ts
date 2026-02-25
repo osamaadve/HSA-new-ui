@@ -12,8 +12,21 @@ import {
   SendResult,
   ProviderConfig,
   ChannelType,
-  WebhookChallenge
+  MessageAttachment,
 } from '../types'
+
+/** Structure of a message within Meta webhook payload */
+interface MetaWebhookMessage {
+  id: string
+  from: string
+  timestamp: string
+  type: string
+  text?: { body: string }
+  image?: { id: string; mime_type: string }
+  document?: { id: string; mime_type: string; filename: string }
+  audio?: { id: string; mime_type: string }
+  video?: { id: string; mime_type: string }
+}
 
 export class MetaWhatsAppAdapter implements MessagingProvider {
   name = 'meta' as const
@@ -73,12 +86,12 @@ export class MetaWhatsAppAdapter implements MessagingProvider {
   /**
    * Parse message attachments
    */
-  private parseAttachments(message: any): any[] {
-    const attachments = []
+  private parseAttachments(message: MetaWebhookMessage): MessageAttachment[] {
+    const attachments: MessageAttachment[] = []
 
     if (message.image) {
       attachments.push({
-        type: 'image',
+        type: 'image' as const,
         url: message.image.id, // Need to fetch via API
         mimeType: message.image.mime_type,
       })
@@ -86,7 +99,7 @@ export class MetaWhatsAppAdapter implements MessagingProvider {
 
     if (message.document) {
       attachments.push({
-        type: 'document',
+        type: 'document' as const,
         url: message.document.id,
         mimeType: message.document.mime_type,
         filename: message.document.filename,
@@ -99,7 +112,7 @@ export class MetaWhatsAppAdapter implements MessagingProvider {
   /**
    * Verify Meta webhook signature
    */
-  async verifyWebhook(request: Request, secret: string): Promise<boolean> {
+  async verifyWebhook(request: Request): Promise<boolean> {
     const signature = request.headers.get('X-Hub-Signature-256')
     if (!signature) {
       console.warn('Meta webhook: Missing signature')
@@ -164,11 +177,11 @@ export class MetaWhatsAppAdapter implements MessagingProvider {
         success: true,
         messageId: `placeholder-${Date.now()}`,
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Meta send error:', error)
       return {
         success: false,
-        error: error.message,
+        error: error instanceof Error ? error.message : 'Unknown error',
       }
     }
   }

@@ -41,7 +41,7 @@ export async function GET(
             sections: data?.sections || [],
             categories: data?.categories || [],
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error in public catalog API:", error)
         return NextResponse.json(
             { success: false, error: "Internal server error" },

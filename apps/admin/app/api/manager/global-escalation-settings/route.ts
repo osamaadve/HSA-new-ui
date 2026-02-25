@@ -11,7 +11,7 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const GET = withManagerContext(async (
     request: NextRequest,
-    context: any
+    context
 ) => {
     try {
         if (!context.tenantId) {

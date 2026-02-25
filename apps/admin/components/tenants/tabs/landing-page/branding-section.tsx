@@ -60,11 +60,11 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                 title: "نجاح",
                 description: "تم رفع الشعار بنجاح"
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Upload error:', error)
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في رفع الشعار",
+                description: error instanceof Error ? error.message : "فشل في رفع الشعار",
                 variant: "destructive"
             })
         } finally {

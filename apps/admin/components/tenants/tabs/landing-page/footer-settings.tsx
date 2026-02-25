@@ -41,6 +41,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
         ...form.watch('footer_settings'),
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateFooter = (field: keyof FooterSettingsType, value: any) => {
         const current = form.getValues('footer_settings') || {} as FooterSettingsType
         form.setValue('footer_settings', { ...current, [field]: value })
@@ -53,7 +54,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
         updateFooter('columns', [...columns, { title: '', links: [] }])
     }
 
-    const updateColumn = (index: number, field: keyof FooterColumn, value: any) => {
+    const updateColumn = (index: number, field: keyof FooterColumn, value: FooterColumn[keyof FooterColumn]) => {
         const columns = [...(footerSettings.columns || [])]
         columns[index] = { ...columns[index], [field]: value }
         updateFooter('columns', columns)

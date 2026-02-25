@@ -19,10 +19,9 @@ import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, C
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
+import { PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { ConversationPanel, ConversationMessage } from '@/components/shared/conversation'
 import { useToast } from '@/components/ui/use-toast'
-import { cn } from '@/lib/utils'
 import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { useAssignment } from '@/lib/hooks/use-assignment'
 import { useAuth } from '@/app/providers'
@@ -130,7 +129,6 @@ export default function AgentTicketHandlerPage() {
 
     // Escalation modal state
     const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
-    const [escalating, setEscalating] = useState(false)
     const [assignDialogOpen, setAssignDialogOpen] = useState(false)
     const [showChatHistory, setShowChatHistory] = useState(false)
     const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
@@ -273,13 +271,14 @@ export default function AgentTicketHandlerPage() {
             .catch(console.error)
     }, [ticketId])
 
-    const handleNewMessage = useCallback(async (rawMessage: any) => {
+    const handleNewMessage = useCallback(async (rawMessage?: { id: string; [key: string]: unknown }) => {
+        if (!rawMessage) return
         // Skip own messages (already added when sent) and duplicates
         if (messages.some(m => m.id === rawMessage.id)) return
         if (rawMessage.sender_id === currentUserId) return
 
         // Try to fetch full message with sender info
-        const fullMessage = await fetchMessageWithSender(rawMessage.id)
+        const fullMessage = await fetchMessageWithSender(rawMessage.id as string)
 
         if (fullMessage) {
             setMessages(prev => {
@@ -291,17 +290,17 @@ export default function AgentTicketHandlerPage() {
             setMessages(prev => {
                 if (prev.some(m => m.id === rawMessage.id)) return prev
                 return [...prev, {
-                    id: rawMessage.id,
-                    content: rawMessage.content,
-                    is_internal: rawMessage.is_internal || false,
+                    id: rawMessage.id as string,
+                    content: rawMessage.content as string,
+                    is_internal: (rawMessage.is_internal as boolean) || false,
                     sender: {
-                        id: rawMessage.sender_id,
+                        id: rawMessage.sender_id as string,
                         name: 'عميل',
                         role: 'customer',
                         avatar_url: undefined
                     },
                     attachments: [],
-                    created_at: rawMessage.created_at || new Date().toISOString()
+                    created_at: (rawMessage.created_at as string) || new Date().toISOString()
                 }]
             })
         }
@@ -383,10 +382,10 @@ export default function AgentTicketHandlerPage() {
 
             setShowSolvedModal(false)
             loadTicketDetails()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'فشل في وضع علامة محلولة',
-                description: error.message || 'حدث خطأ',
+                description: error instanceof Error ? error.message : 'حدث خطأ',
                 variant: 'destructive',
             })
             throw error
@@ -474,10 +473,10 @@ export default function AgentTicketHandlerPage() {
             })
 
             loadTicketDetails()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'فشل في تحديث الحالة',
-                description: error.message || 'حدث خطأ أثناء تغيير الحالة',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء تغيير الحالة',
                 variant: 'destructive',
             })
             setSelectedStatus(ticket?.status || '')
@@ -533,10 +532,10 @@ export default function AgentTicketHandlerPage() {
 
             setShowCloseDialog(false)
             loadTicketDetails()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'فشل في إغلاق التذكرة',
-                description: error.message || 'حدث خطأ',
+                description: error instanceof Error ? error.message : 'حدث خطأ',
                 variant: 'destructive',
             })
         }

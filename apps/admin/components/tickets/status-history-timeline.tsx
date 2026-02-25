@@ -38,7 +38,7 @@ interface StatusHistoryTimelineProps {
     className?: string
 }
 
-const statusConfig: Record<string, { label: string, color: string, icon: any }> = {
+const statusConfig: Record<string, { label: string, color: string, icon: React.ElementType }> = {
     open: { label: 'مفتوحة', color: 'text-blue-500', icon: Circle },
     in_progress: { label: 'قيد المعالجة', color: 'text-amber-500', icon: Clock },
     pending: { label: 'معلقة', color: 'text-orange-500', icon: Clock },

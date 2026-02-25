@@ -89,7 +89,7 @@ describe('SWR Configuration', () => {
   })
 
   describe('Cache Invalidation', () => {
-    let mockCache: Map<string, any>
+    let mockCache: Map<string, unknown>
 
     beforeEach(() => {
       mockCache = new Map()
@@ -130,7 +130,7 @@ describe('SWR Configuration', () => {
   })
 
   describe('Cache Key Retrieval', () => {
-    let mockCache: Map<string, any>
+    let mockCache: Map<string, unknown>
 
     beforeEach(() => {
       mockCache = new Map()

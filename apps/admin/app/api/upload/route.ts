@@ -215,7 +215,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: attachments.map(({ total_count, ...attachment }: any) => attachment),
+      data: attachments.map(({ total_count, ...attachment }: { total_count: number; [key: string]: unknown }) => attachment),
       meta: {
         total,
         page,

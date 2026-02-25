@@ -21,7 +21,7 @@ export interface PersistentSessionData {
     subscriptionTier: string
     userId: string
   }
-  sessionData: Record<string, any>
+  sessionData: Record<string, unknown>
   expiresAt: string
 }
 

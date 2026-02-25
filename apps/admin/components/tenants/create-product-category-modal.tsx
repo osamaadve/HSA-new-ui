@@ -120,10 +120,10 @@ export function CreateProductCategoryModal({
 
             form.reset()
             onSuccess()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message,
+                description: error instanceof Error ? error.message : "Operation failed",
                 variant: "destructive",
             })
         } finally {

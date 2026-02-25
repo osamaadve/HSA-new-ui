@@ -147,11 +147,11 @@ export default function AgentExtensionRequestsPage() {
             } else {
                 throw new Error(data?.error || 'فشل في إلغاء الطلب')
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to cancel request:', error)
             toast({
                 title: 'خطأ',
-                description: error.message || 'فشل في إلغاء طلب التمديد',
+                description: error instanceof Error ? error.message : 'فشل في إلغاء طلب التمديد',
                 variant: 'destructive'
             })
         } finally {
@@ -187,7 +187,7 @@ export default function AgentExtensionRequestsPage() {
             // Search query (ticket number or reason)
             if (searchQuery.trim()) {
                 const query = searchQuery.toLowerCase()
-                const ticketNumber = (request as any).ticket_number?.toLowerCase() || ''
+                const ticketNumber = (request as unknown as Record<string, string>).ticket_number?.toLowerCase() || ''
                 const ticketId = request.ticket_id.toLowerCase()
                 const reason = request.reason.toLowerCase()
 
@@ -514,7 +514,7 @@ export default function AgentExtensionRequestsPage() {
                                                         onClick={() => router.push(`/agent-tickets/${request.ticket_id}`)}
                                                     >
                                                         <FileText className="h-4 w-4 ml-1" />
-                                                        التذكرة #{(request as any).ticket_number || request.ticket_id.slice(0, 8)}
+                                                        التذكرة #{(request as unknown as Record<string, string>).ticket_number || request.ticket_id.slice(0, 8)}
                                                     </Button>
                                                     <Badge variant="secondary">
                                                         {request.extension_type === 'response' ? 'تمديد الرد' : 'تمديد الحل'}

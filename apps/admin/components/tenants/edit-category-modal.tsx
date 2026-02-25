@@ -110,8 +110,8 @@ export function EditCategoryModal({
 }: EditCategoryModalProps) {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(false)
-    const [priorities, setPriorities] = useState<any[]>([])
-    const [teams, setTeams] = useState<any[]>([])
+    const [priorities, setPriorities] = useState<Array<{ id: string; name: string; color?: string; response_time_hours?: number; resolution_time_hours?: number }>>([])
+    const [teams, setTeams] = useState<Array<{ id: string; name: string; distribution_type?: string }>>([])
     const [showDependencyWarning, setShowDependencyWarning] = useState(false)
 
     const form = useForm<EditCategoryFormValues>({
@@ -231,7 +231,7 @@ export function EditCategoryModal({
                 if (!val && !orig) return;
 
                 if (val !== orig) {
-                    changedFields[key] = val as any
+                    ;(changedFields as Record<string, unknown>)[key] = val
                 }
             })
 

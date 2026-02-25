@@ -46,7 +46,7 @@ export function PieChart({
     const total = data.reduce((sum, item) => sum + item.value, 0)
 
     // Custom label renderer
-    const renderLabel = ({ name, value, percent }: any) => {
+    const renderLabel = ({ percent }: { name: string; value: number; percent: number }) => {
         if (!showLabels || percent < 0.05) return null
         return `${(percent * 100).toFixed(0)}%`
     }
@@ -95,7 +95,7 @@ export function PieChart({
                         />
                         {showLegend && (
                             <Legend
-                                formatter={(value, entry: any) => (
+                            formatter={(value: string) => (
                                     <span style={{ color: "hsl(var(--foreground))" }}>{value}</span>
                                 )}
                             />

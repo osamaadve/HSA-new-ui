@@ -86,13 +86,13 @@ export function EditUserModal({
         if (user && open) {
             form.reset({
                 email: user.email || "",
-                full_name: (user as any).full_name || "",
+                full_name: user.full_name || "",
                 role: user.role,
                 team_id: user.team_id || null,
                 avatar_url: user.avatar_url || null,
-                is_active: (user as any).status === 'active' || (user as any).is_active === true,
+                is_active: user.status === 'active' || user.is_active === true,
                 password: "",
-                district_id: (user as any).district_id || null,
+                district_id: user.district_id || null,
             })
         }
     }, [user, open, form])
@@ -104,15 +104,15 @@ export function EditUserModal({
             setLoading(true)
 
             // Only send fields that have changed
-            const updates: any = {}
+            const updates: Record<string, unknown> = {}
             if (values.email && values.email !== user.email) updates.email = values.email
-            if (values.full_name && values.full_name !== (user as any).full_name) updates.full_name = values.full_name
+            if (values.full_name && values.full_name !== user.full_name) updates.full_name = values.full_name
             if (values.role && values.role !== user.role) updates.role = values.role
             if (values.team_id !== user.team_id) updates.team_id = values.team_id
             if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
-            if (values.district_id !== (user as any).district_id) updates.district_id = values.district_id
+            if (values.district_id !== user.district_id) updates.district_id = values.district_id
 
-            const currentStatus = (user as any).status === 'active' || (user as any).is_active === true;
+            const currentStatus = user.status === 'active' || user.is_active === true;
             if (values.is_active !== undefined && values.is_active !== currentStatus) {
                 updates.is_active = values.is_active
             }

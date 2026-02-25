@@ -17,7 +17,7 @@ const createTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255),
     description: z.string().optional(),
     manager_id: z.string().uuid('Valid manager ID required'),
-    settings: z.record(z.any()).optional(),
+    settings: z.record(z.unknown()).optional(),
     escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
 })
@@ -27,7 +27,7 @@ const updateTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
     description: z.string().optional(),
     manager_id: z.string().uuid('Valid manager ID required').optional(),
-    settings: z.record(z.any()).optional(),
+    settings: z.record(z.unknown()).optional(),
     escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
 })
@@ -157,7 +157,7 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
         // Call the database function
         const { data, error } = await supabase.rpc('admin_create_tenant_team', {
             tenant_id_param: tenantId,
-            team_data: validated as any,
+            team_data: validated as Record<string, unknown>,
         })
         
         if (error) {

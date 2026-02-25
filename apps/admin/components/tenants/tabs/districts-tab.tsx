@@ -95,10 +95,10 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
             } else {
                 throw new Error(data.error)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في حذف المديرية",
+                description: error instanceof Error ? error.message : "فشل في حذف المديرية",
                 variant: "destructive",
             })
         } finally {

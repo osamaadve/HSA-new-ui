@@ -103,10 +103,10 @@ export const POST = withManagerContext(async (request, context) => {
       title: data.title,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Upload API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

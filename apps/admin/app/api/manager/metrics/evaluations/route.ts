@@ -55,7 +55,7 @@ export const GET = withManagerContext(async (request, context) => {
             data: metrics
         })
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error fetching evaluation metrics:', error)
         return NextResponse.json(
             { error: 'Failed to fetch metrics' },

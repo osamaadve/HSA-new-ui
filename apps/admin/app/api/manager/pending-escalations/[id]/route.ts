@@ -15,8 +15,8 @@ const processRequestSchema = z.object({
 })
 
 export const POST = withManagerContext(async (
-  request: NextRequest,
-  context: any
+  request,
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()

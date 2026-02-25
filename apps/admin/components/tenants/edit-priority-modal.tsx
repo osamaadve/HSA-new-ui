@@ -136,7 +136,7 @@ export function EditPriorityModal({
             Object.keys(data).forEach((key) => {
                 const fieldKey = key as keyof EditPriorityFormValues
                 if (data[fieldKey] !== undefined && data[fieldKey] !== priority[fieldKey]) {
-                    changedFields[fieldKey] = data[fieldKey] as any
+                    ;(changedFields as Record<string, unknown>)[fieldKey] = data[fieldKey]
                 }
             })
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, type FieldPath } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Calendar as CalendarIcon, Clock, Trash2, Plus, Save } from "lucide-react"
@@ -250,7 +250,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                     <div className="flex items-center space-x-4">
                                         <FormField
                                             control={form.control}
-                                            name={`working_hours.${day.key}.enabled` as any}
+                                            name={`working_hours.${day.key}.enabled` as FieldPath<BusinessSettingsFormValues>}
                                             render={({ field }) => (
                                                 <FormItem className="flex flex-row items-center space-x-2 space-y-0">
                                                     <FormControl>
@@ -267,11 +267,11 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         />
                                     </div>
 
-                                    {form.watch(`working_hours.${day.key}.enabled` as any) && (
+                                    {form.watch(`working_hours.${day.key}.enabled` as FieldPath<BusinessSettingsFormValues>) && (
                                         <div className="flex items-center space-x-2">
                                             <FormField
                                                 control={form.control}
-                                                name={`working_hours.${day.key}.start` as any}
+                                                name={`working_hours.${day.key}.start` as FieldPath<BusinessSettingsFormValues>}
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
@@ -283,7 +283,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                             <span className="text-muted-foreground">-</span>
                                             <FormField
                                                 control={form.control}
-                                                name={`working_hours.${day.key}.end` as any}
+                                                name={`working_hours.${day.key}.end` as FieldPath<BusinessSettingsFormValues>}
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
@@ -294,7 +294,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                             />
                                         </div>
                                     )}
-                                    {!form.watch(`working_hours.${day.key}.enabled` as any) && (
+                                    {!form.watch(`working_hours.${day.key}.enabled` as FieldPath<BusinessSettingsFormValues>) && (
                                         <span className="text-sm text-muted-foreground italic pr-4">مغلق</span>
                                     )}
                                 </div>

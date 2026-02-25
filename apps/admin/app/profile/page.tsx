@@ -18,17 +18,20 @@ function ProfileContent() {
 
   const [isEditing, setIsEditing] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [formData, setFormData] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    phone: user?.settings?.phone || '',
-    avatar_url: user?.avatar_url || '',
-    theme: user?.settings?.theme || 'system',
-    language: user?.settings?.language || 'en',
-    notifications: {
-      email: user?.settings?.notifications?.email ?? true,
-      push: user?.settings?.notifications?.push ?? true,
-      sms: user?.settings?.notifications?.sms ?? false,
+  const [formData, setFormData] = useState(() => {
+    const notifs = (user?.settings?.notifications || {}) as Record<string, boolean>
+    return {
+      name: user?.name || '',
+      email: user?.email || '',
+      phone: (user?.settings?.phone as string) || '',
+      avatar_url: user?.avatar_url || '',
+      theme: (user?.settings?.theme as string) || 'system',
+      language: (user?.settings?.language as string) || 'en',
+      notifications: {
+        email: notifs.email ?? true,
+        push: notifs.push ?? true,
+        sms: notifs.sms ?? false,
+      }
     }
   })
 
@@ -145,7 +148,7 @@ function ProfileContent() {
               <CardTitle>{user.name || 'User'}</CardTitle>
               <CardDescription>{user.email}</CardDescription>
               <div className="mt-3">
-                <RoleBadge role={user.role as any} />
+                <RoleBadge role={user.role as 'system_admin' | 'support_manager' | 'support_agent' | 'customer'} />
               </div>
             </CardHeader>
             <CardContent>
@@ -156,7 +159,7 @@ function ProfileContent() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">آخر دخول:</span>
-                  <span>{(user as any).last_login ? new Date((user as any).last_login).toLocaleDateString() : 'لم يسجل'}</span>
+                  <span>{(user as unknown as Record<string, string>).last_login ? new Date((user as unknown as Record<string, string>).last_login).toLocaleDateString() : 'لم يسجل'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">عضو منذ:</span>

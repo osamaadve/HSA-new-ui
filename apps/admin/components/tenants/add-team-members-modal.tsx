@@ -62,10 +62,10 @@ export function AddTeamMembersModal({
             if (data.success) {
                 // Filter to only show agents/managers not in this team
                 const available = (data.users || []).filter(
-                    (user: any) =>
-                        ['support_agent', 'support_manager'].includes(user.role) &&
+                    (user: { id: string; full_name?: string; email: string; role?: string; team_id?: string }) =>
+                        ['support_agent', 'support_manager'].includes(user.role || '') &&
                         (!user.team_id || user.team_id !== team.id)
-                ).map((user: any) => ({
+                ).map((user: { id: string; full_name?: string; email: string; role?: string; team_id?: string }) => ({
                     ...user,
                     name: user.full_name || user.email // Map full_name to name
                 }))

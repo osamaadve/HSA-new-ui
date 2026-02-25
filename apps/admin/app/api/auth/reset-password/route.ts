@@ -78,7 +78,7 @@ async function handleResetPassword(request: NextRequest) {
       }
 
       // ✅ EDGE CASE: Check if user is banned
-      const bannedUntil = (sessionData.user as any).banned_until
+      const bannedUntil = (sessionData.user as unknown as Record<string, unknown>).banned_until as string | undefined
       if (bannedUntil) {
         const bannedDate = new Date(bannedUntil)
         if (bannedDate > new Date()) {

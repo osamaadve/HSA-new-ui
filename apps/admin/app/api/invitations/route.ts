@@ -183,7 +183,7 @@ export const GET = withManagerContext(async (request, context) => {
     const pagination = result.pagination
 
     return NextResponse.json({
-      data: invitations.map((invitation: any) => ({
+      data: invitations.map((invitation: { id: string; email: string; name: string; role: string; invitation_code: string; expires_at: string; is_used: boolean; used_at?: string; used_by?: string; invited_by?: string; message?: string; team_id?: string; created_at: string; updated_at?: string; is_expired: boolean }) => ({
         id: invitation.id,
         email: invitation.email,
         name: invitation.name,

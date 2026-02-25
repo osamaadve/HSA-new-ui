@@ -33,7 +33,7 @@ export default function AgentsAnalyticsPage() {
     const [refreshing, setRefreshing] = useState(false)
     const [sortBy, setSortBy] = useState<'tickets_resolved' | 'sla_compliance_percentage' | 'avg_response_minutes'>('tickets_resolved')
 
-    const tenantId = user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id
+    const tenantId = (user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id) as string | undefined
 
     useEffect(() => {
         if (tenantId) {
@@ -260,7 +260,7 @@ export default function AgentsAnalyticsPage() {
                         </div>
                         <select
                             value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as any)}
+                            onChange={(e) => setSortBy(e.target.value as 'tickets_resolved' | 'sla_compliance_percentage' | 'avg_response_minutes')}
                             className="px-3 py-2 border border-input rounded-md bg-background text-sm"
                         >
                             <option value="tickets_resolved">Tickets Resolved</option>

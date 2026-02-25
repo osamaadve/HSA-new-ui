@@ -78,10 +78,10 @@ export const POST = withSchemaContext(async (request, context) => {
       preview: transcriptHtml.slice(0, 500) + '...',
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Email transcript error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }
@@ -91,7 +91,7 @@ export const POST = withSchemaContext(async (request, context) => {
   allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
 })
 
-function buildTranscriptHtml(messages: any[], subject?: string): string {
+function buildTranscriptHtml(messages: { role: string; content: string; created_at: string }[], subject?: string): string {
   const messageRows = messages.map(msg => {
     const role = msg.role === 'user' ? '👤 أنت' : '🤖 المساعد الذكي'
     const time = new Date(msg.created_at).toLocaleTimeString('ar-SA')

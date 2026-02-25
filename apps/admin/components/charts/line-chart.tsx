@@ -6,7 +6,7 @@ import { LineChart as RechartsLineChart, Line, XAxis, YAxis, CartesianGrid, Tool
 interface LineChartProps {
     title?: string
     description?: string
-    data: Array<Record<string, any>>
+    data: Array<Record<string, string | number>>
     xKey: string
     yKeys: Array<{
         key: string

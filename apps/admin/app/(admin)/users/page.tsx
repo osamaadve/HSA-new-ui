@@ -11,7 +11,7 @@ import { useState, useEffect } from 'react'
 import { Plus, RefreshCw, Mail, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge, RoleBadge } from '@/components/ui/badge'
 import { LiveUserList, UserOnlineStatus } from '@/components/realtime'
 import { InviteUserModal } from '@/components/admin/invite-user-modal'
@@ -53,7 +53,7 @@ export default function UsersPage() {
   const { showToast } = useToast()
 
   const [users, setUsers] = useState<User[]>([])
-  const [teams, setTeams] = useState<any[]>([])
+  const [teams, setTeams] = useState<Array<{ id: string; name: string }>>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedRole, setSelectedRole] = useState<string>('')
@@ -114,7 +114,7 @@ export default function UsersPage() {
     try {
       const response = await api.teams.list({ limit: 100 })
       if (response.data) {
-        setTeams(response.data)
+        setTeams((response.data || []) as Array<{ id: string; name: string }>)
       }
     } catch (error) {
       console.error('Failed to load teams:', error)
@@ -130,7 +130,7 @@ export default function UsersPage() {
     }
 
     try {
-      const userData: any = {
+      const userData: Record<string, unknown> = {
         name: createForm.name.trim(),
         email: createForm.email.trim().toLowerCase(),
         role: createForm.role,
@@ -142,10 +142,10 @@ export default function UsersPage() {
         userData.team_id = createForm.team_id
       }
 
-      const response = await api.users.create(userData)
+      const response = await api.users.create(userData as unknown as Parameters<typeof api.users.create>[0])
 
       if (response.data) {
-        showToast(`User ${(response.data as any)?.name || 'New user'} has been added successfully`, 'success')
+        showToast(`User ${(response.data as unknown as Record<string, string>)?.name || 'New user'} has been added successfully`, 'success')
         setShowCreateForm(false)
         setCreateForm({ name: '', email: '', role: 'customer', team_id: '', phone: '', password: '' })
         loadUsers()
@@ -172,7 +172,7 @@ export default function UsersPage() {
         default: return
       }
 
-      await api.users.update('bulk', { user_ids: userIds, updates })
+      await api.users.update('bulk', { user_ids: userIds, updates } as Record<string, unknown>)
       showToast(`Bulk action completed. Updated ${userIds.length} users`, 'success')
       setSelectedUsers(new Set())
       loadUsers()
@@ -385,8 +385,10 @@ export default function UsersPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <LiveUserList initialUsers={users} onUserChange={setUsers}>
-            {(liveUsers, isLoading, error) => (
+          <LiveUserList initialUsers={users as unknown as { id: string; [key: string]: unknown }[]} onUserChange={(items) => setUsers(items as unknown as User[])}>
+            {(rawLiveUsers, isLoading, error) => {
+              const liveUsers = rawLiveUsers as unknown as User[]
+              return (
               <>
                 {error && (
                   <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700">
@@ -421,7 +423,7 @@ export default function UsersPage() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center space-x-2 mb-1">
                                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">{u.name}</h3>
-                                <RoleBadge role={u.role as any} />
+                                <RoleBadge role={u.role as 'system_admin' | 'support_manager' | 'support_agent' | 'customer'} />
                                 <Badge
                                   variant={u.status === 'active' ? 'success' : u.status === 'suspended' ? 'destructive' : 'secondary'}
                                   size="sm"
@@ -457,7 +459,8 @@ export default function UsersPage() {
                   </div>
                 )}
               </>
-            )}
+              )
+            }}
           </LiveUserList>
         </CardContent>
       </Card>

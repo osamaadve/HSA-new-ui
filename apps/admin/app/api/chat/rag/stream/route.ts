@@ -127,10 +127,10 @@ export const POST = withSchemaContext(async (request, context) => {
       }
 
       await writer.close()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Stream error:', err)
       try {
-        await sendEvent({ error: err.message, done: true })
+        await sendEvent({ error: err instanceof Error ? err.message : 'Unknown error', done: true })
         await writer.close()
       } catch {
         // Ignore close errors

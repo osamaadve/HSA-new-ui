@@ -34,12 +34,12 @@ export const GET = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Feedback stats error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
 
-    const response: any = { stats }
+    const response: { stats: unknown; trend?: unknown; negative_responses?: unknown } = { stats }
 
     // Optionally include trend
     if (includeTrend) {
@@ -62,10 +62,10 @@ export const GET = withSchemaContext(async (request, context) => {
 
     return NextResponse.json(response)
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Feedback analytics API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

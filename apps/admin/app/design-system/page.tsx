@@ -100,7 +100,7 @@ const mockChartData = [
     { name: 'Jun', created: 23, resolved: 38 },
 ]
 
-const mockMessages: any[] = [
+const mockMessages: Array<{ id: string; content: string; sender: { id: string; name: string; role: string }; created_at: string; is_internal: boolean; type?: string }> = [
     {
         id: "1",
         content: "Hello, I have an issue with my recent order.",
@@ -715,7 +715,7 @@ export default function DesignSystemPage() {
                     <h2 className="text-2xl font-semibold tracking-tight">Conversation Interface</h2>
                     <div className="h-[600px] border rounded-lg overflow-hidden shadow-sm">
                         <ConversationPanel
-                            messages={mockMessages}
+                            messages={mockMessages as unknown as Parameters<typeof ConversationPanel>[0]['messages']}
                             currentUserId="agent"
                             onSendMessage={async () => { }}
                             title="Ticket #1234: Order Issue"
@@ -822,10 +822,10 @@ export default function DesignSystemPage() {
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="flex flex-wrap gap-2">
-                                    <PriorityBadge priority={"critical" as any} />
-                                    <PriorityBadge priority={"high" as any} />
-                                    <PriorityBadge priority={"medium" as any} />
-                                    <PriorityBadge priority={"low" as any} />
+                                    <PriorityBadge priority={{ name: "Critical", level: 4, color: "#ef4444" }} />
+                                    <PriorityBadge priority={{ name: "High", level: 3, color: "#f97316" }} />
+                                    <PriorityBadge priority={{ name: "Medium", level: 2, color: "#eab308" }} />
+                                    <PriorityBadge priority={{ name: "Low", level: 1, color: "#6b7280" }} />
                                 </div>
                             </CardContent>
                         </Card>

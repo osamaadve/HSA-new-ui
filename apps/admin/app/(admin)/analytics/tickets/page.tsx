@@ -22,13 +22,13 @@ interface TicketAnalyticsData {
 export default function TicketsAnalyticsPage() {
     const { user } = useAuth()
     const [data, setData] = useState<TicketAnalyticsData | null>(null)
-    const [timeSeries, setTimeSeries] = useState<any[]>([])
-    const [categoryMatrix, setCategoryMatrix] = useState<any[]>([])
+    const [timeSeries, setTimeSeries] = useState<Array<{ date: string; created: number; resolved: number }>>([])
+    const [categoryMatrix, setCategoryMatrix] = useState<Array<{ category: string; priority: string; count: number }>>([])
     const [loading, setLoading] = useState(true)
     const [timeframe, setTimeframe] = useState('30')
     const [refreshing, setRefreshing] = useState(false)
 
-    const tenantId = user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id
+    const tenantId = (user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id) as string | undefined
 
     useEffect(() => {
         if (tenantId) {
@@ -47,7 +47,7 @@ export default function TicketsAnalyticsPage() {
                 api.analytics.getTicketAnalytics({ start_date: startDate, end_date: endDate, tenant_id: tenantId }),
                 api.analytics.getTimeSeries({ metric: 'tickets_created', interval: 'day', start_date: startDate, end_date: endDate, tenant_id: tenantId }),
                 api.analytics.getTimeSeries({ metric: 'tickets_resolved', interval: 'day', start_date: startDate, end_date: endDate, tenant_id: tenantId }),
-                api.analytics.getCategoryMatrix(tenantId, parseInt(timeframe))
+                api.analytics.getCategoryMatrix(tenantId!, parseInt(timeframe))
             ])
 
             if (analyticsRes.success && analyticsRes.data) {
@@ -56,7 +56,7 @@ export default function TicketsAnalyticsPage() {
 
             // Combine time series data
             if (createdRes.success && resolvedRes.success) {
-                const combined = (createdRes.data || []).map((item: any, index: number) => ({
+                const combined = (createdRes.data || []).map((item: { date?: string; value?: number }, index: number) => ({
                     date: item.date?.split(' ')[0] || `Day ${index + 1}`,
                     created: item.value || 0,
                     resolved: resolvedRes.data?.[index]?.value || 0
@@ -67,7 +67,7 @@ export default function TicketsAnalyticsPage() {
             if (matrixRes.data && Array.isArray(matrixRes.data)) {
                 setCategoryMatrix(matrixRes.data)
             } else {
-                setCategoryMatrix([] as any[])
+                setCategoryMatrix([])
             }
         } catch (error) {
             console.error('Failed to load ticket analytics:', error)

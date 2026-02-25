@@ -54,8 +54,8 @@ export function TemplatePreview({ templateId, className }: TemplatePreviewProps)
       const data = await response.json()
       if (!data.success) throw new Error(data.error || 'Preview not available')
       setPreview(data)
-    } catch (err: any) {
-      setError(err.message || 'Failed to load preview')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load preview')
     } finally {
       setLoading(false)
     }

@@ -23,7 +23,7 @@ interface Team {
     name: string
     description?: string
     is_active: boolean
-    escalation_settings?: Record<string, any>
+    escalation_settings?: Record<string, unknown>
 }
 
 export default function ManagerEscalationSettingsPage() {
@@ -139,7 +139,7 @@ export default function ManagerEscalationSettingsPage() {
                                         className="gap-2"
                                     >
                                         {team.name}
-                                        {team.escalation_settings?.allow_agent_escalation && (
+                                        {Boolean(team.escalation_settings?.allow_agent_escalation) && (
                                             <Badge variant="secondary" className="text-xs">
                                                 تصعيد مفعل
                                             </Badge>

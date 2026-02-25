@@ -127,10 +127,10 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
       })
 
       await fetchTenants()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'خطأ',
-        description: error.message || 'فشل في إنشاء المستأجر',
+        description: error instanceof Error ? error.message : 'فشل في إنشاء المستأجر',
         variant: 'destructive',
       })
     } finally {

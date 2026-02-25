@@ -62,11 +62,12 @@ describe('CSS Minification Build - Bug Condition Exploration', () => {
           },
         });
         buildExitCode = 0;
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Build failed - capture error details
-        buildExitCode = error.status || 1;
-        buildOutput = error.stdout?.toString() || '';
-        const errorOutput = error.stderr?.toString() || '';
+        const execError = error as { status?: number; stdout?: Buffer | string; stderr?: Buffer | string };
+        buildExitCode = execError.status || 1;
+        buildOutput = execError.stdout?.toString() || '';
+        const errorOutput = execError.stderr?.toString() || '';
         buildError = error;
 
         console.log('\n=== BUILD FAILURE DETECTED ===');
@@ -194,9 +195,10 @@ describe('CSS Minification Build - Bug Condition Exploration', () => {
                 },
               });
               buildSucceeded = true;
-            } catch (error: any) {
-              buildOutput = error.stdout?.toString() || '';
-              const errorOutput = error.stderr?.toString() || '';
+            } catch (error: unknown) {
+              const execError = error as { stdout?: Buffer | string; stderr?: Buffer | string };
+              buildOutput = execError.stdout?.toString() || '';
+              const errorOutput = execError.stderr?.toString() || '';
               
               console.log(`\n❌ Build failed for context:`, buildContext);
               console.log('Error output:', errorOutput);

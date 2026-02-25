@@ -89,10 +89,10 @@ export function CreateTemplateModal({
       onOpenChange(false)
       resetForm()
       onSuccess()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "خطأ",
-        description: error.message || "فشل في إنشاء القالب",
+        description: error instanceof Error ? error.message : "فشل في إنشاء القالب",
         variant: "destructive",
       })
     } finally {

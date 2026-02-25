@@ -161,10 +161,11 @@ describe('CSS Preservation - Development Mode and Visual Rendering', () => {
           stdio: 'pipe',
         });
         tscExitCode = 0;
-      } catch (error: any) {
-        tscExitCode = error.status || 1;
-        tscOutput = error.stdout?.toString() || '';
-        const errorOutput = error.stderr?.toString() || '';
+      } catch (error: unknown) {
+        const execError = error as { status?: number; stdout?: Buffer | string; stderr?: Buffer | string };
+        tscExitCode = execError.status || 1;
+        tscOutput = execError.stdout?.toString() || '';
+        const errorOutput = execError.stderr?.toString() || '';
         
         console.log('\n=== TypeScript Compilation Output ===');
         console.log(tscOutput);
@@ -200,10 +201,11 @@ describe('CSS Preservation - Development Mode and Visual Rendering', () => {
           stdio: 'pipe',
         });
         testExitCode = 0;
-      } catch (error: any) {
-        testExitCode = error.status || 1;
-        testOutput = error.stdout?.toString() || '';
-        const errorOutput = error.stderr?.toString() || '';
+      } catch (error: unknown) {
+        const execError = error as { status?: number; stdout?: Buffer | string; stderr?: Buffer | string };
+        testExitCode = execError.status || 1;
+        testOutput = execError.stdout?.toString() || '';
+        const errorOutput = execError.stderr?.toString() || '';
         
         console.log('\n=== Test Suite Output ===');
         console.log(testOutput);

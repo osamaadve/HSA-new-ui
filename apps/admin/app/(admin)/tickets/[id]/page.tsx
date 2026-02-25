@@ -133,7 +133,7 @@ export default function AdminTicketDetailPage() {
       setUpdating(true)
       const response = await api.tickets.update(ticketId, { status })
       if (response.data) {
-        setTicket(response.data as TicketDetails)
+        setTicket(response.data as unknown as TicketDetails)
         showToast(`Status updated to ${status.replace('_', ' ')}`, 'success')
       }
     } catch {
@@ -231,7 +231,7 @@ export default function AdminTicketDetailPage() {
                       user_id: user?.id
                     })
                     if (response.data) {
-                      const newMsg = response.data as TicketMessage
+                      const newMsg = response.data as unknown as TicketMessage
                       setMessages(prev => [...prev, newMsg])
                       showToast(data.is_internal ? 'Internal note added' : 'Message sent', 'success')
                     }

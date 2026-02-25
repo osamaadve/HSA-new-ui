@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
   withManagerContext,
-  withSystemAdminContext,
   getRouteId
 } from '@/lib/api/with-schema-context'
 
@@ -75,8 +74,7 @@ export const PATCH = withManagerContext(async (request, context, params) => {
     const { name, description, settings, is_active } = body
 
     // Validate updates
-    const allowedFields = ['name', 'description', 'settings', 'is_active']
-    const updates: any = {}
+    const updates: Record<string, unknown> = {}
 
     if (name !== undefined) updates.name = name
     if (description !== undefined) updates.description = description

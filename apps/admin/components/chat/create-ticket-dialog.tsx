@@ -143,10 +143,10 @@ export function CreateTicketDialog({
       // Reset form
       setSubject("")
       setDescription("")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message || "Failed to create ticket",
+        description: error instanceof Error ? error.message : "Failed to create ticket",
         variant: "destructive",
       })
     } finally {

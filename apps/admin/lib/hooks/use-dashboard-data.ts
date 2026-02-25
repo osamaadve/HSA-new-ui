@@ -20,10 +20,10 @@ async function fetcher<T>(url: string): Promise<T> {
   })
 
   if (!response.ok) {
-    const error = new Error('An error occurred while fetching the data.')
+    const error: Error & { info?: unknown; status?: number } = new Error('An error occurred while fetching the data.')
     // Attach extra info to the error object
-    ;(error as any).info = await response.json()
-    ;(error as any).status = response.status
+    error.info = await response.json()
+    error.status = response.status
     throw error
   }
 
@@ -177,7 +177,7 @@ export function useTeamPerformance(
  * @param config - Optional SWR configuration overrides
  * @returns SWR response with stats data, loading state, and error
  */
-export function useDashboardStats<T = any>(
+export function useDashboardStats<T = unknown>(
   endpoint: string,
   config?: SWRConfiguration
 ) {

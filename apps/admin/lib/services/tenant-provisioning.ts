@@ -37,7 +37,7 @@ export interface TenantProvisioningResult {
 
 export interface TenantValidationResult {
   valid: boolean
-  tenant?: any
+  tenant?: Record<string, unknown>
   user_mappings?: number
   audit_logs?: number
   has_owner?: boolean
@@ -48,9 +48,9 @@ export interface TenantValidationResult {
 
 export interface TenantStatus {
   found: boolean
-  tenant?: any
-  owner?: any
-  provisioning?: any
+  tenant?: Record<string, unknown>
+  owner?: Record<string, unknown>
+  provisioning?: Record<string, unknown>
   error?: string
 }
 
@@ -80,7 +80,6 @@ export class TenantProvisioningService {
    * Create a new tenant with complete provisioning
    */
   async createTenant(request: TenantProvisioningRequest): Promise<TenantProvisioningResult> {
-    const startTime = Date.now()
     
     try {
       // Validate input

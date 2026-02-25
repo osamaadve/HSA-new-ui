@@ -33,7 +33,7 @@ export const GET = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Top questions error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
@@ -42,10 +42,10 @@ export const GET = withSchemaContext(async (request, context) => {
       questions: data || [],
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Questions analytics API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

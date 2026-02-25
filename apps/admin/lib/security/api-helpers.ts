@@ -157,7 +157,7 @@ export function errorResponse(
  */
 export function successResponse<T>(
   data: T,
-  meta?: Record<string, any>
+  meta?: Record<string, unknown>
 ): NextResponse {
   return NextResponse.json({
     data,
@@ -168,7 +168,7 @@ export function successResponse<T>(
 /**
  * Validate request body has required fields
  */
-export function validateRequiredFields<T extends Record<string, any>>(
+export function validateRequiredFields<T extends Record<string, unknown>>(
   body: T,
   requiredFields: (keyof T)[]
 ): { valid: boolean; missing?: string[] } {
@@ -219,7 +219,7 @@ export async function logSecurityEvent(params: {
   tenantId?: string
   ipAddress: string
   userAgent?: string
-  details?: Record<string, any>
+  details?: Record<string, unknown>
 }) {
   try {
     // This would integrate with your audit logging system

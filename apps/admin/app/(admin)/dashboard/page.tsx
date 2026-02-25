@@ -87,7 +87,7 @@ async function fetchDashboardData(): Promise<{ stats: DashboardStats; recentTena
   // Process templates
   if (templatesRes?.ok) {
     const templatesData = await templatesRes.json()
-    const activeTemplates = (templatesData.templates || []).filter((t: any) => t.is_active)
+    const activeTemplates = (templatesData.templates || []).filter((t: { is_active: boolean }) => t.is_active)
     stats.totalTemplates = activeTemplates.length
   }
 

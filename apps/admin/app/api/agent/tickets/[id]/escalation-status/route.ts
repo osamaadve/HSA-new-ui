@@ -11,7 +11,7 @@ import { withAgentContext } from '@/lib/api/with-schema-context'
 
 export const GET = withAgentContext(async (
     request: NextRequest,
-    context: any
+    context
 ) => {
     try {
         // Extract ticket ID from URL
@@ -76,7 +76,7 @@ export const GET = withAgentContext(async (
         )
 
         // Step 4: Get team-specific escalation settings if team ID available
-        let teamSettings: any = null
+        let teamSettings: Record<string, unknown> | null = null
         if (ticketTeamData?.success && ticketTeamData?.team_id) {
             const { data: teamSettingsData } = await supabase.rpc(
                 'get_team_escalation_settings',
@@ -89,7 +89,7 @@ export const GET = withAgentContext(async (
         }
 
         // Use team limits first, fallback to global
-        const teamMaxEscalations = teamSettings?.max_escalations_per_ticket
+        const teamMaxEscalations = teamSettings?.max_escalations_per_ticket as number | undefined
         const globalMaxEscalations = settingsData?.settings?.max_escalations_per_ticket || 3
         const maxEscalations = teamMaxEscalations ?? globalMaxEscalations
 
@@ -113,7 +113,7 @@ export const GET = withAgentContext(async (
         // Calculate cooldown remaining
         // FIXED: Use team minutes first, fallback to global hours converted to minutes
         const lastEscalation = historyData?.history?.[0]?.created_at || ticketData?.last_escalation_at
-        const teamCooldownMinutes = teamSettings?.escalation_cooldown_minutes
+        const teamCooldownMinutes = teamSettings?.escalation_cooldown_minutes as number | undefined
         const globalCooldownHours = settingsData?.settings?.escalation_cooldown_hours || 1
         const cooldownMinutes = teamCooldownMinutes ?? (globalCooldownHours * 60)
 

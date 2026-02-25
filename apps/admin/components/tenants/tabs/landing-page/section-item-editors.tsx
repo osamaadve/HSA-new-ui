@@ -267,7 +267,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
         onChange([...items, { name: '', role: '', content: '', rating: 5 }])
     }
 
-    const updateItem = (index: number, field: keyof TestimonialItem, value: any) => {
+    const updateItem = (index: number, field: keyof TestimonialItem, value: string | number) => {
         const newItems = [...items]
         newItems[index] = { ...newItems[index], [field]: value }
         onChange(newItems)
@@ -534,7 +534,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
         }])
     }
 
-    const updateItem = (index: number, field: keyof PricingItem, value: any) => {
+    const updateItem = (index: number, field: keyof PricingItem, value: string | boolean | string[]) => {
         const newItems = [...items]
         newItems[index] = { ...newItems[index], [field]: value }
         onChange(newItems)

@@ -15,7 +15,7 @@ const updateCategorySchema = z.object({
     display_order: z.number().int().optional(),
     is_featured: z.boolean().optional(),
     is_active: z.boolean().optional(),
-    metadata: z.record(z.any()).optional(),
+    metadata: z.record(z.unknown()).optional(),
 })
 
 /**

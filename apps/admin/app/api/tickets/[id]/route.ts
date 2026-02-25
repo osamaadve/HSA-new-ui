@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { 
   withAuthenticatedContext,
@@ -66,7 +66,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
     const updates = await request.json()
 
     // Validate updates based on user role
-    const allowedUpdates: any = {}
+    const allowedUpdates: Record<string, unknown> = {}
 
     if (context.userRole === 'customer') {
       // Customers can only update limited fields
@@ -161,7 +161,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
     if (allowedUpdates.team_id && oldTicket && oldTicket.team?.id !== allowedUpdates.team_id) {
       try {
         // Notify all members of the new team
-        const newTeamMemberIds = await getTeamMemberIds(context.tenantId, allowedUpdates.team_id)
+        const newTeamMemberIds = await getTeamMemberIds(context.tenantId, allowedUpdates.team_id as string)
         if (newTeamMemberIds.length > 0) {
           await createBatchNotifications({
             tenantId: context.tenantId,

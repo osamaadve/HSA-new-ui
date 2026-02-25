@@ -82,11 +82,11 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
             })
             setShowSolvedModal(false)
             onUpdate()
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error marking ticket as solved:", error)
             toast({
                 title: "Error",
-                description: error.message || "Failed to mark ticket as solved",
+                description: error instanceof Error ? error.message : "Failed to mark ticket as solved",
                 variant: "destructive",
             })
             throw error
@@ -119,11 +119,11 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
             })
             setShowCloseDialog(false)
             onUpdate()
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error updating ticket status:", error)
             toast({
                 title: "Error",
-                description: error.message || "Failed to update ticket status",
+                description: error instanceof Error ? error.message : "Failed to update ticket status",
                 variant: "destructive",
             })
         } finally {

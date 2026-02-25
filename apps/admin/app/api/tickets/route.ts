@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import {
   withAuthenticatedContext,
@@ -85,7 +85,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: tickets.map(({ total_count, ticket_id, ticket_status, ...ticket }: any) => ({
+      data: tickets.map(({ ticket_id, ticket_status, ...ticket }: { total_count: number; ticket_id: string; ticket_status: string; [key: string]: unknown }) => ({
         id: ticket_id,
         status: ticket_status,
         ...ticket

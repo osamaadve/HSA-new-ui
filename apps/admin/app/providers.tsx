@@ -38,9 +38,9 @@ interface User {
   is_system_admin?: boolean
   tenant_id?: string | null
   avatar_url?: string
-  settings?: any
-  app_metadata?: Record<string, any>
-  user_metadata?: Record<string, any>
+  settings?: Record<string, unknown>
+  app_metadata?: Record<string, unknown>
+  user_metadata?: Record<string, unknown>
 }
 
 interface ProvidersProps {
@@ -97,7 +97,11 @@ export function useAuth() {
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [sessionInfo, setSessionInfo] = useState<any>(null)
+  const [sessionInfo, setSessionInfo] = useState<{
+    expiresAt?: Date
+    timeLeft?: number
+    isExpiringSoon?: boolean
+  } | null>(null)
   // Use the shared Supabase client from context to prevent duplicate token refresh calls
   const supabase = useSupabase()
   // ✅ FIX: Use CSRF token from CSRFProvider instead of fetching separately

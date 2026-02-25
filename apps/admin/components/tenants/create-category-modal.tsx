@@ -92,8 +92,8 @@ export function CreateCategoryModal({
 }: CreateCategoryModalProps) {
     const { toast } = useToast()
     const [isLoading, setIsLoading] = useState(false)
-    const [priorities, setPriorities] = useState<any[]>([])
-    const [teams, setTeams] = useState<any[]>([])
+    const [priorities, setPriorities] = useState<Array<{ id: string; name: string; color?: string; response_time_hours?: number; resolution_time_hours?: number }>>([])
+    const [teams, setTeams] = useState<Array<{ id: string; name: string; distribution_type?: string }>>([])
 
     const form = useForm<CreateCategoryFormValues>({
         resolver: zodResolver(createCategorySchema),

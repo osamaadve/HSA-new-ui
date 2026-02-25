@@ -137,10 +137,10 @@ export function EditProductCategoryModal({
             })
 
             onSuccess()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message,
+                description: error instanceof Error ? error.message : "Operation failed",
                 variant: "destructive",
             })
         } finally {

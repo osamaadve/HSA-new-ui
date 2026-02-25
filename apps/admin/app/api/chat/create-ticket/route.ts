@@ -58,7 +58,7 @@ export const POST = withSchemaContext(async (request, context) => {
     let transcript = ''
     if (chatHistory && chatHistory.length > 0) {
       transcript = '\n\n---\n**Chat Transcript:**\n\n'
-      chatHistory.forEach((msg: any) => {
+      chatHistory.forEach((msg: { role: string; content: string; created_at: string }) => {
         const role = msg.role === 'user' ? '👤 Customer' : '🤖 AI Assistant'
         const time = new Date(msg.created_at).toLocaleTimeString()
         transcript += `**${role}** (${time}):\n${msg.content}\n\n`
@@ -129,7 +129,7 @@ export const POST = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Ticket creation error:', error)
       return NextResponse.json(
-        { error: error.message || 'Failed to create ticket' },
+        { error: error instanceof Error ? error.message : 'Failed to create ticket' },
         { status: 500 }
       )
     }
@@ -150,10 +150,10 @@ export const POST = withSchemaContext(async (request, context) => {
       ticket: data,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Create ticket from chat error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

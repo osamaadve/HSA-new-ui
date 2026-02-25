@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 import { cachedJsonResponse, cachePresets } from '@/lib/utils/cache-headers'
@@ -10,6 +10,19 @@ import { cachedJsonResponse, cachePresets } from '@/lib/utils/cache-headers'
 // =====================================================
 
 const DEFAULT_MAX_WORKLOAD = 10 // Default max tickets per agent
+
+interface DashboardMember {
+  agent_id: string
+  agent_name?: string
+  current_workload?: number
+  tickets_resolved?: number
+  avg_response_minutes?: number
+}
+
+interface TrendTicket {
+  created_at: string
+  resolved_at?: string
+}
 
 export const GET = withManagerContext(async (request, context) => {
   try {
@@ -39,7 +52,7 @@ export const GET = withManagerContext(async (request, context) => {
     }
 
     // Get team performance
-    const { data: teamPerformance, error: teamError } = await supabase.rpc(
+    const { data: teamPerformance } = await supabase.rpc( 
       'get_team_performance',
       {
         p_tenant_id: context.tenantId,
@@ -48,7 +61,7 @@ export const GET = withManagerContext(async (request, context) => {
     )
 
     // Get queue stats
-    const { data: queueStats, error: queueError } = await supabase.rpc(
+    const { data: queueStats } = await supabase.rpc(
       'get_queue_stats',
       {
         p_tenant_id: context.tenantId,
@@ -68,7 +81,7 @@ export const GET = withManagerContext(async (request, context) => {
     })
     
     if (!trendsError && Array.isArray(trendsData)) {
-      ticketTrends = trendsData.map((d: any) => ({
+      ticketTrends = trendsData.map((d: { date: string; count?: number; opened?: number; resolved?: number }) => ({
         date: d.date,
         count: d.count || d.opened || 0,
         resolved: d.resolved || 0
@@ -130,7 +143,7 @@ export const GET = withManagerContext(async (request, context) => {
 
     // Calculate overloaded agents (workload > 80% of max)
     const agents = teamPerformance || []
-    const overloadedAgents = agents.filter((a: any) => 
+    const overloadedAgents = agents.filter((a: DashboardMember) => 
       (a.current_workload || 0) >= (DEFAULT_MAX_WORKLOAD * 0.8)
     ).length
 
@@ -151,7 +164,7 @@ export const GET = withManagerContext(async (request, context) => {
       // Ticket trends for chart
       ticket_trends: ticketTrends,
       // Transform team performance
-      team_performance: agents.map((member: any) => ({
+      team_performance: agents.map((member: DashboardMember) => ({
         agent_id: member.agent_id,
         agent_name: member.agent_name || 'غير معروف',
         assigned: member.current_workload || 0,
@@ -194,7 +207,7 @@ export const GET = withManagerContext(async (request, context) => {
 /**
  * Generate ticket trends data from ticket list
  */
-function generateTicketTrends(tickets: any[]): Array<{date: string, count: number, resolved: number}> {
+function generateTicketTrends(tickets: TrendTicket[]): Array<{date: string, count: number, resolved: number}> {
   const dailyCounts: Record<string, { count: number; resolved: number }> = {}
   
   // Initialize last 7 days
@@ -205,7 +218,7 @@ function generateTicketTrends(tickets: any[]): Array<{date: string, count: numbe
   }
   
   // Count tickets by date
-  tickets.forEach((ticket: any) => {
+  tickets.forEach((ticket: TrendTicket) => {
     const createdDate = new Date(ticket.created_at).toISOString().split('T')[0]
     if (dailyCounts[createdDate]) {
       dailyCounts[createdDate].count++
@@ -227,10 +240,6 @@ function generateTicketTrends(tickets: any[]): Array<{date: string, count: numbe
 /**
  * Calculate trend percentage between two values
  */
-function calculateTrendPercentage(current: number, previous: number): number {
-  if (previous === 0) return current > 0 ? 100 : 0
-  return Math.round(((current - previous) / previous) * 100)
-}
 
 /**
  * Determine agent status based on workload

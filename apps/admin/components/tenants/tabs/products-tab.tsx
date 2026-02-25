@@ -178,10 +178,10 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
             } else {
                 throw new Error(data.error)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في حذف المنتج",
+                description: error instanceof Error ? error.message : "فشل في حذف المنتج",
                 variant: "destructive",
             })
         } finally {
@@ -205,10 +205,10 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
             } else {
                 throw new Error(data.error)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في حذف الفئة",
+                description: error instanceof Error ? error.message : "فشل في حذف الفئة",
                 variant: "destructive",
             })
         } finally {

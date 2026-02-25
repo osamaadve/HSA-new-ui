@@ -15,7 +15,7 @@ const createCategorySchema = z.object({
     display_order: z.number().int().optional().default(0),
     is_featured: z.boolean().optional().default(false),
     is_active: z.boolean().optional().default(true),
-    metadata: z.record(z.any()).optional().default({}),
+    metadata: z.record(z.unknown()).optional().default({}),
 })
 
 /**

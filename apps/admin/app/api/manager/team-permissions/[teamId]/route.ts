@@ -35,10 +35,10 @@ export const GET = withManagerContext(async (request, context, routeParams) => {
             success: true,
             permissions: data || { allow_agent_pending: true, allow_agent_close: false }
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error in team permissions API:', error)
         return NextResponse.json(
-            { error: error.message || 'Internal server error' },
+            { error: error instanceof Error ? error.message : 'Internal server error' },
             { status: 500 }
         )
     }
@@ -86,10 +86,10 @@ export const POST = withManagerContext(async (request, context, routeParams) => 
             success: true,
             result: data
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error in team permissions update API:', error)
         return NextResponse.json(
-            { error: error.message || 'Internal server error' },
+            { error: error instanceof Error ? error.message : 'Internal server error' },
             { status: 500 }
         )
     }

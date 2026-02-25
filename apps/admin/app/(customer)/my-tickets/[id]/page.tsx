@@ -16,7 +16,6 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/use-toast'
 import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { EvaluationBanner, type EvaluationData } from '@/components/tickets/evaluation-banner'
-import { useAuth } from '@/app/providers'
 import { MessageBubble } from '@/components/customer/message-bubble'
 import { getStatusColor } from '@/lib/design-tokens/customer'
 
@@ -73,7 +72,6 @@ export default function CustomerTicketDetailPage() {
     const [copied, setCopied] = useState(false)
     const [showDetails, setShowDetails] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
-    const { user } = useAuth()
 
     const loadTicketDetails = useCallback(async () => {
         try {
@@ -109,7 +107,7 @@ export default function CustomerTicketDetailPage() {
                     if (historyResponse.ok) {
                         const historyData = await historyResponse.json()
                         const solvedEntry = historyData.data?.find(
-                            (h: any) => h.to_status === 'solved' || h.to_status === 'resolved'
+                            (h: { to_status: string }) => h.to_status === 'solved' || h.to_status === 'resolved'
                         )
                         if (solvedEntry?.solution_summary) {
                             setSolutionSummary(solvedEntry.solution_summary)
@@ -147,17 +145,18 @@ export default function CustomerTicketDetailPage() {
             .then(res => res.json())
             .then(data => {
                 if (data.data) {
-                    const { messages: _, ...ticketInfo } = data.data
+                    const {...ticketInfo } = data.data
                     setTicket(ticketInfo)
                 }
             })
             .catch(console.error)
     }, [ticketId])
 
-    const handleNewMessage = useCallback(async (rawMessage: any) => {
+    const handleNewMessage = useCallback(async (rawMessage?: { id: string; [key: string]: unknown }) => {
+        if (!rawMessage) return
         if (messages.some(m => m.id === rawMessage.id)) return
 
-        const fullMessage = await fetchMessageWithSender(rawMessage.id)
+        const fullMessage = await fetchMessageWithSender(rawMessage.id as string)
 
         if (fullMessage) {
             setMessages(prev => {
@@ -256,7 +255,7 @@ export default function CustomerTicketDetailPage() {
             }
 
             await loadTicketDetails()
-        } catch (error: any) {
+        } catch (error: unknown) {
             throw error
         }
     }
@@ -467,7 +466,7 @@ export default function CustomerTicketDetailPage() {
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter' && !e.shiftKey) {
                                             e.preventDefault()
-                                            handleSendReply(e as any)
+                                            handleSendReply(e as unknown as React.FormEvent)
                                         }
                                     }}
                                 />

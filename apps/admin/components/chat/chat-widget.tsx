@@ -230,7 +230,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
     if (soundEnabled) {
       try {
         // Create a simple notification sound using Web Audio API
-        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+        const audioContext = new (window.AudioContext || (window as unknown as Record<string, unknown>).webkitAudioContext as typeof AudioContext)()
         const oscillator = audioContext.createOscillator()
         const gainNode = audioContext.createGain()
         
@@ -291,10 +291,10 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         created_at: new Date().toISOString(),
       }
       setMessages((prev) => [...prev, systemMsg])
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message || "Failed to request handoff",
+        description: error instanceof Error ? error.message : "Failed to request handoff",
         variant: "destructive",
       })
     } finally {
@@ -366,8 +366,8 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
       // Add confirmation message and start new session
       // This prevents mixing different issues in the same conversation
       handleTicketCreated(data.ticket?.id, ticketNumber)
-    } catch (error: any) {
-      throw new Error(error.message || "Failed to create ticket")
+    } catch (error: unknown) {
+      throw error instanceof Error ? error : new Error("Failed to create ticket")
     }
   }
 
@@ -660,11 +660,12 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         setPendingTicketSuggestion(ticketSuggestion)
       }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       // P2-03: Enhanced error handling with retry
+      const errorMessage = error instanceof Error ? error.message : ''
       const isNetworkError = !navigator.onLine || 
-        error.message?.includes('fetch') || 
-        error.message?.includes('network')
+        errorMessage.includes('fetch') || 
+        errorMessage.includes('network')
       
       // Retry logic for transient errors
       if (retryCount < MAX_CLIENT_RETRIES && isNetworkError) {

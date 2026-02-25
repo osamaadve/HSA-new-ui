@@ -37,7 +37,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
     )
   }
 
-  const displayUsers = users.slice(0, expandedList ? users.length : maxUsers)
+  const displayUsers = (users as unknown as OnlineUser[]).slice(0, expandedList ? users.length : maxUsers)
   const hiddenCount = users.length - maxUsers
 
   return (
@@ -62,7 +62,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
       {/* User List */}
       {users.length > 0 && (
         <div className="space-y-2">
-          {displayUsers.map((user: OnlineUser) => (
+          {displayUsers.map((user) => (
             <div key={user.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800">
               <div className="relative">
                 {user.avatar_url ? (
@@ -136,7 +136,7 @@ export function UserOnlineStatus({ userId, showLastSeen = false, className }: Us
   const { users } = usePresence()
   const [lastSeen, setLastSeen] = useState<string>()
   
-  const isOnline = users.some((user: OnlineUser) => user.user_id === userId)
+  const isOnline = (users as unknown as OnlineUser[]).some((user) => user.user_id === userId)
   
   useEffect(() => {
     if (!isOnline && showLastSeen) {

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -9,8 +9,8 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // =====================================================
 
 export const GET = withManagerContext(async (
-  request: NextRequest,
-  context: any
+  request,
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()

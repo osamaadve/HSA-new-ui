@@ -36,7 +36,7 @@ export async function GET(
         }
 
         // Fetch messaging configs using RPCs
-        const configs: Record<string, any> = {}
+        const configs: Record<string, unknown> = {}
 
         // WhatsApp
         const { data: whatsapp } = await supabase.rpc("get_whatsapp_config", {
@@ -87,7 +87,7 @@ export async function GET(
                 "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
             }
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error fetching messaging configs:", error)
         return NextResponse.json(
             { error: "Internal server error" },

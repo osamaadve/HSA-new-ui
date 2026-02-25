@@ -30,7 +30,7 @@ export interface IncomingMessage {
   attachments?: MessageAttachment[]
   
   // Raw payload for debugging
-  rawPayload?: any
+  rawPayload?: unknown
 }
 
 export interface MessageAttachment {

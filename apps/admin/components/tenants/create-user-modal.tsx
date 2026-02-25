@@ -151,10 +151,10 @@ export function CreateUserModal({
 
             const data = await response.json()
             setAuthUsers(
-                data.users?.map((user: any) => ({
+                data.users?.map((user: { id: string; full_name?: string; email: string }) => ({
                     value: user.id,
                     label: user.email,
-                    subtitle: user.name || undefined
+                    subtitle: user.full_name || undefined
                 })) || []
             )
         } catch (error) {
@@ -181,7 +181,7 @@ export function CreateUserModal({
             const data = await response.json()
             if (data.success && data.teams) {
                 setTeams(
-                    data.teams.map((team: any) => ({
+                    data.teams.map((team: { id: string; name: string; description?: string }) => ({
                         value: team.id,
                         label: team.name,
                         subtitle: team.description || undefined

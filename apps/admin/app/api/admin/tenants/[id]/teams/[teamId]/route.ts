@@ -17,7 +17,7 @@ const updateTeamSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters').max(255).optional(),
     description: z.string().optional(),
     manager_id: z.string().uuid('Valid manager ID required').optional().nullable(),
-    settings: z.record(z.any()).optional(),
+    settings: z.record(z.unknown()).optional(),
     escalation_settings: escalationSettingsSchema.optional(),
     is_active: z.boolean().optional(),
 })
@@ -97,7 +97,7 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
         const { data, error } = await supabase.rpc('admin_update_tenant_team', {
             tenant_id_param: tenantId,
             team_id_param: teamId,
-            team_data: validated as any
+            team_data: validated as Record<string, unknown>
         })
 
         if (error) {

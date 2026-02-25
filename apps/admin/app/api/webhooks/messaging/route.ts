@@ -132,9 +132,9 @@ export async function POST(request: NextRequest) {
       session_id: sessionId,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Webhook error:', error)
     // Always return 200 to acknowledge receipt
-    return NextResponse.json({ error: error.message }, { status: 200 })
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 200 })
   }
 }

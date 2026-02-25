@@ -49,7 +49,7 @@ interface TenantTicket {
     team_name: string
     source: string
     tags: string[]
-    metadata: any
+    metadata: Record<string, unknown>
     message_count: number
     attachment_count: number
     due_date: string
@@ -468,7 +468,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
             {/* Edit Ticket Modal */}
             <EditTicketModal
                 tenant={tenant}
-                ticket={selectedTicket as any}
+                ticket={selectedTicket as unknown as Parameters<typeof EditTicketModal>[0]['ticket']}
                 open={editModalOpen}
                 onOpenChange={setEditModalOpen}
                 onSuccess={fetchTickets}

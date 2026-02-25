@@ -13,7 +13,7 @@ import {
 interface UseJWTRefreshOptions {
   enableAutoRefresh?: boolean
   onRefreshSuccess?: (claims: TenantClaims | null) => void
-  onRefreshError?: (error: any) => void
+  onRefreshError?: (error: unknown) => void
   redirectOnFailure?: boolean
 }
 
@@ -51,7 +51,6 @@ export function useJWTRefresh(options: UseJWTRefreshOptions = {}) {
   useEffect(() => {
     if (!enableAutoRefresh) return
 
-    const manager = getJWTRefreshManager()
     
     // Subscribe to refresh events
     const unsubscribe = onJWTRefresh((claims) => {

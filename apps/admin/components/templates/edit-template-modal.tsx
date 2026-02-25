@@ -96,10 +96,10 @@ export function EditTemplateModal({
 
       onOpenChange(false)
       onSuccess()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message || "Failed to update template",
+        description: error instanceof Error ? error.message : "Failed to update template",
         variant: "destructive",
       })
     } finally {

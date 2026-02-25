@@ -24,8 +24,8 @@ const updateTeamSettingsSchema = z.object({
 })
 
 export const GET = withManagerContext(async (
-  request: NextRequest,
-  context: any
+  request,
+  context
 ) => {
   try {
     if (!context.tenantId) {
@@ -89,8 +89,8 @@ export const GET = withManagerContext(async (
 })
 
 export const PATCH = withManagerContext(async (
-  request: NextRequest,
-  context: any
+  request,
+  context
 ) => {
   try {
     if (!context.tenantId) {

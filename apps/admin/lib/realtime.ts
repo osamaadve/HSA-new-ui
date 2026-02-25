@@ -494,7 +494,7 @@ export function usePresence() {
   const onlineUsers = Object.keys(presenceState).length
   const users = Object.entries(presenceState).map(([key, presence]) => ({
     id: key,
-    ...presence[0] // Get first presence object
+    ...(presence[0] as Record<string, unknown>) // Get first presence object
   }))
 
   return {

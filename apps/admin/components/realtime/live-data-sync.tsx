@@ -108,10 +108,10 @@ export function LiveDataSync<T extends { id: string; created_at?: string; update
 // Specialized components for common use cases
 
 interface LiveTicketListProps {
-  initialTickets: any[]
-  children: (tickets: any[], isLoading: boolean, error?: string) => React.ReactNode
+  initialTickets: { id: string; [key: string]: unknown }[]
+  children: (tickets: { id: string; [key: string]: unknown }[], isLoading: boolean, error?: string) => React.ReactNode
   filter?: string
-  onTicketChange?: (tickets: any[]) => void
+  onTicketChange?: (tickets: { id: string; [key: string]: unknown }[]) => void
 }
 
 export function LiveTicketList({ 
@@ -137,10 +137,10 @@ export function LiveTicketList({
 }
 
 interface LiveUserListProps {
-  initialUsers: any[]
-  children: (users: any[], isLoading: boolean, error?: string) => React.ReactNode
+  initialUsers: { id: string; [key: string]: unknown }[]
+  children: (users: { id: string; [key: string]: unknown }[], isLoading: boolean, error?: string) => React.ReactNode
   filter?: string
-  onUserChange?: (users: any[]) => void
+  onUserChange?: (users: { id: string; [key: string]: unknown }[]) => void
 }
 
 export function LiveUserList({ 
@@ -172,9 +172,9 @@ export function LiveUserList({
 
 interface LiveMessageListProps {
   ticketId: string
-  initialMessages: any[]
-  children: (messages: any[], isLoading: boolean, error?: string) => React.ReactNode
-  onNewMessage?: (message: any) => void
+  initialMessages: { id: string; [key: string]: unknown }[]
+  children: (messages: { id: string; [key: string]: unknown }[], isLoading: boolean, error?: string) => React.ReactNode
+  onNewMessage?: (message: { id: string; [key: string]: unknown }) => void
 }
 
 export function LiveMessageList({ 
@@ -192,7 +192,7 @@ export function LiveMessageList({
         // Notify about new messages
         if (messages.length > initialMessages.length) {
           const newMessage = messages[0]
-          if (new Date(newMessage.created_at).getTime() > new Date().getTime() - 5000) {
+          if (new Date(newMessage.created_at as string).getTime() > new Date().getTime() - 5000) {
             onNewMessage?.(newMessage)
           }
         }

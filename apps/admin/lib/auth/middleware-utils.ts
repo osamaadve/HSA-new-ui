@@ -14,10 +14,10 @@ export interface MiddlewareTenantContext {
   schema: string
   mode: 'single' | 'multi'
   tier: string
-  settings: Record<string, any>
-  features: Record<string, any>
-  limits: Record<string, any>
-  branding?: Record<string, any>
+  settings: Record<string, unknown>
+  features: Record<string, unknown>
+  limits: Record<string, unknown>
+  branding?: Record<string, unknown>
 }
 
 export interface MiddlewareUserContext {
@@ -52,7 +52,7 @@ export function getTenantContextFromHeaders(): MiddlewareTenantContext | null {
     const tenantTier = headersList.get('x-tenant-tier') || 'basic'
     
     // Parse JSON headers safely - they are URL-encoded for non-ASCII support
-    const parseJsonHeader = (headerName: string, defaultValue: Record<string, any> = {}) => {
+    const parseJsonHeader = (headerName: string, defaultValue: Record<string, unknown> = {}) => {
       try {
         const value = headersList.get(headerName)
         if (!value) return defaultValue
@@ -158,7 +158,7 @@ export function hasTenantFeatureFromHeaders(feature: string): boolean {
 /**
  * Get tenant branding configuration
  */
-export function getTenantBrandingFromHeaders(): Record<string, any> {
+export function getTenantBrandingFromHeaders(): Record<string, unknown> {
   const tenant = getTenantContextFromHeaders()
   return tenant?.branding || {}
 }

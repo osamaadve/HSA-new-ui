@@ -18,7 +18,7 @@ interface UserTenantMapping {
     status: string
     mode: string
     subscription_tier: string
-    settings: any
+    settings: Record<string, unknown>
     created_at: string
   }[]
 }
@@ -192,7 +192,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const userId = context.userId
 
     // Get all tenants the user has access to
-    const { data: userTenants, error }: { data: UserTenantMapping[] | null, error: any } = await supabase
+    const { data: userTenants, error } = await supabase
       .from('user_tenant_mapping')
       .select(`
         role,

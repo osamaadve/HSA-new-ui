@@ -232,7 +232,7 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
     // Call the database function to create tenant user
     const { data, error } = await supabase.rpc('admin_create_tenant_user', {
       tenant_id_param: tenantId,
-      user_data: userData as any,
+      user_data: userData as Record<string, unknown>,
     })
     
     if (error) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { SupabaseClient, createClient } from '@supabase/supabase-js'
 
 /**
  * GET /api/public/landing-page/[slug]
@@ -48,7 +48,7 @@ export async function GET(
 /**
  * Public mode: Use RPC `get_published_landing_page` to fetch published-only data.
  */
-async function handlePublicMode(supabase: any, slug: string) {
+async function handlePublicMode(supabase: SupabaseClient, slug: string) {
     const { data, error } = await supabase.rpc('get_published_landing_page', {
         p_tenant_subdomain: slug
     })
@@ -88,7 +88,7 @@ async function handlePublicMode(supabase: any, slug: string) {
  * Preview mode: Direct DB query that returns landing page regardless of status.
  * Used by the admin preview panel iframe (same-origin, shares auth cookies).
  */
-async function handlePreviewMode(supabase: any, slug: string) {
+async function handlePreviewMode(supabase: SupabaseClient, slug: string) {
     // Step 1: Look up tenant by subdomain
     const { data: tenant, error: tenantError } = await supabase
         .from('tenants')

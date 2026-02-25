@@ -145,17 +145,17 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
         const current = form.getValues('theme_settings') || {} as ThemeSettingsType
         const keys = path.split('.')
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const obj: any = { ...current }
+        const obj: Record<string, unknown> = { ...current }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let ref: any = obj
+        let ref: Record<string, unknown> = obj
 
         for (let i = 0; i < keys.length - 1; i++) {
-            ref[keys[i]] = { ...ref[keys[i]] }
-            ref = ref[keys[i]]
+            ref[keys[i]] = { ...(ref[keys[i]] as Record<string, unknown>) }
+            ref = ref[keys[i]] as Record<string, unknown>
         }
         ref[keys[keys.length - 1]] = value
 
-        form.setValue('theme_settings', obj as ThemeSettingsType)
+        form.setValue('theme_settings', obj as unknown as ThemeSettingsType)
         onUpdate()
     }
 

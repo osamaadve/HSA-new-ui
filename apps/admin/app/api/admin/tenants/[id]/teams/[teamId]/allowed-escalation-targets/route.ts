@@ -10,7 +10,7 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const GET = withManagerContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     const supabase = createSupabaseAdminClient()
@@ -76,10 +76,10 @@ export const GET = withManagerContext(async (
     // Filter to only allowed targets
     const allTeams = teamsData?.teams || []
     const allowedTeams = allTeams
-      .filter((team: any) => 
+      .filter((team: { id: string; is_active: boolean }) => 
         allowedTargetIds.includes(team.id) && team.id !== teamId
       )
-      .map((team: any) => ({
+      .map((team: { id: string; name: string; manager?: { full_name: string }; is_active: boolean }) => ({
         id: team.id,
         name: team.name,
         manager_name: team.manager?.full_name,

@@ -9,6 +9,33 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // SECURITY: Only shows data for teams the manager manages
 // =====================================================
 
+interface DashboardAgent {
+  agent_id: string
+  agent_name?: string
+  team_id?: string
+  team_name?: string
+  current_workload: number
+  max_capacity: number
+  tickets_handled?: number
+  tickets_resolved: number
+  resolved_today?: number
+  resolved_this_week?: number
+  avg_response_minutes?: number
+}
+
+interface TrendItem {
+  date?: string
+  opened?: number
+  count?: number
+  resolved?: number
+}
+
+interface ManagedTeam {
+  id: string
+  name: string
+  agent_count?: number
+}
+
 export const GET = withManagerContext(async (request, context) => {
     try {
         const supabase = await createSupabaseServerClient()
@@ -39,7 +66,7 @@ export const GET = withManagerContext(async (request, context) => {
 
         // Extract team IDs from result
         const managedTeams = teamsResult?.teams || []
-        const teamIds: string[] = managedTeams.map((t: any) => t.id)
+        const teamIds: string[] = managedTeams.map((t: ManagedTeam) => t.id)
 
         // If no teams, return empty stats
         if (teamIds.length === 0) {
@@ -113,7 +140,7 @@ export const GET = withManagerContext(async (request, context) => {
 
         // Step 3: Filter agent performance by managed teams only
         const allAgents = teamPerformance.data || []
-        const filteredAgents = allAgents.filter((agent: any) =>
+        const filteredAgents = allAgents.filter((agent: DashboardAgent) =>
             agent.team_id && teamIds.includes(agent.team_id)
         )
 
@@ -123,9 +150,9 @@ export const GET = withManagerContext(async (request, context) => {
             total_agents: filteredAgents.length,
 
             // Aggregate from filtered agents
-            open_tickets: filteredAgents.reduce((sum: number, a: any) => sum + (a.current_workload || 0), 0),
-            resolved_this_week: filteredAgents.reduce((sum: number, a: any) => sum + (a.resolved_this_week || 0), 0),
-            resolved_today: filteredAgents.reduce((sum: number, a: any) => sum + (a.resolved_today || 0), 0),
+            open_tickets: filteredAgents.reduce((sum: number, a: DashboardAgent) => sum + (a.current_workload || 0), 0),
+            resolved_this_week: filteredAgents.reduce((sum: number, a: DashboardAgent) => sum + (a.resolved_this_week || 0), 0),
+            resolved_today: filteredAgents.reduce((sum: number, a: DashboardAgent) => sum + (a.resolved_today || 0), 0),
 
             // Calculate unassigned based on teams (use raw dashboard data but acknowledge it's tenant-wide)
             // For proper per-team filtering, we'd need a dedicated RPC - for now show team agents' workload
@@ -144,7 +171,7 @@ export const GET = withManagerContext(async (request, context) => {
         }
 
         // Transform ticket trends data for chart
-        const trendsData = (ticketTrends.data || []).map((item: any) => ({
+        const trendsData = (ticketTrends.data || []).map((item: TrendItem) => ({
             date: item.date?.substring(5) || item.date,
             created: item.opened || item.count || 0,
             resolved: item.resolved || 0,
@@ -153,12 +180,12 @@ export const GET = withManagerContext(async (request, context) => {
 
         // Calculate top performers from filtered agents
         const topPerformers = [...filteredAgents]
-            .filter((a: any) => a.tickets_resolved > 0)
-            .sort((a: any, b: any) => b.tickets_resolved - a.tickets_resolved)
+            .filter((a: DashboardAgent) => a.tickets_resolved > 0)
+            .sort((a: DashboardAgent, b: DashboardAgent) => b.tickets_resolved - a.tickets_resolved)
             .slice(0, 5)
 
         // Calculate agents with high workload
-        const overloadedAgents = filteredAgents.filter((a: any) =>
+        const overloadedAgents = filteredAgents.filter((a: DashboardAgent) =>
             a.current_workload >= a.max_capacity * 0.8
         )
 
@@ -189,7 +216,7 @@ export const GET = withManagerContext(async (request, context) => {
                 },
 
                 // Include managed teams info for reference
-                managedTeams: managedTeams.map((t: any) => ({
+                managedTeams: managedTeams.map((t: ManagedTeam) => ({
                     id: t.id,
                     name: t.name,
                     agent_count: t.agent_count || 0
@@ -197,7 +224,7 @@ export const GET = withManagerContext(async (request, context) => {
             }
         })
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error fetching dashboard stats:', error)
         return NextResponse.json(
             { error: 'Failed to fetch dashboard stats' },
@@ -207,11 +234,11 @@ export const GET = withManagerContext(async (request, context) => {
 })
 
 // Helper function to calculate average response time from agents with data
-function calculateAvgResponseTime(agents: any[]): number {
-    const agentsWithTime = agents.filter((a: any) => a.avg_response_minutes > 0)
+function calculateAvgResponseTime(agents: DashboardAgent[]): number {
+    const agentsWithTime = agents.filter((a: DashboardAgent) => a.avg_response_minutes && a.avg_response_minutes > 0)
     if (agentsWithTime.length === 0) return 0
 
-    const totalMinutes = agentsWithTime.reduce((sum: number, a: any) =>
+    const totalMinutes = agentsWithTime.reduce((sum: number, a: DashboardAgent) =>
         sum + (a.avg_response_minutes || 0), 0
     )
     return Number((totalMinutes / agentsWithTime.length / 60).toFixed(1))

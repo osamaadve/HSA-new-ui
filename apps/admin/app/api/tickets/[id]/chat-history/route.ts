@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSchemaContext, getRouteId } from '@/lib/api/with-schema-context'
 
@@ -45,10 +45,10 @@ export const GET = withSchemaContext(async (request, context, routeParams) => {
       has_chat_history: (data?.length || 0) > 0,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Chat history API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

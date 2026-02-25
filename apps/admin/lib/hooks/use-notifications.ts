@@ -13,7 +13,7 @@ export interface Notification {
     content: string
     priority: 'low' | 'medium' | 'high' | 'urgent'
     is_read: boolean
-    data: Record<string, any>
+    data: Record<string, unknown>
     created_at: string
 }
 
@@ -299,7 +299,7 @@ function playNotificationSound(priority: string) {
     try {
         if (typeof window === 'undefined' || !window.AudioContext) return
 
-        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+        const audioContext = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
         const oscillator = audioContext.createOscillator()
         const gainNode = audioContext.createGain()
 

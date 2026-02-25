@@ -34,12 +34,12 @@ export const GET = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Chat analytics error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
 
-    const response: any = { analytics }
+    const response: { analytics: unknown; daily_stats?: unknown; peak_hours?: unknown } = { analytics }
 
     // Optionally include daily stats
     if (includeDaily) {
@@ -63,10 +63,10 @@ export const GET = withSchemaContext(async (request, context) => {
 
     return NextResponse.json(response)
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Chat analytics API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

@@ -45,7 +45,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                 const response = await fetch('/api/support/districts')
                 if (response.ok) {
                     const result = await response.json()
-                    const districtsList = (result.data || []).map((d: any) => ({
+                    const districtsList = (result.data || []).map((d: { id: string; name: string; name_ar?: string }) => ({
                         id: d.id,
                         name: d.name_ar || d.name
                     }))

@@ -5,7 +5,7 @@
 // System administrators only
 // =====================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
@@ -31,27 +31,6 @@ function sanitizeInput(input: string): string {
   return input.trim().replace(/[<>"']/g, '')
 }
 
-async function logAuditTrail(supabase: any, params: {
-  action: string
-  userId: string
-  performedBy: string
-  details: Record<string, any>
-}) {
-  try {
-    await supabase
-      .from('audit_logs')
-      .insert({
-        table_name: 'users',
-        record_id: params.userId,
-        action: params.action,
-        user_id: params.performedBy,
-        changes: params.details,
-        created_at: new Date().toISOString()
-      })
-  } catch (error) {
-    console.error('Failed to log audit trail:', error)
-  }
-}
 
 /**
  * GET /api/admin/users/[id]
@@ -165,7 +144,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
     }
 
     // Build updates object for database function
-    const dbUpdates: Record<string, any> = {}
+    const dbUpdates: Record<string, unknown> = {}
     if (validatedData.role) dbUpdates.role = validatedData.role
     if (validatedData.status) {
       // Convert status string to is_active boolean
@@ -175,7 +154,7 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
 
     // Update user mapping using database function (if there are mapping updates)
     if (Object.keys(dbUpdates).length > 0) {
-      const { data: updateResult, error: updateError } = await supabase.rpc('update_global_user', {
+      const { error: updateError } = await supabase.rpc('update_global_user', {
         p_requesting_user_id: context.userId,
         p_user_id: userId,
         p_updates: dbUpdates
@@ -190,10 +169,10 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
       }
     }
 
-    const changes: Record<string, any> = { ...dbUpdates }
+    const changes: Record<string, unknown> = { ...dbUpdates }
 
     // Update auth user metadata
-    const metadataUpdates: Record<string, any> = {}
+    const metadataUpdates: Record<string, unknown> = {}
     if (validatedData.name) {
       metadataUpdates.name = sanitizeInput(validatedData.name)
       changes.name = validatedData.name
@@ -266,7 +245,7 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     const supabase = createSupabaseAdminClient()
 
     // Use database function to delete user (includes all safety checks)
-    const { data: deleteResult, error: deleteError } = await supabase.rpc('delete_global_user', {
+    const { error: deleteError } = await supabase.rpc('delete_global_user', {
       p_requesting_user_id: context.userId,
       p_user_id: userId
     })

@@ -85,14 +85,14 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
         visibility: { ...DEFAULT_STYLE.visibility, ...(styleOverrides?.visibility || {}) } as SectionVisibility,
     }
 
-    const updateStyle = (path: string, value: any) => {
+    const updateStyle = (path: string, value: string | number | boolean) => {
         const keys = path.split('.')
         const newStyle = { ...style }
-        let ref: any = newStyle
+        let ref: Record<string, unknown> = newStyle
 
         for (let i = 0; i < keys.length - 1; i++) {
-            ref[keys[i]] = { ...ref[keys[i]] }
-            ref = ref[keys[i]]
+            ref[keys[i]] = { ...(ref[keys[i]] as Record<string, unknown>) }
+            ref = ref[keys[i]] as Record<string, unknown>
         }
         ref[keys[keys.length - 1]] = value
 

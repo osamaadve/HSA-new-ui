@@ -26,7 +26,7 @@ class RequestCache {
   private cache: Map<string, unknown> = new Map()
 
   get<T>(key: string): T | undefined {
-    return this.cache.get(key)
+    return this.cache.get(key) as T | undefined
   }
 
   set<T>(key: string, value: T): void {
@@ -50,8 +50,10 @@ function getUserRole(
 ): string {
   if (isSystemAdmin) return 'system_admin'
   if (jwtClaims?.tenant_role) return jwtClaims.tenant_role
-  if (session?.user?.app_metadata?.tenant_role) return session.user.app_metadata.tenant_role
-  if (session?.user?.user_metadata?.role) return session.user.user_metadata.role
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if ((session as any)?.user?.app_metadata?.tenant_role) return (session as any).user.app_metadata.tenant_role
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if ((session as any)?.user?.user_metadata?.role) return (session as any).user.user_metadata.role
   return 'customer'
 }
 
@@ -215,13 +217,13 @@ export async function middleware(req: NextRequest) {
     if (isLocalhost || isAdminSubdomain) {
       // Set system admin headers if applicable
       if (isSystemAdmin && systemAdminData && session) {
-        devLog(`✅ System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+        devLog(`✅ System admin access: ${session.user.email} (${(systemAdminData as Record<string, string>).admin_level})`)
 
         // ✅ OPTIMIZATION 6: Batch admin headers
         headerBatch.set('x-user-id', session.user.id)
         headerBatch.set('x-user-role', 'system_admin')
-        headerBatch.set('x-admin-level', systemAdminData.admin_level)
-        headerBatch.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+        headerBatch.set('x-admin-level', (systemAdminData as Record<string, string>).admin_level)
+        headerBatch.set('x-admin-permissions', JSON.stringify((systemAdminData as Record<string, unknown>).permissions))
 
         // For API routes, pass headers via request so they can be read by API handlers
         if (req.nextUrl.pathname.startsWith('/api/')) {
@@ -505,10 +507,10 @@ export async function middleware(req: NextRequest) {
       if (isSystemAdmin && systemAdminData) {
         headerBatch.set('x-user-id', session.user.id)
         headerBatch.set('x-user-role', 'system_admin')
-        headerBatch.set('x-admin-level', systemAdminData.admin_level)
-        headerBatch.set('x-admin-permissions', JSON.stringify(systemAdminData.permissions))
+        headerBatch.set('x-admin-level', (systemAdminData as Record<string, string>).admin_level)
+        headerBatch.set('x-admin-permissions', JSON.stringify((systemAdminData as Record<string, unknown>).permissions))
 
-        devLog(`System admin access: ${session.user.email} (${systemAdminData.admin_level})`)
+        devLog(`System admin access: ${session.user.email} (${(systemAdminData as Record<string, string>).admin_level})`)
       } else {
         // Regular user: Verify tenant access with caching
         // ✅ OPTIMIZATION 15: Fast-fail on user access check errors
@@ -670,7 +672,8 @@ function parseJWTPayload(token: string): JWTClaims {
  * Validate tenant access using JWT claims
  */
 async function validateTenantAccess(
-  supabase: unknown,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
   validation: TenantAccessValidation
 ): Promise<boolean> {
   try {

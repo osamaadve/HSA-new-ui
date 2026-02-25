@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -41,7 +41,7 @@ export const GET = withManagerContext(async (request, context) => {
         // Transform the response to match chart expectations
         // Existing function returns: { date, count, opened, resolved }
         // Chart expects: { date, created, resolved, open }
-        const transformedData = (data || []).map((item: any) => ({
+        const transformedData = (data || []).map((item: { date?: string; opened?: number; count?: number; resolved?: number }) => ({
             date: item.date?.substring(5) || item.date, // Format as MM/DD if full date
             created: item.opened || item.count || 0,
             resolved: item.resolved || 0,
@@ -53,7 +53,7 @@ export const GET = withManagerContext(async (request, context) => {
             data: transformedData
         })
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error fetching trends:', error)
         return NextResponse.json(
             { error: 'Failed to fetch trends' },

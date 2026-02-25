@@ -98,10 +98,10 @@ export function SLAExtensionRequestDialog({
             } else {
                 throw new Error(data?.error || 'فشل في إرسال الطلب')
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'حدث خطأ أثناء إرسال الطلب',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء إرسال الطلب',
                 variant: 'destructive'
             })
         } finally {

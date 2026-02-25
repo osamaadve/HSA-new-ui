@@ -5,7 +5,7 @@ import { StatusHistoryTimeline } from "@/components/tickets/status-history-timel
 import { TransferHistory } from "@/components/manager/transfer-history"
 import { MotionDiv, AnimatePresence } from "@/components/lazy"
 import {
-    X, Clock, User, Users, Tag, Calendar, MessageSquare,
+    X, Users, User, Tag, Calendar, MessageSquare,
     AlertTriangle, CheckCircle2, Loader2, ChevronLeft, ExternalLink,
     Lock, Send, ArrowUpRight, Timer, History
 } from "lucide-react"
@@ -275,7 +275,8 @@ function getSlaPercentage(
 }
 
 // Normalize ticket data from different API shapes
-function normalizeTicket(data: any): TicketDetail {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeTicket(data: Record<string, any>): TicketDetail {
     return {
         id: data.id || data.ticket_id,
         ticket_number: data.ticket_number,

@@ -99,7 +99,7 @@ export function EditTeamModal({
             const data = await response.json()
             if (data.success && data.users) {
                 setManagers(
-                    data.users.map((user: any) => ({
+                    data.users.map((user: { id: string; full_name?: string; email: string }) => ({
                         value: user.id,
                         label: user.full_name || user.email,
                         subtitle: user.email
@@ -152,7 +152,7 @@ export function EditTeamModal({
             setLoading(true)
 
             // Build updates object - only send changed fields
-            const updates: any = {}
+            const updates: Record<string, unknown> = {}
 
             if (values.name && values.name !== team.name) {
                 updates.name = values.name

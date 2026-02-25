@@ -243,7 +243,7 @@ export default function ConversationMonitoringPage() {
                 const data = await response.json()
                 // Get ticket counts for each agent
                 const agentsWithCounts = await Promise.all(
-                    (data.data || []).map(async (agent: any) => {
+                    (data.data || []).map(async (agent: { id: string; full_name?: string; email: string; avatar_url?: string }) => {
                         try {
                             const countResponse = await fetch(`/api/manager/tickets?assignee=${agent.id}&page=1&limit=1`)
                             const countData = await countResponse.json()

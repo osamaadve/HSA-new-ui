@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -7,6 +7,56 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // =====================================================
 // GET /api/manager/analytics - Get detailed analytics
 // =====================================================
+
+interface AnalyticsAgent {
+  agent_id?: string
+  agent_name?: string
+  tickets_handled?: number
+  tickets_resolved?: number
+  avg_response_minutes?: number
+  current_workload?: number
+}
+
+interface AnalyticsTicket {
+  status?: string
+  priority?: { name?: string }
+  category?: { name?: string }
+  created_at: string
+  resolved_at?: string
+}
+
+interface DistributionItem {
+  status?: string
+  priority?: string
+  category?: string
+  count: number
+}
+
+interface AnalyticsData {
+  summary: Record<string, unknown> & { tickets_by_district?: unknown[]; tickets_by_section?: unknown[] }
+  ticket_distribution?: {
+    by_status: DistributionItem[]
+    by_priority: DistributionItem[]
+    by_category: DistributionItem[]
+    total: number
+  }
+  agent_performance?: {
+    agents: AnalyticsAgent[]
+    top_performers: AnalyticsAgent[]
+    fastest_responders: AnalyticsAgent[]
+    workload_distribution: { agent_name?: string; current_workload: number }[]
+  }
+  sla_metrics?: {
+    compliance_percentage: number
+    breached_count: number
+    at_risk_count: number
+    avg_response_time_hours: number
+  }
+  trends?: {
+    period_days: number
+    daily: Array<{ date: string; created: number; resolved: number }>
+  }
+}
 
 export const GET = withManagerContext(async (request, context) => {
   try {
@@ -25,7 +75,7 @@ export const GET = withManagerContext(async (request, context) => {
     const type = searchParams.get('type') || 'all' // all, tickets, sla, agents
     const districtId = searchParams.get('district') || null  // NEW: district filter
 
-    const analytics: Record<string, any> = {}
+    const analytics: AnalyticsData = { summary: {} }
 
     // Get dashboard stats as base
     const { data: dashboardStats } = await supabase.rpc(
@@ -35,7 +85,7 @@ export const GET = withManagerContext(async (request, context) => {
     analytics.summary = dashboardStats || {}
 
     // Get trend comparison data (real percentages)
-    let trendData: any = null
+    let trendData: Record<string, unknown> | null = null
     try {
       const { data: trends } = await supabase.rpc('get_ticket_stats_comparison', {
         p_tenant_id: context.tenantId,
@@ -63,7 +113,7 @@ export const GET = withManagerContext(async (request, context) => {
       const categoryCounts: Record<string, number> = {}
 
       const ticketList = Array.isArray(ticketsByStatus) ? ticketsByStatus : []
-      ticketList.forEach((ticket: any) => {
+      ticketList.forEach((ticket: AnalyticsTicket) => {
         // Status counts
         const status = ticket.status || 'unknown'
         statusCounts[status] = (statusCounts[status] || 0) + 1
@@ -102,13 +152,13 @@ export const GET = withManagerContext(async (request, context) => {
       const agents = teamPerformance || []
       analytics.agent_performance = {
         agents,
-        top_performers: [...agents].sort((a: any, b: any) => 
+        top_performers: [...agents].sort((a: AnalyticsAgent, b: AnalyticsAgent) => 
           (b.tickets_resolved || 0) - (a.tickets_resolved || 0)
         ).slice(0, 5),
-        fastest_responders: [...agents].sort((a: any, b: any) => 
+        fastest_responders: [...agents].sort((a: AnalyticsAgent, b: AnalyticsAgent) => 
           (a.avg_response_minutes || 999999) - (b.avg_response_minutes || 999999)
         ).slice(0, 5),
-        workload_distribution: agents.map((a: any) => ({
+        workload_distribution: agents.map((a: AnalyticsAgent) => ({
           agent_name: a.agent_name,
           current_workload: a.current_workload || 0
         }))
@@ -142,7 +192,7 @@ export const GET = withManagerContext(async (request, context) => {
       // Group by date
       const dailyCounts: Record<string, { created: number; resolved: number }> = {}
       const recentList = Array.isArray(recentTickets) ? recentTickets : []
-      recentList.forEach((ticket: any) => {
+      recentList.forEach((ticket: AnalyticsTicket) => {
         const date = new Date(ticket.created_at).toISOString().split('T')[0]
         if (!dailyCounts[date]) {
           dailyCounts[date] = { created: 0, resolved: 0 }
@@ -173,12 +223,11 @@ export const GET = withManagerContext(async (request, context) => {
     const statusData = analytics.ticket_distribution?.by_status || []
     
     // Calculate KPIs with trends using real data from get_ticket_stats_comparison
-    const resolvedTickets = statusData.find((s: any) => s.status === 'resolved')?.count || 0
     const avgResponseHours = analytics.sla_metrics?.avg_response_time_hours || 0
     
     // Use real trend data or calculate from counts
-    const ticketsTrendPercent = trendData?.total_tickets_change_percent ?? 0
-    const responseTrendPercent = trendData?.avg_response_change_percent ?? 0
+    const ticketsTrendPercent = (trendData as Record<string, number> | null)?.total_tickets_change_percent ?? 0
+    const responseTrendPercent = (trendData as Record<string, number> | null)?.avg_response_change_percent ?? 0
 
     return NextResponse.json({
       data: {
@@ -195,28 +244,28 @@ export const GET = withManagerContext(async (request, context) => {
         },
         
         // ticket_volume from trends.daily - includes both opened and resolved
-        ticket_volume: (analytics.trends?.daily || []).map((d: any) => ({
+        ticket_volume: (analytics.trends?.daily || []).map((d) => ({
           date: d.date,
           opened: d.created || 0,
           resolved: d.resolved || 0
         })),
         
         // priority_distribution
-        priority_distribution: priorityData.map((p: any) => ({
+        priority_distribution: priorityData.map((p: DistributionItem) => ({
           priority: p.priority || 'غير محدد',
           count: p.count || 0,
           percentage: totalTickets > 0 ? Math.round((p.count / totalTickets) * 100) : 0
         })),
         
         // status_distribution
-        status_distribution: statusData.map((s: any) => ({
-          status: translateStatus(s.status),
+        status_distribution: statusData.map((s: DistributionItem) => ({
+          status: translateStatus(s.status || 'unknown'),
           count: s.count || 0,
           percentage: totalTickets > 0 ? Math.round((s.count / totalTickets) * 100) : 0
         })),
         
         // category_breakdown from ticket_distribution.by_category
-        category_breakdown: categoryData.map((c: any) => ({
+        category_breakdown: categoryData.map((c: DistributionItem) => ({
           category: c.category || 'غير مصنف',
           count: c.count || 0,
           percentage: totalTickets > 0 ? Math.round((c.count / totalTickets) * 100) : 0
@@ -230,7 +279,7 @@ export const GET = withManagerContext(async (request, context) => {
         },
         
         // team_performance - matches UI interface field name
-        team_performance: (analytics.agent_performance?.agents || []).map((a: any) => ({
+        team_performance: (analytics.agent_performance?.agents || []).map((a: AnalyticsAgent) => ({
           id: a.agent_id || '',
           name: a.agent_name || 'غير معروف',
           tickets_resolved: a.tickets_resolved || 0,
@@ -242,14 +291,14 @@ export const GET = withManagerContext(async (request, context) => {
         })),
         
         // Also provide agent_comparison for backwards compatibility
-        agent_comparison: (analytics.agent_performance?.agents || []).map((a: any) => ({
+        agent_comparison: (analytics.agent_performance?.agents || []).map((a: AnalyticsAgent) => ({
           agent_name: a.agent_name || 'غير معروف',
           tickets_resolved: a.tickets_resolved || 0,
           avg_rating: 4.5 // Placeholder
         })),
         
         // Leaderboard for top performers
-        agent_leaderboard: (analytics.agent_performance?.top_performers || []).map((a: any, index: number) => ({
+        agent_leaderboard: (analytics.agent_performance?.top_performers || []).map((a: AnalyticsAgent, index: number) => ({
           rank: index + 1,
           agent_name: a.agent_name || 'غير معروف',
           tickets_resolved: a.tickets_resolved || 0,

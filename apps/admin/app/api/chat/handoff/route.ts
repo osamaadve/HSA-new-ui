@@ -40,7 +40,7 @@ export const POST = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Handoff creation error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
@@ -57,10 +57,10 @@ export const POST = withSchemaContext(async (request, context) => {
       handoff_id: data.handoff_id,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Handoff API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }
@@ -94,7 +94,7 @@ export const GET = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Handoff list error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
@@ -103,10 +103,10 @@ export const GET = withSchemaContext(async (request, context) => {
       handoffs: data || [],
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Handoff API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }
@@ -168,7 +168,7 @@ export const PATCH = withSchemaContext(async (request, context) => {
     if (error) {
       console.error('Handoff action error:', error)
       return NextResponse.json(
-        { error: error.message },
+        { error: error instanceof Error ? error.message : 'Unknown error' },
         { status: 500 }
       )
     }
@@ -185,10 +185,10 @@ export const PATCH = withSchemaContext(async (request, context) => {
       session_id: data.session_id,
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Handoff API error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

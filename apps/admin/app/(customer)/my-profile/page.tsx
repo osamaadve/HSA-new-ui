@@ -87,8 +87,8 @@ export default function CustomerProfilePage() {
 
             setTicketStats({
                 total: tickets.length,
-                open: tickets.filter((t: any) => ['open', 'in_progress', 'pending'].includes(t.status)).length,
-                closed: tickets.filter((t: any) => ['closed', 'resolved'].includes(t.status)).length,
+                open: tickets.filter((t: { status: string }) => ['open', 'in_progress', 'pending'].includes(t.status)).length,
+                closed: tickets.filter((t: { status: string }) => ['closed', 'resolved'].includes(t.status)).length,
             })
         } catch (error) {
             console.error('Error loading ticket stats:', error)

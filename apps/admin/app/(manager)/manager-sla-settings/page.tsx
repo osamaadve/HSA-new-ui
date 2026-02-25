@@ -251,7 +251,7 @@ export default function ManagerSLASettingsPage() {
                 setPendingCount(countData.count || 0)
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to load settings:', error)
             toast({
                 title: 'خطأ',
@@ -340,7 +340,7 @@ export default function ManagerSLASettingsPage() {
             // Search query
             if (extSearchQuery.trim()) {
                 const query = extSearchQuery.toLowerCase()
-                const ticketNumber = (request as any).ticket_number?.toLowerCase() || ''
+                const ticketNumber = (request as unknown as Record<string, string>).ticket_number?.toLowerCase() || ''
                 const ticketId = request.ticket_id.toLowerCase()
                 const reason = request.reason.toLowerCase()
                 const requesterName = request.requester?.full_name?.toLowerCase() || ''
@@ -400,7 +400,7 @@ export default function ManagerSLASettingsPage() {
 
             if (data?.success && data?.teams) {
                 // Transform teams to include SLA settings
-                const teamsWithSLA = data.teams.map((team: any) => ({
+                const teamsWithSLA = data.teams.map((team: { id: string; name: string; settings?: { use_team_sla_settings?: boolean; working_hours?: WorkingHours; holidays?: Holiday[]; timezone?: string } }) => ({
                     id: team.id,
                     name: team.name,
                     use_team_sla_settings: team.settings?.use_team_sla_settings || false,
@@ -410,7 +410,7 @@ export default function ManagerSLASettingsPage() {
                 }))
                 setManagerTeams(teamsWithSLA)
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('❌ Error loading manager teams:', error)
         } finally {
             setTeamsLoading(false)
@@ -446,10 +446,10 @@ export default function ManagerSLASettingsPage() {
                 title: 'تم الحفظ',
                 description: 'تم حفظ إعدادات العمل بنجاح'
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'فشل في حفظ الإعدادات',
+                description: error instanceof Error ? error.message : 'فشل في حفظ الإعدادات',
                 variant: 'destructive'
             })
         } finally {
@@ -634,7 +634,7 @@ export default function ManagerSLASettingsPage() {
             if (!response.ok) throw new Error('Failed to save')
 
             toast({ title: 'تم الحفظ', description: 'تم حفظ إعدادات SLA للفريق بنجاح' })
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({ title: 'خطأ', description: 'فشل في حفظ إعدادات الفريق', variant: 'destructive' })
         } finally {
             setSavingTeamSLA(false)
@@ -668,7 +668,7 @@ export default function ManagerSLASettingsPage() {
             }
 
             toast({ title: 'تم النسخ', description: 'تم نسخ إعدادات المستأجر إلى الفريق' })
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({ title: 'خطأ', description: 'فشل نسخ الإعدادات', variant: 'destructive' })
         } finally {
             setCopyingFromTenant(false)
@@ -707,10 +707,10 @@ export default function ManagerSLASettingsPage() {
                 title: 'تم الحفظ',
                 description: 'تم حفظ إعدادات التصعيد بنجاح'
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'فشل في حفظ الإعدادات',
+                description: error instanceof Error ? error.message : 'فشل في حفظ الإعدادات',
                 variant: 'destructive'
             })
         } finally {
@@ -1594,7 +1594,7 @@ export default function ManagerSLASettingsPage() {
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-3 mb-2 flex-wrap">
-                                                    <span className="font-medium">التذكرة #{(request as any).ticket_number || request.ticket_id.slice(0, 8)}</span>
+                                                    <span className="font-medium">التذكرة #{(request as unknown as Record<string, string>).ticket_number || request.ticket_id.slice(0, 8)}</span>
                                                     <Badge variant="secondary">{request.extension_type === 'response' ? 'تمديد الرد' : 'تمديد الحل'}</Badge>
                                                     <span className="text-sm font-medium text-primary">+{request.extension_hours} ساعة</span>
                                                     {request.status === 'pending' && <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">قيد الانتظار</Badge>}

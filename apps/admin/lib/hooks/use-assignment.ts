@@ -93,11 +93,11 @@ export function useAssignment({ ticketId, onAssign }: UseAssignmentOptions) {
             }
 
             return data
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Claim error:', error)
             toast({
                 title: 'فشل استلام التذكرة',
-                description: error.message || 'حدث خطأ أثناء محاولة استلام التذكرة',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء محاولة استلام التذكرة',
                 variant: 'destructive'
             })
             throw error

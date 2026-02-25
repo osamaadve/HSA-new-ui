@@ -350,7 +350,7 @@ describe('Escalation E2E Workflow Tests', () => {
       );
       
       const queue = await reviewQueueResponse.json();
-      const ticketInQueue = queue.data.find((t: any) => t.id === testTicketId);
+      const ticketInQueue = queue.data.find((t: { id: string }) => t.id === testTicketId);
       
       expect(ticketInQueue).toBeDefined();
     });

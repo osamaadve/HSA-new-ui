@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -9,6 +9,26 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // =====================================================
 
 const DEFAULT_MAX_WORKLOAD = 10 // Default max tickets per agent
+
+interface AgentPerformance {
+  agent_id: string
+  agent_name?: string
+  email?: string
+  avatar_url?: string
+  role?: string
+  team_id?: string
+  team_name?: string
+  district_id?: string
+  district_name?: string
+  tickets_handled?: number
+  tickets_resolved?: number
+  resolved_today?: number
+  resolved_this_week?: number
+  avg_response_minutes?: number
+  avg_resolution_hours?: number
+  current_workload?: number
+  max_capacity?: number
+}
 
 export const GET = withManagerContext(async (request, context) => {
   try {
@@ -28,7 +48,7 @@ export const GET = withManagerContext(async (request, context) => {
     const districtIds = districtsParam ? districtsParam.split(',').filter(Boolean) : null
 
     // Try to get enhanced team performance with team info, fallback to basic version
-    let teamPerformance: any[] = []
+    let teamPerformance: AgentPerformance[] = []
     const { data: enhancedData, error: enhancedError } = await supabase.rpc(
       'get_enhanced_team_performance',
       {
@@ -64,16 +84,16 @@ export const GET = withManagerContext(async (request, context) => {
     // Calculate team totals
     const totals = {
       total_agents: agents.length,
-      total_tickets_handled: agents.reduce((sum: number, a: any) => sum + (a.tickets_handled || 0), 0),
-      total_tickets_resolved: agents.reduce((sum: number, a: any) => sum + (a.tickets_resolved || 0), 0),
+      total_tickets_handled: agents.reduce((sum: number, a: AgentPerformance) => sum + (a.tickets_handled || 0), 0),
+      total_tickets_resolved: agents.reduce((sum: number, a: AgentPerformance) => sum + (a.tickets_resolved || 0), 0),
       avg_response_time_minutes: agents.length > 0
-        ? Math.round(agents.reduce((sum: number, a: any) => sum + (a.avg_response_minutes || 0), 0) / agents.length)
+        ? Math.round(agents.reduce((sum: number, a: AgentPerformance) => sum + (a.avg_response_minutes || 0), 0) / agents.length)
         : 0,
-      total_current_workload: agents.reduce((sum: number, a: any) => sum + (a.current_workload || 0), 0)
+      total_current_workload: agents.reduce((sum: number, a: AgentPerformance) => sum + (a.current_workload || 0), 0)
     }
 
     return NextResponse.json({
-      data: agents.map((agent: any) => {
+      data: agents.map((agent: AgentPerformance) => {
         const currentLoad = agent.current_workload || 0
         const maxLoad = agent.max_capacity || DEFAULT_MAX_WORKLOAD
         const loadPercentage = (currentLoad / maxLoad) * 100

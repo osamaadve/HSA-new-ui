@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -8,6 +8,15 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 // POST /api/manager/sla-check - Manually trigger SLA check
 // GET /api/manager/sla-check - Get SLA status for tenant
 // =====================================================
+
+interface SlaTicket {
+  ticket_id: string
+  ticket_number: string
+  subject: string
+  sla_deadline: string
+  minutes_remaining: number
+  is_breach: boolean
+}
 
 // POST - Manually trigger SLA notification check
 export const POST = withManagerContext(async (request, context) => {
@@ -75,15 +84,15 @@ export const GET = withManagerContext(async (request, context) => {
 
     // Categorize results
     const tickets = data || []
-    const breached = tickets.filter((t: any) => t.is_breach)
-    const warnings = tickets.filter((t: any) => !t.is_breach)
+    const breached = tickets.filter((t: SlaTicket) => t.is_breach)
+    const warnings = tickets.filter((t: SlaTicket) => !t.is_breach)
 
     return NextResponse.json({
       data: {
         total: tickets.length,
         breached: breached.length,
         warning: warnings.length,
-        tickets: tickets.map((t: any) => ({
+        tickets: tickets.map((t: SlaTicket) => ({
           id: t.ticket_id,
           ticket_number: t.ticket_number,
           subject: t.subject,

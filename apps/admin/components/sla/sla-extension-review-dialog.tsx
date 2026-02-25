@@ -70,10 +70,10 @@ export function SLAExtensionReviewDialog({
             } else {
                 throw new Error(data?.error || 'فشل في الموافقة على الطلب')
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'حدث خطأ أثناء الموافقة',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء الموافقة',
                 variant: 'destructive'
             })
         } finally {
@@ -116,10 +116,10 @@ export function SLAExtensionReviewDialog({
             } else {
                 throw new Error(data?.error || 'فشل في رفض الطلب')
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'حدث خطأ أثناء الرفض',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء الرفض',
                 variant: 'destructive'
             })
         } finally {

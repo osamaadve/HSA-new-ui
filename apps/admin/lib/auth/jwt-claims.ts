@@ -6,6 +6,27 @@
 
 import { createSupabaseClient } from '../supabase'
 
+/** Decoded JWT token payload with tenant claims */
+export interface JWTPayload {
+  // Standard JWT claims
+  sub?: string
+  exp?: number
+  iat?: number
+  // Tenant claims
+  tenant_id?: string
+  schema_name?: string
+  tenant_role?: string
+  tenant_name?: string
+  tenant_subdomain?: string
+  tenant_mode?: string
+  subscription_tier?: string
+  tenant_status?: string
+  tenant_verified?: boolean
+  role_weight?: number
+  issued_at?: number
+  [key: string]: unknown
+}
+
 export interface TenantClaims {
   tenant_id?: string
   schema_name?: string
@@ -40,7 +61,10 @@ export async function getTenantClaims(): Promise<TenantClaims | null> {
 
     // Decode JWT payload (client-side parsing)
     const payload = parseJWTPayload(session.access_token)
-    
+    if (!payload) {
+      return null
+    }
+
     return {
       tenant_id: payload.tenant_id,
       schema_name: payload.schema_name,
@@ -217,7 +241,7 @@ export async function refreshTenantClaims(): Promise<TenantClaims | null> {
 /**
  * Parse JWT payload (client-side utility)
  */
-function parseJWTPayload(token: string): any {
+function parseJWTPayload(token: string): JWTPayload | null {
   try {
     const base64Url = token.split('.')[1]
     const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
@@ -227,10 +251,10 @@ function parseJWTPayload(token: string): any {
         .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
         .join('')
     )
-    return JSON.parse(jsonPayload)
+    return JSON.parse(jsonPayload) as JWTPayload
   } catch (error) {
     console.error('Error parsing JWT payload:', error)
-    return {}
+    return null
   }
 }
 

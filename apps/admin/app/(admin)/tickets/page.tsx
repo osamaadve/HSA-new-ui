@@ -4,15 +4,15 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input, SearchInput } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { SearchInput } from '@/components/ui/input'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge, StatusBadge, PriorityBadge } from '@/components/ui/badge'
 import { LiveTicketList } from '@/components/realtime'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
 // PERFORMANCE: AppShell is now provided by the layout
 import api from '@/lib/api'
-import { formatRelativeTime, formatDateTime } from '@/lib/utils'
+import { formatRelativeTime } from '@/lib/utils'
 import { SLACountdown } from '@/components/shared/ticket-badges'
 import { useBusinessHours } from '@/hooks/use-business-hours'
 
@@ -115,7 +115,7 @@ export default function TicketsPage() {
           return
       }
 
-      await api.tickets.update('bulk', { ticket_ids: ticketIds, updates })
+      await api.tickets.update('bulk', { ticket_ids: ticketIds, updates } as Record<string, unknown>)
       showToast(`تم تحديث ${ticketIds.length} تذكرة`, 'success')
       setSelectedTickets(new Set())
       loadTickets()
@@ -284,11 +284,13 @@ export default function TicketsPage() {
 
           <CardContent className="p-0">
             <LiveTicketList
-              initialTickets={tickets}
+              initialTickets={tickets as unknown as { id: string; [key: string]: unknown }[]}
               filter={`status=in.open,in_progress,pending`}
-              onTicketChange={setTickets}
+              onTicketChange={(items) => setTickets(items as unknown as Ticket[])}
             >
-              {(liveTickets, isLoading, error) => (
+              {(rawLiveTickets, isLoading, error) => {
+                const liveTickets = rawLiveTickets as unknown as Ticket[]
+                return (
                 <>
                   {error && (
                     <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700">
@@ -327,8 +329,8 @@ export default function TicketsPage() {
                                     <Badge variant="outline" size="sm">
                                       {ticket.ticket_number}
                                     </Badge>
-                                    <StatusBadge status={ticket.status as any} />
-                                    <PriorityBadge priority={ticket.priority_name as any} />
+                                    <StatusBadge status={ticket.status} />
+                                    <PriorityBadge priority={(ticket.priority_name || 'medium') as 'critical' | 'high' | 'medium' | 'low'} />
                                   </div>
 
                                   <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
@@ -397,7 +399,8 @@ export default function TicketsPage() {
                     </div>
                   )}
                 </>
-              )}
+                )
+              }}
             </LiveTicketList>
           </CardContent>
         </Card>

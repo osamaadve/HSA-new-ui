@@ -8,7 +8,7 @@ export interface AuthUser {
   name?: string
   role: 'system_admin' | 'support_manager' | 'support_agent' | 'customer'
   avatar_url?: string
-  settings?: Record<string, any>
+  settings?: Record<string, unknown>
   team_id?: string
   status: 'active' | 'inactive' | 'suspended'
   last_login?: string

@@ -148,7 +148,7 @@ export default function TeamsPage() {
         page: currentPage,
         limit: 25,
         search: searchQuery || undefined,
-        is_active: selectedStatus ? selectedStatus === 'active' : undefined,
+        is_active: selectedStatus ? (selectedStatus === 'active' ? 'true' : 'false') : undefined,
         sortBy: 'created_at',
         sortOrder: 'desc'
       })
@@ -202,7 +202,7 @@ export default function TeamsPage() {
     }
   }
 
-  const updateTeam = async (teamId: string, updates: any) => {
+  const updateTeam = async (teamId: string, updates: Record<string, unknown>) => {
     try {
       const response = await api.teams.update(teamId, updates)
 
@@ -237,7 +237,7 @@ export default function TeamsPage() {
           return
       }
 
-      await api.teams.update('bulk', { team_ids: teamIds, updates })
+      await api.teams.update('bulk', { team_ids: teamIds, updates } as Record<string, unknown>)
       showToast(`تم تحديث ${teamIds.length} فريق`, 'success')
       setSelectedTeams(new Set())
       loadTeams()
@@ -255,15 +255,7 @@ export default function TeamsPage() {
     }
     setSelectedTeams(newSelected)
   }
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedTeams(new Set(teams.map(t => t.id)))
-    } else {
-      setSelectedTeams(new Set())
-    }
-  }
-
+  
   const resetForm = () => {
     setCreateForm({
       name: '',
@@ -282,14 +274,15 @@ export default function TeamsPage() {
   }
 
   // Helper to convert legacy working_hours to enhanced format
-  const convertTeamWorkingHours = (wh: any): EnhancedWorkingHours => {
+  const convertTeamWorkingHours = (wh: unknown): EnhancedWorkingHours => {
+    const whObj = wh as Record<string, unknown> | null | undefined
     // Check if already enhanced format
-    if (wh && wh.sunday && typeof wh.sunday === 'object') {
-      return wh as EnhancedWorkingHours
+    if (whObj && whObj.sunday && typeof whObj.sunday === 'object') {
+      return whObj as unknown as EnhancedWorkingHours
     }
     // Convert legacy format
-    const start = wh?.start || '09:00'
-    const end = wh?.end || '17:00'
+    const start = (whObj?.start as string) || '09:00'
+    const end = (whObj?.end as string) || '17:00'
     return {
       sunday: { enabled: true, start, end },
       monday: { enabled: true, start, end },
@@ -880,7 +873,7 @@ export default function TeamsPage() {
                         {(() => {
                           const wh = team.settings.working_hours
                           // Check if enhanced format
-                          if (wh && typeof (wh as any).sunday === 'object') {
+                          if (wh && typeof (wh as Record<string, unknown>).sunday === 'object') {
                             const enhancedWh = wh as EnhancedWorkingHours
                             const enabledDays = DAYS_OF_WEEK.filter(d => enhancedWh[d.key]?.enabled).length
                             return `${enabledDays} أيام / أسبوع`

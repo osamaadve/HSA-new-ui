@@ -3,7 +3,7 @@
  * Get transfer history for a ticket (for managers)
  */
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 import { createSupabaseServerClient } from '@/lib/supabase'
 
@@ -47,11 +47,11 @@ export const GET = withManagerContext(async (request, context, params) => {
         }
 
         // Transform to appropriate format
-        const transfers = (data || []).map((t: any) => ({
+        const transfers = (data || []).map((t: { id: string; ticket_id: string; from_agent: { id: string; full_name: string }[]; to_agent: { id: string; full_name: string }[]; status: string; reason?: string; review_notes?: string; requested_at: string; reviewed_at?: string }) => ({
             id: t.id,
             ticket_id: t.ticket_id,
-            from_agent_name: t.from_agent?.full_name || 'Unknown',
-            to_agent_name: t.to_agent?.full_name || 'Unknown',
+            from_agent_name: t.from_agent?.[0]?.full_name || 'Unknown',
+            to_agent_name: t.to_agent?.[0]?.full_name || 'Unknown',
             status: t.status,
             reason: t.reason,
             review_notes: t.review_notes,

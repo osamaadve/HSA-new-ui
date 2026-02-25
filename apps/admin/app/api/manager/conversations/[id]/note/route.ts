@@ -10,7 +10,7 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const POST = withManagerContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()

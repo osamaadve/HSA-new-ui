@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -22,7 +22,6 @@ export const GET = withManagerContext(async (request, context) => {
     // Parse query parameters
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status') // 'active', 'pending', 'resolved'
-    const teamId = searchParams.get('team_id')
     const search = searchParams.get('search')
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
 
@@ -53,7 +52,7 @@ export const GET = withManagerContext(async (request, context) => {
 
     // Transform tickets to conversation format
     // Note: list_tickets returns flat fields (requester_name, requester_email) not nested objects
-    const conversations = (tickets || []).map((ticket: any) => ({
+    const conversations = (tickets || []).map((ticket: { ticket_id?: string; id?: string; ticket_number?: string; subject?: string; title?: string; status: string; requester_id?: string; requester_name?: string; requester_email?: string; assignee_id?: string; assignee_name?: string; team_name?: string; description?: string; updated_at?: string; message_count?: number; priority_level?: number }) => ({
       id: ticket.ticket_id || ticket.id,
       ticket_id: ticket.ticket_id || ticket.id,
       ticket_number: ticket.ticket_number,

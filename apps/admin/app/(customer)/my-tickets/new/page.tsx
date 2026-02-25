@@ -447,7 +447,7 @@ export default function NewTicketPage() {
 
             if (!response.ok) {
                 const error = await response.json()
-                throw new Error(error.message || 'Failed to create ticket')
+                throw new Error(error instanceof Error ? error.message : 'Failed to create ticket')
             }
 
             const result = await response.json()
@@ -458,10 +458,10 @@ export default function NewTicketPage() {
             })
 
             router.push(`/my-tickets/${result.data.id}`)
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'فشل في الإنشاء',
-                description: error.message || 'حدث خطأ',
+                description: error instanceof Error ? error.message : 'حدث خطأ',
                 variant: 'destructive',
             })
         } finally {

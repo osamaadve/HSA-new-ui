@@ -176,7 +176,7 @@ describe('Utils Library', () => {
     it('handles storage operations gracefully', () => {
       // Mock localStorage to throw an error
       const originalLocalStorage = global.localStorage
-      delete (global as any).localStorage
+      delete (global as { localStorage?: Storage }).localStorage
       
       // Test functions that use localStorage
       // This would test getLocalStorage, setLocalStorage if they exist

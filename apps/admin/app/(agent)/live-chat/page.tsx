@@ -5,7 +5,6 @@ import { UserCheck, UserX, MessageCircle, Clock, AlertCircle, Loader2, RefreshCw
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { useToast } from "@/components/ui/use-toast"
 import { formatDistanceToNow } from "date-fns"
 
@@ -45,7 +44,7 @@ export default function LiveChatPage() {
       }
 
       setHandoffs(data.handoffs || [])
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to fetch handoffs:", error)
     } finally {
       setLoading(false)
@@ -88,10 +87,10 @@ export default function LiveChatPage() {
           description: "Agent chat interface coming soon. Session ID: " + data.session_id?.slice(0, 8),
         })
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Error",
-        description: error.message,
+        description: error instanceof Error ? error.message : 'An error occurred',
         variant: "destructive",
       })
     } finally {
@@ -169,7 +168,7 @@ export default function LiveChatPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={getPriorityColor(handoff.priority) as any}>
+                    <Badge variant={getPriorityColor(handoff.priority) as "default" | "secondary" | "destructive" | "outline" | "success" | null | undefined}>
                       {handoff.priority}
                     </Badge>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">

@@ -57,7 +57,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
         ...form.watch('header_settings'),
     }
 
-    const updateHeader = (field: keyof HeaderSettingsType, value: any) => {
+    const updateHeader = (field: keyof HeaderSettingsType, value: HeaderSettingsType[keyof HeaderSettingsType]) => {
         const current = form.getValues('header_settings') || {} as HeaderSettingsType
         form.setValue('header_settings', { ...current, [field]: value })
         onUpdate()

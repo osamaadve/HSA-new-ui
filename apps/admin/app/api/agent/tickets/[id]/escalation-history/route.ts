@@ -10,7 +10,7 @@ import { withAgentContext } from '@/lib/api/with-schema-context'
 
 export const GET = withAgentContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()

@@ -4,7 +4,7 @@
  * Routes incoming messages from any channel to the chat system
  */
 
-import { IncomingMessage, OutgoingMessage, SendResult, ProviderConfig } from './types'
+import { IncomingMessage, OutgoingMessage, SendResult, ProviderConfig, MessagingProvider } from './types'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 
 export class MessagingRouter {
@@ -23,9 +23,6 @@ export class MessagingRouter {
 
     // Add message to chat
     await this.addMessageToSession(tenantId, sessionId, message)
-
-    // Trigger AI response
-    const aiResponse = await this.getAIResponse(tenantId, sessionId, message.content)
 
     // Return session ID for tracking
     return sessionId
@@ -112,7 +109,7 @@ export class MessagingRouter {
   async sendResponse(
     message: OutgoingMessage,
     config: ProviderConfig,
-    provider: any // MessagingProvider
+    provider: MessagingProvider
   ): Promise<SendResult> {
     return provider.sendMessage(message, config)
   }

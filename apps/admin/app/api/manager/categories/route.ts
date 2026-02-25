@@ -33,7 +33,7 @@ export const GET = withManagerContext(async (request, context) => {
         }
 
         // Transform to format expected by UI
-        const transformedCategories = (categories || []).map((c: any) => ({
+        const transformedCategories = (categories || []).map((c: { id: string; name: string; description?: string; is_active: boolean; sla_response_hours?: number; sla_resolution_hours?: number; icon?: string; section_code?: string; service_count?: number; default_priority_id?: string; default_team_id?: string }) => ({
             id: c.id,
             name: c.name,
             description: c.description,

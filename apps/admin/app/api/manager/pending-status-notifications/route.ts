@@ -26,7 +26,7 @@ export const GET = withManagerContext(async (request, context) => {
         if (error) {
             console.error('Error fetching pending notifications:', error)
             return NextResponse.json(
-                { error: error.message },
+                { error: error instanceof Error ? error.message : 'Unknown error' },
                 { status: 500 }
             )
         }
@@ -35,10 +35,10 @@ export const GET = withManagerContext(async (request, context) => {
             success: true,
             notifications: data || []
         })
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error in pending notifications API:', error)
         return NextResponse.json(
-            { error: error.message || 'Internal server error' },
+            { error: error instanceof Error ? error.message : 'Internal server error' },
             { status: 500 }
         )
     }

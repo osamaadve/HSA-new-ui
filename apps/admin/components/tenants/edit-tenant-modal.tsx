@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/modal"
 import { SelectField, SelectItem } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
-import { Tenant, UpdateTenantRequest } from "@/lib/types/tenant"
+import { Tenant, UpdateTenantRequest, TenantStatus, SubscriptionTier } from "@/lib/types/tenant"
 
 interface EditTenantModalProps {
     tenant: Tenant | null
@@ -104,7 +104,7 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
                             label="الحالة"
                             value={formData.status}
                             onValueChange={(value) =>
-                                setFormData({ ...formData, status: value as any })
+                                setFormData({ ...formData, status: value as TenantStatus })
                             }
                         >
                             <SelectItem value="active">نشط</SelectItem>
@@ -116,7 +116,7 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
                             label="مستوى الاشتراك"
                             value={formData.subscription_tier}
                             onValueChange={(value) =>
-                                setFormData({ ...formData, subscription_tier: value as any })
+                                setFormData({ ...formData, subscription_tier: value as SubscriptionTier })
                             }
                         >
                             <SelectItem value="professional">احترافي</SelectItem>

@@ -134,13 +134,13 @@ export default function ManagerAnalyticsPage() {
         if (!data?.team_performance) return []
 
         return [...data.team_performance].sort((a, b) => {
-            let aVal: any = a[sortColumn as keyof typeof a]
-            let bVal: any = b[sortColumn as keyof typeof b]
+            let aVal = a[sortColumn as keyof typeof a] as string | number
+            let bVal = b[sortColumn as keyof typeof b] as string | number
 
             // Handle string comparison for times
             if (sortColumn === 'avg_response_time') {
-                aVal = aVal.replace(/[^0-9]/g, '')
-                bVal = bVal.replace(/[^0-9]/g, '')
+                aVal = String(aVal).replace(/[^0-9]/g, '')
+                bVal = String(bVal).replace(/[^0-9]/g, '')
             }
 
             if (sortDirection === 'asc') {

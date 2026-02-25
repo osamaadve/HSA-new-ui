@@ -8,12 +8,13 @@ import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import type { User } from '@supabase/supabase-js'
 import { Menu, X } from 'lucide-react'
 
 export function LandingNavbar() {
     const [scrolled, setScrolled] = React.useState(false)
     const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
-    const [user, setUser] = React.useState<any>(null)
+    const [user, setUser] = React.useState<User | null>(null)
     const { theme, resolvedTheme } = useTheme()
     const supabase = createClientComponentClient()
 
@@ -29,7 +30,7 @@ export function LandingNavbar() {
     React.useEffect(() => {
         const getUser = async () => {
             const { data: { session } } = await supabase.auth.getSession()
-            setUser(session?.user)
+            setUser(session?.user || null)
         }
         getUser()
     }, [supabase.auth])

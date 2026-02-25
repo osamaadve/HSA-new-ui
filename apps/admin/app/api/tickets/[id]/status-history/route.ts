@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withAuthenticatedContext, getRouteId } from '@/lib/api/with-schema-context'
 
@@ -44,7 +44,7 @@ export const GET = withAuthenticatedContext(async (request, context, params) => 
         // Filter sensitive information for customers
         let filteredData = data
         if (context.userRole === 'customer') {
-            filteredData = data.map((entry: any) => ({
+            filteredData = data.map((entry: { from_status: string; to_status: string; changed_by: string; changed_at: string; notes?: string; reason?: string; solution_summary?: string; client_evaluation?: string; client_evaluation_notes?: string; client_evaluation_rating?: number }) => ({
                 ...entry,
                 // Hide internal reasons from customers
                 reason: entry.to_status === 'closed' && entry.reason ? 'مغلق من قبل الإدارة' : entry.reason,

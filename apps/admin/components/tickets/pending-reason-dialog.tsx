@@ -44,8 +44,8 @@ export function PendingReasonDialog({
             await onConfirm(reason.trim())
             setReason('')
             onOpenChange(false)
-        } catch (err: any) {
-            setError(err.message || 'حدث خطأ')
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'حدث خطأ')
         } finally {
             setLoading(false)
         }

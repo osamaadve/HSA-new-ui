@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -72,7 +72,7 @@ export const GET = withManagerContext(async (request, context) => {
 
     // Map database fields to expected frontend format
     // Note: list_tickets RPC returns ticket_id instead of id, and ticket_status instead of status
-    const mappedTickets = (tickets || []).map(({ total_count, ticket_id, ticket_status, ...ticket }: any) => ({
+    const mappedTickets = (tickets || []).map(({ ticket_id, ticket_status, ...ticket }: { total_count: number; ticket_id: string; ticket_status: string; [key: string]: unknown }) => ({
       id: ticket_id,
       status: ticket_status,
       ...ticket

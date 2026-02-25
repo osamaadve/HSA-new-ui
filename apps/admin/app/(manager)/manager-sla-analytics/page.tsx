@@ -160,7 +160,7 @@ export default function SLAAnalyticsPage() {
                 setExtensionStats(extensionsRes.data.stats)
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to load analytics:', error)
             toast({
                 title: 'خطأ',

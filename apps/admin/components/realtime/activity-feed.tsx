@@ -14,7 +14,7 @@ interface ActivityItem {
   user_id?: string
   user_name?: string
   user_role?: string
-  changes?: Record<string, any>
+  changes?: Record<string, unknown>
   created_at: string
 }
 
@@ -56,16 +56,18 @@ export function ActivityFeed({
     'audit_logs',
     (payload) => {
       if (payload.eventType === 'INSERT' && payload.new) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const rec = payload.new as Record<string, any>
         const newActivity: ActivityItem = {
-          id: payload.new.id,
-          action: payload.new.action,
-          table_name: payload.new.table_name,
-          record_id: payload.new.record_id,
-          changes: payload.new.changes,
-          created_at: payload.new.created_at,
+          id: rec.id,
+          action: rec.action,
+          table_name: rec.table_name,
+          record_id: rec.record_id,
+          changes: rec.changes,
+          created_at: rec.created_at,
           // These would come from a JOIN in a real implementation
-          user_name: payload.new.changes?.user_name || 'System',
-          user_role: payload.new.changes?.user_role || 'system'
+          user_name: rec.changes?.user_name || 'System',
+          user_role: rec.changes?.user_role || 'system'
         }
 
         setActivities(prev => [newActivity, ...prev.slice(0, maxItems - 1)])

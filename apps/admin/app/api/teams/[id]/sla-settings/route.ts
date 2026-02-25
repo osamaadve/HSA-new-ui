@@ -37,7 +37,7 @@ export const PUT = withManagerContext(async (request: NextRequest, context, para
         const supabase = await createSupabaseServerClient()
 
         // Build settings object
-        const settings: Record<string, any> = {}
+        const settings: Record<string, unknown> = {}
         
         if (body.use_team_sla_settings !== undefined) {
             settings.use_team_sla_settings = body.use_team_sla_settings

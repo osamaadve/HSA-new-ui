@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase'
 import { withManagerContext, getRouteId } from '@/lib/api/with-schema-context'
 
@@ -42,10 +42,10 @@ export const GET = withManagerContext(async (request, context, routeParams) => {
 
     return NextResponse.json(data.article)
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Get article error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }
@@ -87,10 +87,10 @@ export const PUT = withManagerContext(async (request, context, routeParams) => {
 
     return NextResponse.json(data)
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Update article error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }
@@ -129,10 +129,10 @@ export const DELETE = withManagerContext(async (request, context, routeParams) =
 
     return NextResponse.json(data)
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete article error:', error)
     return NextResponse.json(
-      { error: error.message || 'Internal server error' },
+      { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }
     )
   }

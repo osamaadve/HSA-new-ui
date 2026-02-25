@@ -33,7 +33,7 @@ export const GET = withManagerContext(async (request, context) => {
         }
 
         // Transform to format expected by UI
-        const transformedPriorities = (priorities || []).map((p: any) => ({
+        const transformedPriorities = (priorities || []).map((p: { id: string; name: string; level: number; color: string; response_time_hours: number; is_default: boolean }) => ({
             id: p.id,
             name: p.name,
             level: p.level,

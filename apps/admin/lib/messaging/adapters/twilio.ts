@@ -57,7 +57,7 @@ export class TwilioAdapter implements MessagingProvider {
   /**
    * Verify Twilio webhook signature
    */
-  async verifyWebhook(request: Request, secret: string): Promise<boolean> {
+  async verifyWebhook(request: Request): Promise<boolean> {
     // TODO: Implement Twilio signature verification
     // https://www.twilio.com/docs/usage/webhooks/webhooks-security
     
@@ -112,11 +112,11 @@ export class TwilioAdapter implements MessagingProvider {
         success: true,
         messageId: `placeholder-${Date.now()}`,
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Twilio send error:', error)
       return {
         success: false,
-        error: error.message,
+        error: error instanceof Error ? error.message : 'Unknown error',
       }
     }
   }

@@ -16,14 +16,14 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MotionDiv } from '@/components/lazy'
 import { useRouter } from 'next/navigation'
 import {
-    RefreshCw, Search, Filter,
+    RefreshCw, Search,
     UserPlus, AlertTriangle, Clock,
-    CheckCircle2, XCircle, Loader2, ChevronDown,
-    Tag, BarChart3, List
+    CheckCircle2, XCircle, Loader2,
+    BarChart3, List
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from '@/lib/utils'
 import { useTicketListRealtime } from '@/lib/hooks/use-ticket-realtime'
@@ -67,12 +67,12 @@ interface Ticket {
 }
 
 interface DashboardData {
-    summary: any
-    comparison: any
-    evaluations: any
-    agents: any[]
-    topPerformers: any[]
-    trends: any[]
+    summary: Record<string, number | undefined>
+    comparison: Record<string, number | undefined>
+    evaluations: Record<string, number | undefined>
+    agents: Array<{ agent_id: string; agent_name: string; team_id?: string; team_name?: string; current_workload: number; max_capacity: number; tickets_handled: number; tickets_resolved: number; resolved_today: number; resolved_this_week: number; avg_response_minutes: number; avg_resolution_hours: number; role: string; avatar_url?: string | null; email?: string }>
+    topPerformers: Array<{ agent_id: string; agent_name: string; team_id?: string; team_name?: string; current_workload: number; max_capacity: number; tickets_handled: number; tickets_resolved: number; resolved_today: number; resolved_this_week: number; avg_response_minutes: number; avg_resolution_hours: number; role: string; avatar_url?: string | null; email?: string }>
+    trends: Array<{ date: string; created: number; resolved: number; open: number }>
     period: { days: number; label: string }
     managedTeams?: { id: string; name: string; agent_count?: number }[]
 }
@@ -87,7 +87,6 @@ const statusConfig = {
 }
 
 export default function ManagerTicketsPage() {
-    const router = useRouter()
     const { businessHours } = useBusinessHours()
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [loading, setLoading] = useState(true)
@@ -102,10 +101,10 @@ export default function ManagerTicketsPage() {
     const [totalPages, setTotalPages] = useState(0)
     const [totalCount, setTotalCount] = useState(0)
     const [priorities, setPriorities] = useState<{ id: string; name: string; level: number; color: string }[]>([])
-    const [loadingPriorities, setLoadingPriorities] = useState(true)
+    const [, setLoadingPriorities] = useState(true)
     // NEW: District filter
-    const [districts, setDistricts] = useState<{ id: string; name: string }[]>([])
-    const [selectedDistrict, setSelectedDistrict] = useState<string>('')
+    const [, setDistricts] = useState<{ id: string; name: string }[]>([])
+    const [selectedDistrict] = useState<string>('')
 
     // Enhanced Dashboard State
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
@@ -173,7 +172,7 @@ export default function ManagerTicketsPage() {
                 const response = await fetch('/api/manager/priorities')
                 if (response.ok) {
                     const result = await response.json()
-                    setPriorities((result.data || []).map((p: any) => ({
+                    setPriorities((result.data || []).map((p: { id: string; name: string; level: number; color: string }) => ({
                         id: p.id,
                         name: p.name,
                         level: p.level,
@@ -197,7 +196,7 @@ export default function ManagerTicketsPage() {
                 const response = await fetch('/api/manager/team')
                 if (response.ok) {
                     const result = await response.json()
-                    setAgents((result.data || []).map((agent: any) => ({
+                    setAgents((result.data || []).map((agent: { id: string; full_name?: string; email: string }) => ({
                         id: agent.id,
                         name: agent.full_name || agent.email,
                         email: agent.email
@@ -217,7 +216,7 @@ export default function ManagerTicketsPage() {
                 const response = await fetch('/api/support/districts')
                 if (response.ok) {
                     const result = await response.json()
-                    setDistricts((result.data || []).map((d: any) => ({
+                    setDistricts((result.data || []).map((d: { id: string; name_ar?: string; name?: string }) => ({
                         id: d.id,
                         name: d.name_ar || d.name
                     })))
@@ -373,10 +372,10 @@ export default function ManagerTicketsPage() {
 
                             {/* Pending Status Requests */}
                             <PendingStatusReviewPanel
-                                teamAgents={dashboardData?.agents?.map((a: any) => ({
+                                teamAgents={dashboardData?.agents?.map((a) => ({
                                     id: a.agent_id,
                                     full_name: a.agent_name,
-                                    team_id: a.team_id
+                                    team_id: a.team_id || ''
                                 })) || []}
                                 onActionComplete={() => loadDashboard()}
                             />

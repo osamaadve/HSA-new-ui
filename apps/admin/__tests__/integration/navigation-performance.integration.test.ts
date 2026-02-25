@@ -30,9 +30,9 @@ jest.mock('next/navigation', () => ({
 }))
 
 // Mock Supabase client with proper typing
-const mockGetSession = jest.fn() as jest.MockedFunction<any>
-const mockGetUser = jest.fn() as jest.MockedFunction<any>
-const mockRefreshSession = jest.fn() as jest.MockedFunction<any>
+const mockGetSession = jest.fn() as jest.MockedFunction<() => Promise<unknown>>
+const mockGetUser = jest.fn() as jest.MockedFunction<() => Promise<unknown>>
+const mockRefreshSession = jest.fn() as jest.MockedFunction<() => Promise<unknown>>
 
 const mockSupabaseClient = {
   auth: {

@@ -70,7 +70,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [editingSection, setEditingSection] = useState<LandingPageSection | null>(null)
     const [newSection, setNewSection] = useState({
-        section_type: 'custom' as any,
+        section_type: 'custom' as LandingPageSection['section_type'],
         section_key: '',
         content: { heading: '', description: '' }
     })
@@ -326,7 +326,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                             <select
                                 className="w-full px-3 py-2 border rounded-md"
                                 value={newSection.section_type}
-                                onChange={(e) => setNewSection({ ...newSection, section_type: e.target.value as any })}
+                                onChange={(e) => setNewSection({ ...newSection, section_type: e.target.value as LandingPageSection['section_type'] })}
                             >
                                 {Object.entries(SECTION_TYPE_LABELS).map(([value, label]) => (
                                     <option key={value} value={value}>{label}</option>

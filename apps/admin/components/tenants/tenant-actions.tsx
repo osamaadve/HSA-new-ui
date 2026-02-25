@@ -76,10 +76,10 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 variant: "success",
             })
             onUpdate?.()
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل حذف المستأجر",
+                description: error instanceof Error ? error.message : "فشل حذف المستأجر",
                 variant: "destructive",
             })
         } finally {

@@ -6,7 +6,7 @@ import { AreaChart as RechartsAreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 interface AreaChartProps {
     title?: string
     description?: string
-    data: Array<Record<string, any>>
+    data: Array<Record<string, string | number>>
     xKey: string
     yKeys: Array<{
         key: string

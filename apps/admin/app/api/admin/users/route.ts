@@ -5,7 +5,7 @@
 // Allows viewing and managing users across all tenants
 // =====================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 import { z } from 'zod'
@@ -35,27 +35,7 @@ function sanitizeInput(input: string): string {
   return input.trim().replace(/[<>"']/g, '')
 }
 
-async function logAuditTrail(supabase: any, params: {
-  action: string
-  userId: string
-  performedBy: string
-  details: Record<string, any>
-}) {
-  try {
-    await supabase
-      .from('audit_logs')
-      .insert({
-        table_name: 'users',
-        record_id: params.userId,
-        action: params.action,
-        user_id: params.performedBy,
-        changes: params.details,
-        created_at: new Date().toISOString()
-      })
-  } catch (error) {
-    console.error('Failed to log audit trail:', error)
-  }
-}
+
 
 /**
  * GET /api/admin/users
@@ -77,7 +57,7 @@ export const GET = withSystemAdminContext(async (request, context) => {
     const supabase = createSupabaseAdminClient()
     
     // Build filters object
-    const filters: Record<string, any> = {}
+    const filters: Record<string, unknown> = {}
     if (roleFilter) filters.role = roleFilter
     if (statusFilter) {
       // Convert status filter to is_active boolean
@@ -110,7 +90,7 @@ export const GET = withSystemAdminContext(async (request, context) => {
     const authUsersMap = new Map(authData?.users?.map(u => [u.id, u]) || [])
 
     // Combine data with auth user information
-    const users = (result.users || []).map((user: any) => {
+    const users = (result.users || []).map((user: { id: string; user_id: string; role: string; is_active: boolean; tenant_id?: string; tenant_name?: string; last_login?: string; created_at: string; updated_at?: string }) => {
       const authUser = authUsersMap.get(user.user_id)
       
       // Apply search filter on frontend (auth.users data not available in DB function)
@@ -136,7 +116,7 @@ export const GET = withSystemAdminContext(async (request, context) => {
         created_at: user.created_at,
         updated_at: user.updated_at
       }
-    }).filter((u: any) => u !== null) // Remove filtered out users
+    }).filter((u: Record<string, unknown> | null) => u !== null) // Remove filtered out users
 
     return NextResponse.json({
       users,
@@ -229,7 +209,7 @@ export const POST = withSystemAdminContext(async (request, context) => {
 
     // Create user mapping using database function
     if (validatedData.tenant_id || validatedData.role !== 'system_admin') {
-      const { data: mappingResult, error: mappingError } = await supabase.rpc('create_global_user_mapping', {
+      const { error: mappingError } = await supabase.rpc('create_global_user_mapping', {
         p_requesting_user_id: context.userId,
         p_user_id: authUser.user.id, // Fixed: was p_auth_user_id
         p_tenant_id: validatedData.tenant_id || null,

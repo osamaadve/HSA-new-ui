@@ -88,10 +88,10 @@ export function UploadDialog({ open, onClose, onSuccess }: UploadDialogProps) {
       setCategory("")
       setTags("")
       onSuccess()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Upload failed",
-        description: error.message,
+        description: error instanceof Error ? error.message : "Operation failed",
         variant: "destructive",
       })
     } finally {

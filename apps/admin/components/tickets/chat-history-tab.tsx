@@ -9,6 +9,7 @@ interface Message {
   message_id: string
   role: "user" | "assistant"
   content: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sources?: any
   feedback?: "positive" | "negative" | null
   created_at: string
@@ -44,8 +45,8 @@ export function ChatHistoryTab({ ticketId }: ChatHistoryTabProps) {
         (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       )
       setMessages(sortedMessages)
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err: unknown) {
+       setError(err instanceof Error ? err.message : 'Failed to fetch chat history')
     } finally {
       setLoading(false)
     }

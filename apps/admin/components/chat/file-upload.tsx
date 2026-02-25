@@ -98,10 +98,10 @@ export function FileUpload({ sessionId, onUpload, disabled, className }: FileUpl
         title: "تم الرفع",
         description: "تم رفع الملف بنجاح",
       })
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "خطأ",
-        description: error.message,
+        description: error instanceof Error ? error.message : "Upload failed",
         variant: "destructive",
       })
       setPreview(null)

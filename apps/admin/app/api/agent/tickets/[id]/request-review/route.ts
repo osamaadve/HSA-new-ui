@@ -15,7 +15,7 @@ const requestReviewSchema = z.object({
 
 export const POST = withAgentContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     const supabase = await createSupabaseServerClient()

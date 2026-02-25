@@ -78,7 +78,7 @@ export const GET = withAgentContext(async (request, context) => {
     const { data: slaData } = await supabase.rpc('get_sla_performance_by_agent')
     if (slaData?.success && Array.isArray(slaData?.agents)) {
       // Find this agent's stats
-      const agentStats = slaData.agents.find((a: any) => 
+      const agentStats = slaData.agents.find((a: { agent_id?: string; user_id?: string }) => 
         a.agent_id === context.userId || a.user_id === context.userId
       )
       if (agentStats) {

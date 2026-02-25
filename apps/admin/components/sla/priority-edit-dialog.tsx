@@ -93,10 +93,10 @@ export function PriorityEditDialog({
             } else {
                 throw new Error(data?.error || 'فشل في حفظ التغييرات')
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message || 'حدث خطأ أثناء الحفظ',
+                description: error instanceof Error ? error.message : 'حدث خطأ أثناء الحفظ',
                 variant: 'destructive'
             })
         } finally {

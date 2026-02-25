@@ -40,8 +40,8 @@ interface DashboardData {
     resolution_rate: number
   }
   trends: {
-    tickets_created: any[]
-    tickets_resolved: any[]
+    tickets_created: Array<{ date?: string; value?: number }>
+    tickets_resolved: Array<{ date?: string; value?: number }>
   }
 }
 
@@ -54,7 +54,7 @@ export default function AnalyticsPage() {
   const [timeframe, setTimeframe] = useState('30')
   const [refreshing, setRefreshing] = useState(false)
 
-  const tenantId = user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id
+  const tenantId = (user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id) as string | undefined
   const canViewAnalytics = canAccess('analytics', user?.role) &&
     ['system_admin', 'support_manager'].includes(user?.role || '')
 

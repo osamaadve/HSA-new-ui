@@ -73,11 +73,11 @@ export async function GET(request: NextRequest) {
 
         // Calculate summary statistics
         const totalCount = data?.length || 0
-        const activeCount = data?.filter((u: any) => u.is_active).length || 0
+        const activeCount = data?.filter((u: { is_active: boolean }) => u.is_active).length || 0
         const inactiveCount = totalCount - activeCount
 
         // Group by role for additional stats
-        const roleDistribution = data?.reduce((acc: any, user: any) => {
+        const roleDistribution = data?.reduce((acc: Record<string, number>, user: { role: string }) => {
             acc[user.role] = (acc[user.role] || 0) + 1
             return acc
         }, {})

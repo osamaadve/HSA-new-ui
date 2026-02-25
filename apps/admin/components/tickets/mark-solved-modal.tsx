@@ -55,10 +55,10 @@ export function MarkSolvedModal({
             // Reset form
             setSolutionSummary("")
             onOpenChange(false)
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل تحديث حالة التذكرة",
+                description: error instanceof Error ? error.message : "فشل تحديث حالة التذكرة",
                 variant: "destructive",
             })
         } finally {

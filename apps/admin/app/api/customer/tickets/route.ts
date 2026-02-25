@@ -73,7 +73,7 @@ export const GET = withSchemaContext(async (request, context) => {
     })
 
     return NextResponse.json({
-      data: tickets.map(({ total_count, ticket_id, ticket_status, ...ticket }: any) => ({
+      data: tickets.map(({ total_count, ticket_id, ticket_status, ...ticket }: { total_count: number; ticket_id: string; ticket_status: string; [key: string]: unknown }) => ({
         id: ticket_id,  // Map ticket_id back to id for frontend
         status: ticket_status,  // Map ticket_status back to status for frontend
         ...ticket

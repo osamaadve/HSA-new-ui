@@ -94,7 +94,7 @@ export function CreateTeamModal({
             const data = await response.json()
             if (data.success && data.users) {
                 setManagers(
-                    data.users.map((user: any) => ({
+                    data.users.map((user: { id: string; full_name?: string; email: string }) => ({
                         value: user.id,
                         label: user.full_name || user.email,
                         subtitle: user.email

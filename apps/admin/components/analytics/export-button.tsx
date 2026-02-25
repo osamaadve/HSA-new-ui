@@ -10,7 +10,7 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface ExportButtonProps {
-    data: any
+    data: Record<string, unknown>
     filename?: string
     onExport?: (format: 'csv' | 'pdf') => void
 }

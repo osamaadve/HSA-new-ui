@@ -28,7 +28,7 @@ export interface CreateNotificationParams {
     title: string
     content: string
     priority?: NotificationPriority
-    data?: Record<string, any>
+    data?: Record<string, unknown>
 }
 
 /**
@@ -167,7 +167,7 @@ export async function getTeamMemberIds(tenantId: string, teamId: string): Promis
             return []
         }
 
-        return members?.map((m: any) => m.id) || []
+        return members?.map((m: { id: string }) => m.id) || []
     } catch (error) {
         console.error('Unexpected error fetching team members:', error)
         return []

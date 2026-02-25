@@ -107,7 +107,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
 
         // Status change detection
         if (oldTicket?.status !== ticket.status) {
-          onStatusChange?.(ticket, oldTicket?.status || '', ticket.status)
+          onStatusChange?.(ticket, oldTicket?.status || '', ticket.status || '')
 
           if (enableToasts) {
             const statusLabels: Record<string, string> = {
@@ -119,7 +119,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
             }
             toast({
               title: 'تحديث حالة التذكرة',
-              description: `#${ticket.ticket_number}: ${statusLabels[ticket.status] || ticket.status}`,
+              description: `#${ticket.ticket_number}: ${statusLabels[ticket.status || ''] || ticket.status}`,
             })
           }
         }
@@ -175,7 +175,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
       if (enableToasts && message.sender_id !== user?.id) {
         toast({
           title: 'رسالة جديدة',
-          description: message.content?.substring(0, 50) + (message.content?.length > 50 ? '...' : ''),
+          description: (message.content?.substring(0, 50) || '') + ((message.content?.length || 0) > 50 ? '...' : ''),
         })
       }
     }
@@ -184,8 +184,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
   // Subscribe to tickets table
   const ticketSubscription = useRealtimeSubscription(
     'tickets',
-    handleTicketChange,
-    {
+    handleTicketChange as (payload: RealtimePayload) => void,    {
       enabled: enabled && !!user,
       filter: ticketId ? `id=eq.${ticketId}` : undefined
     }
@@ -194,8 +193,7 @@ export function useTicketRealtime(options: TicketRealtimeOptions = {}): TicketRe
   // Subscribe to messages table (only if ticketId is specified or we need message events)
   const messageSubscription = useRealtimeSubscription(
     'ticket_messages',
-    handleMessageChange,
-    {
+    handleMessageChange as (payload: RealtimePayload) => void,    {
       enabled: enabled && !!user && (!!ticketId || !!onNewMessage),
       filter: ticketId ? `ticket_id=eq.${ticketId}` : undefined
     }

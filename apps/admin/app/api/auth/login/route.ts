@@ -114,7 +114,7 @@ async function handleLogin(request: NextRequest) {
     })
 
     // ✅ EDGE CASE: Check if user account is banned
-    const bannedUntil = (user as any).banned_until
+    const bannedUntil = (user as unknown as Record<string, unknown>).banned_until as string | undefined
     if (bannedUntil) {
       const bannedDate = new Date(bannedUntil)
       if (bannedDate > new Date()) {
@@ -273,7 +273,7 @@ async function handleLogin(request: NextRequest) {
           await supabase.rpc('create_admin_session', {
             session_id_param: data.session.access_token,
             user_id_param: user.id,
-            admin_id_param: (adminData as any).id,
+            admin_id_param: (adminData as Record<string, unknown>).id,
             device_info_param: {
               userAgent,
               platform: request.headers.get('sec-ch-ua-platform') || 'Unknown',

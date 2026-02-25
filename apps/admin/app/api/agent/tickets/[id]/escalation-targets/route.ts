@@ -11,7 +11,7 @@ import { withAgentContext } from '@/lib/api/with-schema-context'
 
 export const GET = withAgentContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     // Extract ticket ID from URL

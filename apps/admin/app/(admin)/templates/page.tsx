@@ -117,10 +117,10 @@ export default function TemplatesPage() {
       })
 
       fetchTemplates()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "خطأ",
-        description: error.message || "فشل في تحديث القالب",
+        description: error instanceof Error ? error.message : "فشل في تحديث القالب",
         variant: "destructive",
       })
     }
@@ -146,10 +146,10 @@ export default function TemplatesPage() {
       })
 
       fetchTemplates()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "خطأ",
-        description: error.message || "فشل في حذف القالب",
+        description: error instanceof Error ? error.message : "فشل في حذف القالب",
         variant: "destructive",
       })
     }

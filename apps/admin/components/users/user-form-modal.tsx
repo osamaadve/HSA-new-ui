@@ -114,11 +114,11 @@ export function UserFormModal({ open, onOpenChange, user, tenants, onSuccess }: 
             reset()
             onOpenChange(false)
             onSuccess()
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error saving user:", error)
             toast({
                 title: "خطأ",
-                description: error.message || "فشل في حفظ المستخدم",
+                description: error instanceof Error ? error.message : "فشل في حفظ المستخدم",
                 variant: "destructive",
             })
         } finally {

@@ -58,10 +58,10 @@ export function AgentKbSearch({ className, onInsertToReply }: AgentKbSearchProps
         message: data.message,
         sources: data.sources || [],
       })
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Search failed",
-        description: error.message,
+        description: error instanceof Error ? error.message : "Search failed",
         variant: "destructive",
       })
     } finally {

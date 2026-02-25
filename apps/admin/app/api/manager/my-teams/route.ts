@@ -11,7 +11,7 @@ import { withManagerContext } from '@/lib/api/with-schema-context'
 
 export const GET = withManagerContext(async (
   request: NextRequest,
-  context: any
+  context
 ) => {
   try {
     if (!context.tenantId) {
@@ -54,7 +54,7 @@ export const GET = withManagerContext(async (
     console.log('📋 Teams found for manager:', {
       total: data.total,
       userId: data.user_id,
-      teams: data.teams?.map((t: any) => t.name)
+      teams: data.teams?.map((t: { name: string }) => t.name)
     })
 
     return NextResponse.json({

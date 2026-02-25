@@ -5,7 +5,7 @@
 // =====================================================
 
 import { createSupabaseClient } from '../supabase'
-import { getTenantClaims, type TenantClaims } from './jwt-claims'
+import { getTenantClaims, type TenantClaims, type JWTPayload } from './jwt-claims'
 
 // Re-export TenantClaims type for external use
 export type { TenantClaims } from './jwt-claims'
@@ -157,7 +157,7 @@ class JWTRefreshManager {
         console.error('Token refresh error:', error)
         
         // Check for fatal refresh token errors - don't retry these
-        const errorCode = (error as any)?.code || ''
+        const errorCode = (error as { code?: string })?.code || ''
         const errorMessage = error.message?.toLowerCase() || ''
         const isFatalTokenError = 
           errorCode === 'refresh_token_not_found' ||
@@ -206,7 +206,7 @@ class JWTRefreshManager {
   /**
    * Handle token refresh failure
    */
-  private handleRefreshFailure(error: any) {
+  private handleRefreshFailure(error: unknown) {
     console.error('JWT refresh failed after max retries:', error)
     
     // Clear any cached session data
@@ -303,7 +303,7 @@ class JWTRefreshManager {
   /**
    * Parse JWT payload
    */
-  private parseJWTPayload(token: string): any {
+  private parseJWTPayload(token: string): JWTPayload | null {
     try {
       const base64Url = token.split('.')[1]
       const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
@@ -313,7 +313,7 @@ class JWTRefreshManager {
           .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
           .join('')
       )
-      return JSON.parse(jsonPayload)
+      return JSON.parse(jsonPayload) as JWTPayload
     } catch (error) {
       console.error('Error parsing JWT payload:', error)
       return null

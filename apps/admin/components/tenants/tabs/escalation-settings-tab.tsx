@@ -102,7 +102,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
             const teamsRes = await fetch(`/api/admin/tenants/${tenantId}/teams`)
             if (teamsRes.ok) {
                 const teamsData = await teamsRes.json()
-                const teamsList = teamsData.teams?.map((t: any) => ({
+                const teamsList = teamsData.teams?.map((t: { id: string; name: string; manager?: { full_name?: string } }) => ({
                     id: t.id,
                     name: t.name,
                     manager_name: t.manager?.full_name,

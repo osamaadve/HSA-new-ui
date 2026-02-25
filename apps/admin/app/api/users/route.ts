@@ -72,7 +72,7 @@ export const GET = withManagerContext(async (request, context) => {
     const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: users.map(({ total_count, ...user }: any) => user),
+      data: users.map(({ total_count, ...user }: { total_count: number; [key: string]: unknown }) => user),
       meta: {
         total,
         page,
@@ -253,7 +253,7 @@ export const PATCH = withManagerContext(async (request, context) => {
 
     // Validate updates
     const allowedFields = ['name', 'role', 'status', 'team_id', 'district_id', 'phone', 'settings']  // Added district_id
-    const validUpdates: any = {}
+    const validUpdates: Record<string, unknown> = {}
 
     Object.keys(updates).forEach(key => {
       if (allowedFields.includes(key)) {

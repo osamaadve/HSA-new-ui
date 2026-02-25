@@ -146,7 +146,7 @@ export function EditTicketModal({
             Object.keys(data).forEach((key) => {
                 const fieldKey = key as keyof EditTicketFormValues
                 if (data[fieldKey] !== undefined && data[fieldKey] !== ticket[fieldKey]) {
-                    changedFields[fieldKey] = data[fieldKey] as any
+                    ;(changedFields as Record<string, unknown>)[fieldKey] = data[fieldKey]
                 }
             })
 

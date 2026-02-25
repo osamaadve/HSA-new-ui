@@ -16,7 +16,7 @@ export interface RealtimeNotification {
     content: string
     priority: 'low' | 'medium' | 'high' | 'urgent'
     is_read: boolean
-    data: Record<string, any>
+    data: Record<string, unknown>
     created_at: string
 }
 

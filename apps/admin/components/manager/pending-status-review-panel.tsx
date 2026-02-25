@@ -129,10 +129,10 @@ export function PendingStatusReviewPanel({
             fetchNotifications()
             onActionComplete?.()
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message,
+                description: error instanceof Error ? error.message : "Operation failed",
                 variant: 'destructive'
             })
         } finally {
@@ -177,10 +177,10 @@ export function PendingStatusReviewPanel({
             fetchNotifications()
             onActionComplete?.()
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: 'خطأ',
-                description: error.message,
+                description: error instanceof Error ? error.message : "Operation failed",
                 variant: 'destructive'
             })
         } finally {

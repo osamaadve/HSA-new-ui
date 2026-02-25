@@ -35,7 +35,7 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     }
 
     // Sort by level for display
-    const sortedData = (data || []).sort((a: any, b: any) => a.level - b.level)
+    const sortedData = (data || []).sort((a: { level: number }, b: { level: number }) => a.level - b.level)
 
     return NextResponse.json({
       data: sortedData

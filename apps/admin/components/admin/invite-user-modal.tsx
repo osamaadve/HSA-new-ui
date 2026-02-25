@@ -33,7 +33,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
   })
   const [loading, setLoading] = useState(false)
   const [step, setStep] = useState<'form' | 'success'>('form')
-  const [invitationDetails, setInvitationDetails] = useState<any>(null)
+  const [invitationDetails, setInvitationDetails] = useState<{ invitation_code?: string; expires_at?: string; invitation_link?: string } | null>(null)
 
   const { tenant } = useTenant()
   const { showToast } = useToast()
@@ -283,7 +283,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                             <strong>Code:</strong> {invitationDetails.invitation_code}
                           </div>
                           <div>
-                            <strong>Expires:</strong> {new Date(invitationDetails.expires_at).toLocaleDateString()}
+                            <strong>Expires:</strong> {new Date(invitationDetails.expires_at || '').toLocaleDateString()}
                           </div>
                           {invitationDetails.invitation_link && (
                             <div>

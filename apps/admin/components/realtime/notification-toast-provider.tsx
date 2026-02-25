@@ -17,7 +17,7 @@ interface SimpleNotification {
   is_read: boolean
   data?: {
     ticket_id?: string
-    [key: string]: any
+    [key: string]: unknown
   }
   created_at: string
 }

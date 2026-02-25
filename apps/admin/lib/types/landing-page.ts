@@ -320,8 +320,10 @@ export interface LandingPageSection {
     section_key: string
     is_visible: boolean
     display_order: number
-    content: Record<string, unknown>
-    style_overrides: Record<string, unknown>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    content: Record<string, any>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    style_overrides: Record<string, any>
     created_at: string
     updated_at: string
 }

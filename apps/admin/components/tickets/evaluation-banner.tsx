@@ -65,10 +65,10 @@ export function EvaluationBanner({
                 variant: "success",
             })
             setShowAcceptModal(false)
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل إرسال التقييم",
+                description: error instanceof Error ? error.message : "فشل إرسال التقييم",
                 variant: "destructive",
             })
         } finally {
@@ -99,10 +99,10 @@ export function EvaluationBanner({
                 variant: "success",
             })
             setShowRejectModal(false)
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error.message || "فشل إرسال الملاحظات",
+                description: error instanceof Error ? error.message : "فشل إرسال الملاحظات",
                 variant: "destructive",
             })
         } finally {

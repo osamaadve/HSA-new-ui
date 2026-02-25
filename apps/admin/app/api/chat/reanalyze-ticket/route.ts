@@ -215,10 +215,10 @@ Respond with ONLY a valid JSON object (no markdown, no code blocks):
       }
     })
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Reanalyze ticket error:', error)
     return NextResponse.json(
-      { error: error.message || 'Failed to reanalyze ticket' },
+      { error: error instanceof Error ? error.message : 'Failed to reanalyze ticket' },
       { status: 500 }
     )
   }

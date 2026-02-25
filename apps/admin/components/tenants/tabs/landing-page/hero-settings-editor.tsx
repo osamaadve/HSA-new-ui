@@ -92,27 +92,27 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
         decoration: { ...DEFAULT_CONTENT.decoration, ...(content?.decoration || {}) },
     }
 
-    const update = (field: keyof HeroEnhancedContent, value: any) => {
+    const update = (field: keyof HeroEnhancedContent, value: HeroEnhancedContent[keyof HeroEnhancedContent]) => {
         onChange({ ...hero, [field]: value })
     }
 
-    const updateLayout = (field: keyof HeroLayout, value: any) => {
+    const updateLayout = (field: keyof HeroLayout, value: HeroLayout[keyof HeroLayout]) => {
         onChange({ ...hero, layout: { ...hero.layout!, [field]: value } })
     }
 
-    const updateBackground = (field: string, value: any) => {
+    const updateBackground = (field: string, value: string | number | boolean) => {
         const keys = field.split('.')
         const bg = { ...hero.background! }
-        let ref: any = bg
+        let ref: Record<string, unknown> = bg
         for (let i = 0; i < keys.length - 1; i++) {
-            ref[keys[i]] = { ...ref[keys[i]] }
-            ref = ref[keys[i]]
+            ref[keys[i]] = { ...(ref[keys[i]] as Record<string, unknown>) }
+            ref = ref[keys[i]] as Record<string, unknown>
         }
         ref[keys[keys.length - 1]] = value
         onChange({ ...hero, background: bg })
     }
 
-    const updateDecoration = (field: keyof HeroDecoration, value: any) => {
+    const updateDecoration = (field: keyof HeroDecoration, value: HeroDecoration[keyof HeroDecoration]) => {
         onChange({ ...hero, decoration: { ...hero.decoration, [field]: value } })
     }
 
@@ -125,7 +125,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
         })
     }
 
-    const updateCta = (index: number, field: keyof HeroCta, value: any) => {
+    const updateCta = (index: number, field: keyof HeroCta, value: HeroCta[keyof HeroCta]) => {
         const ctas = [...(hero.ctas || [])]
         ctas[index] = { ...ctas[index], [field]: value }
         onChange({ ...hero, ctas })

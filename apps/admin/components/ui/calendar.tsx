@@ -54,13 +54,13 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Chevron: ({ orientation, ...props }: any) => {
+        Chevron: ({ orientation, ...props }: { orientation?: string; [key: string]: unknown }) => {
           if (orientation === "left") {
             return <ChevronLeft className="h-4 w-4" />
           }
           return <ChevronRight className="h-4 w-4" />
         },
-      } as any}
+      } as Record<string, unknown>}
       {...props}
     />
   )
