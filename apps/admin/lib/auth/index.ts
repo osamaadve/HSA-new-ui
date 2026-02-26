@@ -74,3 +74,12 @@ export {
   sessionManager,
   type PersistentSessionData,
 } from './session-manager'
+
+// API Permission Guard (for route handlers)
+export {
+  withPermissionCheck,
+  checkAdminPermission,
+  logAdminActivity,
+  type PermissionContext,
+  type AdminContextData,
+} from './api-permission-guard'

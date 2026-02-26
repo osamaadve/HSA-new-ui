@@ -5,7 +5,7 @@
 // Protected: Requires super_admin role
 // =====================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSuperAdminContext } from '@/lib/api/with-schema-context'
 import { errorResponse } from '@/lib/security/api-helpers'

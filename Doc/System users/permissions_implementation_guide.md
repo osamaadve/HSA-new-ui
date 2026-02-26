@@ -1,22 +1,35 @@
 # Permissions Implementation Guide
 
 > **Created**: February 26, 2026  
-> **Status**: Implementation Reference  
+> **Updated**: February 27, 2026  
+> **Status**: ✅ Core Implementation Complete  
 > **Related**: `system_users_implementation_analysis.md`
+
+---
+
+## Implementation Status
+
+| Component                       | Status      | File Location                                    |
+| ------------------------------- | ----------- | ------------------------------------------------ |
+| `useAdminPermissions` hook      | ✅ Complete | `lib/hooks/use-admin-permissions.ts`             |
+| `AdminPermissionGate`           | ✅ Complete | `components/auth/admin-permission-gate.tsx`      |
+| `AdminPermissionButton`         | ✅ Complete | `components/auth/admin-permission-button.tsx`    |
+| `AdminProtectedPage`            | ✅ Complete | `components/auth/admin-protected-page.tsx`       |
+| `withPermissionCheck` API guard | ✅ Complete | `lib/auth/api-permission-guard.ts`               |
+| Index exports                   | ✅ Complete | `components/auth/index.ts`, `lib/hooks/index.ts` |
 
 ---
 
 ## Table of Contents
 
 1. [Architecture Overview](#1-architecture-overview)
-2. [Permission Hook Implementation](#2-permission-hook-implementation)
-3. [UI Components & Patterns](#3-ui-components--patterns)
-4. [API Route Protection](#4-api-route-protection)
-5. [Navigation & Sidebar](#5-navigation--sidebar)
-6. [Page-Level Protection](#6-page-level-protection)
-7. [Form & Action Patterns](#7-form--action-patterns)
-8. [Best Practices Summary](#8-best-practices-summary)
-9. [Implementation Checklist](#9-implementation-checklist)
+2. [AI Assistant Integration Guide](#2-ai-assistant-integration-guide)
+3. [Implemented Components Reference](#3-implemented-components-reference)
+4. [Usage Examples](#4-usage-examples)
+5. [API Route Protection](#5-api-route-protection)
+6. [Navigation & Sidebar](#6-navigation--sidebar)
+7. [Best Practices Summary](#7-best-practices-summary)
+8. [Integration Checklist](#8-integration-checklist)
 
 ---
 
@@ -49,137 +62,345 @@
 
 All permissions follow the pattern: `{resource}.{action}`
 
-| Resource | Actions | Example Keys |
-|----------|---------|--------------|
-| `tenants` | view, create, edit, delete, manage_settings | `tenants.view`, `tenants.delete` |
-| `templates` | view, create, edit, delete, set_default | `templates.create` |
-| `system_admins` | view, create, edit, delete, manage_permissions | `system_admins.manage_permissions` |
-| `users` | view, create, edit, delete | `users.edit` |
-| `teams` | view, create, edit, delete | `teams.delete` |
-| `tickets` | view, manage, assign, delete | `tickets.assign` |
-| `analytics` | view, export | `analytics.export` |
-| `billing` | view, manage | `billing.manage` |
-| `settings` | view, edit | `settings.edit` |
-| `activity_logs` | view, export | `activity_logs.view` |
-| `tenant_settings.*` | Various sub-permissions | `tenant_settings.users_delete` |
-| `global_users` | view, manage | `global_users.manage` |
+| Resource            | Actions                                        | Example Keys                       |
+| ------------------- | ---------------------------------------------- | ---------------------------------- |
+| `tenants`           | view, create, edit, delete, manage_settings    | `tenants.view`, `tenants.delete`   |
+| `templates`         | view, create, edit, delete, set_default        | `templates.create`                 |
+| `system_admins`     | view, create, edit, delete, manage_permissions | `system_admins.manage_permissions` |
+| `users`             | view, create, edit, delete                     | `users.edit`                       |
+| `teams`             | view, create, edit, delete                     | `teams.delete`                     |
+| `tickets`           | view, manage, assign, delete                   | `tickets.assign`                   |
+| `analytics`         | view, export                                   | `analytics.export`                 |
+| `billing`           | view, manage                                   | `billing.manage`                   |
+| `settings`          | view, edit                                     | `settings.edit`                    |
+| `activity_logs`     | view, export                                   | `activity_logs.view`               |
+| `tenant_settings.*` | Various sub-permissions                        | `tenant_settings.users_delete`     |
+| `global_users`      | view, manage                                   | `global_users.manage`              |
 
 ---
 
-## 2. Permission Hook Implementation
+## 2. AI Assistant Integration Guide
+
+> **IMPORTANT FOR AI ASSISTANTS**: This section provides instructions for integrating permissions throughout the HSA admin application.
+
+### 2.1 Quick Start - Import Statements
+
+```typescript
+// For UI components - import from components/auth
+import {
+  AdminPermissionGate, // Wrap content conditionally
+  AdminPermissionButton, // Permission-aware buttons
+  AdminProtectedPage, // Page-level protection
+} from "@/components/auth";
+
+// For hooks - import from lib/hooks
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions";
+
+// For API routes - import from lib/auth
+import { withPermissionCheck, logAdminActivity } from "@/lib/auth";
+```
+
+### 2.2 Integration Patterns
+
+#### Pattern A: Hide Elements (Default)
+
+```tsx
+<AdminPermissionGate permission="tenants.create">
+  <Button onClick={handleCreate}>إنشاء مستأجر جديد</Button>
+</AdminPermissionGate>
+```
+
+#### Pattern B: Disable with Tooltip
+
+```tsx
+<AdminPermissionGate permission="tenants.delete" fallback="disable">
+  <Button variant="destructive">حذف</Button>
+</AdminPermissionGate>
+```
+
+#### Pattern C: Show Message
+
+```tsx
+<AdminPermissionGate permission="billing.manage" fallback="message">
+  <BillingManagementPanel />
+</AdminPermissionGate>
+```
+
+#### Pattern D: Multiple Permissions
+
+```tsx
+// ANY of these permissions
+<AdminPermissionGate permission={['analytics.view', 'analytics.export']}>
+  <AnalyticsSection />
+</AdminPermissionGate>
+
+// ALL required
+<AdminPermissionGate
+  permission={['tenants.edit', 'tenants.manage_settings']}
+  requireAll={true}
+>
+  <TenantAdvancedSettings />
+</AdminPermissionGate>
+```
+
+#### Pattern E: Permission Button
+
+```tsx
+<AdminPermissionButton permission="tenants.create" onClick={handleCreate}>
+  إنشاء مستأجر
+</AdminPermissionButton>
+
+// Hide completely if no permission
+<AdminPermissionButton permission="tenants.delete" hideWhenDenied variant="destructive">
+  حذف
+</AdminPermissionButton>
+```
+
+#### Pattern F: Page Protection
+
+```tsx
+export default function BillingPage() {
+  return (
+    <AdminProtectedPage permission="billing.view">
+      <BillingDashboard />
+    </AdminProtectedPage>
+  );
+}
+```
+
+#### Pattern G: Programmatic Check
+
+```tsx
+const { hasPermission, canPerformAction } = useAdminPermissions();
+
+if (hasPermission("tenants.edit")) {
+  /* show edit form */
+}
+if (canPerformAction("delete", "tenants")) {
+  /* show delete button */
+}
+```
+
+#### Pattern H: Table Actions
+
+```tsx
+function ActionsCell({ row }) {
+  const { hasPermission } = useAdminPermissions();
+  return (
+    <DropdownMenu>
+      <DropdownMenuContent>
+        {hasPermission("tenants.view") && (
+          <DropdownMenuItem>عرض</DropdownMenuItem>
+        )}
+        {hasPermission("tenants.edit") && (
+          <DropdownMenuItem>تعديل</DropdownMenuItem>
+        )}
+        {hasPermission("tenants.delete") && (
+          <DropdownMenuItem className="text-destructive">حذف</DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+```
+
+#### Pattern I: API Route Protection
+
+```typescript
+import { withPermissionCheck } from "@/lib/auth";
+
+export const GET = withPermissionCheck(
+  "tenants.view",
+  async (req, { admin, supabase }) => {
+    const { data } = await supabase.from("tenants").select("*");
+    return NextResponse.json({ success: true, data });
+  },
+);
+
+export const POST = withPermissionCheck(
+  "tenants.create",
+  async (req, { admin, supabase }) => {
+    // Create logic here
+  },
+);
+```
+
+### 2.3 Permission Key Quick Reference
+
+| Category            | Keys                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tenants**         | `tenants.view`, `tenants.create`, `tenants.edit`, `tenants.delete`, `tenants.manage_settings`                                                                                                                                                                                                                                                                                                            |
+| **Templates**       | `templates.view`, `templates.create`, `templates.edit`, `templates.delete`, `templates.set_default`                                                                                                                                                                                                                                                                                                      |
+| **System Admins**   | `system_admins.view`, `system_admins.create`, `system_admins.edit`, `system_admins.delete`, `system_admins.manage_permissions`                                                                                                                                                                                                                                                                           |
+| **Analytics**       | `analytics.view`, `analytics.export`                                                                                                                                                                                                                                                                                                                                                                     |
+| **Billing**         | `billing.view`, `billing.manage`                                                                                                                                                                                                                                                                                                                                                                         |
+| **Settings**        | `settings.view`, `settings.edit`                                                                                                                                                                                                                                                                                                                                                                         |
+| **Activity Logs**   | `activity_logs.view`, `activity_logs.export`                                                                                                                                                                                                                                                                                                                                                             |
+| **Tenant Settings** | `tenant_settings.users`, `tenant_settings.teams`, `tenant_settings.tickets`, `tenant_settings.knowledge_base`, `tenant_settings.integrations`, `tenant_settings.notifications`, `tenant_settings.landing_pages`, `tenant_settings.products`, `tenant_settings.categories`, `tenant_settings.districts`, `tenant_settings.priorities`, `tenant_settings.business_settings`, `tenant_settings.escalations` |
+| **Global Users**    | `global_users.view`, `global_users.manage`                                                                                                                                                                                                                                                                                                                                                               |
+
+### 2.4 Common Integration Tasks
+
+**Add permission to existing button:**
+
+```tsx
+// BEFORE
+<Button onClick={handleDelete}>حذف</Button>
+
+// AFTER
+<AdminPermissionGate permission="resource.delete" fallback="disable">
+  <Button onClick={handleDelete}>حذف</Button>
+</AdminPermissionGate>
+```
+
+**Protect a new page:**
+
+```tsx
+import { AdminProtectedPage } from "@/components/auth";
+
+export default function NewPage() {
+  return (
+    <AdminProtectedPage permission="feature.view">
+      {/* Page content */}
+    </AdminProtectedPage>
+  );
+}
+```
+
+---
+
+## 3. Implemented Components Reference
 
 ### Main Hook: `useAdminPermissions`
 
 **File**: `apps/admin/lib/hooks/use-admin-permissions.ts`
 
 ```typescript
-"use client"
+"use client";
 
-import { useCallback, useMemo } from 'react'
-import { useAdminContext } from '@/lib/context/admin-context'
-import type { AdminPermissions } from '@/lib/types/system-admin'
+import { useCallback, useMemo, useState, useEffect } from "react";
+import { useAuth, useSupabase } from "@/app/providers";
+import type { AdminPermissions, SystemAdmin } from "@/lib/types/system-admin";
 
-export type PermissionKey = keyof AdminPermissions
+export type PermissionKey = keyof AdminPermissions;
 
 export interface UseAdminPermissionsReturn {
   /** Check if user has a specific permission */
-  hasPermission: (permission: PermissionKey) => boolean
+  hasPermission: (permission: PermissionKey) => boolean;
   /** Check if user has ANY of the specified permissions */
-  hasAnyPermission: (permissions: PermissionKey[]) => boolean
+  hasAnyPermission: (permissions: PermissionKey[]) => boolean;
   /** Check if user has ALL of the specified permissions */
-  hasAllPermissions: (permissions: PermissionKey[]) => boolean
+  hasAllPermissions: (permissions: PermissionKey[]) => boolean;
   /** Check permission with resource.action pattern */
-  canPerformAction: (action: string, resource: string) => boolean
+  canPerformAction: (action: string, resource: string) => boolean;
   /** Check if user can access a specific route */
-  canAccessRoute: (route: string) => boolean
+  canAccessRoute: (route: string) => boolean;
   /** Current user's permissions object */
-  permissions: AdminPermissions | null
+  permissions: AdminPermissions | null;
   /** Current user's admin level */
-  adminLevel: string | null
+  adminLevel: string | null;
   /** Whether permissions are still loading */
-  isLoading: boolean
+  isLoading: boolean;
 }
 
 // Route to permission mapping
 const ROUTE_PERMISSIONS: Record<string, PermissionKey | PermissionKey[]> = {
-  '/tenants': 'tenants.view',
-  '/tenants/new': 'tenants.create',
-  '/system-admins': 'system_admins.view',
-  '/billing': 'billing.view',
-  '/settings': 'settings.view',
-  '/analytics': 'analytics.view',
-  '/activity-logs': 'activity_logs.view',
-  '/users': 'global_users.view',
-}
+  "/tenants": "tenants.view",
+  "/tenants/new": "tenants.create",
+  "/system-admins": "system_admins.view",
+  "/billing": "billing.view",
+  "/settings": "settings.view",
+  "/analytics": "analytics.view",
+  "/activity-logs": "activity_logs.view",
+  "/users": "global_users.view",
+};
 
 export function useAdminPermissions(): UseAdminPermissionsReturn {
-  const { currentAdmin, isLoading } = useAdminContext()
+  const { currentAdmin, isLoading } = useAdminContext();
 
-  const hasPermission = useCallback((permission: PermissionKey): boolean => {
-    if (!currentAdmin?.permissions) return false
-    
-    // Super admin with access_all_data has all permissions
-    if (currentAdmin.admin_level === 'super_admin' && 
-        currentAdmin.can_access_all_data) {
-      return true
-    }
-    
-    return currentAdmin.permissions[permission] === true
-  }, [currentAdmin])
+  const hasPermission = useCallback(
+    (permission: PermissionKey): boolean => {
+      if (!currentAdmin?.permissions) return false;
 
-  const hasAnyPermission = useCallback((permissions: PermissionKey[]): boolean => {
-    return permissions.some(p => hasPermission(p))
-  }, [hasPermission])
+      // Super admin with access_all_data has all permissions
+      if (
+        currentAdmin.admin_level === "super_admin" &&
+        currentAdmin.can_access_all_data
+      ) {
+        return true;
+      }
 
-  const hasAllPermissions = useCallback((permissions: PermissionKey[]): boolean => {
-    return permissions.every(p => hasPermission(p))
-  }, [hasPermission])
+      return currentAdmin.permissions[permission] === true;
+    },
+    [currentAdmin],
+  );
 
-  const canPerformAction = useCallback((action: string, resource: string): boolean => {
-    const permission = `${resource}.${action}` as PermissionKey
-    
-    // For destructive actions (delete), also require view permission
-    if (action === 'delete') {
-      const viewPermission = `${resource}.view` as PermissionKey
-      return hasPermission(permission) && hasPermission(viewPermission)
-    }
-    
-    // For edit actions, require view permission
-    if (action === 'edit' || action === 'manage') {
-      const viewPermission = `${resource}.view` as PermissionKey
-      return hasPermission(permission) && hasPermission(viewPermission)
-    }
-    
-    return hasPermission(permission)
-  }, [hasPermission])
+  const hasAnyPermission = useCallback(
+    (permissions: PermissionKey[]): boolean => {
+      return permissions.some((p) => hasPermission(p));
+    },
+    [hasPermission],
+  );
 
-  const canAccessRoute = useCallback((route: string): boolean => {
-    // Find matching route pattern
-    const routeKey = Object.keys(ROUTE_PERMISSIONS).find(key => {
-      if (key === route) return true
-      // Handle dynamic routes
-      if (key.includes('[') && route.startsWith(key.split('[')[0])) return true
-      return false
-    })
-    
-    if (!routeKey) return true // No restriction defined
-    
-    const requiredPermissions = ROUTE_PERMISSIONS[routeKey]
-    
-    if (Array.isArray(requiredPermissions)) {
-      return hasAnyPermission(requiredPermissions)
-    }
-    
-    return hasPermission(requiredPermissions)
-  }, [hasPermission, hasAnyPermission])
+  const hasAllPermissions = useCallback(
+    (permissions: PermissionKey[]): boolean => {
+      return permissions.every((p) => hasPermission(p));
+    },
+    [hasPermission],
+  );
+
+  const canPerformAction = useCallback(
+    (action: string, resource: string): boolean => {
+      const permission = `${resource}.${action}` as PermissionKey;
+
+      // For destructive actions (delete), also require view permission
+      if (action === "delete") {
+        const viewPermission = `${resource}.view` as PermissionKey;
+        return hasPermission(permission) && hasPermission(viewPermission);
+      }
+
+      // For edit actions, require view permission
+      if (action === "edit" || action === "manage") {
+        const viewPermission = `${resource}.view` as PermissionKey;
+        return hasPermission(permission) && hasPermission(viewPermission);
+      }
+
+      return hasPermission(permission);
+    },
+    [hasPermission],
+  );
+
+  const canAccessRoute = useCallback(
+    (route: string): boolean => {
+      // Find matching route pattern
+      const routeKey = Object.keys(ROUTE_PERMISSIONS).find((key) => {
+        if (key === route) return true;
+        // Handle dynamic routes
+        if (key.includes("[") && route.startsWith(key.split("[")[0]))
+          return true;
+        return false;
+      });
+
+      if (!routeKey) return true; // No restriction defined
+
+      const requiredPermissions = ROUTE_PERMISSIONS[routeKey];
+
+      if (Array.isArray(requiredPermissions)) {
+        return hasAnyPermission(requiredPermissions);
+      }
+
+      return hasPermission(requiredPermissions);
+    },
+    [hasPermission, hasAnyPermission],
+  );
 
   const permissions = useMemo(() => {
-    return currentAdmin?.permissions ?? null
-  }, [currentAdmin])
+    return currentAdmin?.permissions ?? null;
+  }, [currentAdmin]);
 
   const adminLevel = useMemo(() => {
-    return currentAdmin?.admin_level ?? null
-  }, [currentAdmin])
+    return currentAdmin?.admin_level ?? null;
+  }, [currentAdmin]);
 
   return {
     hasPermission,
@@ -190,7 +411,7 @@ export function useAdminPermissions(): UseAdminPermissionsReturn {
     permissions,
     adminLevel,
     isLoading,
-  }
+  };
 }
 ```
 
@@ -198,20 +419,20 @@ export function useAdminPermissions(): UseAdminPermissionsReturn {
 
 ```typescript
 // In any component
-const { hasPermission, canPerformAction } = useAdminPermissions()
+const { hasPermission, canPerformAction } = useAdminPermissions();
 
 // Simple check
-if (hasPermission('tenants.create')) {
+if (hasPermission("tenants.create")) {
   // Show create button
 }
 
 // Action-based check
-if (canPerformAction('delete', 'tenants')) {
+if (canPerformAction("delete", "tenants")) {
   // Show delete button
 }
 
 // Multiple permissions
-if (hasAnyPermission(['billing.view', 'billing.manage'])) {
+if (hasAnyPermission(["billing.view", "billing.manage"])) {
   // Show billing section
 }
 ```
@@ -265,7 +486,7 @@ export function PermissionGate({
 
   // Check permission(s)
   const permissions = Array.isArray(permission) ? permission : [permission]
-  const hasAccess = requireAll 
+  const hasAccess = requireAll
     ? hasAllPermissions(permissions)
     : hasAnyPermission(permissions)
 
@@ -387,6 +608,7 @@ PermissionButton.displayName = 'PermissionButton'
 ### 3.3 Usage Patterns
 
 #### Pattern A: Hide Elements
+
 ```tsx
 <PermissionGate permission="tenants.create">
   <Button onClick={handleCreate}>إنشاء مستأجر جديد</Button>
@@ -394,6 +616,7 @@ PermissionButton.displayName = 'PermissionButton'
 ```
 
 #### Pattern B: Disable with Tooltip
+
 ```tsx
 <PermissionGate permission="tenants.delete" fallback="disable">
   <Button variant="destructive" onClick={handleDelete}>
@@ -404,9 +627,10 @@ PermissionButton.displayName = 'PermissionButton'
 ```
 
 #### Pattern C: Show Message
+
 ```tsx
-<PermissionGate 
-  permission="billing.manage" 
+<PermissionGate
+  permission="billing.manage"
   fallback="message"
   messageAr="تحتاج صلاحية إدارة الفواتير للوصول لهذا القسم"
 >
@@ -415,9 +639,10 @@ PermissionButton.displayName = 'PermissionButton'
 ```
 
 #### Pattern D: Multiple Permissions
+
 ```tsx
-<PermissionGate 
-  permission={['tenants.edit', 'tenants.manage_settings']} 
+<PermissionGate
+  permission={["tenants.edit", "tenants.manage_settings"]}
   requireAll={true}
 >
   <TenantSettingsForm />
@@ -425,12 +650,13 @@ PermissionButton.displayName = 'PermissionButton'
 ```
 
 #### Pattern E: Conditional Actions in Tables
+
 ```tsx
 // In a data table
 const columns = [
   // ... other columns
   {
-    id: 'actions',
+    id: "actions",
     cell: ({ row }) => (
       <div className="flex gap-2">
         <PermissionGate permission="tenants.edit">
@@ -439,14 +665,18 @@ const columns = [
           </Button>
         </PermissionGate>
         <PermissionGate permission="tenants.delete" fallback="disable">
-          <Button size="sm" variant="destructive" onClick={() => handleDelete(row.original)}>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => handleDelete(row.original)}
+          >
             حذف
           </Button>
         </PermissionGate>
       </div>
-    )
-  }
-]
+    ),
+  },
+];
 ```
 
 ---
@@ -458,27 +688,27 @@ const columns = [
 **File**: `apps/admin/lib/auth/api-permission-guard.ts`
 
 ```typescript
-import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@/lib/supabase/server'
-import type { AdminPermissions } from '@/lib/types/system-admin'
+import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@/lib/supabase/server";
+import type { AdminPermissions } from "@/lib/types/system-admin";
 
-type PermissionKey = keyof AdminPermissions
+type PermissionKey = keyof AdminPermissions;
 
 interface PermissionContext {
   admin: {
-    id: string
-    auth_user_id: string
-    admin_level: string
-    permissions: AdminPermissions
-    can_access_all_data: boolean
-  }
-  supabase: ReturnType<typeof createServerClient>
+    id: string;
+    auth_user_id: string;
+    admin_level: string;
+    permissions: AdminPermissions;
+    can_access_all_data: boolean;
+  };
+  supabase: ReturnType<typeof createServerClient>;
 }
 
 type RouteHandler = (
   req: NextRequest,
-  context: PermissionContext
-) => Promise<NextResponse>
+  context: PermissionContext,
+) => Promise<NextResponse>;
 
 /**
  * Wrap API route handlers with permission checking
@@ -486,86 +716,90 @@ type RouteHandler = (
 export function withPermissionCheck(
   permission: PermissionKey | PermissionKey[],
   handler: RouteHandler,
-  options?: { requireAll?: boolean }
+  options?: { requireAll?: boolean },
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
     try {
-      const supabase = await createServerClient()
-      
+      const supabase = await createServerClient();
+
       // Get current user
-      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
       if (authError || !user) {
         return NextResponse.json(
-          { success: false, message: 'Unauthorized' },
-          { status: 401 }
-        )
+          { success: false, message: "Unauthorized" },
+          { status: 401 },
+        );
       }
 
       // Get admin details with permissions
       const { data: admin, error: adminError } = await supabase
-        .from('system_admins')
-        .select('id, auth_user_id, admin_level, permissions, can_access_all_data')
-        .eq('auth_user_id', user.id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .single()
+        .from("system_admins")
+        .select(
+          "id, auth_user_id, admin_level, permissions, can_access_all_data",
+        )
+        .eq("auth_user_id", user.id)
+        .eq("is_active", true)
+        .is("deleted_at", null)
+        .single();
 
       if (adminError || !admin) {
         return NextResponse.json(
-          { success: false, message: 'Not a system admin' },
-          { status: 403 }
-        )
+          { success: false, message: "Not a system admin" },
+          { status: 403 },
+        );
       }
 
       // Check permissions
-      const permissions = Array.isArray(permission) ? permission : [permission]
-      const requireAll = options?.requireAll ?? false
+      const permissions = Array.isArray(permission) ? permission : [permission];
+      const requireAll = options?.requireAll ?? false;
 
       // Super admin with can_access_all_data bypasses checks
-      const isSuperWithFullAccess = 
-        admin.admin_level === 'super_admin' && admin.can_access_all_data
+      const isSuperWithFullAccess =
+        admin.admin_level === "super_admin" && admin.can_access_all_data;
 
       if (!isSuperWithFullAccess) {
         const hasPermission = requireAll
-          ? permissions.every(p => admin.permissions[p] === true)
-          : permissions.some(p => admin.permissions[p] === true)
+          ? permissions.every((p) => admin.permissions[p] === true)
+          : permissions.some((p) => admin.permissions[p] === true);
 
         if (!hasPermission) {
           // Log denied access attempt
-          await supabase.rpc('log_admin_activity', {
+          await supabase.rpc("log_admin_activity", {
             admin_id_param: admin.id,
-            action_param: 'ACCESS_DENIED',
+            action_param: "ACCESS_DENIED",
             details_param: {
               required_permissions: permissions,
               path: req.nextUrl.pathname,
               method: req.method,
             },
             success_param: false,
-            error_message_param: 'Permission denied',
-          })
+            error_message_param: "Permission denied",
+          });
 
           return NextResponse.json(
-            { 
-              success: false, 
-              message: 'Permission denied',
+            {
+              success: false,
+              message: "Permission denied",
               required: permissions,
             },
-            { status: 403 }
-          )
+            { status: 403 },
+          );
         }
       }
 
       // Call the actual handler with context
-      return handler(req, { admin, supabase })
-
+      return handler(req, { admin, supabase });
     } catch (error) {
-      console.error('Permission check error:', error)
+      console.error("Permission check error:", error);
       return NextResponse.json(
-        { success: false, message: 'Internal server error' },
-        { status: 500 }
-      )
+        { success: false, message: "Internal server error" },
+        { status: 500 },
+      );
     }
-  }
+  };
 }
 ```
 
@@ -574,56 +808,71 @@ export function withPermissionCheck(
 **File**: `apps/admin/app/api/admin/tenants/route.ts`
 
 ```typescript
-import { NextRequest, NextResponse } from 'next/server'
-import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
+import { NextRequest, NextResponse } from "next/server";
+import { withPermissionCheck } from "@/lib/auth/api-permission-guard";
 
 // GET /api/admin/tenants - List tenants
-export const GET = withPermissionCheck('tenants.view', async (req, { admin, supabase }) => {
-  const { data, error } = await supabase
-    .from('tenants')
-    .select('*')
-    .order('created_at', { ascending: false })
+export const GET = withPermissionCheck(
+  "tenants.view",
+  async (req, { admin, supabase }) => {
+    const { data, error } = await supabase
+      .from("tenants")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-  if (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 })
-  }
+    if (error) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 500 },
+      );
+    }
 
-  return NextResponse.json({ success: true, data })
-})
+    return NextResponse.json({ success: true, data });
+  },
+);
 
 // POST /api/admin/tenants - Create tenant
-export const POST = withPermissionCheck('tenants.create', async (req, { admin, supabase }) => {
-  const body = await req.json()
-  
-  const { data, error } = await supabase
-    .from('tenants')
-    .insert({ ...body, created_by: admin.id })
-    .select()
-    .single()
+export const POST = withPermissionCheck(
+  "tenants.create",
+  async (req, { admin, supabase }) => {
+    const body = await req.json();
 
-  if (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 })
-  }
+    const { data, error } = await supabase
+      .from("tenants")
+      .insert({ ...body, created_by: admin.id })
+      .select()
+      .single();
 
-  // Log activity
-  await supabase.rpc('log_admin_activity', {
-    admin_id_param: admin.id,
-    action_param: 'TENANT_CREATED',
-    resource_type_param: 'tenants',
-    resource_id_param: data.id,
-    details_param: { tenant_name: data.name },
-    success_param: true,
-  })
+    if (error) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 500 },
+      );
+    }
 
-  return NextResponse.json({ success: true, data })
-})
+    // Log activity
+    await supabase.rpc("log_admin_activity", {
+      admin_id_param: admin.id,
+      action_param: "TENANT_CREATED",
+      resource_type_param: "tenants",
+      resource_id_param: data.id,
+      details_param: { tenant_name: data.name },
+      success_param: true,
+    });
+
+    return NextResponse.json({ success: true, data });
+  },
+);
 
 // DELETE /api/admin/tenants/[id] - Delete tenant
-export const DELETE = withPermissionCheck('tenants.delete', async (req, { admin, supabase }) => {
-  const id = req.nextUrl.pathname.split('/').pop()
-  
-  // ... deletion logic
-})
+export const DELETE = withPermissionCheck(
+  "tenants.delete",
+  async (req, { admin, supabase }) => {
+    const id = req.nextUrl.pathname.split("/").pop();
+
+    // ... deletion logic
+  },
+);
 ```
 
 ---
@@ -729,11 +978,11 @@ export function SidebarNav() {
   // Filter nav items based on permissions
   const visibleItems = NAV_ITEMS.filter(item => {
     if (!item.permission) return true
-    
-    const permissions = Array.isArray(item.permission) 
-      ? item.permission 
+
+    const permissions = Array.isArray(item.permission)
+      ? item.permission
       : [item.permission]
-    
+
     return hasAnyPermission(permissions)
   })
 
@@ -752,7 +1001,7 @@ export function SidebarNav() {
       {visibleItems.map((item) => {
         const Icon = item.icon
         const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
-        
+
         return (
           <Link
             key={item.href}
@@ -892,9 +1141,9 @@ export default function BillingPage() {
 
 ```tsx
 function TenantEditForm({ tenant }: { tenant: Tenant }) {
-  const { hasPermission } = useAdminPermissions()
-  const canManageSettings = hasPermission('tenants.manage_settings')
-  const canDelete = hasPermission('tenants.delete')
+  const { hasPermission } = useAdminPermissions();
+  const canManageSettings = hasPermission("tenants.manage_settings");
+  const canDelete = hasPermission("tenants.delete");
 
   return (
     <form>
@@ -917,7 +1166,7 @@ function TenantEditForm({ tenant }: { tenant: Tenant }) {
 
       <div className="flex gap-4">
         <Button type="submit">حفظ التغييرات</Button>
-        
+
         {canDelete && (
           <Button type="button" variant="destructive" onClick={handleDelete}>
             حذف المستأجر
@@ -925,7 +1174,7 @@ function TenantEditForm({ tenant }: { tenant: Tenant }) {
         )}
       </div>
     </form>
-  )
+  );
 }
 ```
 
@@ -933,14 +1182,14 @@ function TenantEditForm({ tenant }: { tenant: Tenant }) {
 
 ```tsx
 function TenantsTable({ tenants }: { tenants: Tenant[] }) {
-  const { hasPermission } = useAdminPermissions()
+  const { hasPermission } = useAdminPermissions();
 
   const columns = [
-    { header: 'الاسم', accessor: 'name' },
-    { header: 'النطاق', accessor: 'domain' },
-    { header: 'الحالة', accessor: 'status' },
+    { header: "الاسم", accessor: "name" },
+    { header: "النطاق", accessor: "domain" },
+    { header: "الحالة", accessor: "status" },
     {
-      header: 'الإجراءات',
+      header: "الإجراءات",
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -949,28 +1198,28 @@ function TenantsTable({ tenants }: { tenants: Tenant[] }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {hasPermission('tenants.view') && (
+            {hasPermission("tenants.view") && (
               <DropdownMenuItem onClick={() => viewTenant(row.original)}>
                 <Eye className="h-4 w-4 ml-2" />
                 عرض
               </DropdownMenuItem>
             )}
-            {hasPermission('tenants.edit') && (
+            {hasPermission("tenants.edit") && (
               <DropdownMenuItem onClick={() => editTenant(row.original)}>
                 <Pencil className="h-4 w-4 ml-2" />
                 تعديل
               </DropdownMenuItem>
             )}
-            {hasPermission('tenants.manage_settings') && (
+            {hasPermission("tenants.manage_settings") && (
               <DropdownMenuItem onClick={() => manageSettings(row.original)}>
                 <Settings className="h-4 w-4 ml-2" />
                 الإعدادات
               </DropdownMenuItem>
             )}
-            {hasPermission('tenants.delete') && (
+            {hasPermission("tenants.delete") && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   onClick={() => deleteTenant(row.original)}
                   className="text-destructive"
                 >
@@ -983,9 +1232,9 @@ function TenantsTable({ tenants }: { tenants: Tenant[] }) {
         </DropdownMenu>
       ),
     },
-  ]
+  ];
 
-  return <DataTable columns={columns} data={tenants} />
+  return <DataTable columns={columns} data={tenants} />;
 }
 ```
 
@@ -993,14 +1242,14 @@ function TenantsTable({ tenants }: { tenants: Tenant[] }) {
 
 ```tsx
 function TenantsEmptyState() {
-  const { hasPermission } = useAdminPermissions()
+  const { hasPermission } = useAdminPermissions();
 
   return (
     <div className="flex flex-col items-center justify-center py-12">
       <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
       <h3 className="text-lg font-medium mb-2">لا يوجد مستأجرين</h3>
-      
-      {hasPermission('tenants.create') ? (
+
+      {hasPermission("tenants.create") ? (
         <>
           <p className="text-muted-foreground mb-4">
             ابدأ بإنشاء أول مستأجر لتفعيل النظام
@@ -1016,7 +1265,7 @@ function TenantsEmptyState() {
         </p>
       )}
     </div>
-  )
+  );
 }
 ```
 
@@ -1026,69 +1275,75 @@ function TenantsEmptyState() {
 
 ### DO ✅
 
-| Practice | Reason |
-|----------|--------|
-| **Always check permissions server-side** | UI can be bypassed; API is the real guard |
-| **Use consistent permission keys** | `resource.action` pattern for maintainability |
-| **Provide contextual feedback** | Tooltips explaining why action is disabled |
-| **Log permission denials** | Security audit trail |
-| **Cache permissions in context** | Avoid repeated API calls |
-| **Fail gracefully** | Show friendly messages, not errors |
-| **Hide destructive actions when denied** | Better UX than showing disabled delete buttons |
-| **Show non-destructive actions as disabled** | User knows feature exists but lacks access |
+| Practice                                     | Reason                                         |
+| -------------------------------------------- | ---------------------------------------------- |
+| **Always check permissions server-side**     | UI can be bypassed; API is the real guard      |
+| **Use consistent permission keys**           | `resource.action` pattern for maintainability  |
+| **Provide contextual feedback**              | Tooltips explaining why action is disabled     |
+| **Log permission denials**                   | Security audit trail                           |
+| **Cache permissions in context**             | Avoid repeated API calls                       |
+| **Fail gracefully**                          | Show friendly messages, not errors             |
+| **Hide destructive actions when denied**     | Better UX than showing disabled delete buttons |
+| **Show non-destructive actions as disabled** | User knows feature exists but lacks access     |
 
 ### DON'T ❌
 
-| Practice | Reason |
-|----------|--------|
-| **Don't rely only on UI hiding** | Security must be enforced server-side |
-| **Don't show raw permission keys to users** | Use human-readable messages |
-| **Don't allow permission escalation** | Custom permissions should only restrict, not expand |
-| **Don't check permissions in loops** | Cache the check result |
-| **Don't mix permission checking logic** | Centralize in hooks/utilities |
-| **Don't forget loading states** | Prevent flash of unauthorized content |
+| Practice                                    | Reason                                              |
+| ------------------------------------------- | --------------------------------------------------- |
+| **Don't rely only on UI hiding**            | Security must be enforced server-side               |
+| **Don't show raw permission keys to users** | Use human-readable messages                         |
+| **Don't allow permission escalation**       | Custom permissions should only restrict, not expand |
+| **Don't check permissions in loops**        | Cache the check result                              |
+| **Don't mix permission checking logic**     | Centralize in hooks/utilities                       |
+| **Don't forget loading states**             | Prevent flash of unauthorized content               |
 
 ### Error Messages
 
 ```typescript
 // ❌ Bad
-"Permission denied"
+"Permission denied";
 
 // ✅ Good (Arabic)
-"لا تملك صلاحية حذف هذا المستأجر. يرجى التواصل مع مسؤول النظام."
+"لا تملك صلاحية حذف هذا المستأجر. يرجى التواصل مع مسؤول النظام.";
 
-// ✅ Good (English)  
-"You don't have permission to delete this tenant. Please contact your system administrator."
+// ✅ Good (English)
+"You don't have permission to delete this tenant. Please contact your system administrator.";
 ```
 
 ---
 
-## 9. Implementation Checklist
+## 9. Integration Checklist
 
-### Phase 1: Foundation (Week 1)
-- [ ] Create `useAdminPermissions` hook
-- [ ] Create `PermissionGate` component
-- [ ] Create `PermissionButton` component
-- [ ] Create `ProtectedPage` wrapper
-- [ ] Create `withPermissionCheck` API middleware
+### Phase 1: Foundation ✅ COMPLETE
 
-### Phase 2: Navigation (Week 1)
+- [x] Create `useAdminPermissions` hook → `lib/hooks/use-admin-permissions.ts`
+- [x] Create `AdminPermissionGate` component → `components/auth/admin-permission-gate.tsx`
+- [x] Create `AdminPermissionButton` component → `components/auth/admin-permission-button.tsx`
+- [x] Create `AdminProtectedPage` wrapper → `components/auth/admin-protected-page.tsx`
+- [x] Create `withPermissionCheck` API middleware → `lib/auth/api-permission-guard.ts`
+- [x] Export all components → `components/auth/index.ts`, `lib/hooks/index.ts`
+
+### Phase 2: Navigation Integration 🔄 TODO
+
 - [ ] Apply permissions to sidebar navigation
 - [ ] Filter nav items based on user permissions
 - [ ] Add loading states for navigation
 
-### Phase 3: Core Pages (Week 2)
-- [ ] Tenants page - list, create, edit, delete
-- [ ] System Admins page - already implemented
-- [ ] Templates page - list, create, edit, delete
+### Phase 3: Core Pages Integration 🔄 TODO
 
-### Phase 4: Secondary Pages (Week 2-3)
-- [ ] Billing page
-- [ ] Analytics page
-- [ ] Settings page
-- [ ] Activity Logs page
+- [ ] Tenants page - list, create, edit, delete buttons
+- [ ] System Admins page - permissions already in place
+- [ ] Templates page - list, create, edit, delete buttons
 
-### Phase 5: Tenant Settings Tabs (Week 3)
+### Phase 4: Secondary Pages Integration 🔄 TODO
+
+- [ ] Billing page - wrap with `AdminProtectedPage`
+- [ ] Analytics page - wrap with `AdminProtectedPage`
+- [ ] Settings page - wrap with `AdminProtectedPage`
+- [ ] Activity Logs page - wrap with `AdminProtectedPage`
+
+### Phase 5: Tenant Settings Tabs 🔄 TODO
+
 - [ ] Users tab (`tenant_settings.users`)
 - [ ] Teams tab (`tenant_settings.teams`)
 - [ ] Knowledge Base tab (`tenant_settings.knowledge_base`)
@@ -1101,14 +1356,17 @@ function TenantsEmptyState() {
 - [ ] Business Settings tab (`tenant_settings.business_settings`)
 - [ ] Escalations tab (`tenant_settings.escalations`)
 
-### Phase 6: API Routes (Ongoing)
-- [ ] Protect all existing routes with permission checks
-- [ ] Add activity logging to all mutations
-- [ ] Implement consistent error responses
+### Phase 6: API Routes Protection 🔄 TODO
 
-### Phase 7: Testing & Refinement (Week 4)
+- [ ] Protect tenant API routes with `withPermissionCheck`
+- [ ] Protect template API routes
+- [ ] Protect billing API routes
+- [ ] Add activity logging to all mutations
+
+### Phase 7: Testing & Refinement 🔄 TODO
+
 - [ ] Test all permission combinations
-- [ ] Test with different admin levels
+- [ ] Test with different admin levels (super_admin, admin, support)
 - [ ] Verify activity logs are comprehensive
 - [ ] Performance optimization (permission caching)
 
@@ -1120,37 +1378,37 @@ function TenantsEmptyState() {
 
 ```typescript
 // Simple check
-hasPermission('tenants.view')
+hasPermission("tenants.view");
 
 // Any of multiple
-hasAnyPermission(['billing.view', 'billing.manage'])
+hasAnyPermission(["billing.view", "billing.manage"]);
 
 // All required
-hasAllPermissions(['tenants.view', 'tenants.edit', 'tenants.delete'])
+hasAllPermissions(["tenants.view", "tenants.edit", "tenants.delete"]);
 
 // Action-based
-canPerformAction('delete', 'tenants')  // Checks tenants.delete AND tenants.view
+canPerformAction("delete", "tenants"); // Checks tenants.delete AND tenants.view
 ```
 
 ### Component Quick Reference
 
 ```tsx
-// Hide if no permission
-<PermissionGate permission="x.y">{content}</PermissionGate>
+// Hide if no permission (default)
+<AdminPermissionGate permission="tenants.create">{content}</AdminPermissionGate>
 
-// Disable if no permission  
-<PermissionGate permission="x.y" fallback="disable">{content}</PermissionGate>
+// Disable if no permission
+<AdminPermissionGate permission="tenants.delete" fallback="disable">{content}</AdminPermissionGate>
 
 // Show message if no permission
-<PermissionGate permission="x.y" fallback="message">{content}</PermissionGate>
+<AdminPermissionGate permission="billing.manage" fallback="message">{content}</AdminPermissionGate>
 
 // Button with permission
-<PermissionButton permission="x.y">Click Me</PermissionButton>
+<AdminPermissionButton permission="tenants.create">إنشاء</AdminPermissionButton>
 
 // Protected page
-<ProtectedPage permission="x.y">{pageContent}</ProtectedPage>
+<AdminProtectedPage permission="billing.view">{pageContent}</AdminProtectedPage>
 ```
 
 ---
 
-**Document End**
+**Document End** | Last Updated: February 27, 2026
