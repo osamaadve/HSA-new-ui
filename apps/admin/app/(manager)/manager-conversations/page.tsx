@@ -280,12 +280,13 @@ export default function ConversationMonitoringPage() {
         }
     }
 
-    const reassignTicket = async () => {
+    const reassignTicket = async (agentId: string) => {
         if (!selectedConversation) return
 
         setReassigning(true)
         try {
-            // TODO: Implement actual API call
+            // TODO: Implement actual API call with agentId
+            console.log('Reassigning to agent:', agentId)
             await new Promise(resolve => setTimeout(resolve, 1000))
             setReassignDialogOpen(false)
             loadConversations(true)

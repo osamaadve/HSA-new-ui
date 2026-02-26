@@ -23,13 +23,11 @@ const FEATURE_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
     white_label: { label: "العلامة البيضاء", icon: Building2 },
 }
 
-import { AppShell } from "@/components/layout/app-shell"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/components/ui/use-toast"
-import { systemAdminNavigation } from "@/lib/navigation"
 import { Tenant } from "@/lib/types/tenant"
 import { TenantStatusBadge } from "@/components/tenants/tenant-status-badge"
 import { TenantActions } from "@/components/tenants/tenant-actions"
@@ -89,46 +87,37 @@ export default function TenantDetailPage() {
 
     if (loading) {
         return (
-            <AppShell navigation={systemAdminNavigation} title="جاري التحميل..." breadcrumbs={[]}>
-                <div className="flex h-[50vh] items-center justify-center">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                </div>
-            </AppShell>
+            <div className="flex h-[50vh] items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            </div>
         )
     }
 
     if (!tenant) {
         return (
-            <AppShell navigation={systemAdminNavigation} title="غير موجود" breadcrumbs={[]}>
-                <div className="flex flex-col items-center justify-center py-12">
-                    <h2 className="text-xl font-semibold">المستأجر غير موجود</h2>
-                    <Button variant="link" onClick={() => router.push("/tenants")}>
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        العودة للمستأجرين
-                    </Button>
-                </div>
-            </AppShell>
+            <div className="flex flex-col items-center justify-center py-12">
+                <h2 className="text-xl font-semibold">المستأجر غير موجود</h2>
+                <Button variant="link" onClick={() => router.push("/tenants")}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    العودة للمستأجرين
+                </Button>
+            </div>
         )
     }
 
     return (
         <>
-            <AppShell
-                navigation={systemAdminNavigation}
-                title={tenant.name}
-                description={`${tenant.subdomain}.${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`}
-                breadcrumbs={[
-                    { label: "لوحة التحكم", href: "/dashboard" },
-                    { label: "المستأجرين", href: "/tenants" },
-                    { label: tenant.name },
-                ]}
-                activeHref="/tenants"
-                actions={
+            <div className="space-y-4 mb-6">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-3xl font-bold">{tenant.name}</h1>
+                        <p className="text-muted-foreground">{tenant.subdomain}.{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}</p>
+                    </div>
                     <div className="flex items-center gap-2">
                         <TenantActions tenant={tenant} onUpdate={fetchTenant} />
                     </div>
-                }
-            >
+                </div>
+            </div>
                 <div className="space-y-6">
                     {/* Header Stats */}
                     <div className="grid gap-4 md:grid-cols-3">
@@ -359,7 +348,6 @@ export default function TenantDetailPage() {
                         </TabsContent>
                     </Tabs>
                 </div>
-            </AppShell>
 
             <EditTenantModal
                 tenant={tenant}

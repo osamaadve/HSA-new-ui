@@ -301,13 +301,51 @@ export function useTicketDetailRealtime(
   })
 }
 
-// Hook for manager dashboard
+// Hook for manager dashboard with debouncing to prevent infinite refresh loops
 export function useManagerDashboardRealtime(onRefresh: () => void) {
+  const lastRefreshRef = useRef<number>(0)
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const onRefreshRef = useRef(onRefresh)
+  
+  // Keep ref updated without triggering re-renders
+  onRefreshRef.current = onRefresh
+
+  const handleRefresh = useCallback(() => {
+    const now = Date.now()
+
+    // Debounce: prevent refreshing more than once every 5 seconds
+    if (now - lastRefreshRef.current < 5000) {
+      // Schedule a delayed refresh if not already scheduled
+      if (!debounceTimeoutRef.current) {
+        debounceTimeoutRef.current = setTimeout(() => {
+          console.log('📊 Manager Dashboard: Debounced refresh triggered')
+          lastRefreshRef.current = Date.now()
+          debounceTimeoutRef.current = null
+          onRefreshRef.current()
+        }, 5000)
+      }
+      return
+    }
+
+    console.log('📊 Manager Dashboard: Refreshing...')
+    lastRefreshRef.current = now
+    onRefreshRef.current()
+  }, []) // No dependencies - uses refs
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current)
+      }
+    }
+  }, [])
+
   return useTicketRealtime({
-    onTicketUpdate: onRefresh,
-    onNewTicket: onRefresh,
-    onEscalation: onRefresh,
-    enableToasts: true
+    onTicketUpdate: handleRefresh,
+    onNewTicket: handleRefresh,
+    onEscalation: handleRefresh,
+    enableToasts: false  // Disable toasts here - let NotificationToastProvider handle it
   })
 }
 

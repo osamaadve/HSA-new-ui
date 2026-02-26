@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { LogIn, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, PasswordInput } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [lockoutInfo, setLockoutInfo] = useState<{ locked: boolean; timeLeft?: number; message?: string } | null>(null)
   const [attemptsWarning, setAttemptsWarning] = useState<string | null>(null)
   const [emailNotVerified, setEmailNotVerified] = useState<{ show: boolean; email?: string } | null>(null)
+  const [isRedirecting, setIsRedirecting] = useState(false)
 
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -30,10 +31,22 @@ export default function LoginPage() {
   const error = searchParams.get('error')
   const message = searchParams.get('message')
 
-  const { signIn } = useAuth()
+  const { signIn, user, loading: authLoading } = useAuth()
   const { tenant } = useTenant()
-  const { logo, companyName, primaryColor } = useTenantBranding()
+  const { companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
+
+  // ✅ AUTH GUARD: Redirect authenticated users away from login page
+  useEffect(() => {
+    if (!authLoading && user && !isRedirecting) {
+      setIsRedirecting(true)
+      const userRole = user.role
+      const redirectTo = !searchParams.get('returnUrl') && userRole
+        ? getDefaultPathForRole(userRole)
+        : returnUrl
+      router.replace(redirectTo)
+    }
+  }, [user, authLoading, isRedirecting, router, returnUrl, searchParams])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -83,6 +96,7 @@ export default function LoginPage() {
         }
       } else {
         showToast('You have been logged in successfully', 'success')
+        setIsRedirecting(true)
 
         // ✅ ROLE-BASED REDIRECT: Use role to determine default redirect
         const userRole = result.user?.role
@@ -92,7 +106,13 @@ export default function LoginPage() {
           ? getDefaultPathForRole(userRole)
           : returnUrl
 
-        router.push(redirectTo)
+        // ✅ FIX: Use router.refresh() to sync session cookies before navigation
+        // This ensures the middleware sees the new session on the next request
+        router.refresh()
+        
+        // ✅ FIX: Use window.location for reliable navigation after session set
+        // This forces a full page load which ensures cookies are properly read
+        window.location.href = redirectTo
       }
     } catch (error) {
       showToast('An unexpected error occurred. Please try again.', 'error')

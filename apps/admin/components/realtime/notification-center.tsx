@@ -111,7 +111,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
     }
 
     // Navigate to related item with role-specific path
-    if (notification.data?.ticket_id) {
+    if (notification.data?.ticket_id && typeof notification.data.ticket_id === 'string') {
       router.push(getTicketPath(notification.data.ticket_id))
       onClose?.()
     }
@@ -283,9 +283,9 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
 
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] text-muted-foreground/70">
-                            {formatRelativeTime(notification.created_at)}
+                            {String(formatRelativeTime(notification.created_at))}
                           </span>
-                          {notification.data?.ticket_id && (
+                          {Boolean(notification.data?.ticket_id && typeof notification.data.ticket_id === 'string') && (
                             <ExternalLink className="h-3 w-3 text-muted-foreground/50" />
                           )}
                         </div>

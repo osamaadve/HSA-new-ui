@@ -232,7 +232,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                 <FormItem className="flex flex-row items-center space-x-2 space-y-0">
                                                     <FormControl>
                                                         <Switch
-                                                            checked={field.value}
+                                                            checked={Boolean(field.value)}
                                                             onCheckedChange={field.onChange}
                                                         />
                                                     </FormControl>
@@ -252,7 +252,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
-                                                            <Input type="time" className="w-32" {...field} />
+                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} />
                                                         </FormControl>
                                                     </FormItem>
                                                 )}
@@ -264,7 +264,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
-                                                            <Input type="time" className="w-32" {...field} />
+                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} />
                                                         </FormControl>
                                                     </FormItem>
                                                 )}

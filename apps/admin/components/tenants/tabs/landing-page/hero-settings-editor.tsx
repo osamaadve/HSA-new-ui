@@ -21,20 +21,20 @@ const LAYOUT_VARIANTS = [
     { value: 'right-aligned', label: 'يمين', preview: '     ═══\n░░░░░░\n     ═══' },
     { value: 'split-image-right', label: 'صورة يمين', preview: '░░░ | 🖼️' },
     { value: 'split-image-left', label: 'صورة يسار', preview: '🖼️ | ░░░' },
-]
+] as const
 
 const HEIGHT_OPTIONS = [
     { value: 'auto', label: 'تلقائي' },
     { value: 'medium', label: 'متوسط' },
     { value: 'large', label: 'كبير' },
     { value: 'screen', label: 'كامل الشاشة' },
-]
+] as const
 
 const CONTENT_WIDTH_OPTIONS = [
     { value: 'narrow', label: 'ضيق' },
     { value: 'default', label: 'افتراضي' },
     { value: 'wide', label: 'عريض' },
-]
+] as const
 
 const HEADING_SIZES = [
     { value: 'default', label: 'عادي', size: '2.5rem' },
@@ -95,7 +95,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
         onChange({ ...hero, [field]: value })
     }
 
-    const updateLayout = (field: keyof HeroLayout, value: HeroLayout[keyof HeroLayout]) => {
+    const updateLayout = <K extends keyof HeroLayout>(field: K, value: HeroLayout[K]) => {
         onChange({ ...hero, layout: { ...hero.layout!, [field]: value } })
     }
 

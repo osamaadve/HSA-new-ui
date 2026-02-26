@@ -78,23 +78,21 @@ const itemVariants = slideUpVariants
 export function ManagerDashboardContent({ initialData }: ManagerDashboardContentProps) {
   const router = useRouter()
   const [refreshing, setRefreshing] = useState(false)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [data, setData] = useState<DashboardData>(initialData)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(new Date())
+  const [data] = useState<DashboardData>(initialData)
 
-  // Real-time subscription for dashboard stats refresh
-  useManagerDashboardRealtime(() => {
-    handleManualRefresh()
-  })
-
+  // Manual refresh handler - triggers server-side refetch
   const handleManualRefresh = useCallback(async () => {
     setRefreshing(true)
-    try {
-      router.refresh()
-      setLastUpdated(new Date())
-    } finally {
+    router.refresh()
+    setTimeout(() => {
       setRefreshing(false)
-    }
+      setLastUpdated(new Date())
+    }, 500)
   }, [router])
+
+  // Real-time subscription for dashboard stats refresh
+  useManagerDashboardRealtime(handleManualRefresh)
 
   // Generate sparkline data helper (non-random for consistent renders)
   const generateSparklineData = (base: number, trend: number, seed: number) => {

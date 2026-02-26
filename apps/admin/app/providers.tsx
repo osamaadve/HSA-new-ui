@@ -1,10 +1,10 @@
 'use client'
 
-import React, { createContext, useContext, ReactNode, useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js' // Used in context typing
-import { CSRFProvider, useCSRF, useSecureFetch } from '@/lib/security/csrf-provider'
-import { getSessionManager, formatTimeLeft } from '@/lib/security/session-manager'
+import { CSRFProvider, useCSRF } from '@/lib/security/csrf-provider'
+import { getSessionManager } from '@/lib/security/session-manager'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { toast as shadcnToast } from "@/components/ui/use-toast"
@@ -171,7 +171,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             sessionManager.startMonitoring()
 
             // Handle session warnings (5 min before expiry)
-            sessionManager.onWarning((timeLeft) => {
+            sessionManager.onWarning(() => {
               // Session warning handled silently
             })
 
@@ -294,7 +294,19 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Set session using Supabase client
       if (result.session) {
-        await supabase.auth.setSession(result.session)
+        // ✅ FIX: Wait for session to be properly set and cookies synced
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: result.session.access_token,
+          refresh_token: result.session.refresh_token
+        })
+        
+        if (sessionError) {
+          console.error('Failed to set session:', sessionError)
+          return { error: 'Failed to establish session. Please try again.' }
+        }
+        
+        // ✅ FIX: Small delay to ensure cookies are synced to browser
+        await new Promise(resolve => setTimeout(resolve, 100))
       }
 
       // Update user state

@@ -39,27 +39,20 @@ interface DashboardContentProps {
 export function DashboardContent({ initialStats, initialTenants }: DashboardContentProps) {
   const router = useRouter()
   const [refreshing, setRefreshing] = useState(false)
-  const [stats, setStats] = useState(initialStats)
-  const [recentTenants, setRecentTenants] = useState(initialTenants)
+  const [stats] = useState(initialStats)
+  const [recentTenants] = useState(initialTenants)
 
+  // Manual refresh handler - triggers server-side refetch
   const handleRefresh = useCallback(async () => {
     setRefreshing(true)
-    try {
-      // Refresh by revalidating the page data
-      router.refresh()
+    router.refresh()
+    setTimeout(() => {
+      setRefreshing(false)
       toast({
         title: 'تم التحديث',
         description: 'تم تحديث البيانات بنجاح',
       })
-    } catch (error) {
-      toast({
-        title: 'خطأ',
-        description: 'فشل في تحميل بيانات لوحة التحكم',
-        variant: 'destructive',
-      })
-    } finally {
-      setRefreshing(false)
-    }
+    }, 500)
   }, [router])
 
   const dashboardMetrics = [

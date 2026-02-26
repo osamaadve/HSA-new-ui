@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Ticket, Clock, CheckCircle, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -54,10 +54,10 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
   const { businessHours } = useBusinessHours()
   const [stats] = useState(initialStats)
 
-  // Realtime updates for ticket changes
-  useTicketListRealtime(useCallback(() => {
+  // Realtime updates for ticket changes - refresh data when tickets change
+  useTicketListRealtime(() => {
     router.refresh()
-  }, [router]))
+  })
 
   return (
     <div className="space-y-6">

@@ -268,12 +268,26 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(url)
       }
 
+      // ✅ FIX: Redirect authenticated users away from login/signup pages
+      if (session && ['/login', '/signup'].includes(req.nextUrl.pathname)) {
+        const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
+        url.pathname = getDefaultPathForRole(userRole)
+        return NextResponse.redirect(url)
+      }
+
       // ✅ RBAC: Route-based access control for authenticated users
       if (session) {
         // Determine user role from: system_admin check, JWT claims, or session metadata
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
 
         devLog(`[RBAC] User ${session.user.email} has role: ${userRole}`)
+
+        // ✅ FIX: Set user headers for ALL authenticated users on localhost (not just system_admin)
+        // This is required for layouts to identify the user and avoid redirect loops
+        if (!isSystemAdmin) {
+          headerBatch.set('x-user-id', session.user.id)
+          headerBatch.set('x-user-role', userRole)
+        }
 
         // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access
         if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
@@ -497,6 +511,12 @@ export async function middleware(req: NextRequest) {
 
     // If user is logged in but accessing auth routes, redirect to dashboard
     if (session && isAuthRoute) {
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
+
+    // ✅ FIX: Redirect authenticated users away from login/signup pages
+    if (session && ['/login', '/signup'].includes(req.nextUrl.pathname)) {
       url.pathname = '/dashboard'
       return NextResponse.redirect(url)
     }

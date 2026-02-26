@@ -19,19 +19,19 @@ const HEADER_STYLES = [
     { value: 'solid', label: 'صلب', desc: 'خلفية ملونة ثابتة' },
     { value: 'transparent', label: 'شفاف', desc: 'بدون خلفية' },
     { value: 'gradient', label: 'متدرج', desc: 'خلفية متدرجة' },
-]
+] as const
 
 const HEADER_LAYOUTS = [
     { value: 'logo-right', label: 'الشعار يمين', preview: '🔲 ━━━━ ☰' },
     { value: 'logo-center', label: 'الشعار وسط', preview: '☰ ━ 🔲 ━ ☰' },
     { value: 'logo-left', label: 'الشعار يسار', preview: '☰ ━━━━ 🔲' },
-]
+] as const
 
 const HEADER_HEIGHTS = [
     { value: 'compact', label: 'مضغوط', height: '60px' },
     { value: 'normal', label: 'عادي', height: '80px' },
     { value: 'tall', label: 'طويل', height: '100px' },
-]
+] as const
 
 const DEFAULT_HEADER: HeaderSettingsType = {
     style: 'solid',
@@ -57,7 +57,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
         ...form.watch('header_settings'),
     }
 
-    const updateHeader = (field: keyof HeaderSettingsType, value: HeaderSettingsType[keyof HeaderSettingsType]) => {
+    const updateHeader = <K extends keyof HeaderSettingsType>(field: K, value: HeaderSettingsType[K]) => {
         const current = form.getValues('header_settings') || {} as HeaderSettingsType
         form.setValue('header_settings', { ...current, [field]: value })
         onUpdate()
@@ -85,7 +85,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                     <button
                                         key={style.value}
                                         type="button"
-                                        onClick={() => updateHeader('style', style.value)}
+                                        onClick={() => updateHeader('style', style.value as HeaderSettingsType['style'])}
                                         className={cn(
                                             "p-4 rounded-lg border-2 transition-all text-right",
                                             isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
@@ -320,9 +320,9 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         onChange={(e) => {
                                             const current = headerSettings.availableLanguages || []
                                             const updated = e.target.checked
-                                                ? [...current, 'ar']
+                                                ? [...current, 'ar' as const]
                                                 : current.filter(l => l !== 'ar')
-                                            updateHeader('availableLanguages', updated)
+                                            updateHeader('availableLanguages', updated as Array<'ar' | 'en'>)
                                         }}
                                         className="rounded"
                                     />
@@ -335,9 +335,9 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         onChange={(e) => {
                                             const current = headerSettings.availableLanguages || []
                                             const updated = e.target.checked
-                                                ? [...current, 'en']
+                                                ? [...current, 'en' as const]
                                                 : current.filter(l => l !== 'en')
-                                            updateHeader('availableLanguages', updated)
+                                            updateHeader('availableLanguages', updated as Array<'ar' | 'en'>)
                                         }}
                                         className="rounded"
                                     />
