@@ -5,7 +5,7 @@
 // Protected: Requires super_admin role
 // =====================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSuperAdminContext } from '@/lib/api/with-schema-context'
 import { errorResponse } from '@/lib/security/api-helpers'
@@ -88,6 +88,18 @@ export const PATCH = withSuperAdminContext(async (request, context, params) => {
       )
     }
 
+    // Log the activity
+    await supabase.rpc('log_admin_activity', {
+      admin_id_param: context.adminId,
+      action_param: 'SYSTEM_ADMIN_UPDATED',
+      resource_type_param: 'system_admins',
+      resource_id_param: adminId,
+      details_param: {
+        updated_fields: Object.keys(body).filter(k => body[k as keyof UpdateSystemAdminRequest] !== undefined)
+      },
+      success_param: true
+    })
+
     return NextResponse.json({
       success: true,
       message: result.message
@@ -139,6 +151,16 @@ export const DELETE = withSuperAdminContext(async (request, context, params) => 
         { status: 400 }
       )
     }
+
+    // Log the activity
+    await supabase.rpc('log_admin_activity', {
+      admin_id_param: context.adminId,
+      action_param: 'SYSTEM_ADMIN_REVOKED',
+      resource_type_param: 'system_admins',
+      resource_id_param: adminId,
+      details_param: { revoked_admin_id: adminId },
+      success_param: true
+    })
 
     return NextResponse.json({
       success: true,

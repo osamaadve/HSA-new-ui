@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { MoreHorizontal, Pencil, Trash, Ban, CheckCircle } from "lucide-react"
+import { MoreHorizontal, Pencil, Trash, Ban, CheckCircle, History, Eye } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 
 import { DataTable, TableColumn } from "@/components/ui/table"
@@ -17,6 +18,10 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/components/ui/use-toast"
 import { SystemAdmin } from "@/lib/types/system-admin"
+import { EditAdminModal } from "./edit-admin-modal"
+import { AdminActivityLog } from "./admin-activity-log"
+import { BulkActionsToolbar } from "./bulk-actions-toolbar"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
     Modal,
     ModalContent,
@@ -29,12 +34,35 @@ import {
 interface SystemAdminsTableProps {
     data: SystemAdmin[]
     onRefresh: () => void
+    enableBulkActions?: boolean
 }
 
-export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
+export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }: SystemAdminsTableProps) {
+    const router = useRouter()
     const { toast } = useToast()
     const [loading, setLoading] = useState<string | null>(null)
     const [deleteId, setDeleteId] = useState<string | null>(null)
+    const [editAdmin, setEditAdmin] = useState<SystemAdmin | null>(null)
+    const [activityAdmin, setActivityAdmin] = useState<SystemAdmin | null>(null)
+    const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+    const toggleSelection = (id: string) => {
+        setSelectedIds(prev => 
+            prev.includes(id) 
+                ? prev.filter(i => i !== id) 
+                : [...prev, id]
+        )
+    }
+
+    const toggleSelectAll = () => {
+        if (selectedIds.length === data.length) {
+            setSelectedIds([])
+        } else {
+            setSelectedIds(data.map(a => a.id))
+        }
+    }
+
+    const clearSelection = () => setSelectedIds([])
 
     const handleStatusChange = async (id: string, isActive: boolean) => {
         try {
@@ -57,7 +85,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                 description: `تم ${isActive ? "تفعيل" : "تعليق"} المسؤول بنجاح`,
             })
             onRefresh()
-        } catch (error) {
+        } catch {
             toast({
                 variant: "destructive",
                 title: "خطأ",
@@ -85,7 +113,7 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                 description: "تم حذف المسؤول بنجاح",
             })
             onRefresh()
-        } catch (error) {
+        } catch {
             toast({
                 variant: "destructive",
                 title: "خطأ",
@@ -97,6 +125,23 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
     }
 
     const columns: TableColumn<SystemAdmin & Record<string, unknown>>[] = [
+        ...(enableBulkActions ? [{
+            key: "select" as const,
+            label: (
+                <Checkbox
+                    checked={selectedIds.length === data.length && data.length > 0}
+                    onCheckedChange={toggleSelectAll}
+                    aria-label="تحديد الكل"
+                />
+            ) as unknown as string,
+            render: (_: unknown, admin: SystemAdmin & Record<string, unknown>) => (
+                <Checkbox
+                    checked={selectedIds.includes(admin.id)}
+                    onCheckedChange={() => toggleSelection(admin.id)}
+                    aria-label={`تحديد ${admin.full_name}`}
+                />
+            ),
+        }] : []),
         {
             key: "full_name",
             label: "الاسم",
@@ -150,14 +195,24 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
                         <DropdownMenuItem
+                            onClick={() => router.push(`/system-admins/${admin.id}`)}
+                        >
+                            <Eye className="ml-2 h-4 w-4" />
+                            عرض التفاصيل
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
                             onClick={() => navigator.clipboard.writeText(admin.email)}
                         >
                             نسخ البريد
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setEditAdmin(admin as SystemAdmin)}>
                             <Pencil className="ml-2 h-4 w-4" />
                             تعديل التفاصيل
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setActivityAdmin(admin as SystemAdmin)}>
+                            <History className="ml-2 h-4 w-4" />
+                            سجل النشاط
                         </DropdownMenuItem>
                         {admin.is_active ? (
                             <DropdownMenuItem
@@ -191,7 +246,15 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
     ]
 
     return (
-        <>
+        <div className="space-y-4">
+            {enableBulkActions && selectedIds.length > 0 && (
+                <BulkActionsToolbar
+                    selectedIds={selectedIds}
+                    onClearSelection={clearSelection}
+                    onActionComplete={onRefresh}
+                />
+            )}
+
             <DataTable
                 columns={columns}
                 data={data as (SystemAdmin & Record<string, unknown>)[]}
@@ -201,6 +264,35 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                     </div>
                 }
             />
+
+            {editAdmin && (
+                <EditAdminModal
+                    admin={editAdmin}
+                    open={!!editAdmin}
+                    onOpenChange={(open) => !open && setEditAdmin(null)}
+                    onSuccess={onRefresh}
+                />
+            )}
+
+            <Modal open={!!activityAdmin} onOpenChange={(open) => !open && setActivityAdmin(null)}>
+                <ModalContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+                    <ModalHeader>
+                        <ModalTitle>سجل نشاط {activityAdmin?.full_name}</ModalTitle>
+                        <ModalDescription>
+                            عرض جميع الأنشطة والإجراءات لهذا المسؤول
+                        </ModalDescription>
+                    </ModalHeader>
+                    {activityAdmin && (
+                        <AdminActivityLog
+                            adminId={activityAdmin.id}
+                            showFilters={true}
+                            limit={10}
+                            title=""
+                            description=""
+                        />
+                    )}
+                </ModalContent>
+            </Modal>
 
             <Modal open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
                 <ModalContent>
@@ -227,6 +319,6 @@ export function SystemAdminsTable({ data, onRefresh }: SystemAdminsTableProps) {
                     </ModalFooter>
                 </ModalContent>
             </Modal>
-        </>
+        </div>
     )
 }

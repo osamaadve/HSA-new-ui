@@ -1,10 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { Shield } from "lucide-react"
 
 import { CreateAdminModal } from "@/components/system-admins/create-admin-modal"
 import { SystemAdminsTable } from "@/components/system-admins/system-admins-table"
+import { AdminActivityLog } from "@/components/system-admins/admin-activity-log"
+import { AdminStatsCards } from "@/components/system-admins/admin-stats-cards"
+import { PermissionPresetsManager } from "@/components/system-admins/permission-presets-manager"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SystemAdmin } from "@/lib/types/system-admin"
 import { useToast } from "@/components/ui/use-toast"
 
@@ -17,9 +21,10 @@ import { useToast } from "@/components/ui/use-toast"
 export default function SystemAdminsPage() {
   const [admins, setAdmins] = useState<SystemAdmin[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshTrigger, setRefreshTrigger] = useState(0)
   const { toast } = useToast()
 
-  const fetchAdmins = async () => {
+  const fetchAdmins = useCallback(async () => {
     try {
       setLoading(true)
       const response = await fetch("/api/admin/system-admins?include_inactive=true")
@@ -40,33 +45,64 @@ export default function SystemAdminsPage() {
     } finally {
       setLoading(false)
     }
+  }, [toast])
+
+  const handleRefresh = () => {
+    fetchAdmins()
+    setRefreshTrigger(prev => prev + 1)
   }
 
   useEffect(() => {
     fetchAdmins()
-  }, [])
+  }, [fetchAdmins])
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Shield className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">قائمة المسؤولين</h2>
+          <h2 className="text-lg font-semibold">إدارة مسؤولي النظام</h2>
         </div>
-        <CreateAdminModal onSuccess={fetchAdmins} />
+        <CreateAdminModal onSuccess={handleRefresh} />
       </div>
 
-      <div className="rounded-md border bg-card shadow-sm">
-        <div className="p-6">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      <AdminStatsCards refreshTrigger={refreshTrigger} />
+
+      <Tabs defaultValue="admins" className="w-full">
+        <TabsList>
+          <TabsTrigger value="admins">قائمة المسؤولين</TabsTrigger>
+          <TabsTrigger value="activity">سجل النشاط</TabsTrigger>
+          <TabsTrigger value="presets">قوالب الصلاحيات</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="admins" className="mt-4">
+          <div className="rounded-md border bg-card shadow-sm">
+            <div className="p-6">
+              {loading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                </div>
+              ) : (
+                <SystemAdminsTable data={admins} onRefresh={handleRefresh} />
+              )}
             </div>
-          ) : (
-            <SystemAdminsTable data={admins} onRefresh={fetchAdmins} />
-          )}
-        </div>
-      </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-4">
+          <AdminActivityLog
+            showFilters={true}
+            showExport={true}
+            limit={20}
+            title="سجل نشاط المسؤولين"
+            description="عرض جميع الأنشطة والإجراءات التي قام بها مسؤولو النظام"
+          />
+        </TabsContent>
+
+        <TabsContent value="presets" className="mt-4">
+          <PermissionPresetsManager />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -5,17 +5,18 @@
 // Protected: Requires super_admin role
 // =====================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSuperAdminContext } from '@/lib/api/with-schema-context'
 import { errorResponse, sanitizeInput } from '@/lib/security/api-helpers'
-import type { CreateSystemAdminRequest, UpdateSystemAdminRequest } from '@/lib/types/system-admin'
+import type { CreateSystemAdminRequest } from '@/lib/types/system-admin'
 
 /**
  * GET /api/admin/system-admins
  * List all system administrators
  */
-export const GET = withSuperAdminContext(async (request, context) => {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const GET = withSuperAdminContext(async (request, _context) => {
   try {
     const supabase = createSupabaseAdminClient()
     
@@ -129,6 +130,20 @@ export const POST = withSuperAdminContext(async (request, context) => {
         { status: 400 }
       )
     }
+
+    // Log the activity
+    await supabase.rpc('log_admin_activity', {
+      admin_id_param: context.adminId,
+      action_param: 'SYSTEM_ADMIN_CREATED',
+      resource_type_param: 'system_admins',
+      resource_id_param: result.admin_id,
+      details_param: {
+        created_admin_email: sanitizedEmail,
+        created_admin_level: body.admin_level || 'admin',
+        created_new_auth_user: !body.auth_user_id
+      },
+      success_param: true
+    })
 
     return NextResponse.json({
       success: true,
