@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { createSupabaseClient } from "@/lib/supabase"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -105,6 +105,7 @@ export default function NewBroadcastPage() {
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
     const [tenantId, setTenantId] = useState<string | null>(null)
+    const [userId, setUserId] = useState<string | null>(null)
 
     const { toast } = useToast()
     const router = useRouter()
@@ -127,6 +128,7 @@ export default function NewBroadcastPage() {
 
             if (!userData?.tenant_id) return
             setTenantId(userData.tenant_id)
+            setUserId(user.id)
 
             // Fetch contact lists
             const response = await fetch(`/api/contact-lists?tenantId=${userData.tenant_id}`)
@@ -215,6 +217,7 @@ export default function NewBroadcastPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     tenant_id: tenantId,
+                    created_by: userId,
                     ...draft,
                 }),
             })

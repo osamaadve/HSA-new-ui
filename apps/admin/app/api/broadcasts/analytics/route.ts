@@ -52,9 +52,9 @@ export async function GET(request: NextRequest) {
                     COALESCE(SUM(read_count), 0) as total_read,
                     COALESCE(SUM(failed_count), 0) as total_failed
                 FROM ${tenant.schema_name}.broadcasts
-                WHERE created_at >= NOW() - INTERVAL '${days} days'
+                WHERE created_at >= NOW() - INTERVAL '1 day' * $1
             `,
-            params: []
+            params: [days]
         })
 
         // Get channel breakdown
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
                         delivered_count,
                         failed_count
                     FROM ${tenant.schema_name}.broadcasts
-                    WHERE created_at >= NOW() - INTERVAL '${days} days'
+                    WHERE created_at >= NOW() - INTERVAL '1 day' * $1
                     AND status IN ('completed', 'sending')
                 )
                 SELECT 
@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
                 GROUP BY channel
                 ORDER BY sent DESC
             `,
-            params: []
+            params: [days]
         })
 
         // Get daily send volume (last N days)
@@ -92,11 +92,11 @@ export async function GET(request: NextRequest) {
                     COALESCE(SUM(sent_count), 0) as messages_sent,
                     COALESCE(SUM(failed_count), 0) as messages_failed
                 FROM ${tenant.schema_name}.broadcasts
-                WHERE created_at >= NOW() - INTERVAL '${days} days'
+                WHERE created_at >= NOW() - INTERVAL '1 day' * $1
                 GROUP BY DATE(created_at)
                 ORDER BY date DESC
             `,
-            params: []
+            params: [days]
         })
 
         // Get top performing broadcasts
@@ -118,11 +118,11 @@ export async function GET(request: NextRequest) {
                     completed_at
                 FROM ${tenant.schema_name}.broadcasts
                 WHERE status = 'completed'
-                AND created_at >= NOW() - INTERVAL '${days} days'
+                AND created_at >= NOW() - INTERVAL '1 day' * $1
                 ORDER BY sent_count DESC
                 LIMIT 5
             `,
-            params: []
+            params: [days]
         })
 
         // Calculate rates

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { createSupabaseClient } from "@/lib/supabase"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -40,7 +40,6 @@ import {
     Eye,
     Trash2,
     Upload,
-    Edit,
     Loader2,
     UserPlus,
 } from "lucide-react"
@@ -78,6 +77,7 @@ export default function ContactListsPage() {
     const [lists, setLists] = useState<ContactList[]>([])
     const [loading, setLoading] = useState(true)
     const [tenantId, setTenantId] = useState<string | null>(null)
+    const [userId, setUserId] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
     const [actionLoading, setActionLoading] = useState<string | null>(null)
 
@@ -108,6 +108,7 @@ export default function ContactListsPage() {
 
             if (!userData?.tenant_id) return
             setTenantId(userData.tenant_id)
+            setUserId(user.id)
 
             const response = await fetch(`/api/contact-lists?tenantId=${userData.tenant_id}`)
 
@@ -149,6 +150,7 @@ export default function ContactListsPage() {
                     name: newListName,
                     description: newListDescription || null,
                     list_type: "manual",
+                    created_by: userId,
                 }),
             })
 
@@ -405,7 +407,7 @@ export default function ContactListsPage() {
                                                         عرض الأعضاء
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem
-                                                        onClick={() => router.push(`/manager-contact-lists/${list.id}/add`)}
+                                                        onClick={() => router.push(`/manager-contact-lists/${list.id}`)}
                                                     >
                                                         <UserPlus className="h-4 w-4 ml-2" />
                                                         إضافة أعضاء
