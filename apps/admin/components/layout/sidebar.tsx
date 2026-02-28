@@ -12,12 +12,43 @@ import { Button } from "@/components/ui/button"
 // Icon component type for tree-shakeable navigation
 export type IconComponent = React.ComponentType<{ className?: string }>
 
+// Permission key type for navigation items
+export type PermissionKey = 
+  | 'dashboard.view'
+  | 'tenants.view'
+  | 'tenants.create'
+  | 'tenants.edit'
+  | 'tenants.delete'
+  | 'tenants.manage_settings'
+  | 'system_admins.view'
+  | 'system_admins.create'
+  | 'system_admins.edit'
+  | 'system_admins.delete'
+  | 'system_admins.manage_permissions'
+  | 'templates.view'
+  | 'templates.create'
+  | 'templates.edit'
+  | 'templates.delete'
+  | 'templates.set_default'
+  | 'global_users.view'
+  | 'global_users.manage'
+  | 'analytics.view'
+  | 'analytics.export'
+  | 'billing.view'
+  | 'billing.manage'
+  | 'settings.view'
+  | 'settings.edit'
+  | 'activity_logs.view'
+  | 'activity_logs.export'
+
 export interface NavigationItem {
   label: string
   href: string
   icon: IconComponent // Store component reference, not JSX instance
   badge?: string
   status?: "beta" | "new"
+  permission?: PermissionKey | PermissionKey[] // Optional permission requirement
+  requireAll?: boolean // If true, all permissions in array must be granted (default: false - any permission)
   children?: Array<{
     label: string
     href: string

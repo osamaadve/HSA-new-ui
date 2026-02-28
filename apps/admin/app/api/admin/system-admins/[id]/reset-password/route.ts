@@ -2,12 +2,12 @@
 // SYSTEM ADMIN PASSWORD RESET API
 // =====================================================
 // Endpoint for resetting system admin password
-// Protected: Requires super_admin role
+// Protected: Requires system_admins.manage_security permission
 // =====================================================
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSuperAdminContext } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { errorResponse } from '@/lib/security/api-helpers'
 
 interface ResetPasswordRequest {
@@ -19,11 +19,16 @@ interface ResetPasswordRequest {
  * POST /api/admin/system-admins/[id]/reset-password
  * Reset system admin password or send reset email
  */
-export const POST = withSuperAdminContext(async (request, context, params) => {
+export const POST = withPermissionCheck(
+  'system_admins.manage_security',
+  async (request, { admin: currentAdmin }) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const routeParams = params as { params?: { id?: string }; id?: string }
-    const adminId = routeParams?.params?.id || routeParams?.id
+    
+    // Extract admin ID from URL
+    const url = new URL(request.url)
+    const pathParts = url.pathname.split('/')
+    const adminId = pathParts[pathParts.indexOf('system-admins') + 1]
 
     if (!adminId) {
       return NextResponse.json(
@@ -35,14 +40,14 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
     const body: ResetPasswordRequest = await request.json()
 
     // Get admin details to find auth_user_id
-    const { data: admin, error: adminError } = await supabase
+    const { data: targetAdmin, error: adminError } = await supabase
       .from('system_admins')
       .select('id, auth_user_id, email, full_name')
       .eq('id', adminId)
       .is('deleted_at', null)
       .single()
 
-    if (adminError || !admin) {
+    if (adminError || !targetAdmin) {
       return NextResponse.json(
         { error: 'System admin not found' },
         { status: 404 }
@@ -54,7 +59,7 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
     if (body.send_reset_email) {
       // Send password reset email
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        admin.email,
+        targetAdmin.email,
         {
           redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password`
         }
@@ -83,7 +88,7 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
 
       // Update password directly
       const { error: updateError } = await supabase.auth.admin.updateUserById(
-        admin.auth_user_id,
+        targetAdmin.auth_user_id,
         { password: body.new_password }
       )
 
@@ -100,7 +105,7 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
         .from('system_admins')
         .update({
           last_password_change: new Date().toISOString(),
-          updated_by: context.userId,
+          updated_by: currentAdmin.auth_user_id,
           updated_at: new Date().toISOString()
         })
         .eq('id', adminId)
@@ -118,12 +123,12 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
 
     // Log the activity
     await supabase.rpc('log_admin_activity', {
-      admin_id_param: context.adminId,
+      admin_id_param: currentAdmin.id,
       action_param: 'PASSWORD_RESET',
       resource_type_param: 'system_admins',
       resource_id_param: adminId,
       details_param: {
-        target_admin_email: admin.email,
+        target_admin_email: targetAdmin.email,
         method: body.send_reset_email ? 'email' : 'direct'
       },
       success_param: true

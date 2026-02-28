@@ -2,23 +2,28 @@
 // SYSTEM ADMIN MFA MANAGEMENT API
 // =====================================================
 // Endpoints for managing system admin MFA settings
-// Protected: Requires super_admin role
+// Protected: Requires system_admins.manage_security permission
 // =====================================================
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSuperAdminContext } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { errorResponse } from '@/lib/security/api-helpers'
 
 /**
  * GET /api/admin/system-admins/[id]/mfa
  * Get MFA status for a system admin
  */
-export const GET = withSuperAdminContext(async (request, context, params) => {
+export const GET = withPermissionCheck(
+  'system_admins.view',
+  async (request: Request) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const routeParams = params as { params?: { id?: string }; id?: string }
-    const adminId = routeParams?.params?.id || routeParams?.id
+    
+    // Extract admin ID from URL
+    const url = new URL(request.url)
+    const pathParts = url.pathname.split('/')
+    const adminId = pathParts[pathParts.indexOf('system-admins') + 1]
 
     if (!adminId) {
       return NextResponse.json(
@@ -28,14 +33,14 @@ export const GET = withSuperAdminContext(async (request, context, params) => {
     }
 
     // Get admin MFA details
-    const { data: admin, error: adminError } = await supabase
+    const { data: targetAdmin, error: adminError } = await supabase
       .from('system_admins')
       .select('id, auth_user_id, mfa_enabled, mfa_method')
       .eq('id', adminId)
       .is('deleted_at', null)
       .single()
 
-    if (adminError || !admin) {
+    if (adminError || !targetAdmin) {
       return NextResponse.json(
         { error: 'System admin not found' },
         { status: 404 }
@@ -44,7 +49,7 @@ export const GET = withSuperAdminContext(async (request, context, params) => {
 
     // Get auth user MFA factors
     const { data: factors, error: factorsError } = await supabase.auth.admin.mfa.listFactors({
-      userId: admin.auth_user_id
+      userId: targetAdmin.auth_user_id
     })
 
     if (factorsError) {
@@ -56,9 +61,9 @@ export const GET = withSuperAdminContext(async (request, context, params) => {
     return NextResponse.json({
       success: true,
       data: {
-        admin_id: admin.id,
-        mfa_enabled: admin.mfa_enabled || verifiedFactors.length > 0,
-        mfa_method: admin.mfa_method,
+        admin_id: targetAdmin.id,
+        mfa_enabled: targetAdmin.mfa_enabled || verifiedFactors.length > 0,
+        mfa_method: targetAdmin.mfa_method,
         factors: verifiedFactors.map(f => ({
           id: f.id,
           type: f.factor_type,
@@ -78,11 +83,16 @@ export const GET = withSuperAdminContext(async (request, context, params) => {
  * POST /api/admin/system-admins/[id]/mfa
  * Toggle MFA or remove MFA factors for a system admin
  */
-export const POST = withSuperAdminContext(async (request, context, params) => {
+export const POST = withPermissionCheck(
+  'system_admins.manage_security',
+  async (request, { admin: currentAdmin }) => {
   try {
     const supabase = createSupabaseAdminClient()
-    const routeParams = params as { params?: { id?: string }; id?: string }
-    const adminId = routeParams?.params?.id || routeParams?.id
+    
+    // Extract admin ID from URL
+    const url = new URL(request.url)
+    const pathParts = url.pathname.split('/')
+    const adminId = pathParts[pathParts.indexOf('system-admins') + 1]
 
     if (!adminId) {
       return NextResponse.json(
@@ -94,14 +104,14 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
     const body: { action: 'enable' | 'disable' | 'reset'; factor_id?: string } = await request.json()
 
     // Get admin details
-    const { data: admin, error: adminError } = await supabase
+    const { data: targetAdmin, error: adminError } = await supabase
       .from('system_admins')
       .select('id, auth_user_id, email, mfa_enabled')
       .eq('id', adminId)
       .is('deleted_at', null)
       .single()
 
-    if (adminError || !admin) {
+    if (adminError || !targetAdmin) {
       return NextResponse.json(
         { error: 'System admin not found' },
         { status: 404 }
@@ -119,7 +129,7 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
           .update({
             mfa_enabled: true,
             mfa_method: 'totp',
-            updated_by: context.userId,
+            updated_by: currentAdmin.auth_user_id,
             updated_at: new Date().toISOString()
           })
           .eq('id', adminId)
@@ -132,14 +142,14 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
 
       case 'disable':
         // Remove all MFA factors and disable requirement
-        const { data: factors } = await supabase.auth.admin.mfa.listFactors({
-          userId: admin.auth_user_id
+        const { data: disableFactors } = await supabase.auth.admin.mfa.listFactors({
+          userId: targetAdmin.auth_user_id
         })
 
-        if (factors?.factors) {
-          for (const factor of factors.factors) {
+        if (disableFactors?.factors) {
+          for (const factor of disableFactors.factors) {
             await supabase.auth.admin.mfa.deleteFactor({
-              userId: admin.auth_user_id,
+              userId: targetAdmin.auth_user_id,
               id: factor.id
             })
           }
@@ -150,7 +160,7 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
           .update({
             mfa_enabled: false,
             mfa_method: null,
-            updated_by: context.userId,
+            updated_by: currentAdmin.auth_user_id,
             updated_at: new Date().toISOString()
           })
           .eq('id', adminId)
@@ -163,14 +173,14 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
 
       case 'reset':
         // Remove all factors but keep MFA required
-        const { data: existingFactors } = await supabase.auth.admin.mfa.listFactors({
-          userId: admin.auth_user_id
+        const { data: resetFactors } = await supabase.auth.admin.mfa.listFactors({
+          userId: targetAdmin.auth_user_id
         })
 
-        if (existingFactors?.factors) {
-          for (const factor of existingFactors.factors) {
+        if (resetFactors?.factors) {
+          for (const factor of resetFactors.factors) {
             await supabase.auth.admin.mfa.deleteFactor({
-              userId: admin.auth_user_id,
+              userId: targetAdmin.auth_user_id,
               id: factor.id
             })
           }
@@ -191,12 +201,12 @@ export const POST = withSuperAdminContext(async (request, context, params) => {
 
     // Log the activity
     await supabase.rpc('log_admin_activity', {
-      admin_id_param: context.adminId,
+      admin_id_param: currentAdmin.id,
       action_param: 'MFA_UPDATED',
       resource_type_param: 'system_admins',
       resource_id_param: adminId,
       details_param: {
-        target_admin_email: admin.email,
+        target_admin_email: targetAdmin.email,
         mfa_action: body.action
       },
       success_param: true

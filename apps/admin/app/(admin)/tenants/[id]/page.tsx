@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useMemo, lazy, Suspense } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
     Building2,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { format } from "date-fns"
 import { LucideIcon } from "lucide-react"
+import { useAdminPermissions, PermissionKey } from "@/lib/hooks/use-admin-permissions"
 
 const FEATURE_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
     sso: { label: "تكامل SSO", icon: Shield },
@@ -22,6 +23,86 @@ const FEATURE_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
     audit_logs: { label: "سجلات المراجعة", icon: Activity },
     white_label: { label: "العلامة البيضاء", icon: Building2 },
 }
+
+// Tenant Settings Tab Configuration
+interface TenantSettingsTab {
+    id: string
+    label: string
+    permission: PermissionKey | null // null means always visible
+}
+
+const TENANT_SETTINGS_TABS: TenantSettingsTab[] = [
+    {
+        id: 'overview',
+        label: 'نظرة عامة',
+        permission: null, // Always visible
+    },
+    {
+        id: 'users',
+        label: 'المستخدمون',
+        permission: 'tenant_settings.users',
+    },
+    {
+        id: 'teams',
+        label: 'الفرق',
+        permission: 'tenant_settings.teams',
+    },
+    {
+        id: 'tickets',
+        label: 'التذاكر',
+        permission: 'tenant_settings.tickets',
+    },
+    {
+        id: 'knowledge',
+        label: 'قاعدة المعرفة',
+        permission: 'tenant_settings.knowledge_base',
+    },
+    {
+        id: 'integrations',
+        label: 'التكاملات',
+        permission: 'tenant_settings.integrations',
+    },
+    {
+        id: 'notifications',
+        label: 'الإشعارات',
+        permission: 'tenant_settings.notifications',
+    },
+    {
+        id: 'landing-page',
+        label: 'الصفحة المقصودة',
+        permission: 'tenant_settings.landing_pages',
+    },
+    {
+        id: 'products',
+        label: 'المنتجات',
+        permission: 'tenant_settings.products',
+    },
+    {
+        id: 'services',
+        label: 'كتالوج الخدمات',
+        permission: 'tenant_settings.categories',
+    },
+    {
+        id: 'districts',
+        label: 'المديريات',
+        permission: 'tenant_settings.districts',
+    },
+    {
+        id: 'priorities',
+        label: 'الأولويات',
+        permission: 'tenant_settings.priorities',
+    },
+    {
+        id: 'settings',
+        label: 'إعدادات العمل',
+        permission: 'tenant_settings.business_settings',
+    },
+    {
+        id: 'escalation',
+        label: 'التصعيد',
+        permission: 'tenant_settings.escalations',
+    },
+]
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -32,18 +113,29 @@ import { Tenant } from "@/lib/types/tenant"
 import { TenantStatusBadge } from "@/components/tenants/tenant-status-badge"
 import { TenantActions } from "@/components/tenants/tenant-actions"
 import { EditTenantModal } from "@/components/tenants/edit-tenant-modal"
-import { UserManagementTab } from "@/components/tenants/tabs/user-management-tab"
-import { TeamManagementTab } from "@/components/tenants/tabs/team-management-tab"
-import { TicketSettingsTab } from "@/components/tenants/tabs/ticket-settings-tab"
-import { KnowledgeBaseTab } from "@/components/tenants/tabs/knowledge-base-tab"
-import { IntegrationsTab } from "@/components/tenants/tabs/integrations-tab"
-import { NotificationSettingsTab } from "@/components/tenants/tabs/notification-settings-tab"
-import { BusinessSettingsTab } from "@/components/tenants/tabs/business-settings-tab"
-import { EscalationSettingsTab } from "@/components/tenants/tabs/escalation-settings-tab"
-import { LandingPageTab } from "@/components/tenants/tabs/landing-page-tab"
-import { DistrictsTab } from "@/components/tenants/tabs/districts-tab"
-import { ServiceCatalogTab } from "@/components/tenants/tabs/service-catalog-tab"
-import { ProductsTab } from "@/components/tenants/tabs/products-tab"
+
+// Lazy load tab components for better performance
+const UserManagementTab = lazy(() => import("@/components/tenants/tabs/user-management-tab").then(m => ({ default: m.UserManagementTab })))
+const TeamManagementTab = lazy(() => import("@/components/tenants/tabs/team-management-tab").then(m => ({ default: m.TeamManagementTab })))
+const TicketSettingsTab = lazy(() => import("@/components/tenants/tabs/ticket-settings-tab").then(m => ({ default: m.TicketSettingsTab })))
+const KnowledgeBaseTab = lazy(() => import("@/components/tenants/tabs/knowledge-base-tab").then(m => ({ default: m.KnowledgeBaseTab })))
+const IntegrationsTab = lazy(() => import("@/components/tenants/tabs/integrations-tab").then(m => ({ default: m.IntegrationsTab })))
+const NotificationSettingsTab = lazy(() => import("@/components/tenants/tabs/notification-settings-tab").then(m => ({ default: m.NotificationSettingsTab })))
+const BusinessSettingsTab = lazy(() => import("@/components/tenants/tabs/business-settings-tab").then(m => ({ default: m.BusinessSettingsTab })))
+const EscalationSettingsTab = lazy(() => import("@/components/tenants/tabs/escalation-settings-tab").then(m => ({ default: m.EscalationSettingsTab })))
+const LandingPageTab = lazy(() => import("@/components/tenants/tabs/landing-page-tab").then(m => ({ default: m.LandingPageTab })))
+const DistrictsTab = lazy(() => import("@/components/tenants/tabs/districts-tab").then(m => ({ default: m.DistrictsTab })))
+const ServiceCatalogTab = lazy(() => import("@/components/tenants/tabs/service-catalog-tab").then(m => ({ default: m.ServiceCatalogTab })))
+const ProductsTab = lazy(() => import("@/components/tenants/tabs/products-tab").then(m => ({ default: m.ProductsTab })))
+
+// Loading skeleton for tab content
+const TabLoadingSkeleton = () => (
+    <div className="space-y-4">
+        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+        <div className="h-32 bg-muted animate-pulse rounded" />
+        <div className="h-32 bg-muted animate-pulse rounded" />
+    </div>
+)
 
 export default function TenantDetailPage() {
     const params = useParams()
@@ -53,6 +145,27 @@ export default function TenantDetailPage() {
     const [tenant, setTenant] = useState<Tenant | null>(null)
     const [loading, setLoading] = useState(true)
     const [editModalOpen, setEditModalOpen] = useState(false)
+    
+    // Permission-based tab filtering
+    const { hasPermission, isLoading: permissionsLoading } = useAdminPermissions()
+    
+    // Filter tabs based on permissions
+    const visibleTabs = useMemo(() => {
+        if (permissionsLoading) return []
+        
+        return TENANT_SETTINGS_TABS.filter(tab => {
+            // Always show tabs without permission requirement
+            if (!tab.permission) return true
+            
+            // Check if admin has the required permission
+            return hasPermission(tab.permission)
+        })
+    }, [hasPermission, permissionsLoading])
+    
+    // Detect when only Overview tab is visible
+    const showLimitedAccessMessage = useMemo(() => {
+        return visibleTabs.length === 1 && visibleTabs[0].id === 'overview'
+    }, [visibleTabs])
 
     const fetchTenant = async () => {
         try {
@@ -152,20 +265,29 @@ export default function TenantDetailPage() {
 
                     {/* Tabs for detailed views */}
                     <Tabs defaultValue="overview" className="space-y-4">
+                        {/* Limited Access Message */}
+                        {showLimitedAccessMessage && (
+                            <div className="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                                <div className="flex items-start gap-3">
+                                    <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                                            صلاحيات محدودة
+                                        </p>
+                                        <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                                            لديك وصول محدود لإعدادات المستأجر. للوصول إلى المزيد من الإعدادات، يرجى التواصل مع مسؤول النظام.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        
                         <TabsList>
-                            <TabsTrigger value="overview">نظرة عامة</TabsTrigger>
-                            <TabsTrigger value="users">المستخدمون</TabsTrigger>
-                            <TabsTrigger value="teams">الفرق</TabsTrigger>
-                            <TabsTrigger value="tickets">التذاكر</TabsTrigger>
-                            <TabsTrigger value="knowledge">قاعدة المعرفة</TabsTrigger>
-                            <TabsTrigger value="integrations">التكاملات</TabsTrigger>
-                            <TabsTrigger value="notifications">الإشعارات</TabsTrigger>
-                            <TabsTrigger value="escalation">التصعيد</TabsTrigger>
-                            <TabsTrigger value="settings">الإعدادات</TabsTrigger>
-                            <TabsTrigger value="landing-page">الصفحة المقصودة</TabsTrigger>
-                            <TabsTrigger value="districts">المديريات</TabsTrigger>
-                            <TabsTrigger value="services">كتالوج الخدمات</TabsTrigger>
-                            <TabsTrigger value="products">المنتجات</TabsTrigger>
+                            {visibleTabs.map(tab => (
+                                <TabsTrigger key={tab.id} value={tab.id}>
+                                    {tab.label}
+                                </TabsTrigger>
+                            ))}
                         </TabsList>
 
                         <TabsContent value="overview" className="space-y-4">
@@ -248,7 +370,9 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <UserManagementTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <UserManagementTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>
@@ -262,29 +386,41 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <TeamManagementTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <TeamManagementTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>
 
                         <TabsContent value="tickets">
-                            <TicketSettingsTab tenant={tenant} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <TicketSettingsTab tenant={tenant} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="knowledge">
-                            <KnowledgeBaseTab tenant={tenant} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <KnowledgeBaseTab tenant={tenant} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="integrations">
-                            <IntegrationsTab tenant={tenant} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <IntegrationsTab tenant={tenant} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="notifications">
-                            <NotificationSettingsTab tenantId={tenant.id} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <NotificationSettingsTab tenantId={tenant.id} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="escalation">
-                            <EscalationSettingsTab tenantId={tenant.id} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <EscalationSettingsTab tenantId={tenant.id} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="settings">
@@ -296,13 +432,17 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <BusinessSettingsTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <BusinessSettingsTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>
 
                         <TabsContent value="landing-page">
-                            <LandingPageTab tenant={tenant} />
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <LandingPageTab tenant={tenant} />
+                            </Suspense>
                         </TabsContent>
 
                         <TabsContent value="districts">
@@ -314,7 +454,9 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <DistrictsTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <DistrictsTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>
@@ -328,7 +470,9 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <ServiceCatalogTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <ServiceCatalogTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>
@@ -342,7 +486,9 @@ export default function TenantDetailPage() {
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <ProductsTab tenant={tenant} />
+                                    <Suspense fallback={<TabLoadingSkeleton />}>
+                                        <ProductsTab tenant={tenant} />
+                                    </Suspense>
                                 </CardContent>
                             </Card>
                         </TabsContent>

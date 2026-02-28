@@ -52,7 +52,7 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
 const PERMISSIONS_BY_CATEGORY: Record<string, (keyof AdminPermissions)[]> = {
     tenants: ['tenants.view', 'tenants.create', 'tenants.edit', 'tenants.delete', 'tenants.manage_settings'],
     templates: ['templates.view', 'templates.create', 'templates.edit', 'templates.delete', 'templates.set_default'],
-    system_admins: ['system_admins.view', 'system_admins.create', 'system_admins.edit', 'system_admins.delete', 'system_admins.manage_permissions'],
+    system_admins: ['system_admins.view', 'system_admins.create', 'system_admins.edit', 'system_admins.delete', 'system_admins.manage_permissions', 'system_admins.manage_security', 'system_admins.bulk_actions'],
     users: ['users.view', 'users.create', 'users.edit', 'users.delete'],
     teams: ['teams.view', 'teams.create', 'teams.edit', 'teams.delete'],
     tickets: ['tickets.view', 'tickets.manage', 'tickets.assign', 'tickets.delete'],

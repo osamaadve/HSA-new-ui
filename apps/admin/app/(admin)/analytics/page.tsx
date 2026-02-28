@@ -21,6 +21,7 @@ import {
   AlertTriangle
 } from 'lucide-react'
 import Link from 'next/link'
+import { AdminProtectedPage } from '@/components/auth/admin-protected-page'
 
 interface DashboardData {
   tickets: {
@@ -46,6 +47,14 @@ interface DashboardData {
 }
 
 export default function AnalyticsPage() {
+  return (
+    <AdminProtectedPage permission="analytics.view">
+      <AnalyticsContent />
+    </AdminProtectedPage>
+  )
+}
+
+function AnalyticsContent() {
   const { user } = useAuth()
   const { canAccess } = useTenantFeatures()
 
@@ -55,14 +64,12 @@ export default function AnalyticsPage() {
   const [refreshing, setRefreshing] = useState(false)
 
   const tenantId = (user?.app_metadata?.tenant_id || user?.user_metadata?.tenant_id) as string | undefined
-  const canViewAnalytics = canAccess('analytics', user?.role) &&
-    ['system_admin', 'support_manager'].includes(user?.role || '')
 
   useEffect(() => {
-    if (canViewAnalytics && tenantId) {
+    if (tenantId) {
       loadAnalytics()
     }
-  }, [timeframe, canViewAnalytics, tenantId])
+  }, [timeframe, tenantId])
 
   const loadAnalytics = async () => {
     try {
@@ -142,22 +149,6 @@ export default function AnalyticsPage() {
     setRefreshing(true)
     await loadAnalytics()
     setRefreshing(false)
-  }
-
-  if (!canViewAnalytics) {
-    return (
-      <div className="container mx-auto py-8">
-        <Card>
-          <CardContent className="flex items-center justify-center py-16">
-            <div className="text-center">
-              <AlertTriangle className="h-12 w-12 mx-auto text-yellow-500 mb-4" />
-              <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
-              <p className="text-muted-foreground">You don't have permission to view analytics.</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
   }
 
   // Transform data for charts

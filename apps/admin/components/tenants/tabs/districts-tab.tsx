@@ -28,6 +28,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface District {
     id: string
@@ -45,6 +46,9 @@ interface DistrictsTabProps {
 
 export function DistrictsTab({ tenant }: DistrictsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteDistricts = hasPermission('tenant_settings.districts_delete')
+    
     const [districts, setDistricts] = useState<District[]>([])
     const [loading, setLoading] = useState(true)
     const [search, setSearch] = useState("")
@@ -162,16 +166,18 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
                             <Pencil className="ml-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => {
-                                setSelectedDistrict(row.original)
-                                setDeleteDialogOpen(true)
-                            }}
-                        >
-                            <Trash2 className="ml-2 h-4 w-4" />
-                            حذف
-                        </DropdownMenuItem>
+                        {canDeleteDistricts && (
+                            <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={() => {
+                                    setSelectedDistrict(row.original)
+                                    setDeleteDialogOpen(true)
+                                }}
+                            >
+                                <Trash2 className="ml-2 h-4 w-4" />
+                                حذف
+                            </DropdownMenuItem>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),

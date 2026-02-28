@@ -11,6 +11,7 @@ import { toast as shadcnToast } from "@/components/ui/use-toast"
 import { ThemeProvider } from 'next-themes'
 import { SWRProvider } from '@/lib/context/swr-provider'
 import { NavigationProvider } from '@/components/layout/navigation-provider'
+import { AdminPermissionsProvider } from '@/lib/contexts/admin-permissions-context'
 
 // ✅ OPTIMIZATION: Lazy load non-critical providers after first paint
 const Toaster = dynamic(
@@ -514,13 +515,15 @@ export function Providers({ children }: ProvidersProps) {
               <LoadingProvider>
                 <ToastProvider>
                   <AuthProvider>
-                    {showNotifications ? (
-                      <NotificationToastProvider>
-                        {children}
-                      </NotificationToastProvider>
-                    ) : (
-                      children
-                    )}
+                    <AdminPermissionsProvider>
+                      {showNotifications ? (
+                        <NotificationToastProvider>
+                          {children}
+                        </NotificationToastProvider>
+                      ) : (
+                        children
+                      )}
+                    </AdminPermissionsProvider>
                   </AuthProvider>
                 </ToastProvider>
               </LoadingProvider>

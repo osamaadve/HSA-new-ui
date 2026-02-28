@@ -28,6 +28,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface UserManagementTabProps {
     tenant: Tenant
@@ -35,6 +36,9 @@ interface UserManagementTabProps {
 
 export function UserManagementTab({ tenant }: UserManagementTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteUsers = hasPermission('tenant_settings.users_delete')
+    
     const [users, setUsers] = useState<TenantUser[]>([])
     const [loading, setLoading] = useState(true)
     const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -207,12 +211,14 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => handleEdit(user)}>تعديل التفاصيل</DropdownMenuItem>
-                            <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => handleDeactivate(user.id)}
-                            >
-                                إلغاء التفعيل
-                            </DropdownMenuItem>
+                            {canDeleteUsers && (
+                                <DropdownMenuItem
+                                    className="text-red-600"
+                                    onClick={() => handleDeactivate(user.id)}
+                                >
+                                    إلغاء التفعيل
+                                </DropdownMenuItem>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )

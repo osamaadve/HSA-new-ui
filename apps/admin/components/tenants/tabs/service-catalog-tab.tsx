@@ -36,6 +36,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 // Section codes for civil services
 const SECTION_CODES = [
@@ -83,6 +84,9 @@ interface ServiceCatalogTabProps {
 
 export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteCategories = hasPermission('tenant_settings.categories_delete')
+    
     const [services, setServices] = useState<ServiceCatalogEntry[]>([])
     const [loading, setLoading] = useState(true)
     const [search, setSearch] = useState("")
@@ -280,17 +284,21 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                             <BookOpen className="ml-2 h-4 w-4" />
                             {generatingArticle === row.original.id ? "جاري الإنشاء..." : "إنشاء مقالة KB"}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => {
-                                setSelectedService(row.original)
-                                setDeleteDialogOpen(true)
-                            }}
-                        >
-                            <Trash2 className="ml-2 h-4 w-4" />
-                            حذف
-                        </DropdownMenuItem>
+                        {canDeleteCategories && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    className="text-destructive"
+                                    onClick={() => {
+                                        setSelectedService(row.original)
+                                        setDeleteDialogOpen(true)
+                                    }}
+                                >
+                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    حذف
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),

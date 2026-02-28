@@ -12,11 +12,51 @@
 | Component                       | Status      | File Location                                    |
 | ------------------------------- | ----------- | ------------------------------------------------ |
 | `useAdminPermissions` hook      | ✅ Complete | `lib/hooks/use-admin-permissions.ts`             |
+| `AdminPermissionsProvider`      | ✅ Complete | `lib/contexts/admin-permissions-context.tsx`     |
 | `AdminPermissionGate`           | ✅ Complete | `components/auth/admin-permission-gate.tsx`      |
 | `AdminPermissionButton`         | ✅ Complete | `components/auth/admin-permission-button.tsx`    |
 | `AdminProtectedPage`            | ✅ Complete | `components/auth/admin-protected-page.tsx`       |
 | `withPermissionCheck` API guard | ✅ Complete | `lib/auth/api-permission-guard.ts`               |
 | Index exports                   | ✅ Complete | `components/auth/index.ts`, `lib/hooks/index.ts` |
+
+### Permission Caching Architecture
+
+Permissions are fetched **once** after authentication and cached globally:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  AdminPermissionsProvider (in app/providers.tsx)                │
+│  ├── Fetches permissions ONCE after auth completes              │
+│  ├── Caches in React Context (5-minute cache duration)          │
+│  ├── Provides refreshPermissions() for manual refresh           │
+│  └── Auto-clears cache on logout                                │
+├─────────────────────────────────────────────────────────────────┤
+│  useAdminPermissions() hook                                     │
+│  ├── Reads from cached context (NO DB call)                     │
+│  ├── All components share the same cached data                  │
+│  └── Provides hasPermission, hasAnyPermission, etc.             │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Key Files:**
+
+- `lib/contexts/admin-permissions-context.tsx` - Context provider with caching
+- `lib/hooks/use-admin-permissions.ts` - Hook that reads from context
+- `app/providers.tsx` - Where `AdminPermissionsProvider` is mounted
+
+### New System Admin Permissions (Feb 2026)
+
+Two additional permissions have been added for system admin management:
+
+| Permission Key                  | Description                             | API Routes Protected                                |
+| ------------------------------- | --------------------------------------- | --------------------------------------------------- |
+| `system_admins.manage_security` | MFA and password reset management       | `[id]/mfa/route.ts`, `[id]/reset-password/route.ts` |
+| `system_admins.bulk_actions`    | Bulk activate/suspend/delete operations | `bulk/route.ts`                                     |
+
+**UI Components Updated:**
+
+- `admin-details-panel.tsx` - Security tab actions disabled without `manage_security`
+- `bulk-actions-toolbar.tsx` - Toolbar hidden without `bulk_actions`
 
 ---
 
@@ -62,20 +102,20 @@
 
 All permissions follow the pattern: `{resource}.{action}`
 
-| Resource            | Actions                                        | Example Keys                       |
-| ------------------- | ---------------------------------------------- | ---------------------------------- |
-| `tenants`           | view, create, edit, delete, manage_settings    | `tenants.view`, `tenants.delete`   |
-| `templates`         | view, create, edit, delete, set_default        | `templates.create`                 |
-| `system_admins`     | view, create, edit, delete, manage_permissions | `system_admins.manage_permissions` |
-| `users`             | view, create, edit, delete                     | `users.edit`                       |
-| `teams`             | view, create, edit, delete                     | `teams.delete`                     |
-| `tickets`           | view, manage, assign, delete                   | `tickets.assign`                   |
-| `analytics`         | view, export                                   | `analytics.export`                 |
-| `billing`           | view, manage                                   | `billing.manage`                   |
-| `settings`          | view, edit                                     | `settings.edit`                    |
-| `activity_logs`     | view, export                                   | `activity_logs.view`               |
-| `tenant_settings.*` | Various sub-permissions                        | `tenant_settings.users_delete`     |
-| `global_users`      | view, manage                                   | `global_users.manage`              |
+| Resource            | Actions                                                                       | Example Keys                     |
+| ------------------- | ----------------------------------------------------------------------------- | -------------------------------- |
+| `tenants`           | view, create, edit, delete, manage_settings                                   | `tenants.view`, `tenants.delete` |
+| `templates`         | view, create, edit, delete, set_default                                       | `templates.create`               |
+| `system_admins`     | view, create, edit, delete, manage_permissions, manage_security, bulk_actions | `system_admins.manage_security`  |
+| `users`             | view, create, edit, delete                                                    | `users.edit`                     |
+| `teams`             | view, create, edit, delete                                                    | `teams.delete`                   |
+| `tickets`           | view, manage, assign, delete                                                  | `tickets.assign`                 |
+| `analytics`         | view, export                                                                  | `analytics.export`               |
+| `billing`           | view, manage                                                                  | `billing.manage`                 |
+| `settings`          | view, edit                                                                    | `settings.edit`                  |
+| `activity_logs`     | view, export                                                                  | `activity_logs.view`             |
+| `tenant_settings.*` | Various sub-permissions                                                       | `tenant_settings.users_delete`   |
+| `global_users`      | view, manage                                                                  | `global_users.manage`            |
 
 ---
 
@@ -266,6 +306,291 @@ export default function NewPage() {
   );
 }
 ```
+
+---
+
+## 2.5 Adding New Permissions - Complete Guide
+
+> **AI ASSISTANT CHECKLIST**: When adding a new feature that requires permissions, follow ALL steps below in order.
+
+### Step 1: Define Permission Key Convention
+
+Follow the pattern: `{resource}.{action}`
+
+Examples:
+
+- `reports.view`, `reports.export`, `reports.delete`
+- `integrations.configure`, `integrations.delete`
+- `system_admins.manage_security`, `system_admins.bulk_actions`
+
+### Step 2: Update TypeScript Type Definition
+
+**File**: `apps/admin/lib/types/system-admin.ts`
+
+Add the new permission keys to the `AdminPermissions` interface:
+
+```typescript
+export interface AdminPermissions {
+  // ... existing permissions ...
+
+  // NEW: Add your permission keys here
+  "new_feature.view": boolean;
+  "new_feature.create": boolean;
+  "new_feature.edit": boolean;
+  "new_feature.delete": boolean;
+}
+```
+
+### Step 3: Update Permission Presets
+
+**File**: `apps/admin/lib/types/system-admin.ts`
+
+Add the new permissions to ALL preset objects:
+
+```typescript
+// SUPER_ADMIN_PRESET - full access
+export const SUPER_ADMIN_PRESET: AdminPermissions = {
+  // ... existing ...
+  "new_feature.view": true,
+  "new_feature.create": true,
+  "new_feature.edit": true,
+  "new_feature.delete": true,
+};
+
+// ADMIN_PRESET - standard access
+export const ADMIN_PRESET: AdminPermissions = {
+  // ... existing ...
+  "new_feature.view": true,
+  "new_feature.create": true,
+  "new_feature.edit": true,
+  "new_feature.delete": false, // Usually restricted
+};
+
+// SUPPORT_PRESET - limited access
+export const SUPPORT_PRESET: AdminPermissions = {
+  // ... existing ...
+  "new_feature.view": true,
+  "new_feature.create": false,
+  "new_feature.edit": false,
+  "new_feature.delete": false,
+};
+
+// VIEWER_PRESET - read-only
+export const VIEWER_PRESET: AdminPermissions = {
+  // ... existing ...
+  "new_feature.view": true,
+  "new_feature.create": false,
+  "new_feature.edit": false,
+  "new_feature.delete": false,
+};
+```
+
+### Step 4: Add Permission Labels
+
+**File**: `apps/admin/lib/types/system-admin.ts`
+
+Add human-readable labels for the UI:
+
+```typescript
+export const PERMISSION_LABELS: Record<
+  keyof AdminPermissions,
+  { en: string; ar: string }
+> = {
+  // ... existing ...
+  "new_feature.view": { en: "View New Feature", ar: "عرض الميزة الجديدة" },
+  "new_feature.create": {
+    en: "Create New Feature",
+    ar: "إنشاء الميزة الجديدة",
+  },
+  "new_feature.edit": { en: "Edit New Feature", ar: "تعديل الميزة الجديدة" },
+  "new_feature.delete": { en: "Delete New Feature", ar: "حذف الميزة الجديدة" },
+};
+```
+
+### Step 5: Update Permission Editor Categories
+
+**File**: `apps/admin/components/system-admins/admin-permissions-editor.tsx`
+
+Add the new permissions to the appropriate category in `PERMISSION_CATEGORIES`:
+
+```typescript
+const PERMISSION_CATEGORIES: Record<string, PermissionKey[]> = {
+  // ... existing categories ...
+
+  // Add to existing category OR create new category
+  new_feature: [
+    "new_feature.view",
+    "new_feature.create",
+    "new_feature.edit",
+    "new_feature.delete",
+  ],
+};
+```
+
+### Step 6: Update Permission Presets Manager
+
+**File**: `apps/admin/components/system-admins/permission-presets-manager.tsx`
+
+Add the new permissions to the `newPreset` state initialization (appears TWICE in file):
+
+```typescript
+const [newPreset, setNewPreset] = useState<Partial<PermissionPreset>>({
+  name: "",
+  name_ar: "",
+  permissions: {
+    // ... existing permissions ...
+    "new_feature.view": false,
+    "new_feature.create": false,
+    "new_feature.edit": false,
+    "new_feature.delete": false,
+  },
+});
+```
+
+**IMPORTANT**: Search for all instances where permissions are initialized as objects and add the new keys.
+
+### Step 7: Create Database Migration
+
+**File**: `supabase/migrations/YYYYMMDD_add_new_feature_permissions.sql`
+
+```sql
+-- =====================================================
+-- ADD NEW FEATURE PERMISSIONS
+-- Migration: YYYYMMDD_add_new_feature_permissions.sql
+-- =====================================================
+
+-- 1. Add new permission definitions
+INSERT INTO public.permission_definitions (key, name, name_ar, description, description_ar, category, category_ar, sort_order)
+VALUES
+  ('new_feature.view', 'View New Feature', 'عرض الميزة الجديدة', 'Ability to view new feature', 'القدرة على عرض الميزة الجديدة', 'new_feature', 'الميزة الجديدة', 1501),
+  ('new_feature.create', 'Create New Feature', 'إنشاء الميزة الجديدة', 'Ability to create new feature items', 'القدرة على إنشاء عناصر الميزة الجديدة', 'new_feature', 'الميزة الجديدة', 1502),
+  ('new_feature.edit', 'Edit New Feature', 'تعديل الميزة الجديدة', 'Ability to edit new feature items', 'القدرة على تعديل عناصر الميزة الجديدة', 'new_feature', 'الميزة الجديدة', 1503),
+  ('new_feature.delete', 'Delete New Feature', 'حذف الميزة الجديدة', 'Ability to delete new feature items', 'القدرة على حذف عناصر الميزة الجديدة', 'new_feature', 'الميزة الجديدة', 1504)
+ON CONFLICT (key) DO UPDATE SET
+  name = EXCLUDED.name,
+  name_ar = EXCLUDED.name_ar,
+  description = EXCLUDED.description,
+  description_ar = EXCLUDED.description_ar,
+  sort_order = EXCLUDED.sort_order;
+
+-- 2. Update system_roles to include new permissions
+UPDATE public.system_roles
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": true, "new_feature.edit": true, "new_feature.delete": true}'::jsonb,
+    updated_at = NOW()
+WHERE name = 'super_admin';
+
+UPDATE public.system_roles
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": true, "new_feature.edit": true, "new_feature.delete": false}'::jsonb,
+    updated_at = NOW()
+WHERE name = 'admin';
+
+UPDATE public.system_roles
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": false, "new_feature.edit": false, "new_feature.delete": false}'::jsonb,
+    updated_at = NOW()
+WHERE name = 'support';
+
+-- 3. Update existing super_admin users to have new permissions
+UPDATE public.system_admins
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": true, "new_feature.edit": true, "new_feature.delete": true}'::jsonb,
+    updated_at = NOW()
+WHERE admin_level = 'super_admin' AND deleted_at IS NULL;
+
+-- 4. Update existing admin users
+UPDATE public.system_admins
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": true, "new_feature.edit": true, "new_feature.delete": false}'::jsonb,
+    updated_at = NOW()
+WHERE admin_level = 'admin' AND deleted_at IS NULL;
+
+-- 5. Update existing support users
+UPDATE public.system_admins
+SET permissions = permissions || '{"new_feature.view": true, "new_feature.create": false, "new_feature.edit": false, "new_feature.delete": false}'::jsonb,
+    updated_at = NOW()
+WHERE admin_level = 'support' AND deleted_at IS NULL;
+```
+
+**Run migration**: Execute via Supabase Dashboard SQL Editor or `npx supabase db push`
+
+### Step 8: Protect API Routes
+
+**File**: `apps/admin/app/api/admin/new-feature/route.ts`
+
+```typescript
+import { withPermissionCheck } from "@/lib/auth/api-permission-guard";
+
+export const GET = withPermissionCheck(
+  "new_feature.view",
+  async (req, { admin, supabase }) => {
+    // Handler logic
+  },
+);
+
+export const POST = withPermissionCheck(
+  "new_feature.create",
+  async (req, { admin, supabase }) => {
+    // Handler logic
+  },
+);
+```
+
+### Step 9: Add UI Permission Checks
+
+**Pattern A - Hide elements:**
+
+```tsx
+<AdminPermissionGate permission="new_feature.create">
+  <Button>إنشاء جديد</Button>
+</AdminPermissionGate>
+```
+
+**Pattern B - Disable with tooltip:**
+
+```tsx
+<AdminPermissionGate permission="new_feature.delete" fallback="disable">
+  <Button variant="destructive">حذف</Button>
+</AdminPermissionGate>
+```
+
+**Pattern C - Programmatic check:**
+
+```tsx
+const { hasPermission } = useAdminPermissions();
+
+if (hasPermission("new_feature.edit")) {
+  // Show edit form
+}
+```
+
+### Step 10: Update Documentation
+
+Add the new permission keys to:
+
+1. This guide's permission key reference table (Section 2.3)
+2. The architecture overview table (Section 1)
+
+---
+
+### Quick Reference: Files to Update
+
+| Step | File Path                                                 | Action                                             |
+| ---- | --------------------------------------------------------- | -------------------------------------------------- |
+| 1    | -                                                         | Define permission key naming                       |
+| 2    | `lib/types/system-admin.ts`                               | Add to `AdminPermissions` interface                |
+| 3    | `lib/types/system-admin.ts`                               | Add to ALL preset objects                          |
+| 4    | `lib/types/system-admin.ts`                               | Add to `PERMISSION_LABELS`                         |
+| 5    | `components/system-admins/admin-permissions-editor.tsx`   | Add to `PERMISSION_CATEGORIES`                     |
+| 6    | `components/system-admins/permission-presets-manager.tsx` | Add to `newPreset` state (2 places)                |
+| 7    | `supabase/migrations/YYYYMMDD_*.sql`                      | Create and run migration                           |
+| 8    | `app/api/admin/*/route.ts`                                | Add `withPermissionCheck` guards                   |
+| 9    | UI components                                             | Add `AdminPermissionGate` or `useAdminPermissions` |
+| 10   | `Doc/System users/permissions_implementation_guide.md`    | Update documentation                               |
+
+### Common Mistakes to Avoid
+
+1. **Missing preset updates**: Ensure ALL 4 presets are updated, not just super_admin
+2. **Missing migration**: Database won't have the new permissions for existing users
+3. **Forgetting permission-presets-manager.tsx**: Has TWO places to update
+4. **Not running migration**: Super admins will get 403 errors when trying to edit permissions
+5. **Inconsistent key naming**: Always use `resource.action` pattern
 
 ---
 

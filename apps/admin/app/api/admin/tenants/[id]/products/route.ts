@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 const createProductSchema = z.object({
@@ -45,8 +46,11 @@ const createProductSchema = z.object({
 /**
  * GET /api/admin/tenants/[id]/products
  * List all products for a tenant
+ * Requires: tenant_settings.products permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.products',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const searchParams = request.nextUrl.searchParams
@@ -92,13 +96,18 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * POST /api/admin/tenants/[id]/products
  * Create a new product
+ * Requires: tenant_settings.products permission
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const POST = withPermissionCheck(
+  'tenant_settings.products',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -179,4 +188,6 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)

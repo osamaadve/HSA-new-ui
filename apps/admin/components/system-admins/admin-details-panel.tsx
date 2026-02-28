@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Image from "next/image"
 import { format } from "date-fns"
 import { ar } from "date-fns/locale"
@@ -18,6 +18,8 @@ import {
     CheckCircle,
     XCircle,
     AlertTriangle,
+    Lock,
+    Save,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -38,6 +40,7 @@ import {
 import { SystemAdmin } from "@/lib/types/system-admin"
 import { AdminPermissionsEditor } from "./admin-permissions-editor"
 import { AdminActivityLog } from "./admin-activity-log"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface AdminDetailsPanelProps {
     admin: SystemAdmin
@@ -46,6 +49,7 @@ interface AdminDetailsPanelProps {
 
 export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) {
     const { toast } = useToast()
+    const { currentAdmin, hasPermission, isLoading: permissionsLoading } = useAdminPermissions()
     const [loading, setLoading] = useState(false)
     const [activeTab, setActiveTab] = useState("overview")
     
@@ -56,6 +60,27 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
     
     // MFA state
     const [mfaLoading, setMfaLoading] = useState(false)
+    
+    // Local permissions state (for editing without immediate save)
+    const [localPermissions, setLocalPermissions] = useState(admin.permissions)
+    const [permissionsModified, setPermissionsModified] = useState(false)
+    
+    // Reset local permissions when admin changes
+    useEffect(() => {
+        setLocalPermissions(admin.permissions)
+        setPermissionsModified(false)
+    }, [admin.permissions])
+    
+    // Handle local permission changes
+    const handleLocalPermissionChange = (newPermissions: typeof admin.permissions) => {
+        setLocalPermissions(newPermissions)
+        setPermissionsModified(true)
+    }
+
+    // Check if current admin is editing their own permissions
+    const isSelfEdit = currentAdmin?.id === admin.id
+    const canManagePermissions = hasPermission('system_admins.manage_permissions')
+    const canManageSecurity = hasPermission('system_admins.manage_security')
 
     const handleSendResetEmail = async () => {
         try {
@@ -375,15 +400,120 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
 
                 {/* Permissions Tab */}
                 <TabsContent value="permissions" className="mt-4">
-                    <AdminPermissionsEditor
-                        permissions={admin.permissions}
-                        onChange={handlePermissionsUpdate}
-                        adminLevel={admin.admin_level}
-                        disabled={loading}
-                    />
-                    {loading && (
-                        <div className="flex items-center justify-center py-4">
-                            <Loader2 className="h-5 w-5 animate-spin" />
+                    {permissionsLoading ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                    الصلاحيات
+                                </CardTitle>
+                                <CardDescription>
+                                    جاري التحقق من الصلاحيات...
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="animate-pulse space-y-4">
+                                    <div className="h-8 bg-muted rounded" />
+                                    <div className="h-8 bg-muted rounded" />
+                                    <div className="h-8 bg-muted rounded" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ) : isSelfEdit ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Shield className="h-5 w-5 text-amber-600" />
+                                    الصلاحيات
+                                </CardTitle>
+                                <CardDescription>
+                                    لا يمكنك تعديل صلاحياتك الخاصة
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                                    <Lock className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                                    <div>
+                                        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                                            تعديل الصلاحيات الخاصة غير مسموح
+                                        </p>
+                                        <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                                            لأسباب أمنية، لا يمكنك تعديل صلاحياتك الخاصة. يرجى التواصل مع مسؤول نظام آخر لتعديل صلاحياتك.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="mt-4 opacity-50 pointer-events-none">
+                                    <AdminPermissionsEditor
+                                        permissions={admin.permissions}
+                                        onChange={() => {}}
+                                        adminLevel={admin.admin_level}
+                                        disabled={true}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ) : !canManagePermissions ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Shield className="h-5 w-5 text-muted-foreground" />
+                                    الصلاحيات
+                                </CardTitle>
+                                <CardDescription>
+                                    لا تملك صلاحية إدارة الصلاحيات
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center gap-3 p-4 bg-muted/50 border rounded-lg">
+                                    <Lock className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                                    <p className="text-sm text-muted-foreground">
+                                        لا تملك صلاحية إدارة صلاحيات المسؤولين. يرجى التواصل مع مسؤول النظام.
+                                    </p>
+                                </div>
+                                <div className="mt-4 opacity-50 pointer-events-none">
+                                    <AdminPermissionsEditor
+                                        permissions={admin.permissions}
+                                        onChange={() => {}}
+                                        adminLevel={admin.admin_level}
+                                        disabled={true}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="space-y-4">
+                            <AdminPermissionsEditor
+                                permissions={localPermissions}
+                                onChange={handleLocalPermissionChange}
+                                adminLevel={admin.admin_level}
+                                disabled={loading}
+                            />
+                            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    {permissionsModified ? (
+                                        <>
+                                            <AlertTriangle className="h-4 w-4 text-amber-500" />
+                                            <span>لديك تغييرات غير محفوظة</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <CheckCircle className="h-4 w-4 text-green-500" />
+                                            <span>جميع التغييرات محفوظة</span>
+                                        </>
+                                    )}
+                                </div>
+                                <Button
+                                    onClick={() => handlePermissionsUpdate(localPermissions)}
+                                    disabled={loading || !permissionsModified}
+                                >
+                                    {loading ? (
+                                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Save className="ml-2 h-4 w-4" />
+                                    )}
+                                    حفظ الصلاحيات
+                                </Button>
+                            </div>
                         </div>
                     )}
                 </TabsContent>
@@ -406,7 +536,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                 <Button
                                     variant="outline"
                                     onClick={handleSendResetEmail}
-                                    disabled={passwordLoading}
+                                    disabled={passwordLoading || !canManageSecurity}
                                 >
                                     {passwordLoading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
                                     إرسال رابط
@@ -419,7 +549,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                         تعيين كلمة مرور جديدة مباشرة للمسؤول
                                     </p>
                                 </div>
-                                <Button onClick={() => setShowPasswordModal(true)}>
+                                <Button onClick={() => setShowPasswordModal(true)} disabled={!canManageSecurity}>
                                     تعيين كلمة المرور
                                 </Button>
                             </div>
@@ -447,7 +577,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                 <Switch
                                     checked={admin.mfa_enabled}
                                     onCheckedChange={(checked) => handleMfaAction(checked ? 'enable' : 'disable')}
-                                    disabled={mfaLoading}
+                                    disabled={mfaLoading || !canManageSecurity}
                                 />
                             </div>
                             {admin.mfa_enabled && (
@@ -461,7 +591,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                     <Button
                                         variant="outline"
                                         onClick={() => handleMfaAction('reset')}
-                                        disabled={mfaLoading}
+                                        disabled={mfaLoading || !canManageSecurity}
                                     >
                                         {mfaLoading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
                                         إعادة تعيين

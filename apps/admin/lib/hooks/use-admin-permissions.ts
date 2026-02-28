@@ -4,11 +4,12 @@
 // SYSTEM ADMIN PERMISSIONS HOOK
 // =====================================================
 // Hook for checking granular system admin permissions
-// Uses the AdminPermissions from system_admins table
+// Uses cached permissions from AdminPermissionsContext
+// Single DB fetch, shared across all components
 // =====================================================
 
-import { useCallback, useMemo, useState, useEffect } from 'react'
-import { useAuth, useSupabase } from '@/app/providers'
+import { useCallback, useMemo } from 'react'
+import { useAdminPermissionsContext } from '@/lib/contexts/admin-permissions-context'
 import type { AdminPermissions, SystemAdmin } from '@/lib/types/system-admin'
 
 export type PermissionKey = keyof AdminPermissions
@@ -59,48 +60,8 @@ const ROUTE_PERMISSIONS: Record<string, PermissionKey | PermissionKey[]> = {
 }
 
 export function useAdminPermissions(): UseAdminPermissionsReturn {
-  const { user, loading: authLoading } = useAuth()
-  const supabase = useSupabase()
-  const [currentAdmin, setCurrentAdmin] = useState<SystemAdmin | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  // Fetch admin data with permissions
-  const fetchAdminPermissions = useCallback(async () => {
-    if (!user?.id) {
-      setCurrentAdmin(null)
-      setIsLoading(false)
-      return
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('system_admins')
-        .select('*')
-        .eq('auth_user_id', user.id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .single()
-
-      if (error) {
-        console.error('Failed to fetch admin permissions:', error)
-        setCurrentAdmin(null)
-      } else {
-        setCurrentAdmin(data as SystemAdmin)
-      }
-    } catch (err) {
-      console.error('Error fetching admin permissions:', err)
-      setCurrentAdmin(null)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [user?.id, supabase])
-
-  // Fetch permissions on mount and when user changes
-  useEffect(() => {
-    if (!authLoading) {
-      fetchAdminPermissions()
-    }
-  }, [authLoading, fetchAdminPermissions])
+  // Use cached permissions from context (single DB fetch, shared state)
+  const { currentAdmin, isLoading, refreshPermissions } = useAdminPermissionsContext()
 
   // Check if user has a specific permission
   const hasPermission = useCallback((permission: PermissionKey): boolean => {
@@ -188,9 +149,9 @@ export function useAdminPermissions(): UseAdminPermissionsReturn {
     permissions,
     adminLevel,
     currentAdmin,
-    isLoading: authLoading || isLoading,
+    isLoading,
     isSystemAdmin,
-    refreshPermissions: fetchAdminPermissions,
+    refreshPermissions,
   }
 }
 

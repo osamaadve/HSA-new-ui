@@ -2,20 +2,21 @@
 // SYSTEM ADMIN ACTIVITY LOG API (Global)
 // =====================================================
 // Endpoints for viewing all admin activity logs
-// Protected: Requires super_admin role
+// Protected: Requires activity_logs.view permission
 // =====================================================
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSuperAdminContext } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { errorResponse } from '@/lib/security/api-helpers'
 
 /**
  * GET /api/admin/system-admins/activity
  * Get all system admin activity logs
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const GET = withSuperAdminContext(async (request, _context) => {
+export const GET = withPermissionCheck(
+  'activity_logs.view',
+  async (request) => {
   try {
     const supabase = createSupabaseAdminClient()
 

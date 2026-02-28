@@ -54,6 +54,8 @@ export interface AdminPermissions {
   'system_admins.edit': boolean
   'system_admins.delete': boolean
   'system_admins.manage_permissions': boolean
+  'system_admins.manage_security': boolean  // MFA and password management
+  'system_admins.bulk_actions': boolean     // Bulk operations on admins
   // User Permissions
   'users.view': boolean
   'users.create': boolean
@@ -242,7 +244,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
     permissions: {
       'tenants.view': true, 'tenants.create': true, 'tenants.edit': true, 'tenants.delete': true, 'tenants.manage_settings': true,
       'templates.view': true, 'templates.create': true, 'templates.edit': true, 'templates.delete': true, 'templates.set_default': true,
-      'system_admins.view': true, 'system_admins.create': true, 'system_admins.edit': true, 'system_admins.delete': true, 'system_admins.manage_permissions': true,
+      'system_admins.view': true, 'system_admins.create': true, 'system_admins.edit': true, 'system_admins.delete': true, 'system_admins.manage_permissions': true, 'system_admins.manage_security': true, 'system_admins.bulk_actions': true,
       'users.view': true, 'users.create': true, 'users.edit': true, 'users.delete': true,
       'teams.view': true, 'teams.create': true, 'teams.edit': true, 'teams.delete': true,
       'tickets.view': true, 'tickets.manage': true, 'tickets.assign': true, 'tickets.delete': true,
@@ -274,7 +276,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
     permissions: {
       'tenants.view': true, 'tenants.create': true, 'tenants.edit': true, 'tenants.delete': false, 'tenants.manage_settings': true,
       'templates.view': true, 'templates.create': true, 'templates.edit': true, 'templates.delete': false, 'templates.set_default': false,
-      'system_admins.view': true, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false,
+      'system_admins.view': true, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false, 'system_admins.manage_security': false, 'system_admins.bulk_actions': false,
       'users.view': true, 'users.create': true, 'users.edit': true, 'users.delete': false,
       'teams.view': true, 'teams.create': true, 'teams.edit': true, 'teams.delete': false,
       'tickets.view': true, 'tickets.manage': true, 'tickets.assign': true, 'tickets.delete': false,
@@ -306,7 +308,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
     permissions: {
       'tenants.view': true, 'tenants.create': false, 'tenants.edit': false, 'tenants.delete': false, 'tenants.manage_settings': false,
       'templates.view': true, 'templates.create': false, 'templates.edit': false, 'templates.delete': false, 'templates.set_default': false,
-      'system_admins.view': false, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false,
+      'system_admins.view': false, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false, 'system_admins.manage_security': false, 'system_admins.bulk_actions': false,
       'users.view': true, 'users.create': false, 'users.edit': false, 'users.delete': false,
       'teams.view': true, 'teams.create': false, 'teams.edit': false, 'teams.delete': false,
       'tickets.view': true, 'tickets.manage': true, 'tickets.assign': true, 'tickets.delete': false,
@@ -338,7 +340,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
     permissions: {
       'tenants.view': true, 'tenants.create': false, 'tenants.edit': false, 'tenants.delete': false, 'tenants.manage_settings': false,
       'templates.view': true, 'templates.create': false, 'templates.edit': false, 'templates.delete': false, 'templates.set_default': false,
-      'system_admins.view': false, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false,
+      'system_admins.view': false, 'system_admins.create': false, 'system_admins.edit': false, 'system_admins.delete': false, 'system_admins.manage_permissions': false, 'system_admins.manage_security': false, 'system_admins.bulk_actions': false,
       'users.view': true, 'users.create': false, 'users.edit': false, 'users.delete': false,
       'teams.view': true, 'teams.create': false, 'teams.edit': false, 'teams.delete': false,
       'tickets.view': true, 'tickets.manage': false, 'tickets.assign': false, 'tickets.delete': false,
@@ -384,6 +386,8 @@ export const PERMISSION_LABELS: Record<string, { en: string; ar: string; descrip
   'system_admins.edit': { en: 'Edit System Admins', ar: 'تعديل مسؤولي النظام', description: 'Edit system administrator details', category: 'system_admins' },
   'system_admins.delete': { en: 'Delete System Admins', ar: 'حذف مسؤولي النظام', description: 'Revoke system administrator access', category: 'system_admins' },
   'system_admins.manage_permissions': { en: 'Manage Admin Permissions', ar: 'إدارة صلاحيات المسؤولين', description: 'Modify system administrator permissions', category: 'system_admins' },
+  'system_admins.manage_security': { en: 'Manage Admin Security', ar: 'إدارة أمان المسؤولين', description: 'Manage MFA and password resets', category: 'system_admins' },
+  'system_admins.bulk_actions': { en: 'Bulk Admin Actions', ar: 'إجراءات جماعية', description: 'Perform bulk operations on admins', category: 'system_admins' },
   // User Permissions
   'users.view': { en: 'View Users', ar: 'عرض المستخدمين', description: 'View global users list', category: 'users' },
   'users.create': { en: 'Create Users', ar: 'إنشاء مستخدمين', description: 'Create new users', category: 'users' },

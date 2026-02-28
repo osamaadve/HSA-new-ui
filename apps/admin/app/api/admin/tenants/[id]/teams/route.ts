@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // Validation schema for escalation settings
@@ -49,8 +50,12 @@ const querySchema = z.object({
  * - offset: number (default 0)
  * - search: string (searches name and description)
  * - status: boolean (is_active filter)
+ * 
+ * Requires: tenant_settings.teams permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.teams',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const { searchParams } = new URL(request.url)
@@ -118,7 +123,9 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * POST /api/admin/tenants/[id]/teams
@@ -137,8 +144,12 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
  *     notify_on_incoming_escalation: ('manager' | 'all_agents')[]
  *   }
  * - is_active: boolean (optional, default true)
+ * 
+ * Requires: tenant_settings.teams permission
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const POST = withPermissionCheck(
+  'tenant_settings.teams',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -205,4 +216,6 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)

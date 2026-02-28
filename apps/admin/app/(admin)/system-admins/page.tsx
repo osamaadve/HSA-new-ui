@@ -11,6 +11,7 @@ import { PermissionPresetsManager } from "@/components/system-admins/permission-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SystemAdmin } from "@/lib/types/system-admin"
 import { useToast } from "@/components/ui/use-toast"
+import { AdminProtectedPage } from "@/components/auth/admin-protected-page"
 
 /**
  * System Admins Page
@@ -57,52 +58,54 @@ export default function SystemAdminsPage() {
   }, [fetchAdmins])
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Shield className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">إدارة مسؤولي النظام</h2>
-        </div>
-        <CreateAdminModal onSuccess={handleRefresh} />
-      </div>
-
-      <AdminStatsCards refreshTrigger={refreshTrigger} />
-
-      <Tabs defaultValue="admins" className="w-full">
-        <TabsList>
-          <TabsTrigger value="admins">قائمة المسؤولين</TabsTrigger>
-          <TabsTrigger value="activity">سجل النشاط</TabsTrigger>
-          <TabsTrigger value="presets">قوالب الصلاحيات</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="admins" className="mt-4">
-          <div className="rounded-md border bg-card shadow-sm">
-            <div className="p-6">
-              {loading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                </div>
-              ) : (
-                <SystemAdminsTable data={admins} onRefresh={handleRefresh} />
-              )}
-            </div>
+    <AdminProtectedPage permission="system_admins.view">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-semibold">إدارة مسؤولي النظام</h2>
           </div>
-        </TabsContent>
+          <CreateAdminModal onSuccess={handleRefresh} />
+        </div>
 
-        <TabsContent value="activity" className="mt-4">
-          <AdminActivityLog
-            showFilters={true}
-            showExport={true}
-            limit={20}
-            title="سجل نشاط المسؤولين"
-            description="عرض جميع الأنشطة والإجراءات التي قام بها مسؤولو النظام"
-          />
-        </TabsContent>
+        <AdminStatsCards refreshTrigger={refreshTrigger} />
 
-        <TabsContent value="presets" className="mt-4">
-          <PermissionPresetsManager />
-        </TabsContent>
-      </Tabs>
-    </div>
+        <Tabs defaultValue="admins" className="w-full">
+          <TabsList>
+            <TabsTrigger value="admins">قائمة المسؤولين</TabsTrigger>
+            <TabsTrigger value="activity">سجل النشاط</TabsTrigger>
+            <TabsTrigger value="presets">قوالب الصلاحيات</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="admins" className="mt-4">
+            <div className="rounded-md border bg-card shadow-sm">
+              <div className="p-6">
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  </div>
+                ) : (
+                  <SystemAdminsTable data={admins} onRefresh={handleRefresh} />
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="activity" className="mt-4">
+            <AdminActivityLog
+              showFilters={true}
+              showExport={true}
+              limit={20}
+              title="سجل نشاط المسؤولين"
+              description="عرض جميع الأنشطة والإجراءات التي قام بها مسؤولو النظام"
+            />
+          </TabsContent>
+
+          <TabsContent value="presets" className="mt-4">
+            <PermissionPresetsManager />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </AdminProtectedPage>
   )
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 const ticketSettingsSchema = z.object({
@@ -17,7 +18,13 @@ const ticketSettingsSchema = z.object({
     allow_customer_team_selection: z.boolean().optional(),
 })
 
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+/**
+ * GET /api/admin/tenants/[id]/ticket-settings
+ * Requires: tenant_settings.tickets permission
+ */
+export const GET = withPermissionCheck(
+  'tenant_settings.tickets',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -53,9 +60,17 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
         console.error('API Error:', error)
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
-})
+}),
+{ logAccess: true }
+)
 
-export const PUT = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+/**
+ * PUT /api/admin/tenants/[id]/ticket-settings
+ * Requires: tenant_settings.tickets permission
+ */
+export const PUT = withPermissionCheck(
+  'tenant_settings.tickets',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -86,4 +101,6 @@ export const PUT = withSystemAdminContext(async (request: NextRequest, context, 
         }
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
-})
+}),
+{ logAccess: true }
+)

@@ -2,12 +2,12 @@
 // SYSTEM ADMIN BULK OPERATIONS API
 // =====================================================
 // Endpoints for bulk operations on system administrators
-// Protected: Requires super_admin role
+// Protected: Requires system_admins.bulk_actions permission
 // =====================================================
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSuperAdminContext } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { errorResponse } from '@/lib/security/api-helpers'
 
 interface BulkOperationRequest {
@@ -19,7 +19,9 @@ interface BulkOperationRequest {
  * POST /api/admin/system-admins/bulk
  * Perform bulk operations on multiple system admins
  */
-export const POST = withSuperAdminContext(async (request, context) => {
+export const POST = withPermissionCheck(
+  'system_admins.bulk_actions',
+  async (request, { admin: currentAdmin }) => {
   try {
     const supabase = createSupabaseAdminClient()
     const body: BulkOperationRequest = await request.json()
@@ -40,7 +42,7 @@ export const POST = withSuperAdminContext(async (request, context) => {
     }
 
     // Prevent self-action
-    if (body.admin_ids.includes(context.adminId)) {
+    if (body.admin_ids.includes(currentAdmin.id)) {
       return NextResponse.json(
         { error: 'Cannot perform bulk action on your own account' },
         { status: 400 }
@@ -65,7 +67,7 @@ export const POST = withSuperAdminContext(async (request, context) => {
           admin_ids_param: body.admin_ids,
           is_active_param: isActive,
           status_param: status,
-          updated_by_param: context.userId
+          updated_by_param: currentAdmin.auth_user_id
         })
         .single()
 
@@ -107,7 +109,7 @@ export const POST = withSuperAdminContext(async (request, context) => {
         const { data: deleteData, error: deleteError } = await supabase
           .rpc('revoke_system_admin', {
             admin_id_param: adminId,
-            revoked_by_param: context.userId
+            revoked_by_param: currentAdmin.auth_user_id
           })
           .single()
 
@@ -132,7 +134,7 @@ export const POST = withSuperAdminContext(async (request, context) => {
 
     // Log the bulk delete activity
     await supabase.rpc('log_admin_activity', {
-      admin_id_param: context.adminId,
+      admin_id_param: currentAdmin.id,
       action_param: 'BULK_DELETE',
       resource_type_param: 'system_admins',
       resource_id_param: null,

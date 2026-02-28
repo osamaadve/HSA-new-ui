@@ -42,6 +42,7 @@ import { CreateProductModal } from "../create-product-modal"
 import { EditProductModal } from "../edit-product-modal"
 import { CreateProductCategoryModal } from "../create-product-category-modal"
 import { EditProductCategoryModal } from "../edit-product-category-modal"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface Product {
     id: string
@@ -81,6 +82,9 @@ interface ProductsTabProps {
 
 export function ProductsTab({ tenant }: ProductsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteProducts = hasPermission('tenant_settings.products_delete')
+    
     const [activeTab, setActiveTab] = useState("products")
     
     // Products state
@@ -318,17 +322,21 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                             <Pencil className="ml-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => {
-                                setSelectedProduct(row.original)
-                                setDeleteProductDialogOpen(true)
-                            }}
-                        >
-                            <Trash2 className="ml-2 h-4 w-4" />
-                            حذف
-                        </DropdownMenuItem>
+                        {canDeleteProducts && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    className="text-destructive"
+                                    onClick={() => {
+                                        setSelectedProduct(row.original)
+                                        setDeleteProductDialogOpen(true)
+                                    }}
+                                >
+                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    حذف
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),
@@ -408,17 +416,21 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                             <Pencil className="ml-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => {
-                                setSelectedCategory(row.original)
-                                setDeleteCategoryDialogOpen(true)
-                            }}
-                        >
-                            <Trash2 className="ml-2 h-4 w-4" />
-                            حذف
-                        </DropdownMenuItem>
+                        {canDeleteProducts && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    className="text-destructive"
+                                    onClick={() => {
+                                        setSelectedCategory(row.original)
+                                        setDeleteCategoryDialogOpen(true)
+                                    }}
+                                >
+                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    حذف
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),

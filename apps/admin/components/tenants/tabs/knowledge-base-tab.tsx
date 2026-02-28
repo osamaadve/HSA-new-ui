@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { DataTable } from "@/components/ui/data-table"
 import { ColumnDef } from "@tanstack/react-table"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface KnowledgeBaseTabProps {
     tenant: Tenant
@@ -49,6 +50,9 @@ const mockDocuments: Document[] = [
 ]
 
 export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteKB = hasPermission('tenant_settings.knowledge_base_delete')
+    
     const [aiEnabled, setAiEnabled] = useState(true)
 
     const columns: ColumnDef<Document>[] = [
@@ -95,9 +99,11 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
             id: "actions",
             cell: () => (
                 <div className="flex justify-end">
-                    <Button variant="ghost" size="icon" className="text-destructive">
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {canDeleteKB && (
+                        <Button variant="ghost" size="icon" className="text-destructive">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
                 </div>
             ),
         },

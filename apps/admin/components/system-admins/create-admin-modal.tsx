@@ -16,6 +16,7 @@ import {
     ModalTitle,
     ModalTrigger,
 } from "@/components/ui/modal"
+import { AdminPermissionButton } from "@/components/auth/admin-permission-button"
 import { Input } from "@/components/ui/input"
 import {
     Select,
@@ -93,10 +94,13 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
     return (
         <Modal open={open} onOpenChange={setOpen}>
             <ModalTrigger asChild>
-                <Button>
+                <AdminPermissionButton
+                    permission="system_admins.create"
+                    hideWhenDenied
+                >
                     <Plus className="ml-2 h-4 w-4" />
                     إضافة مسؤول نظام
-                </Button>
+                </AdminPermissionButton>
             </ModalTrigger>
             <ModalContent className="sm:max-w-2xl">
                 <ModalHeader>

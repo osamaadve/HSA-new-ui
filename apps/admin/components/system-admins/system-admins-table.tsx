@@ -22,6 +22,14 @@ import { EditAdminModal } from "./edit-admin-modal"
 import { AdminActivityLog } from "./admin-activity-log"
 import { BulkActionsToolbar } from "./bulk-actions-toolbar"
 import { Checkbox } from "@/components/ui/checkbox"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { Lock } from "lucide-react"
 import {
     Modal,
     ModalContent,
@@ -40,11 +48,16 @@ interface SystemAdminsTableProps {
 export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }: SystemAdminsTableProps) {
     const router = useRouter()
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
     const [loading, setLoading] = useState<string | null>(null)
     const [deleteId, setDeleteId] = useState<string | null>(null)
     const [editAdmin, setEditAdmin] = useState<SystemAdmin | null>(null)
     const [activityAdmin, setActivityAdmin] = useState<SystemAdmin | null>(null)
     const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+    // Permission checks
+    const canEdit = hasPermission('system_admins.edit')
+    const canDelete = hasPermission('system_admins.delete')
 
     const toggleSelection = (id: string) => {
         setSelectedIds(prev => 
@@ -206,10 +219,32 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                             نسخ البريد
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setEditAdmin(admin as SystemAdmin)}>
-                            <Pencil className="ml-2 h-4 w-4" />
-                            تعديل التفاصيل
-                        </DropdownMenuItem>
+                        
+                        {/* Edit action with permission check */}
+                        {canEdit ? (
+                            <DropdownMenuItem onClick={() => setEditAdmin(admin as SystemAdmin)}>
+                                <Pencil className="ml-2 h-4 w-4" />
+                                تعديل التفاصيل
+                            </DropdownMenuItem>
+                        ) : (
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <div>
+                                            <DropdownMenuItem disabled className="opacity-50">
+                                                <Lock className="ml-2 h-3 w-3" />
+                                                <Pencil className="ml-2 h-4 w-4" />
+                                                تعديل التفاصيل
+                                            </DropdownMenuItem>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        لا تملك صلاحية التعديل
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        )}
+                        
                         <DropdownMenuItem onClick={() => setActivityAdmin(admin as SystemAdmin)}>
                             <History className="ml-2 h-4 w-4" />
                             سجل النشاط
@@ -232,13 +267,34 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => setDeleteId(admin.id)}
-                        >
-                            <Trash className="ml-2 h-4 w-4" />
-                            حذف
-                        </DropdownMenuItem>
+                        
+                        {/* Delete action with permission check */}
+                        {canDelete ? (
+                            <DropdownMenuItem
+                                className="text-red-600"
+                                onClick={() => setDeleteId(admin.id)}
+                            >
+                                <Trash className="ml-2 h-4 w-4" />
+                                حذف
+                            </DropdownMenuItem>
+                        ) : (
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <div>
+                                            <DropdownMenuItem disabled className="opacity-50">
+                                                <Lock className="ml-2 h-3 w-3" />
+                                                <Trash className="ml-2 h-4 w-4" />
+                                                حذف
+                                            </DropdownMenuItem>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        لا تملك صلاحية الحذف
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),

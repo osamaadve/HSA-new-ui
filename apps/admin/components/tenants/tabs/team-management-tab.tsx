@@ -29,6 +29,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface TeamMember {
     id: string
@@ -50,6 +51,9 @@ interface TeamManagementTabProps {
 
 export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canDeleteTeams = hasPermission('tenant_settings.teams_delete')
+    
     const [teams, setTeams] = useState<TenantTeam[]>([])
     const [loading, setLoading] = useState(true)
     const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -422,13 +426,17 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                 <DropdownMenuItem onClick={() => handleEdit(team)}>
                                                     تعديل الإعدادات
                                                 </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className="text-red-600"
-                                                    onClick={() => handleDeleteTeam(team.id)}
-                                                >
-                                                    حذف الفريق
-                                                </DropdownMenuItem>
+                                                {canDeleteTeams && (
+                                                    <>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            className="text-red-600"
+                                                            onClick={() => handleDeleteTeam(team.id)}
+                                                        >
+                                                            حذف الفريق
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </div>

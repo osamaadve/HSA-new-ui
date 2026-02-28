@@ -32,21 +32,37 @@ export const systemAdminNavigation: NavigationItem[] = [
     label: "لوحة التحكم",
     href: "/dashboard",
     icon: LayoutDashboard,
+    // No permission required - always visible (Requirement 1.5)
   },
   {
     label: "المستأجرين",
     href: "/tenants",
     icon: Building2,
+    permission: "tenants.view", // Requirement 1.2
   },
   {
     label: "المستخدمين",
     href: "/global-users",
     icon: Users,
+    permission: "global_users.view", // Requirement 1.3
   },
   {
     label: "مسؤولي النظام",
     href: "/system-admins",
     icon: Shield,
+    permission: "system_admins.view", // Requirement 1.4
+  },
+  {
+    label: "القوالب",
+    href: "/templates",
+    icon: LayoutTemplate,
+    permission: "templates.view",
+  },
+  {
+    label: "التحليلات",
+    href: "/analytics",
+    icon: BarChart3,
+    permission: "analytics.view",
   },
 ]
 

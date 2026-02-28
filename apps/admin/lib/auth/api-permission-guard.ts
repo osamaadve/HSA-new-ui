@@ -27,10 +27,11 @@ export interface PermissionContext {
   supabase: SupabaseClient
 }
 
-type RouteHandler = (
-  req: NextRequest,
-  context: PermissionContext
-) => Promise<NextResponse>
+// RouteHandler accepts any second parameter to be compatible with:
+// 1. Direct handler receiving PermissionContext
+// 2. Wrapped handlers (e.g., from withSystemAdminContext) receiving params
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RouteHandler = (req: NextRequest, context?: any) => Promise<NextResponse>
 
 interface PermissionCheckOptions {
   /** Require ALL permissions (default: ANY) */

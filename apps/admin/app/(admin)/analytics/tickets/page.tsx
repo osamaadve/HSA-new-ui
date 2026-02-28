@@ -8,6 +8,7 @@ import api from '@/lib/api'
 import { AreaChart, BarChart, PieChart, HeatmapChart } from '@/components/charts'
 import { ArrowLeft, Download, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
+import { AdminPermissionButton } from '@/components/auth/admin-permission-button'
 
 interface TicketAnalyticsData {
     total: number
@@ -191,10 +192,15 @@ export default function TicketsAnalyticsPage() {
                         Refresh
                     </Button>
 
-                    <Button variant="outline" onClick={() => handleExport('csv')}>
+                    <AdminPermissionButton 
+                        permission="analytics.export"
+                        hideWhenDenied
+                        variant="outline" 
+                        onClick={() => handleExport('csv')}
+                    >
                         <Download className="h-4 w-4 mr-2" />
                         Export CSV
-                    </Button>
+                    </AdminPermissionButton>
                 </div>
             </div>
 

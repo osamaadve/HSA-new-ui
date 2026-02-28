@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // Validation schema for creating a category
@@ -30,8 +31,11 @@ const createCategorySchema = z.object({
 /**
  * GET /api/admin/tenants/[id]/categories
  * Get all categories from tenant's isolated schema
+ * Requires: tenant_settings.categories permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.categories',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         
@@ -74,13 +78,18 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * POST /api/admin/tenants/[id]/categories
  * Create a new category in tenant's isolated schema
+ * Requires: tenant_settings.categories permission
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const POST = withPermissionCheck(
+  'tenant_settings.categories',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -145,4 +154,6 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // =====================================================
@@ -34,7 +35,14 @@ const updateSettingsSchema = z.object({
   notify_requester_on_escalation: z.boolean().optional()
 })
 
-export const GET = withSystemAdminContext(async (
+/**
+ * GET /api/admin/tenants/[id]/escalation-settings
+ * Get global escalation settings
+ * Requires: tenant_settings.escalations permission
+ */
+export const GET = withPermissionCheck(
+  'tenant_settings.escalations',
+  withSystemAdminContext(async (
   request: NextRequest,
   context,
   routeParams
@@ -83,9 +91,18 @@ export const GET = withSystemAdminContext(async (
       { status: 500 }
     )
   }
-})
+}),
+{ logAccess: true }
+)
 
-export const PATCH = withSystemAdminContext(async (
+/**
+ * PATCH /api/admin/tenants/[id]/escalation-settings
+ * Update global escalation settings
+ * Requires: tenant_settings.escalations permission
+ */
+export const PATCH = withPermissionCheck(
+  'tenant_settings.escalations',
+  withSystemAdminContext(async (
   request: NextRequest,
   context,
   routeParams
@@ -151,4 +168,6 @@ export const PATCH = withSystemAdminContext(async (
       { status: 500 }
     )
   }
-})
+}),
+{ logAccess: true }
+)

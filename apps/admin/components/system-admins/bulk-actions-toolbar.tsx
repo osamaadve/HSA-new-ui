@@ -13,6 +13,7 @@ import {
     ModalTitle,
 } from "@/components/ui/modal"
 import { useToast } from "@/components/ui/use-toast"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface BulkActionsToolbarProps {
     selectedIds: string[]
@@ -26,8 +27,11 @@ export function BulkActionsToolbar({
     onActionComplete
 }: BulkActionsToolbarProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
     const [loading, setLoading] = useState(false)
     const [confirmAction, setConfirmAction] = useState<'activate' | 'suspend' | 'delete' | null>(null)
+    
+    const canBulkActions = hasPermission('system_admins.bulk_actions')
 
     const handleBulkAction = async (action: 'activate' | 'suspend' | 'delete') => {
         try {
@@ -72,7 +76,8 @@ export function BulkActionsToolbar({
         }
     }
 
-    if (selectedIds.length === 0) return null
+    // Hide toolbar if no permission or no selection
+    if (selectedIds.length === 0 || !canBulkActions) return null
 
     const getConfirmContent = () => {
         switch (confirmAction) {

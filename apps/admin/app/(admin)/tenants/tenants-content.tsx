@@ -27,6 +27,7 @@ import { toast } from '@/components/ui/use-toast'
 import { Tenant } from '@/lib/types/tenant'
 import { TenantsTable } from '@/components/tenants/tenants-table'
 import { TemplateSelector } from '@/components/tenants/template-selector'
+import { AdminPermissionButton } from '@/components/auth/admin-permission-button'
 
 interface TenantsContentProps {
   initialTenants: Tenant[]
@@ -175,10 +176,15 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               تحديث
             </Button>
-            <Button size="sm" onClick={() => setCreateModalOpen(true)}>
+            <AdminPermissionButton 
+              permission="tenants.create"
+              hideWhenDenied
+              size="sm" 
+              onClick={() => setCreateModalOpen(true)}
+            >
               <Plus className="h-4 w-4" />
               إنشاء مستأجر
-            </Button>
+            </AdminPermissionButton>
           </div>
         </div>
 
@@ -243,10 +249,14 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                 leftIcon={<Search className="h-4 w-4" />}
                 className="w-full lg:w-[250px]"
               />
-              <Button onClick={() => setCreateModalOpen(true)}>
+              <AdminPermissionButton 
+                permission="tenants.create"
+                hideWhenDenied
+                onClick={() => setCreateModalOpen(true)}
+              >
                 <Plus className="h-4 w-4" />
                 إنشاء مستأجر
-              </Button>
+              </AdminPermissionButton>
             </div>
           </div>
 

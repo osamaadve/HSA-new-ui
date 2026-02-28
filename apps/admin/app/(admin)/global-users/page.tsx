@@ -1,6 +1,7 @@
 "use client"
 
 import UserManagementDashboard from "@/components/admin/user-management-dashboard"
+import { AdminProtectedPage } from "@/components/auth/admin-protected-page"
 
 /**
  * Global Users Page
@@ -9,5 +10,9 @@ import UserManagementDashboard from "@/components/admin/user-management-dashboar
  * so this page only renders its content.
  */
 export default function GlobalUsersPage() {
-  return <UserManagementDashboard />
+  return (
+    <AdminProtectedPage permission="global_users.view">
+      <UserManagementDashboard />
+    </AdminProtectedPage>
+  )
 }

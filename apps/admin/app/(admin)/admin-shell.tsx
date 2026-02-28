@@ -1,10 +1,12 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useState, useMemo, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { AppHeader } from "@/components/layout/header"
 import { AppSidebar, MobileSidebar } from "@/components/layout/sidebar"
 import { systemAdminNavigation } from "@/lib/navigation"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
+import type { NavigationItem } from "@/components/layout/sidebar"
 
 interface AdminShellProps {
   children: ReactNode
@@ -69,6 +71,7 @@ const pageMetadata: Record<string, { title: string; description: string; breadcr
 export function AdminShell({ children }: AdminShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const pathname = usePathname()
+  const { hasPermission, isLoading } = useAdminPermissions()
   
   // Get metadata for current page, fallback to defaults
   const metadata = pageMetadata[pathname] || {
@@ -77,17 +80,41 @@ export function AdminShell({ children }: AdminShellProps) {
     breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }]
   }
 
+  // Filter navigation items based on permissions (Requirements 1.1-1.7)
+  const visibleNavigationItems = useMemo(() => {
+    // Return empty array while loading to prevent flash of unauthorized content
+    if (isLoading) return []
+    
+    return systemAdminNavigation.filter((item: NavigationItem) => {
+      // Always show items without permission requirement (e.g., Dashboard - Requirement 1.5)
+      if (!item.permission) return true
+      
+      // Handle array of permissions
+      const permissions = Array.isArray(item.permission) 
+        ? item.permission 
+        : [item.permission]
+      
+      // If requireAll is true, admin must have ALL permissions
+      // Otherwise, admin needs ANY of the permissions (default behavior)
+      if (item.requireAll) {
+        return permissions.every(p => hasPermission(p as any))
+      } else {
+        return permissions.some(p => hasPermission(p as any))
+      }
+    })
+  }, [hasPermission, isLoading])
+
   return (
     <div className="flex min-h-screen flex-row-reverse bg-background text-foreground">
       <AppSidebar
-        items={systemAdminNavigation}
+        items={visibleNavigationItems}
         activeHref={pathname}
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
       />
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
-          <MobileSidebar items={systemAdminNavigation} activeHref={pathname} />
+          <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
           <div className="text-right">
             <p className="text-sm font-semibold">نظام إدارة التذاكر HSA</p>
             <p className="text-xs text-muted-foreground">منصة عربية متعددة المستأجرين</p>

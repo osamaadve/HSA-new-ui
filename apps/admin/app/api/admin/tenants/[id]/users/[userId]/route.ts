@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // Validation schema for updating a user
@@ -19,8 +20,11 @@ const updateUserSchema = z.object({
 /**
  * GET /api/admin/tenants/[id]/users/[userId]
  * Get a single user's details from tenant's isolated schema
+ * Requires: tenant_settings.users permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.users',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const userId = (routeParams as RouteParams)?.params?.userId
@@ -64,13 +68,18 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * PATCH /api/admin/tenants/[id]/users/[userId]
  * Update a user's details in tenant's isolated schema
+ * Requires: tenant_settings.users permission
  */
-export const PATCH = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const PATCH = withPermissionCheck(
+  'tenant_settings.users',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const userId = (routeParams as RouteParams)?.params?.userId
@@ -177,7 +186,9 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * DELETE /api/admin/tenants/[id]/users/[userId]
@@ -185,8 +196,12 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
  * 
  * Query params:
  * - hard: boolean (if true, permanently delete; default: soft delete)
+ * 
+ * Requires: tenant_settings.users permission
  */
-export const DELETE = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const DELETE = withPermissionCheck(
+  'tenant_settings.users',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const userId = (routeParams as RouteParams)?.params?.userId
@@ -234,4 +249,6 @@ export const DELETE = withSystemAdminContext(async (request: NextRequest, contex
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)

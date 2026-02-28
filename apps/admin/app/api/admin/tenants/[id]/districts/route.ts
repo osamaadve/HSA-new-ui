@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 const createDistrictSchema = z.object({
@@ -14,8 +15,11 @@ const createDistrictSchema = z.object({
 /**
  * GET /api/admin/tenants/[id]/districts
  * List all districts in tenant's isolated schema
+ * Requires: tenant_settings.districts permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.districts',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const searchParams = request.nextUrl.searchParams
@@ -53,13 +57,18 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * POST /api/admin/tenants/[id]/districts
  * Create a new district in tenant's isolated schema
+ * Requires: tenant_settings.districts permission
  */
-export const POST = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const POST = withPermissionCheck(
+  'tenant_settings.districts',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -124,4 +133,6 @@ export const POST = withSystemAdminContext(async (request: NextRequest, context,
             { status: 500 }
         )
     }
-})
+}),
+{ logAccess: true }
+)

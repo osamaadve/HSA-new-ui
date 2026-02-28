@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // Enhanced working hours interface
@@ -104,8 +105,11 @@ function convertLegacyToEnhanced(data: Record<string, unknown>): Record<string, 
 /**
  * GET /api/admin/tenants/[id]/business-settings
  * Get business settings for a tenant (returns enhanced format)
+ * Requires: tenant_settings.business_settings permission
  */
-export const GET = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const GET = withPermissionCheck(
+  'tenant_settings.business_settings',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -143,13 +147,18 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
         console.error('API Error:', error)
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
-})
+}),
+{ logAccess: true }
+)
 
 /**
  * PUT /api/admin/tenants/[id]/business-settings
  * Update business settings (accepts both formats, stores enhanced)
+ * Requires: tenant_settings.business_settings permission
  */
-export const PUT = withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
+export const PUT = withPermissionCheck(
+  'tenant_settings.business_settings',
+  withSystemAdminContext(async (request: NextRequest, context, routeParams) => {
     try {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -218,4 +227,6 @@ export const PUT = withSystemAdminContext(async (request: NextRequest, context, 
         }
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
-})
+}),
+{ logAccess: true }
+)

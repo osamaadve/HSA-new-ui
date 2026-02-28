@@ -7,6 +7,7 @@
 
 import { headers } from 'next/headers'
 import { TenantsContent } from './tenants-content'
+import { AdminProtectedPage } from '@/components/auth/admin-protected-page'
 
 async function fetchInitialTenants() {
   const headersList = await headers()
@@ -37,5 +38,9 @@ async function fetchInitialTenants() {
 export default async function TenantsPage() {
   const tenants = await fetchInitialTenants()
 
-  return <TenantsContent initialTenants={tenants} />
+  return (
+    <AdminProtectedPage permission="tenants.view">
+      <TenantsContent initialTenants={tenants} />
+    </AdminProtectedPage>
+  )
 }

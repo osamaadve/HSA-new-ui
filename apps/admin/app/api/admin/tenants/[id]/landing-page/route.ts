@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
 /**
  * GET /api/admin/tenants/[id]/landing-page
  * Fetch landing page configuration for a tenant
+ * Requires: tenant_settings.landing_pages permission
  */
-export const GET = withSystemAdminContext(
+export const GET = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -35,13 +39,18 @@ export const GET = withSystemAdminContext(
             )
         }
     }
+  ),
+  { logAccess: true }
 )
 
 /**
  * PUT /api/admin/tenants/[id]/landing-page
  * Update landing page configuration
+ * Requires: tenant_settings.landing_pages permission
  */
-export const PUT = withSystemAdminContext(
+export const PUT = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -88,13 +97,18 @@ export const PUT = withSystemAdminContext(
             )
         }
     }
+  ),
+  { logAccess: true }
 )
 
 /**
  * POST /api/admin/tenants/[id]/landing-page
  * Initialize landing page configuration for a tenant
+ * Requires: tenant_settings.landing_pages permission
  */
-export const POST = withSystemAdminContext(
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -141,4 +155,6 @@ export const POST = withSystemAdminContext(
             )
         }
     }
+  ),
+  { logAccess: true }
 )
