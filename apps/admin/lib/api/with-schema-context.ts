@@ -13,9 +13,36 @@ import { ContextNotSetError } from '@/lib/context/schema-context-types'
 export type RouteParams = { params?: { id?: string; [key: string]: string | undefined }; id?: string; [key: string]: unknown }
 
 // Helper function to extract ID from params safely
+// Note: In Next.js 15+, params are already resolved when passed to this function
 export function getRouteId(params: Record<string, unknown> | undefined): string | undefined {
   const p = params as RouteParams | undefined
   return p?.params?.id || p?.id
+}
+
+/**
+ * Resolve params for Next.js 15 compatibility
+ * 
+ * In Next.js 15, route params are async: { params: Promise<{ id: string }> }
+ * When wrapped with withPermissionCheck, this becomes:
+ *   { admin, supabase, params: Promise<{ id: string }> }
+ * 
+ * This function awaits the params.params Promise if present, returning:
+ *   { params: { id: string } }
+ * 
+ * Which can then be used by getRouteId() to extract the ID.
+ */
+async function resolveParams(params: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
+  if (!params) return undefined
+  
+  // In Next.js 15, the second argument to route handlers is { params: Promise<{...}> }
+  // We need to await the params property if it's a Promise
+  if ('params' in params && params.params instanceof Promise) {
+    const resolvedParams = await params.params
+    return { params: resolvedParams }
+  }
+  
+  // Already resolved or legacy format
+  return params
 }
 
 export type ApiHandler = (
@@ -230,6 +257,9 @@ export function withSchemaContext(
         })
       }
 
+      // Resolve params (handles Next.js 15 async params)
+      const resolvedParams = await resolveParams(params)
+
       // Execute handler
       const response = await handler(
         request,
@@ -239,7 +269,7 @@ export function withSchemaContext(
           userId: userId || undefined,
           userRole: userRole || undefined
         },
-        params  // Pass params as 3rd argument for Next.js dynamic routes
+        resolvedParams  // Pass resolved params as 3rd argument for Next.js dynamic routes
       )
 
       // Clear context after execution

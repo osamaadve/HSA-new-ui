@@ -43,21 +43,28 @@ interface PermissionCheckOptions {
 /**
  * Wrap API route handlers with permission checking
  * 
+ * This wrapper handles two use cases:
+ * 1. Direct handlers: receive { admin, supabase } context for DB operations
+ * 2. Wrapped handlers (e.g., withSystemAdminContext): receive route params via spread
+ * 
+ * In Next.js 15, route params are passed as { params: Promise<{id: string}> }.
+ * These are spread into the context so wrapped handlers can resolve them.
+ * 
  * @example
- * // Single permission
+ * // Direct handler - receives { admin, supabase }
  * export const GET = withPermissionCheck('tenants.view', async (req, { admin, supabase }) => {
  *   const { data } = await supabase.from('tenants').select('*')
  *   return NextResponse.json({ success: true, data })
  * })
  * 
  * @example
- * // Multiple permissions (any)
- * export const POST = withPermissionCheck(
- *   ['tenants.create', 'tenants.edit'],
- *   async (req, { admin, supabase }) => {
- *     // Handler code
- *   },
- *   { requireAll: false }
+ * // Wrapped handler - route params are passed through to inner wrapper
+ * export const GET = withPermissionCheck(
+ *   'tenant_settings.teams',
+ *   withSystemAdminContext(async (req, context, routeParams) => {
+ *     const tenantId = getRouteId(routeParams) // extracts params.id
+ *     // ...
+ *   })
  * )
  */
 export function withPermissionCheck(
@@ -65,7 +72,8 @@ export function withPermissionCheck(
   handler: RouteHandler,
   options?: PermissionCheckOptions
 ) {
-  return async (req: NextRequest): Promise<NextResponse> => {
+  // Accept both request and route params (Next.js 15 passes params as second argument)
+  return async (req: NextRequest, routeParams?: Record<string, unknown>): Promise<NextResponse> => {
     try {
       // Create Supabase client
       // Note: cookies() is sync in Next.js 14, but types expect async - using type assertion
@@ -146,9 +154,13 @@ export function withPermissionCheck(
       }
 
       // Call the actual handler with context
+      // Pass both admin/supabase (for direct handlers) AND route params (for wrapped handlers)
+      // The routeParams are spread so wrapped handlers like withSystemAdminContext receive them
       return handler(req, { 
         admin, 
-        supabase 
+        supabase,
+        // Include route params for Next.js dynamic routes
+        ...routeParams
       })
 
     } catch (error) {
