@@ -690,6 +690,7 @@ interface ContactInfo {
     user_id: string | null
     auth_status: string
     display_name: string | null
+    customer_name: string | null
 }
 
 async function resolveMessengerContact(
@@ -723,17 +724,16 @@ async function getOrCreateSession(
     tenantId: string,
     contactId: string,
     timeoutMinutes: number,
-    channel: string
+    _channel: string
 ): Promise<SessionInfo | null> {
-    const { data, error } = await supabase.rpc('create_chat_session', {
+    const { data, error } = await supabase.rpc('create_messenger_session', {
         p_tenant_id: tenantId,
         p_contact_id: contactId,
-        p_channel: channel,
         p_session_timeout_minutes: timeoutMinutes,
     })
 
     if (error) {
-         console.error('create_chat_session error:', JSON.stringify(error))  //
+         console.error('create_messenger_session error:', JSON.stringify(error))
         return null
     }
 
@@ -792,8 +792,8 @@ function buildAIContext(
         is_new_session: session.is_new_session,
     }
 
-    if (contact.display_name) {
-        context.customer_name = contact.display_name
+    if (contact.customer_name || contact.display_name) {
+        context.customer_name = contact.customer_name || contact.display_name || undefined
     }
 
     if (contact.auth_status === 'authenticated') {
