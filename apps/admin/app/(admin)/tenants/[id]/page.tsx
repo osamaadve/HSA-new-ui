@@ -9,7 +9,6 @@ import {
     Activity,
     Database,
     ArrowLeft,
-    Settings,
     Shield,
 } from "lucide-react"
 import { format } from "date-fns"
@@ -86,11 +85,6 @@ const TENANT_SETTINGS_TABS: TenantSettingsTab[] = [
         id: 'districts',
         label: 'المديريات',
         permission: 'tenant_settings.districts',
-    },
-    {
-        id: 'priorities',
-        label: 'الأولويات',
-        permission: 'tenant_settings.priorities',
     },
     {
         id: 'settings',

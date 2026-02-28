@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, Save, Clock } from "lucide-react"
+import { Plus, MoreHorizontal, Save } from "lucide-react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -30,10 +30,10 @@ import {
     FormField,
     FormItem,
     FormLabel,
-    FormMessage,
 } from "@/components/ui/form"
 
 import { Tenant } from "@/lib/types/tenant"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { CreatePriorityModal } from "../create-priority-modal"
 import { EditPriorityModal } from "../edit-priority-modal"
 import { CreateCategoryModal } from "../create-category-modal"
@@ -79,97 +79,6 @@ interface TicketSettingsTabProps {
     tenant: Tenant
 }
 
-// ... within TicketSettingsTab function ...
-// ... in categoryColumns definition ...
-const categoryColumns: ColumnDef<TenantCategory>[] = [
-    {
-        accessorKey: "name",
-        header: "الاسم",
-        cell: ({ row }) => (
-            <div className="flex flex-col">
-                <span className="font-medium">{row.original.name}</span>
-                {row.original.parent_name && (
-                    <span className="text-xs text-muted-foreground">
-                        الأب: {row.original.parent_name}
-                    </span>
-                )}
-            </div>
-        ),
-    },
-    {
-        accessorKey: "description",
-        header: "الوصف",
-        cell: ({ row }) => (
-            <span className="text-sm truncate max-w-[200px]" title={row.original.description || ""}>
-                {row.original.description || "-"}
-            </span>
-        ),
-    },
-    {
-        header: "الأولوية الافتراضية",
-        accessorKey: "default_priority_name",
-        cell: ({ row }) => (row.original.default_priority_name ? (
-            <Badge variant="outline">{row.original.default_priority_name}</Badge>
-        ) : "-"),
-    },
-    {
-        header: "الفريق الافتراضي",
-        accessorKey: "default_team_name",
-        cell: ({ row }) => (row.original.default_team_name ? (
-            <Badge variant="outline">{row.original.default_team_name}</Badge>
-        ) : "-"),
-    },
-    {
-        header: "SLA",
-        id: "sla",
-        cell: ({ row }) => {
-            const cat = row.original
-            // Show category SLA if set, otherwise show priority SLA
-            const responseHours = cat.sla_response_hours || cat.response_time_hours
-            const resolutionHours = cat.sla_resolution_hours || cat.resolution_time_hours
-            const isCategorySLA = cat.sla_response_hours || cat.sla_resolution_hours
-            
-            if (!responseHours && !resolutionHours) return "-"
-            
-            return (
-                <div className={`flex flex-col gap-1 text-xs ${isCategorySLA ? '' : 'opacity-60'}`}>
-                    {responseHours && (
-                        <div className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            <span>{responseHours}س استجابة</span>
-                        </div>
-                    )}
-                    {resolutionHours && (
-                        <div className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            <span>{resolutionHours}س حل</span>
-                        </div>
-                    )}
-                </div>
-            )
-        },
-    },
-    {
-        accessorKey: "child_count",
-        header: "الفئات الفرعية",
-        cell: ({ row }) => row.original.child_count || 0,
-    },
-    {
-        accessorKey: "ticket_count",
-        header: "التذاكر",
-        cell: ({ row }) => row.original.ticket_count || 0,
-    },
-    {
-        accessorKey: "is_active",
-        header: "الحالة",
-        cell: ({ row }) => (
-            <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                {row.original.is_active ? "نشط" : "غير نشط"}
-            </Badge>
-        ),
-    },
-]
-
 const globalSettingsSchema = z.object({
     priority_mode: z.enum(['auto', 'semi_auto', 'manual']),
     require_category_selection: z.boolean(),
@@ -182,6 +91,12 @@ type GlobalSettingsFormValues = z.infer<typeof globalSettingsSchema>
 
 export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    
+    // Check permissions for sub-tabs
+    const canAccessPriorities = hasPermission('tenant_settings.priorities')
+    const canAccessCategories = hasPermission('tenant_settings.categories')
+    
     const [priorities, setPriorities] = useState<TenantPriority[]>([])
     const [categories, setCategories] = useState<TenantCategory[]>([])
     const [loadingPriorities, setLoadingPriorities] = useState(true)
@@ -445,94 +360,20 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
         },
     ]
 
-    const categoryColumns: ColumnDef<TenantCategory>[] = [
-        {
-            accessorKey: "name",
-            header: "Name",
-            cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="font-medium">{row.original.name}</span>
-                    {row.original.parent_name && (
-                        <span className="text-xs text-muted-foreground">
-                            Parent: {row.original.parent_name}
-                        </span>
-                    )}
-                </div>
-            ),
-        },
-        {
-            accessorKey: "description",
-            header: "Description",
-            cell: ({ row }) => (
-                <span className="text-sm">{row.original.description || "-"}</span>
-            ),
-        },
-        {
-            accessorKey: "child_count",
-            header: "Subcategories",
-            cell: ({ row }) => row.original.child_count || 0,
-        },
-        {
-            accessorKey: "ticket_count",
-            header: "Tickets",
-            cell: ({ row }) => row.original.ticket_count || 0,
-        },
-        {
-            accessorKey: "is_active",
-            header: "Status",
-            cell: ({ row }) => (
-                <Badge variant={row.original.is_active ? "default" : "secondary"}>
-                    {row.original.is_active ? "Active" : "Inactive"}
-                </Badge>
-            ),
-        },
-        {
-            id: "actions",
-            cell: ({ row }) => {
-                const category = row.original
-
-                return (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                <span className="sr-only">فتح القائمة</span>
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>الإجراءات</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => navigator.clipboard.writeText(category.id)}>
-                                نسخ المعرف
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => {
-                                setSelectedCategory(category)
-                                setEditCategoryOpen(true)
-                            }}>
-                                تعديل الفئة
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => handleDeleteCategory(category.id)}
-                            >
-                                حذف الفئة
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                )
-            },
-        },
-    ]
-
     return (
         <div className="space-y-4">
-            <Tabs defaultValue="priorities" className="space-y-4">
+            <Tabs defaultValue={canAccessPriorities ? "priorities" : canAccessCategories ? "categories" : "general"} className="space-y-4">
                 <TabsList>
-                    <TabsTrigger value="priorities">الأولويات و SLA</TabsTrigger>
-                    <TabsTrigger value="categories">الفئات</TabsTrigger>
+                    {canAccessPriorities && (
+                        <TabsTrigger value="priorities">الأولويات و SLA</TabsTrigger>
+                    )}
+                    {canAccessCategories && (
+                        <TabsTrigger value="categories">الفئات</TabsTrigger>
+                    )}
                     <TabsTrigger value="general">التكوين العام</TabsTrigger>
                 </TabsList>
 
+                {canAccessPriorities && (
                 <TabsContent value="priorities">
                     <Card>
                         <CardHeader>
@@ -559,7 +400,9 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                         </CardContent>
                     </Card>
                 </TabsContent>
+                )}
 
+                {canAccessCategories && (
                 <TabsContent value="categories">
                     <Card>
                         <CardHeader>
@@ -589,6 +432,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                         </CardContent>
                     </Card>
                 </TabsContent>
+                )}
 
                 <TabsContent value="general">
                     <Card>
