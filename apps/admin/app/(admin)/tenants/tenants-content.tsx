@@ -1,7 +1,6 @@
 'use client'
 
-import { useMemo, useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useMemo, useState, useCallback, useEffect } from 'react'
 import {
   Building2,
   Plus,
@@ -34,7 +33,6 @@ interface TenantsContentProps {
 }
 
 export function TenantsContent({ initialTenants }: TenantsContentProps) {
-  const router = useRouter()
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [planFilter, setPlanFilter] = useState('all')
@@ -53,6 +51,104 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
     industry: '',
     template_id: undefined as string | undefined,
   })
+
+  // Validation state
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  // Validation rules matching backend schema
+  const validationRules = {
+    name: {
+      required: true,
+      minLength: 2,
+      maxLength: 100,
+      label: 'اسم المستأجر',
+    },
+    subdomain: {
+      required: true,
+      minLength: 3,
+      maxLength: 50,
+      pattern: /^[a-z0-9-]+$/,
+      patternMessage: 'يجب أن يحتوي على أحرف إنجليزية صغيرة وأرقام وشرطات فقط',
+      label: 'النطاق الفرعي',
+    },
+    owner_email: {
+      required: true,
+      pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      patternMessage: 'يرجى إدخال بريد إلكتروني صحيح',
+      label: 'بريد المالك',
+    },
+    owner_name: {
+      required: true,
+      minLength: 2,
+      maxLength: 100,
+      label: 'اسم المالك',
+    },
+  }
+
+  // Validate a single field
+  const validateField = useCallback((field: string, value: string): string => {
+    const rules = validationRules[field as keyof typeof validationRules]
+    if (!rules) return ''
+
+    if (rules.required && (!value || value.trim() === '')) {
+      return `${rules.label} مطلوب`
+    }
+    if ('minLength' in rules && rules.minLength && value.length < rules.minLength) {
+      return `${rules.label} يجب أن يكون ${rules.minLength} أحرف على الأقل`
+    }
+    if ('maxLength' in rules && rules.maxLength && value.length > rules.maxLength) {
+      return `${rules.label} يجب أن لا يتجاوز ${rules.maxLength} حرف`
+    }
+    if ('pattern' in rules && rules.pattern && !rules.pattern.test(value)) {
+      return rules.patternMessage || 'قيمة غير صالحة'
+    }
+    return ''
+  }, [])
+
+  // Validate all fields
+  const validateForm = useCallback((): boolean => {
+    const errors: Record<string, string> = {}
+    let isValid = true
+
+    Object.keys(validationRules).forEach((field) => {
+      const value = createFormData[field as keyof typeof createFormData] as string || ''
+      const error = validateField(field, value)
+      if (error) {
+        errors[field] = error
+        isValid = false
+      }
+    })
+
+    setFormErrors(errors)
+    // Mark all required fields as touched
+    setTouched(Object.keys(validationRules).reduce((acc, key) => ({ ...acc, [key]: true }), {}))
+    return isValid
+  }, [createFormData, validateField])
+
+  // Handle field blur for real-time validation
+  const handleFieldBlur = useCallback((field: string) => {
+    setTouched(prev => ({ ...prev, [field]: true }))
+    const value = createFormData[field as keyof typeof createFormData] as string || ''
+    const error = validateField(field, value)
+    setFormErrors(prev => ({ ...prev, [field]: error }))
+  }, [createFormData, validateField])
+
+  // Real-time validation on change for touched fields
+  useEffect(() => {
+    Object.keys(touched).forEach((field) => {
+      if (touched[field]) {
+        const value = createFormData[field as keyof typeof createFormData] as string || ''
+        const error = validateField(field, value)
+        setFormErrors(prev => {
+          if (prev[field] !== error) {
+            return { ...prev, [field]: error }
+          }
+          return prev
+        })
+      }
+    })
+  }, [createFormData, touched, validateField])
 
   const fetchTenants = useCallback(async () => {
     try {
@@ -86,13 +182,23 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const handleCreate = async () => {
     if (isCreating) return
 
+    // Validate form before submission
+    if (!validateForm()) {
+      toast({
+        title: 'خطأ في التحقق',
+        description: 'يرجى تصحيح الأخطاء في النموذج قبل المتابعة',
+        variant: 'destructive',
+      })
+      return
+    }
+
     try {
       setIsCreating(true)
       const payload = {
         ...createFormData,
         plan: createFormData.subscription_tier
       }
-      // @ts-ignore
+      // @ts-expect-error - removing subscription_tier after copying to plan
       delete payload.subscription_tier
 
       const response = await fetch('/api/admin/tenants', {
@@ -103,7 +209,26 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
 
       if (!response.ok) {
         const error = await response.json()
+        // Handle specific validation errors from API
+        if (error.details && Array.isArray(error.details)) {
+          const apiErrors: Record<string, string> = {}
+          error.details.forEach((err: { path: string[]; message: string }) => {
+            const fieldName = err.path?.[0]
+            if (fieldName) {
+              apiErrors[fieldName] = err.message
+            }
+          })
+          if (Object.keys(apiErrors).length > 0) {
+            setFormErrors(prev => ({ ...prev, ...apiErrors }))
+            throw new Error('يرجى تصحيح الأخطاء في النموذج')
+          }
+        }
         if (error.error && error.error.includes('tenants_subdomain_key')) {
+          setFormErrors(prev => ({ ...prev, subdomain: 'هذا النطاق الفرعي مستخدم بالفعل' }))
+          throw new Error('هذا النطاق الفرعي مستخدم بالفعل. الرجاء اختيار نطاق آخر.')
+        }
+        if (error.error === 'Subdomain already exists') {
+          setFormErrors(prev => ({ ...prev, subdomain: 'هذا النطاق الفرعي مستخدم بالفعل' }))
           throw new Error('هذا النطاق الفرعي مستخدم بالفعل. الرجاء اختيار نطاق آخر.')
         }
         throw new Error(error.error || 'Failed to create tenant')
@@ -126,6 +251,8 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
         industry: '',
         template_id: undefined,
       })
+      setFormErrors({})
+      setTouched({})
 
       await fetchTenants()
     } catch (error: unknown) {
@@ -281,46 +408,82 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
           </ModalHeader>
 
           <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-2">
+            {/* Validation hint */}
+            <p className="text-xs text-muted-foreground">
+              <span className="text-destructive">*</span> الحقول المطلوبة
+            </p>
+
             <div className="grid gap-4 md:grid-cols-2">
-              <Input
-                label="اسم المستأجر"
-                placeholder="شركة الأكمي"
-                value={createFormData.name}
-                onChange={(e) =>
-                  setCreateFormData({ ...createFormData, name: e.target.value })
-                }
-              />
-              <Input
-                label="النطاق الفرعي"
-                placeholder="acme"
-                value={createFormData.subdomain}
-                onChange={(e) =>
-                  setCreateFormData({
-                    ...createFormData,
-                    subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
-                  })
-                }
-              />
+              <div className="space-y-1">
+                <Input
+                  label="اسم المستأجر *"
+                  placeholder="شركة الأكمي (حرفين على الأقل)"
+                  value={createFormData.name}
+                  onChange={(e) =>
+                    setCreateFormData({ ...createFormData, name: e.target.value })
+                  }
+                  onBlur={() => handleFieldBlur('name')}
+                  className={touched.name && formErrors.name ? 'border-destructive focus:ring-destructive' : ''}
+                />
+                {touched.name && formErrors.name && (
+                  <p className="text-xs text-destructive">{formErrors.name}</p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Input
+                  label="النطاق الفرعي *"
+                  placeholder="acme (أحرف إنجليزية صغيرة وأرقام وشرطات فقط)"
+                  value={createFormData.subdomain}
+                  onChange={(e) =>
+                    setCreateFormData({
+                      ...createFormData,
+                      subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                    })
+                  }
+                  onBlur={() => handleFieldBlur('subdomain')}
+                  className={touched.subdomain && formErrors.subdomain ? 'border-destructive focus:ring-destructive' : ''}
+                />
+                {touched.subdomain && formErrors.subdomain && (
+                  <p className="text-xs text-destructive">{formErrors.subdomain}</p>
+                )}
+                {!formErrors.subdomain && createFormData.subdomain && (
+                  <p className="text-xs text-muted-foreground">سيكون الرابط: {createFormData.subdomain}.yourdomain.com</p>
+                )}
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <Input
-                label="بريد المالك"
-                type="email"
-                placeholder="admin@acme.com"
-                value={createFormData.owner_email}
-                onChange={(e) =>
-                  setCreateFormData({ ...createFormData, owner_email: e.target.value })
-                }
-              />
-              <Input
-                label="اسم المالك"
-                placeholder="محمد أحمد"
-                value={createFormData.owner_name}
-                onChange={(e) =>
-                  setCreateFormData({ ...createFormData, owner_name: e.target.value })
-                }
-              />
+              <div className="space-y-1">
+                <Input
+                  label="بريد المالك *"
+                  type="email"
+                  placeholder="admin@acme.com"
+                  value={createFormData.owner_email}
+                  onChange={(e) =>
+                    setCreateFormData({ ...createFormData, owner_email: e.target.value })
+                  }
+                  onBlur={() => handleFieldBlur('owner_email')}
+                  className={touched.owner_email && formErrors.owner_email ? 'border-destructive focus:ring-destructive' : ''}
+                />
+                {touched.owner_email && formErrors.owner_email && (
+                  <p className="text-xs text-destructive">{formErrors.owner_email}</p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Input
+                  label="اسم المالك *"
+                  placeholder="محمد أحمد (حرفين على الأقل)"
+                  value={createFormData.owner_name}
+                  onChange={(e) =>
+                    setCreateFormData({ ...createFormData, owner_name: e.target.value })
+                  }
+                  onBlur={() => handleFieldBlur('owner_name')}
+                  className={touched.owner_name && formErrors.owner_name ? 'border-destructive focus:ring-destructive' : ''}
+                />
+                {touched.owner_name && formErrors.owner_name && (
+                  <p className="text-xs text-destructive">{formErrors.owner_name}</p>
+                )}
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -379,6 +542,8 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   industry: '',
                   template_id: undefined,
                 })
+                setFormErrors({})
+                setTouched({})
               }}
             >
               <X className="h-4 w-4" />
