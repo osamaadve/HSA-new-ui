@@ -127,13 +127,18 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
       )}
 
       <nav className="flex-1 space-y-1">
-        {items.map((item) => (
+        {items.map((item) => {
+          // Check if current path starts with this item's href (for sub-pages)
+          const isActive = activeHref === item.href || 
+            (item.href !== '/' && activeHref?.startsWith(item.href + '/'))
+          
+          return (
           <div key={item.href}>
             <NavigationLink
               href={item.href}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-                activeHref === item.href
+                isActive
                   ? "bg-primary text-primary-foreground shadow"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 isCollapsed && "justify-center"
@@ -169,7 +174,8 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
               </div>
             ) : null}
           </div>
-        ))}
+        )
+        })}
       </nav>
 
       {!isCollapsed && (
@@ -230,21 +236,27 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
           </div>
         </div>
         <nav className="space-y-1">
-          {items.map((item) => (
-            <NavigationLink
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium",
-                activeHref === item.href
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </NavigationLink>
-          ))}
+          {items.map((item) => {
+            // Check if current path starts with this item's href (for sub-pages)
+            const isActive = activeHref === item.href || 
+              (item.href !== '/' && activeHref?.startsWith(item.href + '/'))
+            
+            return (
+              <NavigationLink
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </NavigationLink>
+            )
+          })}
         </nav>
       </Dialog.Content>
     </Dialog.Portal>
