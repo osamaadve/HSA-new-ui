@@ -23,7 +23,7 @@ import {
     PERMISSION_LABELS,
     PERMISSION_CATEGORIES,
 } from "@/lib/types/system-admin"
-import { Shield, Building2, Users, CreditCard, Settings, FileText, BarChart3, LayoutDashboard, Activity, Globe, Ticket, UsersRound } from "lucide-react"
+import { Shield, Building2, Users, CreditCard, Settings, FileText, BarChart3, LayoutDashboard, Activity, Globe, Ticket, UsersRound, Brain } from "lucide-react"
 
 interface AdminPermissionsEditorProps {
     permissions: AdminPermissions
@@ -43,6 +43,7 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
     dashboard: <LayoutDashboard className="h-4 w-4" />,
     billing: <CreditCard className="h-4 w-4" />,
     settings: <Settings className="h-4 w-4" />,
+    ai_settings: <Brain className="h-4 w-4" />,
     activity_logs: <Activity className="h-4 w-4" />,
     tenant_settings: <Building2 className="h-4 w-4" />,
     global_users: <Globe className="h-4 w-4" />,
@@ -60,6 +61,7 @@ const PERMISSIONS_BY_CATEGORY: Record<string, (keyof AdminPermissions)[]> = {
     dashboard: ['dashboard.view'],
     billing: ['billing.view', 'billing.manage'],
     settings: ['settings.view', 'settings.edit'],
+    ai_settings: ['ai_settings.view', 'ai_settings.edit_tiers', 'ai_settings.edit_channels', 'ai_settings.edit_providers'],
     activity_logs: ['activity_logs.view', 'activity_logs.export'],
     tenant_settings: [
         'tenant_settings.users', 'tenant_settings.users_delete',
@@ -75,6 +77,9 @@ const PERMISSIONS_BY_CATEGORY: Record<string, (keyof AdminPermissions)[]> = {
         'tenant_settings.priorities', 'tenant_settings.priorities_delete',
         'tenant_settings.business_settings',
         'tenant_settings.escalations',
+        'tenant_settings.ai_limits', 'tenant_settings.ai_limits_edit',
+        'tenant_settings.ai_channels', 'tenant_settings.ai_channels_edit',
+        'tenant_settings.ai_credentials', 'tenant_settings.ai_credentials_edit',
     ],
     global_users: ['global_users.view', 'global_users.manage'],
 }

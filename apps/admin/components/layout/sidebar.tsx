@@ -38,8 +38,14 @@ export type PermissionKey =
   | 'billing.manage'
   | 'settings.view'
   | 'settings.edit'
+  | 'ai_settings.view'
+  | 'ai_settings.edit_tiers'
+  | 'ai_settings.edit_channels'
+  | 'ai_settings.edit_providers'
   | 'activity_logs.view'
   | 'activity_logs.export'
+  | 'tenant_settings.ai_credentials'
+  | 'tenant_settings.ai_credentials_edit'
 
 export interface NavigationItem {
   label: string

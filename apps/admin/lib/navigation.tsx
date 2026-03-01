@@ -21,6 +21,7 @@ import {
   Instagram,
   Send,
   Music2,
+  Brain,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -63,6 +64,12 @@ export const systemAdminNavigation: NavigationItem[] = [
     href: "/analytics",
     icon: BarChart3,
     permission: "analytics.view",
+  },
+  {
+    label: "إعدادات الذكاء الاصطناعي",
+    href: "/settings/ai-settings",
+    icon: Brain,
+    permission: "ai_settings.view",
   },
 ]
 

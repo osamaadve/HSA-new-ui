@@ -62,6 +62,21 @@ const TENANT_SETTINGS_TABS: TenantSettingsTab[] = [
         permission: 'tenant_settings.integrations',
     },
     {
+        id: 'ai-settings',
+        label: 'إعدادات القنوات',
+        permission: 'tenant_settings.integrations',
+    },
+    {
+        id: 'ai-limits',
+        label: 'حدود AI',
+        permission: 'tenant_settings.integrations',
+    },
+    {
+        id: 'ai-credentials',
+        label: 'مفاتيح API',
+        permission: 'tenant_settings.integrations',
+    },
+    {
         id: 'notifications',
         label: 'الإشعارات',
         permission: 'tenant_settings.notifications',
@@ -114,6 +129,9 @@ const TeamManagementTab = lazy(() => import("@/components/tenants/tabs/team-mana
 const TicketSettingsTab = lazy(() => import("@/components/tenants/tabs/ticket-settings-tab").then(m => ({ default: m.TicketSettingsTab })))
 const KnowledgeBaseTab = lazy(() => import("@/components/tenants/tabs/knowledge-base-tab").then(m => ({ default: m.KnowledgeBaseTab })))
 const IntegrationsTab = lazy(() => import("@/components/tenants/tabs/integrations-tab").then(m => ({ default: m.IntegrationsTab })))
+const AIPlatformSettingsTab = lazy(() => import("@/components/tenants/tabs/ai-platform-settings-tab").then(m => ({ default: m.AIPlatformSettingsTab })))
+const AILimitsTab = lazy(() => import("@/components/tenants/tabs/ai-limits-tab").then(m => ({ default: m.AILimitsTab })))
+const AICredentialsTab = lazy(() => import("@/components/tenants/tabs/ai-credentials-tab").then(m => ({ default: m.AICredentialsTab })))
 const NotificationSettingsTab = lazy(() => import("@/components/tenants/tabs/notification-settings-tab").then(m => ({ default: m.NotificationSettingsTab })))
 const BusinessSettingsTab = lazy(() => import("@/components/tenants/tabs/business-settings-tab").then(m => ({ default: m.BusinessSettingsTab })))
 const EscalationSettingsTab = lazy(() => import("@/components/tenants/tabs/escalation-settings-tab").then(m => ({ default: m.EscalationSettingsTab })))
@@ -402,6 +420,24 @@ export default function TenantDetailPage() {
                         <TabsContent value="integrations">
                             <Suspense fallback={<TabLoadingSkeleton />}>
                                 <IntegrationsTab tenant={tenant} />
+                            </Suspense>
+                        </TabsContent>
+
+                        <TabsContent value="ai-settings">
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <AIPlatformSettingsTab tenant={tenant} />
+                            </Suspense>
+                        </TabsContent>
+
+                        <TabsContent value="ai-limits">
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <AILimitsTab tenant={tenant} />
+                            </Suspense>
+                        </TabsContent>
+
+                        <TabsContent value="ai-credentials">
+                            <Suspense fallback={<TabLoadingSkeleton />}>
+                                <AICredentialsTab tenant={tenant} />
                             </Suspense>
                         </TabsContent>
 

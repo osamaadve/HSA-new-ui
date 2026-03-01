@@ -60,6 +60,11 @@ const pageMetadata: Record<string, { title: string; description: string; breadcr
     description: 'تحليلات وتقارير الأداء',
     breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'التحليلات' }]
   },
+  '/settings/ai-settings': {
+    title: 'إعدادات الذكاء الاصطناعي',
+    description: 'إدارة إعدادات الذكاء الاصطناعي وحدود الاستخدام',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'إعدادات الذكاء الاصطناعي' }]
+  },
 }
 
 /**
@@ -97,9 +102,9 @@ export function AdminShell({ children }: AdminShellProps) {
       // If requireAll is true, admin must have ALL permissions
       // Otherwise, admin needs ANY of the permissions (default behavior)
       if (item.requireAll) {
-        return permissions.every(p => hasPermission(p as any))
+        return permissions.every(p => hasPermission(p as never))
       } else {
-        return permissions.some(p => hasPermission(p as any))
+        return permissions.some(p => hasPermission(p as never))
       }
     })
   }, [hasPermission, isLoading])

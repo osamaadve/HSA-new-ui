@@ -82,6 +82,11 @@ export interface AdminPermissions {
   // Settings Permissions
   'settings.view': boolean
   'settings.edit': boolean
+  // AI Settings Permissions (Global Admin)
+  'ai_settings.view': boolean
+  'ai_settings.edit_tiers': boolean
+  'ai_settings.edit_channels': boolean
+  'ai_settings.edit_providers': boolean
   // Activity Log Permissions
   'activity_logs.view': boolean
   'activity_logs.export': boolean
@@ -110,6 +115,13 @@ export interface AdminPermissions {
   'tenant_settings.priorities_delete': boolean
   'tenant_settings.business_settings': boolean
   'tenant_settings.escalations': boolean
+  // AI Settings (Per-Tenant)
+  'tenant_settings.ai_limits': boolean
+  'tenant_settings.ai_limits_edit': boolean
+  'tenant_settings.ai_channels': boolean
+  'tenant_settings.ai_channels_edit': boolean
+  'tenant_settings.ai_credentials': boolean
+  'tenant_settings.ai_credentials_edit': boolean
   // Global Users (Cross-Tenant - NOT tenant-specific)
   'global_users.view': boolean
   'global_users.manage': boolean
@@ -252,6 +264,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'dashboard.view': true,
       'billing.view': true, 'billing.manage': true,
       'settings.view': true, 'settings.edit': true,
+      'ai_settings.view': true, 'ai_settings.edit_tiers': true, 'ai_settings.edit_channels': true, 'ai_settings.edit_providers': true,
       'activity_logs.view': true, 'activity_logs.export': true,
       'tenant_settings.users': true, 'tenant_settings.users_delete': true,
       'tenant_settings.teams': true, 'tenant_settings.teams_delete': true,
@@ -266,6 +279,9 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.priorities': true, 'tenant_settings.priorities_delete': true,
       'tenant_settings.business_settings': true,
       'tenant_settings.escalations': true,
+      'tenant_settings.ai_limits': true, 'tenant_settings.ai_limits_edit': true,
+      'tenant_settings.ai_channels': true, 'tenant_settings.ai_channels_edit': true,
+      'tenant_settings.ai_credentials': true, 'tenant_settings.ai_credentials_edit': true,
       'global_users.view': true, 'global_users.manage': true,
     }
   },
@@ -284,6 +300,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'dashboard.view': true,
       'billing.view': true, 'billing.manage': false,
       'settings.view': true, 'settings.edit': false,
+      'ai_settings.view': true, 'ai_settings.edit_tiers': false, 'ai_settings.edit_channels': false, 'ai_settings.edit_providers': false,
       'activity_logs.view': true, 'activity_logs.export': false,
       'tenant_settings.users': true, 'tenant_settings.users_delete': false,
       'tenant_settings.teams': true, 'tenant_settings.teams_delete': false,
@@ -298,6 +315,9 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.priorities': true, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': true,
       'tenant_settings.escalations': false,
+      'tenant_settings.ai_limits': true, 'tenant_settings.ai_limits_edit': false,
+      'tenant_settings.ai_channels': true, 'tenant_settings.ai_channels_edit': false,
+      'tenant_settings.ai_credentials': true, 'tenant_settings.ai_credentials_edit': false,
       'global_users.view': true, 'global_users.manage': false,
     }
   },
@@ -316,6 +336,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'dashboard.view': true,
       'billing.view': false, 'billing.manage': false,
       'settings.view': false, 'settings.edit': false,
+      'ai_settings.view': false, 'ai_settings.edit_tiers': false, 'ai_settings.edit_channels': false, 'ai_settings.edit_providers': false,
       'activity_logs.view': false, 'activity_logs.export': false,
       'tenant_settings.users': false, 'tenant_settings.users_delete': false,
       'tenant_settings.teams': false, 'tenant_settings.teams_delete': false,
@@ -330,6 +351,9 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.priorities': false, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': false,
       'tenant_settings.escalations': false,
+      'tenant_settings.ai_limits': false, 'tenant_settings.ai_limits_edit': false,
+      'tenant_settings.ai_channels': false, 'tenant_settings.ai_channels_edit': false,
+      'tenant_settings.ai_credentials': false, 'tenant_settings.ai_credentials_edit': false,
       'global_users.view': true, 'global_users.manage': false,
     }
   },
@@ -348,6 +372,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'dashboard.view': true,
       'billing.view': false, 'billing.manage': false,
       'settings.view': false, 'settings.edit': false,
+      'ai_settings.view': false, 'ai_settings.edit_tiers': false, 'ai_settings.edit_channels': false, 'ai_settings.edit_providers': false,
       'activity_logs.view': false, 'activity_logs.export': false,
       'tenant_settings.users': false, 'tenant_settings.users_delete': false,
       'tenant_settings.teams': false, 'tenant_settings.teams_delete': false,
@@ -362,6 +387,9 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.priorities': false, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': false,
       'tenant_settings.escalations': false,
+      'tenant_settings.ai_limits': false, 'tenant_settings.ai_limits_edit': false,
+      'tenant_settings.ai_channels': false, 'tenant_settings.ai_channels_edit': false,
+      'tenant_settings.ai_credentials': false, 'tenant_settings.ai_credentials_edit': false,
       'global_users.view': false, 'global_users.manage': false,
     }
   }
@@ -414,6 +442,11 @@ export const PERMISSION_LABELS: Record<string, { en: string; ar: string; descrip
   // Settings Permissions
   'settings.view': { en: 'View Settings', ar: 'عرض الإعدادات', description: 'View system settings', category: 'settings' },
   'settings.edit': { en: 'Edit Settings', ar: 'تعديل الإعدادات', description: 'Edit system settings', category: 'settings' },
+  // AI Settings Permissions (Global Admin)
+  'ai_settings.view': { en: 'View AI Settings', ar: 'عرض إعدادات الذكاء الاصطناعي', description: 'View global AI settings (tiers, channels)', category: 'ai_settings' },
+  'ai_settings.edit_tiers': { en: 'Edit Subscription Tiers', ar: 'تعديل باقات الاشتراك', description: 'Edit AI limits for subscription tiers', category: 'ai_settings' },
+  'ai_settings.edit_channels': { en: 'Edit Channel Defaults', ar: 'تعديل إعدادات القنوات', description: 'Edit default AI behavior per channel', category: 'ai_settings' },
+  'ai_settings.edit_providers': { en: 'Edit AI Providers', ar: 'تعديل مزودي الذكاء الاصطناعي', description: 'Manage global AI provider configurations', category: 'ai_settings' },
   // Activity Log Permissions
   'activity_logs.view': { en: 'View Activity Logs', ar: 'عرض سجل النشاط', description: 'View system activity logs', category: 'activity_logs' },
   'activity_logs.export': { en: 'Export Activity Logs', ar: 'تصدير سجل النشاط', description: 'Export activity logs', category: 'activity_logs' },
@@ -441,6 +474,13 @@ export const PERMISSION_LABELS: Record<string, { en: string; ar: string; descrip
   'tenant_settings.priorities_delete': { en: 'Delete Priorities', ar: 'حذف الأولويات', description: 'Delete ticket priorities', category: 'tenant_settings' },
   'tenant_settings.business_settings': { en: 'Business Settings Tab', ar: 'تبويب إعدادات العمل', description: 'Access business settings (holidays, working hours)', category: 'tenant_settings' },
   'tenant_settings.escalations': { en: 'Escalation Rules Tab', ar: 'تبويب قواعد التصعيد', description: 'Access escalation rules in tenant settings', category: 'tenant_settings' },
+  // AI Settings (Per-Tenant)
+  'tenant_settings.ai_limits': { en: 'AI Limits Tab', ar: 'تبويب حدود الذكاء الاصطناعي', description: 'View AI limits for tenant', category: 'tenant_settings' },
+  'tenant_settings.ai_limits_edit': { en: 'Edit AI Limits', ar: 'تعديل حدود الذكاء الاصطناعي', description: 'Edit AI quota and feature overrides', category: 'tenant_settings' },
+  'tenant_settings.ai_channels': { en: 'AI Channels Tab', ar: 'تبويب قنوات الذكاء الاصطناعي', description: 'View AI channel settings for tenant', category: 'tenant_settings' },
+  'tenant_settings.ai_channels_edit': { en: 'Edit AI Channels', ar: 'تعديل قنوات الذكاء الاصطناعي', description: 'Edit AI behavior per channel for tenant', category: 'tenant_settings' },
+  'tenant_settings.ai_credentials': { en: 'AI Credentials Tab', ar: 'تبويب مفاتيح API', description: 'View tenant AI API keys', category: 'tenant_settings' },
+  'tenant_settings.ai_credentials_edit': { en: 'Edit AI Credentials', ar: 'تعديل مفاتيح API', description: 'Add/delete tenant AI API keys', category: 'tenant_settings' },
   // Global Users Permissions (NOT tenant-specific)
   'global_users.view': { en: 'View Global Users', ar: 'عرض المستخدمين العامين', description: 'View users across all tenants', category: 'global_users' },
   'global_users.manage': { en: 'Manage Global Users', ar: 'إدارة المستخدمين العامين', description: 'Manage users across all tenants', category: 'global_users' },
@@ -457,6 +497,7 @@ export const PERMISSION_CATEGORIES: Record<string, { en: string; ar: string }> =
   dashboard: { en: 'Dashboard', ar: 'لوحة التحكم' },
   billing: { en: 'Billing', ar: 'الفواتير' },
   settings: { en: 'Settings', ar: 'الإعدادات' },
+  ai_settings: { en: 'AI Settings', ar: 'إعدادات الذكاء الاصطناعي' },
   activity_logs: { en: 'Activity Logs', ar: 'سجل النشاط' },
   tenant_settings: { en: 'Tenant Settings Tabs', ar: 'تبويبات إعدادات المستأجر' },
   global_users: { en: 'Global Users', ar: 'المستخدمين العامين' },
