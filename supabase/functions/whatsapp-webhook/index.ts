@@ -260,15 +260,13 @@ async function handleMessageEvent(
         return
     }
 
-    // Check for duplicate message
-    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId)
-    if (isDuplicate) {
-        console.log('Duplicate message ignored:', message.messageId)
+    // Atomic deduplication: try to claim the message
+    // Returns true only if THIS request successfully claimed it (prevents race conditions)
+    const claimed = await tryClaimMessage(supabase, tenantId, message.messageId)
+    if (!claimed) {
+        console.log('Message already being processed (dedup):', message.messageId)
         return
     }
-
-    // Mark message as processed (deduplication)
-    await markMessageProcessed(supabase, tenantId, message.messageId)
 
     // Sanitize message content
     const sanitizedText = sanitizeMessageContent(message.text)
@@ -521,29 +519,31 @@ async function getTenantFromSession(
 }
 
 
-async function checkMessageProcessed(
-    supabase: ReturnType<typeof createClient>,
-    tenantId: string,
-    messageId: string
-): Promise<boolean> {
-    const { data } = await supabase.rpc('check_message_processed', {
-        p_tenant_id: tenantId,
-        p_message_id: messageId,
-    })
-    return data === true
-}
-
-async function markMessageProcessed(
+/**
+ * Atomic message deduplication - tries to claim the message for processing.
+ * Returns TRUE only if this request successfully claimed the message.
+ * Uses INSERT ON CONFLICT to prevent race conditions between parallel webhook calls.
+ */
+async function tryClaimMessage(
     supabase: ReturnType<typeof createClient>,
     tenantId: string,
     messageId: string,
     contactId?: string
-): Promise<void> {
-    await supabase.rpc('mark_message_processed', {
+): Promise<boolean> {
+    const { data, error } = await supabase.rpc('try_claim_message', {
         p_tenant_id: tenantId,
         p_message_id: messageId,
-        p_contact_id: contactId,
+        p_contact_id: contactId || null,
     })
+    
+    if (error) {
+        console.error('try_claim_message error:', error)
+        // On error, allow processing to continue (fail-open for reliability)
+        // but log for monitoring
+        return true
+    }
+    
+    return data === true
 }
 
 interface ContactInfo {
