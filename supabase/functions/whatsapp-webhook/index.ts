@@ -7,7 +7,9 @@
  * Features:
  * - Provider abstraction (supports WAHA, Meta Cloud, Twilio)
  * - Webhook signature verification
- * - Message deduplication
+ * - Message deduplication (atomic claim)
+ * - FAST ACKNOWLEDGMENT: Returns 200 OK immediately to prevent Meta retries
+ * - Async processing via EdgeRuntime.waitUntil()
  * - Contact resolution with auth modes
  * - Session management (30-min timeout)
  * - AI chat integration via ai-chat-rag
@@ -24,6 +26,9 @@ import {
     type WhatsAppProvider,
     type WebhookEvent,
 } from '../_shared/whatsapp-providers/mod.ts'
+
+// Declare EdgeRuntime for Supabase Edge Functions async processing
+declare const EdgeRuntime: { waitUntil: (promise: Promise<unknown>) => void } | undefined
 
 // =====================================================
 // CONFIGURATION
@@ -207,11 +212,56 @@ serve(async (req) => {
         }
 
         // Handle different event types
+        // For MESSAGE events: Claim message first, return 200 immediately, process async
+        // This prevents Meta from timing out (30s) and retrying, which causes duplicates
+        if (event.type === 'message') {
+            const message = event.message!
+            
+            // Check if integration is enabled (fast check)
+            if (channelConfig.is_enabled === false) {
+                console.log('WhatsApp integration disabled for tenant:', tenantId)
+                return new Response(JSON.stringify({ status: 'disabled' }), {
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                })
+            }
+            
+            // CRITICAL: Atomic deduplication BEFORE returning 200
+            // This prevents race conditions even with async processing
+            const claimed = await tryClaimMessage(supabase, tenantId, message.messageId)
+            if (!claimed) {
+                console.log('Message already being processed (dedup):', message.messageId)
+                return new Response(JSON.stringify({ status: 'duplicate' }), {
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                })
+            }
+            
+            // Return 200 OK immediately to Meta to prevent retry
+            // Then process the message asynchronously
+            const processingPromise = handleMessageEventAsync(
+                supabase, provider, tenantId, schemaName, event, channelConfig, startTime
+            )
+            
+            // Use EdgeRuntime.waitUntil if available (Supabase Edge Functions)
+            // This allows the response to return while processing continues
+            if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime.waitUntil) {
+                EdgeRuntime.waitUntil(processingPromise)
+                console.log('Message processing started async, returning 200 OK immediately')
+                return new Response(JSON.stringify({ status: 'accepted', async: true }), {
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                })
+            } else {
+                // Fallback: process synchronously (for local dev or environments without waitUntil)
+                await processingPromise
+                const duration = Date.now() - startTime
+                console.log(`Webhook processed in ${duration}ms`, { tenantId, eventType: event.type })
+                return new Response(JSON.stringify({ status: 'ok', duration }), {
+                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                })
+            }
+        }
+        
+        // For non-message events (ack, status): process synchronously (they're fast)
         switch (event.type) {
-            case 'message':
-                await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
-                break
-
             case 'message.ack':
                 await handleAckEvent(supabase, schemaName, event)
                 break
@@ -241,133 +291,133 @@ serve(async (req) => {
 })
 
 // =====================================================
-// MESSAGE HANDLING
+// MESSAGE HANDLING (ASYNC)
 // =====================================================
 
-async function handleMessageEvent(
+/**
+ * Async message handler - called AFTER dedup claim and 200 OK response.
+ * This function handles the actual message processing (AI, sending response, etc.)
+ * The dedup check and enabled check are done BEFORE this is called.
+ */
+async function handleMessageEventAsync(
     supabase: ReturnType<typeof createClient>,
     provider: WhatsAppProvider,
     tenantId: string,
     schemaName: string,
     event: WebhookEvent,
-    channelConfig: ChannelConfig
+    channelConfig: ChannelConfig,
+    startTime: number
 ): Promise<void> {
-    const message = event.message!
-
-    // Check if integration is enabled
-    if (channelConfig.is_enabled === false) {
-        console.log('WhatsApp integration disabled for tenant:', tenantId)
-        return
-    }
-
-    // Atomic deduplication: try to claim the message
-    // Returns true only if THIS request successfully claimed it (prevents race conditions)
-    const claimed = await tryClaimMessage(supabase, tenantId, message.messageId)
-    if (!claimed) {
-        console.log('Message already being processed (dedup):', message.messageId)
-        return
-    }
-
-    // Sanitize message content
-    const sanitizedText = sanitizeMessageContent(message.text)
-    if (!sanitizedText.trim()) {
-        console.log('Empty message ignored after sanitization')
-        return
-    }
-
-    // Resolve contact (creates if new, returns auth status)
-    // Determine reply address (use rawChatId for NOWEB @lid format)
-    const replyAddress = message.rawChatId || message.from
-
-    const contact = await resolveContact(supabase, tenantId, message.from, message.contactName)
-    if (!contact) {
-        console.error('Failed to resolve contact:', message.from)
-        await sendFallbackMessage(provider, replyAddress, 'ai_error')
-        return
-    }
-
-    // Get or create chat session
-    const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
-    const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout)
-    if (!session) {
-        console.error('Failed to get/create session')
-        await sendFallbackMessage(provider, replyAddress, 'ai_error')
-        return
-    }
-
-    // Store incoming message
-    await storeMessage(supabase, schemaName, {
-        sessionId: session.session_id,
-        role: 'user',
-        content: sanitizedText,
-        externalMessageId: message.messageId,
-    })
-
-    // Build context based on auth status
-    const context = await buildAIContext(supabase, schemaName, contact, session, channelConfig)
-
-    // Call AI chat RAG
-    // Use contact_id as fallback user_id for unauthenticated WhatsApp users
-    const effectiveUserId = contact.user_id || `whatsapp:${contact.contact_id}`
-    
-    let aiResponse: AIResponse
     try {
-        aiResponse = await callAIChatRag(
-            tenantId,
-            session.session_id,
-            effectiveUserId,
-            sanitizedText,
-            context
-        )
+        const message = event.message!
+
+        // Sanitize message content
+        const sanitizedText = sanitizeMessageContent(message.text)
+        if (!sanitizedText.trim()) {
+            console.log('Empty message ignored after sanitization')
+            return
+        }
+
+        // Resolve contact (creates if new, returns auth status)
+        // Determine reply address (use rawChatId for NOWEB @lid format)
+        const replyAddress = message.rawChatId || message.from
+
+        const contact = await resolveContact(supabase, tenantId, message.from, message.contactName)
+        if (!contact) {
+            console.error('Failed to resolve contact:', message.from)
+            await sendFallbackMessage(provider, replyAddress, 'ai_error')
+            return
+        }
+
+        // Get or create chat session
+        const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
+        const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout)
+        if (!session) {
+            console.error('Failed to get/create session')
+            await sendFallbackMessage(provider, replyAddress, 'ai_error')
+            return
+        }
+
+        // Store incoming message
+        await storeMessage(supabase, schemaName, {
+            sessionId: session.session_id,
+            role: 'user',
+            content: sanitizedText,
+            externalMessageId: message.messageId,
+        })
+
+        // Build context based on auth status
+        const context = await buildAIContext(supabase, schemaName, contact, session, channelConfig)
+
+        // Call AI chat RAG
+        // Use contact_id as fallback user_id for unauthenticated WhatsApp users
+        const effectiveUserId = contact.user_id || `whatsapp:${contact.contact_id}`
+        
+        let aiResponse: AIResponse
+        try {
+            aiResponse = await callAIChatRag(
+                tenantId,
+                session.session_id,
+                effectiveUserId,
+                sanitizedText,
+                context
+            )
+        } catch (error) {
+            console.error('AI chat error:', error)
+            await sendFallbackMessage(provider, replyAddress, 'ai_error')
+
+            // Create escalation ticket for failed AI
+            await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId)
+            return
+        }
+
+        // Validate AI response
+        const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
+        if (!responseText) {
+            console.error('AI response empty or missing:', JSON.stringify(aiResponse))
+            await sendFallbackMessage(provider, replyAddress, 'ai_error')
+            return
+        }
+
+        // Use rawChatId for replying (preserves @lid format for NOWEB engine)
+        const replyTo = replyAddress
+        console.log('Sending AI response:', { to: message.from, rawChatId: message.rawChatId, replyTo, textLength: responseText.length })
+
+        // Send AI response via WhatsApp
+        const sendResult = await provider.sendTextMessage(replyTo, responseText)
+
+        // Store AI response
+        await storeMessage(supabase, schemaName, {
+            sessionId: session.session_id,
+            role: 'assistant',
+            content: responseText,
+            externalMessageId: sendResult.messageId,
+            deliveryStatus: sendResult.success ? 'sent' : 'failed',
+            metadata: {
+                sources: aiResponse.sources,
+                ticket_suggestion: aiResponse.ticket_suggestion,
+            },
+        })
+
+        // Handle ticket creation if suggested
+        if (aiResponse.ticket_suggestion?.should_create_ticket) {
+            await handleTicketSuggestion(
+                supabase,
+                schemaName,
+                tenantId,
+                contact,
+                session.session_id,
+                aiResponse.ticket_suggestion,
+                channelConfig,
+                provider
+            )
+        }
+        
+        const duration = Date.now() - startTime
+        console.log(`Async message processing completed in ${duration}ms`, { tenantId })
     } catch (error) {
-        console.error('AI chat error:', error)
-        await sendFallbackMessage(provider, replyAddress, 'ai_error')
-
-        // Create escalation ticket for failed AI
-        await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId)
-        return
-    }
-
-    // Validate AI response
-    const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
-    if (!responseText) {
-        console.error('AI response empty or missing:', JSON.stringify(aiResponse))
-        await sendFallbackMessage(provider, replyAddress, 'ai_error')
-        return
-    }
-
-    // Use rawChatId for replying (preserves @lid format for NOWEB engine)
-    const replyTo = replyAddress
-    console.log('Sending AI response:', { to: message.from, rawChatId: message.rawChatId, replyTo, textLength: responseText.length })
-
-    // Send AI response via WhatsApp
-    const sendResult = await provider.sendTextMessage(replyTo, responseText)
-
-    // Store AI response
-    await storeMessage(supabase, schemaName, {
-        sessionId: session.session_id,
-        role: 'assistant',
-        content: responseText,
-        externalMessageId: sendResult.messageId,
-        deliveryStatus: sendResult.success ? 'sent' : 'failed',
-        metadata: {
-            sources: aiResponse.sources,
-            ticket_suggestion: aiResponse.ticket_suggestion,
-        },
-    })
-
-    // Handle ticket creation if suggested
-    if (aiResponse.ticket_suggestion?.should_create_ticket) {
-        await handleTicketSuggestion(
-            supabase,
-            schemaName,
-            tenantId,
-            contact,
-            session.session_id,
-            aiResponse.ticket_suggestion,
-            channelConfig,
-            provider
-        )
+        console.error('Async message handler error:', error)
+        // Error is logged but not thrown - we already returned 200 to Meta
     }
 }
 
