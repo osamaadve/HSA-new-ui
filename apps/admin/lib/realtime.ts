@@ -63,10 +63,24 @@ export class RealtimeManager {
       throw new Error('Tenant context not set')
     }
 
-    const channelName = `${this.tenantSchema}:${table}:${this.userId}`
+    // Include filter hash in channel name to allow multiple subscriptions to same table
+    // Use 24 chars to avoid collisions (btoa('id=eq.') alone is 8 chars, so 8 was too short)
+    const filterHash = filter ? btoa(filter).slice(0, 24) : 'all'
+    const channelName = `${this.tenantSchema}:${table}:${this.userId}:${filterHash}`
     
-    // Debug: uncomment to trace subscriptions
-    // console.log('🔌 Realtime: Creating subscription', { channelName, table, event })
+    // Check if we already have this subscription
+    // Note: We DON'T reuse subscriptions because each hook needs its own callback
+    // Instead, we create unique channel names per subscription instance
+    const existing = this.subscriptions.get(channelName)
+    if (existing) {
+      // Fully remove old channel from Supabase client (not just unsubscribe)
+      // so supabase.channel(sameName) creates a fresh channel instead of reusing a stale one
+      console.log('🔌 Realtime: Replacing existing subscription for', channelName)
+      this.subscriptions.delete(channelName)
+      this.supabase.removeChannel(existing.channel)
+    }
+    
+    console.log('🔌 Realtime: Creating NEW subscription', channelName)
     
     // Create channel for the tenant schema
     const channel = this.supabase.channel(channelName, {
@@ -91,8 +105,8 @@ export class RealtimeManager {
           filter: finalFilter
         },
         (payload: { eventType: RealtimeEvent; new?: Record<string, unknown>; old?: Record<string, unknown>; errors?: string[]; schema: string; table: string; commit_timestamp: string }) => {
-          // Debug: log received events
-          console.log('📥 Realtime payload:', table, payload.eventType, payload.new?.id || payload.old?.id)
+          // Debug: log full payload structure
+          console.log('📥 Realtime payload:', table, payload.eventType, JSON.stringify(payload, null, 2))
           
           // Additional client-side filtering based on user role
           const hasAccess = this.hasAccessToRecord(table, payload)
@@ -111,16 +125,19 @@ export class RealtimeManager {
           }
         }
       )
-      .subscribe((status) => {
-        console.log('📡 Subscription status:', channelName, status)
+      .subscribe((status, err) => {
+        console.log('📡 Subscription status:', channelName, status, err ? `Error: ${JSON.stringify(err)}` : '')
+        if (status === 'CHANNEL_ERROR' && err) {
+          console.error('❌ Realtime channel error:', channelName, err)
+        }
       })
     
     const subscription: RealtimeSubscription = {
       channel,
       unsubscribe: () => {
-        // Unsubscribing from channel
+        // Fully remove channel from Supabase client to avoid stale channel reuse
         this.subscriptions.delete(channelName)
-        return channel.unsubscribe()
+        return this.supabase.removeChannel(channel)
       }
     }
 
@@ -439,39 +456,106 @@ export function useRealtimeSubscription(
   }
 ) {
   const realtime = useRealtime()
-  const { enabled = true, ...subscriptionOptions } = options || {}
+  const { enabled = true } = options || {}
   const subscriptionRef = useRef<RealtimeSubscription | null>(null)
   const callbackRef = useRef(callback)
+  const [isSubscribed, setIsSubscribed] = useState(false)
+  const retryCountRef = useRef(0)
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  
+  // Stable refs for subscription options to avoid re-subscribing on every render
+  const filterRef = useRef(options?.filter)
+  const eventRef = useRef(options?.event)
+  filterRef.current = options?.filter
+  eventRef.current = options?.event
   
   // Keep callback ref updated
   callbackRef.current = callback
 
   useEffect(() => {
-    // Subscription hook for table
+    setIsSubscribed(false)
+    retryCountRef.current = 0
     
     if (!realtime) {
-      // Manager not ready yet
+      console.log('🔌 Subscription: Manager not ready for', table)
       return
     }
     
     if (!enabled) {
-      // Subscription disabled
+      console.log('🔌 Subscription: Disabled for', table)
       return
     }
 
-    // Creating subscription
-    subscriptionRef.current = realtime.subscribeToTable(table, {
-      ...subscriptionOptions,
-      callback: (payload) => callbackRef.current(payload)
-    })
+    let cancelled = false
+    
+    const createSubscription = () => {
+      if (cancelled) return
+      
+      console.log('🔌 Subscription: Creating for', table, retryCountRef.current > 0 ? `(retry ${retryCountRef.current})` : '')
+      try {
+        // Clean up previous subscription before creating new one
+        if (subscriptionRef.current) {
+          subscriptionRef.current.unsubscribe()
+          subscriptionRef.current = null
+        }
+        
+        subscriptionRef.current = realtime.subscribeToTable(table, {
+          event: eventRef.current,
+          filter: filterRef.current,
+          callback: (payload) => callbackRef.current(payload),
+          onError: (error) => {
+            console.error('🔌 Subscription: Error for', table, error)
+            // Retry on error if under max retries
+            if (!cancelled && retryCountRef.current < 3) {
+              retryCountRef.current++
+              console.log('🔌 Subscription: Will retry for', table, `(attempt ${retryCountRef.current}/3)`)
+              retryTimeoutRef.current = setTimeout(createSubscription, 2000 * retryCountRef.current)
+            }
+          }
+        })
+        
+        if (!cancelled) {
+          console.log('🔌 Subscription: Created successfully for', table)
+          setIsSubscribed(true)
+        } else {
+          // Component unmounted during creation — clean up immediately
+          subscriptionRef.current?.unsubscribe()
+          subscriptionRef.current = null
+        }
+      } catch (err) {
+        console.error('🔌 Subscription: Failed for', table, err)
+        if (!cancelled) {
+          setIsSubscribed(false)
+        }
+      }
+    }
+    
+    // Debounce subscription creation by 150ms to let React finish its render cycle.
+    // This prevents the create→destroy→create race condition during initial mount.
+    const debounceTimer = setTimeout(createSubscription, 150)
 
     return () => {
-      subscriptionRef.current?.unsubscribe()
+      cancelled = true
+      clearTimeout(debounceTimer)
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current)
+        retryTimeoutRef.current = null
+      }
+      // Defer actual unsubscribe by 200ms to survive React Strict Mode double-renders.
+      // If a new subscription is created within this window, the old one is cleaned up
+      // by the createSubscription function above.
+      const sub = subscriptionRef.current
       subscriptionRef.current = null
+      setIsSubscribed(false)
+      if (sub) {
+        setTimeout(() => {
+          sub.unsubscribe()
+        }, 200)
+      }
     }
-  }, [realtime, table, enabled]) // Removed callback from deps, using ref instead
+  }, [realtime, table, enabled, options?.filter]) // Re-subscribe when filter changes (e.g. switching session dialogs)
 
-  return subscriptionRef.current
+  return isSubscribed
 }
 
 // Hook for online presence

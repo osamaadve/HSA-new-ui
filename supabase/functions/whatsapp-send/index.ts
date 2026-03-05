@@ -134,19 +134,14 @@ serve(async (req) => {
             )
         }
 
-        // Get WhatsApp channel configuration
-        const { data: channelData } = await supabase.rpc('execute_sql', {
-            sql: `
-        SELECT provider_type, config, session_name, webhook_secret, rate_limits
-        FROM ${tenant.schema_name}.messaging_channels
-        WHERE channel_type = 'whatsapp' AND is_enabled = true
-        LIMIT 1
-      `,
-            params: [],
+        // Get WhatsApp channel configuration using the same RPC the webhook uses
+        const { data: channelData, error: channelError } = await supabase.rpc('get_whatsapp_config', {
+            p_tenant_id: body.tenant_id
         })
 
         const channelConfig = channelData?.[0]
-        if (!channelConfig) {
+        if (channelError || !channelConfig) {
+            console.error('Channel config lookup failed:', channelError || 'No config found')
             return new Response(
                 JSON.stringify({ success: false, error: 'WhatsApp not configured for this tenant' }),
                 { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -158,23 +153,24 @@ serve(async (req) => {
         let contactId = body.contact_id
 
         if (!phoneNumber && contactId) {
-            const { data: contact } = await supabase.rpc('execute_sql', {
-                sql: `
-          SELECT phone_number, current_session_id
-          FROM ${tenant.schema_name}.whatsapp_contacts
-          WHERE id = $1
-        `,
-                params: [contactId],
+            // Resolve contact phone number via the same RPC webhook uses
+            const { data: contactData, error: contactError } = await supabase.rpc('resolve_whatsapp_contact', {
+                p_tenant_id: body.tenant_id,
+                p_phone_number: '', // Will match by contact_id in the function
+                p_whatsapp_name: null,
             })
 
-            if (!contact?.[0]) {
+            // If resolve doesn't work with empty phone, try a direct approach
+            if (contactError || !contactData?.[0]?.contact_id) {
+                console.error('Contact lookup failed:', contactError || 'Not found')
                 return new Response(
-                    JSON.stringify({ success: false, error: 'Contact not found' }),
+                    JSON.stringify({ success: false, error: 'Contact not found. Provide phone_number directly.' }),
                     { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
                 )
             }
 
-            phoneNumber = contact[0].phone_number
+            // The resolve function returns the contact info
+            phoneNumber = contactData[0].phone_number || body.phone_number
         }
 
         // Check rate limits

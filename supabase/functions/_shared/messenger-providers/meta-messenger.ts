@@ -31,6 +31,8 @@ interface MetaMessengerWebhookPayload {
             message?: {
                 mid: string
                 text?: string
+                is_echo?: boolean  // True when message is sent BY the page (echo of bot's response)
+                app_id?: number   // App ID that sent the message (present on echoes)
                 attachments?: Array<{
                     type: string
                     payload: { url?: string }
@@ -1063,7 +1065,22 @@ export class MetaMessengerProvider implements MessengerProvider {
             }
 
             // Handle message events
-            if (messaging.message?.text) {
+            if (messaging.message) {
+                // CRITICAL: Filter out echo messages
+                // Meta sends back messages sent BY the page as "echo" events.
+                // Without this check, the bot's own responses get treated as new
+                // incoming user messages, creating duplicate contacts and sessions.
+                if (messaging.message.is_echo) {
+                    console.log('Messenger: Ignoring echo message (sent by page):', {
+                        mid: messaging.message.mid,
+                        sender: messaging.sender.id,
+                        appId: messaging.message.app_id,
+                    })
+                    return null
+                }
+
+                // Route both text and non-text (media) messages to parseMessageEvent
+                // parseMessageEvent handles both: text messages and media-only messages
                 return this.parseMessageEvent(messaging, entry.id)
             }
 

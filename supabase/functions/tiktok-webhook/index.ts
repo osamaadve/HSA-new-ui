@@ -267,6 +267,16 @@ async function processCommentEvent(
 
     const contact = Array.isArray(contactData) ? contactData[0] : contactData
 
+    // Phase 7: Update last_user_message_at for messaging window tracking
+    if (contact?.contact_id && schemaName) {
+        try {
+            await supabase.rpc('execute_sql', {
+                sql: `UPDATE ${schemaName}.tiktok_contacts SET last_user_message_at = NOW() WHERE id = $1`,
+                params: [contact.contact_id],
+            })
+        } catch { /* non-critical */ }
+    }
+
     // Create or get session
     const { data: sessionData, error: sessionError } = await supabase.rpc('create_tiktok_session', {
         p_tenant_id: tenantId,
@@ -280,31 +290,33 @@ async function processCommentEvent(
 
     const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
 
-    // Store message in chat_messages
-    if (session?.session_id && schemaName) {
+    // Phase 7: Check session mode before AI
+    let sessionMode = 'ai'
+    if (session?.session_id) {
         try {
-            await supabase.rpc('execute_sql', {
-                sql: `
-                    INSERT INTO ${schemaName}.chat_messages 
-                        (session_id, role, content, channel, metadata)
-                    VALUES ($1, $2, $3, 'tiktok', $4)
-                `,
-                params: [
-                    session.session_id,
-                    'user',
-                    comment.message,
-                    JSON.stringify({
-                        comment_id: comment.commentId,
-                        video_id: comment.videoId,
-                        is_reply: comment.isReply,
-                        parent_comment_id: comment.parentCommentId,
-                    }),
-                ],
+            const { data: modeData } = await supabase.rpc('get_session_mode', {
+                p_tenant_id: tenantId,
+                p_session_id: session.session_id,
             })
-        } catch (msgError) {
-            console.error('[TikTok Webhook] Failed to store chat message:', msgError)
-        }
+            sessionMode = (typeof modeData === 'string' ? modeData : 'ai')
+        } catch { /* default to ai */ }
     }
+
+    if (sessionMode === 'human' || sessionMode === 'paused') {
+        // Store user message only in human/paused mode (AI won't store it)
+        if (session?.session_id && schemaName) {
+            try {
+                await supabase.rpc('execute_sql', {
+                    sql: `INSERT INTO ${schemaName}.chat_messages (session_id, role, content, channel, metadata) VALUES ($1, $2, $3, 'tiktok', $4)`,
+                    params: [session.session_id, 'user', comment.message, JSON.stringify({ comment_id: comment.commentId, video_id: comment.videoId })],
+                })
+            } catch { /* non-critical */ }
+        }
+        console.log(`[TikTok Webhook] Session in ${sessionMode} mode, stored user msg, skipping AI`)
+        return { eventType: event.type, processed: true, details: { skipped: sessionMode + '_mode' } }
+    }
+
+    // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
 
     // Check if auto-reply is enabled
     const authSettings = config.auth_settings as Record<string, unknown> || {}
@@ -332,25 +344,8 @@ async function processCommentEvent(
                         p_reply_comment_id: sendResult.messageId || null,
                     })
 
-                    // Store AI response in chat_messages
-                    if (session?.session_id && schemaName) {
-                        await supabase.rpc('execute_sql', {
-                            sql: `
-                                INSERT INTO ${schemaName}.chat_messages 
-                                    (session_id, role, content, channel, delivery_status, metadata)
-                                VALUES ($1, $2, $3, 'tiktok', 'sent', $4)
-                            `,
-                            params: [
-                                session.session_id,
-                                'assistant',
-                                aiResponse,
-                                JSON.stringify({
-                                    reply_comment_id: sendResult.messageId,
-                                    original_comment_id: comment.commentId,
-                                }),
-                            ],
-                        })
-                    }
+                    // Note: ai-chat-rag already stored the assistant message
+                    // No duplicate storage needed
                 } else {
                     console.error('[TikTok Webhook] Failed to send reply:', sendResult.error)
                 }
@@ -431,30 +426,33 @@ async function processDirectMessageEvent(
 
     const session = Array.isArray(sessionData) ? sessionData[0] : sessionData
 
-    // Store message
-    if (session?.session_id && schemaName) {
+    // Phase 7: Check session mode before AI (DM handler)
+    let dmSessionMode = 'ai'
+    if (session?.session_id) {
         try {
-            await supabase.rpc('execute_sql', {
-                sql: `
-                    INSERT INTO ${schemaName}.chat_messages 
-                        (session_id, role, content, channel, metadata)
-                    VALUES ($1, $2, $3, 'tiktok', $4)
-                `,
-                params: [
-                    session.session_id,
-                    'user',
-                    message.text,
-                    JSON.stringify({
-                        message_id: message.messageId,
-                        has_media: message.hasMedia,
-                        media_type: message.mediaType,
-                    }),
-                ],
+            const { data: modeData } = await supabase.rpc('get_session_mode', {
+                p_tenant_id: tenantId,
+                p_session_id: session.session_id,
             })
-        } catch (err) {
-            console.error('[TikTok Webhook] Failed to store message:', err)
-        }
+            dmSessionMode = (typeof modeData === 'string' ? modeData : 'ai')
+        } catch { /* default to ai */ }
     }
+
+    if (dmSessionMode === 'human' || dmSessionMode === 'paused') {
+        // Store user message only in human/paused mode
+        if (session?.session_id && schemaName) {
+            try {
+                await supabase.rpc('execute_sql', {
+                    sql: `INSERT INTO ${schemaName}.chat_messages (session_id, role, content, channel, metadata) VALUES ($1, $2, $3, 'tiktok', $4)`,
+                    params: [session.session_id, 'user', message.text, JSON.stringify({ message_id: message.messageId })],
+                })
+            } catch { /* non-critical */ }
+        }
+        console.log(`[TikTok Webhook] DM session in ${dmSessionMode} mode, stored user msg, skipping AI`)
+        return { eventType: event.type, processed: true, details: { skipped: dmSessionMode + '_mode' } }
+    }
+
+    // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
 
     // Generate AI response and send DM
     const authSettings = config.auth_settings as Record<string, unknown> || {}
@@ -467,21 +465,8 @@ async function processDirectMessageEvent(
             if (aiResponse) {
                 const sendResult = await provider.sendDirectMessage(message.senderId, aiResponse)
 
-                if (sendResult.success && session?.session_id && schemaName) {
-                    await supabase.rpc('execute_sql', {
-                        sql: `
-                            INSERT INTO ${schemaName}.chat_messages 
-                                (session_id, role, content, channel, delivery_status, metadata)
-                            VALUES ($1, $2, $3, 'tiktok', 'sent', $4)
-                        `,
-                        params: [
-                            session.session_id,
-                            'assistant',
-                            aiResponse,
-                            JSON.stringify({ external_message_id: sendResult.messageId }),
-                        ],
-                    })
-                }
+                // Note: ai-chat-rag already stored the assistant message
+                // No duplicate storage needed
             }
         } catch (aiError) {
             console.error('[TikTok Webhook] AI chat error:', aiError)

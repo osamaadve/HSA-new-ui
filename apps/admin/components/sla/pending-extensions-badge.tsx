@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Clock } from 'lucide-react'
@@ -21,6 +21,7 @@ export function PendingExtensionsBadge({
     const [count, setCount] = useState(0)
     const [loading, setLoading] = useState(true)
     const supabase = createSupabaseClient()
+    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
     const loadCount = async () => {
         try {
@@ -41,9 +42,19 @@ export function PendingExtensionsBadge({
     useEffect(() => {
         loadCount()
         
-        // Refresh every 30 seconds
-        const interval = setInterval(loadCount, 30000)
-        return () => clearInterval(interval)
+        // Guard against duplicate intervals (React Strict Mode)
+        if (intervalRef.current) {
+            clearInterval(intervalRef.current)
+        }
+
+        // Refresh every 60 seconds (reduced from 30s to lower API load)
+        intervalRef.current = setInterval(loadCount, 60000)
+        return () => {
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current)
+                intervalRef.current = null
+            }
+        }
     }, [])
 
     // Subscribe to realtime changes

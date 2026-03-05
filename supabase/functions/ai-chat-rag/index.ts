@@ -2661,9 +2661,13 @@ serve(async (req) => {
       ticket_id,
       user_id,
       context,
+      channel: requestChannel,
       analyze_for_ticket = false,
       context_toggles: requestToggles
     }: ChatRequest = await req.json()
+
+    // Resolve effective channel: top-level > context.channel > default 'web'
+    const effectiveChannel = requestChannel || context?.channel || 'web'
 
     // Merge context toggles: request overrides > env vars > defaults
     const envToggles = getContextToggles()
@@ -2768,6 +2772,18 @@ serve(async (req) => {
       if (sessErr) throw new Error(`Session creation failed: ${sessErr.message}`)
       currentSessionId = newSession?.session_id
     }
+
+    // IMPORTANT: Store user message IMMEDIATELY after session is confirmed
+    // This allows realtime UI to show the customer message before AI responds
+    // The AI response will be stored separately after generation
+    console.log('Storing user message for realtime display...')
+    await supabase.rpc('store_chat_message', {
+      p_tenant_id: tenant_id,
+      p_session_id: currentSessionId,
+      p_role: 'user',
+      p_content: sanitizedMessage,
+      p_channel: effectiveChannel,
+    })
 
     // 2. Get tenant info (including schema_name for business hours)
     const { data: tenant } = await supabase
@@ -3309,13 +3325,8 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
       similarity: m.similarity,
     })) || []
 
-    // 11. Store user message
-    await supabase.rpc('store_chat_message', {
-      p_tenant_id: tenant_id,
-      p_session_id: currentSessionId,
-      p_role: 'user',
-      p_content: sanitizedMessage,
-    })
+    // 11. User message already stored at start (for realtime display)
+    // Now store only the assistant response
 
     // 12. Store assistant response
     await supabase.rpc('store_chat_message', {
@@ -3324,6 +3335,7 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
       p_role: 'assistant',
       p_content: assistantMessage,
       p_sources: sources.length > 0 ? sources : null,
+      p_channel: effectiveChannel,
     })
 
     // P3-03: Update state with assistant response

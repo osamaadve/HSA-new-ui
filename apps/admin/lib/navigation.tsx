@@ -22,6 +22,7 @@ import {
   Send,
   Music2,
   Brain,
+  Bot,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -98,6 +99,12 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "المحادثات",
     href: "/manager-conversations",
     icon: MessageSquare,
+  },
+  {
+    label: "محادثات الذكاء الاصطناعي",
+    href: "/manager-ai-conversations",
+    icon: Bot,
+    status: "new",
   },
   {
     label: "البث",
@@ -182,6 +189,12 @@ export const supportAgentNavigation: NavigationItem[] = [
     label: "تذاكري",
     href: "/agent-tickets",
     icon: Ticket,
+  },
+  {
+    label: "محادثات الذكاء الاصطناعي",
+    href: "/agent-ai-conversations",
+    icon: Bot,
+    status: "new",
   },
   {
     label: "طلبات التمديد",

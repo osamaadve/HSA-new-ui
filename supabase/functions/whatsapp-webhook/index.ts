@@ -38,8 +38,8 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const AI_CHAT_RAG_URL = `${SUPABASE_URL}/functions/v1/ai-chat-rag`
 
-// Session timeout in minutes
-const SESSION_TIMEOUT_MINUTES = 30
+// Session timeout in minutes (24h = matches WhatsApp free messaging window)
+const SESSION_TIMEOUT_MINUTES = 1440
 
 // =====================================================
 // CORS HEADERS
@@ -329,6 +329,14 @@ async function handleMessageEventAsync(
             return
         }
 
+        // Phase 7: Update last_user_message_at for messaging window tracking
+        try {
+            await supabase.rpc('execute_sql', {
+                sql: `UPDATE ${schemaName}.whatsapp_contacts SET last_user_message_at = NOW() WHERE id = $1`,
+                params: [contact.contact_id],
+            })
+        } catch { /* non-critical */ }
+
         // Get or create chat session
         const sessionTimeout = channelConfig.auth_settings?.session_timeout_minutes || SESSION_TIMEOUT_MINUTES
         const session = await getOrCreateSession(supabase, tenantId, contact.contact_id, sessionTimeout)
@@ -338,19 +346,39 @@ async function handleMessageEventAsync(
             return
         }
 
-        // Store incoming message
-        await storeMessage(supabase, schemaName, {
-            sessionId: session.session_id,
-            role: 'user',
-            content: sanitizedText,
-            externalMessageId: message.messageId,
-        })
+        // Phase 7: Check session mode before AI
+        const sessionMode = await getSessionMode(supabase, tenantId, session.session_id)
+        if (sessionMode === 'human') {
+            // In human mode: store user message (AI won't store it since AI is skipped)
+            await storeMessage(supabase, schemaName, {
+                sessionId: session.session_id,
+                role: 'user',
+                content: sanitizedText,
+                channel: 'whatsapp',
+                externalMessageId: message.messageId,
+            })
+            console.log('WhatsApp: Session in HUMAN mode, stored user msg, skipping AI for session:', session.session_id)
+            return
+        }
+        if (sessionMode === 'paused') {
+            await storeMessage(supabase, schemaName, {
+                sessionId: session.session_id,
+                role: 'user',
+                content: sanitizedText,
+                channel: 'whatsapp',
+                externalMessageId: message.messageId,
+            })
+            console.log('WhatsApp: Session PAUSED, stored user msg, skipping AI for session:', session.session_id)
+            return
+        }
+
+        // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
+        // This prevents duplicate messages in the database
 
         // Build context based on auth status
         const context = await buildAIContext(supabase, schemaName, contact, session, channelConfig)
 
         // Call AI chat RAG
-        // Use contact_id as fallback user_id for unauthenticated WhatsApp users
         const effectiveUserId = contact.user_id || `whatsapp:${contact.contact_id}`
         
         let aiResponse: AIResponse
@@ -365,8 +393,6 @@ async function handleMessageEventAsync(
         } catch (error) {
             console.error('AI chat error:', error)
             await sendFallbackMessage(provider, replyAddress, 'ai_error')
-
-            // Create escalation ticket for failed AI
             await createEscalationTicket(supabase, schemaName, contact, sanitizedText, error, tenantId)
             return
         }
@@ -386,18 +412,20 @@ async function handleMessageEventAsync(
         // Send AI response via WhatsApp
         const sendResult = await provider.sendTextMessage(replyTo, responseText)
 
-        // Store AI response
-        await storeMessage(supabase, schemaName, {
-            sessionId: session.session_id,
-            role: 'assistant',
-            content: responseText,
-            externalMessageId: sendResult.messageId,
-            deliveryStatus: sendResult.success ? 'sent' : 'failed',
-            metadata: {
-                sources: aiResponse.sources,
-                ticket_suggestion: aiResponse.ticket_suggestion,
-            },
-        })
+        // Note: ai-chat-rag already stored the assistant message
+        // Only update delivery status + external_message_id on the existing record
+        if (sendResult.messageId) {
+            try {
+                await supabase.rpc('execute_sql', {
+                    sql: `UPDATE ${schemaName}.chat_messages 
+                          SET external_message_id = $1, delivery_status = $2
+                          WHERE session_id = $3 AND role = 'assistant' 
+                          AND external_message_id IS NULL
+                          ORDER BY created_at DESC LIMIT 1`,
+                    params: [sendResult.messageId, sendResult.success ? 'sent' : 'failed', session.session_id],
+                })
+            } catch { /* non-critical */ }
+        }
 
         // Handle ticket creation if suggested
         if (aiResponse.ticket_suggestion?.should_create_ticket) {
@@ -596,6 +624,23 @@ async function tryClaimMessage(
     return data === true
 }
 
+// Phase 7: Get session mode (ai/human/paused)
+async function getSessionMode(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    sessionId: string
+): Promise<string> {
+    try {
+        const { data } = await supabase.rpc('get_session_mode', {
+            p_tenant_id: tenantId,
+            p_session_id: sessionId,
+        })
+        return (typeof data === 'string' ? data : 'ai')
+    } catch {
+        return 'ai'
+    }
+}
+
 interface ContactInfo {
     contact_id: string
     user_id: string | null
@@ -661,6 +706,7 @@ interface MessageData {
     sessionId: string
     role: 'user' | 'assistant' | 'agent' | 'system'
     content: string
+    channel?: string
     externalMessageId?: string
     deliveryStatus?: string
     agentId?: string
@@ -675,13 +721,14 @@ async function storeMessage(
     await supabase.rpc('execute_sql', {
         sql: `
       INSERT INTO ${schemaName}.chat_messages 
-        (session_id, role, content, external_message_id, delivery_status, agent_id, metadata)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+        (session_id, role, content, channel, external_message_id, delivery_status, agent_id, metadata)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     `,
         params: [
             data.sessionId,
             data.role,
             data.content,
+            data.channel || 'web',
             data.externalMessageId,
             data.deliveryStatus,
             data.agentId,

@@ -182,12 +182,18 @@ export default function WhatsAppSettingsPage() {
 
         setSaving(true)
         try {
+            // For Meta Cloud: auto-derive session_name from business_account_id
+            // The webhook uses entry[0].id (business_account_id) to identify the tenant
+            const sessionName = config.provider_type === "meta_cloud"
+                ? config.config.business_account_id || config.session_name
+                : config.session_name
+
             const { error } = await supabase
                 .rpc("update_whatsapp_config", {
                     p_tenant_id: tenantId,
                     p_provider_type: config.provider_type,
                     p_is_enabled: config.is_enabled,
-                    p_session_name: config.session_name,
+                    p_session_name: sessionName,
                     p_phone_number: config.phone_number,
                     p_auth_settings: config.auth_settings,
                     p_rate_limits: config.rate_limits,

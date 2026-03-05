@@ -6,6 +6,7 @@ import { AppSidebar, MobileSidebar } from '@/components/layout/sidebar'
 import { supportManagerNavigation } from '@/lib/navigation'
 import { Building2, Users } from 'lucide-react'
 import { PendingExtensionsBadge } from '@/components/sla/pending-extensions-badge'
+import AIAlertsBadge from './manager-ai-conversations/components/AIAlertsBadge'
 
 interface ManagedTeam {
   id: string
@@ -18,7 +19,7 @@ interface ManagerShellProps {
   userRole: string
 }
 
-export function ManagerShell({ children, tenantName, userRole }: ManagerShellProps) {
+export function ManagerShell({ children, tenantName }: ManagerShellProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
@@ -80,6 +81,11 @@ export function ManagerShell({ children, tenantName, userRole }: ManagerShellPro
                 ))}
               </div>
             )}
+
+            {/* AI Conversation Alerts Badge */}
+            <AIAlertsBadge
+              onClick={() => router.push('/manager-ai-conversations')}
+            />
 
             {/* Pending SLA Extension Requests Badge */}
             <PendingExtensionsBadge
