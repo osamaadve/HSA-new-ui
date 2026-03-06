@@ -1200,12 +1200,17 @@ export class MetaMessengerProvider implements MessengerProvider {
             }
         }
 
+        // Extract sender name if available in the webhook payload
+        // Meta may include sender.name in some configurations
+        const senderObj = messaging.sender as { id: string; name?: string }
+
         const parsedMessage: MessengerParsedMessage = {
             messageId: msg.mid,
             senderId: messaging.sender.id,
             recipientId: messaging.recipient.id,
             text: msg.text,
             timestamp: new Date(messaging.timestamp),
+            senderName: senderObj.name || undefined,
             hasMedia: !!msg.attachments?.length,
             mediaType: msg.attachments?.[0]?.type as MessengerParsedMessage['mediaType'],
             mediaUrl: msg.attachments?.[0]?.payload?.url,
@@ -1379,6 +1384,8 @@ export class MetaMessengerProvider implements MessengerProvider {
 
     /**
      * Get sender profile information from Facebook
+     * Requires pages_messaging permission on the Facebook App.
+     * May return null if user has privacy settings that block profile access.
      */
     async getSenderProfile(psid: string): Promise<{
         firstName?: string
@@ -1386,23 +1393,86 @@ export class MetaMessengerProvider implements MessengerProvider {
         profilePic?: string
     } | null> {
         try {
-            const response = await fetch(
-                `${this.baseUrl}/${psid}?fields=first_name,last_name,profile_pic&access_token=${this.pageAccessToken}`
-            )
+            const url = `${this.baseUrl}/${psid}?fields=first_name,last_name,profile_pic&access_token=${this.pageAccessToken}`
+            const response = await fetch(url)
 
             if (!response.ok) {
-                console.warn('Failed to get sender profile:', psid)
+                const errorBody = await response.text()
+                console.warn('[Messenger] getSenderProfile failed:', {
+                    psid,
+                    status: response.status,
+                    error: errorBody.substring(0, 200),
+                })
                 return null
             }
 
             const data = await response.json()
-            return {
+            const result = {
                 firstName: data.first_name,
                 lastName: data.last_name,
                 profilePic: data.profile_pic,
             }
+            console.log('[Messenger] getSenderProfile success:', {
+                psid,
+                name: `${result.firstName || ''} ${result.lastName || ''}`.trim() || '(empty)',
+                hasPic: !!result.profilePic,
+            })
+            return result
         } catch (error) {
-            console.error('Error getting sender profile:', error)
+            console.error('[Messenger] getSenderProfile exception:', { psid, error })
+            return null
+        }
+    }
+
+    /**
+     * Fallback: Get sender name via Conversations API
+     * Works with just `pages_messaging` permission (no `pages_user_profile` needed).
+     * Queries /{pageId}/conversations?user_id={PSID}&fields=participants
+     */
+    async getSenderNameFromConversation(psid: string): Promise<{
+        name?: string
+        profilePic?: string
+    } | null> {
+        try {
+            const url = `${this.baseUrl}/${this.pageId}/conversations?user_id=${psid}&fields=participants&access_token=${this.pageAccessToken}`
+            const response = await fetch(url)
+
+            if (!response.ok) {
+                const errorBody = await response.text()
+                console.warn('[Messenger] getSenderNameFromConversation failed:', {
+                    psid,
+                    status: response.status,
+                    error: errorBody.substring(0, 200),
+                })
+                return null
+            }
+
+            const data = await response.json()
+            const conversations = data?.data
+            if (!conversations || conversations.length === 0) {
+                console.warn('[Messenger] getSenderNameFromConversation: No conversation found for PSID:', psid)
+                return null
+            }
+
+            // Find participant matching the PSID (not the page)
+            const participants = conversations[0]?.participants?.data
+            if (participants) {
+                const sender = participants.find(
+                    (p: { id: string; name?: string }) => p.id === psid
+                )
+                if (sender?.name) {
+                    console.log('[Messenger] getSenderNameFromConversation success:', {
+                        psid,
+                        name: sender.name,
+                    })
+                    return { name: sender.name }
+                }
+            }
+
+            console.warn('[Messenger] getSenderNameFromConversation: Participant not found in conversation for PSID:', psid)
+            return null
+        } catch (error) {
+            console.error('[Messenger] getSenderNameFromConversation exception:', { psid, error })
             return null
         }
     }

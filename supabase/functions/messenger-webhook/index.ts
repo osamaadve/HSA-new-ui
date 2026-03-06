@@ -303,12 +303,32 @@ async function handleMessageEvent(
         return
     }
 
-    // Get sender profile from Facebook
+    // Get sender name: prefer payload (free), fallback to Graph API, then Conversations API
     let senderName: string | undefined
-    if (provider.getSenderProfile) {
+    let profilePicUrl: string | undefined
+
+    // 1) Check if name is in the parsed message (from webhook payload)
+    if (message.senderName) {
+        senderName = message.senderName
+        console.log('Messenger: Got sender name from payload:', senderName)
+    }
+
+    // 2) If not available in payload, call Graph API (User Profile endpoint)
+    if (!senderName && provider.getSenderProfile) {
         const profile = await provider.getSenderProfile(message.senderId)
         if (profile?.firstName) {
             senderName = `${profile.firstName} ${profile.lastName || ''}`.trim()
+            profilePicUrl = profile.profilePic
+            console.log('Messenger: Got sender name from Profile API:', senderName)
+        }
+    }
+
+    // 3) If Profile API failed (missing permissions), try Conversations API as fallback
+    if (!senderName && provider.getSenderNameFromConversation) {
+        const convResult = await provider.getSenderNameFromConversation(message.senderId)
+        if (convResult?.name) {
+            senderName = convResult.name
+            console.log('Messenger: Got sender name from Conversations API:', senderName)
         }
     }
 
@@ -324,10 +344,17 @@ async function handleMessageEvent(
     await markMessageProcessed(supabase, tenantId, message.messageId, contact.contact_id)
 
     // Phase 7: Update last_user_message_at for messaging window tracking
+    // Also update profile_pic_url if we got one from the API
     try {
+        const updateFields = profilePicUrl
+            ? `last_user_message_at = NOW(), profile_pic_url = $2`
+            : `last_user_message_at = NOW()`
+        const updateParams = profilePicUrl
+            ? [contact.contact_id, profilePicUrl]
+            : [contact.contact_id]
         await supabase.rpc('execute_sql', {
-            sql: `UPDATE ${schemaName}.messenger_contacts SET last_user_message_at = NOW() WHERE id = $1`,
-            params: [contact.contact_id],
+            sql: `UPDATE ${schemaName}.messenger_contacts SET ${updateFields} WHERE id = $1`,
+            params: updateParams,
         })
     } catch { /* non-critical */ }
 

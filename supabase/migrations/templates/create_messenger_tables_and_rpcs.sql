@@ -176,6 +176,7 @@ RETURNS TABLE(
     contact_id uuid,
     user_id uuid,
     auth_status text,
+    display_name text,
     customer_name text,
     customer_email text,
     recent_tickets jsonb,
@@ -189,6 +190,7 @@ DECLARE
     v_contact_id UUID;
     v_user_id UUID;
     v_auth_status TEXT;
+    v_display_name TEXT;
     v_customer_name TEXT;
     v_customer_email TEXT;
     v_is_new BOOLEAN := FALSE;
@@ -196,8 +198,8 @@ DECLARE
     v_recent_tickets JSONB;
 BEGIN
     -- Try to find existing contact by PSID
-    SELECT mc.id, mc.user_id, mc.auth_status, mc.current_session_id
-    INTO v_contact_id, v_user_id, v_auth_status, v_current_session
+    SELECT mc.id, mc.user_id, mc.auth_status, mc.current_session_id, mc.display_name
+    INTO v_contact_id, v_user_id, v_auth_status, v_current_session, v_display_name
     FROM template.messenger_contacts mc
     WHERE mc.psid = p_psid;
     
@@ -207,8 +209,9 @@ BEGIN
         VALUES (p_psid, p_display_name)
         RETURNING 
             template.messenger_contacts.id,
-            template.messenger_contacts.auth_status
-        INTO v_contact_id, v_auth_status;
+            template.messenger_contacts.auth_status,
+            template.messenger_contacts.display_name
+        INTO v_contact_id, v_auth_status, v_display_name;
         
         v_is_new := TRUE;
     ELSE
@@ -219,7 +222,8 @@ BEGIN
             total_messages = mc.total_messages + 1,
             display_name = COALESCE(p_display_name, mc.display_name),
             updated_at = now()
-        WHERE mc.id = v_contact_id;
+        WHERE mc.id = v_contact_id
+        RETURNING mc.display_name INTO v_display_name;
     END IF;
     
     -- If authenticated, get user details and ticket history
@@ -255,6 +259,7 @@ BEGIN
         v_contact_id,
         v_user_id,
         v_auth_status,
+        v_display_name,
         v_customer_name,
         v_customer_email,
         v_recent_tickets,
@@ -646,6 +651,7 @@ RETURNS TABLE(
     contact_id uuid,
     user_id uuid,
     auth_status text,
+    display_name text,
     customer_name text,
     customer_email text,
     recent_tickets jsonb,

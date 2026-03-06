@@ -189,12 +189,22 @@ export interface MessengerProvider {
     // =====================================================
 
     /**
-     * Get sender profile information
+     * Get sender profile information (requires pages_user_profile permission)
      * @param psid Page-Scoped ID of user
      */
     getSenderProfile?(psid: string): Promise<{
         firstName?: string
         lastName?: string
+        profilePic?: string
+    } | null>
+
+    /**
+     * Fallback: Get sender name via Conversations API
+     * Works with just pages_messaging permission (no pages_user_profile needed)
+     * @param psid Page-Scoped ID of user
+     */
+    getSenderNameFromConversation?(psid: string): Promise<{
+        name?: string
         profilePic?: string
     } | null>
 
