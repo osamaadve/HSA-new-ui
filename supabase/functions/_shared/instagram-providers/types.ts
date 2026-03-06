@@ -240,6 +240,15 @@ export interface InstagramProvider {
     } | null>
 
     /**
+     * Fallback: Get sender name via Conversations API
+     * Works with just `pages_messaging` permission (no profile API access needed)
+     * @param igsid Instagram-Scoped ID of user
+     */
+    getSenderNameFromConversation?(igsid: string): Promise<{
+        name?: string
+    } | null>
+
+    /**
      * Send an action to the user (typing indicator, mark as read)
      * @param recipientId IGSID of recipient
      * @param action The action to send

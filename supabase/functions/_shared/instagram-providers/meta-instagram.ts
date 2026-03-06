@@ -6,7 +6,7 @@
  * 
  * Key differences from Messenger:
  * - Uses IGSID (Instagram-Scoped ID) instead of PSID
- * - Webhook uses entry[].changes[] instead of entry[].messaging[]
+ * - Webhook DMs use entry[].messaging[] (same as Messenger)
  * - Supports story mentions and replies
  * - Supports private replies to comments
  * - Rate limits: 100/sec for text, 10/sec for media
@@ -27,17 +27,72 @@ import {
 
 /**
  * Meta webhook payload structure for Instagram
- * Note: Uses entry[].changes[] NOT entry[].messaging[]
+ * 
+ * Instagram webhooks use TWO different formats:
+ * 1. entry[].messaging[] — for DMs (same as Messenger)
+ * 2. entry[].changes[] — for comments, feed events, etc.
+ * 
+ * We must handle both formats.
  */
 interface MetaInstagramWebhookPayload {
     object: string  // 'instagram'
     entry: Array<{
         id: string  // Instagram Business Account ID
         time: number
-        changes: Array<{
+        // Format 1: DMs arrive via messaging[] (same as Messenger)
+        messaging?: Array<{
+            sender: { id: string }
+            recipient: { id: string }
+            timestamp: number
+            message?: {
+                mid: string
+                text?: string
+                is_echo?: boolean
+                is_deleted?: boolean
+                attachments?: Array<{
+                    type: string
+                    payload?: {
+                        url?: string
+                        sticker_id?: number
+                    }
+                }>
+                referral?: {
+                    source: string
+                    type: string
+                    ref?: string
+                }
+                reply_to?: {
+                    mid: string
+                }
+                reactions?: {
+                    mid: string
+                    reaction: string
+                }
+            }
+            // Story mention/reply via messaging
+            story?: {
+                id: string
+                url?: string
+            }
+            // Read receipts via messaging
+            read?: {
+                watermark: number
+            }
+            // Delivery receipts via messaging  
+            delivery?: {
+                mids: string[]
+                watermark: number
+            }
+            // Postback via messaging
+            postback?: {
+                title: string
+                payload: string
+            }
+        }>
+        // Format 2: Comments/feed events arrive via changes[]
+        changes?: Array<{
             field: string  // 'messages', 'comments', etc.
             value: {
-                // Message webhook
                 sender?: { id: string }
                 recipient?: { id: string }
                 timestamp?: number
@@ -47,7 +102,7 @@ interface MetaInstagramWebhookPayload {
                     is_echo?: boolean
                     attachments?: Array<{
                         type: string
-                        payload?: { 
+                        payload?: {
                             url?: string
                             sticker_id?: number
                         }
@@ -65,12 +120,10 @@ interface MetaInstagramWebhookPayload {
                         reaction: string
                     }
                 }
-                // Story mention/reply
                 story?: {
                     id: string
                     url?: string
                 }
-                // Comment webhook (for private replies)
                 id?: string  // Comment ID when field='comments'
                 text?: string
                 media_id?: string
@@ -78,7 +131,6 @@ interface MetaInstagramWebhookPayload {
                     id: string
                     username?: string
                 }
-                // Delivery/Read receipts
                 read?: {
                     watermark: number
                 }
@@ -86,7 +138,6 @@ interface MetaInstagramWebhookPayload {
                     mids: string[]
                     watermark: number
                 }
-                // Postback
                 postback?: {
                     title: string
                     payload: string
@@ -450,7 +501,9 @@ export class MetaInstagramProvider implements InstagramProvider {
 
     /**
      * Parse incoming webhook payload into unified format
-     * Instagram uses entry[].changes[] instead of entry[].messaging[]
+     * Instagram uses TWO formats:
+     * - entry[].messaging[] for DMs (like Messenger)
+     * - entry[].changes[] for comments/feed events
      */
     parseWebhookPayload(rawPayload: unknown): InstagramWebhookEvent | null {
         try {
@@ -467,55 +520,143 @@ export class MetaInstagramProvider implements InstagramProvider {
                 return null
             }
 
-            // Process first entry and first change
             const entry = payload.entry[0]
-            if (!entry.changes?.length) {
-                console.warn('[Instagram] No changes in webhook entry')
-                return null
+
+            // Debug: log what format we received
+            console.log('[Instagram] Entry structure:', {
+                hasMessaging: !!entry.messaging?.length,
+                hasChanges: !!entry.changes?.length,
+                messagingCount: entry.messaging?.length || 0,
+                changesCount: entry.changes?.length || 0,
+            })
+
+            // ─── Format 1: DMs via messaging[] (like Messenger) ───
+            if (entry.messaging?.length) {
+                return this.parseMessagingEntry(entry)
             }
 
-            const change = entry.changes[0]
-            const value = change.value
-
-            // Determine event type based on field and content
-            let eventType = this.determineEventType(change.field, value)
-
-            // Build the event object
-            const event: InstagramWebhookEvent = {
-                type: eventType,
-                instagramBusinessAccountId: entry.id,
-                timestamp: new Date(entry.time * 1000),
-                rawPayload: rawPayload,
+            // ─── Format 2: Comments/feed via changes[] ───
+            if (entry.changes?.length) {
+                return this.parseChangesEntry(entry)
             }
 
-            // Parse based on event type
-            if (eventType === 'message' || eventType === 'message.media') {
-                event.message = this.parseMessage(value)
-            } else if (eventType === 'story_mention' || eventType === 'story_reply') {
-                event.message = this.parseStoryEvent(value)
-            } else if (eventType === 'comment' || eventType === 'live_comment') {
-                event.comment = this.parseComment(value, eventType === 'live_comment')
-            } else if (eventType === 'message.delivery') {
-                event.delivery = {
-                    messageIds: value.delivery?.mids || [],
-                    watermark: value.delivery?.watermark || 0,
-                }
-            } else if (eventType === 'message.read') {
-                event.read = {
-                    watermark: value.read?.watermark || 0,
-                }
-            } else if (eventType === 'messaging_postback' && value.postback) {
-                event.postback = {
-                    title: value.postback.title,
-                    payload: value.postback.payload,
-                }
-            }
-
-            return event
+            console.warn('[Instagram] No messaging[] or changes[] in webhook entry')
+            return null
         } catch (error) {
             console.error('[Instagram] Error parsing webhook:', error)
             return null
         }
+    }
+
+    /**
+     * Parse DMs from entry.messaging[] format (same structure as Messenger)
+     */
+    private parseMessagingEntry(entry: MetaInstagramWebhookPayload['entry'][0]): InstagramWebhookEvent | null {
+        const messaging = entry.messaging![0]
+
+        // Skip echo messages (sent by the page itself)
+        if (messaging.message?.is_echo) {
+            console.log('[Instagram] Ignoring echo message (sent by page):', {
+                mid: messaging.message.mid,
+                sender: messaging.sender.id,
+            })
+            return null
+        }
+
+        // Skip deleted messages
+        if (messaging.message?.is_deleted) {
+            console.log('[Instagram] Ignoring deleted message')
+            return null
+        }
+
+        // Convert messaging format to the same value format used by parseMessage/etc.
+        const value: Record<string, unknown> = {
+            sender: messaging.sender,
+            recipient: messaging.recipient,
+            timestamp: messaging.timestamp,
+            message: messaging.message,
+            story: messaging.story,
+            read: messaging.read,
+            delivery: messaging.delivery,
+            postback: messaging.postback,
+        }
+
+        // Determine event type
+        let eventType = this.determineEventType('messages', value)
+
+        const event: InstagramWebhookEvent = {
+            type: eventType,
+            instagramBusinessAccountId: entry.id,
+            timestamp: new Date(entry.time * 1000),
+            rawPayload: { object: 'instagram', entry: [entry] },
+        }
+
+        // Parse based on event type
+        if (eventType === 'message' || eventType === 'message.media') {
+            event.message = this.parseMessage(value)
+        } else if (eventType === 'story_mention' || eventType === 'story_reply') {
+            event.message = this.parseStoryEvent(value)
+        } else if (eventType === 'message.delivery') {
+            event.delivery = {
+                messageIds: messaging.delivery?.mids || [],
+                watermark: messaging.delivery?.watermark || 0,
+            }
+        } else if (eventType === 'message.read') {
+            event.read = {
+                watermark: messaging.read?.watermark || 0,
+            }
+        } else if (eventType === 'messaging_postback' && messaging.postback) {
+            event.postback = {
+                title: messaging.postback.title,
+                payload: messaging.postback.payload,
+            }
+        }
+
+        return event
+    }
+
+    /**
+     * Parse comments/feed events from entry.changes[] format
+     */
+    private parseChangesEntry(entry: MetaInstagramWebhookPayload['entry'][0]): InstagramWebhookEvent | null {
+        const change = entry.changes![0]
+        const value = change.value
+
+        // Determine event type based on field and content
+        let eventType = this.determineEventType(change.field, value)
+
+        // Build the event object
+        const event: InstagramWebhookEvent = {
+            type: eventType,
+            instagramBusinessAccountId: entry.id,
+            timestamp: new Date(entry.time * 1000),
+            rawPayload: { object: 'instagram', entry: [entry] },
+        }
+
+        // Parse based on event type
+        if (eventType === 'message' || eventType === 'message.media') {
+            event.message = this.parseMessage(value)
+        } else if (eventType === 'story_mention' || eventType === 'story_reply') {
+            event.message = this.parseStoryEvent(value)
+        } else if (eventType === 'comment' || eventType === 'live_comment') {
+            event.comment = this.parseComment(value, eventType === 'live_comment')
+        } else if (eventType === 'message.delivery') {
+            event.delivery = {
+                messageIds: value.delivery?.mids || [],
+                watermark: value.delivery?.watermark || 0,
+            }
+        } else if (eventType === 'message.read') {
+            event.read = {
+                watermark: value.read?.watermark || 0,
+            }
+        } else if (eventType === 'messaging_postback' && value.postback) {
+            event.postback = {
+                title: value.postback.title,
+                payload: value.postback.payload,
+            }
+        }
+
+        return event
     }
 
     /**
@@ -811,6 +952,60 @@ export class MetaInstagramProvider implements InstagramProvider {
                 healthy: false,
                 error: error instanceof Error ? error.message : 'Unknown error',
             }
+        }
+    }
+
+    /**
+     * Fallback: Get sender name via Conversations API
+     * Works with just `pages_messaging` permission (no `pages_user_profile` needed).
+     * Queries /{pageId}/conversations?user_id={IGSID}&fields=participants
+     * Same approach as Messenger provider.
+     */
+    async getSenderNameFromConversation(igsid: string): Promise<{
+        name?: string
+    } | null> {
+        const pageId = this.facebookPageId || this.instagramBusinessAccountId
+        try {
+            const url = `${this.baseUrl}/${pageId}/conversations?platform=instagram&user_id=${igsid}&fields=participants&access_token=${this.pageAccessToken}`
+            const response = await fetch(url)
+
+            if (!response.ok) {
+                const errorBody = await response.text()
+                console.warn('[Instagram] getSenderNameFromConversation failed:', {
+                    igsid,
+                    status: response.status,
+                    error: errorBody.substring(0, 200),
+                })
+                return null
+            }
+
+            const data = await response.json()
+            const conversations = data?.data
+            if (!conversations || conversations.length === 0) {
+                console.warn('[Instagram] getSenderNameFromConversation: No conversation found for IGSID:', igsid)
+                return null
+            }
+
+            // Find participant matching the IGSID (not the page)
+            const participants = conversations[0]?.participants?.data
+            if (participants) {
+                const sender = participants.find(
+                    (p: { id: string; name?: string }) => p.id === igsid
+                )
+                if (sender?.name) {
+                    console.log('[Instagram] getSenderNameFromConversation success:', {
+                        igsid,
+                        name: sender.name,
+                    })
+                    return { name: sender.name }
+                }
+            }
+
+            console.warn('[Instagram] getSenderNameFromConversation: Participant not found for IGSID:', igsid)
+            return null
+        } catch (error) {
+            console.error('[Instagram] getSenderNameFromConversation exception:', { igsid, error })
+            return null
         }
     }
 }

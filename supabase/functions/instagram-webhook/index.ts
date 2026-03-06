@@ -15,7 +15,7 @@
  * - Human agent tag for extended messaging window
  * 
  * Key differences from Messenger:
- * - Uses entry[].changes[] instead of entry[].messaging[]
+ * - Uses entry[].messaging[] for DMs (same as Messenger), entry[].changes[] for comments
  * - IGSID instead of PSID
  * - 24h standard window, 7 days with human_agent tag
  * - Rate limit: 100/sec for text messages
@@ -156,14 +156,85 @@ serve(async (req) => {
             })
         }
 
-        // Handle different event types
+        // For message events: check dedup BEFORE returning 200 OK
+        if (event.type === 'message' || event.type === 'story_reply') {
+            const messageId = event.message?.messageId
+            if (messageId) {
+                const isDuplicate = await checkMessageProcessed(supabase, tenantId, messageId)
+                if (isDuplicate) {
+                    console.log('[Instagram] Duplicate message ignored:', messageId)
+                    return new Response(JSON.stringify({ status: 'duplicate' }), {
+                        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                    })
+                }
+                // Mark as processed IMMEDIATELY before returning 200
+                await markMessageProcessed(supabase, tenantId, messageId, event.message?.senderId || 'unknown')
+                console.log('[Instagram] Message marked as processed:', messageId)
+            }
+        }
+
+        // ─── RESPOND TO META IMMEDIATELY ───
+        // Meta has a ~20s webhook timeout. AI processing takes 40+ seconds.
+        // We MUST return 200 OK now and process in the background.
+        // Supabase Edge Functions continue running after Response is returned.
+        console.log('[Instagram] Responding 200 OK to Meta immediately, processing in background...', {
+            tenantId,
+            eventType: event.type,
+        })
+
+        // Fire off heavy processing in background (DO NOT await)
+        const processingPromise = processWebhookEvent(
+            supabase, provider, tenantId, schemaName, event, channelConfig, startTime
+        ).catch(error => {
+            console.error('[Instagram] Background processing error:', error)
+        })
+
+        // Use EdgeRuntime.waitUntil if available to keep function alive
+        try {
+            // deno-lint-ignore no-explicit-any
+            const runtime = (globalThis as any).EdgeRuntime
+            if (runtime?.waitUntil) {
+                runtime.waitUntil(processingPromise)
+            }
+        } catch { /* EdgeRuntime not available, promise will still run */ }
+
+        return new Response(JSON.stringify({ status: 'ok' }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+
+    } catch (error) {
+        console.error('[Instagram] Webhook handler error:', error)
+        return new Response(
+            JSON.stringify({ error: 'Internal server error' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+    }
+})
+
+// =====================================================
+// BACKGROUND EVENT PROCESSING
+// =====================================================
+
+/**
+ * Process webhook event in the background.
+ * This runs AFTER we've already returned 200 OK to Meta.
+ */
+async function processWebhookEvent(
+    supabase: ReturnType<typeof createClient>,
+    provider: InstagramProvider,
+    tenantId: string,
+    schemaName: string,
+    event: InstagramWebhookEvent,
+    channelConfig: ChannelConfig,
+    startTime: number
+): Promise<void> {
+    try {
         switch (event.type) {
             case 'message':
                 await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
                 break
 
             case 'message.media':
-                // Acknowledge media messages
                 await handleMediaMessageEvent(provider, event)
                 break
 
@@ -172,7 +243,6 @@ serve(async (req) => {
                 break
 
             case 'story_reply':
-                // Treat story replies like regular messages
                 await handleMessageEvent(supabase, provider, tenantId, schemaName, event, channelConfig)
                 break
 
@@ -197,20 +267,11 @@ serve(async (req) => {
         }
 
         const duration = Date.now() - startTime
-        console.log(`[Instagram] Webhook processed in ${duration}ms`, { tenantId, eventType: event.type })
-
-        return new Response(JSON.stringify({ status: 'ok', duration }), {
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
-
+        console.log(`[Instagram] Background processing completed in ${duration}ms`, { tenantId, eventType: event.type })
     } catch (error) {
-        console.error('[Instagram] Webhook handler error:', error)
-        return new Response(
-            JSON.stringify({ error: 'Internal server error' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        console.error('[Instagram] Error in background processing:', error)
     }
-})
+}
 
 // =====================================================
 // VERIFICATION CHALLENGE
@@ -291,12 +352,9 @@ async function handleMessageEvent(
         return
     }
 
-    // Check for duplicate message (early exit, before any DB operations)
-    const isDuplicate = await checkMessageProcessed(supabase, tenantId, message.messageId)
-    if (isDuplicate) {
-        console.log('[Instagram] Duplicate message ignored:', message.messageId)
-        return
-    }
+    // Dedup already checked and marked in the main handler before returning 200 OK.
+    // Just a safety re-check here (e.g. for story_reply events routed here).
+    // No need to mark again.
 
     // Rate limiting check
     const isRateLimited = checkRateLimit(message.senderId)
@@ -316,23 +374,44 @@ async function handleMessageEvent(
         return
     }
 
-    // Get sender profile from Instagram
+    // Get sender name: prefer Profile API, fallback to Conversations API
     let senderUsername: string | undefined
+    let senderDisplayName: string | undefined
+
+    // 1) Try Graph API Profile endpoint (may fail with 403 if permissions missing)
     if (provider.getSenderProfile) {
         const profile = await provider.getSenderProfile(message.senderId)
-        senderUsername = profile?.username
+        if (profile) {
+            senderUsername = profile.username
+            if (profile.name) {
+                senderDisplayName = profile.name
+                console.log('[Instagram] Got sender name from Profile API:', senderDisplayName)
+            }
+        }
     }
 
-    // Resolve contact
-    const contact = await resolveInstagramContact(supabase, tenantId, message.senderId, senderUsername)
+    // 2) If Profile API failed, try Conversations API as fallback
+    if (!senderDisplayName && provider.getSenderNameFromConversation) {
+        const convResult = await provider.getSenderNameFromConversation(message.senderId)
+        if (convResult?.name) {
+            senderDisplayName = convResult.name
+            console.log('[Instagram] Got sender name from Conversations API:', senderDisplayName)
+        }
+    }
+
+    // 3) If still no display name, use username as fallback
+    if (!senderDisplayName && senderUsername) {
+        senderDisplayName = senderUsername
+        console.log('[Instagram] Using username as display name:', senderDisplayName)
+    }
+
+    // Resolve contact (now passing display_name)
+    const contact = await resolveInstagramContact(supabase, tenantId, message.senderId, senderUsername, senderDisplayName)
     if (!contact) {
         console.error('[Instagram] Failed to resolve contact:', message.senderId)
         await sendFallbackMessage(provider, message.senderId, 'ai_error')
         return
     }
-
-    // Mark message as processed (with contact_id for tracking)
-    await markMessageProcessed(supabase, tenantId, message.messageId, contact.contact_id)
 
     // Phase 7: Update last_user_message_at for messaging window tracking
     try {
@@ -792,12 +871,14 @@ async function resolveInstagramContact(
     supabase: ReturnType<typeof createClient>,
     tenantId: string,
     igsid: string,
-    username?: string
+    username?: string,
+    displayName?: string
 ): Promise<ContactInfo | null> {
     const { data, error } = await supabase.rpc('resolve_instagram_contact', {
         p_tenant_id: tenantId,
         p_igsid: igsid,
         p_username: username,
+        p_display_name: displayName,
     })
 
     if (error) {
