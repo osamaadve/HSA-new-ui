@@ -1294,6 +1294,19 @@ export default function AIConversationsPage() {
                       <Ticket className="h-3.5 w-3.5" />
                       تصعيد لتذكرة
                     </Button>
+                    {!selectedConversation.linked_user_id && selectedConversation.contact_id && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                        onClick={() => {
+                          window.open(`/manager-social-contacts?search=${selectedConversation.platform_identifier || selectedConversation.contact_name || ''}`, '_blank')
+                        }}
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        عرض جهة الاتصال
+                      </Button>
+                    )}
                   </div>
                 </div>
               </DialogHeader>

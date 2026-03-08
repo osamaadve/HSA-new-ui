@@ -252,11 +252,16 @@ export interface MessengerBaseConfig {
 
 /**
  * Meta Messenger configuration
+ * 
+ * Token hierarchy (for NPE pages vs Classic Pages):
+ * - page_access_token: Required for NPE (New Pages Experience) pages. Preferred for all API calls.
+ * - system_user_access_token: Used for Classic Pages or as fallback. Can auto-generate page_access_token.
  */
 export interface MetaMessengerConfig extends MessengerBaseConfig {
     providerType: 'meta_messenger'
     pageId: string
     pageAccessToken: string
+    systemUserAccessToken?: string
     appSecret?: string
     verifyToken: string
 }

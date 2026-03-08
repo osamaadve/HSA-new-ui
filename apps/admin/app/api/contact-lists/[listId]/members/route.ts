@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: GET/POST/DELETE /api/contact-lists/[listId]/members
@@ -10,16 +11,12 @@ import { createClient } from "@supabase/supabase-js"
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
-interface RouteParams {
-    params: Promise<{ listId: string }>
-}
-
 // GET - Get list members
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export const GET = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { listId } = await params
+        const { listId } = routeParams?.params as { listId: string }
         const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const tenantId = context.tenantId
         const limit = parseInt(searchParams.get("limit") || "100")
         const offset = parseInt(searchParams.get("offset") || "0")
         const subscribedOnly = searchParams.get("subscribedOnly") !== "false"
@@ -64,14 +61,15 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})
 
 // POST - Add members to list
-export async function POST(request: NextRequest, { params }: RouteParams) {
+export const POST = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { listId } = await params
+        const { listId } = routeParams?.params as { listId: string }
         const body = await request.json()
-        const { tenant_id, members } = body
+        const { members } = body
+        const tenant_id = context.tenantId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -128,14 +126,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})
 
 // DELETE - Remove members from list
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
+export const DELETE = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { listId } = await params
+        const { listId } = routeParams?.params as { listId: string }
         const body = await request.json()
-        const { tenant_id, member_ids } = body
+        const { member_ids } = body
+        const tenant_id = context.tenantId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -179,4 +178,4 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})

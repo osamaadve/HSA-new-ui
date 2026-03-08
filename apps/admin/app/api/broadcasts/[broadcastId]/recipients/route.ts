@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: GET /api/broadcasts/[broadcastId]/recipients
@@ -10,22 +11,22 @@ import { createClient } from "@supabase/supabase-js"
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
-interface RouteParams {
-    params: Promise<{ broadcastId: string }>
-}
+// Removed manual RouteParams interface since withManagerContext provides it
 
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export const GET = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { broadcastId } = await params
-        const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const params = routeParams?.params as { broadcastId?: string } | undefined
+        const broadcastId = params?.broadcastId
+        const searchParams = new URL(request.url).searchParams
+        
+        const tenantId = context.tenantId
         const status = searchParams.get("status")
         const limit = parseInt(searchParams.get("limit") || "50")
         const offset = parseInt(searchParams.get("offset") || "0")
 
         if (!tenantId) {
             return NextResponse.json(
-                { error: "Missing tenantId parameter" },
+                { error: "Missing tenant context" },
                 { status: 400 }
             )
         }
@@ -115,4 +116,4 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})

@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: GET/POST /api/broadcasts
@@ -11,20 +12,21 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
 // GET - List broadcasts
-export async function GET(request: NextRequest) {
+export const GET = withManagerContext(async (request, context) => {
     try {
-        const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const searchParams = new URL(request.url).searchParams
         const status = searchParams.get("status")
         const limit = parseInt(searchParams.get("limit") || "20")
         const offset = parseInt(searchParams.get("offset") || "0")
 
-        if (!tenantId) {
+        if (!context.tenantId) {
             return NextResponse.json(
-                { error: "Missing tenantId parameter" },
+                { error: "Missing tenant context" },
                 { status: 400 }
             )
         }
+        
+        const tenantId = context.tenantId
 
         const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
@@ -58,14 +60,15 @@ export async function GET(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})
 
 // POST - Create new broadcast
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
     try {
         const body = await request.json()
+        const tenant_id = context.tenantId
+        const created_by = context.userId
         const {
-            tenant_id,
             name,
             message_text,
             channels = ["whatsapp"],
@@ -82,8 +85,7 @@ export async function POST(request: NextRequest) {
             respect_quiet_hours = true,
             quiet_start_time = "21:00",
             quiet_end_time = "08:00",
-            description,
-            created_by
+            description
         } = body
 
         if (!tenant_id) {
@@ -151,4 +153,4 @@ export async function POST(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})

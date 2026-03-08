@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: GET/POST /api/contact-lists
@@ -11,10 +12,10 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
 // GET - List contact lists
-export async function GET(request: NextRequest) {
+export const GET = withManagerContext(async (request, context) => {
     try {
         const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const tenantId = context.tenantId
         const includeInactive = searchParams.get("includeInactive") === "true"
 
         if (!tenantId) {
@@ -39,6 +40,8 @@ export async function GET(request: NextRequest) {
             )
         }
 
+        console.log(`Fetched contact lists for tenant ${tenantId}:`, data?.length || 0, "lists")
+        
         return NextResponse.json({
             lists: data || []
         })
@@ -49,20 +52,21 @@ export async function GET(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})
 
 // POST - Create new contact list
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
     try {
         const body = await request.json()
         const {
-            tenant_id,
             name,
             description,
             list_type = "manual",
             filter_criteria,
-            created_by
         } = body
+        
+        const tenant_id = context.tenantId
+        const created_by = context.userId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -109,4 +113,4 @@ export async function POST(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})

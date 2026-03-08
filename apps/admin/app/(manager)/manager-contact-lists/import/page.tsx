@@ -1,10 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { createSupabaseClient } from "@/lib/supabase"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -29,7 +27,6 @@ import {
     CheckCircle,
     AlertCircle,
     Loader2,
-    Download,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
@@ -61,7 +58,6 @@ export default function ImportContactsPage() {
     const [contactLists, setContactLists] = useState<ContactList[]>([])
     const [selectedListId, setSelectedListId] = useState<string>("")
     const [loading, setLoading] = useState(true)
-    const [tenantId, setTenantId] = useState<string | null>(null)
 
     // File parsing
     const [fileName, setFileName] = useState<string>("")
@@ -82,7 +78,6 @@ export default function ImportContactsPage() {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const { toast } = useToast()
     const router = useRouter()
-    const supabase = createSupabaseClient()
 
     // =====================================================
     // FETCH DATA
@@ -90,20 +85,8 @@ export default function ImportContactsPage() {
 
     const fetchData = useCallback(async () => {
         try {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-
-            const { data: userData } = await supabase
-                .from("users")
-                .select("tenant_id")
-                .eq("id", user.id)
-                .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-
             // Fetch contact lists
-            const response = await fetch(`/api/contact-lists?tenantId=${userData.tenant_id}`)
+            const response = await fetch(`/api/contact-lists`)
             if (response.ok) {
                 const data = await response.json()
                 setContactLists(data.lists || [])
@@ -114,7 +97,7 @@ export default function ImportContactsPage() {
         } finally {
             setLoading(false)
         }
-    }, [supabase])
+    }, [])
 
     useEffect(() => {
         fetchData()
@@ -210,7 +193,7 @@ export default function ImportContactsPage() {
     // =====================================================
 
     const handleImport = async () => {
-        if (!tenantId || !selectedListId) return
+        if (!selectedListId) return
         setImporting(true)
 
         try {
@@ -229,7 +212,6 @@ export default function ImportContactsPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    tenant_id: tenantId,
                     list_id: selectedListId,
                     members,
                 }),

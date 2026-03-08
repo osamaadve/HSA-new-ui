@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createSupabaseClient } from "@/lib/supabase"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -76,8 +75,6 @@ const LIST_TYPE_LABELS: Record<string, string> = {
 export default function ContactListsPage() {
     const [lists, setLists] = useState<ContactList[]>([])
     const [loading, setLoading] = useState(true)
-    const [tenantId, setTenantId] = useState<string | null>(null)
-    const [userId, setUserId] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
     const [actionLoading, setActionLoading] = useState<string | null>(null)
 
@@ -89,7 +86,6 @@ export default function ContactListsPage() {
 
     const { toast } = useToast()
     const router = useRouter()
-    const supabase = createSupabaseClient()
 
     // =====================================================
     // FETCH LISTS
@@ -97,20 +93,7 @@ export default function ContactListsPage() {
 
     const fetchLists = useCallback(async () => {
         try {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-
-            const { data: userData } = await supabase
-                .from("users")
-                .select("tenant_id")
-                .eq("id", user.id)
-                .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-            setUserId(user.id)
-
-            const response = await fetch(`/api/contact-lists?tenantId=${userData.tenant_id}`)
+            const response = await fetch(`/api/contact-lists`)
 
             if (!response.ok) throw new Error("Failed to fetch lists")
 
@@ -127,7 +110,7 @@ export default function ContactListsPage() {
         } finally {
             setLoading(false)
         }
-    }, [supabase, toast])
+    }, [toast])
 
     useEffect(() => {
         fetchLists()
@@ -135,10 +118,8 @@ export default function ContactListsPage() {
 
     // =====================================================
     // CREATE LIST
-    // =====================================================
-
     const handleCreate = async () => {
-        if (!tenantId || !newListName.trim()) return
+        if (!newListName.trim()) return
         setCreating(true)
 
         try {
@@ -146,11 +127,9 @@ export default function ContactListsPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    tenant_id: tenantId,
                     name: newListName,
                     description: newListDescription || null,
                     list_type: "manual",
-                    created_by: userId,
                 }),
             })
 
@@ -184,11 +163,10 @@ export default function ContactListsPage() {
     // =====================================================
 
     const handleDelete = async (listId: string) => {
-        if (!tenantId) return
         setActionLoading(listId)
 
         try {
-            const response = await fetch(`/api/contact-lists/${listId}?tenantId=${tenantId}`, {
+            const response = await fetch(`/api/contact-lists/${listId}`, {
                 method: "DELETE",
             })
 
@@ -251,6 +229,10 @@ export default function ContactListsPage() {
                 </div>
 
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => router.push("/manager-social-contacts")}>
+                        <Users className="h-4 w-4 ml-2" />
+                        جهات الاتصال الاجتماعية
+                    </Button>
                     <Button variant="outline" onClick={() => router.push("/manager-contact-lists/import")}>
                         <Upload className="h-4 w-4 ml-2" />
                         استيراد CSV

@@ -329,6 +329,19 @@ async function handleMessageEventAsync(
             return
         }
 
+        // Auto-add new contacts to configured broadcast lists
+        if (contact.is_new_contact) {
+            try {
+                await supabase.rpc('auto_add_contact_to_lists', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'whatsapp',
+                    p_contact_id: contact.contact_id,
+                    p_phone_number: message.from,
+                    p_display_name: contact.customer_name || message.contactName || null,
+                })
+            } catch { /* non-critical - don't block message processing */ }
+        }
+
         // Phase 7: Update last_user_message_at for messaging window tracking
         try {
             await supabase.rpc('execute_sql', {
@@ -439,6 +452,25 @@ async function handleMessageEventAsync(
                 channelConfig,
                 provider
             )
+        }
+
+        // Auto-tag contact interests from AI response (if AI detected topics)
+        if (aiResponse.detected_interests && Array.isArray(aiResponse.detected_interests)) {
+            for (const interest of aiResponse.detected_interests) {
+                try {
+                    await supabase.rpc('tag_contact_interest', {
+                        p_tenant_id: tenantId,
+                        p_platform: 'whatsapp',
+                        p_contact_id: contact.contact_id,
+                        p_interest_type: interest.type || 'topic',
+                        p_reference_id: interest.reference_id || null,
+                        p_reference_name: interest.name || null,
+                        p_confidence: interest.confidence || 0.7,
+                        p_source: 'ai_chat',
+                        p_session_id: session.session_id,
+                    })
+                } catch { /* non-critical */ }
+            }
         }
         
         const duration = Date.now() - startTime
@@ -783,6 +815,12 @@ interface AIResponse {
         priority?: string
         problem_summary?: string
     }
+    detected_interests?: Array<{
+        type: 'product' | 'service' | 'category' | 'topic'
+        reference_id?: string
+        name?: string
+        confidence?: number
+    }>
 }
 
 async function callAIChatRag(

@@ -1,8 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createSupabaseClient } from "@/lib/supabase"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -35,7 +34,6 @@ import {
     Users,
     Send,
     Mail,
-    MessageSquare,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter, useParams } from "next/navigation"
@@ -114,35 +112,19 @@ export default function BroadcastDetailPage() {
     const [broadcast, setBroadcast] = useState<BroadcastStats | null>(null)
     const [recipients, setRecipients] = useState<Recipient[]>([])
     const [loading, setLoading] = useState(true)
-    const [tenantId, setTenantId] = useState<string | null>(null)
     const [actionLoading, setActionLoading] = useState(false)
     const [recipientFilter, setRecipientFilter] = useState("all")
 
     const { toast } = useToast()
     const router = useRouter()
-    const supabase = createSupabaseClient()
-
-    // =====================================================
     // FETCH DATA
     // =====================================================
 
     const fetchData = useCallback(async () => {
         try {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-
-            const { data: userData } = await supabase
-                .from("users")
-                .select("tenant_id")
-                .eq("id", user.id)
-                .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-
             // Fetch broadcast stats
             const broadcastResponse = await fetch(
-                `/api/broadcasts/${broadcastId}?tenantId=${userData.tenant_id}`
+                `/api/broadcasts/${broadcastId}`
             )
             if (broadcastResponse.ok) {
                 const data = await broadcastResponse.json()
@@ -151,7 +133,7 @@ export default function BroadcastDetailPage() {
 
             // Fetch recipients
             const recipientsResponse = await fetch(
-                `/api/broadcasts/${broadcastId}/recipients?tenantId=${userData.tenant_id}${recipientFilter !== "all" ? `&status=${recipientFilter}` : ""}&limit=100`
+                `/api/broadcasts/${broadcastId}/recipients?${recipientFilter !== "all" ? `status=${recipientFilter}&` : ""}limit=100`
             )
             if (recipientsResponse.ok) {
                 const data = await recipientsResponse.json()
@@ -168,7 +150,7 @@ export default function BroadcastDetailPage() {
         } finally {
             setLoading(false)
         }
-    }, [supabase, broadcastId, recipientFilter, toast])
+    }, [broadcastId, recipientFilter, toast])
 
     useEffect(() => {
         fetchData()
@@ -187,14 +169,13 @@ export default function BroadcastDetailPage() {
     // =====================================================
 
     const handleStart = async () => {
-        if (!tenantId) return
         setActionLoading(true)
 
         try {
             const response = await fetch(`/api/broadcasts/${broadcastId}/start`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: tenantId }),
+                body: JSON.stringify({}),
             })
 
             const data = await response.json()
@@ -219,14 +200,13 @@ export default function BroadcastDetailPage() {
     }
 
     const handlePause = async () => {
-        if (!tenantId) return
         setActionLoading(true)
 
         try {
             const response = await fetch(`/api/broadcasts/${broadcastId}/pause`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: tenantId }),
+                body: JSON.stringify({}),
             })
 
             if (!response.ok) {
@@ -249,14 +229,13 @@ export default function BroadcastDetailPage() {
     }
 
     const handleCancel = async () => {
-        if (!tenantId) return
         setActionLoading(true)
 
         try {
             const response = await fetch(`/api/broadcasts/${broadcastId}/cancel`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tenant_id: tenantId }),
+                body: JSON.stringify({}),
             })
 
             if (!response.ok) {

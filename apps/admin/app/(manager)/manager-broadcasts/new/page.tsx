@@ -29,6 +29,8 @@ import {
     Loader2,
     Send,
     Clock,
+    ShoppingBag,
+    Briefcase,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
@@ -43,6 +45,32 @@ interface ContactList {
     name: string
     contact_count: number
     list_type: string
+}
+
+type BroadcastMode = "custom" | "product" | "service"
+
+interface Product {
+    id: string
+    name_ar: string
+    name_en: string | null
+    price: number | null
+    sale_price: number | null
+    currency: string
+    thumbnail_url: string | null
+    short_description_ar: string | null
+    is_featured: boolean
+    category_name?: string
+}
+
+interface Service {
+    id: string
+    service_name_ar: string
+    section_name_ar: string
+    fees_text: string | null
+    fees_amount: number | null
+    duration_text: string | null
+    thumbnail_url: string | null
+    is_featured: boolean
 }
 
 interface BroadcastDraft {
@@ -104,8 +132,16 @@ export default function NewBroadcastPage() {
     const [contactLists, setContactLists] = useState<ContactList[]>([])
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
+
+    // Product/Service broadcast mode
+    const [broadcastMode, setBroadcastMode] = useState<BroadcastMode>("custom")
+    const [products, setProducts] = useState<Product[]>([])
+    const [services, setServices] = useState<Service[]>([])
+    const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+    const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
+    const [promoText, setPromoText] = useState("")
+    const [catalogLoading, setCatalogLoading] = useState(false)
     const [tenantId, setTenantId] = useState<string | null>(null)
-    const [userId, setUserId] = useState<string | null>(null)
 
     const { toast } = useToast()
     const router = useRouter()
@@ -119,19 +155,17 @@ export default function NewBroadcastPage() {
         try {
             const { data: { user } } = await supabase.auth.getUser()
             if (!user) return
-
             const { data: userData } = await supabase
                 .from("users")
                 .select("tenant_id")
                 .eq("id", user.id)
                 .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-            setUserId(user.id)
+            if (userData?.tenant_id) {
+                setTenantId(userData.tenant_id)
+            }
 
             // Fetch contact lists
-            const response = await fetch(`/api/contact-lists?tenantId=${userData.tenant_id}`)
+            const response = await fetch(`/api/contact-lists`)
             if (response.ok) {
                 const data = await response.json()
                 setContactLists(data.lists || [])
@@ -148,6 +182,45 @@ export default function NewBroadcastPage() {
         fetchData()
     }, [fetchData])
 
+    // Fetch products/services when mode changes
+    const fetchCatalog = useCallback(async (mode: BroadcastMode) => {
+        if (mode === "custom") return
+        setCatalogLoading(true)
+        try {
+            if (mode === "product") {
+                const { data } = await supabase
+                    .from("products")
+                    .select("id, name_ar, name_en, price, sale_price, currency, thumbnail_url, short_description_ar, is_featured")
+                    .eq("tenant_id", tenantId)
+                    .eq("is_active", true)
+                    .order("is_featured", { ascending: false })
+                    .order("display_order")
+                    .limit(100)
+                setProducts(data || [])
+            } else if (mode === "service") {
+                const { data } = await supabase
+                    .from("service_catalog")
+                    .select("id, service_name_ar, section_name_ar, fees_text, fees_amount, duration_text, thumbnail_url, is_featured")
+                    .eq("tenant_id", tenantId)
+                    .eq("is_active", true)
+                    .order("is_featured", { ascending: false })
+                    .order("display_order")
+                    .limit(100)
+                setServices(data || [])
+            }
+        } catch (err) {
+            console.error("Error fetching catalog:", err)
+        } finally {
+            setCatalogLoading(false)
+        }
+    }, [supabase, tenantId])
+
+    useEffect(() => {
+        if (broadcastMode !== "custom") {
+            fetchCatalog(broadcastMode)
+        }
+    }, [broadcastMode, fetchCatalog])
+
     // =====================================================
     // VALIDATION
     // =====================================================
@@ -155,7 +228,15 @@ export default function NewBroadcastPage() {
     const validateStep = (stepIndex: number): boolean => {
         switch (stepIndex) {
             case 0: // Audience
-                if (!draft.name.trim()) {
+                if (broadcastMode === "product" && selectedProductIds.length === 0) {
+                    toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار منتج واحد على الأقل" })
+                    return false
+                }
+                if (broadcastMode === "service" && selectedServiceIds.length === 0) {
+                    toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار خدمة واحدة على الأقل" })
+                    return false
+                }
+                if (broadcastMode === "custom" && !draft.name.trim()) {
                     toast({ variant: "destructive", title: "خطأ", description: "يرجى إدخال اسم الحملة" })
                     return false
                 }
@@ -166,7 +247,8 @@ export default function NewBroadcastPage() {
                 return true
 
             case 1: // Message
-                if (!draft.message_text.trim()) {
+                // For product/service modes, message is auto-generated — skip text validation
+                if (broadcastMode === "custom" && !draft.message_text.trim()) {
                     toast({ variant: "destructive", title: "خطأ", description: "يرجى إدخال نص الرسالة" })
                     return false
                 }
@@ -207,20 +289,50 @@ export default function NewBroadcastPage() {
     // =====================================================
 
     const handleSubmit = async (startImmediately: boolean = false) => {
-        if (!tenantId) return
         setSubmitting(true)
 
         try {
-            // Create broadcast
-            const response = await fetch("/api/broadcasts", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    tenant_id: tenantId,
-                    created_by: userId,
-                    ...draft,
-                }),
-            })
+            let response: Response
+
+            // Use product/service broadcast API if applicable
+            if (broadcastMode === "product" && selectedProductIds.length > 0) {
+                response = await fetch("/api/broadcasts/product-broadcast", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        product_ids: selectedProductIds,
+                        list_id: draft.list_id,
+                        channels: draft.channels,
+                        schedule_type: draft.schedule_type,
+                        scheduled_at: draft.scheduled_at || null,
+                        include_prices: true,
+                        promo_text: promoText || null,
+                    }),
+                })
+            } else if (broadcastMode === "service" && selectedServiceIds.length > 0) {
+                response = await fetch("/api/broadcasts/service-broadcast", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        service_ids: selectedServiceIds,
+                        list_id: draft.list_id,
+                        channels: draft.channels,
+                        schedule_type: draft.schedule_type,
+                        scheduled_at: draft.scheduled_at || null,
+                        include_fees: true,
+                        announcement_text: promoText || null,
+                    }),
+                })
+            } else {
+                // Standard custom broadcast
+                response = await fetch("/api/broadcasts", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        ...draft,
+                    }),
+                })
+            }
 
             const data = await response.json()
 
@@ -231,7 +343,7 @@ export default function NewBroadcastPage() {
                 const startResponse = await fetch(`/api/broadcasts/${data.broadcast_id}/start`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ tenant_id: tenantId }),
+                    body: JSON.stringify({}),
                 })
 
                 if (!startResponse.ok) {
@@ -331,6 +443,210 @@ export default function NewBroadcastPage() {
                     {/* Step 0: Audience */}
                     {step === 0 && (
                         <div className="space-y-6">
+                            {/* Broadcast Mode Selector */}
+                            <div className="space-y-2">
+                                <Label>نوع الحملة</Label>
+                                <div className="grid grid-cols-3 gap-3">
+                                    <label
+                                        className={cn(
+                                            "flex flex-col items-center gap-2 p-4 rounded-lg border cursor-pointer transition-colors text-center",
+                                            broadcastMode === "custom"
+                                                ? "border-primary bg-primary/5"
+                                                : "border-muted hover:border-muted-foreground"
+                                        )}
+                                    >
+                                        <input type="radio" name="broadcast_mode" className="sr-only"
+                                            checked={broadcastMode === "custom"}
+                                            onChange={() => setBroadcastMode("custom")}
+                                        />
+                                        <MessageSquare className="h-6 w-6" />
+                                        <div>
+                                            <p className="font-medium text-sm">رسالة مخصصة</p>
+                                            <p className="text-xs text-muted-foreground">اكتب رسالتك بنفسك</p>
+                                        </div>
+                                    </label>
+
+                                    <label
+                                        className={cn(
+                                            "flex flex-col items-center gap-2 p-4 rounded-lg border cursor-pointer transition-colors text-center",
+                                            broadcastMode === "product"
+                                                ? "border-primary bg-primary/5"
+                                                : "border-muted hover:border-muted-foreground"
+                                        )}
+                                    >
+                                        <input type="radio" name="broadcast_mode" className="sr-only"
+                                            checked={broadcastMode === "product"}
+                                            onChange={() => setBroadcastMode("product")}
+                                        />
+                                        <ShoppingBag className="h-6 w-6" />
+                                        <div>
+                                            <p className="font-medium text-sm">بث منتجات</p>
+                                            <p className="text-xs text-muted-foreground">اختر منتجات من الكتالوج</p>
+                                        </div>
+                                    </label>
+
+                                    <label
+                                        className={cn(
+                                            "flex flex-col items-center gap-2 p-4 rounded-lg border cursor-pointer transition-colors text-center",
+                                            broadcastMode === "service"
+                                                ? "border-primary bg-primary/5"
+                                                : "border-muted hover:border-muted-foreground"
+                                        )}
+                                    >
+                                        <input type="radio" name="broadcast_mode" className="sr-only"
+                                            checked={broadcastMode === "service"}
+                                            onChange={() => setBroadcastMode("service")}
+                                        />
+                                        <Briefcase className="h-6 w-6" />
+                                        <div>
+                                            <p className="font-medium text-sm">إعلان خدمات</p>
+                                            <p className="text-xs text-muted-foreground">اختر خدمات من الكتالوج</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            {/* Product Picker */}
+                            {broadcastMode === "product" && (
+                                <div className="space-y-3">
+                                    <Label>اختر المنتجات *</Label>
+                                    {catalogLoading ? (
+                                        <div className="flex items-center justify-center py-8">
+                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                        </div>
+                                    ) : products.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground py-4 text-center">لا توجد منتجات نشطة</p>
+                                    ) : (
+                                        <div className="max-h-[280px] overflow-y-auto space-y-2 border rounded-lg p-3">
+                                            {products.map((product) => (
+                                                <label
+                                                    key={product.id}
+                                                    className={cn(
+                                                        "flex items-center gap-3 p-3 rounded-md cursor-pointer transition-colors",
+                                                        selectedProductIds.includes(product.id)
+                                                            ? "bg-primary/5 border border-primary"
+                                                            : "hover:bg-muted/50 border border-transparent"
+                                                    )}
+                                                >
+                                                    <Checkbox
+                                                        checked={selectedProductIds.includes(product.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            if (checked) {
+                                                                setSelectedProductIds([...selectedProductIds, product.id])
+                                                            } else {
+                                                                setSelectedProductIds(selectedProductIds.filter(id => id !== product.id))
+                                                            }
+                                                        }}
+                                                    />
+                                                    {product.thumbnail_url && (
+                                                        <img src={product.thumbnail_url} alt="" className="w-10 h-10 rounded object-cover" />
+                                                    )}
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-medium text-sm truncate">{product.name_ar}</p>
+                                                        {product.price && (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {product.sale_price && product.sale_price < product.price ? (
+                                                                    <>
+                                                                        <span className="line-through">{product.price}</span>{" "}
+                                                                        <span className="text-green-600 font-medium">{product.sale_price}</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <span>{product.price}</span>
+                                                                )}{" "}
+                                                                {product.currency || "SAR"}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    {product.is_featured && (
+                                                        <Badge variant="secondary" className="text-xs">مميز</Badge>
+                                                    )}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {selectedProductIds.length > 0 && (
+                                        <p className="text-sm text-muted-foreground">
+                                            تم اختيار {selectedProductIds.length} منتج
+                                        </p>
+                                    )}
+
+                                    <div className="space-y-2">
+                                        <Label>نص ترويجي إضافي (اختياري)</Label>
+                                        <Textarea
+                                            placeholder="مثال: عروض حصرية لفترة محدودة! 🔥"
+                                            value={promoText}
+                                            onChange={(e) => setPromoText(e.target.value)}
+                                            rows={2}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Service Picker */}
+                            {broadcastMode === "service" && (
+                                <div className="space-y-3">
+                                    <Label>اختر الخدمات *</Label>
+                                    {catalogLoading ? (
+                                        <div className="flex items-center justify-center py-8">
+                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                        </div>
+                                    ) : services.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground py-4 text-center">لا توجد خدمات نشطة</p>
+                                    ) : (
+                                        <div className="max-h-[280px] overflow-y-auto space-y-2 border rounded-lg p-3">
+                                            {services.map((service) => (
+                                                <label
+                                                    key={service.id}
+                                                    className={cn(
+                                                        "flex items-center gap-3 p-3 rounded-md cursor-pointer transition-colors",
+                                                        selectedServiceIds.includes(service.id)
+                                                            ? "bg-primary/5 border border-primary"
+                                                            : "hover:bg-muted/50 border border-transparent"
+                                                    )}
+                                                >
+                                                    <Checkbox
+                                                        checked={selectedServiceIds.includes(service.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            if (checked) {
+                                                                setSelectedServiceIds([...selectedServiceIds, service.id])
+                                                            } else {
+                                                                setSelectedServiceIds(selectedServiceIds.filter(id => id !== service.id))
+                                                            }
+                                                        }}
+                                                    />
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-medium text-sm truncate">{service.service_name_ar}</p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {service.section_name_ar}
+                                                            {service.fees_text && ` • ${service.fees_text}`}
+                                                            {!service.fees_text && service.fees_amount && ` • ${service.fees_amount} SAR`}
+                                                        </p>
+                                                    </div>
+                                                    {service.is_featured && (
+                                                        <Badge variant="secondary" className="text-xs">مميزة</Badge>
+                                                    )}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {selectedServiceIds.length > 0 && (
+                                        <p className="text-sm text-muted-foreground">
+                                            تم اختيار {selectedServiceIds.length} خدمة
+                                        </p>
+                                    )}
+
+                                    <div className="space-y-2">
+                                        <Label>نص الإعلان الإضافي (اختياري)</Label>
+                                        <Textarea
+                                            placeholder="مثال: خدمات جديدة متاحة الآن! 📋"
+                                            value={promoText}
+                                            onChange={(e) => setPromoText(e.target.value)}
+                                            rows={2}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="space-y-2">
                                 <Label>اسم الحملة *</Label>
                                 <Input
@@ -438,19 +754,38 @@ export default function NewBroadcastPage() {
                                 </div>
                             )}
 
-                            <div className="space-y-2">
-                                <Label>نص الرسالة *</Label>
-                                <Textarea
-                                    placeholder="اكتب رسالتك هنا..."
-                                    value={draft.message_text}
-                                    onChange={(e) => setDraft({ ...draft, message_text: e.target.value })}
-                                    rows={6}
-                                    dir="rtl"
-                                />
-                                <p className="text-sm text-muted-foreground">
-                                    {draft.message_text.length} حرف
-                                </p>
-                            </div>
+                            {broadcastMode !== "custom" ? (
+                                <div className="p-4 rounded-lg border border-dashed bg-muted/30 space-y-2">
+                                    <div className="flex items-center gap-2 text-sm font-medium">
+                                        {broadcastMode === "product" ? (
+                                            <><ShoppingBag className="h-4 w-4" /> الرسالة ستُنشأ تلقائياً من بيانات المنتجات</>
+                                        ) : (
+                                            <><Briefcase className="h-4 w-4" /> الرسالة ستُنشأ تلقائياً من بيانات الخدمات</>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        {broadcastMode === "product"
+                                            ? `سيتم إنشاء رسالة تحتوي على ${selectedProductIds.length} منتج مع الأسعار والوصف`
+                                            : `سيتم إنشاء رسالة تحتوي على ${selectedServiceIds.length} خدمة مع الرسوم والمتطلبات`
+                                        }
+                                        {promoText && " + النص الترويجي الإضافي"}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-2">
+                                    <Label>نص الرسالة *</Label>
+                                    <Textarea
+                                        placeholder="اكتب رسالتك هنا..."
+                                        value={draft.message_text}
+                                        onChange={(e) => setDraft({ ...draft, message_text: e.target.value })}
+                                        rows={6}
+                                        dir="rtl"
+                                    />
+                                    <p className="text-sm text-muted-foreground">
+                                        {draft.message_text.length} حرف
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -576,9 +911,20 @@ export default function NewBroadcastPage() {
                         <div className="space-y-6">
                             <div className="grid gap-4">
                                 <div className="p-4 rounded-lg bg-muted/50">
-                                    <p className="text-sm text-muted-foreground">اسم الحملة</p>
-                                    <p className="font-medium">{draft.name}</p>
+                                    <p className="text-sm text-muted-foreground">نوع الحملة</p>
+                                    <div className="flex items-center gap-2 font-medium mt-1">
+                                        {broadcastMode === "product" && <><ShoppingBag className="h-4 w-4" /> بث منتجات ({selectedProductIds.length} منتج)</>}
+                                        {broadcastMode === "service" && <><Briefcase className="h-4 w-4" /> إعلان خدمات ({selectedServiceIds.length} خدمة)</>}
+                                        {broadcastMode === "custom" && <><MessageSquare className="h-4 w-4" /> رسالة مخصصة</>}
+                                    </div>
                                 </div>
+
+                                {broadcastMode === "custom" && (
+                                    <div className="p-4 rounded-lg bg-muted/50">
+                                        <p className="text-sm text-muted-foreground">اسم الحملة</p>
+                                        <p className="font-medium">{draft.name}</p>
+                                    </div>
+                                )}
 
                                 <div className="p-4 rounded-lg bg-muted/50">
                                     <p className="text-sm text-muted-foreground">الجمهور</p>

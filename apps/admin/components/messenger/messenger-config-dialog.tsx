@@ -31,6 +31,7 @@ interface MessengerConfig {
     config: {
         page_id?: string
         page_access_token?: string
+        system_user_access_token?: string
         app_secret?: string
         verify_token?: string
         page_name?: string
@@ -97,6 +98,12 @@ export function MessengerConfigDialog({
     const handleSave = async () => {
         setSaving(true)
         try {
+            // Build config with system_user_access_token
+            const configToSave = {
+                ...config.config,
+                system_user_access_token: config.config.system_user_access_token || null,
+            }
+
             const { error } = await supabase
                 .rpc("update_messenger_config", {
                     p_tenant_id: tenantId,
@@ -106,12 +113,49 @@ export function MessengerConfigDialog({
                     p_page_name: config.config.page_name || null,
                     p_page_access_token: config.config.page_access_token || null,
                     p_webhook_secret: config.config.app_secret || null,
-                    p_config: config.config,
+                    p_config: configToSave,
                     p_auth_settings: null,
                     p_rate_limits: null,
                 })
 
             if (error) throw error
+
+            // If page_access_token is empty but system_user_access_token is provided, try to auto-generate
+            if (!config.config.page_access_token && config.config.system_user_access_token && config.config.page_id) {
+                toast({
+                    title: "جاري توليد Page Access Token...",
+                    description: "يتم الآن استدعاء Meta Graph API",
+                })
+
+                const exchangeResponse = await fetch("/api/messenger/exchange-token", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        tenant_id: tenantId,
+                        page_id: config.config.page_id,
+                        system_user_access_token: config.config.system_user_access_token,
+                    }),
+                })
+
+                const exchangeResult = await exchangeResponse.json()
+
+                if (!exchangeResponse.ok || exchangeResult.error) {
+                    toast({
+                        variant: "destructive",
+                        title: "فشل توليد Page Access Token",
+                        description: exchangeResult.error || "فشل في الحصول على التوكن من Meta",
+                    })
+                    // Don't fail the entire save - config is saved, just token exchange failed
+                } else {
+                    toast({
+                        title: "تم الحفظ",
+                        description: "تم حفظ الإعدادات وتوليد Page Access Token بنجاح",
+                    })
+                    // Refresh config to show the new token
+                    await fetchConfig()
+                    return
+                }
+            }
 
             toast({
                 title: "تم الحفظ",
@@ -207,7 +251,7 @@ export function MessengerConfigDialog({
                                 {/* Meta Messenger Config */}
                                 <div className="space-y-3 border p-3 rounded-lg bg-muted/20">
                                     <div className="space-y-2">
-                                        <Label>Page ID</Label>
+                                        <Label>Page ID <span className="text-destructive">*</span></Label>
                                         <Input
                                             dir="ltr"
                                             placeholder="102590736123456"
@@ -219,9 +263,26 @@ export function MessengerConfigDialog({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Page Access Token</Label>
+                                        <Label>System User Access Token <span className="text-destructive">*</span></Label>
                                         <Input
                                             type="password"
+                                            dir="ltr"
+                                            placeholder="EAAh10D4WJJwBO..."
+                                            value={config.config.system_user_access_token || ""}
+                                            onChange={(e) => setConfig({
+                                                ...config,
+                                                config: { ...config.config, system_user_access_token: e.target.value }
+                                            })}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            توكن مستخدم النظام من Meta Business Suite. مطلوب للحصول على Page Access Token.
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Page Access Token (اختياري)</Label>
+                                        <Input
+                                            type="password"
+                                            dir="ltr"
                                             placeholder="••••••••••••"
                                             value={config.config.page_access_token || ""}
                                             onChange={(e) => setConfig({
@@ -229,9 +290,12 @@ export function MessengerConfigDialog({
                                                 config: { ...config.config, page_access_token: e.target.value }
                                             })}
                                         />
+                                        <p className="text-xs text-muted-foreground">
+                                            اتركه فارغاً للتوليد التلقائي من System User Token. مطلوب لصفحات NPE (New Pages Experience).
+                                        </p>
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>Verify Token</Label>
+                                        <Label>Verify Token <span className="text-destructive">*</span></Label>
                                         <Input
                                             dir="ltr"
                                             placeholder="suppra_messenger_verify"
@@ -243,16 +307,20 @@ export function MessengerConfigDialog({
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label>App Secret (اختياري)</Label>
+                                        <Label>App Secret <span className="text-destructive">*</span></Label>
                                         <Input
                                             type="password"
-                                            placeholder="••••••••••••"
+                                            dir="ltr"
+                                            placeholder="65f9482c0bc30a06..."
                                             value={config.config.app_secret || ""}
                                             onChange={(e) => setConfig({
                                                 ...config,
                                                 config: { ...config.config, app_secret: e.target.value }
                                             })}
                                         />
+                                        <p className="text-xs text-muted-foreground">
+                                            App Secret من إعدادات التطبيق في Meta Developer Console. مطلوب للتحقق من توقيع Webhook.
+                                        </p>
                                     </div>
                                     <div className="space-y-2">
                                         <Label>اسم الصفحة (للعرض)</Label>

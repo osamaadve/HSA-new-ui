@@ -39,7 +39,9 @@ export async function GET(request: NextRequest) {
         }
 
         const config = data?.[0]
-        const isConfigured = !!(config?.config?.page_id && config?.config?.page_access_token)
+        // Config is valid if we have page_id AND (page_access_token OR system_user_access_token)
+        const hasValidToken = !!(config?.config?.page_access_token || config?.config?.system_user_access_token)
+        const isConfigured = !!(config?.config?.page_id && hasValidToken)
         const isEnabled = config?.is_enabled || false
 
         return NextResponse.json({
@@ -47,6 +49,8 @@ export async function GET(request: NextRequest) {
             isEnabled,
             pageId: config?.config?.page_id || null,
             pageName: config?.config?.page_name || null,
+            hasPageAccessToken: !!config?.config?.page_access_token,
+            hasSystemUserToken: !!config?.config?.system_user_access_token,
         })
     } catch (error) {
         console.error("API error fetching Messenger status:", error)

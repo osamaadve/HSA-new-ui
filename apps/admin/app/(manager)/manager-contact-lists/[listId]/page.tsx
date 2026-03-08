@@ -1,8 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createSupabaseClient } from "@/lib/supabase"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -29,7 +28,6 @@ import {
 import {
     Users,
     ArrowRight,
-    Plus,
     Search,
     Trash2,
     Loader2,
@@ -74,7 +72,6 @@ export default function ContactListDetailPage() {
     const [list, setList] = useState<ContactList | null>(null)
     const [members, setMembers] = useState<Member[]>([])
     const [loading, setLoading] = useState(true)
-    const [tenantId, setTenantId] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
     const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set())
     const [deleting, setDeleting] = useState(false)
@@ -88,7 +85,6 @@ export default function ContactListDetailPage() {
 
     const { toast } = useToast()
     const router = useRouter()
-    const supabase = createSupabaseClient()
 
     // =====================================================
     // FETCH DATA
@@ -96,20 +92,8 @@ export default function ContactListDetailPage() {
 
     const fetchData = useCallback(async () => {
         try {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-
-            const { data: userData } = await supabase
-                .from("users")
-                .select("tenant_id")
-                .eq("id", user.id)
-                .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-
             // Fetch list details
-            const listResponse = await fetch(`/api/contact-lists/${listId}?tenantId=${userData.tenant_id}`)
+            const listResponse = await fetch(`/api/contact-lists/${listId}`)
             if (listResponse.ok) {
                 const data = await listResponse.json()
                 setList(data.list)
@@ -117,7 +101,7 @@ export default function ContactListDetailPage() {
 
             // Fetch members
             const membersResponse = await fetch(
-                `/api/contact-lists/${listId}/members?tenantId=${userData.tenant_id}&limit=200`
+                `/api/contact-lists/${listId}/members?limit=200`
             )
             if (membersResponse.ok) {
                 const data = await membersResponse.json()
@@ -134,7 +118,7 @@ export default function ContactListDetailPage() {
         } finally {
             setLoading(false)
         }
-    }, [supabase, listId, toast])
+    }, [listId, toast])
 
     useEffect(() => {
         fetchData()
@@ -145,7 +129,6 @@ export default function ContactListDetailPage() {
     // =====================================================
 
     const handleAddMember = async () => {
-        if (!tenantId) return
         if (!newMemberPhone && !newMemberEmail) {
             toast({
                 variant: "destructive",
@@ -162,7 +145,6 @@ export default function ContactListDetailPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    tenant_id: tenantId,
                     members: [{
                         phone_number: newMemberPhone || undefined,
                         email: newMemberEmail || undefined,
@@ -202,7 +184,7 @@ export default function ContactListDetailPage() {
     // =====================================================
 
     const handleDeleteSelected = async () => {
-        if (!tenantId || selectedMembers.size === 0) return
+        if (selectedMembers.size === 0) return
         setDeleting(true)
 
         try {
@@ -210,7 +192,6 @@ export default function ContactListDetailPage() {
                 method: "DELETE",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    tenant_id: tenantId,
                     member_ids: Array.from(selectedMembers),
                 }),
             })
@@ -267,9 +248,9 @@ export default function ContactListDetailPage() {
     const filteredMembers = members.filter(m => {
         const query = searchQuery.toLowerCase()
         return (
-            m.display_name?.toLowerCase().includes(query) ||
-            m.phone_number?.includes(query) ||
-            m.email?.toLowerCase().includes(query)
+            (m.display_name && m.display_name.toLowerCase().includes(query)) ||
+            (m.phone_number && m.phone_number.includes(query)) ||
+            (m.email && m.email.toLowerCase().includes(query))
         )
     })
 

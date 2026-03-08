@@ -291,7 +291,7 @@ export async function middleware(req: NextRequest) {
 
         // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access
         if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
-          const redirectPath = getUnauthorizedRedirect(userRole, req.nextUrl.pathname)
+          const redirectPath = getUnauthorizedRedirect(userRole)
           devWarn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
           url.pathname = redirectPath
           // Fast-fail: Return immediately without further processing
@@ -572,7 +572,7 @@ export async function middleware(req: NextRequest) {
 
           // ✅ RBAC: Route-based access control for tenant users
           if (!canAccessRoute(userAccess.role, req.nextUrl.pathname)) {
-            const redirectPath = getUnauthorizedRedirect(userAccess.role, req.nextUrl.pathname)
+            const redirectPath = getUnauthorizedRedirect(userAccess.role)
             devWarn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
             url.pathname = redirectPath
             // Fast-fail: Return immediately

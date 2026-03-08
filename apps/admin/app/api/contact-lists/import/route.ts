@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: POST /api/contact-lists/import
@@ -26,10 +27,11 @@ interface ImportRequest {
     skip_duplicates?: boolean
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withManagerContext(async (request, context) => {
     try {
         const body: ImportRequest = await request.json()
-        const { tenant_id, list_id, members, skip_duplicates = true } = body
+        const { list_id, members } = body
+        const tenant_id = context.tenantId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -148,7 +150,7 @@ export async function POST(request: NextRequest) {
             { status: 500 }
         )
     }
-}
+})
 
 function isValidEmail(email: string): boolean {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

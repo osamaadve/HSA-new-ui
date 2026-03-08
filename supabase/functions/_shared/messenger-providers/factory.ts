@@ -57,18 +57,27 @@ export function createMessengerProviderFromChannelConfig(channelConfig: {
 
     try {
         // Normalize provider_type: treat any meta-based type (including incorrect 'waha') as meta_messenger
-        // if the config has page_id and page_access_token
+        // if the config has page_id and either page_access_token or system_user_access_token
+        const hasValidToken = config.page_access_token || config.system_user_access_token
         const effectiveProviderType = provider_type === 'meta_messenger' ||
-            (config.page_id && config.page_access_token)
+            (config.page_id && hasValidToken)
             ? 'meta_messenger'
             : provider_type
 
         switch (effectiveProviderType) {
             case 'meta_messenger': {
+                // Token hierarchy: page_access_token takes priority over system_user_access_token
+                // NPE (New Pages Experience) requires page_access_token
+                // Classic Pages can use system_user_access_token directly
+                const pageAccessToken = config.page_access_token as string || ''
+                const systemUserAccessToken = config.system_user_access_token as string || ''
+                const effectiveToken = pageAccessToken || systemUserAccessToken
+
                 const metaConfig: MetaMessengerConfig = {
                     providerType: 'meta_messenger',
                     pageId: config.page_id as string || '',
-                    pageAccessToken: config.page_access_token as string || '',
+                    pageAccessToken: effectiveToken,
+                    systemUserAccessToken: systemUserAccessToken,
                     // IMPORTANT: appSecret is the Facebook App Secret (for HMAC signature verification).
                     // It must come from config.app_secret ONLY — NOT from webhook_secret.
                     // webhook_secret in the DB is the verify token (used for GET challenge), not the app secret.
@@ -76,10 +85,11 @@ export function createMessengerProviderFromChannelConfig(channelConfig: {
                     verifyToken: config.verify_token as string || webhook_secret as string || 'suppra_messenger_verify',
                 }
 
-                if (!metaConfig.pageId || !metaConfig.pageAccessToken) {
+                if (!metaConfig.pageId || !effectiveToken) {
                     console.warn('Messenger config incomplete:', {
                         hasPageId: !!metaConfig.pageId,
-                        hasToken: !!metaConfig.pageAccessToken,
+                        hasPageAccessToken: !!pageAccessToken,
+                        hasSystemUserToken: !!systemUserAccessToken,
                     })
                     return null
                 }

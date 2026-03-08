@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: GET/PATCH/DELETE /api/broadcasts/[broadcastId]
@@ -10,16 +11,14 @@ import { createClient } from "@supabase/supabase-js"
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
-interface RouteParams {
-    params: Promise<{ broadcastId: string }>
-}
+// Removed manual RouteParams interface since withManagerContext provides it
 
-// GET - Get broadcast details with stats
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export const GET = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { broadcastId } = await params
-        const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const params = routeParams?.params as { broadcastId?: string } | undefined
+        const broadcastId = params?.broadcastId
+        
+        const tenantId = context.tenantId
 
         if (!tenantId) {
             return NextResponse.json(
@@ -60,14 +59,16 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})
 
 // PATCH - Update broadcast (only allowed for draft/scheduled status)
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
+export const PATCH = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { broadcastId } = await params
+        const params = routeParams?.params as { broadcastId?: string } | undefined
+        const broadcastId = params?.broadcastId
         const body = await request.json()
-        const { tenant_id, ...updates } = body
+        const updates = body
+        const tenant_id = context.tenantId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -153,14 +154,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})
 
 // DELETE - Delete broadcast (only allowed for draft status)
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
+export const DELETE = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { broadcastId } = await params
-        const searchParams = request.nextUrl.searchParams
-        const tenantId = searchParams.get("tenantId")
+        const params = routeParams?.params as { broadcastId?: string } | undefined
+        const broadcastId = params?.broadcastId
+        const tenantId = context.tenantId
 
         if (!tenantId) {
             return NextResponse.json(
@@ -213,4 +214,4 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})

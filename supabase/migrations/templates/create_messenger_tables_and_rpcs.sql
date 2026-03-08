@@ -847,6 +847,22 @@ END;
 $function$;
 
 -- =====================================================
+-- DOCUMENTATION
+-- =====================================================
+
+COMMENT ON FUNCTION template.update_messenger_config IS 
+'Updates Messenger channel configuration.
+Supports dual-token architecture:
+- page_access_token: Required for NPE (New Pages Experience) pages
+- system_user_access_token: Passed via p_config, used for Classic Pages or to auto-generate page_access_token
+
+The p_config parameter can contain:
+- system_user_access_token: System User Access Token from Meta Business Suite
+- app_secret: Facebook App Secret for webhook signature verification
+- verify_token: Webhook verification token
+- Any other custom configuration fields';
+
+-- =====================================================
 -- SUCCESS MESSAGE
 -- =====================================================
 DO $$

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createSupabaseClient } from "@/lib/supabase"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -99,12 +98,10 @@ const CHANNEL_LABELS: Record<string, { label: string; icon: React.ReactNode; col
 export default function BroadcastAnalyticsPage() {
     const [analytics, setAnalytics] = useState<AnalyticsData | null>(null)
     const [loading, setLoading] = useState(true)
-    const [tenantId, setTenantId] = useState<string | null>(null)
     const [periodDays, setPeriodDays] = useState("30")
 
     const { toast } = useToast()
     const router = useRouter()
-    const supabase = createSupabaseClient()
 
     // =====================================================
     // FETCH DATA
@@ -112,20 +109,8 @@ export default function BroadcastAnalyticsPage() {
 
     const fetchAnalytics = useCallback(async () => {
         try {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-
-            const { data: userData } = await supabase
-                .from("users")
-                .select("tenant_id")
-                .eq("id", user.id)
-                .single()
-
-            if (!userData?.tenant_id) return
-            setTenantId(userData.tenant_id)
-
             const response = await fetch(
-                `/api/broadcasts/analytics?tenantId=${userData.tenant_id}&days=${periodDays}`
+                `/api/broadcasts/analytics?days=${periodDays}`
             )
 
             if (!response.ok) throw new Error("Failed to fetch analytics")
@@ -143,7 +128,7 @@ export default function BroadcastAnalyticsPage() {
         } finally {
             setLoading(false)
         }
-    }, [supabase, periodDays, toast])
+    }, [periodDays, toast])
 
     useEffect(() => {
         setLoading(true)

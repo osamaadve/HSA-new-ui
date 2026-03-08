@@ -343,6 +343,18 @@ async function handleMessageEvent(
     // Mark message as processed (with contact_id for tracking)
     await markMessageProcessed(supabase, tenantId, message.messageId, contact.contact_id)
 
+    // Auto-add new contacts to configured broadcast lists
+    if (contact.is_new_contact) {
+        try {
+            await supabase.rpc('auto_add_contact_to_lists', {
+                p_tenant_id: tenantId,
+                p_platform: 'messenger',
+                p_contact_id: contact.contact_id,
+                p_display_name: senderName || contact.display_name || null,
+            })
+        } catch { /* non-critical - don't block message processing */ }
+    }
+
     // Phase 7: Update last_user_message_at for messaging window tracking
     // Also update profile_pic_url if we got one from the API
     try {
@@ -461,6 +473,25 @@ async function handleMessageEvent(
             provider,
             message.senderId
         )
+    }
+
+    // Auto-tag contact interests from AI response
+    if (aiResponse.detected_interests && Array.isArray(aiResponse.detected_interests)) {
+        for (const interest of aiResponse.detected_interests) {
+            try {
+                await supabase.rpc('tag_contact_interest', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'messenger',
+                    p_contact_id: contact.contact_id,
+                    p_interest_type: interest.type || 'topic',
+                    p_reference_id: interest.reference_id || null,
+                    p_reference_name: interest.name || null,
+                    p_confidence: interest.confidence || 0.7,
+                    p_source: 'ai_chat',
+                    p_session_id: session.session_id,
+                })
+            } catch { /* non-critical */ }
+        }
     }
 }
 

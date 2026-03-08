@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
+import { withManagerContext } from "@/lib/api/with-schema-context"
 
 /**
  * API Route: POST /api/broadcasts/[broadcastId]/start
@@ -10,15 +11,13 @@ import { createClient } from "@supabase/supabase-js"
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
-interface RouteParams {
-    params: Promise<{ broadcastId: string }>
-}
+// Removed manual RouteParams interface since withManagerContext provides it
 
-export async function POST(request: NextRequest, { params }: RouteParams) {
+export const POST = withManagerContext(async (request, context, routeParams) => {
     try {
-        const { broadcastId } = await params
-        const body = await request.json()
-        const { tenant_id } = body
+        const params = routeParams?.params as { broadcastId?: string } | undefined
+        const broadcastId = params?.broadcastId
+        const tenant_id = context.tenantId
 
         if (!tenant_id) {
             return NextResponse.json(
@@ -82,4 +81,4 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             { status: 500 }
         )
     }
-}
+})

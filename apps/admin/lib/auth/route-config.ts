@@ -238,6 +238,12 @@ export const routeConfig: RouteConfig[] = [
     redirectTo: '/manager-dashboard'
   },
   {
+    path: '/manager-social-contacts',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
     path: '/manager-ai-conversations',
     allowedRoles: ['system_admin', 'support_manager'],
     requiresTenant: true,
@@ -380,7 +386,7 @@ export function isPublicRoute(pathname: string): boolean {
  * Get redirect path for unauthorized access
  * Always uses role-based default path for better UX
  */
-export function getUnauthorizedRedirect(role: UserRole | string, pathname: string): string {
+export function getUnauthorizedRedirect(role: UserRole | string): string {
   // Always redirect to the user's role-appropriate default page
   return getDefaultPathForRole(role)
 }
