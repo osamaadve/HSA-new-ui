@@ -1,0 +1,56 @@
+# =====================================================
+# HSA Vercel Deployment Ignore File
+# =====================================================
+
+# Documentation
+Doc/
+docs/
+*.md
+!README.md
+
+# Services (deployed separately)
+services/
+
+# Supabase (backend - not part of frontend deployment)
+supabase/
+
+# Scripts
+scripts/
+
+# Suppra documentation
+Suppra/
+
+# Test files
+tests/
+__tests__/
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+
+# Development configuration
+.github/
+.kiro/
+.qodo/
+
+# IDE files
+.vscode/
+.idea/
+
+# Log files
+*.log
+ngrok_*.txt
+tsc-output.txt
+eslint-errors-report.md
+eslint-fix-progress.md
+CSS_MINIFICATION_BUILD_ISSUE_REPORT.md
+
+# Config files not needed for deployment
+lighthouse.json
+turbo.json
+
+# Lock files (npm install will generate)
+package-lock.json
+
+# Type definitions (generated during build)
+types/

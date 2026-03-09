@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "HSA System Admin Dashboard - Multi-tenant Support Platform",
   "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "dev:clean": "powershell -File clear-cache.ps1 && next dev",

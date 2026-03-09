@@ -1,0 +1,64 @@
+# Dependencies
+node_modules/
+
+# Development files
+*.log
+*.md
+!README.md
+
+# Test files
+__tests__/
+tests/
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+jest.config.js
+jest.setup.js
+vitest.config.ts
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Build artifacts (these are regenerated)
+.next/
+.turbo/
+.swc/
+tsconfig.tsbuildinfo
+
+# Large generated files
+eslint-*.json
+eslint-*.txt
+tsc-*.txt
+typescript-errors.txt
+errors-list.txt
+
+# PowerShell scripts (Windows only)
+*.ps1
+
+# Documentation (not needed for deployment)
+AUTH_LOGIN_DEBUG_GUIDE.md
+AUTH_SYSTEM_FIX.md
+CACHE_TROUBLESHOOTING.md
+CSS_INVESTIGATION.md
+DASHBOARD_CACHING.md
+DEVELOPMENT_BEST_PRACTICES.md
+FRONTEND_PERFORMANCE_AUDIT.md
+LOGIN_PAGE_FIXES.md
+NAVIGATION_OPTIMIZATION_VERIFICATION.md
+PHASE3_ROUTE_MAPPING.md
+QUICK_FIX_REFERENCE.md
+TASK_8_COMPLETION_SUMMARY.md
+TYPESCRIPT_ERRORS.md
+UI_UX_IMPROVEMENTS.md
+middleware-optimizations.md
+
+# Environment examples
+.env.local.example
+
+# Build logs
+build-error.log
+build-unminified.log
