@@ -143,6 +143,18 @@ export function getAllowedOrigins(): string[] {
 }
 
 /**
+ * Check if origin is a valid Vercel deployment URL
+ */
+export function isVercelDeploymentOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin)
+    return url.hostname.endsWith('.vercel.app')
+  } catch {
+    return false
+  }
+}
+
+/**
  * CSRF middleware helper for API routes
  */
 export async function validateCSRFForAPIRoute(request: Request): Promise<{
@@ -173,7 +185,10 @@ export async function validateCSRFForAPIRoute(request: Request): Promise<{
   const origin = headers.get('origin')
   const allowedOrigins = getAllowedOrigins()
   
-  if (origin && !verifyOrigin(origin, allowedOrigins)) {
+  // Allow Vercel deployment URLs (*.vercel.app)
+  const isVercelOrigin = origin ? isVercelDeploymentOrigin(origin) : false
+  
+  if (origin && !isVercelOrigin && !verifyOrigin(origin, allowedOrigins)) {
     if (process.env.NODE_ENV === 'development') {
       console.error('CSRF origin validation failed')
       console.error('Request origin:', origin)
