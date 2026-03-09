@@ -19,6 +19,7 @@ export interface RouteConfig {
  */
 export const routeConfig: RouteConfig[] = [
   // ========== PUBLIC ROUTES (empty allowedRoles) ==========
+  { path: '/', allowedRoles: [] as UserRole[] },  // Root landing page - public for unauthenticated users
   { path: '/login', allowedRoles: [] as UserRole[] },
   { path: '/signup', allowedRoles: [] as UserRole[] },
   { path: '/forgot-password', allowedRoles: [] as UserRole[] },
