@@ -213,8 +213,10 @@ export async function middleware(req: NextRequest) {
     // ✅ LOCALHOST/ADMIN: For localhost or admin subdomain, set admin headers and skip tenant checks
     const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1')
     const isAdminSubdomain = subdomain === 'admin' || subdomain === 'www' || !subdomain
+    // ✅ VERCEL: Detect Vercel deployment URLs (e.g., admin-rho-tan.vercel.app)
+    const isVercelDeployment = hostname.includes('.vercel.app')
 
-    if (isLocalhost || isAdminSubdomain) {
+    if (isLocalhost || isAdminSubdomain || isVercelDeployment) {
       // Set system admin headers if applicable
       if (isSystemAdmin && systemAdminData && session) {
         devLog(`✅ System admin access: ${session.user.email} (${(systemAdminData as Record<string, string>).admin_level})`)
