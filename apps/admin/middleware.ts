@@ -277,6 +277,13 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(url)
       }
 
+      // ✅ FIX: Redirect authenticated users from root path to their dashboard
+      if (session && req.nextUrl.pathname === '/') {
+        const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
+        url.pathname = getDefaultPathForRole(userRole)
+        return NextResponse.redirect(url)
+      }
+
       // ✅ RBAC: Route-based access control for authenticated users
       if (session) {
         // Determine user role from: system_admin check, JWT claims, or session metadata
