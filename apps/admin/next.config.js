@@ -13,7 +13,6 @@ function getCSPDirectives() {
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "img-src 'self' data: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -23,17 +22,17 @@ function getCSPDirectives() {
   if (isDevelopment) {
     return [
       ...baseDirectives,
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* http://localhost:*",
-      "img-src 'self' data: https: http://localhost:*",
+      "img-src 'self' data: https: http://localhost:* blob:",
     ].join('; ')
   }
 
   return [
     ...baseDirectives,
-    "script-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline' blob:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-    "img-src 'self' data: https:",
+    "img-src 'self' data: https: blob:",
   ].join('; ')
 }
 
