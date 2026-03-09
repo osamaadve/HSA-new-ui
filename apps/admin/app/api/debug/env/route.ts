@@ -14,21 +14,42 @@ export async function GET() {
     ? supabaseAnonKey !== supabaseAnonKey.trim() || /[\r\n\t]/.test(supabaseAnonKey)
     : false
   
-  // Test Supabase connection with anon key
-  let supabaseTestResult = 'NOT TESTED'
+  // Test Supabase REST API connection with anon key
+  let restApiTest = 'NOT TESTED'
+  let authApiTest = 'NOT TESTED'
+  
   if (supabaseUrl && supabaseAnonKey) {
+    const trimmedKey = supabaseAnonKey.trim()
+    
+    // Test REST API
     try {
-      const testResponse = await fetch(`${supabaseUrl}/rest/v1/`, {
+      const restResponse = await fetch(`${supabaseUrl}/rest/v1/`, {
         headers: {
-          'apikey': supabaseAnonKey.trim(),
-          'Authorization': `Bearer ${supabaseAnonKey.trim()}`
+          'apikey': trimmedKey,
+          'Authorization': `Bearer ${trimmedKey}`
         }
       })
-      supabaseTestResult = testResponse.ok 
+      restApiTest = restResponse.ok 
         ? 'SUCCESS' 
-        : `FAILED: ${testResponse.status} ${testResponse.statusText}`
+        : `FAILED: ${restResponse.status} ${restResponse.statusText}`
     } catch (error) {
-      supabaseTestResult = `ERROR: ${error instanceof Error ? error.message : 'Unknown'}`
+      restApiTest = `ERROR: ${error instanceof Error ? error.message : 'Unknown'}`
+    }
+    
+    // Test Auth API (this is what fails during login)
+    try {
+      const authResponse = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+        headers: {
+          'apikey': trimmedKey,
+          'Authorization': `Bearer ${trimmedKey}`
+        }
+      })
+      const authBody = await authResponse.text()
+      authApiTest = authResponse.ok 
+        ? 'SUCCESS' 
+        : `FAILED: ${authResponse.status} - ${authBody.substring(0, 100)}`
+    } catch (error) {
+      authApiTest = `ERROR: ${error instanceof Error ? error.message : 'Unknown'}`
     }
   }
   
@@ -44,7 +65,8 @@ export async function GET() {
       anonKeyTrimmedLength: supabaseAnonKey?.trim().length || 0,
       hasHiddenChars: keyHasHiddenChars,
       serviceRoleKey: serviceRoleKey ? 'SET (hidden)' : 'NOT SET',
-      connectionTest: supabaseTestResult,
+      restApiTest,
+      authApiTest,
     },
     timestamp: new Date().toISOString()
   })
