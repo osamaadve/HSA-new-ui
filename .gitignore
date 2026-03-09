@@ -217,3 +217,5 @@ services/waha/tmp/
 services/waha/*.heapsnapshot
 services/waha/.eslintcache
 
+
+.vercel
