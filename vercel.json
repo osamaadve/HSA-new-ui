@@ -2,11 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "framework": "nextjs",
-  "buildCommand": "npm run build --workspace=@hsa/admin",
-  "installCommand": "npm install --legacy-peer-deps",
-  "outputDirectory": "apps/admin/.next",
-  "ignoreCommand": "git diff HEAD^ HEAD --quiet -- apps/admin/",
-  "git": {
+    "git": {
     "deploymentEnabled": {
       "main": true,
       "develop": true
