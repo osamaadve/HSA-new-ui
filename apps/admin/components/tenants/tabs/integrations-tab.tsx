@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { Slack, Mail, Webhook, MessageSquare, Loader2, Facebook, Send, Instagram, Music2 } from "lucide-react"
+import { MessageSquare, Loader2, Facebook, Send, Instagram, Music2 } from "lucide-react"
 import { WhatsAppConfigDialog } from "@/components/whatsapp/whatsapp-config-dialog"
 import { MessengerConfigDialog } from "@/components/messenger/messenger-config-dialog"
 import { TelegramConfigDialog } from "@/components/telegram/telegram-config-dialog"
@@ -35,36 +36,14 @@ interface Integration {
 }
 
 export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.integrations')
     const [whatsappDialogOpen, setWhatsappDialogOpen] = useState(false)
     const [messengerDialogOpen, setMessengerDialogOpen] = useState(false)
     const [telegramDialogOpen, setTelegramDialogOpen] = useState(false)
     const [instagramDialogOpen, setInstagramDialogOpen] = useState(false)
     const [tiktokDialogOpen, setTiktokDialogOpen] = useState(false)
     const [integrations, setIntegrations] = useState<Integration[]>([
-        // {
-        //     id: "slack",
-        //     name: "Slack",
-        //     description: "تلقي إشعارات التذاكر والرد مباشرة من قنوات سلاك.",
-        //     icon: <Slack className="h-6 w-6" />,
-        //     status: "connected",
-        //     enabled: true,
-        // },
-        // {
-        //     id: "email",
-        //     name: "SMTP / البريد الإلكتروني",
-        //     description: "تكوين خوادم البريد الإلكتروني المخصصة لإرسال تحديثات التذاكر.",
-        //     icon: <Mail className="h-6 w-6" />,
-        //     status: "configured",
-        //     enabled: true,
-        // },
-        // {
-        //     id: "webhook",
-        //     name: "Webhooks",
-        //     description: "إرسال حمولات JSON إلى عناوين URL خارجية عند أحداث التذاكر.",
-        //     icon: <Webhook className="h-6 w-6" />,
-        //     status: "disconnected",
-        //     enabled: false,
-        // },
         {
             id: "whatsapp",
             name: "WhatsApp Business",
@@ -356,6 +335,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                                 <Switch
                                     checked={integration.enabled}
                                     onCheckedChange={() => toggleIntegration(integration.id)}
+                                    disabled={!canEdit}
                                 />
                             </div>
                         </CardHeader>
@@ -369,8 +349,9 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                                 variant="outline"
                                 className="w-full"
                                 onClick={() => handleConfigure(integration.id)}
+                                disabled={!canEdit}
                             >
-                                تكوين
+                                {canEdit ? "تكوين" : "عرض"}
                             </Button>
                         </CardFooter>
                     </Card>

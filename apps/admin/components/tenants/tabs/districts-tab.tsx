@@ -94,7 +94,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
             if (!response.ok) throw new Error("Failed to delete district")
             const data = await response.json()
             if (data.success) {
-                toast({ title: "تم الحذف", description: "تم حذف المديرية بنجاح" })
+                toast({ title: "تم الحذف", description: "تم حذف المنطقة بنجاح" })
                 fetchDistricts()
             } else {
                 throw new Error(data.error)
@@ -102,7 +102,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
         } catch (error: unknown) {
             toast({
                 title: "خطأ",
-                description: error instanceof Error ? error.message : "فشل في حذف المديرية",
+                description: error instanceof Error ? error.message : "فشل في حذف المنطقة",
                 variant: "destructive",
             })
         } finally {
@@ -231,7 +231,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>حذف المديرية</AlertDialogTitle>
+                        <AlertDialogTitle>حذف المنطقة</AlertDialogTitle>
                         <AlertDialogDescription>
                             هل أنت متأكد من حذف "{selectedDistrict?.name_ar}"؟ لا يمكن التراجع عن هذا الإجراء.
                         </AlertDialogDescription>

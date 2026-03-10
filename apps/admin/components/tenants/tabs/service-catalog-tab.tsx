@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { ColumnDef } from "@tanstack/react-table"
-import { Plus, MoreHorizontal, FileText, Pencil, Trash2, BookOpen, Filter, Star, Image } from "lucide-react"
+import { Plus, MoreHorizontal, Pencil, Trash2, BookOpen, Filter, Star, Image } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DataTable } from "@/components/ui/data-table"
@@ -37,45 +37,11 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
+import { type ServiceCatalogEntry as BaseServiceCatalogEntry } from "@/lib/validations/service-catalog"
 
-// Section codes for civil services
-const SECTION_CODES = [
-    { value: "all", label: "جميع الأقسام" },
-    { value: "traffic", label: "المرور والنقل" },
-    { value: "civil_id", label: "الأحوال المدنية" },
-    { value: "real_estate", label: "العقارات والمساحة" },
-    { value: "labor", label: "العمل والشؤون الاجتماعية" },
-    { value: "health", label: "الصحة" },
-    { value: "education", label: "التعليم" },
-    { value: "commerce", label: "التجارة والصناعة" },
-    { value: "general", label: "خدمات عامة" },
-]
-
-interface ServiceCatalogEntry {
-    id: string
-    section_code: string
-    section_name_ar: string
-    service_name_ar: string
-    description_ar: string | null
-    agency_name_ar: string | null
-    conditions: string[]
-    required_documents: string[]
-    fees_text: string | null
-    fees_amount: number | null
-    duration_text: string | null
-    duration_hours: number | null
-    workflow: { step: number; text: string }[]
-    legal_reference: string | null
-    category_id: string | null
-    category_name: string | null
-    is_active: boolean
-    created_at: string
-    // Media fields
-    thumbnail_url?: string | null
-    images?: { url: string; alt_ar?: string }[]
-    video_url?: string | null
-    gallery_enabled?: boolean
-    is_featured?: boolean
+// Extended with category_name from API response
+interface ServiceCatalogEntry extends BaseServiceCatalogEntry {
+    category_name?: string | null
 }
 
 interface ServiceCatalogTabProps {
@@ -88,14 +54,40 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
     const canDeleteCategories = hasPermission('tenant_settings.categories_delete')
     
     const [services, setServices] = useState<ServiceCatalogEntry[]>([])
+    const [allServices, setAllServices] = useState<ServiceCatalogEntry[]>([]) // For deriving sections
     const [loading, setLoading] = useState(true)
     const [search, setSearch] = useState("")
     const [sectionFilter, setSectionFilter] = useState("all")
+    
+    // Derive unique sections from all services
+    const availableSections = [
+        { value: "all", label: "جميع الأقسام" },
+        ...Array.from(
+            new Map(
+                allServices.map(s => [s.section_code, { value: s.section_code, label: s.section_name_ar }])
+            ).values()
+        )
+    ]
     const [createModalOpen, setCreateModalOpen] = useState(false)
     const [editModalOpen, setEditModalOpen] = useState(false)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
     const [selectedService, setSelectedService] = useState<ServiceCatalogEntry | null>(null)
     const [generatingArticle, setGeneratingArticle] = useState<string | null>(null)
+
+    // Fetch all services once for section list
+    const fetchAllServices = async () => {
+        try {
+            const response = await fetch(`/api/admin/tenants/${tenant.id}/services`)
+            if (response.ok) {
+                const data = await response.json()
+                if (data.success) {
+                    setAllServices(data.data || [])
+                }
+            }
+        } catch (error) {
+            console.error("Error fetching all services for sections:", error)
+        }
+    }
 
     const fetchServices = async () => {
         try {
@@ -109,6 +101,10 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
             const data = await response.json()
             if (data.success) {
                 setServices(data.data || [])
+                // If no filter, also update allServices for section derivation
+                if (!sectionFilter || sectionFilter === "all") {
+                    setAllServices(data.data || [])
+                }
             } else {
                 throw new Error(data.error || "Failed to fetch services")
             }
@@ -125,8 +121,13 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
     }
 
     useEffect(() => {
+        fetchAllServices() // Fetch once to get all sections
         fetchServices()
-    }, [tenant.id, sectionFilter])
+    }, [tenant.id])
+
+    useEffect(() => {
+        fetchServices()
+    }, [sectionFilter])
 
     // Debounced search
     useEffect(() => {
@@ -320,7 +321,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                         <SelectValue placeholder="القسم" />
                     </SelectTrigger>
                     <SelectContent>
-                        {SECTION_CODES.map((section) => (
+                        {availableSections.map((section) => (
                             <SelectItem key={section.value} value={section.value}>
                                 {section.label}
                             </SelectItem>
@@ -362,7 +363,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>حذف الخدمة</AlertDialogTitle>
                         <AlertDialogDescription>
-                            هل أنت متأكد من حذف "{selectedService?.service_name_ar}"؟ لا يمكن التراجع عن هذا الإجراء.
+                            هل أنت متأكد من حذف &quot;{selectedService?.service_name_ar}&quot;؟ لا يمكن التراجع عن هذا الإجراء.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

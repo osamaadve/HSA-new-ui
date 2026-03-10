@@ -247,7 +247,7 @@ export default function CustomerProfilePage() {
                         <div className="space-y-1.5">
                             <Label className="text-sm flex items-center gap-1">
                                 <MapPin className="h-3.5 w-3.5" />
-                                المديرية
+                                المنطقة
                             </Label>
                             <CustomerDistrictSelect
                                 value={formData.district_id}
@@ -255,7 +255,7 @@ export default function CustomerProfilePage() {
                             />
                             {districtName && formData.district_id === originalData.district_id && (
                                 <p className="text-[10px] text-muted-foreground">
-                                    المديرية الحالية: {districtName}
+                                    المنطقة الحالية: {districtName}
                                 </p>
                             )}
                         </div>

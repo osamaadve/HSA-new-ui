@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import {useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { useSecureFetch } from '@/lib/security/csrf-provider'
 import { cn } from '@/lib/utils'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('')
@@ -19,13 +20,13 @@ export default function ResetPasswordPage() {
   const [tokenValid, setTokenValid] = useState(false)
   const [resetComplete, setResetComplete] = useState(false)
 
-  const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
   const type = searchParams.get('type')
 
   const { tenant } = useTenant()
-  const { logo, companyName, primaryColor } = useTenantBranding()
+  const { branding } = useBranding()
+  const { primaryColor } = useTenantBranding()
   const { showToast } = useToast()
   const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
 
@@ -59,7 +60,7 @@ export default function ResetPasswordPage() {
       if (!response.ok || !data.valid) {
         showToast(data.message || 'This reset link is invalid or has expired.', 'error')
       }
-    } catch (error) {
+    } catch {
       setTokenValid(false)
       showToast('Failed to validate reset link. Please try again.', 'error')
     } finally {
@@ -121,7 +122,7 @@ export default function ResetPasswordPage() {
       } else {
         showToast(result.error || 'Failed to reset password. Please try again.', 'error')
       }
-    } catch (error) {
+    } catch {
       showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
@@ -155,15 +156,15 @@ export default function ResetPasswordPage() {
           <div className="text-center">
             <div className="flex flex-col items-center justify-center mb-2">
               <div className="relative mb-4">
-                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-20 w-auto")} alt="Maded Logo" />
-                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-20 w-auto")} alt="Maded Logo" />
+                <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-20 w-auto")} alt={branding.platform_name} />
+                <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
                 <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
-                  منصـــــــة مدد
+                  {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
-                  الادارة الذكيــة
+                  {branding.tagline}
                 </span>
               </div>
             </div>
@@ -201,7 +202,7 @@ export default function ResetPasswordPage() {
           {/* Footer */}
           <div className="text-center">
             <p className="text-xs text-gray-500">
-              مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+              {branding.powered_by_text}
             </p>
             {tenant && (
               <p className="text-xs text-gray-400 mt-1">
@@ -222,15 +223,15 @@ export default function ResetPasswordPage() {
           <div className="text-center">
             <div className="flex flex-col items-center justify-center mb-2">
               <div className="relative mb-4">
-                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-20 w-auto")} alt="Maded Logo" />
-                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-20 w-auto")} alt="Maded Logo" />
+                <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-20 w-auto")} alt={branding.platform_name} />
+                <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
                 <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
-                  منصـــــــة مدد
+                  {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
-                  الادارة الذكيــة
+                  {branding.tagline}
                 </span>
               </div>
             </div>
@@ -284,15 +285,15 @@ export default function ResetPasswordPage() {
         <div className="text-center">
           <div className="flex flex-row items-center justify-center gap-4 mb-6">
             <div className="relative shrink-0">
-              <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
-              <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
+              <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
+              <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
             <div className="flex flex-col items-start dark:items-start text-right">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
-                منصـة مدد
+                {branding.platform_name}
               </h1>
               <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
-                الادارة الذكيــــــــــــــــة
+                {branding.tagline}
               </span>
             </div>
           </div>
@@ -389,7 +390,7 @@ export default function ResetPasswordPage() {
         {/* Footer */}
         <div className="text-center">
           <p className="text-xs text-gray-500">
-            مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+            {branding.powered_by_text}
           </p>
           {tenant && (
             <p className="text-xs text-gray-400 mt-1">

@@ -55,7 +55,7 @@ body {
 .dark .bg-black\\/60 { background-color: rgb(0 0 0 / 0.6) !important; }
 /* Landing page selection color */
 ::selection {
-    background-color: var(--lp-primary, #3B82F6);
+    background-color: var(--lp-primary, #7038BE);
     color: #ffffff;
 }
 `

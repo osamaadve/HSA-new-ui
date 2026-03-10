@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Badge, RoleBadge } from '@/components/ui/badge'
 import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
+import { useBranding } from '@/lib/branding/branding-context'
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +21,7 @@ export function UserMenu() {
   const { user, signOut } = useAuth()
   const { tenant } = useTenant()
   const { primaryColor } = useTenantBranding()
+  const { branding } = useBranding()
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
 
@@ -29,7 +31,7 @@ export function UserMenu() {
     setIsLoading(true)
     try {
       await signOut()
-      router.push('/login')
+      router.push('/')
     } catch (error) {
       console.error('Sign out error:', error)
     } finally {
@@ -194,7 +196,7 @@ export function UserMenu() {
         {/* Footer */}
         <div className="p-3 bg-gray-50 dark:bg-gray-800 text-center">
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            HSA System v1.0.0
+            {branding.platform_name_en} v{process.env.NEXT_PUBLIC_APP_VERSION || '1.0.0'}
           </p>
         </div>
       </DropdownMenuContent>

@@ -7,6 +7,10 @@ import { supportManagerNavigation } from '@/lib/navigation'
 import { Building2, Users } from 'lucide-react'
 import { PendingExtensionsBadge } from '@/components/sla/pending-extensions-badge'
 import AIAlertsBadge from './manager-ai-conversations/components/AIAlertsBadge'
+import { useBranding } from '@/lib/branding/branding-context'
+import { UserMenu } from '@/components/auth/user-menu'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { NotificationBell } from '@/components/realtime/notification-bell'
 
 interface ManagedTeam {
   id: string
@@ -25,6 +29,7 @@ export function ManagerShell({ children, tenantName }: ManagerShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [managedTeams, setManagedTeams] = useState<ManagedTeam[]>([])
   const hasFetchedTeams = useRef(false)
+  const { branding } = useBranding()
 
   // Fetch managed teams once on mount (this is dynamic data that changes)
   useEffect(() => {
@@ -55,8 +60,8 @@ export function ManagerShell({ children, tenantName }: ManagerShellProps) {
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
           <MobileSidebar items={navigation} activeHref={pathname} />
           <div className="text-right">
-            <p className="text-sm font-semibold">نظام إدارة التذاكر HSA</p>
-            <p className="text-xs text-muted-foreground">منصة عربية متعددة المستأجرين</p>
+            <p className="text-sm font-semibold">{branding.platform_name}</p>
+            <p className="text-xs text-muted-foreground">{branding.tagline}</p>
           </div>
         </div>
         
@@ -100,6 +105,15 @@ export function ManagerShell({ children, tenantName }: ManagerShellProps) {
                 <span className="text-sm font-medium">{tenantName}</span>
               </div>
             )}
+
+            {/* Theme Toggle */}
+            <ThemeToggle />
+
+            {/* Notifications */}
+            <NotificationBell />
+
+            {/* User Menu with Logout */}
+            <UserMenu />
           </div>
         </div>
 

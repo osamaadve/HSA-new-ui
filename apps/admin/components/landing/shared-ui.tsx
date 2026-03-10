@@ -2,7 +2,6 @@
 
 import { MotionDiv } from '@/components/lazy'
 import { cn } from '@/lib/utils'
-import { forwardRef } from 'react'
 
 export const SectionContainer = ({
     children,
@@ -80,9 +79,12 @@ export const GradientText = ({
     return (
         <span
             className={cn(
-                'bg-clip-text text-transparent bg-gradient-to-r from-primary via-purple-500 to-pink-500 animate-gradient-x',
+                'bg-clip-text text-transparent animate-gradient-x',
                 className
             )}
+            style={{
+                backgroundImage: `linear-gradient(to right, var(--brand-gradient-from, #667eea), var(--brand-gradient-to, #764ba2))`,
+            }}
         >
             {children}
         </span>

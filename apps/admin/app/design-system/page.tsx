@@ -171,9 +171,9 @@ export default function DesignSystemPage() {
 
                 {/* Header */}
                 <div className="space-y-4">
-                    <h1 className="text-4xl font-bold tracking-tight lg:text-5xl">HSA Design System</h1>
+                    <h1 className="text-4xl font-bold tracking-tight lg:text-5xl">ES Design System</h1>
                     <p className="text-xl text-muted-foreground">
-                        A collection of reusable components and styles used across the HSA application.
+                        A collection of reusable components and styles used across the ES application.
                     </p>
                 </div>
 
@@ -296,7 +296,7 @@ export default function DesignSystemPage() {
                                 <code className="relative rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold">
                                     font-mono code style
                                 </code>
-                                <p className="hsa-gradient-text text-xl font-bold">HSA Gradient Text</p>
+                                <p className="ES-gradient-text text-xl font-bold">ES Gradient Text</p>
                             </div>
                         </div>
                     </div>

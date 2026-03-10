@@ -1528,11 +1528,16 @@ BEGIN
                     'duration_text', s.duration_text,
                     'duration_hours', s.duration_hours,
                     'workflow', s.workflow,
+                    'legal_reference', s.legal_reference,
                     'category_id', s.category_id,
-                    'category', CASE WHEN tc.id IS NOT NULL THEN jsonb_build_object('id', tc.id, 'name', tc.name) ELSE NULL END,
+                    'category_name', tc.name,
                     'thumbnail_url', s.thumbnail_url,
+                    'images', s.images,
+                    'video_url', s.video_url,
+                    'gallery_enabled', s.gallery_enabled,
                     'is_featured', s.is_featured,
                     'is_active', s.is_active,
+                    'display_order', s.display_order,
                     'created_at', s.created_at
                 ) ORDER BY s.section_code, s.display_order, s.service_name_ar
             ), '[]'::jsonb)
@@ -1588,7 +1593,7 @@ BEGIN
                 'workflow', s.workflow,
                 'legal_reference', s.legal_reference,
                 'category_id', s.category_id,
-                'category', CASE WHEN tc.id IS NOT NULL THEN jsonb_build_object('id', tc.id, 'name', tc.name) ELSE NULL END,
+                'category_name', tc.name,
                 'thumbnail_url', s.thumbnail_url,
                 'images', s.images,
                 'video_url', s.video_url,
@@ -1616,6 +1621,7 @@ END;
 $$;
 
 -- Update admin_update_tenant_service to handle new columns
+
 CREATE OR REPLACE FUNCTION public.admin_update_tenant_service(
     p_tenant_id UUID,
     p_service_id UUID,
@@ -1662,14 +1668,24 @@ BEGIN
     IF p_data ? 'fees_text' THEN
         v_set_clauses := array_append(v_set_clauses, format('fees_text = %L', p_data->>'fees_text'));
     END IF;
+    -- FIX: Handle NULL for fees_amount properly
     IF p_data ? 'fees_amount' THEN
-        v_set_clauses := array_append(v_set_clauses, format('fees_amount = %s', COALESCE((p_data->>'fees_amount')::INT, 'NULL')));
+        IF p_data->>'fees_amount' IS NULL THEN
+            v_set_clauses := array_append(v_set_clauses, 'fees_amount = NULL');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, format('fees_amount = %s', (p_data->>'fees_amount')::INT));
+        END IF;
     END IF;
     IF p_data ? 'duration_text' THEN
         v_set_clauses := array_append(v_set_clauses, format('duration_text = %L', p_data->>'duration_text'));
     END IF;
+    -- FIX: Handle NULL for duration_hours properly
     IF p_data ? 'duration_hours' THEN
-        v_set_clauses := array_append(v_set_clauses, format('duration_hours = %s', COALESCE((p_data->>'duration_hours')::INT, 'NULL')));
+        IF p_data->>'duration_hours' IS NULL THEN
+            v_set_clauses := array_append(v_set_clauses, 'duration_hours = NULL');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, format('duration_hours = %s', (p_data->>'duration_hours')::INT));
+        END IF;
     END IF;
     IF p_data ? 'workflow' THEN
         v_set_clauses := array_append(v_set_clauses, format('workflow = %L::jsonb', p_data->'workflow'));
@@ -1684,14 +1700,23 @@ BEGIN
             v_set_clauses := array_append(v_set_clauses, format('category_id = %L::uuid', p_data->>'category_id'));
         END IF;
     END IF;
+    -- FIX: Handle boolean fields with explicit true/false
     IF p_data ? 'is_active' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_active = %s', (p_data->>'is_active')::BOOLEAN));
+        v_set_clauses := array_append(v_set_clauses, 
+            CASE WHEN (p_data->>'is_active')::BOOLEAN 
+                 THEN 'is_active = true' 
+                 ELSE 'is_active = false' 
+            END);
     END IF;
     IF p_data ? 'display_order' THEN
-        v_set_clauses := array_append(v_set_clauses, format('display_order = %s', (p_data->>'display_order')::INT));
+        IF p_data->>'display_order' IS NULL THEN
+            v_set_clauses := array_append(v_set_clauses, 'display_order = NULL');
+        ELSE
+            v_set_clauses := array_append(v_set_clauses, format('display_order = %s', (p_data->>'display_order')::INT));
+        END IF;
     END IF;
     
-    -- NEW COLUMNS
+    -- Media columns
     IF p_data ? 'thumbnail_url' THEN
         v_set_clauses := array_append(v_set_clauses, format('thumbnail_url = %L', p_data->>'thumbnail_url'));
     END IF;
@@ -1702,17 +1727,24 @@ BEGIN
         v_set_clauses := array_append(v_set_clauses, format('video_url = %L', p_data->>'video_url'));
     END IF;
     IF p_data ? 'gallery_enabled' THEN
-        v_set_clauses := array_append(v_set_clauses, format('gallery_enabled = %s', (p_data->>'gallery_enabled')::BOOLEAN));
+        v_set_clauses := array_append(v_set_clauses, 
+            CASE WHEN (p_data->>'gallery_enabled')::BOOLEAN 
+                 THEN 'gallery_enabled = true' 
+                 ELSE 'gallery_enabled = false' 
+            END);
     END IF;
     IF p_data ? 'is_featured' THEN
-        v_set_clauses := array_append(v_set_clauses, format('is_featured = %s', (p_data->>'is_featured')::BOOLEAN));
+        v_set_clauses := array_append(v_set_clauses, 
+            CASE WHEN (p_data->>'is_featured')::BOOLEAN 
+                 THEN 'is_featured = true' 
+                 ELSE 'is_featured = false' 
+            END);
     END IF;
     
     -- Always update updated_at
     v_set_clauses := array_append(v_set_clauses, 'updated_at = now()');
     
     IF array_length(v_set_clauses, 1) = 1 THEN
-        -- Only updated_at, nothing to update
         RETURN jsonb_build_object('success', false, 'error', 'No fields to update');
     END IF;
     

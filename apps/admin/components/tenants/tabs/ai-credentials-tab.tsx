@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -92,6 +93,8 @@ const PROVIDER_COLORS: Record<string, string> = {
 
 export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.ai_credentials_edit')
     const [loading, setLoading] = useState(true)
     const [credentials, setCredentials] = useState<Credential[]>([])
     const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -271,10 +274,12 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         </p>
                     </div>
                 </div>
-                <Button onClick={() => setAddDialogOpen(true)}>
-                    <Plus className="h-4 w-4 ml-2" />
-                    إضافة مفتاح
-                </Button>
+                {canEdit && (
+                    <Button onClick={() => setAddDialogOpen(true)}>
+                        <Plus className="h-4 w-4 ml-2" />
+                        إضافة مفتاح
+                    </Button>
+                )}
             </div>
 
             {/* Info Card */}
@@ -286,10 +291,12 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         <p className="text-sm text-muted-foreground mb-4">
                             يستخدم هذا المستأجر مفاتيح المنصة الافتراضية. أضف مفاتيح خاصة لاستخدام حصص منفصلة.
                         </p>
-                        <Button onClick={() => setAddDialogOpen(true)}>
-                            <Plus className="h-4 w-4 ml-2" />
-                            إضافة أول مفتاح
-                        </Button>
+                        {canEdit && (
+                            <Button onClick={() => setAddDialogOpen(true)}>
+                                <Plus className="h-4 w-4 ml-2" />
+                                إضافة أول مفتاح
+                            </Button>
+                        )}
                     </CardContent>
                 </Card>
             ) : (
@@ -319,6 +326,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                         onCheckedChange={(checked) =>
                                             handleToggleCredential(credential, checked)
                                         }
+                                        disabled={!canEdit}
                                     />
                                 </div>
                             </CardHeader>
@@ -362,20 +370,22 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                 </div>
 
                                 {/* Actions */}
-                                <div className="flex justify-end pt-2">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                        onClick={() => {
-                                            setSelectedCredential(credential)
-                                            setDeleteDialogOpen(true)
-                                        }}
-                                    >
-                                        <Trash2 className="h-4 w-4 ml-1" />
-                                        حذف
-                                    </Button>
-                                </div>
+                                {canEdit && (
+                                    <div className="flex justify-end pt-2">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                            onClick={() => {
+                                                setSelectedCredential(credential)
+                                                setDeleteDialogOpen(true)
+                                            }}
+                                        >
+                                            <Trash2 className="h-4 w-4 ml-1" />
+                                            حذف
+                                        </Button>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     ))}

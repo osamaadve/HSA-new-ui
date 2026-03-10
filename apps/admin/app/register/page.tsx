@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input, PasswordInput } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { useTenant, useTenantBranding } from '@/lib/tenant-context'
+import { useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { cn } from '@/lib/utils'
+import { useBranding } from '@/lib/branding/branding-context'
 
 interface InvitationInfo {
   valid: boolean
@@ -36,8 +37,8 @@ export default function RegisterPage() {
   const invitationCode = searchParams.get('code')
   const emailParam = searchParams.get('email')
 
-  const { tenant } = useTenant()
-  const { logo, companyName, primaryColor } = useTenantBranding()
+  const { branding } = useBranding()
+  const { companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
 
   // Validate invitation code on mount
@@ -71,7 +72,7 @@ export default function RegisterPage() {
           message: data.error || 'Failed to validate invitation'
         })
       }
-    } catch (error) {
+    } catch {
       setInvitationInfo({
         valid: false,
         message: 'Failed to validate invitation. Please try again.'
@@ -148,7 +149,7 @@ export default function RegisterPage() {
       } else {
         showToast(result.error || 'An error occurred during registration', 'error')
       }
-    } catch (error) {
+    } catch {
       showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
@@ -181,15 +182,15 @@ export default function RegisterPage() {
           <div className="text-center">
             <div className="flex flex-row items-center justify-center gap-4 mb-6">
               <div className="relative shrink-0">
-                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
-                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
+                <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
+                <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="flex flex-col items-start dark:items-start text-right">
                 <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
-                  منصـة مدد
+                  {branding.platform_name}
                 </h1>
                 <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
-                  الادارة الذكيــــــــــــــــة
+                  {branding.tagline}
                 </span>
               </div>
             </div>
@@ -246,15 +247,15 @@ export default function RegisterPage() {
         <div className="text-center space-y-3">
           <div className="flex flex-row items-center justify-center gap-4 mb-6">
             <div className="relative shrink-0">
-              <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
-              <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
+              <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
+              <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
             <div className="flex flex-col items-start dark:items-start text-right">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
-                منصـة مدد
+                {branding.platform_name}
               </h1>
               <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
-                الادارة الذكيــــــــــــــــة
+                {branding.tagline}
               </span>
             </div>
           </div>
@@ -264,7 +265,7 @@ export default function RegisterPage() {
           </h2>
 
           <p className="text-base text-muted-foreground">
-            You've been invited to join <span className="font-semibold text-foreground">{invitationInfo.tenant?.name || companyName}</span>
+            You&apos;ve been invited to join <span className="font-semibold text-foreground">{invitationInfo.tenant?.name || companyName}</span>
           </p>
         </div>
 
@@ -410,7 +411,7 @@ export default function RegisterPage() {
         {/* Footer */}
         <div className="text-center space-y-2">
           <p className="text-xs text-muted-foreground">
-            Powered by HSA System - Multi-tenant Support Platform
+            {branding.powered_by_text_en}
           </p>
           {invitationInfo.tenant && (
             <p className="text-xs text-muted-foreground/70">

@@ -7,6 +7,7 @@ import { AppSidebar, MobileSidebar } from "@/components/layout/sidebar"
 import { systemAdminNavigation } from "@/lib/navigation"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import type { NavigationItem } from "@/components/layout/sidebar"
+import { useBranding } from "@/lib/branding/branding-context"
 
 interface AdminShellProps {
   children: ReactNode
@@ -65,6 +66,11 @@ const pageMetadata: Record<string, { title: string; description: string; breadcr
     description: 'إدارة إعدادات الذكاء الاصطناعي وحدود الاستخدام',
     breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'إعدادات الذكاء الاصطناعي' }]
   },
+  '/settings/branding': {
+    title: 'الهوية البصرية',
+    description: 'تخصيص مظهر المنصة وهويتها عبر جميع الصفحات',
+    breadcrumbs: [{ label: 'لوحة التحكم', href: '/dashboard' }, { label: 'الهوية البصرية' }]
+  },
 }
 
 /**
@@ -77,6 +83,7 @@ export function AdminShell({ children }: AdminShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const pathname = usePathname()
   const { hasPermission, isLoading } = useAdminPermissions()
+  const { branding } = useBranding()
   
   // Get metadata for current page, fallback to defaults
   const metadata = pageMetadata[pathname] || {
@@ -121,8 +128,8 @@ export function AdminShell({ children }: AdminShellProps) {
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
           <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
           <div className="text-right">
-            <p className="text-sm font-semibold">نظام إدارة التذاكر HSA</p>
-            <p className="text-xs text-muted-foreground">منصة عربية متعددة المستأجرين</p>
+            <p className="text-sm font-semibold">{branding.platform_name}</p>
+            <p className="text-xs text-muted-foreground">{branding.tagline}</p>
           </div>
         </div>
         <AppHeader

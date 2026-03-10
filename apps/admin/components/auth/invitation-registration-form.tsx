@@ -1,5 +1,5 @@
 // =====================================================
-// HSA INVITATION REGISTRATION FORM
+// ES INVITATION REGISTRATION FORM
 // =====================================================
 // React component for invitation-based user registration
 // =====================================================

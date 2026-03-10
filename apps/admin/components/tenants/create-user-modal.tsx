@@ -338,10 +338,10 @@ export function CreateUserModal({
                             <UserPlus className="h-4 w-4" />
                             إنشاء جديد
                         </TabsTrigger>
-                        <TabsTrigger value="assign" className="flex items-center gap-2">
+                        {/* <TabsTrigger value="assign" className="flex items-center gap-2">
                             <UserCheck className="h-4 w-4" />
                             تعيين موجود
-                        </TabsTrigger>
+                        </TabsTrigger> */}
                     </TabsList>
 
                     {/* Create New User Tab */}
@@ -399,39 +399,43 @@ export function CreateUserModal({
                                     )}
                                 />
 
-                                <FormField
-                                    control={createForm.control}
-                                    name="team_id"
-                                    render={({ field }) => {
-                                        const selectedRole = createForm.watch("role")
-                                        const isAgentRole = selectedRole === "support_agent"
-                                        return (
-                                            <FormItem>
-                                                <FormLabel>
-                                                    الفريق {isAgentRole ? "*" : "(اختياري)"}
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Combobox
-                                                        options={teams}
-                                                        value={field.value || ""}
-                                                        onValueChange={field.onChange}
-                                                        onSearch={setTeamQuery}
-                                                        placeholder="اختر الفريق..."
-                                                        searchPlaceholder="ابحث عن الفرق..."
-                                                        emptyText="لا توجد فرق"
-                                                        loading={teamsLoading}
-                                                    />
-                                                </FormControl>
-                                                {isAgentRole && (
-                                                    <FormDescription className="text-amber-600">
-                                                        يجب تعيين الوكيل إلى فريق
-                                                    </FormDescription>
-                                                )}
-                                                <FormMessage />
-                                            </FormItem>
-                                        )
-                                    }}
-                                />
+                                {/* Hide team field for customers - teams are for managers/agents only */}
+                                {createForm.watch("role") !== "customer" && (
+                                    <FormField
+                                        control={createForm.control}
+                                        name="team_id"
+                                        render={({ field }) => {
+                                            const selectedRole = createForm.watch("role")
+                                            const isAgentRole = selectedRole === "support_agent"
+                                            
+                                            return (
+                                                <FormItem>
+                                                    <FormLabel>
+                                                        الفريق {isAgentRole ? "*" : "(اختياري)"}
+                                                    </FormLabel>
+                                                    <FormControl>
+                                                        <Combobox
+                                                            options={teams}
+                                                            value={field.value || ""}
+                                                            onValueChange={field.onChange}
+                                                            onSearch={setTeamQuery}
+                                                            placeholder="اختر الفريق..."
+                                                            searchPlaceholder="ابحث عن الفرق..."
+                                                            emptyText="لا توجد فرق"
+                                                            loading={teamsLoading}
+                                                        />
+                                                    </FormControl>
+                                                    {isAgentRole && (
+                                                        <FormDescription className="text-amber-600">
+                                                            يجب تعيين الوكيل إلى فريق
+                                                        </FormDescription>
+                                                    )}
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )
+                                        }}
+                                    />
+                                )}
 
                                 {/* Phase 3: District Selector */}
                                 <FormField
@@ -439,17 +443,17 @@ export function CreateUserModal({
                                     name="district_id"
                                     render={({ field }) => (
                                         <FormItem className="col-span-1 md:col-span-2">
-                                            <FormLabel>المديرية (اختياري)</FormLabel>
+                                            <FormLabel>المنطقة (اختياري)</FormLabel>
                                             <FormControl>
                                                 <DistrictSelect
                                                     tenantId={tenant.id}
                                                     value={field.value}
                                                     onValueChange={field.onChange}
-                                                    placeholder="اختر المديرية"
+                                                    placeholder="اختر المنطقة"
                                                 />
                                             </FormControl>
                                             <FormDescription>
-                                                المديرية/المنطقة الجغرافية للمستخدم
+                                                المنطقة/المنطقة الجغرافية للمستخدم
                                             </FormDescription>
                                             <FormMessage />
                                         </FormItem>
@@ -593,39 +597,43 @@ export function CreateUserModal({
                                     )}
                                 />
 
-                                <FormField
-                                    control={assignForm.control}
-                                    name="team_id"
-                                    render={({ field }) => {
-                                        const selectedRole = assignForm.watch("role")
-                                        const isAgentRole = selectedRole === "support_agent"
-                                        return (
-                                            <FormItem>
-                                                <FormLabel>
-                                                    الفريق {isAgentRole ? "*" : "(اختياري)"}
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Combobox
-                                                        options={teams}
-                                                        value={field.value || ""}
-                                                        onValueChange={field.onChange}
-                                                        onSearch={setTeamQuery}
-                                                        placeholder="اختر الفريق..."
-                                                        searchPlaceholder="ابحث عن الفرق..."
-                                                        emptyText="لا توجد فرق"
-                                                        loading={teamsLoading}
-                                                    />
-                                                </FormControl>
-                                                {isAgentRole && (
-                                                    <FormDescription className="text-amber-600">
-                                                        يجب تعيين الوكيل إلى فريق
-                                                    </FormDescription>
-                                                )}
-                                                <FormMessage />
-                                            </FormItem>
-                                        )
-                                    }}
-                                />
+                                {/* Hide team field for customers - teams are for managers/agents only */}
+                                {assignForm.watch("role") !== "customer" && (
+                                    <FormField
+                                        control={assignForm.control}
+                                        name="team_id"
+                                        render={({ field }) => {
+                                            const selectedRole = assignForm.watch("role")
+                                            const isAgentRole = selectedRole === "support_agent"
+                                            
+                                            return (
+                                                <FormItem>
+                                                    <FormLabel>
+                                                        الفريق {isAgentRole ? "*" : "(اختياري)"}
+                                                    </FormLabel>
+                                                    <FormControl>
+                                                        <Combobox
+                                                            options={teams}
+                                                            value={field.value || ""}
+                                                            onValueChange={field.onChange}
+                                                            onSearch={setTeamQuery}
+                                                            placeholder="اختر الفريق..."
+                                                            searchPlaceholder="ابحث عن الفرق..."
+                                                            emptyText="لا توجد فرق"
+                                                            loading={teamsLoading}
+                                                        />
+                                                    </FormControl>
+                                                    {isAgentRole && (
+                                                        <FormDescription className="text-amber-600">
+                                                            يجب تعيين الوكيل إلى فريق
+                                                        </FormDescription>
+                                                    )}
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )
+                                        }}
+                                    />
+                                )}
 
                                 {/* Phase 3: District Selector */}
                                 <FormField
@@ -633,17 +641,17 @@ export function CreateUserModal({
                                     name="district_id"
                                     render={({ field }) => (
                                         <FormItem className="col-span-1 md:col-span-2">
-                                            <FormLabel>المديرية (اختياري)</FormLabel>
+                                            <FormLabel>المنطقة (اختياري)</FormLabel>
                                             <FormControl>
                                                 <DistrictSelect
                                                     tenantId={tenant.id}
                                                     value={field.value}
                                                     onValueChange={field.onChange}
-                                                    placeholder="اختر المديرية"
+                                                    placeholder="اختر المنطقة"
                                                 />
                                             </FormControl>
                                             <FormDescription>
-                                                المديرية/المنطقة الجغرافية للمستخدم
+                                                المنطقة/المنطقة الجغرافية للمستخدم
                                             </FormDescription>
                                             <FormMessage />
                                         </FormItem>

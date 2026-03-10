@@ -1,7 +1,7 @@
 'use client'
 
 // =====================================================
-// HSA USE PERMISSIONS HOOK
+// ES USE PERMISSIONS HOOK
 // =====================================================
 // React hook for checking permissions in components
 // =====================================================

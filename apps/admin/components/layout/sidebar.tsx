@@ -1,13 +1,17 @@
 "use client"
 
+import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { NavigationLink } from "@/components/ui/navigation-link"
-import { Menu, ChevronRight, ChevronLeft } from "lucide-react"
+import { Menu, ChevronRight, ChevronLeft, LogOut } from "lucide-react"
 import * as Dialog from "@radix-ui/react-dialog"
 import Image from "next/image"
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useBranding } from "@/lib/branding/branding-context"
+import { useAuth } from "@/app/providers"
 
 // Icon component type for tree-shakeable navigation
 export type IconComponent = React.ComponentType<{ className?: string }>
@@ -52,7 +56,7 @@ export interface NavigationItem {
   href: string
   icon: IconComponent // Store component reference, not JSX instance
   badge?: string
-  status?: "beta" | "new"
+  status?: "beta" | "new" | "experimental"
   permission?: PermissionKey | PermissionKey[] // Optional permission requirement
   requireAll?: boolean // If true, all permissions in array must be granted (default: false - any permission)
   children?: Array<{
@@ -69,6 +73,23 @@ interface SidebarProps {
 }
 
 export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }: SidebarProps) => {
+  const { branding } = useBranding()
+  const { signOut } = useAuth()
+  const router = useRouter()
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await signOut()
+      router.push('/')
+    } catch (error) {
+      console.error('Logout error:', error)
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
+
   return (
     <aside
       className={cn(
@@ -83,16 +104,16 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         {/* Logo Container - PERFORMANCE: Using next/image for optimization */}
         <div className="relative flex-shrink-0">
           <Image
-            src="/branding/logo-gradient-d.svg"
-            alt="Maded Logo"
+            src={branding.logo_light_url || '/branding/logo-gradient-d.svg'}
+            alt={branding.platform_name}
             width={isCollapsed ? 32 : 48}
             height={isCollapsed ? 32 : 48}
             className={cn("block dark:hidden transition-all", isCollapsed ? "h-8 w-8" : "h-12 w-12")}
             priority
           />
           <Image
-            src="/branding/logo-gradient-w.svg"
-            alt="Maded Logo"
+            src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'}
+            alt={branding.platform_name}
             width={isCollapsed ? 32 : 48}
             height={isCollapsed ? 32 : 48}
             className={cn("hidden dark:block transition-all", isCollapsed ? "h-8 w-8" : "h-12 w-12")}
@@ -103,10 +124,10 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         {!isCollapsed && (
           <div className="flex flex-col justify-center">
             <h1 className="text-xl font-bold leading-tight tracking-wide text-foreground font-sans">
-              منصـــــــة مدد
+              {branding.platform_name}
             </h1>
             <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-0.5">
-              الادارة الذكيــة
+              {branding.tagline}
             </span>
           </div>
         )}
@@ -149,7 +170,15 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
               {!isCollapsed && (
                 <>
                   <span className="flex-1">{item.label}</span>
-                  {item.badge ? (
+                  {item.status === "experimental" ? (
+                    <Badge size="sm" variant="warning">
+                      تجريبي
+                    </Badge>
+                  ) : item.status === "new" ? (
+                    <Badge size="sm" variant="success">
+                      جديد
+                    </Badge>
+                  ) : item.badge ? (
                     <Badge size="sm" variant="info">
                       {item.badge}
                     </Badge>
@@ -178,20 +207,52 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         })}
       </nav>
 
-      {!isCollapsed && (
-        <div className="mt-6 rounded-2xl border border-dashed border-primary/40 bg-primary-50 p-4 text-sm">
-          <p className="font-semibold text-primary-700">تحتاج مساعدة؟</p>
-          <p className="text-primary-600">مساعد الذكاء الاصطناعي جاهز لإرشادك خلال الإعداد.</p>
-          <Button variant="link" className="px-0 text-primary-600">
-            تشغيل المساعد
-          </Button>
-        </div>
-      )}
+      {/* Logout Button */}
+      <div className="mt-6 pt-4 border-t border-border/60">
+        <button
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+            "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+            isCollapsed && "justify-center",
+            isLoggingOut && "opacity-50 cursor-not-allowed"
+          )}
+          title={isCollapsed ? "تسجيل الخروج" : undefined}
+        >
+          {isLoggingOut ? (
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          ) : (
+            <LogOut className="h-4 w-4" />
+          )}
+          {!isCollapsed && (
+            <span>{isLoggingOut ? "جاري الخروج..." : "تسجيل الخروج"}</span>
+          )}
+        </button>
+      </div>
     </aside>
   )
 }
 
-export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
+export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
+  const { branding } = useBranding()
+  const { signOut } = useAuth()
+  const router = useRouter()
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true)
+    try {
+      await signOut()
+      router.push('/')
+    } catch (error) {
+      console.error('Logout error:', error)
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
+
+  return (
   <Dialog.Root>
     <Dialog.Trigger asChild>
       <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation menu">
@@ -203,21 +264,21 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
       <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-border bg-card px-4 py-6 shadow-xl data-[state=open]:animate-fade-in">
         <div className={cn(
           "mb-8 flex items-center px-2",
-          "gap-4" // isCollapsed is always false for mobile sidebar
+          "gap-4"
         )}>
           {/* Logo Container - PERFORMANCE: Using next/image for optimization */}
           <div className="relative flex-shrink-0">
             <Image
-              src="/branding/logo-gradient-d.svg"
-              alt="Maded Logo"
+              src={branding.logo_light_url || '/branding/logo-gradient-d.svg'}
+              alt={branding.platform_name}
               width={48}
               height={48}
               className="block dark:hidden h-12 w-12 transition-all"
               priority
             />
             <Image
-              src="/branding/logo-gradient-w.svg"
-              alt="Maded Logo"
+              src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'}
+              alt={branding.platform_name}
               width={48}
               height={48}
               className="hidden dark:block h-12 w-12 transition-all"
@@ -225,13 +286,12 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
             />
           </div>
 
-          {/* Always render for mobile sidebar as it's not "collapsed" */}
           <div className="flex flex-col justify-center">
             <h1 className="text-xl font-bold leading-tight tracking-wide text-foreground font-sans">
-              منصـة مدد
+              {branding.platform_name}
             </h1>
             <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-0.5">
-              الادارة الذكيــــــــــــــــة
+              {branding.tagline}
             </span>
           </div>
         </div>
@@ -258,8 +318,28 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
             )
           })}
         </nav>
+
+        {/* Logout Button */}
+        <div className="mt-auto pt-4 border-t border-border/60">
+          <button
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+              "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+              isLoggingOut && "opacity-50 cursor-not-allowed"
+            )}
+          >
+            {isLoggingOut ? (
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : (
+              <LogOut className="h-4 w-4" />
+            )}
+            <span>{isLoggingOut ? "جاري الخروج..." : "تسجيل الخروج"}</span>
+          </button>
+        </div>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
-)
-
+  )
+}

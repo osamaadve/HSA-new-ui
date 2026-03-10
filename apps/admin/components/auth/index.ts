@@ -1,5 +1,5 @@
 // =====================================================
-// HSA AUTH COMPONENTS EXPORTS
+// ES AUTH COMPONENTS EXPORTS
 // =====================================================
 
 // Role-based permission components (tenant users)

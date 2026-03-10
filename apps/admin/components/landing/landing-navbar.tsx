@@ -3,20 +3,20 @@
 import * as React from 'react'
 import Link from 'next/link'
 // Motion components removed - using CSS animations instead
-import { useTheme } from 'next-themes'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { User } from '@supabase/supabase-js'
 import { Menu, X } from 'lucide-react'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export function LandingNavbar() {
     const [scrolled, setScrolled] = React.useState(false)
     const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
     const [user, setUser] = React.useState<User | null>(null)
-    const { theme, resolvedTheme } = useTheme()
     const supabase = createClientComponentClient()
+    const { branding } = useBranding()
 
     // Use standard scroll event instead of framer-motion hooks
     React.useEffect(() => {
@@ -35,12 +35,14 @@ export function LandingNavbar() {
         getUser()
     }, [supabase.auth])
 
-    const navLinks = [
-        { name: 'الرئيسية', href: '#hero' },
-        { name: 'المميزات', href: '#features' },
-        { name: 'الربط والتكامل', href: '#integration' },
-        { name: 'عن المنصة', href: '#about' },
-    ]
+    const navLinks = branding.landing_nav_links.length > 0
+        ? branding.landing_nav_links
+        : [
+            { name: 'الرئيسية', href: '#hero' },
+            { name: 'المميزات', href: '#features' },
+            { name: 'الربط والتكامل', href: '#integration' },
+            { name: 'عن المنصة', href: '#about' },
+          ]
 
     return (
         <header
@@ -59,17 +61,17 @@ export function LandingNavbar() {
                     <div className="flex-shrink-0 cursor-pointer">
                         <Link href="/" className="flex items-center gap-3">
                             <img
-                                src="/branding/logo-gradient-d.svg"
-                                alt="Madad Logo"
+                                src={branding.logo_light_url || '/branding/logo-gradient-d.svg'}
+                                alt={branding.platform_name}
                                 className="h-10 w-auto block dark:hidden"
                             />
                             <img
-                                src="/branding/logo-gradient-w.svg"
-                                alt="Madad Logo"
+                                src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'}
+                                alt={branding.platform_name}
                                 className="h-10 w-auto hidden dark:block"
                             />
                             <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-600 dark:text-white dark:bg-none font-sans">
-                                منصة مدد
+                                {branding.platform_name}
                             </span>
                         </Link>
                     </div>

@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
 import type { LandingPageData, LandingPageConfig } from '@/lib/types/landing-page'
+import { useAdminPermissions } from '@/lib/hooks/use-admin-permissions'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { Loader2, Save, Eye, EyeOff, RotateCcw, Rocket, PanelRightClose, PanelRight } from 'lucide-react'
@@ -33,6 +34,9 @@ interface Props {
 
 export function LandingPageTab({ tenant }: Props) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.landing_pages')
+    const canPublish = hasPermission('tenant_settings.landing_pages_publish')
     const [isLoading, setIsLoading] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [data, setData] = useState<LandingPageData | null>(null)
@@ -290,36 +294,42 @@ export function LandingPageTab({ tenant }: Props) {
                         tenantId={tenant.id}
                         onImport={fetchLandingPage}
                     />
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleReset}
-                        disabled={isLoading}
-                    >
-                        <RotateCcw className="h-4 w-4 ml-2" />
-                        إعادة تعيين
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={form.handleSubmit(handleSave)}
-                        disabled={isSaving || !hasChanges}
-                    >
-                        {isSaving ? (
-                            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-                        ) : (
-                            <Save className="h-4 w-4 ml-2" />
-                        )}
-                        حفظ
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={handlePublish}
-                        disabled={isLoading || data?.config?.status === 'published'}
-                    >
-                        <Rocket className="h-4 w-4 ml-2" />
-                        نشر
-                    </Button>
-                    {data?.config?.status === 'published' && (
+                    {canEdit && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleReset}
+                            disabled={isLoading}
+                        >
+                            <RotateCcw className="h-4 w-4 ml-2" />
+                            إعادة تعيين
+                        </Button>
+                    )}
+                    {canEdit && (
+                        <Button
+                            size="sm"
+                            onClick={form.handleSubmit(handleSave)}
+                            disabled={isSaving || !hasChanges}
+                        >
+                            {isSaving ? (
+                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                            ) : (
+                                <Save className="h-4 w-4 ml-2" />
+                            )}
+                            حفظ
+                        </Button>
+                    )}
+                    {canPublish && (
+                        <Button
+                            size="sm"
+                            onClick={handlePublish}
+                            disabled={isLoading || data?.config?.status === 'published'}
+                        >
+                            <Rocket className="h-4 w-4 ml-2" />
+                            نشر
+                        </Button>
+                    )}
+                    {canPublish && data?.config?.status === 'published' && (
                         <Button
                             variant="outline"
                             size="sm"

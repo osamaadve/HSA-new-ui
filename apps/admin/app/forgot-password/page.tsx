@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,14 +9,15 @@ import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { useSecureFetch } from '@/lib/security/csrf-provider'
 import { cn } from '@/lib/utils'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
 
-  const router = useRouter()
   const { tenant } = useTenant()
+  const { branding } = useBranding()
   const { logo, companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
   const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
@@ -49,7 +49,6 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       })
 
-      const result = await response.json()
 
       if (response.ok) {
         setEmailSent(true)
@@ -60,7 +59,7 @@ export default function ForgotPasswordPage() {
         setEmailSent(true)
         showToast('If an account with that email exists, you will receive a password reset link.', 'success')
       }
-    } catch (error) {
+    } catch {
       showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
@@ -75,15 +74,15 @@ export default function ForgotPasswordPage() {
           <div className="text-center">
             <div className="flex flex-row items-center justify-center gap-4 mb-6">
               <div className="relative shrink-0">
-                <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
-                <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
+                <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
+                <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="flex flex-col items-start dark:items-start text-right">
                 <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
-                  منصـة مدد
+                  {branding.platform_name}
                 </h1>
                 <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
-                  الادارة الذكيــــــــــــــــة
+                  {branding.tagline}
                 </span>
               </div>
             </div>
@@ -161,7 +160,7 @@ export default function ForgotPasswordPage() {
           {/* Footer */}
           <div className="text-center">
             <p className="text-xs text-gray-500">
-              مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+              {branding.powered_by_text}
             </p>
             {tenant && (
               <p className="text-xs text-gray-400 mt-1">
@@ -286,7 +285,7 @@ export default function ForgotPasswordPage() {
         {/* Footer */}
         <div className="text-center">
           <p className="text-xs text-gray-500">
-            Powered by HSA System - Multi-tenant Support Platform
+            {branding.powered_by_text_en}
           </p>
           {tenant && (
             <p className="text-xs text-gray-400 mt-1">

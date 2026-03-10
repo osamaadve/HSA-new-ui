@@ -32,12 +32,21 @@ interface TenantsContentProps {
   initialTenants: Tenant[]
 }
 
+// Test tenant subdomains to filter out from the list and stats
+const TEST_TENANT_SUBDOMAINS = ['ather', 'example', 'taiz', 'binameen', 'nojomarwa']
+
 export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [planFilter, setPlanFilter] = useState('all')
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants)
+
+  // Filter out test tenants from the list
+  const filteredTenants = useMemo(() => 
+    tenants.filter(t => !TEST_TENANT_SUBDOMAINS.includes(t.subdomain)),
+    [tenants]
+  )
   const [loading, setLoading] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
@@ -269,25 +278,25 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const stats = useMemo(() => [
     {
       title: 'إجمالي المستأجرين',
-      value: tenants.length.toString(),
-      delta: `${tenants.filter(t => t.status === 'active').length} نشط`,
+      value: filteredTenants.length.toString(),
+      delta: `${filteredTenants.filter(t => t.status === 'active').length} نشط`,
     },
     {
       title: 'إجمالي المستخدمين',
-      value: tenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
+      value: filteredTenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
       delta: 'عبر جميع المستأجرين',
     },
     {
       title: 'الاحترافي',
-      value: tenants.filter(t => t.subscription_tier === 'professional').length.toString(),
+      value: filteredTenants.filter(t => t.subscription_tier === 'professional').length.toString(),
       delta: 'الاشتراكات النشطة',
     },
     {
       title: 'المؤسسي',
-      value: tenants.filter(t => t.subscription_tier === 'enterprise').length.toString(),
+      value: filteredTenants.filter(t => t.subscription_tier === 'enterprise').length.toString(),
       delta: 'الفئة المميزة',
     },
-  ], [tenants])
+  ], [filteredTenants])
 
   return (
     <>
@@ -392,7 +401,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             </div>
           ) : (
-            <TenantsTable data={tenants} onUpdate={fetchTenants} />
+            <TenantsTable data={filteredTenants} onUpdate={fetchTenants} />
           )}
         </section>
       </div>

@@ -1,5 +1,5 @@
 // =====================================================
-// HSA USER PASSWORD RESET API
+// ES USER PASSWORD RESET API
 // =====================================================
 // Send password reset email to user (system admin only)
 // =====================================================

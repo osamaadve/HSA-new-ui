@@ -30,7 +30,7 @@ export function DistrictSelect({
     tenantId,
     value,
     onValueChange,
-    placeholder = "اختر المديرية",
+    placeholder = "اختر المنطقة",
     disabled = false,
     className,
 }: DistrictSelectProps) {

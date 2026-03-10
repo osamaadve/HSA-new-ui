@@ -2,8 +2,11 @@
 
 import { SectionContainer, FadeIn } from './shared-ui'
 import { Layers, Zap, Heart } from 'lucide-react'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export function AboutSection() {
+    const { branding } = useBranding()
+
     return (
         <SectionContainer id="about" className="text-center py-20 lg:py-32" >
             <div dir="rtl">
@@ -12,22 +15,20 @@ export function AboutSection() {
                         عن المنصة
                     </span>
                     <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl font-sans">
-                        أكثر من مجرد تذاكر. <br />
-                        <span className="text-muted-foreground">إنها عناية ذكية.</span>
+                        {branding.landing_about_heading || 'أكثر من مجرد تذاكر.'} <br />
+                        <span className="text-muted-foreground">{branding.landing_about_subheading || 'إنها عناية ذكية.'}</span>
                     </h2>
                 </FadeIn>
 
                 <FadeIn delay={0.2} className="mt-8 max-w-3xl mx-auto">
                     <p className="text-lg text-muted-foreground leading-relaxed font-sans">
-                        مدد ليست مجرد منصة؛ إنها نبض عمليات الدعم الخاصة بك.
-                        نحن نؤمن بأن الكفاءة الحقيقية تأتي من التناغم المثالي بين التعاطف البشري
-                        والذكاء الاصطناعي.
+                        {branding.landing_about_content || 'اينوفا ليست مجرد منصة؛ إنها نبض عمليات الدعم الخاصة بك.'}
                     </p>
-                    <p className="text-lg text-muted-foreground leading-relaxed mt-4 font-sans">
-                        من خلال دمج تقنية RAG، ومراقبة واتفاقيات مستوى الخدمة في الوقت الفعلي، والتواصل السلس عبر القنوات،
-                        قمنا ببناء نظام بيئي حيث تصنف الأولويات نفسها، وتتبع الفرق نموها الخاص،
-                        وينام المدراء بسلام وهم يعلمون أن الجودة لا يتم التنازل عنها أبداً.
-                    </p>
+                    {branding.landing_about_content_secondary && (
+                        <p className="text-lg text-muted-foreground leading-relaxed mt-4 font-sans">
+                            {branding.landing_about_content_secondary}
+                        </p>
+                    )}
                 </FadeIn>
 
                 <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">

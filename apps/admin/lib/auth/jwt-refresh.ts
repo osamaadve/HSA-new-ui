@@ -1,5 +1,5 @@
 // =====================================================
-// HSA JWT REFRESH MECHANISM
+// ES JWT REFRESH MECHANISM
 // =====================================================
 // Automatic JWT token refresh for tenant context changes
 // =====================================================
@@ -287,7 +287,7 @@ class JWTRefreshManager {
       const keysToRemove = [
         'supabase.auth.token',
         'sb-auth-token',
-        'hsa-tenant-context'
+        'ES-tenant-context'
       ]
       
       keysToRemove.forEach(key => {

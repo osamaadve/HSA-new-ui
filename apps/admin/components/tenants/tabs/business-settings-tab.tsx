@@ -5,6 +5,7 @@ import { useForm, type FieldPath } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Calendar as CalendarIcon, Trash2, Plus, Save } from "lucide-react"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
@@ -67,6 +68,8 @@ interface BusinessSettingsTabProps {
 
 export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.business_settings')
     const [isLoading, setIsLoading] = useState(false)
     const [holidays, setHolidays] = useState<Holiday[]>([])
     const [newHolidayDate, setNewHolidayDate] = useState<Date | undefined>(undefined)
@@ -234,6 +237,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                         <Switch
                                                             checked={Boolean(field.value)}
                                                             onCheckedChange={field.onChange}
+                                                            disabled={!canEdit}
                                                         />
                                                     </FormControl>
                                                     <FormLabel className="font-medium w-24">
@@ -252,7 +256,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
-                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} />
+                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} disabled={!canEdit} />
                                                         </FormControl>
                                                     </FormItem>
                                                 )}
@@ -264,7 +268,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                 render={({ field }) => (
                                                     <FormItem className="space-y-0">
                                                         <FormControl>
-                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} />
+                                                            <Input type="time" className="w-32" {...field} value={String(field.value || '')} disabled={!canEdit} />
                                                         </FormControl>
                                                     </FormItem>
                                                 )}
@@ -322,7 +326,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                     </PopoverContent>
                                 </Popover>
                             </div>
-                            <Button type="button" onClick={addHoliday} disabled={!newHolidayDate || !newHolidayName}>
+                            <Button type="button" onClick={addHoliday} disabled={!canEdit || !newHolidayDate || !newHolidayName}>
                                 <Plus className="w-4 h-4 ml-2" /> إضافة
                             </Button>
                         </div>
@@ -343,14 +347,16 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                                     {format(new Date(holiday.date), "PPP")}
                                                 </span>
                                             </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => removeHoliday(holiday.date)}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            {canEdit && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-destructive hover:text-destructive"
+                                                    onClick={() => removeHoliday(holiday.date)}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -359,17 +365,19 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                     </CardContent>
                 </Card>
 
-                <div className="flex justify-end">
-                    <Button type="submit" disabled={isLoading}>
-                        {isLoading ? (
-                            <>جاري الحفظ...</>
-                        ) : (
-                            <>
-                                <Save className="ml-2 h-4 w-4" /> حفظ الإعدادات
-                            </>
-                        )}
-                    </Button>
-                </div>
+                {canEdit && (
+                    <div className="flex justify-end">
+                        <Button type="submit" disabled={isLoading}>
+                            {isLoading ? (
+                                <>جاري الحفظ...</>
+                            ) : (
+                                <>
+                                    <Save className="ml-2 h-4 w-4" /> حفظ الإعدادات
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                )}
             </form>
         </Form>
     )

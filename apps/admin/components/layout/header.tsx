@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation"
 
 import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/breadcrumb"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -33,21 +32,11 @@ export const AppHeader = ({
   title,
   description,
   breadcrumbs,
-  onSearch,
   actions,
 }: HeaderProps) => {
-  const [query, setQuery] = React.useState("")
   const { user, signOut, loading } = useAuth()
   const router = useRouter()
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (onSearch) {
-      onSearch(query)
-    } else {
-      console.info("Global search query:", query)
-    }
-  }
 
   const handleLogout = async () => {
     try {
@@ -61,13 +50,13 @@ export const AppHeader = ({
         // Clear any other app-specific storage if needed
       }
 
-      // Force redirect to login page
-      router.push('/login')
+      // Force redirect to landing page
+      router.push('/')
       router.refresh()
     } catch (error) {
       console.error('Logout error:', error)
       // Force redirect even on error
-      router.push('/login')
+      router.push('/')
       router.refresh()
     }
   }

@@ -266,7 +266,7 @@ export default function LoginPage() {
         {/* Footer */}
         <div className="text-center">
           <p className="text-xs text-gray-500">
-            Powered by HSA System - Multi-tenant Support Platform
+            Powered by ES System - Multi-tenant Support Platform
           </p>
           {tenant && (
             <p className="text-xs text-gray-400 mt-1">

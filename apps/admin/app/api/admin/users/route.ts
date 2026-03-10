@@ -1,5 +1,5 @@
 // =====================================================
-// HSA GLOBAL USER MANAGEMENT API
+// ES GLOBAL USER MANAGEMENT API
 // =====================================================
 // Cross-tenant user management for system administrators
 // Allows viewing and managing users across all tenants

@@ -430,7 +430,7 @@ export function EditTicketModal({
                             name="district_id"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>المديرية</FormLabel>
+                                    <FormLabel>المنطقة</FormLabel>
                                     <FormControl>
                                         <DistrictSelect
                                             tenantId={tenant.id}

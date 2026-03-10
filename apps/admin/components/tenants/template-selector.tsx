@@ -66,11 +66,15 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
       const response = await fetch('/api/admin/templates')
       if (!response.ok) throw new Error('Failed to fetch templates')
       const data = await response.json()
-      setTemplates(data.templates || [])
+      
+      // TEMPORARY: Filter to only show the main/default template until other templates are updated
+      const allTemplates = data.templates || []
+      const mainTemplateOnly = allTemplates.filter((t: Template) => t.is_default)
+      setTemplates(mainTemplateOnly)
 
       // Auto-select default template if no value set
-      if (!value && data.templates?.length > 0) {
-        const defaultTemplate = data.templates.find((t: Template) => t.is_default)
+      if (!value && mainTemplateOnly.length > 0) {
+        const defaultTemplate = mainTemplateOnly[0]
         if (defaultTemplate) {
           onChange(defaultTemplate.id)
         }

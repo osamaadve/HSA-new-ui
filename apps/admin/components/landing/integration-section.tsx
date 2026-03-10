@@ -4,8 +4,11 @@ import { motion } from 'framer-motion'
 import { SectionContainer, FadeIn, GradientText } from './shared-ui'
 import { MessageCircle, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export function IntegrationSection() {
+    const { branding } = useBranding()
+
     return (
         <div className="relative overflow-hidden bg-background py-20" dir="rtl">
             {/* Background decoration */}
@@ -20,7 +23,7 @@ export function IntegrationSection() {
                             <GradientText>بشكل فوري</GradientText>
                         </h2>
                         <p className="text-lg text-muted-foreground mb-8 leading-relaxed font-sans">
-                            منصة مدد تجلب الدعم الفني مباشرة إلى حيث يتواجد عملاؤك.
+                            {branding.platform_name} تجلب الدعم الفني مباشرة إلى حيث يتواجد عملاؤك.
                             تكاملنا السلس مع واتساب والمقترن بتحليل الذكاء الاصطناعي يعني
                             أن التذاكر يتم إنشاؤها، وتوجيهها، وحتى حلها دون مغادرة تطبيق المحادثة.
                         </p>
@@ -58,7 +61,7 @@ export function IntegrationSection() {
                                     <div className="bg-[#075E54] p-4 pt-8 flex items-center gap-3 text-white">
                                         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-xs">م</div>
                                         <div>
-                                            <p className="font-semibold text-sm">دعم مدد</p>
+                                            <p className="font-semibold text-sm">دعم اينوفا</p>
                                             <p className="text-[10px] opacity-80">متصل الآن</p>
                                         </div>
                                     </div>

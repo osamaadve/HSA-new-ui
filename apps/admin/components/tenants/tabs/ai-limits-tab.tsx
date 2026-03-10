@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -105,6 +106,8 @@ interface TenantAILimits {
 
 export function AILimitsTab({ tenant }: AILimitsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.ai_limits_edit')
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [limits, setLimits] = useState<TenantAILimits | null>(null)
@@ -243,27 +246,29 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         </p>
                     </div>
                 </div>
-                <div className="flex gap-2">
-                    <Button
-                        variant="outline"
-                        onClick={handleReset}
-                        disabled={saving}
-                    >
-                        <RotateCcw className="h-4 w-4 ml-2" />
-                        إعادة للباقة
-                    </Button>
-                    <Button
-                        onClick={handleSave}
-                        disabled={saving || !hasChanges}
-                    >
-                        {saving ? (
-                            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
-                        ) : (
-                            <Save className="h-4 w-4 ml-2" />
-                        )}
-                        حفظ التغييرات
-                    </Button>
-                </div>
+                {canEdit && (
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={handleReset}
+                            disabled={saving}
+                        >
+                            <RotateCcw className="h-4 w-4 ml-2" />
+                            إعادة للباقة
+                        </Button>
+                        <Button
+                            onClick={handleSave}
+                            disabled={saving || !hasChanges}
+                        >
+                            {saving ? (
+                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                            ) : (
+                                <Save className="h-4 w-4 ml-2" />
+                            )}
+                            حفظ التغييرات
+                        </Button>
+                    </div>
+                )}
             </div>
 
             {/* Usage Stats */}
@@ -367,6 +372,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 placeholder={String(limits.messagesPerDay || "غير محدود")}
                                 value={editLimits.messagesPerDay ?? ""}
                                 onChange={(e) => updateField("messagesPerDay", e.target.value ? parseInt(e.target.value) : null)}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -377,6 +383,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 placeholder={String(limits.messagesPerMonth || "غير محدود")}
                                 value={editLimits.messagesPerMonth ?? ""}
                                 onChange={(e) => updateField("messagesPerMonth", e.target.value ? parseInt(e.target.value) : null)}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -387,6 +394,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 max={60}
                                 value={getValue("messagesPerMinute")}
                                 onChange={(e) => updateField("messagesPerMinute", parseInt(e.target.value))}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -397,6 +405,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 max={1000}
                                 value={getValue("messagesPerHour")}
                                 onChange={(e) => updateField("messagesPerHour", parseInt(e.target.value))}
+                                disabled={!canEdit}
                             />
                         </div>
                     </CardContent>
@@ -417,6 +426,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             <Select
                                 value={getValue("primaryAiProvider")}
                                 onValueChange={(v) => updateField("primaryAiProvider", v)}
+                                disabled={!canEdit}
                             >
                                 <SelectTrigger>
                                     <SelectValue />
@@ -437,6 +447,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             <Switch
                                 checked={getValue("fallbackEnabled")}
                                 onCheckedChange={(v) => updateField("fallbackEnabled", v)}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="grid gap-2">
@@ -448,6 +459,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 step={0.1}
                                 value={getValue("modelTemperature")}
                                 onChange={(e) => updateField("modelTemperature", parseFloat(e.target.value))}
+                                disabled={!canEdit}
                             />
                             <p className="text-xs text-muted-foreground">
                                 0 = حتمي، 2 = إبداعي
@@ -461,6 +473,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 max={8192}
                                 value={getValue("maxResponseTokens")}
                                 onChange={(e) => updateField("maxResponseTokens", parseInt(e.target.value))}
+                                disabled={!canEdit}
                             />
                         </div>
                     </CardContent>
@@ -481,6 +494,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             <Select
                                 value={getValue("contentFilterLevel")}
                                 onValueChange={(v) => updateField("contentFilterLevel", v)}
+                                disabled={!canEdit}
                             >
                                 <SelectTrigger>
                                     <SelectValue />
@@ -501,6 +515,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 placeholder="غير مفعل"
                                 value={getValue("autoEscalateAfterTurns") ?? ""}
                                 onChange={(e) => updateField("autoEscalateAfterTurns", e.target.value ? parseInt(e.target.value) : null)}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="flex items-center justify-between">
@@ -513,6 +528,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             <Switch
                                 checked={getValue("escalateOnNegativeSentiment")}
                                 onCheckedChange={(v) => updateField("escalateOnNegativeSentiment", v)}
+                                disabled={!canEdit}
                             />
                         </div>
                         <div className="flex items-center justify-between">
@@ -525,6 +541,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             <Switch
                                 checked={getValue("aiEnabled")}
                                 onCheckedChange={(v) => updateField("aiEnabled", v)}
+                                disabled={!canEdit}
                             />
                         </div>
                     </CardContent>
@@ -555,6 +572,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 <Switch
                                     checked={getValue(key as keyof TenantAILimits) as boolean}
                                     onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
+                                    disabled={!canEdit}
                                 />
                             </div>
                         ))}

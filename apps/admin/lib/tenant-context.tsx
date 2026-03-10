@@ -207,9 +207,9 @@ export function useTenantBranding() {
   return {
     logo: getBrandingValue('logo'),
     favicon: getBrandingValue('favicon'),
-    primaryColor: getBrandingValue('primaryColor') || '#3b82f6',
+    primaryColor: getBrandingValue('primaryColor') || '#7038BE',
     secondaryColor: getBrandingValue('secondaryColor') || '#64748b',
-    companyName: getBrandingValue('companyName') || tenant?.name || 'HSA System'
+    companyName: getBrandingValue('companyName') || tenant?.name || 'منصة اينوفا'
   }
 }
 

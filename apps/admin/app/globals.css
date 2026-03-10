@@ -1,3 +1,7 @@
+/* Google Fonts - loaded at runtime, not build-time */
+@import url('https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -14,8 +18,23 @@
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-family: var(--font-readex), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-feature-settings: "cv02" on, "cv03" on, "cv04" on, "cv11" on;
+    font-family:
+      "Readex Pro",
+      "Inter",
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      "Helvetica Neue",
+      Arial,
+      sans-serif;
+    font-feature-settings:
+      "cv02" on,
+      "cv03" on,
+      "cv04" on,
+      "cv11" on;
   }
 
   .layout-shell {
@@ -24,57 +43,93 @@
     color: hsl(var(--foreground));
   }
   :root {
+    /* Enova Light Theme — Primary: #7038BE (purple), Secondary: #42C4BE (teal) */
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 0 0% 20%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 0 0% 20%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    --popover-foreground: 0 0% 20%;
+    --primary: 267 55% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 177 50% 51%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 46%;
+    --accent: 235 62% 57%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
+    --ring: 267 55% 48%;
+    --chart-1: 267 55% 48%;
+    --chart-2: 177 50% 51%;
+    --chart-3: 235 62% 57%;
+    --chart-4: 36 100% 50%;
+    --chart-5: 0 72% 51%;
     --radius: 0.5rem;
+
+    /* Enova brand tokens */
+    --brand-primary: #7038BE;
+    --brand-primary-hover: #5F2DA5;
+    --brand-primary-light: #E2D6F5;
+    --brand-secondary: #42C4BE;
+    --brand-secondary-hover: #38ABA6;
+    --brand-secondary-light: #D6F5F4;
+    --brand-accent: #4F5BD5;
+    --brand-accent-hover: #3F49BB;
+    --brand-success: #2E7D32;
+    --brand-error: #D32F2F;
+    --brand-warning: #F57C00;
+    --brand-info: #0288D1;
+    --brand-shadow: 0 4px 20px rgba(112, 56, 190, 0.1);
+    --brand-shadow-hover: 0 6px 24px rgba(112, 56, 190, 0.15);
+    --brand-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    /* Enova Dark Theme */
+    --background: 0 0% 7%;
+    --foreground: 0 0% 95%;
+    --card: 0 0% 12%;
+    --card-foreground: 0 0% 95%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 95%;
+    --primary: 270 58% 57%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 177 55% 59%;
+    --secondary-foreground: 0 0% 7%;
+    --muted: 0 0% 16%;
+    --muted-foreground: 0 0% 54%;
+    --accent: 235 68% 63%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 4 90% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 20%;
+    --input: 0 0% 20%;
+    --ring: 270 58% 57%;
+    --chart-1: 270 58% 57%;
+    --chart-2: 177 55% 59%;
+    --chart-3: 235 68% 63%;
+    --chart-4: 33 100% 50%;
+    --chart-5: 4 90% 58%;
+
+    /* Enova dark brand tokens */
+    --brand-primary: #8649DA;
+    --brand-primary-hover: #975CED;
+    --brand-primary-light: #2C1D40;
+    --brand-secondary: #4DDED8;
+    --brand-secondary-hover: #5EEBE5;
+    --brand-secondary-light: #1D3534;
+    --brand-accent: #5667E8;
+    --brand-accent-hover: #6776F1;
+    --brand-success: #4CAF50;
+    --brand-error: #F44336;
+    --brand-warning: #FF9800;
+    --brand-info: #03A9F4;
+    --brand-shadow: 0 4px 20px rgba(134, 73, 218, 0.25);
+    --brand-shadow-hover: 0 6px 24px rgba(134, 73, 218, 0.35);
+    --brand-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -108,8 +163,12 @@
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Custom focus styles */
@@ -118,13 +177,15 @@
   outline-offset: 2px;
 }
 
-/* HSA specific styles */
+/* Brand gradient styles — colors injected via BrandingCssInjector */
+.brand-gradient,
 .hsa-gradient {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-gradient-from, #7038BE) 0%, var(--brand-gradient-to, #42C4BE) 100%);
 }
 
+.brand-gradient-text,
 .hsa-gradient-text {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--brand-gradient-from, #7038BE) 0%, var(--brand-gradient-to, #42C4BE) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -247,12 +308,19 @@
 }
 
 .card-hover:hover {
-  --tw-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  --tw-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --tw-shadow-colored:
+    0 10px 15px -3px var(--tw-shadow-color),
+    0 4px 6px -4px var(--tw-shadow-color);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
   --tw-scale-x: 1.02;
   --tw-scale-y: 1.02;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y))
+    rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y))
+    scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
 /* Form styles */
@@ -346,18 +414,22 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
-  from { 
-    opacity: 0; 
-    transform: translateY(20px); 
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
-  to { 
-    opacity: 1; 
-    transform: translateY(0); 
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -371,7 +443,7 @@
   .no-print {
     display: none !important;
   }
-  
+
   .print-only {
     display: block !important;
   }
@@ -379,27 +451,31 @@
 
 /* Background Patterns */
 .bg-grid-pattern {
-  background-image: 
+  background-image:
     linear-gradient(to right, hsl(var(--border) / 0.3) 1px, transparent 1px),
     linear-gradient(to bottom, hsl(var(--border) / 0.3) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
 .bg-dot-pattern {
-  background-image: radial-gradient(circle, hsl(var(--border) / 0.3) 1px, transparent 1px);
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--border) / 0.3) 1px,
+    transparent 1px
+  );
   background-size: 20px 20px;
 }
 
 /* Soft Shadows */
 .shadow-card-soft {
-  box-shadow: 
-    0 1px 3px 0 rgb(0 0 0 / 0.02), 
+  box-shadow:
+    0 1px 3px 0 rgb(0 0 0 / 0.02),
     0 1px 2px -1px rgb(0 0 0 / 0.02);
 }
 
 .shadow-card-soft:hover {
-  box-shadow: 
-    0 10px 15px -3px rgb(0 0 0 / 0.05), 
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.05),
     0 4px 6px -4px rgb(0 0 0 / 0.05);
 }
 
@@ -430,7 +506,11 @@
 
 /* Text Gradients */
 .text-gradient {
-  background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary) / 0.7) 100%);
+  background: linear-gradient(
+    135deg,
+    hsl(var(--primary)) 0%,
+    hsl(var(--primary) / 0.7) 100%
+  );
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -445,11 +525,18 @@
 }
 
 .card-interactive:hover {
-  --tw-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  --tw-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --tw-shadow-colored:
+    0 10px 15px -3px var(--tw-shadow-color),
+    0 4px 6px -4px var(--tw-shadow-color);
+  box-shadow:
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
   --tw-translate-y: -0.125rem;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y))
+    rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y))
+    scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
 /* Shimmer Loading Effect */
@@ -476,7 +563,8 @@
 
 /* Pulse Animation */
 @keyframes pulse-soft {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -490,13 +578,28 @@
 
 /* Wiggle Animation for Notifications */
 @keyframes wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  15% { transform: rotate(-12deg); }
-  30% { transform: rotate(10deg); }
-  45% { transform: rotate(-8deg); }
-  60% { transform: rotate(6deg); }
-  75% { transform: rotate(-4deg); }
-  90% { transform: rotate(2deg); }
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(-12deg);
+  }
+  30% {
+    transform: rotate(10deg);
+  }
+  45% {
+    transform: rotate(-8deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+  90% {
+    transform: rotate(2deg);
+  }
 }
 
 .animate-wiggle {

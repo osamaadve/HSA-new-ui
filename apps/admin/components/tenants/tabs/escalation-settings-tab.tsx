@@ -2,13 +2,13 @@
 
 import { useState, useEffect } from "react"
 import { Loader2, Settings, Save, AlertTriangle, Check, X } from "lucide-react"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
 import { useToast } from "@/components/ui/use-toast"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -63,6 +63,8 @@ interface EscalationSettingsTabProps {
 
 export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.escalations')
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [confirmDisableOpen, setConfirmDisableOpen] = useState(false)
@@ -148,7 +150,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
 
             // Convert matrix to allowed_paths format
             const allowed_paths = Object.entries(matrix)
-                .filter(([_, targets]) => (targets as Set<string>).size > 0)
+                .filter(([targets]) => (targets as Set<string>).size > 0)
                 .map(([from, targets]) => ({
                     from,
                     to: Array.from(targets as Set<string>),
@@ -251,11 +253,13 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                         إدارة سياسات التصعيد ومصفوفة المسارات المسموحة
                     </p>
                 </div>
-                <Button onClick={handleSave} disabled={saving}>
-                    {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                    <Save className="ml-2 h-4 w-4" />
-                    حفظ الإعدادات
-                </Button>
+                {canEdit && (
+                    <Button onClick={handleSave} disabled={saving}>
+                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        <Save className="ml-2 h-4 w-4" />
+                        حفظ الإعدادات
+                    </Button>
+                )}
             </div>
 
             {/* Global Settings Card */}
@@ -281,6 +285,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                         <Switch
                             checked={settings.escalation_enabled}
                             onCheckedChange={handleToggleEnabled}
+                            disabled={!canEdit}
                         />
                     </div>
 

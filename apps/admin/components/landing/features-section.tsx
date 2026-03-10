@@ -9,6 +9,7 @@ import {
     BarChart3,
     ShieldCheck
 } from 'lucide-react'
+import { useBranding } from '@/lib/branding/branding-context'
 
 const features = [
     {
@@ -50,16 +51,17 @@ const features = [
 ]
 
 export function FeaturesSection() {
+    const { branding } = useBranding()
+
     return (
         <SectionContainer id="features" className="bg-background/50" >
             <div className="text-center max-w-3xl mx-auto mb-16" dir="rtl">
                 <FadeIn>
                     <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4 font-sans">
-                        صُمم لتحقيق <GradientText>التميز التشغيلي</GradientText>
+                        {branding.landing_features_heading || 'صُمم لتحقيق'} <GradientText>{'التميز التشغيلي'}</GradientText>
                     </h2>
                     <p className="text-lg text-muted-foreground font-sans">
-                        مجموعة شاملة من الأدوات المصممة لتبسيط الدعم،
-                        تحسين الجودة، وتمكين فريقك.
+                        {branding.landing_features_description || 'مجموعة شاملة من الأدوات المصممة لتبسيط الدعم، تحسين الجودة، وتمكين فريقك.'}
                     </p>
                 </FadeIn>
             </div>

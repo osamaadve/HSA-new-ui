@@ -460,7 +460,7 @@ export function WhatsAppConfigDialog({
                                             <Label>Verify Token</Label>
                                             <Input
                                                 dir="ltr"
-                                                placeholder="hsa_whatsapp_verify"
+                                                placeholder="ES_whatsapp_verify"
                                                 value={config.config.verify_token || ""}
                                                 onChange={(e) => setConfig({
                                                     ...config,

@@ -1,5 +1,5 @@
 // =====================================================
-// HSA HOOKS MODULE EXPORTS
+// ES HOOKS MODULE EXPORTS
 // =====================================================
 
 // Admin permissions hook (granular system admin permissions)

@@ -21,8 +21,9 @@ const createServiceSchema = z.object({
     })).optional().default([]),
     legal_reference: z.string().optional().nullable(),
     category_id: z.string().uuid().optional().nullable(),
+    display_order: z.number().int().nonnegative().optional().nullable(),
     is_active: z.boolean().optional().default(true),
-    // New fields for Product & Service Display
+    // Media fields for Product & Service Display
     thumbnail_url: z.string().url().optional().nullable(),
     images: z.array(z.object({
         url: z.string().url(),

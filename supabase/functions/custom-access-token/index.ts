@@ -1,5 +1,5 @@
 // =====================================================
-// HSA CUSTOM JWT ACCESS TOKEN HOOK
+// ES CUSTOM JWT ACCESS TOKEN HOOK
 // =====================================================
 // This Edge Function automatically adds tenant context
 // to JWT access tokens for multi-tenant authentication

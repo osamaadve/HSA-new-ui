@@ -30,7 +30,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { Tenant } from "@/lib/types/tenant"
 import { TenantStatusBadge } from "@/components/tenants/tenant-status-badge"
 import { TenantActions } from "@/components/tenants/tenant-actions"
-import { EditTenantModal } from "@/components/tenants/edit-tenant-modal"
+// EditTenantModal disabled - import removed
 import { TenantSettingsSidebar, getVisibleTabs } from "@/components/tenants/tenant-settings-sidebar"
 import { TenantSettingsMobileNav } from "@/components/tenants/tenant-settings-mobile-nav"
 
@@ -67,7 +67,7 @@ export default function TenantDetailPage() {
     const { toast } = useToast()
     const [tenant, setTenant] = useState<Tenant | null>(null)
     const [loading, setLoading] = useState(true)
-    const [editModalOpen, setEditModalOpen] = useState(false)
+    // Edit modal disabled - state removed
     const [activeTab, setActiveTab] = useState<string>("overview")
     
     // Permission-based tab filtering
@@ -103,9 +103,7 @@ export default function TenantDetailPage() {
     }, [params.id, fetchTenant])
 
     useEffect(() => {
-        if (searchParams.get("edit") === "true") {
-            setEditModalOpen(true)
-        }
+        // Edit tenant modal is disabled - skip edit=true handling
         // Sync tab from URL
         const tab = searchParams.get("tab")
         if (tab) {
@@ -308,7 +306,7 @@ export default function TenantDetailPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>كتالوج الخدمات</CardTitle>
-                            <CardDescription>إدارة كتالوج الخدمات الحكومية والمدنية</CardDescription>
+                            <CardDescription>إدارة كتالوج الخدمات</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <Suspense fallback={<TabLoadingSkeleton />}>
@@ -447,19 +445,7 @@ export default function TenantDetailPage() {
                 </div>
             </div>
 
-            <EditTenantModal
-                tenant={tenant}
-                open={editModalOpen}
-                onOpenChange={(open) => {
-                    setEditModalOpen(open)
-                    if (!open) {
-                        const newSearchParams = new URLSearchParams(searchParams.toString())
-                        newSearchParams.delete("edit")
-                        router.replace(`/tenants/${tenant.id}?${newSearchParams.toString()}`)
-                    }
-                }}
-                onSuccess={fetchTenant}
-            />
+            {/* Edit Tenant Modal - Disabled */}
         </>
     )
 }

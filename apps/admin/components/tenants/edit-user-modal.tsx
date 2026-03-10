@@ -211,7 +211,6 @@ export function EditUserModal({
                                             <SelectItem value="customer">عميل</SelectItem>
                                             <SelectItem value="support_agent">وكيل دعم</SelectItem>
                                             <SelectItem value="support_manager">مدير دعم</SelectItem>
-                                            <SelectItem value="system_admin">مسؤول نظام</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <FormMessage />
@@ -219,26 +218,28 @@ export function EditUserModal({
                             )}
                         />
 
-                        <FormField
-                            control={form.control}
-                            name="team_id"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>معرف الفريق (اختياري)</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            placeholder="معرف الفريق"
-                                            {...field}
-                                            value={field.value || ""}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        اتركه فارغاً لإزالة تعيين الفريق
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {form.watch("role") !== "customer" && (
+                            <FormField
+                                control={form.control}
+                                name="team_id"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>معرف الفريق (اختياري)</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="معرف الفريق"
+                                                {...field}
+                                                value={field.value || ""}
+                                            />
+                                        </FormControl>
+                                        <FormDescription>
+                                            اتركه فارغاً لإزالة تعيين الفريق
+                                        </FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
 
                         <FormField
                             control={form.control}
@@ -300,17 +301,17 @@ export function EditUserModal({
                             name="district_id"
                             render={({ field }) => (
                                 <FormItem className="col-span-1 md:col-span-2">
-                                    <FormLabel>المديرية (اختياري)</FormLabel>
+                                    <FormLabel>المنطقة (اختياري)</FormLabel>
                                     <FormControl>
                                         <DistrictSelect
                                             tenantId={tenant.id}
                                             value={field.value}
                                             onValueChange={field.onChange}
-                                            placeholder="اختر المديرية"
+                                            placeholder="اختر المنطقة"
                                         />
                                     </FormControl>
                                     <FormDescription>
-                                        المديرية/المنطقة الجغرافية للمستخدم
+                                        المنطقة/المنطقة الجغرافية للمستخدم
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>

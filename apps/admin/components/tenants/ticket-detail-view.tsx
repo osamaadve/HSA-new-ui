@@ -376,7 +376,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2 text-sm">
                                             <MapPin className="h-4 w-4 text-muted-foreground" />
-                                            <span className="font-medium">المديرية</span>
+                                            <span className="font-medium">المنطقة</span>
                                         </div>
                                         <div className="mr-6">
                                             <Badge variant="outline">{ticket.district_name}</Badge>

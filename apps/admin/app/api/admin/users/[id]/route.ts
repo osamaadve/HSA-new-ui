@@ -1,5 +1,5 @@
 // =====================================================
-// HSA GLOBAL SINGLE USER MANAGEMENT API
+// ES GLOBAL SINGLE USER MANAGEMENT API
 // =====================================================
 // Get, Update, Delete individual users across tenants
 // System administrators only

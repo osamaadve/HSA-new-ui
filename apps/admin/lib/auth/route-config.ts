@@ -1,5 +1,5 @@
 // =====================================================
-// HSA ROUTE CONFIGURATION
+// ES ROUTE CONFIGURATION
 // =====================================================
 // Defines which routes are accessible by which roles
 // =====================================================

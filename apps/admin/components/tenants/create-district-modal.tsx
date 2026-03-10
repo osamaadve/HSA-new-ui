@@ -77,12 +77,12 @@ export function CreateDistrictModal({
             const data = await response.json()
 
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "فشل في إنشاء المديرية")
+                throw new Error(data.error || "فشل في إنشاء المنطقة")
             }
 
             toast({
                 title: "تم الإنشاء",
-                description: "تم إنشاء المديرية بنجاح",
+                description: "تم إنشاء المنطقة بنجاح",
             })
 
             form.reset()
@@ -178,7 +178,7 @@ export function CreateDistrictModal({
                                     <div className="space-y-0.5">
                                         <FormLabel>نشط</FormLabel>
                                         <FormDescription>
-                                            هل هذه المديرية نشطة ومتاحة للاختيار؟
+                                            هل هذه المنطقة نشطة ومتاحة للاختيار؟
                                         </FormDescription>
                                     </div>
                                     <FormControl>

@@ -45,7 +45,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
         {!isCollapsed && (
           <div>
             <p className="text-sm font-semibold leading-tight text-foreground">
-              نظام HSA للتذاكر
+              نظام ES للتذاكر
             </p>
             <span className="text-xs text-muted-foreground">
               لوحة إدارة متعددة المستأجرين
@@ -142,7 +142,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
             AI
           </span>
           <div>
-            <p className="text-sm font-semibold">نظام HSA</p>
+            <p className="text-sm font-semibold">نظام ES</p>
             <p className="text-xs text-muted-foreground">لوحة الإدارة</p>
           </div>
         </div>

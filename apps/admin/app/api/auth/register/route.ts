@@ -1,5 +1,5 @@
 // =====================================================
-// HSA TENANT-AWARE REGISTRATION API
+// ES TENANT-AWARE REGISTRATION API
 // =====================================================
 // API route for secure tenant-aware user registration
 // with invitation validation and proper tenant mapping

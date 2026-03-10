@@ -101,12 +101,12 @@ export function EditDistrictModal({
             const data = await response.json()
 
             if (!response.ok || !data.success) {
-                throw new Error(data.error || "فشل في تحديث المديرية")
+                throw new Error(data.error || "فشل في تحديث المنطقة")
             }
 
             toast({
                 title: "تم التحديث",
-                description: "تم تحديث المديرية بنجاح",
+                description: "تم تحديث المنطقة بنجاح",
             })
 
             onOpenChange(false)
@@ -126,9 +126,9 @@ export function EditDistrictModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>تعديل المديرية</DialogTitle>
+                    <DialogTitle>تعديل المنطقة</DialogTitle>
                     <DialogDescription>
-                        تعديل بيانات المديرية "{district.name_ar}"
+                        تعديل بيانات المنطقة "{district.name_ar}"
                     </DialogDescription>
                 </DialogHeader>
 
@@ -198,7 +198,7 @@ export function EditDistrictModal({
                                     <div className="space-y-0.5">
                                         <FormLabel>نشط</FormLabel>
                                         <FormDescription>
-                                            هل هذه المديرية نشطة؟
+                                            هل هذه المنطقة نشطة؟
                                         </FormDescription>
                                     </div>
                                     <FormControl>

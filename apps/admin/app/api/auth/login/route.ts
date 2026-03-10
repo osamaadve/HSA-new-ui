@@ -1,5 +1,5 @@
 // =====================================================
-// HSA LOGIN API WITH SECURITY
+// ES LOGIN API WITH SECURITY
 // =====================================================
 // Secure login endpoint with account lockout, rate limiting,
 // CSRF protection, and persistent session management

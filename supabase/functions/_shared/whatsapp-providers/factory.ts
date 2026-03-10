@@ -103,7 +103,7 @@ export function createProviderFromChannelConfig(channelConfig: {
                     phoneNumberId: config.phone_number_id as string || '',
                     accessToken: config.access_token as string || '',
                     businessAccountId: config.business_account_id as string || '',
-                    verifyToken: config.verify_token as string || 'hsa_whatsapp_verify',
+                    verifyToken: config.verify_token as string || 'ES_whatsapp_verify',
                     webhookSecret: webhook_secret,
                 }
 

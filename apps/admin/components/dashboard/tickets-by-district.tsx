@@ -59,7 +59,7 @@ export function TicketsByDistrict({
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <MapPin className="h-4 w-4" />
-                        التذاكر حسب المديرية
+                        التذاكر حسب المنطقة
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -77,7 +77,7 @@ export function TicketsByDistrict({
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <MapPin className="h-4 w-4" />
-                        التذاكر حسب المديرية
+                        التذاكر حسب المنطقة
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -96,7 +96,7 @@ export function TicketsByDistrict({
             <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <MapPin className="h-4 w-4" />
-                    التذاكر حسب المديرية
+                    التذاكر حسب المنطقة
                     <span className="text-xs text-muted-foreground font-normal mr-auto">
                         آخر 30 يوم
                     </span>

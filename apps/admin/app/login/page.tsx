@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
+import { useBranding } from '@/lib/branding/branding-context'
 import { useToast } from '@/app/providers'
 import { formatLockoutTime } from '@/lib/security/account-lockout'
 import { getDefaultPathForRole } from '@/lib/auth/route-config'
@@ -34,6 +35,7 @@ export default function LoginPage() {
   const { signIn, user, loading: authLoading } = useAuth()
   const { tenant } = useTenant()
   const { companyName, primaryColor } = useTenantBranding()
+  const { branding } = useBranding()
   const { showToast } = useToast()
 
   // ✅ AUTH GUARD: Redirect authenticated users away from login page
@@ -114,7 +116,7 @@ export default function LoginPage() {
         // This forces a full page load which ensures cookies are properly read
         window.location.href = redirectTo
       }
-    } catch (error) {
+    } catch {
       showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setLoading(false)
@@ -138,7 +140,7 @@ export default function LoginPage() {
         const result = await response.json()
         showToast(result.error || 'Failed to resend verification email', 'error')
       }
-    } catch (error) {
+    } catch {
       showToast('Failed to resend verification email', 'error')
     }
   }
@@ -178,15 +180,15 @@ export default function LoginPage() {
           {/* Logo */}
           <div className="flex flex-row items-center justify-center gap-4 mb-6">
             <div className="relative shrink-0">
-              <img src="/branding/logo-gradient-d.svg" className={cn("block dark:hidden h-12 w-auto")} alt="Maded Logo" />
-              <img src="/branding/logo-gradient-w.svg" className={cn("hidden dark:block h-12 w-auto")} alt="Maded Logo" />
+              <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
+              <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
             <div className="flex flex-col items-start dark:items-start text-right">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
-                منصـة مدد
+                {branding.platform_name}
               </h1>
               <span className="text-sm font-medium text-muted-foreground/90 tracking-wider mt-1 block">
-                الادارة الذكيــــــــــــــــة
+                {branding.tagline}
               </span>
             </div>
           </div>
@@ -339,7 +341,7 @@ export default function LoginPage() {
       {/* Footer */}
       <div className="absolute bottom-4 left-0 right-0 text-center">
         <p className="text-xs text-muted-foreground">
-          مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+          {branding.powered_by_text}
         </p>
         {tenant && (
           <p className="text-xs text-muted-foreground/70 mt-1">

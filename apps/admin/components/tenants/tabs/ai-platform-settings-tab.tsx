@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -113,6 +114,8 @@ const CHANNEL_ICONS: Record<string, React.ReactNode> = {
 
 export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.ai_channels_edit')
     const [channels, setChannels] = useState<ChannelCard[]>([
         { id: "web", name: "Web Portal", nameAr: "البوابة الإلكترونية", icon: CHANNEL_ICONS.web, category: "internal", aiEnabled: true, loading: true },
         { id: "whatsapp", name: "WhatsApp", nameAr: "واتساب", icon: CHANNEL_ICONS.whatsapp, category: "social_media", aiEnabled: true, loading: true },
@@ -367,7 +370,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                     <Switch
                                         checked={channel.aiEnabled}
                                         onCheckedChange={(checked) => handleToggleAI(channel.id, checked)}
-                                        disabled={channel.loading}
+                                        disabled={channel.loading || !canEdit}
                                     />
                                 </div>
                             </CardHeader>
@@ -406,10 +409,10 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                     variant="outline"
                                     className="w-full"
                                     onClick={() => handleOpenSettings(channel.id)}
-                                    disabled={channel.loading}
+                                    disabled={channel.loading || !canEdit}
                                 >
                                     <Settings2 className="h-4 w-4 mr-2" />
-                                    تخصيص
+                                    {canEdit ? "تخصيص" : "عرض"}
                                 </Button>
                             </CardFooter>
                         </Card>

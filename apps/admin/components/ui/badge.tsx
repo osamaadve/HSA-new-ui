@@ -81,7 +81,7 @@ function Badge({
   )
 }
 
-// Specialized badge components for HSA system
+// Specialized badge components for ES system
 interface StatusBadgeProps extends Omit<BadgeProps, 'variant'> {
   status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed' | 'active' | 'inactive' | 'suspended'
 }

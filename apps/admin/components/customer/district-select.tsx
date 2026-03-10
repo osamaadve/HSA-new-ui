@@ -21,7 +21,7 @@ interface CustomerDistrictSelectProps {
 export function CustomerDistrictSelect({
     value,
     onValueChange,
-    placeholder = "اختر المديرية",
+    placeholder = "اختر المنطقة",
     disabled = false,
     className = "",
 }: CustomerDistrictSelectProps) {
@@ -56,7 +56,7 @@ export function CustomerDistrictSelect({
         <div className={`space-y-1.5 ${className}`}>
             <label className="text-sm flex items-center gap-1 text-foreground">
                 <MapPin className="h-3.5 w-3.5" />
-                المديرية
+                المنطقة
             </label>
             <select
                 value={value || ""}

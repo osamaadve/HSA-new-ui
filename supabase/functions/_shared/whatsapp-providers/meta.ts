@@ -70,7 +70,7 @@ export class MetaCloudProvider implements WhatsAppProvider {
         this.phoneNumberId = config.phoneNumberId
         this.accessToken = config.accessToken
         this.appSecret = config.webhookSecret || ''
-        this.verifyToken = config.verifyToken || 'hsa_whatsapp_verify'
+        this.verifyToken = config.verifyToken || 'ES_whatsapp_verify'
     }
 
     // =====================================================

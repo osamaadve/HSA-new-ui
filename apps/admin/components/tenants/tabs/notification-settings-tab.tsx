@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Bell, Mail, MessageSquare, Smartphone } from "lucide-react"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,6 +57,8 @@ const NOTIFICATION_EVENTS = [
 
 export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabProps) {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.notifications')
     const [loading, setLoading] = useState(false)
     const [settings, setSettings] = useState<NotificationSettings>({
         email_enabled: true,
@@ -170,6 +173,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                         <Switch
                             id="email-enabled"
                             checked={settings.email_enabled}
+                            disabled={!canEdit}
                             onCheckedChange={(checked) =>
                                 setSettings({ ...settings, email_enabled: checked })
                             }
@@ -187,6 +191,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                         setSettings({ ...settings, email_from_name: e.target.value })
                                     }
                                     placeholder="فريق الدعم"
+                                    disabled={!canEdit}
                                 />
                             </div>
 
@@ -200,6 +205,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                         setSettings({ ...settings, email_from_address: e.target.value })
                                     }
                                     placeholder="support@example.com"
+                                    disabled={!canEdit}
                                 />
                             </div>
 
@@ -213,6 +219,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                                         setSettings({ ...settings, email_reply_to: e.target.value })
                                     }
                                     placeholder="support@example.com"
+                                    disabled={!canEdit}
                                 />
                             </div>
 
@@ -253,6 +260,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                             onCheckedChange={(checked) =>
                                 setSettings({ ...settings, in_app_enabled: checked })
                             }
+                            disabled={!canEdit}
                         />
                     </div>
 
@@ -305,6 +313,7 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
                             onCheckedChange={(checked) =>
                                 setSettings({ ...settings, slack_enabled: checked })
                             }
+                            disabled={!canEdit}
                         />
                     </div>
 
@@ -477,11 +486,13 @@ export function NotificationSettingsTab({ tenantId }: NotificationSettingsTabPro
             </Card>
 
             {/* Save Button */}
-            <div className="flex justify-end gap-2">
-                <Button onClick={handleSave} disabled={loading}>
-                    {loading ? "جاري الحفظ..." : "حفظ إعدادات الإشعارات"}
-                </Button>
-            </div>
+            {canEdit && (
+                <div className="flex justify-end gap-2">
+                    <Button onClick={handleSave} disabled={loading}>
+                        {loading ? "جاري الحفظ..." : "حفظ إعدادات الإشعارات"}
+                    </Button>
+                </div>
+            )}
         </div>
     )
 }

@@ -1,5 +1,5 @@
 // =====================================================
-// HSA TENANT INVITATIONS API
+// ES TENANT INVITATIONS API
 // =====================================================
 // API routes for managing tenant invitations
 // =====================================================

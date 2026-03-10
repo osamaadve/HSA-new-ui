@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
 
@@ -72,7 +72,7 @@ export const GET = withManagerContext(async (request, context) => {
     const hasMore = (page * limit) < total
 
     return NextResponse.json({
-      data: users.map(({ total_count, ...user }: { total_count: number; [key: string]: unknown }) => user),
+      data: users.map(({...user }: { total_count: number; [key: string]: unknown }) => user),
       meta: {
         total,
         page,
@@ -191,7 +191,7 @@ export const POST = withManagerContext(async (request, context) => {
     }
 
     // Create auth user after database record (for better error handling)
-    const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
+    const { error: authError } = await supabase.auth.admin.createUser({
       email: email.toLowerCase(),
       password: password || Math.random().toString(36).slice(-12),
       email_confirm: true,
@@ -209,7 +209,7 @@ export const POST = withManagerContext(async (request, context) => {
         body: {
           type: 'custom',
           recipients: [data.id],
-          subject: `Welcome to ${process.env.NEXT_PUBLIC_APP_NAME || 'HSA System'}`,
+          subject: `Welcome to ${process.env.NEXT_PUBLIC_APP_NAME || 'Enova Platform'}`,
           content: `Hello ${name}, your account has been created. ${!password ? 'Please check your email for password reset instructions.' : ''}`,
           channels: ['email'],
           priority: 'medium'

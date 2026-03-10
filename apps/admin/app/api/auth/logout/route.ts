@@ -1,5 +1,5 @@
 // =====================================================
-// HSA LOGOUT API WITH SESSION CLEANUP
+// ES LOGOUT API WITH SESSION CLEANUP
 // =====================================================
 // Secure logout endpoint with proper session termination
 // and audit logging

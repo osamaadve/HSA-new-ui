@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSchemaContext } from '@/lib/api/with-schema-context'
 
@@ -91,11 +91,11 @@ export const POST = withSchemaContext(async (request, context) => {
   allowedRoles: ['system_admin', 'support_manager', 'support_agent', 'customer'],
 })
 
-function buildTranscriptHtml(messages: { role: string; content: string; created_at: string }[], subject?: string): string {
+function buildTranscriptHtml(messages: { role: string; content: string; created_at: string }[], subject?: string, brandColor?: string): string {
   const messageRows = messages.map(msg => {
     const role = msg.role === 'user' ? '👤 أنت' : '🤖 المساعد الذكي'
     const time = new Date(msg.created_at).toLocaleTimeString('ar-SA')
-    const bgColor = msg.role === 'user' ? '#3B82F6' : '#f3f4f6'
+    const bgColor = msg.role === 'user' ? (brandColor || '#3B82F6') : '#f3f4f6'
     const textColor = msg.role === 'user' ? 'white' : '#1f2937'
 
     return `

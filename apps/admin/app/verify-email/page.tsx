@@ -5,10 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { useSecureFetch } from '@/lib/security/csrf-provider'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export default function VerifyEmailPage() {
   const [verificationStatus, setVerificationStatus] = useState<'loading' | 'success' | 'error' | 'expired'>('loading')
@@ -24,6 +25,7 @@ export default function VerifyEmailPage() {
 
   const { tenant } = useTenant()
   const { logo, companyName, primaryColor } = useTenantBranding()
+  const { branding } = useBranding()
   const { showToast } = useToast()
   const secureFetch = useSecureFetch() // ✅ CSRF-protected fetch
 
@@ -75,7 +77,7 @@ export default function VerifyEmailPage() {
         }
         setErrorMessage(result.error || 'Email verification failed')
       }
-    } catch (error) {
+    } catch {
       setVerificationStatus('error')
       setErrorMessage('An unexpected error occurred during verification')
     }
@@ -129,7 +131,7 @@ export default function VerifyEmailPage() {
         setVerificationStatus('error')
         setErrorMessage(result.error || 'Email verification failed')
       }
-    } catch (error) {
+    } catch {
       setVerificationStatus('error')
       setErrorMessage('Invalid verification link')
     }
@@ -160,7 +162,7 @@ export default function VerifyEmailPage() {
       } else {
         showToast(result.error || 'Failed to resend verification email', 'error')
       }
-    } catch (error) {
+    } catch {
       showToast('An unexpected error occurred. Please try again.', 'error')
     } finally {
       setResendLoading(false)
@@ -241,7 +243,7 @@ export default function VerifyEmailPage() {
           {/* Footer */}
           <div className="text-center">
             <p className="text-xs text-gray-500">
-              مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+              {branding.powered_by_text}
             </p>
             {tenant && (
               <p className="text-xs text-gray-400 mt-1">
@@ -343,7 +345,7 @@ export default function VerifyEmailPage() {
         {/* Footer */}
         <div className="text-center">
           <p className="text-xs text-gray-500">
-            مُشغل بواسطة نظام HSA - منصة دعم متعددة المستأجرين
+            مُشغل بواسطة نظام ES - منصة دعم متعددة المستأجرين
           </p>
           {tenant && (
             <p className="text-xs text-gray-400 mt-1">

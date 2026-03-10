@@ -17,12 +17,14 @@ import {
   Timer,
   Megaphone,
   Contact2,
-  MessageCircle,
-  Instagram,
-  Send,
-  Music2,
+  // TEMPORARILY HIDDEN: Social media icons - uncomment when re-enabling
+  // MessageCircle,
+  // Instagram,
+  // Send,
+  // Music2,
   Brain,
   Bot,
+  Palette,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -72,6 +74,12 @@ export const systemAdminNavigation: NavigationItem[] = [
     icon: Brain,
     permission: "ai_settings.view",
   },
+  {
+    label: "الهوية البصرية",
+    href: "/settings/branding",
+    icon: Palette,
+    permission: "settings.view",
+  },
 ]
 
 export const supportManagerNavigation: NavigationItem[] = [
@@ -104,7 +112,7 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "محادثات الذكاء الاصطناعي",
     href: "/manager-ai-conversations",
     icon: Bot,
-    status: "new",
+    status: "experimental",
   },
   {
     label: "البث",
@@ -146,32 +154,33 @@ export const supportManagerNavigation: NavigationItem[] = [
     href: "/manager-analytics",
     icon: BarChart3,
   },
-  {
-    label: "واتساب",
-    href: "/manager-whatsapp-settings",
-    icon: MessageCircle,
-  },
-  {
-    label: "ماسنجر",
-    href: "/manager-messenger-settings",
-    icon: MessageSquare,
-  },
-  {
-    label: "انستجرام",
-    href: "/manager-instagram-settings",
-    icon: Instagram,
-  },
-  {
-    label: "تليجرام",
-    href: "/manager-telegram-settings",
-    icon: Send,
-  },
-  {
-    label: "تيك توك",
-    href: "/manager-tiktok-settings",
-    icon: Music2,
-    status: "new",
-  },
+  // TEMPORARILY HIDDEN: Social media integrations until production ready
+  // {
+  //   label: "واتساب",
+  //   href: "/manager-whatsapp-settings",
+  //   icon: MessageCircle,
+  // },
+  // {
+  //   label: "ماسنجر",
+  //   href: "/manager-messenger-settings",
+  //   icon: MessageSquare,
+  // },
+  // {
+  //   label: "انستجرام",
+  //   href: "/manager-instagram-settings",
+  //   icon: Instagram,
+  // },
+  // {
+  //   label: "تليجرام",
+  //   href: "/manager-telegram-settings",
+  //   icon: Send,
+  // },
+  // {
+  //   label: "تيك توك",
+  //   href: "/manager-tiktok-settings",
+  //   icon: Music2,
+  //   status: "new",
+  // },
 ]
 
 export const supportAgentNavigation: NavigationItem[] = [
@@ -194,7 +203,7 @@ export const supportAgentNavigation: NavigationItem[] = [
     label: "محادثات الذكاء الاصطناعي",
     href: "/agent-ai-conversations",
     icon: Bot,
-    status: "new",
+    status: "experimental",
   },
   {
     label: "طلبات التمديد",

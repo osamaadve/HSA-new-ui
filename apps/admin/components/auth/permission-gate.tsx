@@ -1,7 +1,7 @@
 'use client'
 
 // =====================================================
-// HSA PERMISSION GATE COMPONENT
+// ES PERMISSION GATE COMPONENT
 // =====================================================
 // Declarative component for conditional rendering based on permissions
 // =====================================================

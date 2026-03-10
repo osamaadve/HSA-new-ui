@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react"
 import { useForm, useFieldArray, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { z } from "zod"
 import { Loader2, Plus, X, Image, Star, Video, Trash2 } from "lucide-react"
 
 import {
@@ -37,56 +36,14 @@ import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/components/ui/use-toast"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-
-const SECTION_CODES = [
-    { value: "traffic", label: "المرور والنقل" },
-    { value: "civil_id", label: "الأحوال المدنية" },
-    { value: "real_estate", label: "العقارات والمساحة" },
-    { value: "labor", label: "العمل والشؤون الاجتماعية" },
-    { value: "health", label: "الصحة" },
-    { value: "education", label: "التعليم" },
-    { value: "commerce", label: "التجارة والصناعة" },
-    { value: "general", label: "خدمات عامة" },
-]
-
-const formSchema = z.object({
-    section_code: z.string().min(2, "القسم مطلوب").max(20),
-    section_name_ar: z.string().min(2, "اسم القسم مطلوب").max(100),
-    service_name_ar: z.string().min(2, "اسم الخدمة مطلوب").max(200),
-    description_ar: z.string().optional().nullable(),
-    agency_name_ar: z.string().max(200).optional().nullable(),
-    conditions: z.array(z.object({ value: z.string() })).default([]),
-    required_documents: z.array(z.object({ value: z.string() })).default([]),
-    fees_text: z.string().max(100).optional().nullable(),
-    fees_amount: z.coerce.number().int().optional().nullable(),
-    duration_text: z.string().max(100).optional().nullable(),
-    duration_hours: z.coerce.number().int().optional().nullable(),
-    workflow: z.array(z.object({
-        step: z.coerce.number(),
-        text: z.string()
-    })).default([]),
-    legal_reference: z.string().optional().nullable(),
-    category_id: z.string().uuid().optional().nullable(),
-    is_active: z.boolean().default(true),
-    // Media fields
-    thumbnail_url: z.string().url().optional().nullable().or(z.literal("")),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        alt_en: z.string().optional(),
-        order: z.coerce.number().optional()
-    })).default([]),
-    video_url: z.string().url().optional().nullable().or(z.literal("")),
-    gallery_enabled: z.boolean().default(true),
-    is_featured: z.boolean().default(false),
-})
-
-type FormValues = z.infer<typeof formSchema>
-
-interface Category {
-    id: string
-    name: string
-}
+import {
+    createServiceSchema,
+    createServiceDefaults,
+    formValuesToPayload,
+    type CreateServiceFormValues,
+    type SectionOption,
+    type Category,
+} from "@/lib/validations/service-catalog"
 
 interface CreateServiceModalProps {
     tenantId: string
@@ -104,32 +61,11 @@ export function CreateServiceModal({
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
     const [categories, setCategories] = useState<Category[]>([])
+    const [availableSections, setAvailableSections] = useState<SectionOption[]>([])
 
-    const form = useForm<FormValues>({
-        resolver: zodResolver(formSchema) as Resolver<FormValues>,
-        defaultValues: {
-            section_code: "",
-            section_name_ar: "",
-            service_name_ar: "",
-            description_ar: "",
-            agency_name_ar: "",
-            conditions: [],
-            required_documents: [],
-            fees_text: "",
-            fees_amount: null,
-            duration_text: "",
-            duration_hours: null,
-            workflow: [],
-            legal_reference: "",
-            category_id: null,
-            is_active: true,
-            // Media defaults
-            thumbnail_url: "",
-            images: [],
-            video_url: "",
-            gallery_enabled: true,
-            is_featured: false,
-        },
+    const form = useForm<CreateServiceFormValues>({
+        resolver: zodResolver(createServiceSchema) as Resolver<CreateServiceFormValues>,
+        defaultValues: createServiceDefaults,
     })
 
     const { fields: conditionFields, append: appendCondition, remove: removeCondition } = useFieldArray({
@@ -152,7 +88,7 @@ export function CreateServiceModal({
         name: "images"
     })
 
-    // Fetch categories for linking
+    // Fetch categories and sections for linking
     useEffect(() => {
         const fetchCategories = async () => {
             try {
@@ -167,31 +103,51 @@ export function CreateServiceModal({
                 console.error("Failed to fetch categories:", error)
             }
         }
+        
+        const fetchSections = async () => {
+            try {
+                const response = await fetch(`/api/admin/tenants/${tenantId}/services`)
+                if (response.ok) {
+                    const data = await response.json()
+                    if (data.success && data.data) {
+                        // Derive unique sections from services
+                        const sectionsMap = new Map<string, string>()
+                        data.data.forEach((svc: { section_code: string; section_name_ar: string }) => {
+                            if (!sectionsMap.has(svc.section_code)) {
+                                sectionsMap.set(svc.section_code, svc.section_name_ar)
+                            }
+                        })
+                        setAvailableSections(
+                            Array.from(sectionsMap.entries()).map(([value, label]) => ({ value, label }))
+                        )
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to fetch sections:", error)
+            }
+        }
+        
         if (open) {
             fetchCategories()
+            fetchSections()
         }
     }, [tenantId, open])
 
     // Auto-fill section name when section code changes
     const handleSectionCodeChange = (value: string) => {
         form.setValue("section_code", value)
-        const section = SECTION_CODES.find(s => s.value === value)
+        const section = availableSections.find(s => s.value === value)
         if (section) {
             form.setValue("section_name_ar", section.label)
         }
     }
 
-    const onSubmit = async (values: FormValues) => {
+    const onSubmit = async (values: CreateServiceFormValues) => {
         try {
             setLoading(true)
 
-            // Transform arrays from {value: string}[] to string[]
-            const payload = {
-                ...values,
-                conditions: values.conditions.map(c => c.value).filter(v => v.trim()),
-                required_documents: values.required_documents.map(d => d.value).filter(v => v.trim()),
-                workflow: values.workflow.filter(w => w.text.trim()),
-            }
+            // Transform form values to API payload
+            const payload = formValuesToPayload(values)
 
             const response = await fetch(`/api/admin/tenants/${tenantId}/services`, {
                 method: "POST",
@@ -261,7 +217,7 @@ export function CreateServiceModal({
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            {SECTION_CODES.map(s => (
+                                                            {availableSections.map(s => (
                                                                 <SelectItem key={s.value} value={s.value}>
                                                                     {s.label}
                                                                 </SelectItem>

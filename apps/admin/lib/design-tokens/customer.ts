@@ -8,40 +8,40 @@
 export const designTokens = {
     // Brand Colors
     colors: {
-        // Primary palette
+        // Primary palette (Enova purple)
         primary: {
-            50: '#EFF6FF',
-            100: '#DBEAFE',
-            200: '#BFDBFE',
-            300: '#93C5FD',
-            400: '#60A5FA',
-            500: '#3B82F6', // Main primary
-            600: '#2563EB',
-            700: '#1D4ED8',
-            800: '#1E40AF',
-            900: '#1E3A8A',
+            50: '#F3EEFA',
+            100: '#E2D6F5',
+            200: '#C5ADEB',
+            300: '#A884E0',
+            400: '#8B5BD6',
+            500: '#7038BE', // Main primary
+            600: '#5F2DA5',
+            700: '#4E238C',
+            800: '#3D1A73',
+            900: '#2C115A',
         },
 
         // Semantic colors
         success: {
             light: '#D1FAE5',
-            DEFAULT: '#10B981',
-            dark: '#059669',
+            DEFAULT: '#2E7D32',
+            dark: '#1B5E20',
         },
         warning: {
-            light: '#FEF3C7',
-            DEFAULT: '#F59E0B',
-            dark: '#D97706',
+            light: '#FFF3E0',
+            DEFAULT: '#F57C00',
+            dark: '#E65100',
         },
         danger: {
-            light: '#FEE2E2',
-            DEFAULT: '#EF4444',
-            dark: '#DC2626',
+            light: '#FFEBEE',
+            DEFAULT: '#D32F2F',
+            dark: '#B71C1C',
         },
         info: {
-            light: '#EDE9FE',
-            DEFAULT: '#8B5CF6',
-            dark: '#7C3AED',
+            light: '#E1F5FE',
+            DEFAULT: '#0288D1',
+            dark: '#01579B',
         },
 
         // Ticket status colors

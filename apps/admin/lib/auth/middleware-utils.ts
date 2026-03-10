@@ -1,5 +1,5 @@
 // =====================================================
-// HSA MIDDLEWARE UTILITIES
+// ES MIDDLEWARE UTILITIES
 // =====================================================
 // Utilities for working with enhanced middleware headers
 // and tenant context in Next.js admin app

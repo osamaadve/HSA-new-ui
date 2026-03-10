@@ -224,10 +224,10 @@ export class SessionManager {
         this.notifyWarning(timeLeft)
       }
 
-      // Check for idle timeout
-      if (this.activityTracker.isIdle(SESSION_CONFIG.idleTimeout)) {
-        await this.handleIdleTimeout()
-      }
+      // ✅ DISABLED: Idle timeout check - handled by Supabase remote config
+      // if (this.activityTracker.isIdle(SESSION_CONFIG.idleTimeout)) {
+      //   await this.handleIdleTimeout()
+      // }
     } catch (error) {
       console.error('Session check error:', error)
     }
@@ -273,20 +273,14 @@ export class SessionManager {
 
   /**
    * Handle idle timeout
+   * ✅ DISABLED: Idle timeout is now disabled - handled by Supabase remote config
    */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   private async handleIdleTimeout() {
-    console.log('User has been idle for too long')
-    
-    // Sign out due to inactivity
-    const client = this.ensureClient()
-    await client.auth.signOut()
-    
-    this.handleSessionExpiry()
-    
-    // Redirect to login with message
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login?error=session_idle'
-    }
+    // ✅ DISABLED: Do not sign out or redirect on idle - this is handled by Supabase remote settings
+    // The idle timeout feature is disabled as per user preference
+    console.log('Idle timeout handler called but disabled')
+    return
   }
 
   /**
@@ -384,7 +378,7 @@ export class SessionManager {
     this.stopMonitoring()
     
     if (typeof window !== 'undefined') {
-      window.location.href = '/login'
+      window.location.href = '/'
     }
   }
 }

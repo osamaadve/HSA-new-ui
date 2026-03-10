@@ -1,78 +1,22 @@
 import './globals.css'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { Readex_Pro, Cairo, Tajawal, Almarai, Noto_Sans_Arabic, Inter, Poppins, Open_Sans, Roboto } from 'next/font/google'
 import { Providers } from './providers'
 import { TenantProvider } from '@/lib/tenant-context'
+import { BrandingProvider } from '@/lib/branding/branding-context'
+import { BrandingCssInjector } from '@/lib/branding/branding-css-injector'
 import { NotificationPermissionBanner } from '@/components/notifications/notification-permission-banner'
 import { PerformanceMonitorDisplay } from '@/components/shared/performance-monitor-display'
 
-// PERFORMANCE: Using next/font/google for all fonts instead of <link> tags
-const readexPro = Readex_Pro({
-  subsets: ['arabic', 'latin'],
-  variable: '--font-readex',
-  display: 'swap',
-})
-
-// Landing page fonts - loaded via next/font for optimization
-const cairo = Cairo({
-  subsets: ['arabic', 'latin'],
-  variable: '--font-cairo',
-  display: 'swap',
-})
-
-const tajawal = Tajawal({
-  subsets: ['arabic', 'latin'],
-  weight: ['300', '400', '500', '700'],
-  variable: '--font-tajawal',
-  display: 'swap',
-})
-
-const almarai = Almarai({
-  subsets: ['arabic'],
-  weight: ['300', '400', '700', '800'],
-  variable: '--font-almarai',
-  display: 'swap',
-})
-
-const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ['arabic'],
-  variable: '--font-noto-arabic',
-  display: 'swap',
-})
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-})
-
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  variable: '--font-poppins',
-  display: 'swap',
-})
-
-const openSans = Open_Sans({
-  subsets: ['latin'],
-  variable: '--font-open-sans',
-  display: 'swap',
-})
-
-const roboto = Roboto({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '700'],
-  variable: '--font-roboto',
-  display: 'swap',
-})
+// FONTS: Using system fonts to avoid build-time network dependency on Google Fonts
+// Google Fonts loaded via CSS @import in globals.css for runtime loading
 
 // SECURITY: Static metadata - dynamic metadata handled via generateMetadata() if needed
 export const metadata: Metadata = {
-  title: 'HSA Admin Dashboard',
-  description: 'Multi-tenant Help Support Assistant Admin Dashboard',
-  keywords: 'support, helpdesk, multi-tenant, admin, dashboard',
-  authors: [{ name: 'HSA Team' }],
+  title: 'منصة اينوفا | الادارة الذكية',
+  description: 'منصة دعم متعددة المستأجرين مدعومة بالذكاء الاصطناعي',
+  keywords: 'support, helpdesk, multi-tenant, admin, dashboard, اينوفا, دعم',
+  authors: [{ name: 'Enova Platform' }],
 }
 
 export const viewport = {
@@ -179,25 +123,28 @@ export default function RootLayout({
         <meta httpEquiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
 
         {/* PWA meta tags */}
-        <meta name="theme-color" content="#3b82f6" />
+        <meta name="theme-color" content="#7038BE" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </head>
-      <body className={`font-sans antialiased ${readexPro.variable} ${cairo.variable} ${tajawal.variable} ${almarai.variable} ${notoSansArabic.variable} ${inter.variable} ${poppins.variable} ${openSans.variable} ${roboto.variable}`}>
+      <body className="font-sans antialiased">
         <Providers>
-          <TenantProvider initialTenant={tenantData}>
-            {children}
-            <div data-notification-banner>
-              <NotificationPermissionBanner />
-            </div>
-            {/* SECURITY: Only render performance monitor in development */}
-            {process.env.NODE_ENV === 'development' && (
-              <div data-performance-monitor>
-                <PerformanceMonitorDisplay />
+          <BrandingProvider>
+            <BrandingCssInjector />
+            <TenantProvider initialTenant={tenantData}>
+              {children}
+              <div data-notification-banner>
+                <NotificationPermissionBanner />
               </div>
-            )}
-          </TenantProvider>
+              {/* SECURITY: Only render performance monitor in development */}
+              {process.env.NODE_ENV === 'development' && (
+                <div data-performance-monitor>
+                  <PerformanceMonitorDisplay />
+                </div>
+              )}
+            </TenantProvider>
+          </BrandingProvider>
         </Providers>
       </body>
     </html>

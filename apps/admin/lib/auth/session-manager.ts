@@ -1,5 +1,5 @@
 // =====================================================
-// HSA SESSION MANAGER
+// ES SESSION MANAGER
 // =====================================================
 // Comprehensive session management with tenant context
 // persistence and restoration capabilities
@@ -44,7 +44,7 @@ export class SessionManager {
   // Note: Only admin client needed for session management (service role operations)
   private supabaseAdmin = createSupabaseAdminClient()
   
-  private static readonly COOKIE_NAME = 'hsa_session_id'
+  private static readonly COOKIE_NAME = 'ES_session_id'
   private static readonly COOKIE_OPTIONS = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

@@ -89,9 +89,9 @@ export const TENANT_SETTINGS_CATEGORIES: TenantSettingsCategory[] = [
         icon: Bot,
         tabs: [
             { id: "integrations", label: "تكامل القنوات", icon: MessageSquare, permission: "tenant_settings.integrations" },
-            { id: "ai-settings", label: "إعدادات قنوات AI", icon: Bot, permission: "tenant_settings.integrations" },
-            { id: "ai-limits", label: "حدود AI", icon: Gauge, permission: "tenant_settings.integrations" },
-            { id: "ai-credentials", label: "مفاتيح API", icon: Key, permission: "tenant_settings.integrations" },
+            { id: "ai-settings", label: "إعدادات قنوات AI", icon: Bot, permission: "tenant_settings.ai_channels" },
+            { id: "ai-limits", label: "حدود AI", icon: Gauge, permission: "tenant_settings.ai_limits" },
+            { id: "ai-credentials", label: "مفاتيح API", icon: Key, permission: "tenant_settings.ai_credentials" },
         ],
     },
     {

@@ -17,7 +17,7 @@ import type { CreateSystemAdminRequest } from '@/lib/types/system-admin'
  */
 export const GET = withPermissionCheck(
   'system_admins.view',
-  async (request, { admin, supabase: authSupabase }) => {
+  async (request) => {
     try {
       const supabase = createSupabaseAdminClient()
       
@@ -58,7 +58,7 @@ export const GET = withPermissionCheck(
  */
 export const POST = withPermissionCheck(
   'system_admins.create',
-  async (request, { admin, supabase: authSupabase }) => {
+  async (request, { admin}) => {
     try {
       const supabase = createSupabaseAdminClient()
       
@@ -114,7 +114,7 @@ export const POST = withPermissionCheck(
           full_name_param: sanitizedName,
           email_param: sanitizedEmail,
           admin_level_param: body.admin_level || 'admin',
-          created_by_param: admin.id
+          created_by_param: admin.auth_user_id
         })
         .single()
 

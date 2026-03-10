@@ -7,8 +7,11 @@ import { CheckCircle } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
+import { useBranding } from '@/lib/branding/branding-context'
 
 export function HeroSection() {
+    const { branding } = useBranding()
+
     return (
         <div className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-background pt-20" dir="rtl">
 
@@ -28,21 +31,20 @@ export function HeroSection() {
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
                             </span>
-                            مدعوم بتقنية RAG والذكاء الاصطناعي
+                            {branding.landing_hero_badge || 'مدعوم بتقنية RAG والذكاء الاصطناعي'}
                         </div>
                     </FadeIn>
 
                     <FadeIn delay={0.2}>
                         <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight font-sans">
-                            حول عمليات <br className="hidden lg:block" />
-                            <GradientText>الدعم الفني</GradientText>
+                            {branding.landing_hero_heading || 'حول عمليات'} <br className="hidden lg:block" />
+                            <GradientText>{'الدعم الفني'}</GradientText>
                         </h1>
                     </FadeIn>
 
                     <FadeIn delay={0.3}>
                         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto lg:mx-0 leading-relaxed font-sans">
-                            اختبر مستقبل إدارة اتفاقيات مستوى الخدمة وتوجيه التذاكر.
-                            مدعوم بالذكاء الاصطناعي لتوفير مرونة وشفافية لا مثيل لها.
+                            {branding.landing_hero_subheading || 'اختبر مستقبل إدارة اتفاقيات مستوى الخدمة وتوجيه التذاكر.'}
                         </p>
                     </FadeIn>
 
@@ -51,18 +53,18 @@ export function HeroSection() {
                             href="#features"
                             className={cn(buttonVariants({ size: 'lg' }), "rounded-full px-8 text-lg h-12 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow font-sans")}
                         >
-                            استكشف المميزات
+                            {branding.landing_hero_cta_text || 'استكشف المميزات'}
                         </Link>
                         <Link
                             href="#demo"
                             className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), "rounded-full px-8 text-lg h-12 font-sans")}
                         >
-                            شاهد العرض التوضيحي
+                            {branding.landing_hero_secondary_cta_text || 'شاهد العرض التوضيحي'}
                         </Link>
                     </FadeIn>
 
                     <FadeIn delay={0.5} className="pt-8 flex flex-wrap gap-x-8 gap-y-4 justify-center lg:justify-start text-sm text-muted-foreground font-sans">
-                        {['ذكاء اصطناعي 100%', 'تحليلات لحظية', 'جاهزية 99.9%'].map((item) => (
+                        {(branding.landing_trust_badges.length > 0 ? branding.landing_trust_badges : ['ذكاء اصطناعي 100%', 'تحليلات لحظية', 'جاهزية 99.9%']).map((item) => (
                             <div key={item} className="flex items-center gap-2">
                                 <CheckCircle className="h-4 w-4 text-green-500" />
                                 {item}

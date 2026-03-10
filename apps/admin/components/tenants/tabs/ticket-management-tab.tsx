@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { ColumnDef } from "@tanstack/react-table"
 import { Plus, MoreHorizontal, MessageSquare, Paperclip, X, Calendar, Edit } from "lucide-react"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
@@ -73,6 +74,8 @@ interface TicketManagementTabProps {
 export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
     const router = useRouter()
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
+    const canEdit = hasPermission('tenant_settings.tickets')
     const [tickets, setTickets] = useState<TenantTicket[]>([])
     const [loading, setLoading] = useState(true)
     
@@ -276,7 +279,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
         },
         {
             accessorKey: "district_name",
-            header: "المديرية",
+            header: "المنطقة",
             cell: ({ row }) => row.original.district_name || (
                 <span className="text-muted-foreground">-</span>
             ),
@@ -340,20 +343,26 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                             }}>
                                 View Details
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => {
-                                setSelectedTicket(ticket)
-                                setEditModalOpen(true)
-                            }}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit Ticket
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() => handleDelete(ticket.id)}
-                            >
-                                Close Ticket
-                            </DropdownMenuItem>
+                            {canEdit && (
+                                <DropdownMenuItem onClick={() => {
+                                    setSelectedTicket(ticket)
+                                    setEditModalOpen(true)
+                                }}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Ticket
+                                </DropdownMenuItem>
+                            )}
+                            {canEdit && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        className="text-red-600"
+                                        onClick={() => handleDelete(ticket.id)}
+                                    >
+                                        Close Ticket
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )

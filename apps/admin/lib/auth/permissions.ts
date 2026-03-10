@@ -1,5 +1,5 @@
 // =====================================================
-// HSA PERMISSION DEFINITIONS
+// ES PERMISSION DEFINITIONS
 // =====================================================
 // Granular permissions for feature-level access control
 // =====================================================

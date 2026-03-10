@@ -1,5 +1,5 @@
 // =====================================================
-// HSA JWT CLAIMS UTILITIES
+// ES JWT CLAIMS UTILITIES
 // =====================================================
 // Client-side utilities for working with JWT tenant claims
 // =====================================================

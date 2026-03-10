@@ -21,8 +21,9 @@ const updateServiceSchema = z.object({
     })).optional(),
     legal_reference: z.string().optional().nullable(),
     category_id: z.string().uuid().optional().nullable(),
+    display_order: z.number().int().nonnegative().optional().nullable(),
     is_active: z.boolean().optional(),
-    // New fields for Product & Service Display
+    // Media fields for Product & Service Display
     thumbnail_url: z.preprocess(
         (v) => (v === '' ? null : v),
         z.string().url().optional().nullable()
