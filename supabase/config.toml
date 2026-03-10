@@ -26,7 +26,7 @@ additional_redirect_urls = ["https://localhost:3000", "http://localhost:3000"]
 jwt_expiry = 3600
 # Disable session idle timeout (set to 0 to disable, or a large value in seconds)
 # This prevents session_idle errors from ending sessions due to inactivity
-inactivity_timeout = 0
+# inactivity_timeout = 0  # Commented out - not supported in this CLI version
 # Allow/disallow new user signups to your project.
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.

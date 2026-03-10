@@ -476,6 +476,68 @@ BEGIN
 END;
 $function$;
 
+-- Function: Import specific selected social contacts to a contact list
+CREATE OR REPLACE FUNCTION template.import_selected_social_contacts(
+    p_list_id uuid,
+    p_contacts jsonb  -- Array of {platform, contact_id}
+)
+RETURNS TABLE(added_count integer, skipped_count integer, total_in_list integer)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $function$
+DECLARE
+    v_added INTEGER := 0;
+    v_skipped INTEGER := 0;
+    v_total INTEGER;
+    v_item RECORD;
+    v_contact RECORD;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM template.contact_lists WHERE id = p_list_id) THEN
+        RAISE EXCEPTION 'Contact list not found: %', p_list_id;
+    END IF;
+
+    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_contacts) AS x(platform text, contact_id text)
+    LOOP
+        SELECT sc.platform, sc.contact_id, sc.display_name, sc.phone, sc.email, sc.user_id
+        INTO v_contact
+        FROM template.social_contacts sc
+        WHERE sc.platform = v_item.platform AND sc.contact_id::text = v_item.contact_id;
+
+        IF v_contact IS NOT NULL THEN
+            BEGIN
+                INSERT INTO template.contact_list_members (
+                    list_id, user_id, phone_number, email, display_name,
+                    whatsapp_contact_id, messenger_contact_id, instagram_contact_id,
+                    telegram_contact_id, tiktok_contact_id, source_platform
+                ) VALUES (
+                    p_list_id, v_contact.user_id, v_contact.phone, v_contact.email, v_contact.display_name,
+                    CASE WHEN v_contact.platform = 'whatsapp' THEN v_contact.contact_id ELSE NULL END,
+                    CASE WHEN v_contact.platform = 'messenger' THEN v_contact.contact_id ELSE NULL END,
+                    CASE WHEN v_contact.platform = 'instagram' THEN v_contact.contact_id ELSE NULL END,
+                    CASE WHEN v_contact.platform = 'telegram' THEN v_contact.contact_id ELSE NULL END,
+                    CASE WHEN v_contact.platform = 'tiktok' THEN v_contact.contact_id ELSE NULL END,
+                    v_contact.platform
+                );
+                v_added := v_added + 1;
+            EXCEPTION WHEN unique_violation THEN
+                v_skipped := v_skipped + 1;
+            END;
+        ELSE
+            v_skipped := v_skipped + 1;
+        END IF;
+    END LOOP;
+
+    SELECT COUNT(*) INTO v_total FROM template.contact_list_members 
+    WHERE list_id = p_list_id AND is_subscribed = true;
+    
+    UPDATE template.contact_lists 
+    SET contact_count = v_total, last_sync_at = now(), updated_at = now() 
+    WHERE id = p_list_id;
+
+    RETURN QUERY SELECT v_added, v_skipped, v_total;
+END;
+$function$;
+
 -- Function: Auto-add a new contact to all configured auto-capture lists
 CREATE OR REPLACE FUNCTION template.auto_add_contact_to_lists(
     p_platform text,
@@ -842,6 +904,115 @@ BEGIN
 END;
 $function$;
 
+-- Public wrapper: import_selected_social_contacts (direct SQL for reliability)
+CREATE OR REPLACE FUNCTION public.import_selected_social_contacts(
+    p_tenant_id uuid,
+    p_list_id uuid,
+    p_contacts jsonb
+)
+RETURNS TABLE(added_count integer, skipped_count integer, total_in_list integer)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $function$
+DECLARE
+    v_schema TEXT;
+    v_added INTEGER := 0;
+    v_skipped INTEGER := 0;
+    v_total INTEGER;
+    v_item RECORD;
+    v_contact RECORD;
+    v_exists BOOLEAN;
+BEGIN
+    SELECT t.schema_name INTO v_schema FROM public.tenants t WHERE t.id = p_tenant_id;
+    IF v_schema IS NULL THEN RAISE EXCEPTION 'Tenant not found: %', p_tenant_id; END IF;
+
+    EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.contact_lists WHERE id = $1)', v_schema) 
+        INTO v_exists USING p_list_id;
+    IF NOT v_exists THEN
+        RAISE EXCEPTION 'Contact list not found: %', p_list_id;
+    END IF;
+
+    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_contacts) AS x(platform text, contact_id text)
+    LOOP
+        -- Lookup contact in social_contacts view
+        EXECUTE format('
+            SELECT sc.platform, sc.contact_id, sc.display_name, sc.phone, sc.email, sc.user_id
+            FROM %I.social_contacts sc
+            WHERE sc.platform = $1 AND sc.contact_id::text = $2
+        ', v_schema) INTO v_contact USING v_item.platform, v_item.contact_id;
+
+        IF v_contact IS NOT NULL THEN
+            -- Check if already exists by platform-specific contact ID
+            EXECUTE format('
+                SELECT EXISTS(
+                    SELECT 1 FROM %I.contact_list_members 
+                    WHERE list_id = $1 AND (
+                        ($2 = ''whatsapp'' AND whatsapp_contact_id = $3::uuid) OR
+                        ($2 = ''messenger'' AND messenger_contact_id = $3::uuid) OR
+                        ($2 = ''instagram'' AND instagram_contact_id = $3::uuid) OR
+                        ($2 = ''telegram'' AND telegram_contact_id = $3::uuid) OR
+                        ($2 = ''tiktok'' AND tiktok_contact_id = $3::uuid)
+                    )
+                )
+            ', v_schema) INTO v_exists USING p_list_id, v_contact.platform, v_contact.contact_id::text;
+
+            IF v_exists THEN
+                v_skipped := v_skipped + 1;
+            ELSE
+                BEGIN
+                    EXECUTE format('
+                        INSERT INTO %I.contact_list_members (
+                            list_id, user_id, phone_number, email, display_name,
+                            whatsapp_contact_id, messenger_contact_id, instagram_contact_id,
+                            telegram_contact_id, tiktok_contact_id, source_platform
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                    ', v_schema) USING
+                        p_list_id, v_contact.user_id, v_contact.phone, v_contact.email, v_contact.display_name,
+                        CASE WHEN v_contact.platform = 'whatsapp' THEN v_contact.contact_id ELSE NULL END,
+                        CASE WHEN v_contact.platform = 'messenger' THEN v_contact.contact_id ELSE NULL END,
+                        CASE WHEN v_contact.platform = 'instagram' THEN v_contact.contact_id ELSE NULL END,
+                        CASE WHEN v_contact.platform = 'telegram' THEN v_contact.contact_id ELSE NULL END,
+                        CASE WHEN v_contact.platform = 'tiktok' THEN v_contact.contact_id ELSE NULL END,
+                        v_contact.platform;
+                    v_added := v_added + 1;
+                EXCEPTION WHEN unique_violation THEN
+                    -- Conflict on phone/email/user_id - update existing member to add this platform
+                    BEGIN
+                        EXECUTE format('
+                            UPDATE %I.contact_list_members 
+                            SET 
+                                whatsapp_contact_id = CASE WHEN $2 = ''whatsapp'' THEN $3::uuid ELSE whatsapp_contact_id END,
+                                messenger_contact_id = CASE WHEN $2 = ''messenger'' THEN $3::uuid ELSE messenger_contact_id END,
+                                instagram_contact_id = CASE WHEN $2 = ''instagram'' THEN $3::uuid ELSE instagram_contact_id END,
+                                telegram_contact_id = CASE WHEN $2 = ''telegram'' THEN $3::uuid ELSE telegram_contact_id END,
+                                tiktok_contact_id = CASE WHEN $2 = ''tiktok'' THEN $3::uuid ELSE tiktok_contact_id END,
+                                display_name = COALESCE(display_name, $4)
+                            WHERE list_id = $1 
+                            AND (phone_number = $5 OR email = $6 OR user_id = $7)
+                        ', v_schema) USING 
+                            p_list_id, v_contact.platform, v_contact.contact_id::text,
+                            v_contact.display_name, v_contact.phone, v_contact.email, v_contact.user_id;
+                        v_added := v_added + 1;
+                    EXCEPTION WHEN OTHERS THEN
+                        v_skipped := v_skipped + 1;
+                    END;
+                END;
+            END IF;
+        ELSE
+            v_skipped := v_skipped + 1;
+        END IF;
+    END LOOP;
+
+    EXECUTE format('SELECT COUNT(*) FROM %I.contact_list_members WHERE list_id = $1 AND is_subscribed = true', v_schema) 
+        INTO v_total USING p_list_id;
+    
+    EXECUTE format('UPDATE %I.contact_lists SET contact_count = $1, last_sync_at = now(), updated_at = now() WHERE id = $2', v_schema) 
+        USING v_total, p_list_id;
+
+    RETURN QUERY SELECT v_added, v_skipped, v_total;
+END;
+$function$;
+
 -- Public wrapper: auto_add_contact_to_lists
 CREATE OR REPLACE FUNCTION public.auto_add_contact_to_lists(
     p_tenant_id uuid,
@@ -927,6 +1098,7 @@ GRANT EXECUTE ON FUNCTION public.get_social_contacts(uuid, text, text, text, boo
 GRANT EXECUTE ON FUNCTION public.count_social_contacts(uuid, text, text, text, boolean, integer, timestamptz) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_social_contact_detail(uuid, text, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.sync_contacts_to_list(uuid, uuid, text, integer, timestamptz, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.import_selected_social_contacts(uuid, uuid, jsonb) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.auto_add_contact_to_lists(uuid, text, uuid, text, text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.evaluate_dynamic_list(uuid, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_social_contact_stats(uuid) TO authenticated, service_role;
@@ -953,6 +1125,7 @@ BEGIN
     RAISE NOTICE '║    - count_social_contacts(...)                              ║';
     RAISE NOTICE '║    - get_social_contact_detail(platform, contact_id)        ║';
     RAISE NOTICE '║    - sync_contacts_to_list(list_id, filters...)            ║';
+    RAISE NOTICE '║    - import_selected_social_contacts(list_id, contacts)    ║';
     RAISE NOTICE '║    - auto_add_contact_to_lists(platform, contact_id, ...)  ║';
     RAISE NOTICE '║    - evaluate_dynamic_list(list_id)                         ║';
     RAISE NOTICE '║    - get_social_contact_stats()                              ║';

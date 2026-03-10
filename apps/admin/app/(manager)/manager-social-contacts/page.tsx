@@ -350,15 +350,21 @@ export default function SocialContactsPage() {
     }
 
     const handleAddToList = async () => {
-        if (!selectedListId) return
+        if (!selectedListId || selectedIds.size === 0) return
         setAddingToList(true)
 
         try {
+            // Parse selected IDs (format: "platform:contact_id")
+            const selectedContacts = Array.from(selectedIds).map(id => {
+                const [platform, contact_id] = id.split(":")
+                return { platform, contact_id }
+            })
+
             const response = await fetch(`/api/contact-lists/${selectedListId}/import-social`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    platform: selectedPlatform !== "all" ? selectedPlatform : undefined,
+                    contacts: selectedContacts,
                 }),
             })
 
@@ -372,6 +378,7 @@ export default function SocialContactsPage() {
 
             setAddToListOpen(false)
             setSelectedListId("")
+            setSelectedIds(new Set())
         } catch (err) {
             toast({
                 variant: "destructive",

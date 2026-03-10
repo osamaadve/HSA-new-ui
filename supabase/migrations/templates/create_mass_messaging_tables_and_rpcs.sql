@@ -1025,7 +1025,7 @@ BEGIN
 END;
 $function$;
 
--- Public wrapper for remove_list_members
+-- Public wrapper for remove_list_members (direct SQL for reliability)
 CREATE OR REPLACE FUNCTION public.remove_list_members(
     p_tenant_id uuid,
     p_list_id uuid,
@@ -1037,7 +1037,7 @@ SECURITY DEFINER
 AS $function$
 DECLARE
     v_schema TEXT;
-    v_result INTEGER;
+    v_deleted INTEGER;
 BEGIN
     SELECT t.schema_name INTO v_schema 
     FROM public.tenants t WHERE t.id = p_tenant_id;
@@ -1046,13 +1046,25 @@ BEGIN
         RAISE EXCEPTION 'Tenant not found: %', p_tenant_id;
     END IF;
     
-    EXECUTE format(
-        'SELECT %I.remove_list_members($1, $2)',
-        v_schema
-    ) INTO v_result
-    USING p_list_id, p_member_ids;
+    -- Delete members directly using dynamic SQL
+    EXECUTE format('
+        DELETE FROM %I.contact_list_members
+        WHERE list_id = $1 AND id = ANY($2)
+    ', v_schema) USING p_list_id, p_member_ids;
     
-    RETURN COALESCE(v_result, 0);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    
+    -- Update cached contact count
+    EXECUTE format('
+        UPDATE %I.contact_lists
+        SET contact_count = (
+            SELECT COUNT(*) FROM %I.contact_list_members
+            WHERE list_id = $1 AND is_subscribed = true
+        ), updated_at = now()
+        WHERE id = $1
+    ', v_schema, v_schema) USING p_list_id;
+    
+    RETURN COALESCE(v_deleted, 0);
 END;
 $function$;
 
@@ -1183,7 +1195,7 @@ BEGIN
 END;
 $function$;
 
--- Public wrapper for start_broadcast
+-- Public wrapper for start_broadcast (direct SQL with platform filtering)
 CREATE OR REPLACE FUNCTION public.start_broadcast(
     p_tenant_id uuid,
     p_broadcast_id uuid
@@ -1194,18 +1206,90 @@ SECURITY DEFINER
 AS $function$
 DECLARE
     v_schema TEXT;
+    v_broadcast RECORD;
+    v_count INTEGER := 0;
+    v_channels jsonb;
 BEGIN
     SELECT t.schema_name INTO v_schema 
     FROM public.tenants t WHERE t.id = p_tenant_id;
     
     IF v_schema IS NULL THEN
-        RAISE EXCEPTION 'Tenant not found: %', p_tenant_id;
+        RETURN QUERY SELECT false, 'Tenant not found'::text, 0;
+        RETURN;
     END IF;
     
-    RETURN QUERY EXECUTE format(
-        'SELECT * FROM %I.start_broadcast($1)',
-        v_schema
-    ) USING p_broadcast_id;
+    -- Get broadcast details
+    EXECUTE format('SELECT * FROM %I.broadcasts WHERE id = $1', v_schema) 
+        INTO v_broadcast USING p_broadcast_id;
+    
+    IF v_broadcast IS NULL THEN
+        RETURN QUERY SELECT false, 'Broadcast not found'::text, 0;
+        RETURN;
+    END IF;
+    
+    IF v_broadcast.status NOT IN ('draft', 'scheduled', 'paused') THEN
+        RETURN QUERY SELECT false, ('Cannot start broadcast with status: ' || v_broadcast.status)::text, 0;
+        RETURN;
+    END IF;
+    
+    v_channels := v_broadcast.channels;
+    
+    -- Only populate recipients if not resuming
+    IF v_broadcast.status != 'paused' THEN
+        -- Clear any existing recipients
+        EXECUTE format('DELETE FROM %I.broadcast_recipients WHERE broadcast_id = $1', v_schema) 
+            USING p_broadcast_id;
+        
+        -- Populate recipients from contact list with platform filtering
+        IF v_broadcast.list_id IS NOT NULL THEN
+            EXECUTE format('
+                INSERT INTO %I.broadcast_recipients (
+                    broadcast_id, user_id, phone_number, email, display_name,
+                    whatsapp_contact_id, messenger_contact_id, instagram_contact_id, telegram_contact_id
+                )
+                SELECT 
+                    $1, clm.user_id, clm.phone_number, clm.email, clm.display_name,
+                    clm.whatsapp_contact_id, clm.messenger_contact_id, 
+                    clm.instagram_contact_id, clm.telegram_contact_id
+                FROM %I.contact_list_members clm
+                WHERE clm.list_id = $2
+                AND clm.is_subscribed = true
+                AND (
+                    -- Filter: contact must have required field for at least one selected channel
+                    ($3 ? ''whatsapp'' AND clm.phone_number IS NOT NULL)
+                    OR ($3 ? ''messenger'' AND clm.messenger_contact_id IS NOT NULL)
+                    OR ($3 ? ''instagram'' AND clm.instagram_contact_id IS NOT NULL)
+                    OR ($3 ? ''telegram'' AND clm.telegram_contact_id IS NOT NULL)
+                    OR ($3 ? ''email'' AND clm.email IS NOT NULL)
+                )
+            ', v_schema, v_schema) USING p_broadcast_id, v_broadcast.list_id, v_channels;
+            
+            GET DIAGNOSTICS v_count = ROW_COUNT;
+        END IF;
+        
+        -- Update total recipients count
+        EXECUTE format('UPDATE %I.broadcasts SET total_recipients = $1 WHERE id = $2', v_schema) 
+            USING v_count, p_broadcast_id;
+    ELSE
+        -- Resuming: count remaining pending
+        EXECUTE format('
+            SELECT COUNT(*) FROM %I.broadcast_recipients
+            WHERE broadcast_id = $1 AND status = ''pending''
+        ', v_schema) INTO v_count USING p_broadcast_id;
+    END IF;
+    
+    -- Set broadcast to sending
+    EXECUTE format('
+        UPDATE %I.broadcasts
+        SET 
+            status = ''sending'',
+            started_at = COALESCE(started_at, now()),
+            paused_at = NULL,
+            updated_at = now()
+        WHERE id = $1
+    ', v_schema) USING p_broadcast_id;
+    
+    RETURN QUERY SELECT true, 'Broadcast started'::text, v_count;
 END;
 $function$;
 

@@ -294,7 +294,7 @@ async function getActiveBroadcasts(
     const { data: tenants, error: tenantsError } = await supabase
         .from('tenants')
         .select('id, schema_name')
-        .eq('is_active', true)
+        .eq('status', 'active')
 
     if (tenantsError || !tenants?.length) {
         console.error('[Broadcast] Failed to get tenants:', tenantsError)
