@@ -58,9 +58,14 @@ export function SectionSelector({
         setOpen(false)
     }
 
+    // Validation: min 2 chars for code, min 2 chars for name (matching schema)
+    const isValidCode = newCode.trim().length >= 2 && newCode.trim().length <= 20
+    const isValidName = newName.trim().length >= 2 && newName.trim().length <= 100
+    const canAdd = isValidCode && isValidName
+
     const handleAddNew = () => {
-        if (newCode.trim() && newName.trim()) {
-            onValueChange(newCode.trim(), newName.trim())
+        if (canAdd) {
+            onValueChange(newCode.trim().toUpperCase(), newName.trim())
             setNewCode("")
             setNewName("")
             setIsAddingNew(false)
@@ -101,27 +106,39 @@ export function SectionSelector({
                         <div className="space-y-2">
                             <div>
                                 <Label htmlFor="new-section-code" className="text-xs">
-                                    رمز القسم
+                                    رمز القسم (2-20 حرف)
                                 </Label>
                                 <Input
                                     id="new-section-code"
-                                    placeholder="مثال: TRAFFIC"
+                                    placeholder="رمز القسم"
                                     value={newCode}
-                                    onChange={(e) => setNewCode(e.target.value)}
-                                    className="h-8"
+                                    onChange={(e) => setNewCode(e.target.value.toUpperCase())}
+                                    className={cn("h-8", newCode && !isValidCode && "border-destructive")}
+                                    maxLength={20}
                                 />
+                                {newCode && !isValidCode && (
+                                    <p className="text-xs text-destructive mt-1">
+                                        يجب أن يكون بين 2-20 حرف
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <Label htmlFor="new-section-name" className="text-xs">
-                                    اسم القسم
+                                    اسم القسم (2-100 حرف)
                                 </Label>
                                 <Input
                                     id="new-section-name"
-                                    placeholder="مثال: المرور"
+                                    placeholder="اسم القسم"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
-                                    className="h-8"
+                                    className={cn("h-8", newName && !isValidName && "border-destructive")}
+                                    maxLength={100}
                                 />
+                                {newName && !isValidName && (
+                                    <p className="text-xs text-destructive mt-1">
+                                        يجب أن يكون بين 2-100 حرف
+                                    </p>
+                                )}
                             </div>
                         </div>
                         <div className="flex gap-2">
@@ -129,7 +146,7 @@ export function SectionSelector({
                                 type="button"
                                 size="sm"
                                 onClick={handleAddNew}
-                                disabled={!newCode.trim() || !newName.trim()}
+                                disabled={!canAdd}
                                 className="flex-1"
                             >
                                 إضافة
@@ -147,32 +164,42 @@ export function SectionSelector({
                     </div>
                 ) : (
                     <Command>
-                        <CommandInput placeholder="بحث عن قسم..." />
+                        {sections.length > 0 && (
+                            <CommandInput placeholder="بحث عن قسم..." />
+                        )}
                         <CommandList>
-                            <CommandEmpty>لا توجد أقسام مطابقة</CommandEmpty>
-                            <CommandGroup>
-                                {sections.map((section) => (
-                                    <CommandItem
-                                        key={section.value}
-                                        value={section.value}
-                                        onSelect={() => handleSelect(section.value)}
-                                    >
-                                        <Check
-                                            className={cn(
-                                                "ml-2 h-4 w-4",
-                                                value === section.value ? "opacity-100" : "opacity-0"
-                                            )}
-                                        />
-                                        <div className="flex flex-col">
-                                            <span>{section.label}</span>
-                                            <span className="text-xs text-muted-foreground">
-                                                {section.value}
-                                            </span>
-                                        </div>
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                            <CommandSeparator />
+                            {sections.length === 0 ? (
+                                <div className="p-3 text-center text-sm text-muted-foreground">
+                                    لا توجد أقسام بعد. أضف قسمك الأول!
+                                </div>
+                            ) : (
+                                <>
+                                    <CommandEmpty>لا توجد أقسام مطابقة</CommandEmpty>
+                                    <CommandGroup heading="الأقسام الموجودة">
+                                        {sections.map((section) => (
+                                            <CommandItem
+                                                key={section.value}
+                                                value={section.value}
+                                                onSelect={() => handleSelect(section.value)}
+                                            >
+                                                <Check
+                                                    className={cn(
+                                                        "ml-2 h-4 w-4",
+                                                        value === section.value ? "opacity-100" : "opacity-0"
+                                                    )}
+                                                />
+                                                <div className="flex flex-col">
+                                                    <span>{section.label}</span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {section.value}
+                                                    </span>
+                                                </div>
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                    <CommandSeparator />
+                                </>
+                            )}
                             <CommandGroup>
                                 <CommandItem
                                     onSelect={() => setIsAddingNew(true)}

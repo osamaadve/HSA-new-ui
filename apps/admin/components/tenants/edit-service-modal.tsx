@@ -230,6 +230,11 @@ export function EditServiceModal({
                                                     اختر قسم موجود أو أضف قسم جديد
                                                 </FormDescription>
                                                 <FormMessage />
+                                                {form.formState.errors.section_name_ar && (
+                                                    <p className="text-sm font-medium text-destructive">
+                                                        {form.formState.errors.section_name_ar.message}
+                                                    </p>
+                                                )}
                                             </FormItem>
                                         )}
                                     />
@@ -534,7 +539,7 @@ export function EditServiceModal({
                                                 <FormControl>
                                                     <div className="flex gap-2">
                                                         <Input
-                                                            placeholder="https://example.com/image.jpg"
+                                                            placeholder="رابط الصورة المصغرة"
                                                             {...field}
                                                             value={field.value || ""}
                                                         />
@@ -607,7 +612,7 @@ export function EditServiceModal({
                                                 </FormLabel>
                                                 <FormControl>
                                                     <Input
-                                                        placeholder="https://youtube.com/watch?v=..."
+                                                        placeholder="رابط الفيديو"
                                                         {...field}
                                                         value={field.value || ""}
                                                     />

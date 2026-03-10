@@ -220,6 +220,11 @@ export function CreateServiceModal({
                                                     اختر قسم موجود أو أضف قسم جديد
                                                 </FormDescription>
                                                 <FormMessage />
+                                                {form.formState.errors.section_name_ar && (
+                                                    <p className="text-sm font-medium text-destructive">
+                                                        {form.formState.errors.section_name_ar.message}
+                                                    </p>
+                                                )}
                                             </FormItem>
                                         )}
                                     />
@@ -231,7 +236,7 @@ export function CreateServiceModal({
                                             <FormItem>
                                                 <FormLabel>اسم الخدمة</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="مثال: إصدار رخصة قيادة جديدة" {...field} />
+                                                    <Input placeholder="أدخل اسم الخدمة" {...field} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -246,7 +251,7 @@ export function CreateServiceModal({
                                                 <FormLabel>الوصف</FormLabel>
                                                 <FormControl>
                                                     <Textarea
-                                                        placeholder="وصف تفصيلي للخدمة..."
+                                                        placeholder="أدخل وصف الخدمة"
                                                         className="min-h-[100px]"
                                                         {...field}
                                                         value={field.value || ""}
@@ -264,7 +269,7 @@ export function CreateServiceModal({
                                             <FormItem>
                                                 <FormLabel>الجهة المسؤولة</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="مثال: الإدارة العامة للمرور" {...field} value={field.value || ""} />
+                                                    <Input placeholder="أدخل اسم الجهة المسؤولة" {...field} value={field.value || ""} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -314,7 +319,7 @@ export function CreateServiceModal({
                                             <div key={field.id} className="flex items-center gap-2 mb-2">
                                                 <Input
                                                     {...form.register(`conditions.${index}.value`)}
-                                                    placeholder="مثال: بلوغ 18 سنة"
+                                                    placeholder="أدخل الشرط"
                                                 />
                                                 <Button
                                                     type="button"
@@ -346,7 +351,7 @@ export function CreateServiceModal({
                                             <div key={field.id} className="flex items-center gap-2 mb-2">
                                                 <Input
                                                     {...form.register(`required_documents.${index}.value`)}
-                                                    placeholder="مثال: البطاقة الشخصية"
+                                                    placeholder="أدخل المستند المطلوب"
                                                 />
                                                 <Button
                                                     type="button"
@@ -379,7 +384,7 @@ export function CreateServiceModal({
                                                 <FormItem>
                                                     <FormLabel>الرسوم (نص)</FormLabel>
                                                     <FormControl>
-                                                        <Input placeholder="مثال: مجاني أو 2,050 ريال" {...field} value={field.value || ""} />
+                                                        <Input placeholder="أدخل نص الرسوم" {...field} value={field.value || ""} />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
@@ -396,7 +401,7 @@ export function CreateServiceModal({
                                                         <Input
                                                             type="number"
                                                             min={0}
-                                                            placeholder="2050"
+                                                            placeholder="0"
                                                             {...field}
                                                             value={field.value || ""}
                                                             onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
@@ -417,7 +422,7 @@ export function CreateServiceModal({
                                                 <FormItem>
                                                     <FormLabel>المدة (نص)</FormLabel>
                                                     <FormControl>
-                                                        <Input placeholder="مثال: يوم واحد" {...field} value={field.value || ""} />
+                                                        <Input placeholder="أدخل مدة التنفيذ" {...field} value={field.value || ""} />
                                                     </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
@@ -434,7 +439,7 @@ export function CreateServiceModal({
                                                         <Input
                                                             type="number"
                                                             min={0}
-                                                            placeholder="8"
+                                                            placeholder="0"
                                                             {...field}
                                                             value={field.value || ""}
                                                             onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
@@ -454,7 +459,7 @@ export function CreateServiceModal({
                                             <FormItem>
                                                 <FormLabel>المرجع القانوني</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="مثال: قانون المرور رقم 46" {...field} value={field.value || ""} />
+                                                    <Input placeholder="أدخل المرجع القانوني" {...field} value={field.value || ""} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -475,7 +480,7 @@ export function CreateServiceModal({
                                                 </span>
                                                 <Input
                                                     {...form.register(`workflow.${index}.text`)}
-                                                    placeholder="وصف الخطوة"
+                                                    placeholder="أدخل وصف الخطوة"
                                                 />
                                                 <input
                                                     type="hidden"
@@ -535,7 +540,7 @@ export function CreateServiceModal({
                                                 <FormControl>
                                                     <div className="flex gap-2">
                                                         <Input
-                                                            placeholder="https://example.com/image.jpg"
+                                                            placeholder="رابط الصورة المصغرة"
                                                             {...field}
                                                             value={field.value || ""}
                                                         />
@@ -608,7 +613,7 @@ export function CreateServiceModal({
                                                 </FormLabel>
                                                 <FormControl>
                                                     <Input
-                                                        placeholder="https://youtube.com/watch?v=..."
+                                                        placeholder="رابط الفيديو"
                                                         {...field}
                                                         value={field.value || ""}
                                                     />
