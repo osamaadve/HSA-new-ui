@@ -385,41 +385,53 @@ export function useRealtime() {
   useEffect(() => {
     mountedRef.current = true
     
-    if (tenant && user) {
-      const key = `${tenant.schema_name}:${user.id}`
-      
-      // Reuse existing manager if context matches
-      if (globalManager && globalManagerKey === key) {
-        console.log('🔌 Realtime: Reusing existing manager for', key)
-        if (mountedRef.current) {
-          setManager(globalManager)
-        }
-        return
-      }
-      
-      // Clean up old manager if context changed
-      if (globalManager && globalManagerKey !== key) {
-        console.log('🔌 Realtime: Context changed, cleaning old manager')
+    // Clean up manager when user signs out (tenant or user becomes null)
+    if (!tenant || !user) {
+      if (globalManager) {
+        console.log('🔌 Realtime: User signed out, cleaning up manager')
         globalManager.cleanup()
         globalManager = null
         globalManagerKey = null
       }
-      
-      console.log('🔌 Realtime: Creating manager for tenant:', tenant.schema_name, 'user:', user.id, 'role:', user.role)
-      
-      const newManager = new RealtimeManager(
-        tenant.schema_name,
-        user.id,
-        user.role
-      )
-      globalManager = newManager
-      globalManagerKey = key
-      
       if (mountedRef.current) {
-        setManager(newManager)
+        setManager(null)
       }
-      console.log('🔌 Realtime: Manager created successfully')
+      return
     }
+    
+    const key = `${tenant.schema_name}:${user.id}`
+    
+    // Reuse existing manager if context matches
+    if (globalManager && globalManagerKey === key) {
+      console.log('🔌 Realtime: Reusing existing manager for', key)
+      if (mountedRef.current) {
+        setManager(globalManager)
+      }
+      return
+    }
+    
+    // Clean up old manager if context changed
+    if (globalManager && globalManagerKey !== key) {
+      console.log('🔌 Realtime: Context changed, cleaning old manager')
+      globalManager.cleanup()
+      globalManager = null
+      globalManagerKey = null
+    }
+    
+    console.log('🔌 Realtime: Creating manager for tenant:', tenant.schema_name, 'user:', user.id, 'role:', user.role)
+    
+    const newManager = new RealtimeManager(
+      tenant.schema_name,
+      user.id,
+      user.role
+    )
+    globalManager = newManager
+    globalManagerKey = key
+    
+    if (mountedRef.current) {
+      setManager(newManager)
+    }
+    console.log('🔌 Realtime: Manager created successfully')
 
     return () => {
       mountedRef.current = false
@@ -472,13 +484,20 @@ export function useRealtimeSubscription(
   // Keep callback ref updated
   callbackRef.current = callback
 
+  // Track if we're waiting for manager to become ready
+  const managerWaitIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const managerWaitCountRef = useRef(0)
+  const MAX_MANAGER_WAIT_ATTEMPTS = 20 // Wait up to ~10 seconds (20 * 500ms)
+
   useEffect(() => {
     setIsSubscribed(false)
     retryCountRef.current = 0
+    managerWaitCountRef.current = 0
     
-    if (!realtime) {
-      console.log('🔌 Subscription: Manager not ready for', table)
-      return
+    // Clear any existing manager wait interval
+    if (managerWaitIntervalRef.current) {
+      clearInterval(managerWaitIntervalRef.current)
+      managerWaitIntervalRef.current = null
     }
     
     if (!enabled) {
@@ -488,7 +507,7 @@ export function useRealtimeSubscription(
 
     let cancelled = false
     
-    const createSubscription = () => {
+    const createSubscription = (manager: RealtimeManager) => {
       if (cancelled) return
       
       console.log('🔌 Subscription: Creating for', table, retryCountRef.current > 0 ? `(retry ${retryCountRef.current})` : '')
@@ -499,7 +518,7 @@ export function useRealtimeSubscription(
           subscriptionRef.current = null
         }
         
-        subscriptionRef.current = realtime.subscribeToTable(table, {
+        subscriptionRef.current = manager.subscribeToTable(table, {
           event: eventRef.current,
           filter: filterRef.current,
           callback: (payload) => callbackRef.current(payload),
@@ -509,7 +528,7 @@ export function useRealtimeSubscription(
             if (!cancelled && retryCountRef.current < 3) {
               retryCountRef.current++
               console.log('🔌 Subscription: Will retry for', table, `(attempt ${retryCountRef.current}/3)`)
-              retryTimeoutRef.current = setTimeout(createSubscription, 2000 * retryCountRef.current)
+              retryTimeoutRef.current = setTimeout(() => createSubscription(manager), 2000 * retryCountRef.current)
             }
           }
         })
@@ -530,13 +549,71 @@ export function useRealtimeSubscription(
       }
     }
     
-    // Debounce subscription creation by 150ms to let React finish its render cycle.
-    // This prevents the create→destroy→create race condition during initial mount.
-    const debounceTimer = setTimeout(createSubscription, 150)
+    const attemptSubscription = () => {
+      if (cancelled) return
+      
+      if (realtime) {
+        // Manager is ready, create subscription
+        // Debounce subscription creation by 150ms to let React finish its render cycle.
+        setTimeout(() => {
+          if (!cancelled && realtime) {
+            createSubscription(realtime)
+          }
+        }, 150)
+      } else {
+        // Manager not ready yet - wait for it
+        managerWaitCountRef.current++
+        
+        if (managerWaitCountRef.current === 1) {
+          console.log('🔌 Subscription: Manager not ready for', table, '- waiting...')
+        }
+        
+        if (managerWaitCountRef.current >= MAX_MANAGER_WAIT_ATTEMPTS) {
+          console.warn('🔌 Subscription: Manager wait timeout for', table, '- gave up after', MAX_MANAGER_WAIT_ATTEMPTS, 'attempts')
+          if (managerWaitIntervalRef.current) {
+            clearInterval(managerWaitIntervalRef.current)
+            managerWaitIntervalRef.current = null
+          }
+          return
+        }
+        
+        // Set up polling interval to wait for manager if not already waiting
+        if (!managerWaitIntervalRef.current) {
+          managerWaitIntervalRef.current = setInterval(() => {
+            // Check globalManager directly since realtime state might not have updated
+            if (globalManager) {
+              console.log('🔌 Subscription: Manager became ready for', table, 'after', managerWaitCountRef.current, 'attempts')
+              if (managerWaitIntervalRef.current) {
+                clearInterval(managerWaitIntervalRef.current)
+                managerWaitIntervalRef.current = null
+              }
+              if (!cancelled) {
+                createSubscription(globalManager)
+              }
+            } else {
+              managerWaitCountRef.current++
+              if (managerWaitCountRef.current >= MAX_MANAGER_WAIT_ATTEMPTS) {
+                console.warn('🔌 Subscription: Manager wait timeout for', table)
+                if (managerWaitIntervalRef.current) {
+                  clearInterval(managerWaitIntervalRef.current)
+                  managerWaitIntervalRef.current = null
+                }
+              }
+            }
+          }, 500)
+        }
+      }
+    }
+    
+    // Start subscription attempt
+    attemptSubscription()
 
     return () => {
       cancelled = true
-      clearTimeout(debounceTimer)
+      if (managerWaitIntervalRef.current) {
+        clearInterval(managerWaitIntervalRef.current)
+        managerWaitIntervalRef.current = null
+      }
       if (retryTimeoutRef.current) {
         clearTimeout(retryTimeoutRef.current)
         retryTimeoutRef.current = null

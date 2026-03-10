@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { NavigationLink } from "@/components/ui/navigation-link"
 import { Menu, ChevronRight, ChevronLeft, LogOut } from "lucide-react"
 import * as Dialog from "@radix-ui/react-dialog"
@@ -75,17 +74,16 @@ interface SidebarProps {
 export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }: SidebarProps) => {
   const { branding } = useBranding()
   const { signOut } = useAuth()
-  const router = useRouter()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
     try {
       await signOut()
-      router.push('/')
+      // Use full page navigation to ensure cookies are cleared before redirect
+      window.location.href = '/'
     } catch (error) {
       console.error('Logout error:', error)
-    } finally {
       setIsLoggingOut(false)
     }
   }
@@ -237,17 +235,16 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
 export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
   const { branding } = useBranding()
   const { signOut } = useAuth()
-  const router = useRouter()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
     try {
       await signOut()
-      router.push('/')
+      // Use full page navigation to ensure cookies are cleared before redirect
+      window.location.href = '/'
     } catch (error) {
       console.error('Logout error:', error)
-    } finally {
       setIsLoggingOut(false)
     }
   }

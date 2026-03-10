@@ -31,10 +31,10 @@ export function UserMenu() {
     setIsLoading(true)
     try {
       await signOut()
-      router.push('/')
+      // Use full page navigation to ensure cookies are cleared before redirect
+      window.location.href = '/'
     } catch (error) {
       console.error('Sign out error:', error)
-    } finally {
       setIsLoading(false)
     }
   }

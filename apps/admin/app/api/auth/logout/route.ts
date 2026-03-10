@@ -84,17 +84,36 @@ async function handleLogout(request: NextRequest) {
       
       if (signOutError) {
         console.error('Sign out error:', signOutError)
-        return NextResponse.json(
-          { error: 'Failed to sign out' },
-          { status: 500 }
-        )
+        // Don't return error - still clear cookies and return success
+        // AuthSessionMissingError means user is already logged out
       }
 
-      // 4. ✅ Return success response
-      return NextResponse.json({
+      // 4. ✅ Return success response with cookie clearing headers
+      const response = NextResponse.json({
         success: true,
         message: 'Logged out successfully'
       })
+      
+      // Explicitly clear all auth-related cookies
+      const cookiesToClear = [
+        'sb-access-token',
+        'sb-refresh-token', 
+        'supabase-auth-token',
+        'sb-qgzptpenxndjcsekrbur-auth-token',
+        'sb-qgzptpenxndjcsekrbur-auth-token-code-verifier'
+      ]
+      
+      cookiesToClear.forEach(cookieName => {
+        response.cookies.set(cookieName, '', {
+          expires: new Date(0),
+          path: '/',
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax'
+        })
+      })
+      
+      return response
 
     } catch (cleanupError) {
       console.error('Error during logout cleanup:', cleanupError)
@@ -102,11 +121,33 @@ async function handleLogout(request: NextRequest) {
       // Still try to sign out even if cleanup fails
       await supabase.auth.signOut()
       
-      return NextResponse.json({
+      // Return success with cookie clearing even on error
+      const response = NextResponse.json({
         success: true,
         message: 'Logged out (with partial cleanup)',
         warning: 'Some cleanup operations failed'
       })
+      
+      // Explicitly clear all auth-related cookies
+      const cookiesToClear = [
+        'sb-access-token',
+        'sb-refresh-token', 
+        'supabase-auth-token',
+        'sb-qgzptpenxndjcsekrbur-auth-token',
+        'sb-qgzptpenxndjcsekrbur-auth-token-code-verifier'
+      ]
+      
+      cookiesToClear.forEach(cookieName => {
+        response.cookies.set(cookieName, '', {
+          expires: new Date(0),
+          path: '/',
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax'
+        })
+      })
+      
+      return response
     }
 
   } catch (error) {

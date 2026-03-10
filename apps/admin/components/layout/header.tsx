@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { LogOut, User } from "lucide-react"
-import { useRouter } from "next/navigation"
 
 import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/breadcrumb"
 import { Button } from "@/components/ui/button"
@@ -35,7 +34,6 @@ export const AppHeader = ({
   actions,
 }: HeaderProps) => {
   const { user, signOut, loading } = useAuth()
-  const router = useRouter()
 
 
   const handleLogout = async () => {
@@ -47,17 +45,14 @@ export const AppHeader = ({
       if (typeof window !== 'undefined') {
         localStorage.removeItem('user')
         localStorage.removeItem('session')
-        // Clear any other app-specific storage if needed
       }
 
-      // Force redirect to landing page
-      router.push('/')
-      router.refresh()
+      // Use full page navigation to ensure cookies are cleared before redirect
+      window.location.href = '/'
     } catch (error) {
       console.error('Logout error:', error)
       // Force redirect even on error
-      router.push('/')
-      router.refresh()
+      window.location.href = '/'
     }
   }
 

@@ -20,8 +20,10 @@ interface RefreshConfig {
 interface RefreshState {
   isRefreshing: boolean
   lastRefresh: number
+  lastFailure: number
   retryCount: number
   refreshPromise: Promise<boolean> | null
+  fatalError: boolean // Stop all refresh attempts
 }
 
 class JWTRefreshManager {
@@ -41,8 +43,10 @@ class JWTRefreshManager {
     this.state = {
       isRefreshing: false,
       lastRefresh: 0,
+      lastFailure: 0,
       retryCount: 0,
-      refreshPromise: null
+      refreshPromise: null,
+      fatalError: false
     }
 
     // Start monitoring session
@@ -84,10 +88,35 @@ class JWTRefreshManager {
   }
 
   /**
+   * Reset the manager state (call after successful login)
+   */
+  public reset() {
+    this.state = {
+      isRefreshing: false,
+      lastRefresh: 0,
+      lastFailure: 0,
+      retryCount: 0,
+      refreshPromise: null,
+      fatalError: false
+    }
+    // Restart monitoring if not already running
+    if (typeof window !== 'undefined' && !this.refreshTimer) {
+      this.startSessionMonitoring()
+    }
+  }
+
+  /**
    * Check if token needs refresh and refresh if needed
    */
   public async checkAndRefreshIfNeeded(): Promise<boolean> {
-    if (!this.config.enabled || this.state.isRefreshing) {
+    // Don't attempt refresh if disabled, already refreshing, or had a fatal error
+    if (!this.config.enabled || this.state.isRefreshing || this.state.fatalError) {
+      return false
+    }
+    
+    // Rate limit: Don't retry within 30 seconds of a failure
+    const timeSinceFailure = Date.now() - this.state.lastFailure
+    if (this.state.lastFailure > 0 && timeSinceFailure < 30000) {
       return false
     }
 
@@ -166,10 +195,16 @@ class JWTRefreshManager {
           errorMessage.includes('refresh token expired')
         
         if (isFatalTokenError) {
-          console.warn('Refresh token is invalid, not retrying')
+          console.warn('Refresh token is invalid, stopping all refresh attempts')
+          this.state.fatalError = true
+          this.state.lastFailure = Date.now()
+          this.stop() // Stop the refresh timer
           this.handleRefreshFailure(error)
           return false
         }
+        
+        // Track failure time to prevent rapid retries
+        this.state.lastFailure = Date.now()
         
         if (this.state.retryCount < this.config.maxRetries) {
           this.state.retryCount++
@@ -215,7 +250,8 @@ class JWTRefreshManager {
     // Redirect to login if in browser
     if (typeof window !== 'undefined') {
       const currentUrl = window.location.pathname + window.location.search
-      const loginUrl = `/login?returnUrl=${encodeURIComponent(currentUrl)}&error=session_expired`
+      // Redirect to landing page (which has login form)
+      const loginUrl = `/?returnUrl=${encodeURIComponent(currentUrl)}&error=session_expired`
       
       window.location.href = loginUrl
     }
@@ -385,5 +421,14 @@ export function cleanupJWTRefresh() {
   if (refreshManager) {
     refreshManager.stop()
     refreshManager = null
+  }
+}
+
+/**
+ * Reset JWT refresh manager state (call after successful login)
+ */
+export function resetJWTRefresh() {
+  if (refreshManager) {
+    refreshManager.reset()
   }
 }

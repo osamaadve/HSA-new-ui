@@ -258,7 +258,8 @@ export async function middleware(req: NextRequest) {
       const isPublicRoute = checkPublicRoute(req.nextUrl.pathname) || ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
 
       if (!session && !isAuthRoute && !isPublicRoute) {
-        url.pathname = '/login'
+        // Redirect to landing page (/) which has its own login form
+        url.pathname = '/'
         url.searchParams.set('returnUrl', req.nextUrl.pathname)
         return NextResponse.redirect(url)
       }
@@ -512,8 +513,8 @@ export async function middleware(req: NextRequest) {
     const isPublicRoute = ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
 
     if (!session && !isAuthRoute && !isPublicRoute) {
-      // Redirect to login with returnUrl
-      url.pathname = '/login'
+      // Redirect to landing page (/) which has its own login form
+      url.pathname = '/'
       url.searchParams.set('returnUrl', req.nextUrl.pathname)
       return NextResponse.redirect(url)
     }

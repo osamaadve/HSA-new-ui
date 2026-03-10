@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, ReactNode, useCallback, useMemo } from 'react'
+import { createContext, useContext, ReactNode, useCallback, useMemo, useState, useEffect, useRef } from 'react'
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 
 export interface TenantData {
   id: string
@@ -72,7 +73,127 @@ interface TenantProviderProps {
 }
 
 export function TenantProvider({ children, initialTenant }: TenantProviderProps) {
-  const tenant = initialTenant
+  const [tenant, setTenant] = useState<TenantData | null>(initialTenant)
+  const fetchingRef = useRef(false)
+  const supabaseRef = useRef(createClientComponentClient())
+
+  // Track if we've already loaded tenant to prevent re-fetching
+  const tenantLoadedRef = useRef(!!initialTenant)
+
+  // Always listen for auth state changes (sign out needs to clear tenant)
+  useEffect(() => {
+    const supabase = supabaseRef.current
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event) => {
+        if (event === 'SIGNED_OUT') {
+          console.log('🏢 TenantProvider: User signed out, clearing tenant')
+          setTenant(null)
+          fetchingRef.current = false
+          tenantLoadedRef.current = false // Reset so tenant can be fetched on re-login
+        }
+      }
+    )
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  // Fetch tenant data when user logs in but tenant is not available from headers
+  useEffect(() => {
+    // If we already have tenant from initial props, no need to fetch
+    if (initialTenant) {
+      setTenant(initialTenant)
+      tenantLoadedRef.current = true
+      return
+    }
+
+    // Prevent duplicate fetches
+    if (fetchingRef.current || tenantLoadedRef.current) return
+
+    const fetchTenantForUser = async () => {
+      // Double-check we haven't already loaded
+      if (tenantLoadedRef.current || fetchingRef.current) return
+      
+      try {
+        const supabase = supabaseRef.current
+        const { data: { session } } = await supabase.auth.getSession()
+        
+        if (!session?.user) return
+
+        // Get tenant_id from JWT claims or user metadata
+        const tenantId = session.user.app_metadata?.tenant_id || 
+                        session.user.user_metadata?.tenant_id
+
+        if (!tenantId) {
+          console.log('🏢 TenantProvider: No tenant_id found in user session')
+          return
+        }
+
+        fetchingRef.current = true
+        console.log('🏢 TenantProvider: Fetching tenant data for', tenantId)
+
+        const { data: tenantData, error } = await supabase
+          .from('tenants')
+          .select(`
+            id,
+            name,
+            schema_name,
+            status,
+            mode,
+            subscription_tier,
+            settings,
+            features,
+            limits
+          `)
+          .eq('id', tenantId)
+          .eq('status', 'active')
+          .single()
+
+        if (error) {
+          console.error('🏢 TenantProvider: Error fetching tenant:', error)
+          fetchingRef.current = false
+          return
+        }
+
+        if (tenantData) {
+          console.log('🏢 TenantProvider: Tenant loaded:', tenantData.name)
+          tenantLoadedRef.current = true
+          setTenant({
+            id: tenantData.id,
+            name: tenantData.name,
+            schema_name: tenantData.schema_name,
+            mode: tenantData.mode || 'single',
+            subscription_tier: tenantData.subscription_tier || 'basic',
+            settings: tenantData.settings || {},
+            features: tenantData.features || {},
+            limits: tenantData.limits || {}
+          })
+        }
+        fetchingRef.current = false
+      } catch (err) {
+        console.error('🏢 TenantProvider: Failed to fetch tenant:', err)
+        fetchingRef.current = false
+      }
+    }
+
+    // Listen for SIGNED_IN to fetch tenant when user logs in
+    const supabase = supabaseRef.current
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user && !tenantLoadedRef.current) {
+          fetchTenantForUser()
+        }
+      }
+    )
+
+    // Also try to fetch on mount if we have a session but no tenant
+    fetchTenantForUser()
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [initialTenant])
 
   const isMultiTenant = tenant?.mode === 'multi'
 

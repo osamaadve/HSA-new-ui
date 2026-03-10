@@ -24,8 +24,8 @@ export function ProtectedRoute({
 
   useEffect(() => {
     if (!loading && !user) {
-      // Redirect to login if not authenticated
-      router.push('/login')
+      // Redirect to landing page (has login form) if not authenticated
+      router.push('/')
       return
     }
 
@@ -76,7 +76,7 @@ export function ProtectedRoute({
           <h2 className="text-xl font-semibold mb-2">Authentication Required</h2>
           <p className="text-muted-foreground mb-4">Please log in to access this page.</p>
           <button
-            onClick={() => router.push('/login')}
+            onClick={() => router.push('/')}
             className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
           >
             Go to Login

@@ -104,7 +104,7 @@ export function AdminProtectedPage({
               هذه الصفحة متاحة فقط لمسؤولي النظام.
             </p>
           </div>
-          <Button onClick={() => router.push('/login')} className="gap-2">
+          <Button onClick={() => router.push('/')} className="gap-2">
             <Home className="h-4 w-4" />
             تسجيل الدخول
           </Button>

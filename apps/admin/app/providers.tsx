@@ -5,6 +5,7 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js' // Used in context typing
 import { CSRFProvider, useCSRF } from '@/lib/security/csrf-provider'
 import { getSessionManager } from '@/lib/security/session-manager'
+import { resetJWTRefresh } from '@/lib/auth/jwt-refresh'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { toast as shadcnToast } from "@/components/ui/use-toast"
@@ -179,7 +180,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             // Handle session expiry
             sessionManager.onExpiry(() => {
               setUser(null)
-              router.push('/login?error=session_expired')
+              router.push('/?error=session_expired')
             })
           }
         }
@@ -305,6 +306,10 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error('Failed to set session:', sessionError)
           return { error: 'Failed to establish session. Please try again.' }
         }
+        
+        // ✅ FIX: Reset JWT refresh manager state after successful login
+        // This clears any rate limiting or fatal error states from previous failed refreshes
+        resetJWTRefresh()
         
         // ✅ FIX: Small delay to ensure cookies are synced to browser
         await new Promise(resolve => setTimeout(resolve, 100))
