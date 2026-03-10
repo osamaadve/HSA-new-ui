@@ -4,17 +4,17 @@ import {
   Users,
   Ticket,
   Upload,
-  Settings,
+  // Settings,
   Shield,
-  ShieldCheck,
+  // ShieldCheck,
   BarChart3,
   Users2,
   ClipboardList,
   LayoutTemplate,
-  MessageSquare,
-  BookOpen,
-  Clock,
-  Timer,
+  // MessageSquare,
+  // BookOpen,
+  // Clock,
+  // Timer,
   Megaphone,
   Contact2,
   // TEMPORARILY HIDDEN: Social media icons - uncomment when re-enabling
@@ -98,16 +98,16 @@ export const supportManagerNavigation: NavigationItem[] = [
     href: "/manager-team",
     icon: Users2,
   },
-  {
-    label: "قاعدة المعرفة",
-    href: "/knowledge-base",
-    icon: BookOpen,
-  },
-  {
-    label: "المحادثات",
-    href: "/manager-conversations",
-    icon: MessageSquare,
-  },
+  // {
+  //   label: "قاعدة المعرفة",
+  //   href: "/knowledge-base",
+  //   icon: BookOpen,
+  // },
+  // {
+  //   label: "المحادثات",
+  //   href: "/manager-conversations",
+  //   icon: MessageSquare,
+  // },
   {
     label: "محادثات الذكاء الاصطناعي",
     href: "/manager-ai-conversations",
@@ -124,31 +124,31 @@ export const supportManagerNavigation: NavigationItem[] = [
     href: "/manager-contact-lists",
     icon: Contact2,
   },
-  {
-    label: "التصعيدات",
-    href: "/manager-escalations",
-    icon: Shield,
-  },
-  {
-    label: "إعدادات التصعيد",
-    href: "/manager-escalation-settings",
-    icon: Settings,
-  },
-  {
-    label: "صلاحيات الفريق",
-    href: "/manager-team-permissions",
-    icon: ShieldCheck,
-  },
-  {
-    label: "إعدادات SLA",
-    href: "/manager-sla-settings",
-    icon: Clock,
-  },
-  {
-    label: "تحليلات SLA",
-    href: "/manager-sla-analytics",
-    icon: Timer,
-  },
+  // {
+  //   label: "التصعيدات",
+  //   href: "/manager-escalations",
+  //   icon: Shield,
+  // },
+  // {
+  //   label: "إعدادات التصعيد",
+  //   href: "/manager-escalation-settings",
+  //   icon: Settings,
+  // },
+  // {
+  //   label: "صلاحيات الفريق",
+  //   href: "/manager-team-permissions",
+  //   icon: ShieldCheck,
+  // },
+  // {
+  //   label: "إعدادات SLA",
+  //   href: "/manager-sla-settings",
+  //   icon: Clock,
+  // },
+  // {
+  //   label: "تحليلات SLA",
+  //   href: "/manager-sla-analytics",
+  //   icon: Timer,
+  // },
   {
     label: "التحليلات",
     href: "/manager-analytics",
@@ -205,16 +205,16 @@ export const supportAgentNavigation: NavigationItem[] = [
     icon: Bot,
     status: "experimental",
   },
-  {
-    label: "طلبات التمديد",
-    href: "/agent-extension-requests",
-    icon: Clock,
-  },
-  {
-    label: "قاعدة المعرفة",
-    href: "/agent-knowledge",
-    icon: ClipboardList,
-  },
+  // {
+  //   label: "طلبات التمديد",
+  //   href: "/agent-extension-requests",
+  //   icon: Clock,
+  // },
+  // {
+  //   label: "قاعدة المعرفة",
+  //   href: "/agent-knowledge",
+  //   icon: ClipboardList,
+  // },
 ]
 
 export const customerNavigation: NavigationItem[] = [
