@@ -29,6 +29,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import { SectionSelector } from "@/components/ui/section-selector"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
@@ -141,12 +142,10 @@ export function EditServiceModal({
         }
     }, [tenantId, open])
 
-    const handleSectionCodeChange = (value: string) => {
-        form.setValue("section_code", value)
-        const section = availableSections.find(s => s.value === value)
-        if (section) {
-            form.setValue("section_name_ar", section.label)
-        }
+    // Handle section selection (existing or new)
+    const handleSectionChange = (code: string, name: string) => {
+        form.setValue("section_code", code)
+        form.setValue("section_name_ar", name)
     }
 
     const onSubmit = async (values: UpdateServiceFormValues) => {
@@ -212,46 +211,28 @@ export function EditServiceModal({
                                 </TabsList>
 
                                 <TabsContent value="basic" className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <FormField
-                                            control={form.control}
-                                            name="section_code"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>القسم</FormLabel>
-                                                    <Select onValueChange={handleSectionCodeChange} value={field.value ?? ""}>
-                                                        <FormControl>
-                                                            <SelectTrigger>
-                                                                <SelectValue placeholder="اختر القسم" />
-                                                            </SelectTrigger>
-                                                        </FormControl>
-                                                        <SelectContent>
-                                                            {availableSections.map(s => (
-                                                                <SelectItem key={s.value} value={s.value}>
-                                                                    {s.label}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-
-                                        <FormField
-                                            control={form.control}
-                                            name="section_name_ar"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>اسم القسم</FormLabel>
-                                                    <FormControl>
-                                                        <Input {...field} value={field.value || ""} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    </div>
+                                    <FormField
+                                        control={form.control}
+                                        name="section_code"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>القسم</FormLabel>
+                                                <FormControl>
+                                                    <SectionSelector
+                                                        sections={availableSections}
+                                                        value={field.value ?? ""}
+                                                        sectionName={form.watch("section_name_ar") || ""}
+                                                        onValueChange={handleSectionChange}
+                                                        placeholder="اختر أو أضف قسم جديد..."
+                                                    />
+                                                </FormControl>
+                                                <FormDescription>
+                                                    اختر قسم موجود أو أضف قسم جديد
+                                                </FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
 
                                     <FormField
                                         control={form.control}

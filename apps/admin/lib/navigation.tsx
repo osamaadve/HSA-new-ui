@@ -25,6 +25,7 @@ import {
   Brain,
   Bot,
   Palette,
+  Briefcase,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -123,6 +124,11 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "قوائم الاتصال",
     href: "/manager-contact-lists",
     icon: Contact2,
+  },
+  {
+    label: "كتالوج الخدمات",
+    href: "/manager-services",
+    icon: Briefcase,
   },
   // {
   //   label: "التصعيدات",

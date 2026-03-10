@@ -345,7 +345,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                 tenantId={tenant.id}
                 open={createModalOpen}
                 onOpenChange={setCreateModalOpen}
-                onSuccess={fetchServices}
+                onSuccess={() => { fetchAllServices(); fetchServices(); }}
             />
 
             {selectedService && (
@@ -354,7 +354,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                     service={selectedService}
                     open={editModalOpen}
                     onOpenChange={setEditModalOpen}
-                    onSuccess={fetchServices}
+                    onSuccess={() => { fetchAllServices(); fetchServices(); }}
                 />
             )}
 
