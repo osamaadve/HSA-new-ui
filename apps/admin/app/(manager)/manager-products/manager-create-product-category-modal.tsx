@@ -131,7 +131,7 @@ export function ManagerCreateProductCategoryModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>إضافة فئة جديدة</DialogTitle>
                     <DialogDescription>
@@ -193,8 +193,8 @@ export function ManagerCreateProductCategoryModal({
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>الفئة الأب</FormLabel>
-                                    <Select 
-                                        onValueChange={(val) => field.onChange(val === "none" ? null : val)} 
+                                    <Select
+                                        onValueChange={(val) => field.onChange(val === "none" ? null : val)}
                                         value={field.value ?? "none"}
                                     >
                                         <FormControl>
