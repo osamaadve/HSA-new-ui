@@ -279,8 +279,8 @@ export default function TenantDetailPage() {
                 return (
                     <Card>
                         <CardHeader>
-                            <CardTitle>المديريات</CardTitle>
-                            <CardDescription>إدارة المديريات والمناطق الجغرافية</CardDescription>
+                            <CardTitle>المناطق</CardTitle>
+                            <CardDescription>إدارة المناطق الجغرافية</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <Suspense fallback={<TabLoadingSkeleton />}>

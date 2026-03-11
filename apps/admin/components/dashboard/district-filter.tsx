@@ -94,9 +94,9 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
 
     const displayValue = multiSelect
         ? selectedDistricts.length > 0 
-            ? `${selectedDistricts.length} مديرية محددة`
-            : "اختر المديريات"
-        : selectedDistricts[0]?.name || "جميع المديريات"
+            ? `${selectedDistricts.length} منطقة محددة`
+            : "اختر المناطق"
+        : selectedDistricts[0]?.name || "جميع المناطق"
 
     return (
         <div className={cn("flex items-center gap-2", className)}>
@@ -118,8 +118,8 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                 </PopoverTrigger>
                 <PopoverContent className="w-[200px] p-0" align="end">
                     <Command>
-                        <CommandInput placeholder="بحث في المديريات..." />
-                        <CommandEmpty>لم يتم العثور على مديريات</CommandEmpty>
+                        <CommandInput placeholder="بحث في المناطق..." />
+                        <CommandEmpty>لم يتم العثور على مناطق</CommandEmpty>
                         <CommandGroup>
                             {!multiSelect && (
                                 <CommandItem
@@ -132,7 +132,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                                             selectedIds.length === 0 ? "opacity-100" : "opacity-0"
                                         )}
                                     />
-                                    جميع المديريات
+                                    جميع المناطق
                                 </CommandItem>
                             )}
                             {districts.map((district) => (

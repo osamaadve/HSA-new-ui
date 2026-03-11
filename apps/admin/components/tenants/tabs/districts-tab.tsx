@@ -72,7 +72,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
             console.error("Error fetching districts:", error)
             toast({
                 title: "خطأ",
-                description: "فشل في تحميل المديريات",
+                description: "فشل في تحميل المناطق",
                 variant: "destructive",
             })
         } finally {
@@ -194,14 +194,14 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
         <div className="space-y-4">
             <div className="flex items-center justify-between">
                 <Input
-                    placeholder="بحث في المديريات..."
+                    placeholder="بحث في المناطق..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="max-w-sm"
                 />
                 <Button onClick={() => setCreateModalOpen(true)}>
                     <Plus className="ml-2 h-4 w-4" />
-                    إضافة مديرية
+                    إضافة منطقة
                 </Button>
             </div>
 

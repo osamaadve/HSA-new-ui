@@ -30,11 +30,11 @@ interface DistrictFilterProps {
 export function DistrictFilter({
     value = "",
     onValueChange,
-    placeholder = "جميع المديريات",
+    placeholder = "جميع المناطق",
     className,
     showIcon = true,
     includeAll = true,
-    allLabel = "جميع المديريات",
+    allLabel = "جميع المناطق",
 }: DistrictFilterProps) {
     const [districts, setDistricts] = useState<District[]>([])
     const [loading, setLoading] = useState(true)

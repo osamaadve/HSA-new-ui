@@ -794,11 +794,12 @@ BEGIN
     v_functions_created := v_functions_created + 1;
     RAISE NOTICE '  + Created function: get_user_favorites';
 
-    -- 7.9 Get product categories (hierarchical)
+    -- 7.9 Get product categories (hierarchical or all)
     EXECUTE format($func$
         CREATE OR REPLACE FUNCTION %I.get_product_categories(
             p_parent_id uuid DEFAULT NULL,
-            p_include_inactive boolean DEFAULT false
+            p_include_inactive boolean DEFAULT false,
+            p_fetch_all boolean DEFAULT false
         ) RETURNS TABLE (
             id uuid,
             parent_id uuid,
@@ -834,9 +835,12 @@ BEGIN
                 (SELECT COUNT(*) FROM %I.products p WHERE p.category_id = c.id AND p.is_active = true) AS product_count,
                 (SELECT COUNT(*) FROM %I.product_categories cc WHERE cc.parent_id = c.id) AS children_count
             FROM %I.product_categories c
-            WHERE (p_parent_id IS NULL AND c.parent_id IS NULL) 
+            WHERE (p_include_inactive OR c.is_active = true)
+            AND (
+                p_fetch_all = true
+                OR (p_parent_id IS NULL AND c.parent_id IS NULL)
                 OR (p_parent_id IS NOT NULL AND c.parent_id = p_parent_id)
-            AND (p_include_inactive OR c.is_active = true)
+            )
             ORDER BY c.display_order, c.name_ar;
         END;
         $inner$
@@ -1378,7 +1382,8 @@ $$;
 CREATE OR REPLACE FUNCTION public.get_tenant_product_categories(
     p_tenant_id UUID,
     p_parent_id UUID DEFAULT NULL,
-    p_include_inactive BOOLEAN DEFAULT FALSE
+    p_include_inactive BOOLEAN DEFAULT FALSE,
+    p_fetch_all BOOLEAN DEFAULT FALSE
 ) RETURNS TABLE (
     id uuid,
     parent_id uuid,
@@ -1408,9 +1413,9 @@ BEGIN
     END IF;
     
     RETURN QUERY EXECUTE format(
-        'SELECT * FROM %I.get_product_categories($1, $2)',
+        'SELECT * FROM %I.get_product_categories($1, $2, $3)',
         v_schema_name
-    ) USING p_parent_id, p_include_inactive;
+    ) USING p_parent_id, p_include_inactive, p_fetch_all;
 END;
 $$;
 

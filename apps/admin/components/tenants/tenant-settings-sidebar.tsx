@@ -60,7 +60,7 @@ export const TENANT_SETTINGS_CATEGORIES: TenantSettingsCategory[] = [
         tabs: [
             { id: "users", label: "المستخدمون", icon: UserCog, permission: "tenant_settings.users" },
             { id: "teams", label: "الفرق", icon: Users, permission: "tenant_settings.teams" },
-            { id: "districts", label: "المديريات", icon: MapPin, permission: "tenant_settings.districts" },
+            { id: "districts", label: "المناطق", icon: MapPin, permission: "tenant_settings.districts" },
         ],
     },
     {

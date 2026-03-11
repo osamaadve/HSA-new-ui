@@ -42,6 +42,7 @@ export const GET = withSystemAdminContext(async (request: NextRequest, context, 
             p_tenant_id: tenantId,
             p_parent_id: parentId || null,
             p_include_inactive: includeInactive,
+            p_fetch_all: searchParams.get('fetch_all') !== 'false', // Default to true for admin UI
         })
 
         if (error) {

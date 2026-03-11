@@ -75,7 +75,7 @@ export function DistrictSelect({
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value="none">
-                    <span className="text-muted-foreground">-- بدون مديرية --</span>
+                    <span className="text-muted-foreground">-- بدون منطقة --</span>
                 </SelectItem>
                 {districts.map((district) => (
                     <SelectItem key={district.id} value={district.id}>

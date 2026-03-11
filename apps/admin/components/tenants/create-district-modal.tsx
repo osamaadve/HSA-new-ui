@@ -103,9 +103,9 @@ export function CreateDistrictModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>إضافة مديرية جديدة</DialogTitle>
+                    <DialogTitle>إضافة منطقة جديدة</DialogTitle>
                     <DialogDescription>
-                        أضف مديرية جديدة لتصنيف المستخدمين والتذاكر حسب المنطقة الجغرافية.
+                        أضف منطقة جديدة لتصنيف المستخدمين والتذاكر حسب المنطقة الجغرافية.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -121,7 +121,7 @@ export function CreateDistrictModal({
                                         <Input placeholder="MUZ" {...field} />
                                     </FormControl>
                                     <FormDescription>
-                                        رمز فريد للمديرية (بالإنجليزية)
+                                        رمز فريد للمنطقة (بالإنجليزية)
                                     </FormDescription>
                                     <FormMessage />
                                 </FormItem>
