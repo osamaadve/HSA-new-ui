@@ -381,10 +381,9 @@ export function CreateProductModal({
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
+                                                        <SelectItem value="YER">ريال يمني (SAR)</SelectItem>
                                                         <SelectItem value="SAR">ريال سعودي (SAR)</SelectItem>
                                                         <SelectItem value="USD">دولار أمريكي (USD)</SelectItem>
-                                                        <SelectItem value="AED">درهم إماراتي (AED)</SelectItem>
-                                                        <SelectItem value="KWD">دينار كويتي (KWD)</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                                 <FormMessage />
