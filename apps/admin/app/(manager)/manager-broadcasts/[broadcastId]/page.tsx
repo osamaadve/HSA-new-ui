@@ -34,6 +34,9 @@ import {
     Users,
     Send,
     Mail,
+    SkipForward,
+    AlertTriangle,
+    Info,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter, useParams } from "next/navigation"
@@ -90,7 +93,74 @@ const RECIPIENT_STATUS_CONFIG: Record<string, { label: string; variant: "default
     delivered: { label: "تم التسليم", variant: "default" },
     read: { label: "تمت القراءة", variant: "default" },
     failed: { label: "فشل", variant: "destructive" },
-    skipped: { label: "تم التخطي", variant: "secondary" },
+    skipped: { label: "تم التخطي", variant: "outline" },
+}
+
+/**
+ * Parse raw error messages into user-friendly Arabic explanations with root cause and fix
+ */
+function parseRecipientError(error: string | null): { cause: string; fix: string; icon: 'window' | 'template' | 'platform' | 'error' } | null {
+    if (!error) return null
+    const lower = error.toLowerCase()
+
+    // Window closed + no template (WhatsApp)
+    if (lower.includes('window closed') && lower.includes('template')) {
+        return {
+            cause: 'نافذة الرسائل المجانية منتهية (مر أكثر من 24 ساعة منذ آخر رسالة من العميل)',
+            fix: 'أضف قالب رسالة واتساب معتمد من Meta في إعدادات الحملة لإرسال رسائل خارج النافذة',
+            icon: 'window',
+        }
+    }
+
+    // Messenger/Instagram window closed
+    if (lower.includes('messenger') && lower.includes('window closed')) {
+        return {
+            cause: 'نافذة الرسائل منتهية — ماسنجر لا يسمح بالرسائل الترويجية خارج نافذة 24 ساعة',
+            fix: 'أرسل الحملة خلال 24 ساعة من آخر تفاعل للعميل، أو استخدم قناة أخرى مثل واتساب',
+            icon: 'platform',
+        }
+    }
+    if (lower.includes('instagram') && lower.includes('window closed')) {
+        return {
+            cause: 'نافذة الرسائل منتهية — انستغرام لا يسمح بالرسائل الترويجية خارج نافذة 24 ساعة',
+            fix: 'أرسل الحملة خلال 24 ساعة من آخر تفاعل للعميل، أو استخدم قناة أخرى',
+            icon: 'platform',
+        }
+    }
+
+    // No phone/contact
+    if (lower.includes('no phone') || lower.includes('no messenger contact') || lower.includes('no instagram contact')) {
+        return {
+            cause: 'بيانات الاتصال ناقصة — لا يوجد رقم هاتف أو معرف منصة لهذا المستلم',
+            fix: 'تأكد من أن جهة الاتصال لديها بيانات المنصة المطلوبة في قائمة جهات الاتصال',
+            icon: 'error',
+        }
+    }
+
+    // Could not resolve PSID/IGSID
+    if (lower.includes('could not resolve')) {
+        return {
+            cause: 'تعذر العثور على معرف المنصة لهذا المستلم',
+            fix: 'قد تكون جهة الاتصال غير مرتبطة بحساب المنصة بشكل صحيح. أعد استيراد جهة الاتصال',
+            icon: 'error',
+        }
+    }
+
+    // Rate limit
+    if (lower.includes('rate limit')) {
+        return {
+            cause: 'تم تجاوز حد الإرسال المسموح',
+            fix: 'قلل سرعة الإرسال أو أعد المحاولة لاحقاً',
+            icon: 'error',
+        }
+    }
+
+    // Generic fallback
+    return {
+        cause: error,
+        fix: 'تحقق من إعدادات القناة وبيانات جهة الاتصال',
+        icon: 'error',
+    }
 }
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -332,7 +402,7 @@ export default function BroadcastDetailPage() {
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
@@ -370,6 +440,20 @@ export default function BroadcastDetailPage() {
                             <div>
                                 <p className="text-2xl font-bold">{broadcast.delivered_count.toLocaleString()}</p>
                                 <p className="text-sm text-muted-foreground">تم التسليم</p>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-lg bg-amber-500/10">
+                                <SkipForward className="h-5 w-5 text-amber-500" />
+                            </div>
+                            <div>
+                                <p className="text-2xl font-bold">{broadcast.skipped_count.toLocaleString()}</p>
+                                <p className="text-sm text-muted-foreground">تم التخطي</p>
                             </div>
                         </div>
                     </CardContent>
@@ -438,6 +522,7 @@ export default function BroadcastDetailPage() {
                                 <SelectItem value="pending">في الانتظار</SelectItem>
                                 <SelectItem value="sent">تم الإرسال</SelectItem>
                                 <SelectItem value="delivered">تم التسليم</SelectItem>
+                                <SelectItem value="skipped">تم التخطي</SelectItem>
                                 <SelectItem value="failed">فشل</SelectItem>
                             </SelectContent>
                         </Select>
@@ -484,8 +569,14 @@ export default function BroadcastDetailPage() {
                                                     {Object.entries(recipient.channel_status || {}).map(([channel, status]) => (
                                                         <Badge
                                                             key={channel}
-                                                            variant={status === "sent" || status === "delivered" ? "default" : "destructive"}
-                                                            className="text-xs"
+                                                            variant={
+                                                                status === "sent" || status === "delivered" ? "default"
+                                                                : status === "skipped" ? "outline"
+                                                                : "destructive"
+                                                            }
+                                                            className={`text-xs ${
+                                                                status === "skipped" ? "border-amber-300 text-amber-700 bg-amber-50" : ""
+                                                            }`}
                                                         >
                                                             {CHANNEL_LABELS[channel] || channel}
                                                         </Badge>
@@ -503,11 +594,23 @@ export default function BroadcastDetailPage() {
                                                 )}
                                             </TableCell>
                                             <TableCell>
-                                                {recipient.error_message && (
-                                                    <span className="text-sm text-destructive">
-                                                        {recipient.error_message}
-                                                    </span>
-                                                )}
+                                                {recipient.error_message && (() => {
+                                                    const parsed = parseRecipientError(recipient.error_message)
+                                                    if (!parsed) return null
+                                                    return (
+                                                        <div className="max-w-xs space-y-1">
+                                                            <div className="flex items-start gap-1.5">
+                                                                {parsed.icon === 'window' && <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />}
+                                                                {parsed.icon === 'platform' && <Info className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />}
+                                                                {parsed.icon === 'error' && <AlertCircle className="h-3.5 w-3.5 text-red-500 shrink-0 mt-0.5" />}
+                                                                <span className="text-xs font-medium">{parsed.cause}</span>
+                                                            </div>
+                                                            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                                                💡 {parsed.fix}
+                                                            </p>
+                                                        </div>
+                                                    )
+                                                })()}
                                             </TableCell>
                                         </TableRow>
                                     )

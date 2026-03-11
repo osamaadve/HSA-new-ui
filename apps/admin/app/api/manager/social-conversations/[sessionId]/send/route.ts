@@ -69,25 +69,42 @@ export const POST = withManagerContext(async (request, context, params) => {
       agent_id: context.userId,
     }
 
+    // Check if messaging window is closed (for platforms with 24h window)
+    // conv from get_conversation_detail includes window_open field
+    const windowOpen = conv.window_open ?? true
+    const needsHumanAgentTag = !windowOpen && ['messenger', 'instagram'].includes(conv.channel)
+
     // Map platform_identifier to the field name each edge function expects
     switch (conv.channel) {
       case 'whatsapp':
         // whatsapp-send accepts contact_id OR phone_number
         if (conv.contact_id) sendPayload.contact_id = conv.contact_id
         if (conv.platform_identifier) sendPayload.phone_number = conv.platform_identifier
+        // If window closed, use template mode (agent must select template from UI)
+        if (!windowOpen) {
+          sendPayload.message_type = 'template'
+        }
         break
       case 'telegram':
-        // telegram-send accepts chat_id
+        // telegram-send accepts chat_id — no window restrictions
         sendPayload.chat_id = conv.platform_identifier
         sendPayload.recipient_id = conv.platform_identifier
         break
       case 'messenger':
         // messenger-send expects recipient_id (PSID)
         sendPayload.recipient_id = conv.platform_identifier
+        // Use HUMAN_AGENT tag when window closed (extends to 7 days for support)
+        if (needsHumanAgentTag) {
+          sendPayload.human_agent_tag = true
+        }
         break
       case 'instagram':
         // instagram-send expects recipient_id (IGSID)
         sendPayload.recipient_id = conv.platform_identifier
+        // Use human_agent tag when window closed (extends to 7 days for support)
+        if (needsHumanAgentTag) {
+          sendPayload.human_agent_tag = true
+        }
         break
       case 'tiktok':
         // tiktok-send expects recipient_id (open_id)

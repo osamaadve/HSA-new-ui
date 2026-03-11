@@ -34,6 +34,9 @@ export type {
 export {
     sanitizeMessengerContent,
     MESSENGER_FALLBACK_MESSAGES,
+    MESSENGER_MESSAGING_WINDOWS,
+    isWithinMessagingWindow,
+    canUseHumanAgentTag,
 } from './types.ts'
 
 // Factory

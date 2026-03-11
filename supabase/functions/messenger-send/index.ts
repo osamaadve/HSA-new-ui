@@ -42,6 +42,7 @@ interface SendMessageRequest {
     message_type?: 'text' | 'quick_reply' | 'button'
     quick_replies?: Array<{ title: string; payload: string }>
     buttons?: Array<{ type: string; title: string; payload?: string; url?: string }>
+    human_agent_tag?: boolean  // Use HUMAN_AGENT tag for extended 7-day window
     session_id?: string
     agent_id?: string
 }
@@ -150,7 +151,11 @@ serve(async (req) => {
                 break
 
             default:
-                result = await provider.sendTextMessage(body.recipient_id, sanitizedMessage)
+                result = await provider.sendTextMessage(
+                    body.recipient_id,
+                    sanitizedMessage,
+                    { humanAgentTag: body.human_agent_tag }
+                )
         }
 
         if (!result) {

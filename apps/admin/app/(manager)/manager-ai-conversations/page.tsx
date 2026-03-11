@@ -6,7 +6,7 @@ import {
   Clock, Bot, User, Shield, Send, X, AlertTriangle, Download, Ticket,
   Eye, PenLine, Filter, MessageCircle, Phone, Hash,
   Instagram, Music2, ArrowLeft, Loader2, CheckCheck, Check,
-  ThumbsUp, ThumbsDown, FileText, Wifi, WifiOff,
+  ThumbsUp, ThumbsDown, FileText, Wifi, WifiOff, Megaphone,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -1349,6 +1349,28 @@ export default function AIConversationsPage() {
                         const isAssistant = msg.role === 'assistant'
                         const isSystem = msg.role === 'system'
                         const isInternal = msg.metadata?.type === 'manager_note' || msg.metadata?.is_internal
+                        const isBroadcast = msg.metadata?.type === 'broadcast_message' || msg.metadata?.is_broadcast
+
+                        // Broadcast messages: distinct purple/blue styling
+                        if (isBroadcast) {
+                          return (
+                            <div key={msg.id} className="flex justify-center">
+                              <div className="bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 rounded-lg px-4 py-2.5 max-w-lg text-center">
+                                <div className="flex items-center justify-center gap-1.5 mb-1">
+                                  <Megaphone className="h-3 w-3 text-violet-600" />
+                                  <span className="text-[10px] font-medium text-violet-600">
+                                    رسالة حملة جماعية
+                                    {msg.metadata?.broadcast_name && ` — ${msg.metadata.broadcast_name}`}
+                                  </span>
+                                </div>
+                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                <p className="text-[10px] text-muted-foreground mt-1">
+                                  {formatFullDate(msg.created_at)}
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        }
 
                         if (isSystem || isInternal) {
                           return (
@@ -1459,12 +1481,35 @@ export default function AIConversationsPage() {
                           <User className="h-4 w-4 text-blue-600" />
                           <span className="text-xs font-medium text-blue-600">رد مباشر للعميل (وضع التولي)</span>
                         </div>
+                        {/* Window closed warning - template required */}
+                        {!selectedConversation.window_open && selectedConversation.channel !== 'telegram' && (
+                          <div className="flex items-start gap-2 p-2.5 rounded-md bg-amber-50 dark:bg-amber-950/20 border border-amber-200 mb-2">
+                            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                            <div className="text-xs text-amber-700 dark:text-amber-400">
+                              <p className="font-medium">نافذة الرسائل المجانية منتهية</p>
+                              <p className="mt-0.5">
+                                {selectedConversation.channel === 'whatsapp'
+                                  ? 'يتطلب إرسال قالب رسالة مدفوع من واتساب. استخدم زر "قوالب الردود" أدناه لاختيار قالب معتمد.'
+                                  : selectedConversation.channel === 'messenger' || selectedConversation.channel === 'instagram'
+                                    ? 'يمكن استخدام وسم human_agent للنافذة الممتدة (7 أيام). استخدم القوالب للرسائل العادية.'
+                                    : 'لا يمكن إرسال رسائل خارج نافذة الرسائل. استخدم القوالب المعتمدة.'}
+                              </p>
+                            </div>
+                          </div>
+                        )}
                         <div className="flex gap-2">
                           <Textarea
                             value={replyContent}
                             onChange={(e) => setReplyContent(e.target.value)}
-                            placeholder="اكتب ردك للعميل..."
-                            className="min-h-[44px] max-h-[100px] resize-none border-blue-200 focus:border-blue-400"
+                            placeholder={!selectedConversation.window_open && selectedConversation.channel === 'whatsapp'
+                              ? "⚠️ نافذة منتهية — استخدم قالب رسالة مدفوع..."
+                              : "اكتب ردك للعميل..."}
+                            className={cn(
+                              "min-h-[44px] max-h-[100px] resize-none",
+                              !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
+                                ? "border-amber-300 focus:border-amber-400"
+                                : "border-blue-200 focus:border-blue-400"
+                            )}
                             rows={1}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' && !e.shiftKey) {
@@ -1477,7 +1522,15 @@ export default function AIConversationsPage() {
                             size="icon"
                             onClick={sendReply}
                             disabled={!replyContent.trim() || sendingReply}
-                            className="shrink-0 bg-blue-600 hover:bg-blue-700"
+                            className={cn(
+                              "shrink-0",
+                              !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
+                                ? "bg-amber-600 hover:bg-amber-700"
+                                : "bg-blue-600 hover:bg-blue-700"
+                            )}
+                            title={!selectedConversation.window_open && selectedConversation.channel === 'whatsapp'
+                              ? "سيتم إرسال كقالب مدفوع"
+                              : "إرسال"}
                           >
                             {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                           </Button>
@@ -1485,14 +1538,32 @@ export default function AIConversationsPage() {
                       </div>
                     )}
 
-                    {/* Template Picker */}
-                    <TemplatePicker
-                      channel={selectedConversation.channel}
-                      contactName={selectedConversation.contact_name}
-                      ticketNumber={null}
-                      onSelect={(content) => takeoverActive ? setReplyContent(content) : setNoteContent(content)}
-                      className="w-full"
-                    />
+                    {/* Template Picker — auto-prominent when window is closed */}
+                    {takeoverActive && !selectedConversation.window_open && selectedConversation.channel !== 'telegram' ? (
+                      <div className="border border-amber-200 rounded-lg p-2 bg-amber-50/50 dark:bg-amber-950/10">
+                        <p className="text-[10px] text-amber-600 font-medium mb-1.5 flex items-center gap-1">
+                          <FileText className="h-3 w-3" />
+                          {selectedConversation.channel === 'whatsapp'
+                            ? 'اختر قالب رسالة معتمد (مطلوب — نافذة منتهية)'
+                            : 'قوالب الردود المقترحة (نافذة منتهية)'}
+                        </p>
+                        <TemplatePicker
+                          channel={selectedConversation.channel}
+                          contactName={selectedConversation.contact_name}
+                          ticketNumber={null}
+                          onSelect={(content) => setReplyContent(content)}
+                          className="w-full"
+                        />
+                      </div>
+                    ) : (
+                      <TemplatePicker
+                        channel={selectedConversation.channel}
+                        contactName={selectedConversation.contact_name}
+                        ticketNumber={null}
+                        onSelect={(content) => takeoverActive ? setReplyContent(content) : setNoteContent(content)}
+                        className="w-full"
+                      />
+                    )}
 
                     <div className="flex items-center gap-2 mb-2">
                       <PenLine className="h-4 w-4 text-amber-600" />

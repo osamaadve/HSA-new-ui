@@ -118,14 +118,17 @@ export interface WhatsAppProvider {
 
     /**
      * Send a template message (for Meta Cloud API, optional for others)
+     * Required for sending messages outside the 24-hour messaging window.
      * @param to Phone number
-     * @param templateId Template identifier
-     * @param params Template parameters
+     * @param templateId Template name/identifier (as registered in Meta Business Manager)
+     * @param params Template variable values
+     * @param language Template language code (default: 'ar')
      */
     sendTemplateMessage?(
         to: string,
         templateId: string,
-        params: Record<string, string>
+        params: Record<string, string>,
+        language?: string
     ): Promise<SendResult>
 
     // =====================================================

@@ -49,6 +49,11 @@ interface SendRequest {
     message: string
     message_type?: 'text' | 'template' | 'status_notification'
 
+    // For template messages (WhatsApp Business API templates)
+    template_name?: string                    // Meta-approved template name
+    template_params?: Record<string, string>  // Template variable values
+    template_language?: string                // Template language code (default: 'ar')
+
     // For agent replies
     ticket_id?: string
     agent_id?: string
@@ -214,8 +219,37 @@ serve(async (req) => {
         // Sanitize message
         const sanitizedMessage = sanitizeMessageContent(body.message)
 
-        // Send message
-        const result = await provider.sendTextMessage(phoneNumber!, sanitizedMessage)
+        // Send message based on type
+        let result
+        const messageType = body.message_type || 'text'
+
+        if (messageType === 'template') {
+            // Template message — required for outside-window conversations
+            if (!body.template_name) {
+                return new Response(
+                    JSON.stringify({ success: false, error: 'template_name is required for template messages' }),
+                    { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                )
+            }
+
+            if (!provider.sendTemplateMessage) {
+                return new Response(
+                    JSON.stringify({ success: false, error: `Template messages not supported by this WhatsApp provider (${channelConfig.provider_type}). Use Meta Cloud API for template support.` }),
+                    { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                )
+            }
+
+            console.log(`[WhatsApp] Sending template: ${body.template_name} to ${phoneNumber}`)
+            result = await provider.sendTemplateMessage(
+                phoneNumber!,
+                body.template_name,
+                body.template_params || {},
+                body.template_language || 'ar'
+            )
+        } else {
+            // Regular text message
+            result = await provider.sendTextMessage(phoneNumber!, sanitizedMessage)
+        }
 
         // Store message in chat history if requested (default: true)
         if (body.store_message !== false && body.session_id) {

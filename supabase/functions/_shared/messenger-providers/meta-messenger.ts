@@ -109,8 +109,25 @@ export class MetaMessengerProvider implements MessengerProvider {
     // MESSAGE OPERATIONS
     // =====================================================
 
-    async sendTextMessage(recipientId: string, text: string): Promise<MessengerSendResult> {
+    async sendTextMessage(
+        recipientId: string,
+        text: string,
+        options?: { humanAgentTag?: boolean }
+    ): Promise<MessengerSendResult> {
         try {
+            // Build request body
+            const body: Record<string, unknown> = {
+                recipient: { id: recipientId },
+                message: { text: sanitizeMessengerContent(text) },
+                messaging_type: 'RESPONSE',
+            }
+
+            // Add human_agent tag for extended 7-day window (outside 24h standard window)
+            if (options?.humanAgentTag) {
+                body.messaging_type = 'MESSAGE_TAG'
+                body.tag = 'HUMAN_AGENT'
+            }
+
             const response = await fetch(
                 `${this.baseUrl}/me/messages?access_token=${this.pageAccessToken}`,
                 {
@@ -118,11 +135,7 @@ export class MetaMessengerProvider implements MessengerProvider {
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({
-                        recipient: { id: recipientId },
-                        message: { text: sanitizeMessengerContent(text) },
-                        messaging_type: 'RESPONSE',
-                    }),
+                    body: JSON.stringify(body),
                 }
             )
 

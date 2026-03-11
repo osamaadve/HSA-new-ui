@@ -128,8 +128,13 @@ export interface MessengerProvider {
      * Send a text message
      * @param recipientId PSID of recipient
      * @param text Message content
+     * @param options Optional message options (e.g., human_agent tag for extended 7-day window)
      */
-    sendTextMessage(recipientId: string, text: string): Promise<MessengerSendResult>
+    sendTextMessage(
+        recipientId: string,
+        text: string,
+        options?: { humanAgentTag?: boolean }
+    ): Promise<MessengerSendResult>
 
     /**
      * Send a message with quick reply buttons
@@ -295,6 +300,36 @@ export function sanitizeMessengerContent(text: string, maxLength = 2000): string
 
     // Limit length (Messenger max is 2000 chars)
     return clean.substring(0, maxLength).trim()
+}
+
+/**
+ * Messaging window configuration (same as Instagram — both are Meta platforms)
+ */
+export const MESSENGER_MESSAGING_WINDOWS = {
+    // Standard messaging window
+    STANDARD_WINDOW_HOURS: 24,
+    
+    // Extended window with HUMAN_AGENT tag (for genuine support conversations only)
+    HUMAN_AGENT_WINDOW_DAYS: 7,
+} as const
+
+/**
+ * Check if a message is within the standard 24h messaging window
+ * @param lastMessageTimestamp Timestamp of last user message
+ */
+export function isWithinMessagingWindow(lastMessageTimestamp: Date): boolean {
+    const windowMs = MESSENGER_MESSAGING_WINDOWS.STANDARD_WINDOW_HOURS * 60 * 60 * 1000
+    return Date.now() - lastMessageTimestamp.getTime() < windowMs
+}
+
+/**
+ * Check if can use HUMAN_AGENT tag (7-day window for support conversations)
+ * Note: HUMAN_AGENT tag is only for genuine human agent support, NOT for promotional broadcasts
+ * @param lastMessageTimestamp Timestamp of last user message
+ */
+export function canUseHumanAgentTag(lastMessageTimestamp: Date): boolean {
+    const windowMs = MESSENGER_MESSAGING_WINDOWS.HUMAN_AGENT_WINDOW_DAYS * 24 * 60 * 60 * 1000
+    return Date.now() - lastMessageTimestamp.getTime() < windowMs
 }
 
 /**

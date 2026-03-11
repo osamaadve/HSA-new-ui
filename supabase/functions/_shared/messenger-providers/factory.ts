@@ -137,5 +137,6 @@ export const MESSENGER_PROVIDER_FEATURES = {
         mediaMessages: true,
         webhookSignature: true,
         senderProfile: true,
+        humanAgentTag: true,
     },
 } as const

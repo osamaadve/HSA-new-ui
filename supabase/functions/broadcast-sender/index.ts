@@ -94,6 +94,7 @@ interface Recipient {
 interface ChannelResult {
     channel: string
     success: boolean
+    skipped?: boolean       // true when skipped due to window policy (not a real failure)
     message_id?: string
     error?: string
 }
@@ -213,7 +214,7 @@ serve(async (req) => {
                 // Update recipient status
                 const overallStatus = determineOverallStatus(results)
                 const channelStatus = results.reduce((acc, r) => {
-                    acc[r.channel] = r.success ? 'sent' : 'failed'
+                    acc[r.channel] = r.success ? 'sent' : r.skipped ? 'skipped' : 'failed'
                     return acc
                 }, {} as Record<string, string>)
 
@@ -476,6 +477,33 @@ async function sendToRecipient(
 
             results.push(result)
 
+            // Store broadcast message in chat history on successful send
+            if (result.success && channel !== 'email') {
+                const contactId = channel === 'whatsapp' ? recipient.whatsapp_contact_id
+                    : channel === 'messenger' ? recipient.messenger_contact_id
+                    : channel === 'instagram' ? recipient.instagram_contact_id
+                    : channel === 'telegram' ? recipient.telegram_contact_id
+                    : null
+
+                if (contactId) {
+                    try {
+                        await storeBroadcastMessage(
+                            supabase,
+                            broadcast.tenant_id,
+                            broadcast.id,
+                            broadcast.name,
+                            channel,
+                            contactId,
+                            broadcast.message_text,
+                            result.message_id || null
+                        )
+                    } catch (storeErr) {
+                        // Non-critical: log but don't fail the send
+                        console.error(`[Broadcast] Failed to store chat message for ${channel}:`, storeErr)
+                    }
+                }
+            }
+
         } catch (error) {
             console.error(`[Broadcast] Error sending via ${channel}:`, error)
             results.push({
@@ -489,9 +517,76 @@ async function sendToRecipient(
     return results
 }
 
+/**
+ * Store a broadcast message in the conversation chat_messages table
+ * so it appears in the manage AI conversations UI with a broadcast note.
+ */
+async function storeBroadcastMessage(
+    supabase: SupabaseClient,
+    tenantId: string,
+    broadcastId: string,
+    broadcastName: string,
+    channel: string,
+    contactId: string,
+    messageText: string,
+    externalMessageId: string | null
+): Promise<void> {
+    await supabase.rpc('store_broadcast_chat_message', {
+        p_tenant_id: tenantId,
+        p_broadcast_id: broadcastId,
+        p_broadcast_name: broadcastName,
+        p_channel: channel,
+        p_contact_id: contactId,
+        p_message_text: messageText,
+        p_external_message_id: externalMessageId,
+    })
+}
+
 async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Promise<ChannelResult> {
     if (!recipient.phone_number) {
         return { channel: 'whatsapp', success: false, error: 'No phone number' }
+    }
+
+    // Check messaging window for this contact
+    const windowOpen = recipient.whatsapp_contact_id
+        ? await checkContactWindowOpen(
+              createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
+              broadcast.schema_name, 'whatsapp', recipient.whatsapp_contact_id
+          )
+        : false
+
+    // Determine message type based on window state
+    let messageType: 'text' | 'template' = 'text'
+    if (!windowOpen) {
+        // Window closed — must use template
+        if (broadcast.message_template_id) {
+            messageType = 'template'
+        } else {
+            // No template configured — skip this recipient
+            return {
+                channel: 'whatsapp',
+                success: false,
+                skipped: true,
+                error: 'Messaging window closed and no WhatsApp template configured. Template required for outside-window messages.',
+            }
+        }
+    }
+
+    // Build payload — include template fields when sending as template
+    const sendPayload: Record<string, unknown> = {
+        tenant_id: broadcast.tenant_id,
+        phone_number: recipient.phone_number,
+        message: broadcast.message_text,
+        message_type: messageType,
+        store_message: false,
+    }
+
+    if (messageType === 'template' && broadcast.message_template_id) {
+        sendPayload.template_name = broadcast.message_template_id
+        sendPayload.template_params = typeof broadcast.message_template_params === 'string'
+            ? JSON.parse(broadcast.message_template_params)
+            : (broadcast.message_template_params || {})
+        sendPayload.template_language = 'ar'
     }
 
     const response = await fetch(`${EDGE_FUNCTION_BASE}/whatsapp-send`, {
@@ -500,13 +595,7 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
         },
-        body: JSON.stringify({
-            tenant_id: broadcast.tenant_id,
-            phone_number: recipient.phone_number,
-            message: broadcast.message_text,
-            message_type: broadcast.message_template_id ? 'template' : 'text',
-            store_message: false, // Don't store broadcast messages in chat history
-        }),
+        body: JSON.stringify(sendPayload),
     })
 
     const data = await response.json()
@@ -526,8 +615,24 @@ async function sendViaMessenger(broadcast: Broadcast, recipient: Recipient): Pro
         return { channel: 'messenger', success: false, error: 'No Messenger contact' }
     }
 
-    // Resolve platform ID via direct SQL lookup
+    // Check messaging window — Meta does not allow promotional messages outside 24h window
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const windowOpen = await checkContactWindowOpen(
+        supabase, broadcast.schema_name, 'messenger', recipient.messenger_contact_id
+    )
+
+    if (!windowOpen) {
+        // Messenger does not support paid templates for broadcasts.
+        // HUMAN_AGENT tag is for support only, not promotional broadcasts.
+        return {
+            channel: 'messenger',
+            success: false,
+            skipped: true,
+            error: 'Messaging window closed (24h). Messenger does not allow promotional messages outside the window.',
+        }
+    }
+
+    // Resolve platform ID via direct SQL lookup
     const { data: contactData } = await supabase.rpc('execute_sql', {
         sql: `SELECT platform_user_id FROM ${broadcast.schema_name}.messenger_contacts WHERE id = $1 LIMIT 1`,
         params: [recipient.messenger_contact_id],
@@ -569,7 +674,23 @@ async function sendViaInstagram(broadcast: Broadcast, recipient: Recipient): Pro
         return { channel: 'instagram', success: false, error: 'No Instagram contact' }
     }
 
+    // Check messaging window — Meta does not allow promotional messages outside 24h window
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const windowOpen = await checkContactWindowOpen(
+        supabase, broadcast.schema_name, 'instagram', recipient.instagram_contact_id
+    )
+
+    if (!windowOpen) {
+        // Instagram does not support paid templates for broadcasts.
+        // human_agent tag is for support only, not promotional broadcasts.
+        return {
+            channel: 'instagram',
+            success: false,
+            skipped: true,
+            error: 'Messaging window closed (24h). Instagram does not allow promotional messages outside the window.',
+        }
+    }
+
     const { data: contactData } = await supabase.rpc('execute_sql', {
         sql: `SELECT platform_user_id FROM ${broadcast.schema_name}.instagram_contacts WHERE id = $1 LIMIT 1`,
         params: [recipient.instagram_contact_id],
@@ -710,6 +831,45 @@ async function sendViaEmail(
 // UTILITY FUNCTIONS
 // =====================================================
 
+/**
+ * Check if the messaging window is open for a contact on a given channel.
+ * Window is 24h from last_user_message_at (except Telegram which has no window).
+ * Returns true if window is open (free message), false if closed (template required).
+ */
+async function checkContactWindowOpen(
+    supabase: SupabaseClient,
+    schemaName: string,
+    channel: string,
+    contactId: string
+): Promise<boolean> {
+    // Telegram has no window restrictions
+    if (channel === 'telegram') return true
+
+    const contactTable = channel === 'whatsapp' ? 'whatsapp_contacts'
+        : channel === 'messenger' ? 'messenger_contacts'
+        : channel === 'instagram' ? 'instagram_contacts'
+        : null
+
+    if (!contactTable) return false
+
+    try {
+        const { data } = await supabase.rpc('execute_sql', {
+            sql: `SELECT last_user_message_at FROM ${schemaName}.${contactTable} WHERE id = $1 LIMIT 1`,
+            params: [contactId],
+        })
+
+        const lastUserMsg = data?.[0]?.last_user_message_at
+        if (!lastUserMsg) return false // No user message ever → window closed
+
+        const lastMsgTime = new Date(lastUserMsg).getTime()
+        const windowMs = 24 * 60 * 60 * 1000 // 24 hours
+        return (Date.now() - lastMsgTime) < windowMs
+    } catch (err) {
+        console.error(`[Broadcast] Error checking window for ${channel}:`, err)
+        return false // Default to closed on error (safer — avoids sending without template)
+    }
+}
+
 function isQuietHours(timezone: string, quietStart: string, quietEnd: string): boolean {
     try {
         // Get current time in the specified timezone
@@ -755,15 +915,21 @@ function determineOverallStatus(results: ChannelResult[]): string {
     }
 
     const successCount = results.filter(r => r.success).length
-    const failCount = results.filter(r => !r.success).length
+    const skippedCount = results.filter(r => r.skipped).length
+    const failCount = results.filter(r => !r.success && !r.skipped).length
 
     if (successCount === results.length) {
         return 'sent'
-    } else if (failCount === results.length) {
-        return 'failed'
-    } else {
+    } else if (successCount > 0) {
         // Partial success - at least one channel worked
         return 'sent'
+    } else if (skippedCount === results.length) {
+        // All channels were skipped due to window policy
+        return 'skipped'
+    } else if (failCount > 0) {
+        return 'failed'
+    } else {
+        return 'skipped'
     }
 }
 

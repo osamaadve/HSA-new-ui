@@ -49,7 +49,9 @@ export default function MessagingWindowIndicator({
   const progress = totalMinutes > 0 ? Math.min(100, Math.max(0, (elapsed / totalMinutes) * 100)) : 100
 
   // Status color
-  const isExpiring = windowOpen && remainingMinutes < 120 // < 2 hours
+  // When remainingMinutes is 0 but windowOpen is true, it means the caller doesn't have
+  // accurate remaining minutes (e.g., conversation list). Trust windowOpen in that case.
+  const isExpiring = windowOpen && remainingMinutes > 0 && remainingMinutes < 120 // < 2 hours
   const statusColor = !windowOpen
     ? 'text-red-600 bg-red-50 dark:bg-red-950/30 border-red-200'
     : isExpiring
