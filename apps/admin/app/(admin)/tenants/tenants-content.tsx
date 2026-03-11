@@ -33,7 +33,7 @@ interface TenantsContentProps {
 }
 
 // Test tenant subdomains to filter out from the list and stats
-const TEST_TENANT_SUBDOMAINS = ['ather', 'example', 'taiz', 'binameen', 'nojomarwa']
+const TEST_TENANT_SUBDOMAINS = ['ather', 'example', 'taiz', 'binameen', 'nojomarwa',"athr"]
 
 export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [query, setQuery] = useState('')
