@@ -443,6 +443,8 @@ CREATE OR REPLACE FUNCTION template.create_product_broadcast(
     p_scheduled_at timestamptz DEFAULT NULL,
     p_include_prices boolean DEFAULT true,
     p_promo_text text DEFAULT NULL,
+    p_message_template_id text DEFAULT NULL,
+    p_message_template_params jsonb DEFAULT '[]'::jsonb,
     p_created_by uuid DEFAULT NULL
 )
 RETURNS uuid
@@ -509,6 +511,7 @@ BEGIN
     INSERT INTO template.broadcasts (
         name, description, list_id, audience_type,
         message_text, channels,
+        message_template_id, message_template_params,
         schedule_type, scheduled_at, timezone,
         status, created_by
     ) VALUES (
@@ -518,6 +521,8 @@ BEGIN
         'list',
         v_message,
         p_channels,
+        p_message_template_id,
+        p_message_template_params,
         p_schedule_type,
         p_scheduled_at,
         'Asia/Riyadh',
@@ -539,6 +544,8 @@ CREATE OR REPLACE FUNCTION template.create_service_broadcast(
     p_scheduled_at timestamptz DEFAULT NULL,
     p_include_fees boolean DEFAULT true,
     p_announcement_text text DEFAULT NULL,
+    p_message_template_id text DEFAULT NULL,
+    p_message_template_params jsonb DEFAULT '[]'::jsonb,
     p_created_by uuid DEFAULT NULL
 )
 RETURNS uuid
@@ -608,6 +615,7 @@ BEGIN
     INSERT INTO template.broadcasts (
         name, description, list_id, audience_type,
         message_text, channels,
+        message_template_id, message_template_params,
         schedule_type, scheduled_at, timezone,
         status, created_by
     ) VALUES (
@@ -617,6 +625,8 @@ BEGIN
         'list',
         v_message,
         p_channels,
+        p_message_template_id,
+        p_message_template_params,
         p_schedule_type,
         p_scheduled_at,
         'Asia/Riyadh',
@@ -767,6 +777,8 @@ CREATE OR REPLACE FUNCTION public.create_product_broadcast(
     p_channels jsonb DEFAULT '["whatsapp"]'::jsonb,
     p_schedule_type text DEFAULT 'immediate', p_scheduled_at timestamptz DEFAULT NULL,
     p_include_prices boolean DEFAULT true, p_promo_text text DEFAULT NULL,
+    p_message_template_id text DEFAULT NULL,
+    p_message_template_params jsonb DEFAULT '[]'::jsonb,
     p_created_by uuid DEFAULT NULL
 )
 RETURNS uuid
@@ -777,10 +789,10 @@ BEGIN
     SELECT t.schema_name INTO v_schema FROM public.tenants t WHERE t.id = p_tenant_id;
     IF v_schema IS NULL THEN RAISE EXCEPTION 'Tenant not found: %', p_tenant_id; END IF;
     EXECUTE format(
-        'SELECT %I.create_product_broadcast($1,$2,$3,$4,$5,$6,$7,$8)', v_schema
+        'SELECT %I.create_product_broadcast($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', v_schema
     ) INTO v_id
     USING p_product_ids, p_list_id, p_channels, p_schedule_type, p_scheduled_at,
-          p_include_prices, p_promo_text, p_created_by;
+          p_include_prices, p_promo_text, p_message_template_id, p_message_template_params, p_created_by;
     RETURN v_id;
 END;
 $function$;
@@ -791,6 +803,8 @@ CREATE OR REPLACE FUNCTION public.create_service_broadcast(
     p_channels jsonb DEFAULT '["whatsapp"]'::jsonb,
     p_schedule_type text DEFAULT 'immediate', p_scheduled_at timestamptz DEFAULT NULL,
     p_include_fees boolean DEFAULT true, p_announcement_text text DEFAULT NULL,
+    p_message_template_id text DEFAULT NULL,
+    p_message_template_params jsonb DEFAULT '[]'::jsonb,
     p_created_by uuid DEFAULT NULL
 )
 RETURNS uuid
@@ -801,10 +815,10 @@ BEGIN
     SELECT t.schema_name INTO v_schema FROM public.tenants t WHERE t.id = p_tenant_id;
     IF v_schema IS NULL THEN RAISE EXCEPTION 'Tenant not found: %', p_tenant_id; END IF;
     EXECUTE format(
-        'SELECT %I.create_service_broadcast($1,$2,$3,$4,$5,$6,$7,$8)', v_schema
+        'SELECT %I.create_service_broadcast($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', v_schema
     ) INTO v_id
     USING p_service_ids, p_list_id, p_channels, p_schedule_type, p_scheduled_at,
-          p_include_fees, p_announcement_text, p_created_by;
+          p_include_fees, p_announcement_text, p_message_template_id, p_message_template_params, p_created_by;
     RETURN v_id;
 END;
 $function$;
@@ -819,8 +833,8 @@ GRANT EXECUTE ON FUNCTION public.get_contacts_by_interest(uuid, text, uuid, nume
 GRANT EXECUTE ON FUNCTION public.count_contacts_by_interest(uuid, text, uuid, numeric, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.format_product_for_social(uuid, uuid, text, text, boolean, boolean) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.format_service_for_social(uuid, uuid, text, text, boolean, boolean) TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_product_broadcast(uuid, uuid[], uuid, jsonb, text, timestamptz, boolean, text, uuid) TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_service_broadcast(uuid, uuid[], uuid, jsonb, text, timestamptz, boolean, text, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_product_broadcast(uuid, uuid[], uuid, jsonb, text, timestamptz, boolean, text, text, jsonb, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_service_broadcast(uuid, uuid[], uuid, jsonb, text, timestamptz, boolean, text, text, jsonb, uuid) TO authenticated, service_role;
 
 -- =====================================================
 -- 7. SUCCESS MESSAGE

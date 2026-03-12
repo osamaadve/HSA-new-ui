@@ -35,7 +35,7 @@ export const POST = withManagerContext(async (request, context, params) => {
     }
 
     const body = await request.json()
-    const { message } = body
+    const { message, template_name, template_params, template_language } = body
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
       return NextResponse.json({ error: 'Message content is required' }, { status: 400 })
@@ -82,7 +82,15 @@ export const POST = withManagerContext(async (request, context, params) => {
         if (conv.platform_identifier) sendPayload.phone_number = conv.platform_identifier
         // If window closed, use template mode (agent must select template from UI)
         if (!windowOpen) {
+          if (!template_name) {
+            return NextResponse.json({
+              error: 'Window closed and no template selected. A WhatsApp template is required.',
+            }, { status: 400 })
+          }
           sendPayload.message_type = 'template'
+          sendPayload.template_name = template_name
+          sendPayload.template_params = template_params || {}
+          sendPayload.template_language = template_language || 'ar'
         }
         break
       case 'telegram':

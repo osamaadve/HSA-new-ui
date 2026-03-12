@@ -27,6 +27,7 @@ import {
   Palette,
   Briefcase,
   Package,
+  FileText,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -120,6 +121,12 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "البث",
     href: "/manager-broadcasts",
     icon: Megaphone,
+  },
+  {
+    label: "قوالب واتساب",
+    href: "/manager-whatsapp-templates",
+    icon: FileText,
+    status: "new",
   },
   {
     label: "قوائم الاتصال",

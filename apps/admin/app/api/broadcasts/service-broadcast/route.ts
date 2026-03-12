@@ -24,7 +24,13 @@ export const POST = withManagerContext(async (request, context) => {
             schedule_type = "immediate",
             scheduled_at,
             include_fees = true,
-            announcement_text
+            announcement_text,
+            message_template_id,
+            message_template_params,
+            respect_quiet_hours = true,
+            quiet_start_time = "21:00",
+            quiet_end_time = "08:00",
+            messages_per_second = 10,
         } = body
 
         if (!tenant_id) {
@@ -48,12 +54,30 @@ export const POST = withManagerContext(async (request, context) => {
             p_scheduled_at: scheduled_at || null,
             p_include_fees: include_fees,
             p_announcement_text: announcement_text || null,
+            p_message_template_id: message_template_id || null,
+            p_message_template_params: message_template_params || [],
             p_created_by: created_by || null,
         })
 
         if (error) {
             console.error("Error creating service broadcast:", error)
             return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+
+        // Update scheduling preferences that the RPC doesn't handle
+        const broadcastId = data
+        if (broadcastId) {
+            const { data: tenant } = await supabase
+                .from("tenants")
+                .select("schema_name")
+                .eq("id", tenant_id)
+                .single()
+            if (tenant) {
+                await supabase.rpc("execute_sql", {
+                    sql: `UPDATE ${tenant.schema_name}.broadcasts SET respect_quiet_hours = $1, quiet_start_time = $2, quiet_end_time = $3, messages_per_second = $4 WHERE id = $5`,
+                    params: [respect_quiet_hours, quiet_start_time, quiet_end_time, messages_per_second, broadcastId],
+                })
+            }
         }
 
         return NextResponse.json({

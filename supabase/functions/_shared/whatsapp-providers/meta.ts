@@ -14,6 +14,7 @@ import {
     SessionStatus,
     WebhookEvent,
     MetaConfig,
+    MetaTemplateListResult,
     normalizePhoneNumber,
 } from './types.ts'
 
@@ -63,12 +64,14 @@ export class MetaCloudProvider implements WhatsAppProvider {
     private readonly baseUrl = 'https://graph.facebook.com/v18.0'
     private phoneNumberId: string
     private accessToken: string
+    private businessAccountId: string
     private appSecret: string
     private verifyToken: string
 
     constructor(config: MetaConfig) {
         this.phoneNumberId = config.phoneNumberId
         this.accessToken = config.accessToken
+        this.businessAccountId = config.businessAccountId || ''
         this.appSecret = config.webhookSecret || ''
         this.verifyToken = config.verifyToken || 'ES_whatsapp_verify'
     }
@@ -132,9 +135,35 @@ export class MetaCloudProvider implements WhatsAppProvider {
         to: string,
         templateName: string,
         params: Record<string, string>,
-        language: string = 'ar'
+        language: string = 'ar',
+        headerParams?: Record<string, string>
     ): Promise<SendResult> {
         try {
+            // Build components array
+            const components: Array<{ type: string; parameters: Array<{ type: string; text: string }> }> = []
+
+            // Header parameters (for TEXT headers with {{1}})
+            if (headerParams && Object.keys(headerParams).length > 0) {
+                components.push({
+                    type: 'header',
+                    parameters: Object.values(headerParams).map(v => ({
+                        type: 'text',
+                        text: v,
+                    })),
+                })
+            }
+
+            // Body parameters
+            if (Object.keys(params).length > 0) {
+                components.push({
+                    type: 'body',
+                    parameters: Object.values(params).map(v => ({
+                        type: 'text',
+                        text: v,
+                    })),
+                })
+            }
+
             const response = await fetch(
                 `${this.baseUrl}/${this.phoneNumberId}/messages`,
                 {
@@ -150,15 +179,7 @@ export class MetaCloudProvider implements WhatsAppProvider {
                         template: {
                             name: templateName,
                             language: { code: language },
-                            components: [
-                                {
-                                    type: 'body',
-                                    parameters: Object.values(params).map(v => ({
-                                        type: 'text',
-                                        text: v
-                                    })),
-                                },
-                            ],
+                            components,
                         },
                     }),
                 }
@@ -174,6 +195,68 @@ export class MetaCloudProvider implements WhatsAppProvider {
             return {
                 success: false,
                 error: error instanceof Error ? error.message : 'Unknown error'
+            }
+        }
+    }
+
+    /**
+     * List all message templates from Meta Business Account
+     * Handles pagination automatically for accounts with >100 templates
+     */
+    async listMessageTemplates(): Promise<MetaTemplateListResult> {
+        try {
+            if (!this.businessAccountId) {
+                return {
+                    success: false,
+                    templates: [],
+                    error: 'businessAccountId is required to list templates',
+                }
+            }
+
+            // deno-lint-ignore no-explicit-any
+            const allTemplates: any[] = []
+            let nextUrl: string | null = `${this.baseUrl}/${this.businessAccountId}/message_templates?fields=name,language,status,category,components,quality_score&limit=100`
+
+            while (nextUrl) {
+                const res: Response = await fetch(nextUrl, {
+                    headers: {
+                        'Authorization': `Bearer ${this.accessToken}`,
+                    },
+                })
+
+                if (!res.ok) {
+                    const errBody = await res.json()
+                    const errorMsg = errBody.error?.message || `HTTP ${res.status}`
+                    console.error('Meta API listTemplates failed:', errBody)
+                    return {
+                        success: false,
+                        templates: [],
+                        error: res.status === 401 || res.status === 403
+                            ? 'Access token expired or invalid. Re-authenticate in Meta Business Manager.'
+                            : errorMsg,
+                    }
+                }
+
+                const body: { data?: unknown[]; paging?: { next?: string } } = await res.json()
+                if (body.data) {
+                    allTemplates.push(...body.data)
+                }
+
+                // Handle pagination
+                nextUrl = body.paging?.next || null
+            }
+
+            return {
+                success: true,
+                // deno-lint-ignore no-explicit-any
+                templates: allTemplates as any[],
+            }
+        } catch (error) {
+            console.error('Meta API listTemplates exception:', error)
+            return {
+                success: false,
+                templates: [],
+                error: error instanceof Error ? error.message : 'Unknown error',
             }
         }
     }

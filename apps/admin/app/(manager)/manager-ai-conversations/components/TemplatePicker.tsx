@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { validateTemplateCompatibility } from '@/lib/utils/whatsapp-template-validation'
 
 // =====================================================
 // TYPES
@@ -36,12 +37,33 @@ interface Template {
   use_count: number
 }
 
+interface WaTemplate {
+  id: string
+  name: string
+  language: string
+  body_text: string | null
+  header_text: string | null
+  header_format: string | null
+  parameter_count: number
+  status: string
+  category: string
+  components: unknown[] | null
+}
+
+export interface TemplateSelectMeta {
+  type: 'whatsapp_template'
+  template_name: string
+  template_language: string
+  template_params: Record<string, string>
+}
+
 interface TemplatePickerProps {
   channel: string
   contactName?: string | null
   agentName?: string
   ticketNumber?: string | null
-  onSelect: (renderedContent: string) => void
+  windowOpen?: boolean
+  onSelect: (renderedContent: string, meta?: TemplateSelectMeta) => void
   className?: string
 }
 
@@ -64,7 +86,7 @@ const channelLabels: Record<string, string> = {
 // =====================================================
 
 export default function TemplatePicker({
-  channel, contactName, agentName, ticketNumber, onSelect, className,
+  channel, contactName, agentName, ticketNumber, windowOpen = true, onSelect, className,
 }: TemplatePickerProps) {
   const [open, setOpen] = useState(false)
   const [categories, setCategories] = useState<TemplateCategory[]>([])
@@ -74,25 +96,39 @@ export default function TemplatePicker({
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // WhatsApp Business templates (Meta-approved)
+  const [waTemplates, setWaTemplates] = useState<WaTemplate[]>([])
+  const [waLoading, setWaLoading] = useState(false)
+  const showWaTemplates = channel === 'whatsapp' && !windowOpen
+
   // Load categories + templates when opened
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [catRes, tplRes] = await Promise.all([
-        fetch('/api/manager/conversation-templates/categories'),
-        fetch(`/api/manager/conversation-templates?platform=${channel}&active_only=true`),
-      ])
-      if (catRes.ok) {
-        const catData = await catRes.json()
-        setCategories(catData.data || [])
+      const fetches: Promise<void>[] = [
+        fetch('/api/manager/conversation-templates/categories')
+          .then(r => r.ok ? r.json() : { data: [] })
+          .then(d => setCategories(d.data || [])),
+        fetch(`/api/manager/conversation-templates?platform=${channel}&active_only=true`)
+          .then(r => r.ok ? r.json() : { data: [] })
+          .then(d => setTemplates(d.data || [])),
+      ]
+
+      // Also load WhatsApp Business templates if needed
+      if (showWaTemplates) {
+        setWaLoading(true)
+        fetches.push(
+          fetch('/api/manager/whatsapp-templates?status=APPROVED&active_only=true')
+            .then(r => r.ok ? r.json() : { templates: [] })
+            .then(d => setWaTemplates(d.templates || []))
+            .finally(() => setWaLoading(false))
+        )
       }
-      if (tplRes.ok) {
-        const tplData = await tplRes.json()
-        setTemplates(tplData.data || [])
-      }
+
+      await Promise.all(fetches)
     } catch { /* silent */ }
     finally { setLoading(false) }
-  }, [channel])
+  }, [channel, showWaTemplates])
 
   useEffect(() => {
     if (open) {
@@ -111,7 +147,7 @@ export default function TemplatePicker({
       .replace(/\{\{date\}\}/g, new Date().toLocaleDateString('ar-SA'))
   }
 
-  // Handle template selection
+  // Handle conversation template selection
   const handleSelect = async (tpl: Template) => {
     // Increment use count in background
     fetch(`/api/manager/conversation-templates/${tpl.id}/use`, { method: 'POST' }).catch(() => {})
@@ -121,6 +157,38 @@ export default function TemplatePicker({
     setOpen(false)
     setSearch('')
     setSelectedCatId(null)
+  }
+
+  // Handle WhatsApp Business template selection
+  const handleWaSelect = (tpl: WaTemplate) => {
+    // Validate compatibility before selecting
+    const validation = validateTemplateCompatibility({
+      name: tpl.name,
+      status: tpl.status,
+      category: tpl.category,
+      language: tpl.language,
+      parameter_count: tpl.parameter_count,
+      header_format: tpl.header_format,
+      header_text: tpl.header_text,
+      body_text: tpl.body_text,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      components: tpl.components as any,
+    }, 'conversation')
+
+    if (!validation.compatible) {
+      // Don't select — show error inline (handled by the UI below)
+      return
+    }
+
+    const displayText = `[قالب واتساب: ${tpl.name}]`
+    onSelect(displayText, {
+      type: 'whatsapp_template',
+      template_name: tpl.name,
+      template_language: tpl.language,
+      template_params: {},
+    })
+    setOpen(false)
+    setSearch('')
   }
 
   // Filter templates
@@ -213,7 +281,76 @@ export default function TemplatePicker({
         </div>
       )}
 
-      {/* Template list */}
+      {/* WhatsApp Business Templates section — shown when window closed */}
+      {showWaTemplates && (
+        <div className="border-b">
+          <div className="px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 dark:bg-amber-950/30 flex items-center gap-1.5">
+            <AlertTriangle className="h-3 w-3" />
+            قوالب واتساب (مطلوب — النافذة مغلقة)
+          </div>
+          {waLoading ? (
+            <div className="flex items-center justify-center py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
+            </div>
+          ) : waTemplates.length === 0 ? (
+            <div className="text-center py-3 text-[10px] text-muted-foreground">
+              لا توجد قوالب واتساب معتمدة
+            </div>
+          ) : (
+            <div className="max-h-[140px] overflow-y-auto">
+              {waTemplates
+                .filter(t => !search || t.name.toLowerCase().includes(search.toLowerCase()) || t.body_text?.toLowerCase().includes(search.toLowerCase()))
+                .map(tpl => {
+                  const v = validateTemplateCompatibility({
+                    name: tpl.name, status: tpl.status, category: tpl.category,
+                    language: tpl.language, parameter_count: tpl.parameter_count,
+                    header_format: tpl.header_format, header_text: tpl.header_text,
+                    body_text: tpl.body_text,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    components: tpl.components as any,
+                  }, 'conversation')
+                  const hasError = !v.compatible
+                  const hasWarning = v.warnings.some(w => w.severity === 'warning')
+                  return (
+                    <button
+                      key={tpl.id}
+                      onClick={() => handleWaSelect(tpl)}
+                      disabled={hasError}
+                      className={cn(
+                        'w-full text-right px-3 py-2 transition-colors border-b border-border/50 last:border-0',
+                        hasError
+                          ? 'opacity-50 cursor-not-allowed bg-red-50/30'
+                          : 'hover:bg-amber-50/80 dark:hover:bg-amber-950/20'
+                      )}
+                    >
+                      <div className="flex items-center justify-between mb-0.5">
+                        <span className="text-xs font-mono font-medium">{tpl.name}</span>
+                        <div className="flex items-center gap-1">
+                          {hasError && <AlertTriangle className="h-3 w-3 text-red-500" />}
+                          {!hasError && hasWarning && <Info className="h-3 w-3 text-amber-500" />}
+                          {!hasError && !hasWarning && <CheckCircle className="h-3 w-3 text-emerald-500" />}
+                          <span className="text-[9px] text-muted-foreground">
+                            {tpl.language.toUpperCase()} · {tpl.category}
+                          </span>
+                        </div>
+                      </div>
+                      {tpl.body_text && (
+                        <p className="text-[10px] text-muted-foreground line-clamp-1" dir="auto">
+                          {tpl.body_text}
+                        </p>
+                      )}
+                      {hasError && (
+                        <p className="text-[9px] text-red-500 mt-0.5">{v.errors[0]?.message_ar}</p>
+                      )}
+                    </button>
+                  )
+                })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Conversation Reply Templates list */}
       <div className="max-h-[250px] overflow-y-auto">
         {loading ? (
           <div className="flex items-center justify-center py-8">

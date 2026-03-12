@@ -37,6 +37,7 @@ import {
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { validateTemplateCompatibility, type TemplateValidationResult, type TemplateContext } from "@/lib/utils/whatsapp-template-validation"
 
 // =====================================================
 // TYPES
@@ -92,6 +93,7 @@ interface BroadcastDraft {
     quiet_end_time: string
     message_template_id: string
     message_template_params: Record<string, string>
+    message_template_language: string
 }
 
 const STEPS = [
@@ -126,6 +128,7 @@ const DEFAULT_DRAFT: BroadcastDraft = {
     quiet_end_time: "08:00",
     message_template_id: "",
     message_template_params: {},
+    message_template_language: "ar",
 }
 
 // =====================================================
@@ -147,6 +150,10 @@ export default function NewBroadcastPage() {
     const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
     const [promoText, setPromoText] = useState("")
     const [catalogLoading, setCatalogLoading] = useState(false)
+
+    // WhatsApp templates state
+    const [waTemplates, setWaTemplates] = useState<Array<{ id: string; name: string; language: string; body_text: string | null; header_text: string | null; header_format: string | null; footer_text: string | null; parameter_count: number; status: string; category: string; components: unknown[] | null }>>([])
+    const [waTemplatesLoading, setWaTemplatesLoading] = useState(false)
 
     // AI enhance state
     const [aiLoading, setAiLoading] = useState(false)
@@ -252,6 +259,14 @@ export default function NewBroadcastPage() {
         if (broadcastMode !== "custom") {
             fetchCatalog(broadcastMode)
         }
+        // Reset template + params when mode changes — compatibility rules differ per mode
+        setDraft(prev => ({
+            ...prev,
+            message_template_id: "",
+            message_template_params: {},
+            message_text: "",
+        }))
+        setWaTemplates([]) // Force re-fetch with new mode context
     }, [broadcastMode, fetchCatalog])
 
     // =====================================================
@@ -334,6 +349,7 @@ export default function NewBroadcastPage() {
             case 0:
                 if (broadcastMode === "product" && selectedProductIds.length === 0) return false
                 if (broadcastMode === "service" && selectedServiceIds.length === 0) return false
+                if (broadcastMode === "custom" && !draft.name.trim()) return false
                 if (draft.audience_type === "list" && !draft.list_id) return false
                 return true
             case 1:
@@ -465,6 +481,13 @@ export default function NewBroadcastPage() {
             // which auto-generates message from catalog data.
             const hasAiMessage = draft.message_text.trim().length > 0
 
+            // Convert scheduled_at from datetime-local format to proper ISO with timezone.
+            // datetime-local gives "2026-03-12T06:37" (no timezone) — we need to interpret
+            // it as the user's local time and convert to UTC ISO string for the server.
+            const scheduledAtUtc = draft.scheduled_at
+                ? new Date(draft.scheduled_at).toISOString()
+                : null
+
             if (broadcastMode === "product" && selectedProductIds.length > 0 && !hasAiMessage) {
                 // No AI message — let RPC auto-generate from product catalog
                 response = await fetch("/api/broadcasts/product-broadcast", {
@@ -475,9 +498,15 @@ export default function NewBroadcastPage() {
                         list_id: draft.list_id,
                         channels: draft.channels,
                         schedule_type: draft.schedule_type,
-                        scheduled_at: draft.scheduled_at || null,
+                        scheduled_at: scheduledAtUtc,
                         include_prices: true,
                         promo_text: promoText || null,
+                        message_template_id: draft.message_template_id || null,
+                        message_template_params: draft.message_template_params || {},
+                        respect_quiet_hours: draft.respect_quiet_hours,
+                        quiet_start_time: draft.quiet_start_time,
+                        quiet_end_time: draft.quiet_end_time,
+                        messages_per_second: draft.messages_per_second,
                     }),
                 })
             } else if (broadcastMode === "service" && selectedServiceIds.length > 0 && !hasAiMessage) {
@@ -490,9 +519,15 @@ export default function NewBroadcastPage() {
                         list_id: draft.list_id,
                         channels: draft.channels,
                         schedule_type: draft.schedule_type,
-                        scheduled_at: draft.scheduled_at || null,
+                        scheduled_at: scheduledAtUtc,
                         include_fees: true,
                         announcement_text: promoText || null,
+                        message_template_id: draft.message_template_id || null,
+                        message_template_params: draft.message_template_params || {},
+                        respect_quiet_hours: draft.respect_quiet_hours,
+                        quiet_start_time: draft.quiet_start_time,
+                        quiet_end_time: draft.quiet_end_time,
+                        messages_per_second: draft.messages_per_second,
                     }),
                 })
             } else {
@@ -508,6 +543,7 @@ export default function NewBroadcastPage() {
                     body: JSON.stringify({
                         ...draft,
                         name,
+                        scheduled_at: scheduledAtUtc,
                         description: draft.description || (
                             broadcastMode !== "custom" ? `تم إنشاء الرسالة بواسطة الذكاء الاصطناعي — ${broadcastMode === "product" ? "بث منتجات" : "إعلان خدمات"}` : undefined
                         ),
@@ -519,8 +555,11 @@ export default function NewBroadcastPage() {
 
             if (!response.ok) throw new Error(data.error)
 
-            // Start immediately if requested
-            if (startImmediately && data.broadcast_id) {
+            // Start immediately if requested — but only for immediate broadcasts.
+            // Scheduled broadcasts stay in 'scheduled' status and are auto-started
+            // by broadcast-sender when scheduled_at arrives.
+            const isScheduled = draft.schedule_type === "scheduled" && draft.scheduled_at
+            if (startImmediately && data.broadcast_id && !isScheduled) {
                 const startResponse = await fetch(`/api/broadcasts/${data.broadcast_id}/start`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -536,10 +575,15 @@ export default function NewBroadcastPage() {
                     title: "تم البدء",
                     description: "تم إنشاء الحملة وبدء الإرسال",
                 })
+            } else if (isScheduled) {
+                toast({
+                    title: "تم الجدولة",
+                    description: `تم جدولة الحملة وسيبدأ الإرسال تلقائياً في الموعد المحدد`,
+                })
             } else {
                 toast({
                     title: "تم الإنشاء",
-                    description: "تم إنشاء الحملة بنجاح",
+                    description: "تم إنشاء الحملة كمسودة",
                 })
             }
 
@@ -950,23 +994,281 @@ export default function NewBroadcastPage() {
                                         <AlertTriangle className="h-3.5 w-3.5 text-green-700" />
                                         <Label className="text-xs font-medium text-green-700">قالب واتساب (للمستلمين خارج النافذة)</Label>
                                     </div>
-                                    <p className="text-[10px] text-green-600">
-                                        المستلمون الذين لم يرسلوا رسالة خلال 24 ساعة يتطلبون قالب رسالة معتمد من Meta.
-                                        بدون قالب، سيتم تخطي هؤلاء المستلمين.
-                                    </p>
-                                    <Input
-                                        placeholder="اسم القالب المعتمد من Meta (مثال: broadcast_promo_v1)"
-                                        value={draft.message_template_id}
-                                        onChange={(e) => setDraft({ ...draft, message_template_id: e.target.value })}
-                                        className="text-sm border-green-200"
-                                        dir="ltr"
-                                    />
-                                    {draft.message_template_id && (
-                                        <p className="text-[10px] text-emerald-600 flex items-center gap-1">
-                                            <CheckCircle className="h-3 w-3" />
-                                            سيتم استخدام القالب &quot;{draft.message_template_id}&quot; للمستلمين خارج النافذة
+                                    <div className="text-[10px] text-green-600 space-y-1">
+                                        <p>
+                                            <strong>كيف يعمل الإرسال:</strong> المستلمون الذين تواصلوا معك خلال 24 ساعة يتلقون {broadcastMode === "product"
+                                                ? <strong>رسالة المنتجات المُنشأة من الكتالوج</strong>
+                                                : broadcastMode === "service"
+                                                    ? <strong>رسالة الخدمات المُنشأة من الكتالوج</strong>
+                                                    : <strong>نص الرسالة أعلاه</strong>
+                                            } مجاناً.
                                         </p>
-                                    )}
+                                        <p>
+                                            المستلمون خارج النافذة (لم يتواصلوا خلال 24 ساعة) يتلقون <strong>محتوى القالب المعتمد من Meta</strong> (رسالة مدفوعة).
+                                            بدون قالب، سيتم تخطي هؤلاء المستلمين.
+                                        </p>
+                                        <p className="text-green-700 font-medium">
+                                            {broadcastMode === "product"
+                                                ? <>نصيحة: أنشئ قالب <strong dir="ltr">product_offer_v1</strong> في Meta — استخدم {`{{1}}`} لاسم العميل و{`{{2}}`} لتفاصيل المنتجات.</>
+                                                : broadcastMode === "service"
+                                                    ? <>نصيحة: أنشئ قالب <strong dir="ltr">service_announcement_v1</strong> في Meta — استخدم {`{{1}}`} لاسم العميل و{`{{2}}`} لتفاصيل الخدمات.</>
+                                                    : <>نصيحة: صمم القالب في Meta ليحتوي نفس الرسالة الترويجية أعلاه مع استخدام المتغيرات {`{{1}}`} {`{{2}}`} للتخصيص.</>
+                                            }
+                                        </p>
+                                    </div>
+                                    <Select
+                                        value={draft.message_template_id || "__none__"}
+                                        onValueChange={(val) => {
+                                            const name = val === "__none__" ? "" : val
+                                            const selectedTpl = waTemplates.find(t => t.name === name)
+                                            setDraft({
+                                                ...draft,
+                                                message_template_id: name,
+                                                message_template_params: {},
+                                                message_template_language: selectedTpl?.language || "ar",
+                                            })
+                                        }}
+                                        onOpenChange={(open) => {
+                                            if (open && waTemplates.length === 0 && !waTemplatesLoading) {
+                                                setWaTemplatesLoading(true)
+                                                fetch("/api/manager/whatsapp-templates?status=APPROVED&active_only=true")
+                                                    .then(r => r.ok ? r.json() : { templates: [] })
+                                                    .then(d => setWaTemplates(d.templates || []))
+                                                    .catch(() => {})
+                                                    .finally(() => setWaTemplatesLoading(false))
+                                            }
+                                        }}
+                                    >
+                                        <SelectTrigger className="text-sm border-green-200" dir="ltr">
+                                            <SelectValue placeholder="اختر قالب واتساب معتمد..." />
+                                        </SelectTrigger>
+                                        <SelectContent dir="ltr">
+                                            <SelectItem value="__none__">بدون قالب</SelectItem>
+                                            {waTemplatesLoading && (
+                                                <SelectItem value="__loading__" disabled>جارِ التحميل...</SelectItem>
+                                            )}
+                                            {waTemplates.map(tpl => {
+                                                const tplContext: TemplateContext = broadcastMode === 'product' ? 'broadcast_product' : broadcastMode === 'service' ? 'broadcast_service' : 'broadcast_custom'
+                                                const v = validateTemplateCompatibility({
+                                                    name: tpl.name, status: tpl.status, category: tpl.category,
+                                                    language: tpl.language, parameter_count: tpl.parameter_count,
+                                                    header_format: tpl.header_format, header_text: tpl.header_text,
+                                                    body_text: tpl.body_text,
+                                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                                    components: tpl.components as any,
+                                                }, tplContext)
+                                                const hasError = !v.compatible
+                                                return (
+                                                    <SelectItem key={tpl.id} value={tpl.name} disabled={hasError}>
+                                                        <span className={cn("font-mono text-xs", hasError && "line-through opacity-50")}>{tpl.name}</span>
+                                                        <span className="text-[10px] text-muted-foreground mr-2">
+                                                            [{tpl.language.toUpperCase()}] {tpl.category}
+                                                            {tpl.parameter_count > 0 && ` · ${tpl.parameter_count} متغير`}
+                                                        </span>
+                                                        {hasError && <span className="text-[9px] text-red-500 mr-1">غير متوافق</span>}
+                                                    </SelectItem>
+                                                )
+                                            })}
+                                        </SelectContent>
+                                    </Select>
+                                    {draft.message_template_id && (() => {
+                                        const selected = waTemplates.find(t => t.name === draft.message_template_id)
+                                        const tplContext: TemplateContext = broadcastMode === 'product' ? 'broadcast_product' : broadcastMode === 'service' ? 'broadcast_service' : 'broadcast_custom'
+                                        const validation: TemplateValidationResult | null = selected
+                                            ? validateTemplateCompatibility({
+                                                name: selected.name,
+                                                status: selected.status,
+                                                category: selected.category,
+                                                language: selected.language,
+                                                parameter_count: selected.parameter_count,
+                                                header_format: selected.header_format,
+                                                header_text: selected.header_text,
+                                                body_text: selected.body_text,
+                                                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                                components: selected.components as any,
+                                            }, tplContext)
+                                            : null
+                                        return (
+                                            <div className="space-y-2">
+                                                {validation && !validation.compatible ? (
+                                                    <p className="text-[10px] text-red-600 flex items-center gap-1">
+                                                        <AlertTriangle className="h-3 w-3" />
+                                                        القالب غير متوافق مع البث — {validation.errors[0]?.message_ar}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-[10px] text-emerald-600 flex items-center gap-1">
+                                                        <CheckCircle className="h-3 w-3" />
+                                                        سيتم استخدام القالب &quot;{draft.message_template_id}&quot; للمستلمين خارج النافذة
+                                                    </p>
+                                                )}
+                                                {validation && validation.warnings.length > 0 && (
+                                                    <div className="space-y-1">
+                                                        {validation.warnings.map((w, i) => (
+                                                            <p key={i} className={cn(
+                                                                "text-[10px] flex items-start gap-1 rounded px-2 py-1",
+                                                                w.severity === 'warning' ? "text-amber-700 bg-amber-50 dark:bg-amber-950/20" : "text-blue-600 bg-blue-50 dark:bg-blue-950/20"
+                                                            )}>
+                                                                <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                                                                {w.message_ar}
+                                                            </p>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {selected?.body_text && (() => {
+                                                    // Live preview: replace {{N}} with filled param values
+                                                    // Resolve source markers to friendly labels for display
+                                                    const sourceLabels: Record<string, string> = {
+                                                        '__auto_customer_name__': 'اسم العميل',
+                                                        '__auto_catalog_text__': broadcastMode === 'product' ? 'تفاصيل المنتجات' : 'تفاصيل الخدمات',
+                                                        '__auto_broadcast_text__': 'نص الرسالة',
+                                                    }
+                                                    let preview = selected.body_text || ''
+                                                    for (let i = 1; i <= selected.parameter_count; i++) {
+                                                        const val = draft.message_template_params[String(i)]
+                                                        const displayVal = val && sourceLabels[val] ? sourceLabels[val] : val
+                                                        preview = preview.replace(
+                                                            `{{${i}}}`,
+                                                            displayVal ? `[${displayVal}]` : `{{${i}}}`
+                                                        )
+                                                    }
+                                                    return (
+                                                        <div className="bg-green-100/50 dark:bg-green-900/20 rounded px-2.5 py-2 space-y-1" dir="auto">
+                                                            <p className="text-[9px] text-green-700 font-medium">معاينة ما سيراه العميل:</p>
+                                                            {selected.header_text && (
+                                                                <p className="text-[10px] font-bold text-green-800">{selected.header_text}</p>
+                                                            )}
+                                                            <p className="text-[10px] text-green-700 whitespace-pre-wrap">{preview}</p>
+                                                            {selected.footer_text && (
+                                                                <p className="text-[9px] text-green-600/70 italic">{selected.footer_text}</p>
+                                                            )}
+                                                        </div>
+                                                    )
+                                                })()}
+                                                {/* Parameter mapping — source selector per param */}
+                                                {selected && selected.parameter_count > 0 && (() => {
+                                                    // Available auto-fill sources based on broadcast mode
+                                                    const autoSources: Array<{ value: string; label: string }> = [
+                                                        { value: '__auto_customer_name__', label: '🧑 اسم العميل (تلقائي لكل مستلم)' },
+                                                        ...(broadcastMode === 'product' ? [
+                                                            { value: '__auto_catalog_text__', label: '🛍️ تفاصيل المنتجات (من الكتالوج)' },
+                                                        ] : broadcastMode === 'service' ? [
+                                                            { value: '__auto_catalog_text__', label: '📋 تفاصيل الخدمات (من الكتالوج)' },
+                                                        ] : [
+                                                            { value: '__auto_broadcast_text__', label: '📝 نص الرسالة' },
+                                                        ]),
+                                                    ]
+
+                                                    return (
+                                                        <div className="space-y-2 pt-1 border-t border-green-200">
+                                                            <p className="text-[10px] font-medium text-green-700">
+                                                                ربط المتغيرات بالبيانات ({selected.parameter_count}):
+                                                            </p>
+                                                            {Array.from({ length: selected.parameter_count }, (_, i) => {
+                                                                const paramKey = String(i + 1)
+                                                                const currentValue = draft.message_template_params[paramKey] || ""
+                                                                const isAutoSource = currentValue.startsWith('__auto_')
+                                                                const isCustom = currentValue.length > 0 && !isAutoSource
+                                                                const selectedSource = isAutoSource ? currentValue : isCustom ? '__custom__' : ''
+
+                                                                // Default suggestion: {{1}} → customer name, {{2}} → catalog/broadcast text
+                                                                const defaultSuggestion = i === 0 ? '__auto_customer_name__'
+                                                                    : i === 1 ? (broadcastMode === 'product' || broadcastMode === 'service' ? '__auto_catalog_text__' : '__auto_broadcast_text__')
+                                                                    : ''
+
+                                                                return (
+                                                                    <div key={paramKey} className="space-y-1">
+                                                                        <div className="flex items-center gap-2">
+                                                                            <span className="shrink-0 text-[10px] font-mono bg-green-100 text-green-700 px-1.5 py-0.5 rounded w-10 text-center">
+                                                                                {`{{${paramKey}}}`}
+                                                                            </span>
+                                                                            <Select
+                                                                                value={selectedSource || '__empty__'}
+                                                                                onValueChange={(val) => {
+                                                                                    if (val === '__empty__') {
+                                                                                        // Clear
+                                                                                        const updated = { ...draft.message_template_params }
+                                                                                        delete updated[paramKey]
+                                                                                        setDraft({ ...draft, message_template_params: updated })
+                                                                                    } else if (val === '__custom__') {
+                                                                                        // Switch to custom — clear marker, user will type
+                                                                                        setDraft({
+                                                                                            ...draft,
+                                                                                            message_template_params: { ...draft.message_template_params, [paramKey]: '' },
+                                                                                        })
+                                                                                    } else {
+                                                                                        // Auto source marker
+                                                                                        setDraft({
+                                                                                            ...draft,
+                                                                                            message_template_params: { ...draft.message_template_params, [paramKey]: val },
+                                                                                        })
+                                                                                    }
+                                                                                }}
+                                                                            >
+                                                                                <SelectTrigger className="text-xs h-7 border-green-200 flex-1">
+                                                                                    <SelectValue placeholder="اختر مصدر البيانات..." />
+                                                                                </SelectTrigger>
+                                                                                <SelectContent>
+                                                                                    <SelectItem value="__empty__">
+                                                                                        <span className="text-muted-foreground">— اختر مصدر البيانات —</span>
+                                                                                    </SelectItem>
+                                                                                    {autoSources.map(src => (
+                                                                                        <SelectItem key={src.value} value={src.value}>
+                                                                                            {src.label}
+                                                                                        </SelectItem>
+                                                                                    ))}
+                                                                                    <SelectItem value="__custom__">✏️ قيمة مخصصة (نص ثابت)</SelectItem>
+                                                                                </SelectContent>
+                                                                            </Select>
+                                                                        </div>
+                                                                        {/* Custom value input — shown when custom is selected */}
+                                                                        {selectedSource === '__custom__' && (
+                                                                            <div className="mr-12">
+                                                                                <Input
+                                                                                    placeholder="اكتب القيمة الثابتة التي ستُرسل لجميع المستلمين..."
+                                                                                    value={currentValue}
+                                                                                    onChange={(e) => {
+                                                                                        setDraft({
+                                                                                            ...draft,
+                                                                                            message_template_params: {
+                                                                                                ...draft.message_template_params,
+                                                                                                [paramKey]: e.target.value,
+                                                                                            },
+                                                                                        })
+                                                                                    }}
+                                                                                    className="text-xs h-7 border-green-200"
+                                                                                    dir="auto"
+                                                                                />
+                                                                            </div>
+                                                                        )}
+                                                                        {/* Show suggestion hint if param is empty */}
+                                                                        {!selectedSource || selectedSource === '__empty__' ? (
+                                                                            <p className="text-[9px] text-amber-600 mr-12">
+                                                                                ⚠ لم يتم اختيار مصدر — {defaultSuggestion
+                                                                                    ? <button
+                                                                                        className="underline hover:no-underline"
+                                                                                        onClick={() => setDraft({
+                                                                                            ...draft,
+                                                                                            message_template_params: { ...draft.message_template_params, [paramKey]: defaultSuggestion },
+                                                                                        })}
+                                                                                      >
+                                                                                        استخدم الاقتراح
+                                                                                      </button>
+                                                                                    : 'اختر مصدر بيانات أو اكتب قيمة مخصصة'
+                                                                                }
+                                                                            </p>
+                                                                        ) : null}
+                                                                    </div>
+                                                                )
+                                                            })}
+                                                            <p className="text-[9px] text-green-600/70 bg-green-50 rounded px-2 py-1">
+                                                                يمكنك اختيار أي مصدر بيانات لأي متغير — مثلاً ضع اسم العميل في {"{{2}}"} وتفاصيل المنتجات في {"{{1}}"} حسب تصميم القالب في Meta
+                                                            </p>
+                                                        </div>
+                                                    )
+                                                })()}
+                                            </div>
+                                        )
+                                    })()}
                                     {!draft.message_template_id && (
                                         <p className="text-[10px] text-amber-600 flex items-center gap-1">
                                             <AlertTriangle className="h-3 w-3" />
@@ -1016,11 +1318,16 @@ export default function NewBroadcastPage() {
 
                             {broadcastMode !== "custom" ? (
                                 <div className="space-y-3">
+                                    {/* Mode label */}
+                                    <Label className="text-sm font-medium">
+                                        {broadcastMode === "product" ? "محتوى رسالة المنتجات" : "محتوى رسالة الخدمات"}
+                                    </Label>
+
                                     {/* Show AI-generated message if available, otherwise show auto-generate info */}
                                     {draft.message_text.trim() ? (
                                         <div className="space-y-2">
                                             <div className="flex items-center justify-between">
-                                                <Label className="flex items-center gap-1.5">
+                                                <Label className="flex items-center gap-1.5 text-xs">
                                                     <Sparkles className="h-3.5 w-3.5 text-violet-600" />
                                                     رسالة تسويقية (أنشأها الذكاء الاصطناعي)
                                                 </Label>
@@ -1030,7 +1337,7 @@ export default function NewBroadcastPage() {
                                                     className="h-7 text-xs text-muted-foreground"
                                                     onClick={() => setDraft(prev => ({ ...prev, message_text: "" }))}
                                                 >
-                                                    مسح وإعادة إنشاء
+                                                    مسح واستخدام النص التلقائي
                                                 </Button>
                                             </div>
                                             <Textarea
@@ -1043,31 +1350,41 @@ export default function NewBroadcastPage() {
                                             <p className="text-xs text-muted-foreground">
                                                 {draft.message_text.length} حرف — يمكنك تعديل النص يدوياً
                                             </p>
+                                            <p className="text-[10px] text-violet-600 bg-violet-50 dark:bg-violet-950/20 rounded px-2 py-1.5">
+                                                💡 بما أنك أنشأت رسالة مخصصة، ستُرسل هذه الرسالة لجميع المستلمين بدلاً من النص التلقائي. لاستخدام النص التلقائي من الكتالوج اضغط &quot;مسح واستخدام النص التلقائي&quot;.
+                                            </p>
                                         </div>
                                     ) : (
-                                        <div className="p-4 rounded-lg border border-dashed bg-muted/30 space-y-2">
+                                        <div className="p-4 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 space-y-2">
                                             <div className="flex items-center gap-2 text-sm font-medium">
                                                 {broadcastMode === "product" ? (
-                                                    <><ShoppingBag className="h-4 w-4" /> الرسالة ستُنشأ تلقائياً من بيانات المنتجات</>
+                                                    <><ShoppingBag className="h-4 w-4 text-primary" /> الوضع الافتراضي: رسالة تلقائية من الكتالوج</>
                                                 ) : (
-                                                    <><Briefcase className="h-4 w-4" /> الرسالة ستُنشأ تلقائياً من بيانات الخدمات</>
+                                                    <><Briefcase className="h-4 w-4 text-primary" /> الوضع الافتراضي: رسالة تلقائية من الكتالوج</>
                                                 )}
                                             </div>
                                             <p className="text-xs text-muted-foreground">
                                                 {broadcastMode === "product"
-                                                    ? `سيتم إنشاء رسالة تحتوي على ${selectedProductIds.length} منتج مع الأسعار والوصف`
-                                                    : `سيتم إنشاء رسالة تحتوي على ${selectedServiceIds.length} خدمة مع الرسوم والمتطلبات`
+                                                    ? `سيتم إنشاء رسالة تحتوي على ${selectedProductIds.length} منتج مع الأسماء والأسعار والوصف — تُنشأ لحظة الإرسال من بيانات الكتالوج.`
+                                                    : `سيتم إنشاء رسالة تحتوي على ${selectedServiceIds.length} خدمة مع الأسماء والرسوم والمدة — تُنشأ لحظة الإرسال من بيانات الكتالوج.`
                                                 }
-                                                {promoText && " + النص الترويجي الإضافي"}
+                                                {promoText && <><br />✚ النص الترويجي الإضافي: &quot;{promoText}&quot;</>}
                                             </p>
-                                            <p className="text-xs text-violet-600 font-medium">💡 أو استخدم الذكاء الاصطناعي لإنشاء رسالة تسويقية احترافية</p>
                                         </div>
                                     )}
+
+                                    {/* AI Enhance separator */}
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex-1 h-px bg-border" />
+                                        <span className="text-[10px] text-muted-foreground">أو</span>
+                                        <div className="flex-1 h-px bg-border" />
+                                    </div>
+
                                     {/* AI Enhance for product/service mode */}
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="gap-1.5 border-violet-200 text-violet-700 hover:bg-violet-50"
+                                        className="gap-1.5 border-violet-200 text-violet-700 hover:bg-violet-50 w-full"
                                         disabled={aiLoading}
                                         onClick={() => callAiEnhance(
                                             broadcastMode === "product" ? "generate_product_message" : "generate_service_message",
@@ -1077,7 +1394,7 @@ export default function NewBroadcastPage() {
                                         )}
                                     >
                                         {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                                        إنشاء رسالة تسويقية بالذكاء الاصطناعي
+                                        {draft.message_text.trim() ? "إعادة إنشاء رسالة تسويقية بالذكاء الاصطناعي" : "إنشاء رسالة تسويقية بالذكاء الاصطناعي بدلاً من النص التلقائي"}
                                     </Button>
                                 </div>
                             ) : (
@@ -1289,6 +1606,29 @@ export default function NewBroadcastPage() {
                                         {broadcastMode === "custom" && <><MessageSquare className="h-4 w-4" /> رسالة مخصصة</>}
                                     </div>
                                     {draft.name && <p className="text-sm mt-1">{draft.name}</p>}
+                                    {broadcastMode === "product" && selectedProductIds.length > 0 && (
+                                        <div className="flex flex-wrap gap-1 mt-2">
+                                            {products.filter(p => selectedProductIds.includes(p.id)).map(p => (
+                                                <Badge key={p.id} variant="secondary" className="text-[10px]">
+                                                    {p.name_ar}
+                                                    {p.price != null && <span className="mr-1 text-muted-foreground">{p.sale_price && p.sale_price < p.price ? p.sale_price : p.price} {p.currency || "SAR"}</span>}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {broadcastMode === "service" && selectedServiceIds.length > 0 && (
+                                        <div className="flex flex-wrap gap-1 mt-2">
+                                            {services.filter(s => selectedServiceIds.includes(s.id)).map(s => (
+                                                <Badge key={s.id} variant="secondary" className="text-[10px]">
+                                                    {s.service_name_ar}
+                                                    {s.fees_text && <span className="mr-1 text-muted-foreground">{s.fees_text}</span>}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {promoText && broadcastMode !== "custom" && (
+                                        <p className="text-xs text-muted-foreground mt-1.5 italic">نص إضافي: {promoText}</p>
+                                    )}
                                 </button>
 
                                 {/* Audience — click to go to step 0 */}
@@ -1352,6 +1692,61 @@ export default function NewBroadcastPage() {
                                     )}
                                 </button>
 
+                                {/* WhatsApp Template — warning when NO template selected but needed */}
+                                {draft.channels.includes("whatsapp") && !draft.message_template_id && previewSummary && previewSummary.requires_template > 0 && (
+                                    <div className="p-4 rounded-lg bg-red-50/70 dark:bg-red-950/20 border border-red-300 text-right space-y-2">
+                                        <div className="flex items-center gap-2">
+                                            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                                            <p className="text-xs font-bold text-red-700">تنبيه: لم يتم اختيار قالب واتساب</p>
+                                        </div>
+                                        <p className="text-xs text-red-600">
+                                            {previewSummary.requires_template} مستلم خارج نافذة 24 ساعة <strong>سيتم تخطيهم</strong> لأنه لا يوجد قالب معتمد.
+                                            لتغطية جميع المستلمين، ارجع لخطوة الرسالة واختر قالب واتساب.
+                                        </p>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="text-xs border-red-300 text-red-700 hover:bg-red-100"
+                                            onClick={() => jumpToStep(1)}
+                                        >
+                                            اختيار قالب واتساب ←
+                                        </Button>
+                                    </div>
+                                )}
+
+                                {/* WhatsApp Template — shown when template is selected */}
+                                {draft.channels.includes("whatsapp") && draft.message_template_id && (
+                                    <button
+                                        onClick={() => jumpToStep(1)}
+                                        className="p-4 rounded-lg bg-green-50/50 dark:bg-green-950/10 border border-green-200 hover:bg-green-50 transition-colors text-right group"
+                                    >
+                                        <div className="flex items-center justify-between mb-1">
+                                            <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
+                                            <p className="text-xs text-green-700 font-medium">قالب واتساب</p>
+                                        </div>
+                                        <p className="font-mono text-sm font-semibold text-green-800" dir="ltr">{draft.message_template_id}</p>
+                                        {Object.keys(draft.message_template_params).length > 0 && (() => {
+                                            const reviewSourceLabels: Record<string, string> = {
+                                                '__auto_customer_name__': '🧑 اسم العميل',
+                                                '__auto_catalog_text__': broadcastMode === 'product' ? '🛍️ تفاصيل المنتجات' : '📋 تفاصيل الخدمات',
+                                                '__auto_broadcast_text__': '📝 نص الرسالة',
+                                            }
+                                            return (
+                                                <div className="flex flex-wrap gap-1 mt-1.5">
+                                                    {Object.entries(draft.message_template_params).map(([k, v]) => (
+                                                        v && <Badge key={k} variant="secondary" className="text-[10px] font-mono">
+                                                            {`{{${k}}}`} = {reviewSourceLabels[v] || v}
+                                                        </Badge>
+                                                    ))}
+                                                </div>
+                                            )
+                                        })()}
+                                        <p className="text-[10px] text-green-600 mt-1">
+                                            سيُستخدم للمستلمين خارج نافذة 24 ساعة (رسالة مدفوعة)
+                                        </p>
+                                    </button>
+                                )}
+
                                 {/* Schedule — click to go to step 2 */}
                                 <button
                                     onClick={() => jumpToStep(2)}
@@ -1392,6 +1787,22 @@ export default function NewBroadcastPage() {
                                                 <p className="text-xs text-amber-600 dark:text-amber-500">تتطلب قالب مدفوع (نافذة منتهية)</p>
                                             </div>
                                         </div>
+                                        {previewSummary.requires_template > 0 && draft.message_template_id && (
+                                            <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-950/20 border border-blue-200 space-y-1">
+                                                <p className="text-xs font-medium text-blue-700 flex items-center gap-1.5">
+                                                    💰 تقدير التكلفة
+                                                </p>
+                                                <p className="text-sm font-bold text-blue-800">
+                                                    ~{(previewSummary.requires_template * 0.14).toFixed(2)} ريال
+                                                </p>
+                                                <p className="text-[10px] text-blue-600">
+                                                    {previewSummary.requires_template} رسالة قالب × ~0.14 ريال/رسالة (تسويقي، السعودية)
+                                                </p>
+                                                <p className="text-[9px] text-blue-500/70">
+                                                    التكلفة الفعلية تعتمد على فئة القالب والبلد. القوالب الخدمية أرخص (~0.07 ريال).
+                                                </p>
+                                            </div>
+                                        )}
                                         {previewSummary.requires_template > 0 && (
                                             <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 dark:bg-amber-950/20 border border-amber-200">
                                                 <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1513,8 +1924,11 @@ export default function NewBroadcastPage() {
                             disabled={submitting}
                         >
                             {submitting && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
-                            <Send className="h-4 w-4 ml-2" />
-                            إنشاء وبدء الإرسال
+                            {draft.schedule_type === "scheduled" && draft.scheduled_at ? (
+                                <><Clock className="h-4 w-4 ml-2" />جدولة الحملة</>
+                            ) : (
+                                <><Send className="h-4 w-4 ml-2" />إنشاء وبدء الإرسال</>
+                            )}
                         </Button>
                     </div>
                 )}

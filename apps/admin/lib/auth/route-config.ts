@@ -239,6 +239,12 @@ export const routeConfig: RouteConfig[] = [
     redirectTo: '/manager-dashboard'
   },
   {
+    path: '/manager-whatsapp-templates',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
     path: '/manager-social-contacts',
     allowedRoles: ['system_admin', 'support_manager'],
     requiresTenant: true,

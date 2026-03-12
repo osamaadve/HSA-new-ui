@@ -38,6 +38,7 @@ import {
   AIConversation,
 } from '@/lib/hooks/use-ai-conversation-realtime'
 import TemplatePicker from './components/TemplatePicker'
+import type { TemplateSelectMeta } from './components/TemplatePicker'
 import MessagingWindowIndicator from './components/MessagingWindowIndicator'
 
 // =====================================================
@@ -253,6 +254,7 @@ export default function AIConversationsPage() {
   const [takeoverLoading, setTakeoverLoading] = useState(false)
   const [replyContent, setReplyContent] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
+  const [pendingTemplateMeta, setPendingTemplateMeta] = useState<TemplateSelectMeta | null>(null)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -288,6 +290,11 @@ export default function AIConversationsPage() {
             last_message_role: message.role,
             last_message_at: message.created_at,
             session_message_count: updated[idx].session_message_count + 1,
+            // When a user message arrives, the 24h window just reopened
+            ...(message.role === 'user' && {
+              window_open: true,
+              last_user_message_at: new Date().toISOString(),
+            }),
           }
           updated.sort((a, b) =>
             new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()
@@ -362,6 +369,27 @@ export default function AIConversationsPage() {
             console.log('📩 Adding message to UI:', message.id, message.role)
             return [...prev, message as Message]
           })
+
+          // Door-opener flow: when a USER message arrives, the 24h window just reopened.
+          // Update window_open so the UI unlocks the free-text textarea immediately.
+          if (message.role === 'user') {
+            const now = new Date().toISOString()
+            setSelectedConversation(prev => prev ? {
+              ...prev,
+              window_open: true,
+              last_user_message_at: now,
+              remaining_minutes: currentConv.channel === 'telegram' ? 999999 : 24 * 60,
+            } : prev)
+            // Clear template meta — agent can now type freely
+            setPendingTemplateMeta(null)
+            setReplyContent('')
+            // Also update the conversation list sidebar
+            setConversations(prev => prev.map(c =>
+              c.session_id === currentConv.session_id
+                ? { ...c, window_open: true, last_user_message_at: now }
+                : c
+            ))
+          }
         }
       }, []),
       onDeliveryStatusChange: useCallback((messageId: string, status: string) => {
@@ -731,19 +759,39 @@ export default function AIConversationsPage() {
     if (!replyContent.trim() || !selectedConversation) return
     setSendingReply(true)
     try {
+      // Build request body — include template data if a WhatsApp template is selected
+      const sendBody: Record<string, unknown> = { message: replyContent.trim() }
+      if (pendingTemplateMeta) {
+        sendBody.template_name = pendingTemplateMeta.template_name
+        sendBody.template_params = pendingTemplateMeta.template_params
+        sendBody.template_language = pendingTemplateMeta.template_language
+      }
+
       const res = await fetch(`/api/manager/social-conversations/${selectedConversation.session_id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: replyContent.trim() }),
+        body: JSON.stringify(sendBody),
       })
       if (res.ok) {
         // Don't add message locally — realtime subscription delivers it within ~1s.
         // Adding optimistically caused duplicates because the temp ID didn't match
         // the real DB UUID, making dedup impossible.
         setReplyContent('')
+        setPendingTemplateMeta(null)
       } else {
         const err = await res.json()
-        toast({ title: 'فشل الإرسال', description: err.details || err.error || 'خطأ في إرسال الرسالة', variant: 'destructive' })
+        const errorMsg = err.details || err.error || 'خطأ في إرسال الرسالة'
+        // Provide specific guidance for template-related failures
+        const isTemplateError = pendingTemplateMeta && (
+          errorMsg.includes('template') || errorMsg.includes('Template') || errorMsg.includes('قالب')
+        )
+        toast({
+          title: 'فشل الإرسال',
+          description: isTemplateError
+            ? `${errorMsg} — تحقق من اعتماد القالب في Meta أو زامن القوالب من صفحة "قوالب واتساب"`
+            : errorMsg,
+          variant: 'destructive',
+        })
       }
     } catch { toast({ title: 'خطأ', description: 'فشل الإرسال', variant: 'destructive' }) }
     finally { setSendingReply(false) }
@@ -1350,6 +1398,37 @@ export default function AIConversationsPage() {
                         const isSystem = msg.role === 'system'
                         const isInternal = msg.metadata?.type === 'manager_note' || msg.metadata?.is_internal
                         const isBroadcast = msg.metadata?.type === 'broadcast_message' || msg.metadata?.is_broadcast
+                        const isWhatsAppTemplate = msg.metadata?.type === 'whatsapp_template' || msg.metadata?.is_template
+
+                        // WhatsApp template messages: distinct green styling
+                        if (isWhatsAppTemplate) {
+                          return (
+                            <div key={msg.id} className="flex justify-end">
+                              <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2.5 max-w-sm">
+                                <div className="flex items-center gap-1.5 mb-1">
+                                  <FileText className="h-3 w-3 text-green-600" />
+                                  <span className="text-[10px] font-medium text-green-600">
+                                    قالب واتساب
+                                  </span>
+                                  {!!msg.metadata?.template_name && (
+                                    <span className="text-[9px] font-mono bg-green-100 dark:bg-green-900/50 text-green-700 px-1.5 py-0.5 rounded">
+                                      {String(msg.metadata.template_name)}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-green-700 dark:text-green-400 italic">
+                                  تم إرسال قالب رسالة مدفوع للعميل
+                                </p>
+                                <div className="flex items-center justify-between mt-1.5">
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {formatFullDate(msg.created_at)}
+                                  </p>
+                                  <DeliveryStatusIcon status={msg.delivery_status} />
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        }
 
                         // Broadcast messages: distinct purple/blue styling
                         if (isBroadcast) {
@@ -1360,7 +1439,7 @@ export default function AIConversationsPage() {
                                   <Megaphone className="h-3 w-3 text-violet-600" />
                                   <span className="text-[10px] font-medium text-violet-600">
                                     رسالة حملة جماعية
-                                    {msg.metadata?.broadcast_name && ` — ${msg.metadata.broadcast_name}`}
+                                    {!!msg.metadata?.broadcast_name && ` — ${String(msg.metadata.broadcast_name)}`}
                                   </span>
                                 </div>
                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -1497,44 +1576,77 @@ export default function AIConversationsPage() {
                             </div>
                           </div>
                         )}
-                        <div className="flex gap-2">
-                          <Textarea
-                            value={replyContent}
-                            onChange={(e) => setReplyContent(e.target.value)}
-                            placeholder={!selectedConversation.window_open && selectedConversation.channel === 'whatsapp'
-                              ? "⚠️ نافذة منتهية — استخدم قالب رسالة مدفوع..."
-                              : "اكتب ردك للعميل..."}
-                            className={cn(
-                              "min-h-[44px] max-h-[100px] resize-none",
-                              !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
-                                ? "border-amber-300 focus:border-amber-400"
-                                : "border-blue-200 focus:border-blue-400"
-                            )}
-                            rows={1}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault()
-                                sendReply()
-                              }
-                            }}
-                          />
-                          <Button
-                            size="icon"
-                            onClick={sendReply}
-                            disabled={!replyContent.trim() || sendingReply}
-                            className={cn(
-                              "shrink-0",
-                              !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
-                                ? "bg-amber-600 hover:bg-amber-700"
-                                : "bg-blue-600 hover:bg-blue-700"
-                            )}
-                            title={!selectedConversation.window_open && selectedConversation.channel === 'whatsapp'
-                              ? "سيتم إرسال كقالب مدفوع"
-                              : "إرسال"}
-                          >
-                            {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                          </Button>
-                        </div>
+                        {(() => {
+                          const needsWaTemplate = !selectedConversation.window_open && selectedConversation.channel === 'whatsapp'
+                          const hasTemplate = !!pendingTemplateMeta
+                          const canSend = needsWaTemplate
+                            ? hasTemplate && !!replyContent.trim()
+                            : !!replyContent.trim()
+                          return (
+                            <div className="space-y-1.5">
+                              {needsWaTemplate && !hasTemplate && (
+                                <p className="text-[10px] text-red-600 font-medium flex items-center gap-1">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  اختر قالب واتساب أدناه أولاً — لا يمكن إرسال نص حر عندما تكون النافذة مغلقة
+                                </p>
+                              )}
+                              {needsWaTemplate && hasTemplate && (
+                                <p className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                                  <CheckCheck className="h-3 w-3" />
+                                  قالب محدد: {pendingTemplateMeta?.template_name} — اضغط إرسال
+                                </p>
+                              )}
+                              <div className="flex gap-2">
+                                <Textarea
+                                  value={replyContent}
+                                  onChange={(e) => {
+                                    setReplyContent(e.target.value)
+                                    if (needsWaTemplate && !e.target.value.startsWith('[')) {
+                                      setPendingTemplateMeta(null)
+                                    }
+                                  }}
+                                  placeholder={needsWaTemplate
+                                    ? "⬇️ اختر قالب واتساب من القائمة أدناه..."
+                                    : "اكتب ردك للعميل..."}
+                                  readOnly={needsWaTemplate}
+                                  className={cn(
+                                    "min-h-[44px] max-h-[100px] resize-none",
+                                    needsWaTemplate
+                                      ? "border-amber-300 bg-amber-50/30 cursor-not-allowed"
+                                      : !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
+                                        ? "border-amber-300 focus:border-amber-400"
+                                        : "border-blue-200 focus:border-blue-400"
+                                  )}
+                                  rows={1}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey && canSend) {
+                                      e.preventDefault()
+                                      sendReply()
+                                    }
+                                  }}
+                                />
+                                <Button
+                                  size="icon"
+                                  onClick={sendReply}
+                                  disabled={!canSend || sendingReply}
+                                  className={cn(
+                                    "shrink-0",
+                                    needsWaTemplate
+                                      ? hasTemplate ? "bg-green-600 hover:bg-green-700" : "bg-gray-400"
+                                      : !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
+                                        ? "bg-amber-600 hover:bg-amber-700"
+                                        : "bg-blue-600 hover:bg-blue-700"
+                                  )}
+                                  title={needsWaTemplate
+                                    ? hasTemplate ? "إرسال قالب واتساب" : "اختر قالب أولاً"
+                                    : "إرسال"}
+                                >
+                                  {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                                </Button>
+                              </div>
+                            </div>
+                          )
+                        })()}
                       </div>
                     )}
 
@@ -1551,7 +1663,11 @@ export default function AIConversationsPage() {
                           channel={selectedConversation.channel}
                           contactName={selectedConversation.contact_name}
                           ticketNumber={null}
-                          onSelect={(content) => setReplyContent(content)}
+                          windowOpen={selectedConversation.window_open}
+                          onSelect={(content, meta) => {
+                            setReplyContent(content)
+                            setPendingTemplateMeta(meta || null)
+                          }}
                           className="w-full"
                         />
                       </div>
@@ -1560,7 +1676,15 @@ export default function AIConversationsPage() {
                         channel={selectedConversation.channel}
                         contactName={selectedConversation.contact_name}
                         ticketNumber={null}
-                        onSelect={(content) => takeoverActive ? setReplyContent(content) : setNoteContent(content)}
+                        windowOpen={selectedConversation.window_open}
+                        onSelect={(content, meta) => {
+                          if (takeoverActive) {
+                            setReplyContent(content)
+                            setPendingTemplateMeta(meta || null)
+                          } else {
+                            setNoteContent(content)
+                          }
+                        }}
                         className="w-full"
                       />
                     )}

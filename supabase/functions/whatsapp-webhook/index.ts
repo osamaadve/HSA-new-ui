@@ -503,6 +503,33 @@ async function handleAckEvent(
     `,
         params: [status, messageId],
     })
+
+    // #5: Update template usage status + denormalized counters when delivery status changes
+    if (status === 'delivered' || status === 'read' || status === 'failed') {
+        try {
+            // Update usage record status (match by the message's external_message_id)
+            // The chat_message with this external_message_id was stored with template metadata
+            const { data: msgData } = await supabase.rpc('execute_sql', {
+                sql: `SELECT metadata FROM ${schemaName}.chat_messages WHERE external_message_id = $1 AND metadata->>'is_template' = 'true' LIMIT 1`,
+                params: [messageId],
+            })
+            if (msgData?.[0]?.metadata) {
+                const templateName = msgData[0].metadata.template_name
+                if (templateName) {
+                    // Update denormalized counter on the template
+                    const counterCol = status === 'delivered' ? 'total_delivered'
+                        : status === 'read' ? 'total_read'
+                        : 'total_failed'
+                    await supabase.rpc('execute_sql', {
+                        sql: `UPDATE ${schemaName}.whatsapp_templates SET ${counterCol} = ${counterCol} + 1 WHERE name = $1`,
+                        params: [templateName],
+                    })
+                }
+            }
+        } catch {
+            // Non-critical — don't fail the ack handler
+        }
+    }
 }
 
 // =====================================================

@@ -121,15 +121,24 @@ export interface WhatsAppProvider {
      * Required for sending messages outside the 24-hour messaging window.
      * @param to Phone number
      * @param templateId Template name/identifier (as registered in Meta Business Manager)
-     * @param params Template variable values
+     * @param params Template variable values (body params keyed by position: {"1": "val", "2": "val"})
      * @param language Template language code (default: 'ar')
+     * @param headerParams Optional header parameter values (for TEXT headers with {{1}})
      */
     sendTemplateMessage?(
         to: string,
         templateId: string,
         params: Record<string, string>,
-        language?: string
+        language?: string,
+        headerParams?: Record<string, string>
     ): Promise<SendResult>
+
+    /**
+     * List message templates from the provider (Meta Cloud API only)
+     * Used for syncing templates to the local database.
+     * @returns Array of raw template objects from the provider's API
+     */
+    listMessageTemplates?(): Promise<MetaTemplateListResult>
 
     // =====================================================
     // WEBHOOK PROCESSING
@@ -246,6 +255,40 @@ export type ProviderConfig = WAHAConfig | MetaCloudConfig | TwilioConfig
 
 // Aliases for backward compatibility and cleaner imports
 export type MetaConfig = MetaCloudConfig
+
+/**
+ * Raw template data returned from Meta Graph API
+ */
+export interface MetaRawTemplate {
+    id: string
+    name: string
+    language: string
+    status: string
+    category: string
+    components: Array<{
+        type: string
+        format?: string
+        text?: string
+        example?: {
+            header_handle?: string[]
+            body_text?: string[][]
+        }
+        buttons?: Array<{
+            type: string
+            text: string
+            url?: string
+            phone_number?: string
+            example?: string[]
+        }>
+    }>
+    quality_score?: { score: string }
+}
+
+export interface MetaTemplateListResult {
+    success: boolean
+    templates: MetaRawTemplate[]
+    error?: string
+}
 
 // =====================================================
 // UTILITY FUNCTIONS

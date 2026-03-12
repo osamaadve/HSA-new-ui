@@ -131,6 +131,8 @@ serve(async (req) => {
         messages_skipped: 0,
     }
 
+    console.log(`[Broadcast] ▶ Run started at ${new Date().toISOString()} | method=${req.method}`)
+
     try {
         // Parse request body (for POST) or use defaults (for GET/cron)
         let params: BroadcastSenderRequest = {}
@@ -145,6 +147,10 @@ serve(async (req) => {
         const batchSize = params.batch_size || DEFAULT_BATCH_SIZE
         const dryRun = params.dry_run || false
 
+        if (params.tenant_id || params.broadcast_id) {
+            console.log(`[Broadcast] Manual trigger: tenant=${params.tenant_id || 'all'} broadcast=${params.broadcast_id || 'all'} batch=${batchSize} dry=${dryRun}`)
+        }
+
         // Initialize Supabase client
         const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
@@ -152,6 +158,7 @@ serve(async (req) => {
         const broadcasts = await getActiveBroadcasts(supabase, params.tenant_id, params.broadcast_id)
 
         if (broadcasts.length === 0) {
+            console.log(`[Broadcast] ✓ No active broadcasts. Duration: ${Date.now() - startTime}ms`)
             return new Response(
                 JSON.stringify({
                     success: true,
@@ -163,17 +170,20 @@ serve(async (req) => {
             )
         }
 
-        console.log(`[Broadcast] Processing ${broadcasts.length} active broadcast(s)`)
+        console.log(`[Broadcast] Found ${broadcasts.length} active broadcast(s): ${broadcasts.map(b => `${b.id.substring(0,8)}[${b.schema_name}]`).join(', ')}`)
 
         // Process each broadcast
         for (const broadcast of broadcasts) {
+            const bId = broadcast.id.substring(0, 8)
+            console.log(`[Broadcast] ── ${bId} "${broadcast.name}" | schema=${broadcast.schema_name} channels=${JSON.stringify(broadcast.channels)} template=${broadcast.message_template_id || 'none'}`)
+
             // Check if we should pause for quiet hours
             if (broadcast.respect_quiet_hours && isQuietHours(
                 broadcast.timezone,
                 broadcast.quiet_start_time,
                 broadcast.quiet_end_time
             )) {
-                console.log(`[Broadcast] ${broadcast.id} - Skipping due to quiet hours`)
+                console.log(`[Broadcast] ── ${bId} ⏸ Skipping — quiet hours (${broadcast.quiet_start_time}-${broadcast.quiet_end_time} ${broadcast.timezone})`)
                 continue
             }
 
@@ -187,21 +197,25 @@ serve(async (req) => {
                 // Check if broadcast is complete
                 const isComplete = await checkBroadcastComplete(supabase, broadcast.tenant_id, broadcast.id)
                 if (isComplete) {
-                    console.log(`[Broadcast] ${broadcast.id} - Completed`)
+                    console.log(`[Broadcast] ── ${bId} ✅ Completed — all recipients processed`)
+                } else {
+                    console.log(`[Broadcast] ── ${bId} ⏳ No pending recipients in this batch`)
                 }
                 continue
             }
 
-            console.log(`[Broadcast] ${broadcast.id} - Processing ${recipients.length} recipients`)
+            console.log(`[Broadcast] ── ${bId} 📤 Processing ${recipients.length} recipients (rate: ${broadcast.messages_per_second}/s, delay: ${delayMs}ms)`)
 
             // Process each recipient
             for (const recipient of recipients) {
                 // Check if broadcast was paused/cancelled
                 const currentStatus = await getBroadcastStatus(supabase, broadcast.tenant_id, broadcast.id)
                 if (currentStatus !== 'sending') {
-                    console.log(`[Broadcast] ${broadcast.id} - Status changed to ${currentStatus}, stopping`)
+                    console.log(`[Broadcast] ── ${bId} ⛔ Status changed to '${currentStatus}', stopping batch`)
                     break
                 }
+
+                const recipientLabel = recipient.display_name || recipient.phone_number || recipient.email || recipient.id.substring(0, 8)
 
                 // Send to recipient across all channels
                 const results = await sendToRecipient(
@@ -222,6 +236,11 @@ serve(async (req) => {
                     .filter(r => !r.success && r.error)
                     .map(r => `${r.channel}: ${r.error}`)
                     .join('; ')
+
+                // Log per-recipient result
+                const resultEmoji = overallStatus === 'sent' || overallStatus === 'delivered' ? '✓' : overallStatus === 'skipped' ? '⊘' : '✗'
+                const channelResults = results.map(r => `${r.channel}:${r.success ? 'ok' : r.skipped ? 'skip' : 'fail'}`).join(' ')
+                console.log(`[Broadcast] ── ${bId}   ${resultEmoji} ${recipientLabel} → ${channelResults}${errorMessage ? ` | ${errorMessage}` : ''}`)
 
                 await updateRecipientStatus(
                     supabase,
@@ -253,17 +272,21 @@ serve(async (req) => {
             }
 
             stats.broadcasts_processed++
+            console.log(`[Broadcast] ── ${bId} 📊 Batch done: sent=${stats.messages_sent} failed=${stats.messages_failed} skipped=${stats.messages_skipped}`)
 
             // Check if broadcast is complete after processing batch
             await checkBroadcastComplete(supabase, broadcast.tenant_id, broadcast.id)
         }
+
+        const duration = Date.now() - startTime
+        console.log(`[Broadcast] ✓ Run complete: ${stats.broadcasts_processed} broadcasts, ${stats.recipients_processed} recipients (sent=${stats.messages_sent} failed=${stats.messages_failed} skipped=${stats.messages_skipped}) in ${duration}ms`)
 
         return new Response(
             JSON.stringify({
                 success: true,
                 message: `Processed ${stats.broadcasts_processed} broadcast(s)`,
                 stats,
-                duration_ms: Date.now() - startTime,
+                duration_ms: duration,
             }),
             { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
@@ -302,12 +325,79 @@ async function getActiveBroadcasts(
         return []
     }
 
+    console.log(`[Broadcast] Scanning ${tenants.length} active tenant(s)${tenantId ? ` (filtered: ${tenantId})` : ''}${broadcastId ? ` (broadcast: ${broadcastId})` : ''}`)
     const broadcasts: Broadcast[] = []
 
     for (const tenant of tenants) {
         if (tenantId && tenant.id !== tenantId) continue
 
         try {
+            // Check if this tenant has the broadcasts table before querying.
+            // Some tenants may not have the mass messaging migration applied.
+            const { data: tableCheck } = await supabase.rpc('execute_sql', {
+                sql: `
+                    SELECT 1 FROM information_schema.tables
+                    WHERE table_schema = '${tenant.schema_name}'
+                    AND table_name = 'broadcasts'
+                    LIMIT 1
+                `,
+                params: [],
+            })
+            if (!tableCheck?.length) {
+                // Tenant doesn't have broadcasts table — skip silently
+                continue
+            }
+
+            // Diagnostic: show all non-completed broadcasts in this tenant
+            const { data: allBroadcasts } = await supabase.rpc('execute_sql', {
+                sql: `
+                    SELECT id, name, status, schedule_type, scheduled_at, created_at
+                    FROM ${tenant.schema_name}.broadcasts
+                    WHERE status NOT IN ('completed', 'cancelled')
+                    ORDER BY created_at DESC
+                    LIMIT 5
+                `,
+                params: [],
+            })
+            if (allBroadcasts?.length) {
+                console.log(`[Broadcast] ${tenant.schema_name}: ${allBroadcasts.length} active broadcast(s):`)
+                for (const b of allBroadcasts) {
+                    console.log(`[Broadcast]   ${b.id?.substring(0,8)} status=${b.status} schedule=${b.schedule_type} scheduled_at=${b.scheduled_at} name="${b.name}"`)
+                }
+            } else {
+                console.log(`[Broadcast] ${tenant.schema_name}: no active broadcasts`)
+            }
+
+            // First: auto-start any scheduled broadcasts whose time has arrived.
+            // These have status='scheduled' and scheduled_at <= NOW() — transition
+            // them to 'sending' by calling start_broadcast RPC (populates recipients).
+            const { data: scheduledData } = await supabase.rpc('execute_sql', {
+                sql: `
+                    SELECT id FROM ${tenant.schema_name}.broadcasts
+                    WHERE status = 'scheduled'
+                    AND scheduled_at IS NOT NULL AND scheduled_at <= NOW()
+                    ${broadcastId ? `AND id = '${broadcastId}'` : ''}
+                    LIMIT ${MAX_BROADCASTS_PER_RUN}
+                `,
+                params: [],
+            })
+
+            if (scheduledData?.length) {
+                console.log(`[Broadcast] ⏰ Found ${scheduledData.length} scheduled broadcast(s) ready in ${tenant.schema_name}`)
+                for (const sb of scheduledData) {
+                    try {
+                        console.log(`[Broadcast] ⏰ Auto-starting scheduled broadcast ${sb.id} in ${tenant.schema_name}`)
+                        await supabase.rpc('start_broadcast', {
+                            p_tenant_id: tenant.id,
+                            p_broadcast_id: sb.id,
+                        })
+                    } catch (startErr) {
+                        console.error(`[Broadcast] Failed to auto-start scheduled ${sb.id}:`, startErr)
+                    }
+                }
+            }
+
+            // Now fetch all broadcasts ready to process (status='sending' and time OK)
             const { data, error } = await supabase.rpc('execute_sql', {
                 sql: `
                     SELECT 
@@ -579,14 +669,84 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
         message: broadcast.message_text,
         message_type: messageType,
         store_message: false,
+        broadcast_id: broadcast.id,
     }
 
     if (messageType === 'template' && broadcast.message_template_id) {
         sendPayload.template_name = broadcast.message_template_id
-        sendPayload.template_params = typeof broadcast.message_template_params === 'string'
+        const rawParams = typeof broadcast.message_template_params === 'string'
             ? JSON.parse(broadcast.message_template_params)
             : (broadcast.message_template_params || {})
-        sendPayload.template_language = 'ar'
+        // Resolve template parameter values.
+        // Parameters can contain special source markers (set by the UI) that get
+        // resolved to actual per-recipient values at send time. This lets the manager
+        // assign any data source to any parameter number.
+        //
+        // Source markers:
+        //   __auto_customer_name__  → recipient.display_name
+        //   __auto_catalog_text__   → broadcast.message_text (catalog-generated)
+        //   __auto_broadcast_text__ → broadcast.message_text
+        //   (any other string)      → used as-is (static value)
+        //   (empty)                 → fallback auto-fill for backward compat
+        const params: Record<string, string> = {}
+        const hasAnyMarker = Object.values(rawParams).some(
+            (v: unknown) => typeof v === 'string' && (v as string).startsWith('__auto_')
+        )
+
+        for (const [key, val] of Object.entries(rawParams)) {
+            const strVal = typeof val === 'string' ? val : String(val || '')
+            if (strVal === '__auto_customer_name__') {
+                params[key] = recipient.display_name || ''
+            } else if (strVal === '__auto_catalog_text__' || strVal === '__auto_broadcast_text__') {
+                params[key] = broadcast.message_text || ''
+            } else {
+                params[key] = strVal
+            }
+        }
+
+        // Backward compatibility: if no source markers were used (old-style broadcasts),
+        // auto-fill {{1}} with customer name and {{2}} with message_text if not set
+        if (!hasAnyMarker) {
+            if (!params['1'] && recipient.display_name) {
+                params['1'] = recipient.display_name
+            }
+            if (!params['2'] && broadcast.message_text) {
+                params['2'] = broadcast.message_text
+            }
+        }
+        sendPayload.template_params = params
+
+        // Look up the template's actual language from DB instead of hardcoding 'ar'
+        // This fixes Meta API error #132001 when template language doesn't match
+        let templateLang = 'ar'
+        try {
+            const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+            const { data: tplData } = await supabase.rpc('get_whatsapp_template_by_name', {
+                p_tenant_id: broadcast.tenant_id,
+                p_name: broadcast.message_template_id,
+                p_language: 'ar',
+            })
+            const tpl = Array.isArray(tplData) ? tplData[0] : tplData
+            if (tpl?.language) {
+                templateLang = tpl.language
+            } else {
+                // Template not found with 'ar' — try finding any language version
+                const { data: allTpls } = await supabase.rpc('get_whatsapp_templates', {
+                    p_tenant_id: broadcast.tenant_id,
+                    p_status: null,
+                    p_category: null,
+                    p_search: broadcast.message_template_id,
+                    p_active_only: false,
+                })
+                const match = Array.isArray(allTpls) ? allTpls.find((t: { name: string }) => t.name === broadcast.message_template_id) : null
+                if (match?.language) {
+                    templateLang = match.language
+                }
+            }
+        } catch {
+            // Fall back to 'ar' if lookup fails
+        }
+        sendPayload.template_language = templateLang
     }
 
     const response = await fetch(`${EDGE_FUNCTION_BASE}/whatsapp-send`, {

@@ -63,6 +63,9 @@ interface SendRequest {
     ticket_number?: number
     status?: string
 
+    // Broadcast context (passed by broadcast-sender)
+    broadcast_id?: string
+
     // Options
     add_to_queue?: boolean   // Queue for later if provider unavailable
     store_message?: boolean  // Store in chat_messages (default: true)
@@ -253,13 +256,50 @@ serve(async (req) => {
 
         // Store message in chat history if requested (default: true)
         if (body.store_message !== false && body.session_id) {
+            // For template sends, include template metadata so the UI can render distinctly
+            const messageMetadata: Record<string, unknown> = {}
+            if (messageType === 'template' && body.template_name) {
+                messageMetadata.type = 'whatsapp_template'
+                messageMetadata.template_name = body.template_name
+                messageMetadata.template_language = body.template_language || 'ar'
+                messageMetadata.template_params = body.template_params || {}
+                messageMetadata.is_template = true
+            }
+
             await storeAgentMessage(supabase, tenant.schema_name, {
                 sessionId: body.session_id,
                 content: sanitizedMessage,
                 agentId: body.agent_id,
                 externalMessageId: result.messageId,
                 deliveryStatus: result.success ? 'sent' : 'failed',
+                metadata: Object.keys(messageMetadata).length > 0 ? messageMetadata : undefined,
             })
+        }
+
+        // Track template usage after successful template send
+        if (messageType === 'template' && body.template_name && result.success) {
+            try {
+                // Resolve template UUID from name
+                const { data: tplData } = await supabase.rpc('get_whatsapp_template_by_name', {
+                    p_tenant_id: body.tenant_id,
+                    p_name: body.template_name,
+                    p_language: body.template_language || 'ar',
+                })
+                const tplId = Array.isArray(tplData) ? tplData[0]?.id : tplData?.id
+                if (tplId) {
+                    await supabase.rpc('track_whatsapp_template_usage', {
+                        p_tenant_id: body.tenant_id,
+                        p_template_id: tplId,
+                        p_broadcast_id: body.broadcast_id || null,
+                        p_session_id: body.session_id || null,
+                        p_phone: phoneNumber || null,
+                        p_status: 'sent',
+                    })
+                }
+            } catch (trackErr) {
+                // Don't fail the send if tracking fails
+                console.warn('[WhatsApp] Template usage tracking failed:', trackErr)
+            }
         }
 
         // Update rate limit counter
@@ -400,6 +440,7 @@ interface AgentMessageData {
     agentId?: string
     externalMessageId?: string
     deliveryStatus?: string
+    metadata?: Record<string, unknown>
 }
 
 async function storeAgentMessage(
@@ -410,8 +451,8 @@ async function storeAgentMessage(
     await supabase.rpc('execute_sql', {
         sql: `
       INSERT INTO ${schemaName}.chat_messages 
-        (session_id, role, content, agent_id, external_message_id, delivery_status)
-      VALUES ($1, 'agent', $2, $3, $4, $5)
+        (session_id, role, content, agent_id, external_message_id, delivery_status, metadata)
+      VALUES ($1, 'agent', $2, $3, $4, $5, $6)
     `,
         params: [
             data.sessionId,
@@ -419,6 +460,7 @@ async function storeAgentMessage(
             data.agentId,
             data.externalMessageId,
             data.deliveryStatus,
+            JSON.stringify(data.metadata || {}),
         ],
     })
 }
