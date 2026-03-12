@@ -1114,6 +1114,22 @@ export default function NewBroadcastPage() {
                                                         ))}
                                                     </div>
                                                 )}
+                                                {/* Marketing template per-user limits warning */}
+                                                {selected?.category === 'MARKETING' && (
+                                                    <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-2.5 space-y-1">
+                                                        <p className="text-[10px] font-semibold text-amber-700 flex items-center gap-1">
+                                                            <AlertTriangle className="h-3 w-3" />
+                                                            قيود قوالب التسويق (Marketing)
+                                                        </p>
+                                                        <p className="text-[10px] text-amber-600/90">
+                                                            واتساب يحدد عدد الرسائل التسويقية التي يمكن لكل مستخدم استلامها. إذا وصل المستلم للحد الأقصى، ستُقبل الرسالة من Meta لكن <strong>لن تُسلَّم</strong> للمستلم.
+                                                            هذا القيد خارج سيطرتنا ولا يمكن معرفته مسبقاً.
+                                                        </p>
+                                                        <p className="text-[10px] text-amber-600/70">
+                                                            💡 للرسائل المهمة، استخدم قوالب <strong>Utility (خدمية)</strong> التي لا تخضع لهذا القيد.
+                                                        </p>
+                                                    </div>
+                                                )}
                                                 {selected?.body_text && (() => {
                                                     // Live preview: replace {{N}} with filled param values
                                                     // Resolve source markers to friendly labels for display

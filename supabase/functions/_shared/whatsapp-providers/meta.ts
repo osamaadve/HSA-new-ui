@@ -153,17 +153,54 @@ export class MetaCloudProvider implements WhatsAppProvider {
                 })
             }
 
-            // Body parameters
+            // Body parameters - ensure they're sorted by numeric key order
+            // to match template placeholder positions ({{1}}, {{2}}, etc.)
             if (Object.keys(params).length > 0) {
-                components.push({
-                    type: 'body',
-                    parameters: Object.values(params).map(v => ({
-                        type: 'text',
-                        text: v,
-                    })),
-                })
+                // Sort keys numerically and fill any gaps with empty strings
+                const numericKeys = Object.keys(params)
+                    .filter(k => /^\d+$/.test(k))
+                    .map(Number)
+                    .sort((a, b) => a - b)
+                
+                const maxKey = numericKeys.length > 0 ? Math.max(...numericKeys) : 0
+                const sortedParams: string[] = []
+                
+                for (let i = 1; i <= maxKey; i++) {
+                    sortedParams.push(params[String(i)] ?? '')
+                }
+                
+                // Also include any non-numeric keys at the end (edge case)
+                const nonNumericValues = Object.entries(params)
+                    .filter(([k]) => !/^\d+$/.test(k))
+                    .map(([, v]) => v)
+                
+                const allParams = [...sortedParams, ...nonNumericValues]
+                
+                if (allParams.length > 0) {
+                    components.push({
+                        type: 'body',
+                        parameters: allParams.map(v => ({
+                            type: 'text',
+                            text: v,
+                        })),
+                    })
+                }
             }
 
+            const requestBody = {
+                messaging_product: 'whatsapp',
+                to: this.formatChatId(to),
+                type: 'template',
+                template: {
+                    name: templateName,
+                    language: { code: language },
+                    components,
+                },
+            }
+            
+            // Log full request for debugging
+            console.log(`[Meta API] Sending to ${to}:`, JSON.stringify(requestBody))
+            
             const response = await fetch(
                 `${this.baseUrl}/${this.phoneNumberId}/messages`,
                 {
@@ -172,20 +209,15 @@ export class MetaCloudProvider implements WhatsAppProvider {
                         'Authorization': `Bearer ${this.accessToken}`,
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({
-                        messaging_product: 'whatsapp',
-                        to: this.formatChatId(to),
-                        type: 'template',
-                        template: {
-                            name: templateName,
-                            language: { code: language },
-                            components,
-                        },
-                    }),
+                    body: JSON.stringify(requestBody),
                 }
             )
 
             const data = await response.json()
+            
+            // Log the full Meta API response for debugging
+            console.log(`[Meta API] Response for ${to}: status=${response.status} ok=${response.ok}`, JSON.stringify(data))
+            
             return {
                 success: response.ok,
                 messageId: data.messages?.[0]?.id,

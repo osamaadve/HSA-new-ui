@@ -1021,6 +1021,56 @@ function TemplateSetupGuide() {
         {/* IMPORTANT NOTES */}
         {/* ============================================= */}
 
+        {/* ============================================= */}
+        {/* MARKETING TEMPLATE LIMITS WARNING */}
+        {/* ============================================= */}
+
+        <div className="rounded-lg border-2 border-red-300 bg-red-50/50 dark:bg-red-950/10 p-4 space-y-3">
+          <p className="text-sm font-bold text-red-700 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4" />
+            تحذير مهم: قيود قوالب التسويق (Marketing Templates)
+          </p>
+          
+          <div className="text-xs text-red-700/90 space-y-2">
+            <p>
+              <strong>واتساب يفرض حدوداً على عدد الرسائل التسويقية</strong> التي يمكن لكل مستخدم استلامها من جميع الأعمال التجارية مجتمعة.
+              هذه الحدود تُحدد بناءً على سلوك المستخدم وتفاعله مع الرسائل التسويقية.
+            </p>
+            
+            <div className="bg-red-100/50 dark:bg-red-900/20 rounded p-2.5 space-y-1.5">
+              <p className="font-semibold">ماذا يحدث عند تجاوز الحد؟</p>
+              <ul className="list-disc list-inside space-y-0.5 text-red-600/90">
+                <li>Meta API تُرجع <code className="bg-red-200/50 px-1 rounded">status=200</code> و <code className="bg-red-200/50 px-1 rounded">message_status=accepted</code></li>
+                <li>الرسالة تظهر كـ &quot;مُرسلة بنجاح&quot; في النظام</li>
+                <li>لكن الرسالة <strong>لن تُسلَّم فعلياً</strong> للمستلم</li>
+                <li>Meta لا تُعلم المرسل بسبب الخصوصية</li>
+              </ul>
+            </div>
+
+            <div className="bg-green-100/50 dark:bg-green-900/20 rounded p-2.5 space-y-1.5 border border-green-300">
+              <p className="font-semibold text-green-700">الحل: استخدم قوالب Utility (خدمية) للرسائل المهمة</p>
+              <ul className="list-disc list-inside space-y-0.5 text-green-600/90">
+                <li>قوالب Utility <strong>لا تخضع</strong> لحدود الرسائل التسويقية</li>
+                <li>مناسبة للإشعارات والتحديثات والرسائل المهمة</li>
+                <li>تكلفة أقل (~50% من قوالب Marketing)</li>
+                <li>قالب <code className="bg-green-200/50 px-1 rounded">support_followup_v1</code> أعلاه هو مثال على قالب Utility</li>
+              </ul>
+            </div>
+
+            <p className="text-[10px] text-red-600/70">
+              📖 للمزيد: 
+              <a 
+                href="https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-message-templates" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="underline hover:text-red-700"
+              >
+                Meta Documentation: Per-user Marketing Template Limits
+              </a>
+            </p>
+          </div>
+        </div>
+
         <div className="rounded-lg border border-amber-200 bg-amber-50/50 dark:bg-amber-950/10 p-3">
           <p className="text-xs font-semibold text-amber-700 mb-2 flex items-center gap-1.5">
             <AlertCircle className="h-3.5 w-3.5" />

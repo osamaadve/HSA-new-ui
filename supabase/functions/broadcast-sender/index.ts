@@ -693,28 +693,57 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
             (v: unknown) => typeof v === 'string' && (v as string).startsWith('__auto_')
         )
 
+        // Sanitize text for WhatsApp template params:
+        // - Remove WhatsApp formatting markers (*bold*, _italic_, ~strike~)
+        // - Convert multiple newlines to single space for compact display
+        // - Trim excess whitespace
+        // - IMPORTANT: Truncate to 1024 chars (WhatsApp template param limit)
+        //   Messages with params >1024 chars are accepted but silently not delivered
+        const WHATSAPP_PARAM_LIMIT = 1024
+        const sanitizeForTemplate = (text: string): string => {
+            let result = text
+                .replace(/\*([^*]+)\*/g, '$1')  // Remove *bold*
+                .replace(/_([^_]+)_/g, '$1')    // Remove _italic_
+                .replace(/~([^~]+)~/g, '$1')    // Remove ~strikethrough~
+                .replace(/\n+/g, ' ')           // Convert newlines to spaces
+                .replace(/\s+/g, ' ')           // Collapse multiple spaces
+                .trim()
+            
+            // Truncate if exceeds WhatsApp limit (leave room for ellipsis)
+            if (result.length > WHATSAPP_PARAM_LIMIT) {
+                result = result.substring(0, WHATSAPP_PARAM_LIMIT - 3) + '...'
+                console.warn(`[Broadcast] Template param truncated from ${text.length} to ${WHATSAPP_PARAM_LIMIT} chars`)
+            }
+            return result
+        }
+
         for (const [key, val] of Object.entries(rawParams)) {
             const strVal = typeof val === 'string' ? val : String(val || '')
             if (strVal === '__auto_customer_name__') {
                 params[key] = recipient.display_name || ''
             } else if (strVal === '__auto_catalog_text__' || strVal === '__auto_broadcast_text__') {
-                params[key] = broadcast.message_text || ''
+                params[key] = sanitizeForTemplate(broadcast.message_text || '')
             } else {
                 params[key] = strVal
             }
         }
 
         // Backward compatibility: if no source markers were used (old-style broadcasts),
-        // auto-fill {{1}} with customer name and {{2}} with message_text if not set
+        // auto-fill {{1}} with customer name and {{2}} with message_text if not set.
+        // IMPORTANT: Always set params in order even if empty to maintain correct
+        // parameter positions for the WhatsApp API (fixes #132018 error).
         if (!hasAnyMarker) {
-            if (!params['1'] && recipient.display_name) {
-                params['1'] = recipient.display_name
+            if (!params['1']) {
+                params['1'] = recipient.display_name || ''
             }
-            if (!params['2'] && broadcast.message_text) {
-                params['2'] = broadcast.message_text
+            if (!params['2']) {
+                params['2'] = sanitizeForTemplate(broadcast.message_text || '')
             }
         }
         sendPayload.template_params = params
+        
+        // Log template params for debugging
+        console.log(`[Broadcast] Template params for ${recipient.phone_number}: ${JSON.stringify(params)}`)
 
         // Look up the template's actual language from DB instead of hardcoding 'ar'
         // This fixes Meta API error #132001 when template language doesn't match
