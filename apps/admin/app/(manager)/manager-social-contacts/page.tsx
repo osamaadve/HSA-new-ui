@@ -217,6 +217,30 @@ export default function SocialContactsPage() {
     const [detailContact, setDetailContact] = useState<SocialContact | null>(null)
     const [detailLoading, setDetailLoading] = useState(false)
     const [detailInterests, setDetailInterests] = useState<Array<Record<string, unknown>>>([])
+    const [detailTemplateHistory, setDetailTemplateHistory] = useState<Array<{
+        id: string
+        channel: string
+        template_name: string
+        template_category: string | null
+        message_type: string
+        broadcast_name: string | null
+        status: string
+        sent_at: string
+        delivered_at: string | null
+        read_at: string | null
+        error_message: string | null
+    }>>([])
+    const [detailTemplateStats, setDetailTemplateStats] = useState<{
+        total_messages: number
+        marketing_messages: number
+        utility_messages: number
+        broadcast_messages: number
+        ai_chat_messages: number
+        delivered_count: number
+        failed_count: number
+        last_template_sent_at: string | null
+        last_marketing_sent_at: string | null
+    } | null>(null)
 
     const { toast } = useToast()
     const router = useRouter()
@@ -398,14 +422,27 @@ export default function SocialContactsPage() {
         setDetailContact(contact)
         setDetailOpen(true)
         setDetailLoading(true)
+        setDetailTemplateHistory([])
+        setDetailTemplateStats(null)
 
         try {
+            // Fetch interests
             const response = await fetch(
                 `/api/manager/social-contacts/${contact.contact_id}?platform=${contact.platform}`
             )
             if (response.ok) {
                 const data = await response.json()
                 setDetailInterests(data.interests || [])
+            }
+
+            // Fetch template message history
+            const templateResponse = await fetch(
+                `/api/manager/social-contacts/${contact.contact_id}/template-history?limit=10`
+            )
+            if (templateResponse.ok) {
+                const templateData = await templateResponse.json()
+                setDetailTemplateHistory(templateData.data || [])
+                setDetailTemplateStats(templateData.stats || null)
             }
         } catch { /* */ }
         finally { setDetailLoading(false) }
@@ -885,7 +922,7 @@ export default function SocialContactsPage() {
 
             {/* Contact Detail Dialog */}
             <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-                <DialogContent className="max-w-lg">
+                <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>تفاصيل جهة الاتصال</DialogTitle>
                     </DialogHeader>
@@ -981,6 +1018,77 @@ export default function SocialContactsPage() {
                                             </Badge>
                                         ))}
                                     </div>
+                                </div>
+                            )}
+
+                            {/* Template Message History */}
+                            {(detailTemplateStats || detailTemplateHistory.length > 0) && (
+                                <div className="space-y-3">
+                                    <p className="text-sm font-medium flex items-center gap-1.5">
+                                        <Send className="h-4 w-4" />
+                                        سجل رسائل القوالب
+                                    </p>
+                                    
+                                    {/* Stats summary */}
+                                    {detailTemplateStats && detailTemplateStats.total_messages > 0 && (
+                                        <div className="grid grid-cols-3 gap-2 text-xs">
+                                            <div className="p-2 rounded bg-muted/50 text-center">
+                                                <p className="font-bold text-lg">{detailTemplateStats.total_messages}</p>
+                                                <p className="text-muted-foreground">إجمالي</p>
+                                            </div>
+                                            <div className="p-2 rounded bg-green-50 dark:bg-green-950/30 text-center">
+                                                <p className="font-bold text-lg text-green-600">{detailTemplateStats.delivered_count}</p>
+                                                <p className="text-muted-foreground">مُسلّم</p>
+                                            </div>
+                                            <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 text-center">
+                                                <p className="font-bold text-lg text-amber-600">{detailTemplateStats.marketing_messages}</p>
+                                                <p className="text-muted-foreground">تسويقي</p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Recent template messages */}
+                                    {detailTemplateHistory.length > 0 && (
+                                        <div className="space-y-2 max-h-40 overflow-y-auto">
+                                            {detailTemplateHistory.slice(0, 5).map((msg) => (
+                                                <div key={msg.id} className="flex items-center justify-between p-2 rounded bg-muted/30 text-xs">
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-medium truncate">{msg.template_name}</p>
+                                                        <p className="text-muted-foreground">
+                                                            {msg.message_type === 'broadcast' ? (
+                                                                <span>بث: {msg.broadcast_name || 'غير محدد'}</span>
+                                                            ) : msg.message_type === 'ai_chat_reopen' ? (
+                                                                <span>إعادة فتح محادثة</span>
+                                                            ) : (
+                                                                <span>إرسال يدوي</span>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <div className="text-left mr-2">
+                                                        <Badge 
+                                                            variant={msg.status === 'delivered' || msg.status === 'read' ? 'default' : 
+                                                                     msg.status === 'sent' ? 'secondary' : 'destructive'}
+                                                            className="text-[10px]"
+                                                        >
+                                                            {msg.status === 'delivered' ? 'مُسلّم' :
+                                                             msg.status === 'read' ? 'مقروء' :
+                                                             msg.status === 'sent' ? 'مُرسل' :
+                                                             msg.status === 'failed' ? 'فشل' : msg.status}
+                                                        </Badge>
+                                                        <p className="text-muted-foreground text-[10px] mt-0.5">
+                                                            {formatDistanceToNow(new Date(msg.sent_at), { addSuffix: true, locale: ar })}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {detailTemplateStats && detailTemplateStats.total_messages === 0 && (
+                                        <p className="text-xs text-muted-foreground text-center py-2">
+                                            لم يتم إرسال رسائل قالب لجهة الاتصال هذه
+                                        </p>
+                                    )}
                                 </div>
                             )}
 

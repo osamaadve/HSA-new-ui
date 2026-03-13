@@ -302,6 +302,36 @@ serve(async (req) => {
             }
         }
 
+        // Log contact template message for tracking (non-broadcast sends only)
+        // Broadcast sends are logged by broadcast-sender
+        if (messageType === 'template' && body.template_name && !body.broadcast_id) {
+            try {
+                const messageType = body.session_id ? 'ai_chat_reopen' : 'manual_send'
+                await supabase.rpc('log_contact_template_message', {
+                    p_tenant_id: body.tenant_id,
+                    p_channel: 'whatsapp',
+                    p_template_name: body.template_name,
+                    p_template_language: body.template_language || 'ar',
+                    p_template_category: 'UTILITY', // Chat reopen templates are typically utility
+                    p_template_params: body.template_params || {},
+                    p_message_type: messageType,
+                    p_phone_number: phoneNumber || null,
+                    p_whatsapp_contact_id: null, // Could be resolved from phone if needed
+                    p_broadcast_id: null,
+                    p_broadcast_name: null,
+                    p_chat_session_id: body.session_id || null,
+                    p_external_message_id: result.messageId || null,
+                    p_status: result.success ? 'sent' : 'failed',
+                    p_sent_by_user_id: body.agent_id || null,
+                    p_sent_by_system: !body.agent_id,
+                    p_metadata: result.error ? { error: result.error } : {},
+                })
+            } catch (logErr) {
+                // Don't fail the send if logging fails
+                console.warn('[WhatsApp] Contact template message logging failed:', logErr)
+            }
+        }
+
         // Update rate limit counter
         await incrementRateLimit(supabase, tenant.schema_name)
 

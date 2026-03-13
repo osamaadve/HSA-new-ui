@@ -71,6 +71,7 @@ interface Broadcast {
     channels: string[]
     message_template_id: string | null
     message_template_params: unknown[]
+    message_template_language: string | null
     messages_per_second: number
     respect_quiet_hours: boolean
     quiet_start_time: string
@@ -592,6 +593,30 @@ async function sendToRecipient(
                         console.error(`[Broadcast] Failed to store chat message for ${channel}:`, storeErr)
                     }
                 }
+
+                // Log template message for contact tracking (WhatsApp only, when template used)
+                if (channel === 'whatsapp' && broadcast.message_template_id) {
+                    try {
+                        await logContactTemplateMessage(
+                            supabase,
+                            broadcast.tenant_id,
+                            channel,
+                            broadcast.message_template_id,
+                            broadcast.message_template_language || 'ar',
+                            broadcast.message_template_params || {},
+                            recipient.phone_number || null,
+                            recipient.whatsapp_contact_id || null,
+                            broadcast.id,
+                            broadcast.name,
+                            result.message_id || null,
+                            result.success ? 'sent' : 'failed',
+                            result.error || null
+                        )
+                    } catch (logErr) {
+                        // Non-critical: log but don't fail
+                        console.error(`[Broadcast] Failed to log template message:`, logErr)
+                    }
+                }
             }
 
         } catch (error) {
@@ -629,6 +654,46 @@ async function storeBroadcastMessage(
         p_contact_id: contactId,
         p_message_text: messageText,
         p_external_message_id: externalMessageId,
+    })
+}
+
+/**
+ * Log a template message sent to a contact for tracking purposes.
+ * Enables managers to view communication history with each contact.
+ */
+async function logContactTemplateMessage(
+    supabase: SupabaseClient,
+    tenantId: string,
+    channel: string,
+    templateName: string,
+    templateLanguage: string,
+    templateParams: unknown,
+    phoneNumber: string | null,
+    whatsappContactId: string | null,
+    broadcastId: string,
+    broadcastName: string,
+    externalMessageId: string | null,
+    status: string,
+    errorMessage: string | null
+): Promise<void> {
+    await supabase.rpc('log_contact_template_message', {
+        p_tenant_id: tenantId,
+        p_channel: channel,
+        p_template_name: templateName,
+        p_template_language: templateLanguage,
+        p_template_category: 'MARKETING', // Broadcast templates are typically marketing
+        p_template_params: typeof templateParams === 'object' ? templateParams : {},
+        p_message_type: 'broadcast',
+        p_phone_number: phoneNumber,
+        p_whatsapp_contact_id: whatsappContactId,
+        p_broadcast_id: broadcastId,
+        p_broadcast_name: broadcastName,
+        p_chat_session_id: null,
+        p_external_message_id: externalMessageId,
+        p_status: status,
+        p_sent_by_user_id: null,
+        p_sent_by_system: true,
+        p_metadata: errorMessage ? { error: errorMessage } : {},
     })
 }
 

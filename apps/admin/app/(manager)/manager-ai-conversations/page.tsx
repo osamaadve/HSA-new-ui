@@ -243,6 +243,18 @@ export default function AIConversationsPage() {
   const [escalateSubject, setEscalateSubject] = useState('')
   const [escalating, setEscalating] = useState(false)
 
+  // Template message stats for contact
+  const [contactTemplateStats, setContactTemplateStats] = useState<{
+    total_messages: number
+    marketing_messages: number
+    utility_messages: number
+    broadcast_messages: number
+    ai_chat_messages: number
+    delivered_count: number
+    failed_count: number
+    last_template_sent_at: string | null
+  } | null>(null)
+
   // Export
   const [exporting, setExporting] = useState(false)
 
@@ -503,6 +515,7 @@ export default function AIConversationsPage() {
     setNoteContent('')
     setModalSearchQuery('')
     setModalSearchResults([])
+    setContactTemplateStats(null)
 
     try {
       const response = await fetch(`/api/manager/social-conversations/${conv.session_id}`)
@@ -511,6 +524,16 @@ export default function AIConversationsPage() {
       const data = await response.json()
       setSelectedConversation(data.conversation || null)
       setMessages(data.messages || [])
+
+      // Fetch template message stats for the contact
+      if (data.conversation?.contact_id) {
+        fetch(`/api/manager/social-contacts/${data.conversation.contact_id}/template-history?limit=1`)
+          .then(res => res.ok ? res.json() : null)
+          .then(templateData => {
+            if (templateData?.stats) setContactTemplateStats(templateData.stats)
+          })
+          .catch(() => { /* ignore template stats errors */ })
+      }
     } catch (error) {
       console.error('Error loading conversation:', error)
       setSelectedConversation(null)
@@ -1795,6 +1818,39 @@ export default function AIConversationsPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Template Messages Stats */}
+                  {contactTemplateStats && contactTemplateStats.total_messages > 0 && (
+                    <div>
+                      <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        رسائل القوالب
+                      </h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="bg-green-50 dark:bg-green-950/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-green-600">{contactTemplateStats.total_messages}</p>
+                          <p className="text-[10px] text-muted-foreground">إجمالي</p>
+                        </div>
+                        <div className="bg-blue-50 dark:bg-blue-950/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-blue-600">{contactTemplateStats.delivered_count}</p>
+                          <p className="text-[10px] text-muted-foreground">مُسلّم</p>
+                        </div>
+                        <div className="bg-amber-50 dark:bg-amber-950/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-amber-600">{contactTemplateStats.marketing_messages}</p>
+                          <p className="text-[10px] text-muted-foreground">تسويقي</p>
+                        </div>
+                        <div className="bg-violet-50 dark:bg-violet-950/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-violet-600">{contactTemplateStats.broadcast_messages}</p>
+                          <p className="text-[10px] text-muted-foreground">بث</p>
+                        </div>
+                      </div>
+                      {contactTemplateStats.last_template_sent_at && (
+                        <p className="text-[10px] text-muted-foreground mt-2 text-center">
+                          آخر قالب: {formatTime(contactTemplateStats.last_template_sent_at)}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
