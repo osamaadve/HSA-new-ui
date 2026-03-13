@@ -78,6 +78,7 @@ export const POST = withManagerContext(async (request, context) => {
             subject,
             message_template_id,
             message_template_params,
+            message_template_language,
             schedule_type = "immediate",
             scheduled_at,
             timezone = "Asia/Riyadh",
@@ -109,13 +110,89 @@ export const POST = withManagerContext(async (request, context) => {
             )
         }
 
+        if (!Array.isArray(channels) || channels.length === 0) {
+            return NextResponse.json(
+                { error: "يرجى اختيار قناة واحدة على الأقل" },
+                { status: 400 }
+            )
+        }
+
         const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+        // Server-side channel configuration validation
+        const channelRpcMap: Record<string, string> = {
+            whatsapp: "get_whatsapp_config",
+            messenger: "get_messenger_config",
+            instagram: "get_instagram_config",
+            telegram: "get_telegram_config",
+            email: "get_email_config",
+        }
+        const channelLabels: Record<string, string> = {
+            whatsapp: "واتساب",
+            messenger: "ماسنجر",
+            instagram: "انستجرام",
+            telegram: "تليجرام",
+            email: "بريد إلكتروني",
+        }
+        const invalidChannels: string[] = []
+        for (const ch of channels) {
+            const rpc = channelRpcMap[ch]
+            if (!rpc) {
+                invalidChannels.push(ch)
+                continue
+            }
+            try {
+                const { data: cfgData } = await supabase.rpc(rpc, { p_tenant_id: tenant_id })
+                const cfg = Array.isArray(cfgData) ? cfgData[0] : cfgData
+                if (!cfg?.id) {
+                    invalidChannels.push(ch)
+                } else if (cfg.is_enabled === false) {
+                    invalidChannels.push(ch)
+                }
+            } catch {
+                // If RPC fails, skip validation for this channel
+            }
+        }
+        if (invalidChannels.length === channels.length) {
+            return NextResponse.json(
+                { error: `جميع القنوات المحددة غير مُهيأة أو معطلة: ${invalidChannels.map(c => channelLabels[c] || c).join("، ")}` },
+                { status: 400 }
+            )
+        }
+        // Filter to only valid channels (warn but don't block partial)
+        const validChannels = invalidChannels.length > 0
+            ? channels.filter((c: string) => !invalidChannels.includes(c))
+            : channels
+
+        // Validate contact list has subscribers
+        if (list_id) {
+            try {
+                const { data: listData } = await supabase.rpc("get_contact_lists_with_channels", {
+                    p_tenant_id: tenant_id,
+                    p_include_inactive: false,
+                })
+                
+                if (listData) {
+                    const list = (Array.isArray(listData) ? listData : []).find(
+                        (l: { id: string }) => l.id === list_id
+                    )
+                    if (list && list.contact_count === 0) {
+                        return NextResponse.json(
+                            { error: "القائمة المحددة لا تحتوي على جهات اتصال مشتركة" },
+                            { status: 400 }
+                        )
+                    }
+                }
+            } catch {
+                // RPC may not be deployed yet — skip validation
+            }
+        }
 
         const { data, error } = await supabase.rpc("create_broadcast", {
             p_tenant_id: tenant_id,
             p_name: name,
             p_message_text: message_text,
-            p_channels: channels,
+            p_channels: validChannels,
             p_list_id: list_id || null,
             p_audience_type: audience_type,
             p_audience_filter: audience_filter || {},
@@ -130,7 +207,8 @@ export const POST = withManagerContext(async (request, context) => {
             p_quiet_start_time: quiet_start_time,
             p_quiet_end_time: quiet_end_time,
             p_description: description || null,
-            p_created_by: created_by || null
+            p_created_by: created_by || null,
+            p_message_template_language: message_template_language || null
         })
 
         if (error) {

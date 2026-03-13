@@ -27,10 +27,28 @@ export const GET = withManagerContext(async (request, context) => {
 
         const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-        const { data, error } = await supabase.rpc("get_contact_lists", {
+        // Use get_contact_lists_with_channels to include per-channel member counts
+        // Falls back to get_contact_lists if the new RPC is not yet deployed
+        let data: unknown[] | null = null
+        let error: { message: string } | null = null
+
+        const { data: channelData, error: channelError } = await supabase.rpc("get_contact_lists_with_channels", {
             p_tenant_id: tenantId,
             p_include_inactive: includeInactive
         })
+
+        if (!channelError) {
+            data = channelData
+        } else {
+            // Fallback to original RPC if new one not available
+            console.warn("get_contact_lists_with_channels not available, falling back:", channelError.message)
+            const fallback = await supabase.rpc("get_contact_lists", {
+                p_tenant_id: tenantId,
+                p_include_inactive: includeInactive
+            })
+            data = fallback.data
+            error = fallback.error
+        }
 
         if (error) {
             console.error("Error fetching contact lists:", error)

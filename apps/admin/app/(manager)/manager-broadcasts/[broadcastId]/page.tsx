@@ -15,6 +15,16 @@ import {
     TableRow,
 } from "@/components/ui/table-primitives"
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -37,11 +47,13 @@ import {
     SkipForward,
     AlertTriangle,
     Info,
+    Wifi,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter, useParams } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import { ar } from "date-fns/locale"
+import { useBroadcastDetailRealtime } from "@/lib/hooks/use-broadcast-realtime"
 
 // =====================================================
 // TYPES
@@ -147,11 +159,48 @@ function parseRecipientError(error: string | null): { cause: string; fix: string
     }
 
     // Rate limit
-    if (lower.includes('rate limit')) {
+    if (lower.includes('rate limit') || lower.includes('429') || lower.includes('too many')) {
         return {
-            cause: 'تم تجاوز حد الإرسال المسموح',
-            fix: 'قلل سرعة الإرسال أو أعد المحاولة لاحقاً',
+            cause: 'تم تجاوز حد الإرسال المسموح من المنصة',
+            fix: 'قلل سرعة الإرسال في إعدادات الحملة أو أعد المحاولة لاحقاً',
             icon: 'error',
+        }
+    }
+
+    // Channel not configured
+    if (lower.includes('not configured')) {
+        const channel = lower.includes('whatsapp') ? 'واتساب'
+            : lower.includes('messenger') ? 'ماسنجر'
+            : lower.includes('instagram') ? 'انستجرام'
+            : lower.includes('telegram') ? 'تليجرام'
+            : 'القناة'
+        return {
+            cause: `${channel} غير مُهيأ لهذا الحساب`,
+            fix: 'اذهب إلى إعدادات قنوات المراسلة وقم بتهيئة القناة أولاً',
+            icon: 'platform',
+        }
+    }
+
+    // Channel disabled
+    if (lower.includes('channel is disabled')) {
+        const channel = lower.includes('whatsapp') ? 'واتساب'
+            : lower.includes('messenger') ? 'ماسنجر'
+            : lower.includes('instagram') ? 'انستجرام'
+            : lower.includes('telegram') ? 'تليجرام'
+            : 'القناة'
+        return {
+            cause: `قناة ${channel} معطلة حالياً`,
+            fix: 'فعّل القناة من إعدادات قنوات المراسلة ثم أعد تشغيل الحملة',
+            icon: 'platform',
+        }
+    }
+
+    // Email not configured / daily limit
+    if (lower.includes('email not configured') || lower.includes('daily email limit')) {
+        return {
+            cause: lower.includes('daily') ? 'تم الوصول للحد اليومي لإرسال البريد الإلكتروني' : 'البريد الإلكتروني غير مُهيأ',
+            fix: lower.includes('daily') ? 'انتظر حتى الغد أو ارفع الحد اليومي من إعدادات البريد' : 'قم بإعداد مزود البريد الإلكتروني من إعدادات القنوات',
+            icon: 'platform',
         }
     }
 
@@ -184,6 +233,12 @@ export default function BroadcastDetailPage() {
     const [loading, setLoading] = useState(true)
     const [actionLoading, setActionLoading] = useState(false)
     const [recipientFilter, setRecipientFilter] = useState("all")
+
+    // Confirmation dialog state
+    const [confirmDialog, setConfirmDialog] = useState<{
+        open: boolean
+        type: "start" | "cancel" | null
+    }>({ open: false, type: null })
 
     const { toast } = useToast()
     const router = useRouter()
@@ -226,13 +281,34 @@ export default function BroadcastDetailPage() {
         fetchData()
     }, [fetchData])
 
-    // Auto-refresh for active broadcasts
+    // Realtime subscription — replaces polling for live progress updates
+    const { isConnected: realtimeConnected } = useBroadcastDetailRealtime(broadcastId, {
+        onProgressUpdate: (data) => {
+            // Update broadcast stats in-place without full refetch
+            setBroadcast(prev => prev ? {
+                ...prev,
+                ...data,
+                status: (data.status as BroadcastStats["status"]) || prev.status,
+            } : prev)
+        },
+        onStatusChange: (newStatus) => {
+            // Full refetch on status change to get fresh recipient data too
+            fetchData()
+            // If completed/failed, also refresh recipients
+            if (newStatus === "completed" || newStatus === "failed" || newStatus === "paused") {
+                fetchData()
+            }
+        },
+        enableToasts: true,
+    })
+
+    // Fallback polling only when realtime is not connected and broadcast is sending
     useEffect(() => {
-        if (broadcast?.status === "sending") {
+        if (!realtimeConnected && broadcast?.status === "sending") {
             const interval = setInterval(fetchData, 5000)
             return () => clearInterval(interval)
         }
-    }, [broadcast?.status, fetchData])
+    }, [broadcast?.status, realtimeConnected, fetchData])
 
     // =====================================================
     // ACTIONS
@@ -268,6 +344,8 @@ export default function BroadcastDetailPage() {
             setActionLoading(false)
         }
     }
+
+    const confirmAndStart = () => setConfirmDialog({ open: true, type: "start" })
 
     const handlePause = async () => {
         setActionLoading(true)
@@ -327,6 +405,15 @@ export default function BroadcastDetailPage() {
         }
     }
 
+    const confirmAndCancel = () => setConfirmDialog({ open: true, type: "cancel" })
+
+    const handleConfirmAction = () => {
+        const { type } = confirmDialog
+        setConfirmDialog({ open: false, type: null })
+        if (type === "start") handleStart()
+        else if (type === "cancel") handleCancel()
+    }
+
     // =====================================================
     // RENDER
     // =====================================================
@@ -379,7 +466,7 @@ export default function BroadcastDetailPage() {
                     </Badge>
 
                     {(broadcast.status === "draft" || broadcast.status === "scheduled" || broadcast.status === "paused") && (
-                        <Button onClick={handleStart} disabled={actionLoading}>
+                        <Button onClick={confirmAndStart} disabled={actionLoading}>
                             {actionLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Play className="h-4 w-4 ml-2" />}
                             بدء الإرسال
                         </Button>
@@ -393,10 +480,17 @@ export default function BroadcastDetailPage() {
                     )}
 
                     {["draft", "scheduled", "sending", "paused"].includes(broadcast.status) && (
-                        <Button variant="destructive" onClick={handleCancel} disabled={actionLoading}>
+                        <Button variant="destructive" onClick={confirmAndCancel} disabled={actionLoading}>
                             <XCircle className="h-4 w-4 ml-2" />
                             إلغاء
                         </Button>
+                    )}
+
+                    {realtimeConnected && (
+                        <div className="flex items-center gap-1 text-[10px] text-emerald-600">
+                            <Wifi className="h-3 w-3" />
+                            مباشر
+                        </div>
                     )}
                 </div>
             </div>
@@ -620,6 +714,36 @@ export default function BroadcastDetailPage() {
                     )}
                 </CardContent>
             </Card>
+
+            {/* Confirmation Dialog */}
+            <AlertDialog open={confirmDialog.open} onOpenChange={(open) => !open && setConfirmDialog({ open: false, type: null })}>
+                <AlertDialogContent dir="rtl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {confirmDialog.type === "start" && "بدء إرسال الحملة؟"}
+                            {confirmDialog.type === "cancel" && "إلغاء الحملة؟"}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {confirmDialog.type === "start" && (
+                                <>سيتم بدء إرسال الحملة <strong>&quot;{broadcast.name}&quot;</strong> فوراً إلى جميع المستلمين. لا يمكن التراجع عن الرسائل المرسلة.</>
+                            )}
+                            {confirmDialog.type === "cancel" && (
+                                <>سيتم إلغاء الحملة <strong>&quot;{broadcast.name}&quot;</strong> وتخطي جميع المستلمين المتبقين. الرسائل المرسلة سابقاً لن تتأثر.</>
+                            )}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-2">
+                        <AlertDialogCancel>تراجع</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmAction}
+                            className={confirmDialog.type === "start" ? "" : "bg-destructive text-destructive-foreground hover:bg-destructive/90"}
+                        >
+                            {confirmDialog.type === "start" && "بدء الإرسال"}
+                            {confirmDialog.type === "cancel" && "إلغاء الحملة"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

@@ -45,11 +45,31 @@ export const POST = withManagerContext(async (request, context) => {
 
         const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
+        // Server-side channel config validation
+        const channelRpcMap: Record<string, string> = {
+            whatsapp: "get_whatsapp_config", messenger: "get_messenger_config",
+            instagram: "get_instagram_config", telegram: "get_telegram_config",
+            email: "get_email_config",
+        }
+        const validChannels: string[] = []
+        for (const ch of channels) {
+            const rpc = channelRpcMap[ch]
+            if (!rpc) continue
+            try {
+                const { data: cfgData } = await supabase.rpc(rpc, { p_tenant_id: tenant_id })
+                const cfg = Array.isArray(cfgData) ? cfgData[0] : cfgData
+                if (cfg?.id && cfg.is_enabled !== false) validChannels.push(ch)
+            } catch { validChannels.push(ch) }
+        }
+        if (validChannels.length === 0) {
+            return NextResponse.json({ error: "جميع القنوات المحددة غير مُهيأة أو معطلة" }, { status: 400 })
+        }
+
         const { data, error } = await supabase.rpc("create_service_broadcast", {
             p_tenant_id: tenant_id,
             p_service_ids: service_ids,
             p_list_id: list_id,
-            p_channels: channels,
+            p_channels: validChannels,
             p_schedule_type: schedule_type,
             p_scheduled_at: scheduled_at || null,
             p_include_fees: include_fees,
@@ -57,27 +77,16 @@ export const POST = withManagerContext(async (request, context) => {
             p_message_template_id: message_template_id || null,
             p_message_template_params: message_template_params || [],
             p_created_by: created_by || null,
+            p_message_template_language: body.message_template_language || null,
+            p_respect_quiet_hours: respect_quiet_hours,
+            p_quiet_start_time: quiet_start_time,
+            p_quiet_end_time: quiet_end_time,
+            p_messages_per_second: messages_per_second,
         })
 
         if (error) {
             console.error("Error creating service broadcast:", error)
             return NextResponse.json({ error: error.message }, { status: 500 })
-        }
-
-        // Update scheduling preferences that the RPC doesn't handle
-        const broadcastId = data
-        if (broadcastId) {
-            const { data: tenant } = await supabase
-                .from("tenants")
-                .select("schema_name")
-                .eq("id", tenant_id)
-                .single()
-            if (tenant) {
-                await supabase.rpc("execute_sql", {
-                    sql: `UPDATE ${tenant.schema_name}.broadcasts SET respect_quiet_hours = $1, quiet_start_time = $2, quiet_end_time = $3, messages_per_second = $4 WHERE id = $5`,
-                    params: [respect_quiet_hours, quiet_start_time, quiet_end_time, messages_per_second, broadcastId],
-                })
-            }
         }
 
         return NextResponse.json({

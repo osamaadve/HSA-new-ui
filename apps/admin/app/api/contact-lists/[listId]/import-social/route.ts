@@ -69,13 +69,13 @@ export const POST = withManagerContext(async (
                 )
             }
 
-            const result = data?.[0] || { added_count: 0, skipped_count: 0, total_in_list: 0 }
+            const result = data?.[0] || { added_count: 0, skipped_count: 0, merged_count: 0, total_in_list: 0 }
             console.log("📊 Parsed result:", JSON.stringify(result))
 
             return NextResponse.json({
                 success: true,
                 ...result,
-                message: `Added ${result.added_count} contacts, skipped ${result.skipped_count} duplicates. List now has ${result.total_in_list} members.`,
+                message: `Added ${result.added_count} contacts${result.merged_count > 0 ? `, merged ${result.merged_count}` : ''}, skipped ${result.skipped_count} duplicates. List now has ${result.total_in_list} members.`,
             })
         }
 
@@ -97,12 +97,12 @@ export const POST = withManagerContext(async (
             )
         }
 
-        const result = data?.[0] || { added_count: 0, skipped_count: 0, total_in_list: 0 }
+        const result = data?.[0] || { added_count: 0, skipped_count: 0, merged_count: 0, total_in_list: 0 }
 
         return NextResponse.json({
             success: true,
             ...result,
-            message: `Added ${result.added_count} contacts, skipped ${result.skipped_count} duplicates. List now has ${result.total_in_list} members.`,
+            message: `Added ${result.added_count} contacts${result.merged_count > 0 ? `, merged ${result.merged_count}` : ''}, skipped ${result.skipped_count} duplicates. List now has ${result.total_in_list} members.`,
         })
     } catch (error) {
         console.error("API error importing social contacts:", error)

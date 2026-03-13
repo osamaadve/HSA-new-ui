@@ -40,6 +40,83 @@ const DEFAULT_BATCH_SIZE = 50
 // Edge function URLs (same Supabase project)
 const EDGE_FUNCTION_BASE = `${SUPABASE_URL}/functions/v1`
 
+// Channel configuration cache per broadcast run
+// Avoids re-fetching config for every recipient
+interface ChannelConfig {
+    is_configured: boolean
+    is_enabled: boolean
+    provider_type: string | null
+}
+
+const channelConfigCache = new Map<string, ChannelConfig>()
+
+/**
+ * Pre-flight validation: check that all selected channels are configured and enabled.
+ * Returns list of invalid channels with reasons.
+ */
+async function validateChannelConfigurations(
+    supabase: SupabaseClient,
+    tenantId: string,
+    channels: string[]
+): Promise<{ valid: boolean; errors: string[]; disabled: string[]; unconfigured: string[] }> {
+    const errors: string[] = []
+    const disabled: string[] = []
+    const unconfigured: string[] = []
+
+    for (const channel of channels) {
+        const cacheKey = `${tenantId}:${channel}`
+        let config: ChannelConfig | undefined = channelConfigCache.get(cacheKey)
+
+        if (!config) {
+            config = await fetchChannelConfig(supabase, tenantId, channel)
+            channelConfigCache.set(cacheKey, config)
+        }
+
+        if (!config.is_configured) {
+            unconfigured.push(channel)
+            errors.push(`Channel '${channel}' is not configured for this tenant`)
+        } else if (!config.is_enabled) {
+            disabled.push(channel)
+            errors.push(`Channel '${channel}' is configured but disabled`)
+        }
+    }
+
+    return { valid: errors.length === 0, errors, disabled, unconfigured }
+}
+
+async function fetchChannelConfig(
+    supabase: SupabaseClient,
+    tenantId: string,
+    channel: string
+): Promise<ChannelConfig> {
+    try {
+        let rpcName: string
+        switch (channel) {
+            case 'whatsapp': rpcName = 'get_whatsapp_config'; break
+            case 'messenger': rpcName = 'get_messenger_config'; break
+            case 'instagram': rpcName = 'get_instagram_config'; break
+            case 'telegram': rpcName = 'get_telegram_config'; break
+            case 'email': rpcName = 'get_email_config'; break
+            default: return { is_configured: false, is_enabled: false, provider_type: null }
+        }
+
+        const { data } = await supabase.rpc(rpcName, { p_tenant_id: tenantId })
+        const row = Array.isArray(data) ? data[0] : data
+
+        if (!row?.id) {
+            return { is_configured: false, is_enabled: false, provider_type: null }
+        }
+
+        return {
+            is_configured: true,
+            is_enabled: row.is_enabled ?? false,
+            provider_type: row.provider_type || row.provider || null,
+        }
+    } catch {
+        return { is_configured: false, is_enabled: false, provider_type: null }
+    }
+}
+
 // =====================================================
 // CORS HEADERS
 // =====================================================
@@ -188,6 +265,28 @@ serve(async (req) => {
                 continue
             }
 
+            // Pre-flight: validate all selected channels are configured and enabled
+            const channelValidation = await validateChannelConfigurations(
+                supabase, broadcast.tenant_id, broadcast.channels
+            )
+            if (!channelValidation.valid) {
+                // Filter out unconfigured/disabled channels — continue with valid ones
+                const validChannels = broadcast.channels.filter(
+                    ch => !channelValidation.unconfigured.includes(ch) && !channelValidation.disabled.includes(ch)
+                )
+                if (validChannels.length === 0) {
+                    console.error(`[Broadcast] ── ${bId} ⛔ All channels invalid: ${channelValidation.errors.join('; ')}`)
+                    // Mark broadcast as failed — no usable channels
+                    await supabase.rpc('execute_sql', {
+                        sql: `UPDATE ${broadcast.schema_name}.broadcasts SET status = 'failed', updated_at = NOW() WHERE id = $1 AND status = 'sending'`,
+                        params: [broadcast.id],
+                    })
+                    continue
+                }
+                console.warn(`[Broadcast] ── ${bId} ⚠ Some channels invalid (${channelValidation.errors.join('; ')}), continuing with: ${validChannels.join(', ')}`)
+                broadcast.channels = validChannels
+            }
+
             // Get rate limit delay
             const delayMs = Math.ceil(1000 / broadcast.messages_per_second)
 
@@ -207,6 +306,11 @@ serve(async (req) => {
 
             console.log(`[Broadcast] ── ${bId} 📤 Processing ${recipients.length} recipients (rate: ${broadcast.messages_per_second}/s, delay: ${delayMs}ms)`)
 
+            // Consecutive failure tracking for auto-pause
+            const CONSECUTIVE_FAILURE_THRESHOLD = 10
+            let consecutiveFailures = 0
+            let autoPaused = false
+
             // Process each recipient
             for (const recipient of recipients) {
                 // Check if broadcast was paused/cancelled
@@ -225,6 +329,14 @@ serve(async (req) => {
                     recipient,
                     dryRun
                 )
+
+                // Detect rate limit errors and apply exponential backoff
+                const rateLimited = results.some(r => r.error?.includes('429') || r.error?.toLowerCase().includes('rate limit') || r.error?.toLowerCase().includes('too many'))
+                if (rateLimited) {
+                    const backoffMs = Math.min(2000 * Math.pow(2, Math.min(consecutiveFailures, 5)), 60000) // Max 60s
+                    console.warn(`[Broadcast] ── ${bId} ⏳ Rate limited — backing off ${backoffMs}ms`)
+                    await sleep(backoffMs)
+                }
 
                 // Update recipient status
                 const overallStatus = determineOverallStatus(results)
@@ -256,20 +368,38 @@ serve(async (req) => {
                 if (overallStatus === 'sent' || overallStatus === 'delivered') {
                     await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'sent_count')
                     stats.messages_sent++
+                    consecutiveFailures = 0 // Reset on success
                 } else if (overallStatus === 'failed') {
                     await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'failed_count')
                     stats.messages_failed++
+                    consecutiveFailures++
                 } else if (overallStatus === 'skipped') {
                     await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'skipped_count')
                     stats.messages_skipped++
+                    // Skipped due to window policy is expected, don't count as failure
                 }
 
                 stats.recipients_processed++
+
+                // Auto-pause if too many consecutive hard failures
+                if (consecutiveFailures >= CONSECUTIVE_FAILURE_THRESHOLD) {
+                    console.error(`[Broadcast] ── ${bId} ⛔ Auto-pausing: ${consecutiveFailures} consecutive failures. Last error: ${errorMessage}`)
+                    await supabase.rpc('execute_sql', {
+                        sql: `UPDATE ${broadcast.schema_name}.broadcasts SET status = 'paused', paused_at = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'sending'`,
+                        params: [broadcast.id],
+                    })
+                    autoPaused = true
+                    break
+                }
 
                 // Rate limiting delay
                 if (delayMs > 0) {
                     await sleep(delayMs)
                 }
+            }
+
+            if (autoPaused) {
+                console.log(`[Broadcast] ── ${bId} 📊 Batch stopped (auto-paused): sent=${stats.messages_sent} failed=${stats.messages_failed} skipped=${stats.messages_skipped}`)
             }
 
             stats.broadcasts_processed++
@@ -409,6 +539,7 @@ async function getActiveBroadcasts(
                         channels,
                         message_template_id,
                         message_template_params,
+                        message_template_language,
                         messages_per_second,
                         respect_quiet_hours,
                         quiet_start_time::text,
@@ -589,8 +720,29 @@ async function sendToRecipient(
                             result.message_id || null
                         )
                     } catch (storeErr) {
-                        // Non-critical: log but don't fail the send
+                        // Non-critical: log but track failure on recipient
                         console.error(`[Broadcast] Failed to store chat message for ${channel}:`, storeErr)
+                        try {
+                            await supabase.rpc('execute_sql', {
+                                sql: `UPDATE ${broadcast.schema_name}.broadcast_recipients SET chat_storage_failed = true WHERE id = $1`,
+                                params: [recipient.id],
+                            })
+                        } catch { /* best effort */ }
+                    }
+                }
+
+                // Record send for frequency capping
+                const contactIdentifier = recipient.phone_number || recipient.email
+                if (contactIdentifier) {
+                    try {
+                        await supabase.rpc('record_broadcast_send', {
+                            p_tenant_id: broadcast.tenant_id,
+                            p_broadcast_id: broadcast.id,
+                            p_contact_identifier: contactIdentifier,
+                            p_channel: channel,
+                        })
+                    } catch {
+                        // Non-critical
                     }
                 }
 
@@ -702,6 +854,18 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
         return { channel: 'whatsapp', success: false, error: 'No phone number' }
     }
 
+    // Check channel is configured and enabled (cached)
+    const cacheKey = `${broadcast.tenant_id}:whatsapp`
+    const chConfig = channelConfigCache.get(cacheKey) || await fetchChannelConfig(
+        createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), broadcast.tenant_id, 'whatsapp'
+    )
+    if (!chConfig.is_configured) {
+        return { channel: 'whatsapp', success: false, error: 'WhatsApp not configured for this tenant' }
+    }
+    if (!chConfig.is_enabled) {
+        return { channel: 'whatsapp', success: false, skipped: true, error: 'WhatsApp channel is disabled' }
+    }
+
     // Check messaging window for this contact
     const windowOpen = recipient.whatsapp_contact_id
         ? await checkContactWindowOpen(
@@ -810,35 +974,40 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
         // Log template params for debugging
         console.log(`[Broadcast] Template params for ${recipient.phone_number}: ${JSON.stringify(params)}`)
 
-        // Look up the template's actual language from DB instead of hardcoding 'ar'
-        // This fixes Meta API error #132001 when template language doesn't match
-        let templateLang = 'ar'
-        try {
-            const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-            const { data: tplData } = await supabase.rpc('get_whatsapp_template_by_name', {
-                p_tenant_id: broadcast.tenant_id,
-                p_name: broadcast.message_template_id,
-                p_language: 'ar',
-            })
-            const tpl = Array.isArray(tplData) ? tplData[0] : tplData
-            if (tpl?.language) {
-                templateLang = tpl.language
-            } else {
-                // Template not found with 'ar' — try finding any language version
-                const { data: allTpls } = await supabase.rpc('get_whatsapp_templates', {
+        // Use cached template language from broadcast record (set at creation time).
+        // Falls back to DB lookup only if not cached (legacy broadcasts).
+        let templateLang = broadcast.message_template_language || ''
+        if (!templateLang) {
+            templateLang = 'ar'
+            try {
+                const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+                const { data: tplData } = await supabase.rpc('get_whatsapp_template_by_name', {
                     p_tenant_id: broadcast.tenant_id,
-                    p_status: null,
-                    p_category: null,
-                    p_search: broadcast.message_template_id,
-                    p_active_only: false,
+                    p_name: broadcast.message_template_id,
+                    p_language: 'ar',
                 })
-                const match = Array.isArray(allTpls) ? allTpls.find((t: { name: string }) => t.name === broadcast.message_template_id) : null
-                if (match?.language) {
-                    templateLang = match.language
+                const tpl = Array.isArray(tplData) ? tplData[0] : tplData
+                if (tpl?.language) {
+                    templateLang = tpl.language
+                } else {
+                    // Template not found with 'ar' — try finding any language version
+                    const { data: allTpls } = await supabase.rpc('get_whatsapp_templates', {
+                        p_tenant_id: broadcast.tenant_id,
+                        p_status: null,
+                        p_category: null,
+                        p_search: broadcast.message_template_id,
+                        p_active_only: false,
+                    })
+                    const match = Array.isArray(allTpls) ? allTpls.find((t: { name: string }) => t.name === broadcast.message_template_id) : null
+                    if (match?.language) {
+                        templateLang = match.language
+                    }
                 }
+                // Cache it on the broadcast object so subsequent recipients skip this lookup
+                broadcast.message_template_language = templateLang
+            } catch {
+                // Fall back to 'ar' if lookup fails
             }
-        } catch {
-            // Fall back to 'ar' if lookup fails
         }
         sendPayload.template_language = templateLang
     }
@@ -869,8 +1038,18 @@ async function sendViaMessenger(broadcast: Broadcast, recipient: Recipient): Pro
         return { channel: 'messenger', success: false, error: 'No Messenger contact' }
     }
 
-    // Check messaging window — Meta does not allow promotional messages outside 24h window
+    // Check channel is configured and enabled (cached)
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const cacheKey = `${broadcast.tenant_id}:messenger`
+    const chConfig = channelConfigCache.get(cacheKey) || await fetchChannelConfig(supabase, broadcast.tenant_id, 'messenger')
+    if (!chConfig.is_configured) {
+        return { channel: 'messenger', success: false, error: 'Messenger not configured for this tenant' }
+    }
+    if (!chConfig.is_enabled) {
+        return { channel: 'messenger', success: false, skipped: true, error: 'Messenger channel is disabled' }
+    }
+
+    // Check messaging window — Meta does not allow promotional messages outside 24h window
     const windowOpen = await checkContactWindowOpen(
         supabase, broadcast.schema_name, 'messenger', recipient.messenger_contact_id
     )
@@ -908,6 +1087,7 @@ async function sendViaMessenger(broadcast: Broadcast, recipient: Recipient): Pro
             recipient_id: psid,
             message: broadcast.message_text,
             message_type: 'text',
+            broadcast_id: broadcast.id,
         }),
     })
 
@@ -928,8 +1108,18 @@ async function sendViaInstagram(broadcast: Broadcast, recipient: Recipient): Pro
         return { channel: 'instagram', success: false, error: 'No Instagram contact' }
     }
 
-    // Check messaging window — Meta does not allow promotional messages outside 24h window
+    // Check channel is configured and enabled (cached)
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const cacheKey = `${broadcast.tenant_id}:instagram`
+    const chConfig = channelConfigCache.get(cacheKey) || await fetchChannelConfig(supabase, broadcast.tenant_id, 'instagram')
+    if (!chConfig.is_configured) {
+        return { channel: 'instagram', success: false, error: 'Instagram not configured for this tenant' }
+    }
+    if (!chConfig.is_enabled) {
+        return { channel: 'instagram', success: false, skipped: true, error: 'Instagram channel is disabled' }
+    }
+
+    // Check messaging window — Meta does not allow promotional messages outside 24h window
     const windowOpen = await checkContactWindowOpen(
         supabase, broadcast.schema_name, 'instagram', recipient.instagram_contact_id
     )
@@ -966,6 +1156,7 @@ async function sendViaInstagram(broadcast: Broadcast, recipient: Recipient): Pro
             recipient_id: igsid,
             message: broadcast.message_text,
             message_type: 'text',
+            broadcast_id: broadcast.id,
         }),
     })
 
@@ -986,7 +1177,16 @@ async function sendViaTelegram(broadcast: Broadcast, recipient: Recipient): Prom
         return { channel: 'telegram', success: false, error: 'No Telegram contact' }
     }
 
+    // Check channel is configured and enabled (cached)
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const cacheKey = `${broadcast.tenant_id}:telegram`
+    const chConfig = channelConfigCache.get(cacheKey) || await fetchChannelConfig(supabase, broadcast.tenant_id, 'telegram')
+    if (!chConfig.is_configured) {
+        return { channel: 'telegram', success: false, error: 'Telegram not configured for this tenant' }
+    }
+    if (!chConfig.is_enabled) {
+        return { channel: 'telegram', success: false, skipped: true, error: 'Telegram channel is disabled' }
+    }
     const { data: contactData } = await supabase.rpc('execute_sql', {
         sql: `SELECT telegram_chat_id FROM ${broadcast.schema_name}.telegram_contacts WHERE id = $1 LIMIT 1`,
         params: [recipient.telegram_contact_id],
@@ -1008,6 +1208,7 @@ async function sendViaTelegram(broadcast: Broadcast, recipient: Recipient): Prom
             chat_id: chatId,
             message: broadcast.message_text,
             message_type: 'text',
+            broadcast_id: broadcast.id,
         }),
     })
 

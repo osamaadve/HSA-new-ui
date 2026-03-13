@@ -48,6 +48,12 @@ interface ContactList {
     name: string
     contact_count: number
     list_type: string
+    whatsapp_count?: number
+    messenger_count?: number
+    instagram_count?: number
+    telegram_count?: number
+    email_count?: number
+    phone_count?: number
 }
 
 type BroadcastMode = "custom" | "product" | "service"
@@ -151,6 +157,9 @@ export default function NewBroadcastPage() {
     const [promoText, setPromoText] = useState("")
     const [catalogLoading, setCatalogLoading] = useState(false)
 
+    // Channel configuration status
+    const [channelStatus, setChannelStatus] = useState<Record<string, { is_configured: boolean; is_enabled: boolean; provider_type: string | null }>>({})
+
     // WhatsApp templates state
     const [waTemplates, setWaTemplates] = useState<Array<{ id: string; name: string; language: string; body_text: string | null; header_text: string | null; header_format: string | null; footer_text: string | null; parameter_count: number; status: string; category: string; components: unknown[] | null }>>([])
     const [waTemplatesLoading, setWaTemplatesLoading] = useState(false)
@@ -181,11 +190,34 @@ export default function NewBroadcastPage() {
 
     const fetchData = useCallback(async () => {
         try {
-            // Fetch contact lists (tenant context handled by API route)
-            const response = await fetch(`/api/contact-lists`)
-            if (response.ok) {
-                const data = await response.json()
+            // Fetch contact lists and channel status in parallel
+            const [listsRes, channelsRes] = await Promise.all([
+                fetch(`/api/contact-lists`),
+                fetch(`/api/manager/messaging-channels/status`),
+            ])
+
+            if (listsRes.ok) {
+                const data = await listsRes.json()
                 setContactLists(data.lists || [])
+            }
+
+            if (channelsRes.ok) {
+                const data = await channelsRes.json()
+                const statusMap: Record<string, { is_configured: boolean; is_enabled: boolean; provider_type: string | null }> = {}
+                for (const ch of (data.channels || [])) {
+                    statusMap[ch.channel] = {
+                        is_configured: ch.is_configured,
+                        is_enabled: ch.is_enabled,
+                        provider_type: ch.provider_type,
+                    }
+                }
+                setChannelStatus(statusMap)
+
+                // Auto-deselect channels that are not configured or disabled
+                setDraft(prev => ({
+                    ...prev,
+                    channels: prev.channels.filter(c => statusMap[c]?.is_configured && statusMap[c]?.is_enabled)
+                }))
             }
 
         } catch (err) {
@@ -288,6 +320,10 @@ export default function NewBroadcastPage() {
                     toast({ variant: "destructive", title: "خطأ", description: "يرجى إدخال اسم الحملة" })
                     return false
                 }
+                if (selectedList && selectedList.contact_count === 0) {
+                    toast({ variant: "destructive", title: "خطأ", description: "القائمة المحددة لا تحتوي على جهات اتصال" })
+                    return false
+                }
                 if (draft.audience_type === "list" && !draft.list_id) {
                     toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار قائمة جهات الاتصال" })
                     return false
@@ -314,6 +350,13 @@ export default function NewBroadcastPage() {
                 if (draft.schedule_type === "scheduled" && !draft.scheduled_at) {
                     toast({ variant: "destructive", title: "خطأ", description: "يرجى تحديد موعد الإرسال" })
                     return false
+                }
+                if (draft.schedule_type === "scheduled" && draft.scheduled_at) {
+                    const scheduledDate = new Date(draft.scheduled_at)
+                    if (scheduledDate <= new Date()) {
+                        toast({ variant: "destructive", title: "خطأ", description: "موعد الإرسال يجب أن يكون في المستقبل" })
+                        return false
+                    }
                 }
                 return true
 
@@ -358,6 +401,7 @@ export default function NewBroadcastPage() {
                 return true
             case 2:
                 if (draft.schedule_type === "scheduled" && !draft.scheduled_at) return false
+                if (draft.schedule_type === "scheduled" && draft.scheduled_at && new Date(draft.scheduled_at) <= new Date()) return false
                 return true
             default:
                 return false
@@ -503,6 +547,7 @@ export default function NewBroadcastPage() {
                         promo_text: promoText || null,
                         message_template_id: draft.message_template_id || null,
                         message_template_params: draft.message_template_params || {},
+                        message_template_language: draft.message_template_language || null,
                         respect_quiet_hours: draft.respect_quiet_hours,
                         quiet_start_time: draft.quiet_start_time,
                         quiet_end_time: draft.quiet_end_time,
@@ -524,6 +569,7 @@ export default function NewBroadcastPage() {
                         announcement_text: promoText || null,
                         message_template_id: draft.message_template_id || null,
                         message_template_params: draft.message_template_params || {},
+                        message_template_language: draft.message_template_language || null,
                         respect_quiet_hours: draft.respect_quiet_hours,
                         quiet_start_time: draft.quiet_start_time,
                         quiet_end_time: draft.quiet_end_time,
@@ -946,9 +992,57 @@ export default function NewBroadcastPage() {
                                     </SelectContent>
                                 </Select>
                                 {selectedList && (
-                                    <p className="text-sm text-muted-foreground">
-                                        سيتم الإرسال إلى {selectedList.contact_count} جهة اتصال
-                                    </p>
+                                    <div className="space-y-1">
+                                        <p className="text-sm text-muted-foreground">
+                                            سيتم الإرسال إلى {selectedList.contact_count} جهة اتصال
+                                        </p>
+                                        {/* Channel availability breakdown */}
+                                        {(selectedList.whatsapp_count !== undefined) && (
+                                            <div className="flex flex-wrap gap-2 text-[10px]">
+                                                {selectedList.whatsapp_count !== undefined && (
+                                                    <span className="text-muted-foreground">واتساب: {selectedList.whatsapp_count}</span>
+                                                )}
+                                                {selectedList.messenger_count !== undefined && selectedList.messenger_count > 0 && (
+                                                    <span className="text-muted-foreground">ماسنجر: {selectedList.messenger_count}</span>
+                                                )}
+                                                {selectedList.instagram_count !== undefined && selectedList.instagram_count > 0 && (
+                                                    <span className="text-muted-foreground">انستجرام: {selectedList.instagram_count}</span>
+                                                )}
+                                                {selectedList.telegram_count !== undefined && selectedList.telegram_count > 0 && (
+                                                    <span className="text-muted-foreground">تليجرام: {selectedList.telegram_count}</span>
+                                                )}
+                                                {selectedList.email_count !== undefined && selectedList.email_count > 0 && (
+                                                    <span className="text-muted-foreground">بريد: {selectedList.email_count}</span>
+                                                )}
+                                            </div>
+                                        )}
+                                        {/* Warn if selected channels have 0 matching contacts */}
+                                        {draft.channels.length > 0 && (() => {
+                                            const channelCountMap: Record<string, number | undefined> = {
+                                                whatsapp: selectedList.whatsapp_count,
+                                                messenger: selectedList.messenger_count,
+                                                instagram: selectedList.instagram_count,
+                                                telegram: selectedList.telegram_count,
+                                                email: selectedList.email_count,
+                                            }
+                                            const CHANNEL_NAMES: Record<string, string> = {
+                                                whatsapp: "واتساب", messenger: "ماسنجر", instagram: "انستجرام",
+                                                telegram: "تليجرام", email: "بريد إلكتروني",
+                                            }
+                                            const emptyChannels = draft.channels.filter(
+                                                ch => channelCountMap[ch] !== undefined && channelCountMap[ch] === 0
+                                            )
+                                            if (emptyChannels.length > 0) {
+                                                return (
+                                                    <p className="text-xs text-amber-600 flex items-center gap-1">
+                                                        <AlertTriangle className="h-3 w-3 shrink-0" />
+                                                        القائمة لا تحتوي على جهات اتصال لـ: {emptyChannels.map(ch => CHANNEL_NAMES[ch] || ch).join("، ")}
+                                                    </p>
+                                                )
+                                            }
+                                            return null
+                                        })()}
+                                    </div>
                                 )}
                             </div>
                         </div>
@@ -960,31 +1054,54 @@ export default function NewBroadcastPage() {
                             <div className="space-y-2">
                                 <Label>القنوات *</Label>
                                 <div className="flex flex-wrap gap-3">
-                                    {CHANNELS.map((channel) => (
-                                        <label
-                                            key={channel.id}
-                                            className={cn(
-                                                "flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer transition-colors",
-                                                draft.channels.includes(channel.id)
-                                                    ? "border-primary bg-primary/5"
-                                                    : "border-muted hover:border-muted-foreground"
-                                            )}
-                                        >
-                                            <Checkbox
-                                                checked={draft.channels.includes(channel.id)}
-                                                onCheckedChange={(checked) => {
-                                                    if (checked) {
-                                                        setDraft({ ...draft, channels: [...draft.channels, channel.id] })
-                                                    } else {
-                                                        setDraft({ ...draft, channels: draft.channels.filter(c => c !== channel.id) })
-                                                    }
-                                                }}
-                                            />
-                                            <div className={cn("w-3 h-3 rounded-full", channel.color)} />
-                                            <span>{channel.label}</span>
-                                        </label>
-                                    ))}
+                                    {CHANNELS.map((channel) => {
+                                        const status = channelStatus[channel.id]
+                                        const isUnconfigured = status && !status.is_configured
+                                        const isDisabled = status && status.is_configured && !status.is_enabled
+                                        const isUnavailable = isUnconfigured || isDisabled
+
+                                        return (
+                                            <label
+                                                key={channel.id}
+                                                className={cn(
+                                                    "flex items-center gap-2 px-4 py-2 rounded-lg border transition-colors",
+                                                    isUnavailable
+                                                        ? "opacity-50 cursor-not-allowed border-muted bg-muted/30"
+                                                        : draft.channels.includes(channel.id)
+                                                            ? "border-primary bg-primary/5 cursor-pointer"
+                                                            : "border-muted hover:border-muted-foreground cursor-pointer"
+                                                )}
+                                            >
+                                                <Checkbox
+                                                    checked={draft.channels.includes(channel.id)}
+                                                    disabled={isUnavailable}
+                                                    onCheckedChange={(checked) => {
+                                                        if (isUnavailable) return
+                                                        if (checked) {
+                                                            setDraft({ ...draft, channels: [...draft.channels, channel.id] })
+                                                        } else {
+                                                            setDraft({ ...draft, channels: draft.channels.filter(c => c !== channel.id) })
+                                                        }
+                                                    }}
+                                                />
+                                                <div className={cn("w-3 h-3 rounded-full", channel.color)} />
+                                                <span>{channel.label}</span>
+                                                {isUnconfigured && (
+                                                    <Badge variant="destructive" className="text-[9px] px-1.5 py-0 h-4">غير مُهيأ</Badge>
+                                                )}
+                                                {isDisabled && (
+                                                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4">معطل</Badge>
+                                                )}
+                                            </label>
+                                        )
+                                    })}
                                 </div>
+                                {Object.keys(channelStatus).length > 0 && draft.channels.length === 0 && (
+                                    <p className="text-xs text-destructive flex items-center gap-1">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        يرجى اختيار قناة واحدة مُهيأة ومفعلة على الأقل
+                                    </p>
+                                )}
                             </div>
 
                             {/* WhatsApp Template Configuration — shown when WhatsApp is selected */}
@@ -1776,9 +1893,14 @@ export default function NewBroadcastPage() {
                                         {draft.schedule_type === "immediate" ? (
                                             <><Send className="h-3.5 w-3.5" /> إرسال فوري</>
                                         ) : (
-                                            <><Clock className="h-3.5 w-3.5" /> مجدول: {draft.scheduled_at}</>
+                                            <><Clock className="h-3.5 w-3.5" /> مجدول: {draft.scheduled_at ? new Date(draft.scheduled_at).toLocaleString("ar-SA", { dateStyle: "medium", timeStyle: "short" }) : "غير محدد"}</>
                                         )}
                                     </p>
+                                    {draft.respect_quiet_hours && (
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            ساعات الهدوء: {draft.quiet_start_time} - {draft.quiet_end_time} • السرعة: {draft.messages_per_second} رسالة/ثانية
+                                        </p>
+                                    )}
                                 </button>
 
                                 {/* Window State / Template Preview */}

@@ -21,6 +21,16 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -41,11 +51,13 @@ import {
     CheckCircle,
     AlertCircle,
     Loader2,
+    Wifi,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import { ar } from "date-fns/locale"
+import { useBroadcastListRealtime } from "@/lib/hooks/use-broadcast-realtime"
 
 // =====================================================
 // TYPES
@@ -96,6 +108,14 @@ export default function BroadcastsPage() {
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [searchQuery, setSearchQuery] = useState("")
     const [actionLoading, setActionLoading] = useState<string | null>(null)
+
+    // Confirmation dialog state
+    const [confirmDialog, setConfirmDialog] = useState<{
+        open: boolean
+        type: "start" | "cancel" | "delete" | null
+        broadcastId: string | null
+        broadcastName: string | null
+    }>({ open: false, type: null, broadcastId: null, broadcastName: null })
 
     const { toast } = useToast()
     const router = useRouter()
@@ -167,6 +187,10 @@ export default function BroadcastsPage() {
         }
     }
 
+    const confirmAndStart = (broadcastId: string, broadcastName: string) => {
+        setConfirmDialog({ open: true, type: "start", broadcastId, broadcastName })
+    }
+
     const handlePause = async (broadcastId: string) => {
         setActionLoading(broadcastId)
 
@@ -233,6 +257,23 @@ export default function BroadcastsPage() {
         }
     }
 
+    const confirmAndCancel = (broadcastId: string, broadcastName: string) => {
+        setConfirmDialog({ open: true, type: "cancel", broadcastId, broadcastName })
+    }
+
+    const confirmAndDelete = (broadcastId: string, broadcastName: string) => {
+        setConfirmDialog({ open: true, type: "delete", broadcastId, broadcastName })
+    }
+
+    const handleConfirmAction = () => {
+        const { type, broadcastId: bId } = confirmDialog
+        setConfirmDialog({ open: false, type: null, broadcastId: null, broadcastName: null })
+        if (!bId) return
+        if (type === "start") handleStart(bId)
+        else if (type === "cancel") handleCancel(bId)
+        else if (type === "delete") handleDelete(bId)
+    }
+
     const handleDelete = async (broadcastId: string) => {
         setActionLoading(broadcastId)
 
@@ -267,6 +308,9 @@ export default function BroadcastsPage() {
     // =====================================================
     // FILTER
     // =====================================================
+
+    // Realtime subscription for live status/progress updates
+    const { isConnected: realtimeConnected } = useBroadcastListRealtime(fetchBroadcasts)
 
     const filteredBroadcasts = broadcasts.filter(b =>
         b.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -454,7 +498,7 @@ export default function BroadcastsPage() {
                                                         </DropdownMenuItem>
 
                                                         {(broadcast.status === "draft" || broadcast.status === "scheduled" || broadcast.status === "paused") && (
-                                                            <DropdownMenuItem onClick={() => handleStart(broadcast.id)}>
+                                                            <DropdownMenuItem onClick={() => confirmAndStart(broadcast.id, broadcast.name)}>
                                                                 <Play className="h-4 w-4 ml-2" />
                                                                 بدء الإرسال
                                                             </DropdownMenuItem>
@@ -469,7 +513,7 @@ export default function BroadcastsPage() {
 
                                                         {["draft", "scheduled", "sending", "paused"].includes(broadcast.status) && (
                                                             <DropdownMenuItem
-                                                                onClick={() => handleCancel(broadcast.id)}
+                                                                onClick={() => confirmAndCancel(broadcast.id, broadcast.name)}
                                                                 className="text-destructive"
                                                             >
                                                                 <XCircle className="h-4 w-4 ml-2" />
@@ -479,7 +523,7 @@ export default function BroadcastsPage() {
 
                                                         {broadcast.status === "draft" && (
                                                             <DropdownMenuItem
-                                                                onClick={() => handleDelete(broadcast.id)}
+                                                                onClick={() => confirmAndDelete(broadcast.id, broadcast.name)}
                                                                 className="text-destructive"
                                                             >
                                                                 <Trash2 className="h-4 w-4 ml-2" />
@@ -497,6 +541,49 @@ export default function BroadcastsPage() {
                     )}
                 </CardContent>
             </Card>
+
+            {/* Realtime connection indicator */}
+            {realtimeConnected && (
+                <div className="fixed bottom-4 left-4 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] shadow-sm">
+                    <Wifi className="h-3 w-3" />
+                    مباشر
+                </div>
+            )}
+
+            {/* Confirmation Dialog */}
+            <AlertDialog open={confirmDialog.open} onOpenChange={(open) => !open && setConfirmDialog({ open: false, type: null, broadcastId: null, broadcastName: null })}>
+                <AlertDialogContent dir="rtl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {confirmDialog.type === "start" && "بدء إرسال الحملة؟"}
+                            {confirmDialog.type === "cancel" && "إلغاء الحملة؟"}
+                            {confirmDialog.type === "delete" && "حذف الحملة؟"}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {confirmDialog.type === "start" && (
+                                <>سيتم بدء إرسال الحملة <strong>&quot;{confirmDialog.broadcastName}&quot;</strong> فوراً إلى جميع المستلمين في القائمة. لا يمكن التراجع عن الرسائل المرسلة.</>
+                            )}
+                            {confirmDialog.type === "cancel" && (
+                                <>سيتم إلغاء الحملة <strong>&quot;{confirmDialog.broadcastName}&quot;</strong> وتخطي جميع المستلمين المتبقين. الرسائل المرسلة سابقاً لن تتأثر.</>
+                            )}
+                            {confirmDialog.type === "delete" && (
+                                <>سيتم حذف الحملة <strong>&quot;{confirmDialog.broadcastName}&quot;</strong> نهائياً. هذا الإجراء لا يمكن التراجع عنه.</>
+                            )}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-2">
+                        <AlertDialogCancel>تراجع</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmAction}
+                            className={confirmDialog.type === "start" ? "" : "bg-destructive text-destructive-foreground hover:bg-destructive/90"}
+                        >
+                            {confirmDialog.type === "start" && "بدء الإرسال"}
+                            {confirmDialog.type === "cancel" && "إلغاء الحملة"}
+                            {confirmDialog.type === "delete" && "حذف نهائياً"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }
