@@ -65,6 +65,30 @@ export const POST = withManagerContext(async (request, context) => {
             return NextResponse.json({ error: "جميع القنوات المحددة غير مُهيأة أو معطلة" }, { status: 400 })
         }
 
+        // Server-side template validation
+        if (message_template_id && validChannels.includes("whatsapp")) {
+            try {
+                const { data: tplData } = await supabase.rpc("get_whatsapp_template_by_name", {
+                    p_tenant_id: tenant_id,
+                    p_name: message_template_id,
+                    p_language: body.message_template_language || "ar",
+                })
+                const tpl = Array.isArray(tplData) ? tplData[0] : tplData
+                if (!tpl) {
+                    return NextResponse.json(
+                        { error: `قالب واتساب "${message_template_id}" غير موجود. تأكد من مزامنة القوالب من Meta أولاً.` },
+                        { status: 400 }
+                    )
+                }
+                if (tpl.status !== "APPROVED") {
+                    return NextResponse.json(
+                        { error: `قالب واتساب "${message_template_id}" غير معتمد (الحالة: ${tpl.status}).` },
+                        { status: 400 }
+                    )
+                }
+            } catch { /* skip if RPC not deployed */ }
+        }
+
         const { data, error } = await supabase.rpc("create_service_broadcast", {
             p_tenant_id: tenant_id,
             p_service_ids: service_ids,
@@ -75,7 +99,7 @@ export const POST = withManagerContext(async (request, context) => {
             p_include_fees: include_fees,
             p_announcement_text: announcement_text || null,
             p_message_template_id: message_template_id || null,
-            p_message_template_params: message_template_params || [],
+            p_message_template_params: message_template_params || {},
             p_created_by: created_by || null,
             p_message_template_language: body.message_template_language || null,
             p_respect_quiet_hours: respect_quiet_hours,

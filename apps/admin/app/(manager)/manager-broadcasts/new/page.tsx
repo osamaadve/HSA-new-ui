@@ -38,6 +38,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { validateTemplateCompatibility, type TemplateValidationResult, type TemplateContext } from "@/lib/utils/whatsapp-template-validation"
+import WhatsAppTemplatePreview from "@/components/whatsapp/WhatsAppTemplatePreview"
 
 // =====================================================
 // TYPES
@@ -301,6 +302,19 @@ export default function NewBroadcastPage() {
         setWaTemplates([]) // Force re-fetch with new mode context
     }, [broadcastMode, fetchCatalog])
 
+    // L04: Pre-fetch WhatsApp templates when WhatsApp channel is selected
+    useEffect(() => {
+        if (draft.channels.includes("whatsapp") && waTemplates.length === 0 && !waTemplatesLoading) {
+            setWaTemplatesLoading(true)
+            fetch("/api/manager/whatsapp-templates?status=APPROVED&active_only=true")
+                .then(r => r.ok ? r.json() : { templates: [] })
+                .then(d => setWaTemplates(d.templates || []))
+                .catch(() => {})
+                .finally(() => setWaTemplatesLoading(false))
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draft.channels.includes("whatsapp")])
+
     // =====================================================
     // VALIDATION
     // =====================================================
@@ -515,6 +529,46 @@ export default function NewBroadcastPage() {
     // =====================================================
 
     const handleSubmit = async (startImmediately: boolean = false) => {
+        // C03+M04: Client-side template validation before submit
+        if (draft.channels.includes("whatsapp") && draft.message_template_id) {
+            const selectedTpl = waTemplates.find(t => t.name === draft.message_template_id)
+            if (selectedTpl) {
+                const tplContext: TemplateContext = broadcastMode === 'product' ? 'broadcast_product' : broadcastMode === 'service' ? 'broadcast_service' : 'broadcast_custom'
+                const v = validateTemplateCompatibility({
+                    name: selectedTpl.name, status: selectedTpl.status, category: selectedTpl.category,
+                    language: selectedTpl.language, parameter_count: selectedTpl.parameter_count,
+                    header_format: selectedTpl.header_format, header_text: selectedTpl.header_text,
+                    body_text: selectedTpl.body_text,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    components: selectedTpl.components as any,
+                }, tplContext)
+                if (!v.compatible) {
+                    toast({ variant: "destructive", title: "القالب غير متوافق", description: v.errors[0]?.message_ar || "القالب المحدد غير متوافق مع هذا النوع من البث" })
+                    return
+                }
+                // Check all params are mapped
+                if (selectedTpl.parameter_count > 0) {
+                    for (let i = 1; i <= selectedTpl.parameter_count; i++) {
+                        const val = draft.message_template_params[String(i)]
+                        if (!val || val === '__empty__') {
+                            toast({ variant: "destructive", title: "متغيرات ناقصة", description: `المتغير {{${i}}} في القالب غير مربوط بمصدر بيانات. ارجع لخطوة الرسالة وأكمل ربط المتغيرات.` })
+                            return
+                        }
+                    }
+                }
+                // U04: Marketing template confirmation
+                if (selectedTpl.category === 'MARKETING' && previewSummary && previewSummary.requires_template > 10) {
+                    const confirmed = window.confirm(
+                        `تأكيد إرسال قالب تسويقي (MARKETING) إلى ${previewSummary.requires_template} مستلم خارج النافذة.\n\n` +
+                        `⚠ Meta يحد عدد الرسائل التسويقية لكل مستلم — قد لا تُسلَّم لبعض المستلمين.\n` +
+                        `💰 التكلفة التقديرية: ~${(previewSummary.requires_template * 0.082).toFixed(2)} ر.س\n\n` +
+                        `هل تريد المتابعة؟`
+                    )
+                    if (!confirmed) return
+                }
+            }
+        }
+
         setSubmitting(true)
 
         try {
@@ -1164,7 +1218,15 @@ export default function NewBroadcastPage() {
                                             {waTemplatesLoading && (
                                                 <SelectItem value="__loading__" disabled>جارِ التحميل...</SelectItem>
                                             )}
-                                            {waTemplates.map(tpl => {
+                                            {/* U06: Group templates by category */}
+                                            {['UTILITY', 'MARKETING'].map(cat => {
+                                                const catTemplates = waTemplates.filter(t => t.category === cat)
+                                                if (catTemplates.length === 0) return null
+                                                return [
+                                                    <SelectItem key={`__cat_${cat}__`} value={`__cat_${cat}__`} disabled className="text-[10px] font-bold text-muted-foreground bg-muted/50 py-1">
+                                                        {cat === 'UTILITY' ? '🔧 خدمي (UTILITY)' : '📢 تسويقي (MARKETING)'}
+                                                    </SelectItem>,
+                                                    ...catTemplates.map(tpl => {
                                                 const tplContext: TemplateContext = broadcastMode === 'product' ? 'broadcast_product' : broadcastMode === 'service' ? 'broadcast_service' : 'broadcast_custom'
                                                 const v = validateTemplateCompatibility({
                                                     name: tpl.name, status: tpl.status, category: tpl.category,
@@ -1179,10 +1241,30 @@ export default function NewBroadcastPage() {
                                                     <SelectItem key={tpl.id} value={tpl.name} disabled={hasError}>
                                                         <span className={cn("font-mono text-xs", hasError && "line-through opacity-50")}>{tpl.name}</span>
                                                         <span className="text-[10px] text-muted-foreground mr-2">
-                                                            [{tpl.language.toUpperCase()}] {tpl.category}
+                                                            [{tpl.language.toUpperCase()}]
                                                             {tpl.parameter_count > 0 && ` · ${tpl.parameter_count} متغير`}
                                                         </span>
                                                         {hasError && <span className="text-[9px] text-red-500 mr-1">غير متوافق</span>}
+                                                    </SelectItem>
+                                                )
+                                            }),
+                                                ]
+                                            })}
+                                            {/* Templates with other categories (AUTHENTICATION, etc.) */}
+                                            {waTemplates.filter(t => !['UTILITY', 'MARKETING'].includes(t.category)).map(tpl => {
+                                                const tplContext: TemplateContext = broadcastMode === 'product' ? 'broadcast_product' : broadcastMode === 'service' ? 'broadcast_service' : 'broadcast_custom'
+                                                const v = validateTemplateCompatibility({
+                                                    name: tpl.name, status: tpl.status, category: tpl.category,
+                                                    language: tpl.language, parameter_count: tpl.parameter_count,
+                                                    header_format: tpl.header_format, header_text: tpl.header_text,
+                                                    body_text: tpl.body_text,
+                                                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                                    components: tpl.components as any,
+                                                }, tplContext)
+                                                return (
+                                                    <SelectItem key={tpl.id} value={tpl.name} disabled={!v.compatible}>
+                                                        <span className={cn("font-mono text-xs", !v.compatible && "line-through opacity-50")}>{tpl.name}</span>
+                                                        <span className="text-[10px] text-muted-foreground mr-2">[{tpl.language.toUpperCase()}] {tpl.category}</span>
                                                     </SelectItem>
                                                 )
                                             })}
@@ -1248,8 +1330,7 @@ export default function NewBroadcastPage() {
                                                     </div>
                                                 )}
                                                 {selected?.body_text && (() => {
-                                                    // Live preview: replace {{N}} with filled param values
-                                                    // Resolve source markers to friendly labels for display
+                                                    // Live preview using shared WhatsAppTemplatePreview
                                                     const sourceLabels: Record<string, string> = {
                                                         '__auto_customer_name__': 'اسم العميل',
                                                         '__auto_catalog_text__': broadcastMode === 'product' ? 'تفاصيل المنتجات' : 'تفاصيل الخدمات',
@@ -1258,22 +1339,26 @@ export default function NewBroadcastPage() {
                                                     let preview = selected.body_text || ''
                                                     for (let i = 1; i <= selected.parameter_count; i++) {
                                                         const val = draft.message_template_params[String(i)]
-                                                        const displayVal = val && sourceLabels[val] ? sourceLabels[val] : val
-                                                        preview = preview.replace(
-                                                            `{{${i}}}`,
-                                                            displayVal ? `[${displayVal}]` : `{{${i}}}`
-                                                        )
+                                                        const isAutoSource = val && sourceLabels[val]
+                                                        const displayVal = isAutoSource ? `[${sourceLabels[val]}]` : val || `{{${i}}}`
+                                                        preview = preview.replace(`{{${i}}}`, displayVal)
                                                     }
+                                                    // Extract buttons from components
+                                                    const btnComp = (selected.components as Array<{ type: string; buttons?: Array<{ type: string; text: string; url?: string }> }> | null)?.find(c => c.type === 'BUTTONS')
                                                     return (
-                                                        <div className="bg-green-100/50 dark:bg-green-900/20 rounded px-2.5 py-2 space-y-1" dir="auto">
+                                                        <div className="space-y-1">
                                                             <p className="text-[9px] text-green-700 font-medium">معاينة ما سيراه العميل:</p>
-                                                            {selected.header_text && (
-                                                                <p className="text-[10px] font-bold text-green-800">{selected.header_text}</p>
-                                                            )}
-                                                            <p className="text-[10px] text-green-700 whitespace-pre-wrap">{preview}</p>
-                                                            {selected.footer_text && (
-                                                                <p className="text-[9px] text-green-600/70 italic">{selected.footer_text}</p>
-                                                            )}
+                                                            <WhatsAppTemplatePreview
+                                                                templateName={selected.name}
+                                                                headerText={selected.header_text}
+                                                                headerFormat={selected.header_format}
+                                                                bodyText={preview}
+                                                                footerText={selected.footer_text}
+                                                                buttons={btnComp?.buttons || null}
+                                                                language={selected.language}
+                                                                category={selected.category}
+                                                                compact
+                                                            />
                                                         </div>
                                                     )
                                                 })()}
@@ -1355,7 +1440,7 @@ export default function NewBroadcastPage() {
                                                                         </div>
                                                                         {/* Custom value input — shown when custom is selected */}
                                                                         {selectedSource === '__custom__' && (
-                                                                            <div className="mr-12">
+                                                                            <div className="mr-12 space-y-1">
                                                                                 <Input
                                                                                     placeholder="اكتب القيمة الثابتة التي ستُرسل لجميع المستلمين..."
                                                                                     value={currentValue}
@@ -1370,8 +1455,24 @@ export default function NewBroadcastPage() {
                                                                                     }}
                                                                                     className="text-xs h-7 border-green-200"
                                                                                     dir="auto"
+                                                                                    maxLength={1024}
                                                                                 />
+                                                                                <p className={cn("text-[9px]", currentValue.length > 900 ? "text-amber-600" : "text-muted-foreground")}>
+                                                                                    {currentValue.length}/1024 حرف
+                                                                                    {currentValue.length > 900 && " ⚠ قارب الحد الأقصى"}
+                                                                                </p>
                                                                             </div>
+                                                                        )}
+                                                                        {/* M05: Warning for auto-broadcast-text exceeding 1024 chars */}
+                                                                        {selectedSource === '__auto_broadcast_text__' && draft.message_text.length > 1024 && (
+                                                                            <p className="text-[9px] text-amber-600 mr-12">
+                                                                                ⚠ نص الرسالة ({draft.message_text.length} حرف) يتجاوز حد 1024 حرف — سيتم اقتطاعه تلقائياً عند الإرسال
+                                                                            </p>
+                                                                        )}
+                                                                        {selectedSource === '__auto_catalog_text__' && draft.message_text.length > 1024 && (
+                                                                            <p className="text-[9px] text-amber-600 mr-12">
+                                                                                ⚠ نص الكتالوج ({draft.message_text.length} حرف) قد يتجاوز حد 1024 حرف — سيتم اقتطاعه تلقائياً
+                                                                            </p>
                                                                         )}
                                                                         {/* Show suggestion hint if param is empty */}
                                                                         {!selectedSource || selectedSource === '__empty__' ? (
@@ -1846,6 +1947,38 @@ export default function NewBroadcastPage() {
                                         </Button>
                                     </div>
                                 )}
+
+                                {/* M08+U02: Template cost estimate */}
+                                {draft.channels.includes("whatsapp") && draft.message_template_id && previewSummary && previewSummary.requires_template > 0 && (() => {
+                                    const selectedTpl = waTemplates.find(t => t.name === draft.message_template_id)
+                                    const isMarketing = selectedTpl?.category === 'MARKETING'
+                                    const costPerMsg = isMarketing ? 0.082 : 0.035
+                                    const totalCost = previewSummary.requires_template * costPerMsg
+                                    return (
+                                        <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 text-right space-y-1">
+                                            <p className="text-xs font-medium text-blue-700 flex items-center gap-1.5">
+                                                💰 تقدير تكلفة القوالب
+                                            </p>
+                                            <div className="grid grid-cols-3 gap-2 text-center">
+                                                <div>
+                                                    <p className="text-lg font-bold text-blue-700">{previewSummary.requires_template}</p>
+                                                    <p className="text-[9px] text-blue-600">رسالة مدفوعة</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-lg font-bold text-blue-700">~{costPerMsg.toFixed(3)}</p>
+                                                    <p className="text-[9px] text-blue-600">ر.س/رسالة ({isMarketing ? 'تسويقي' : 'خدمي'})</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-lg font-bold text-blue-700">~{totalCost.toFixed(2)}</p>
+                                                    <p className="text-[9px] text-blue-600">ر.س تقدير إجمالي</p>
+                                                </div>
+                                            </div>
+                                            <p className="text-[9px] text-blue-500">
+                                                * التكلفة تقديرية وتختلف حسب المنطقة الجغرافية للمستلم. المستلمون داخل النافذة ({previewSummary.free_messages || 0}) يتلقون الرسالة مجاناً.
+                                            </p>
+                                        </div>
+                                    )
+                                })()}
 
                                 {/* WhatsApp Template — shown when template is selected */}
                                 {draft.channels.includes("whatsapp") && draft.message_template_id && (

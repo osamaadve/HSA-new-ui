@@ -40,6 +40,7 @@ import {
 import TemplatePicker from './components/TemplatePicker'
 import type { TemplateSelectMeta } from './components/TemplatePicker'
 import MessagingWindowIndicator from './components/MessagingWindowIndicator'
+import WhatsAppTemplatePreview from '@/components/whatsapp/WhatsAppTemplatePreview'
 
 // =====================================================
 // TYPES
@@ -788,6 +789,9 @@ export default function AIConversationsPage() {
         sendBody.template_name = pendingTemplateMeta.template_name
         sendBody.template_params = pendingTemplateMeta.template_params
         sendBody.template_language = pendingTemplateMeta.template_language
+        if (pendingTemplateMeta.template_header_params) {
+          sendBody.template_header_params = pendingTemplateMeta.template_header_params
+        }
       }
 
       const res = await fetch(`/api/manager/social-conversations/${selectedConversation.session_id}/send`, {
@@ -799,8 +803,16 @@ export default function AIConversationsPage() {
         // Don't add message locally — realtime subscription delivers it within ~1s.
         // Adding optimistically caused duplicates because the temp ID didn't match
         // the real DB UUID, making dedup impossible.
+        const wasTemplate = !!pendingTemplateMeta
         setReplyContent('')
         setPendingTemplateMeta(null)
+        // M02: Show post-send guidance for template sends
+        if (wasTemplate) {
+          toast({
+            title: 'تم إرسال القالب بنجاح',
+            description: 'انتظر رد العميل لفتح نافذة الرسائل المجانية',
+          })
+        }
       } else {
         const err = await res.json()
         const errorMsg = err.details || err.error || 'خطأ في إرسال الرسالة'
@@ -811,9 +823,18 @@ export default function AIConversationsPage() {
         toast({
           title: 'فشل الإرسال',
           description: isTemplateError
-            ? `${errorMsg} — تحقق من اعتماد القالب في Meta أو زامن القوالب من صفحة "قوالب واتساب"`
+            ? `${errorMsg} — تحقق من اعتماد القالب في Meta أو زامن القوالب من صفحة «قوالب واتساب»`
             : errorMsg,
           variant: 'destructive',
+          // M01: Add retry action for failed sends — template meta is preserved in state
+          action: pendingTemplateMeta ? (
+            <button
+              className="text-xs underline hover:no-underline whitespace-nowrap"
+              onClick={() => sendReply()}
+            >
+              إعادة المحاولة
+            </button>
+          ) : undefined,
         })
       }
     } catch { toast({ title: 'خطأ', description: 'فشل الإرسال', variant: 'destructive' }) }
@@ -1423,26 +1444,26 @@ export default function AIConversationsPage() {
                         const isBroadcast = msg.metadata?.type === 'broadcast_message' || msg.metadata?.is_broadcast
                         const isWhatsAppTemplate = msg.metadata?.type === 'whatsapp_template' || msg.metadata?.is_template
 
-                        // WhatsApp template messages: distinct green styling
+                        // WhatsApp template messages: rich preview using shared component
                         if (isWhatsAppTemplate) {
+                          const tplName = msg.metadata?.template_name ? String(msg.metadata.template_name) : undefined
+                          const tplLang = msg.metadata?.template_language ? String(msg.metadata.template_language) : undefined
+                          // Reconstruct body: use stored content if it's not a placeholder, otherwise show generic
+                          const storedContent = msg.content
+                          const isPlaceholder = storedContent.startsWith('[قالب واتساب')
+                          const bodyText = isPlaceholder
+                            ? 'تم إرسال قالب رسالة مدفوع للعميل'
+                            : storedContent
                           return (
                             <div key={msg.id} className="flex justify-end">
-                              <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2.5 max-w-sm">
-                                <div className="flex items-center gap-1.5 mb-1">
-                                  <FileText className="h-3 w-3 text-green-600" />
-                                  <span className="text-[10px] font-medium text-green-600">
-                                    قالب واتساب
-                                  </span>
-                                  {!!msg.metadata?.template_name && (
-                                    <span className="text-[9px] font-mono bg-green-100 dark:bg-green-900/50 text-green-700 px-1.5 py-0.5 rounded">
-                                      {String(msg.metadata.template_name)}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-green-700 dark:text-green-400 italic">
-                                  تم إرسال قالب رسالة مدفوع للعميل
-                                </p>
-                                <div className="flex items-center justify-between mt-1.5">
+                              <div className="max-w-sm space-y-1">
+                                <WhatsAppTemplatePreview
+                                  templateName={tplName}
+                                  bodyText={bodyText}
+                                  language={tplLang}
+                                  compact
+                                />
+                                <div className="flex items-center justify-end gap-2 px-1">
                                   <p className="text-[10px] text-muted-foreground">
                                     {formatFullDate(msg.created_at)}
                                   </p>
@@ -1591,7 +1612,7 @@ export default function AIConversationsPage() {
                               <p className="font-medium">نافذة الرسائل المجانية منتهية</p>
                               <p className="mt-0.5">
                                 {selectedConversation.channel === 'whatsapp'
-                                  ? 'يتطلب إرسال قالب رسالة مدفوع من واتساب. استخدم زر "قوالب الردود" أدناه لاختيار قالب معتمد.'
+                                  ? 'يتطلب إرسال قالب رسالة مدفوع من واتساب. استخدم زر «قوالب الردود» أدناه لاختيار قالب معتمد.'
                                   : selectedConversation.channel === 'messenger' || selectedConversation.channel === 'instagram'
                                     ? 'يمكن استخدام وسم human_agent للنافذة الممتدة (7 أيام). استخدم القوالب للرسائل العادية.'
                                     : 'لا يمكن إرسال رسائل خارج نافذة الرسائل. استخدم القوالب المعتمدة.'}
@@ -1674,7 +1695,7 @@ export default function AIConversationsPage() {
                     )}
 
                     {/* Template Picker — auto-prominent when window is closed */}
-                    {takeoverActive && !selectedConversation.window_open && selectedConversation.channel !== 'telegram' ? (
+                    {!selectedConversation.window_open && selectedConversation.channel !== 'telegram' ? (
                       <div className="border border-amber-200 rounded-lg p-2 bg-amber-50/50 dark:bg-amber-950/10">
                         <p className="text-[10px] text-amber-600 font-medium mb-1.5 flex items-center gap-1">
                           <FileText className="h-3 w-3" />
@@ -1688,8 +1709,26 @@ export default function AIConversationsPage() {
                           ticketNumber={null}
                           windowOpen={selectedConversation.window_open}
                           onSelect={(content, meta) => {
-                            setReplyContent(content)
-                            setPendingTemplateMeta(meta || null)
+                            // WhatsApp Business templates MUST go to reply (customer-facing),
+                            // never to notes. Auto-activate takeover if needed.
+                            if (meta?.type === 'whatsapp_template') {
+                              if (!takeoverActive) {
+                                setTakeoverActive(true)
+                                // Trigger takeover on the server
+                                fetch(`/api/manager/social-conversations/${selectedConversation.session_id}/takeover`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ action: 'start' }),
+                                }).catch(() => {})
+                              }
+                              setReplyContent(content)
+                              setPendingTemplateMeta(meta)
+                            } else if (takeoverActive) {
+                              setReplyContent(content)
+                              setPendingTemplateMeta(meta || null)
+                            } else {
+                              setNoteContent(content)
+                            }
                           }}
                           className="w-full"
                         />
@@ -1701,7 +1740,15 @@ export default function AIConversationsPage() {
                         ticketNumber={null}
                         windowOpen={selectedConversation.window_open}
                         onSelect={(content, meta) => {
-                          if (takeoverActive) {
+                          if (meta?.type === 'whatsapp_template' || takeoverActive) {
+                            if (meta?.type === 'whatsapp_template' && !takeoverActive) {
+                              setTakeoverActive(true)
+                              fetch(`/api/manager/social-conversations/${selectedConversation.session_id}/takeover`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'start' }),
+                              }).catch(() => {})
+                            }
                             setReplyContent(content)
                             setPendingTemplateMeta(meta || null)
                           } else {

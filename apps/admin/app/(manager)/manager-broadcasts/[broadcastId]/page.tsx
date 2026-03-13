@@ -75,6 +75,9 @@ interface BroadcastStats {
     started_at: string | null
     completed_at: string | null
     created_at: string
+    message_template_id: string | null
+    message_template_params: Record<string, string> | null
+    message_template_language: string | null
 }
 
 interface Recipient {
@@ -601,6 +604,52 @@ export default function BroadcastDetailPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            {/* WhatsApp Template Info */}
+            {broadcast.message_template_id && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Info className="h-4 w-4" />
+                            قالب واتساب
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <div className="flex items-center gap-2">
+                            <span className="text-sm text-muted-foreground">اسم القالب:</span>
+                            <Badge variant="outline" className="font-mono">{broadcast.message_template_id}</Badge>
+                        </div>
+                        {broadcast.message_template_language && (
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm text-muted-foreground">اللغة:</span>
+                                <Badge variant="secondary">{broadcast.message_template_language.toUpperCase()}</Badge>
+                            </div>
+                        )}
+                        {broadcast.message_template_params && Object.keys(broadcast.message_template_params).length > 0 && (
+                            <div className="space-y-1.5">
+                                <span className="text-sm text-muted-foreground">المتغيرات:</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {Object.entries(broadcast.message_template_params).map(([key, val]) => {
+                                        const sourceLabels: Record<string, string> = {
+                                            '__auto_customer_name__': '🧑 اسم العميل',
+                                            '__auto_catalog_text__': '📦 نص الكتالوج',
+                                            '__auto_broadcast_text__': '📝 نص الرسالة',
+                                        }
+                                        return val ? (
+                                            <Badge key={key} variant="secondary" className="text-xs font-mono">
+                                                {`{{${key}}}`} = {sourceLabels[val] || val}
+                                            </Badge>
+                                        ) : null
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                            يُستخدم هذا القالب للمستلمين خارج نافذة 24 ساعة (رسالة مدفوعة)
+                        </p>
+                    </CardContent>
+                </Card>
+            )}
 
             {/* Recipients */}
             <Card>

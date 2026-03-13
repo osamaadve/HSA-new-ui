@@ -203,13 +203,14 @@ export function validateTemplateCompatibility(
     }
   }
 
-  // Conversation mode: warn if template has too many params (user can't easily fill them)
+  // Conversation mode: error if template has too many params (user can fill max 2)
+  // Templates with >2 params are blocked because the UI can only reasonably handle 1-2 inputs
   if (context === 'conversation' && template.parameter_count > 2) {
-    warnings.push({
+    errors.push({
       code: 'TOO_MANY_PARAMS_FOR_CONVERSATION',
-      message_ar: `القالب يحتوي ${template.parameter_count} متغيرات — فقط {{1}} (اسم العميل) يُعبأ تلقائياً. المتغيرات الإضافية قد تبقى فارغة وترفضها Meta.`,
-      message_en: `Template has ${template.parameter_count} parameters — only {{1}} (customer name) is auto-filled. Extra parameters may stay empty and be rejected by Meta.`,
-      severity: 'warning',
+      message_ar: `القالب يحتوي ${template.parameter_count} متغيرات — الحد الأقصى للمحادثات هو 2 متغيرات (اسم العميل + تفاصيل إضافية).`,
+      message_en: `Template has ${template.parameter_count} parameters — maximum for conversations is 2 (customer name + extra details).`,
+      severity: 'error',
     })
   }
 

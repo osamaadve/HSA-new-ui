@@ -1,7 +1,9 @@
 'use client'
 
+import { useState, useEffect, useCallback } from 'react'
 import { AlertTriangle, CheckCircle, Infinity } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useToast } from '@/components/ui/use-toast'
 
 interface MessagingWindowIndicatorProps {
   channel: string
@@ -20,6 +22,48 @@ const channelLabels: Record<string, string> = {
 export default function MessagingWindowIndicator({
   channel, windowOpen, remainingMinutes, windowHours, className, compact = false,
 }: MessagingWindowIndicatorProps) {
+  const { toast } = useToast()
+  const [liveMinutes, setLiveMinutes] = useState(remainingMinutes)
+  const [hasWarned, setHasWarned] = useState(false)
+
+  // Sync with prop changes (e.g., when conversation is re-fetched)
+  useEffect(() => {
+    setLiveMinutes(remainingMinutes)
+    if (remainingMinutes > 30) setHasWarned(false)
+  }, [remainingMinutes])
+
+  // Real-time countdown: decrement every 60 seconds when window is open
+  useEffect(() => {
+    if (!windowOpen || liveMinutes <= 0 || channel === 'telegram') return
+
+    const interval = setInterval(() => {
+      setLiveMinutes(prev => {
+        const next = Math.max(0, prev - 1)
+        return next
+      })
+    }, 60_000) // every 60 seconds
+
+    return () => clearInterval(interval)
+  }, [windowOpen, liveMinutes > 0, channel]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Expiry warning toast when < 30 minutes remain
+  const showExpiryWarning = useCallback(() => {
+    if (!hasWarned && windowOpen && liveMinutes > 0 && liveMinutes <= 30 && channel !== 'telegram') {
+      setHasWarned(true)
+      toast({
+        title: '⏰ نافذة الرسائل ستنتهي قريباً',
+        description: channel === 'whatsapp'
+          ? `${liveMinutes} دقيقة متبقية — جهّز قالب واتساب للرسائل اللاحقة`
+          : `${liveMinutes} دقيقة متبقية — لن تتمكن من الإرسال بعد انتهاء النافذة`,
+        duration: 10000,
+      })
+    }
+  }, [hasWarned, windowOpen, liveMinutes, channel, toast])
+
+  useEffect(() => {
+    showExpiryWarning()
+  }, [showExpiryWarning])
+
   // Telegram has unlimited window
   if (channel === 'telegram') {
     if (compact) {
@@ -37,21 +81,21 @@ export default function MessagingWindowIndicator({
     )
   }
 
-  const hours = Math.floor(remainingMinutes / 60)
-  const mins = remainingMinutes % 60
-  const timeStr = remainingMinutes > 60
+  const hours = Math.floor(liveMinutes / 60)
+  const mins = liveMinutes % 60
+  const timeStr = liveMinutes > 60
     ? `${hours} س ${mins > 0 ? `${mins} د` : ''}`
-    : `${remainingMinutes} د`
+    : `${liveMinutes} د`
 
   // Progress: 0-100
   const totalMinutes = windowHours * 60
-  const elapsed = totalMinutes - remainingMinutes
+  const elapsed = totalMinutes - liveMinutes
   const progress = totalMinutes > 0 ? Math.min(100, Math.max(0, (elapsed / totalMinutes) * 100)) : 100
 
   // Status color
-  // When remainingMinutes is 0 but windowOpen is true, it means the caller doesn't have
+  // When liveMinutes is 0 but windowOpen is true, it means the caller doesn't have
   // accurate remaining minutes (e.g., conversation list). Trust windowOpen in that case.
-  const isExpiring = windowOpen && remainingMinutes > 0 && remainingMinutes < 120 // < 2 hours
+  const isExpiring = windowOpen && liveMinutes > 0 && liveMinutes < 120 // < 2 hours
   const statusColor = !windowOpen
     ? 'text-red-600 bg-red-50 dark:bg-red-950/30 border-red-200'
     : isExpiring
@@ -93,11 +137,18 @@ export default function MessagingWindowIndicator({
         />
       </div>
       {!windowOpen && (
-        <p className="text-[10px] mt-1.5 opacity-80">
-          {channel === 'whatsapp' ? '⚠️ يتطلب قالب رسالة مدفوع للإرسال' :
-           channel === 'messenger' || channel === 'instagram' ? '💡 يمكن استخدام وسم human_agent للنافذة الممتدة (7 أيام)' :
-           '⚠️ لا يمكن الإرسال خارج نافذة الرسائل'}
-        </p>
+        <div className="mt-1.5 space-y-0.5">
+          <p className="text-[10px] opacity-80">
+            {channel === 'whatsapp' ? '⚠️ يتطلب قالب رسالة مدفوع للإرسال — اختر من «قوالب الردود» أدناه' :
+             channel === 'messenger' || channel === 'instagram' ? '💡 يمكن استخدام وسم human_agent للنافذة الممتدة (7 أيام)' :
+             '⚠️ لا يمكن الإرسال خارج نافذة الرسائل'}
+          </p>
+          {channel === 'whatsapp' && (
+            <p className="text-[9px] opacity-60">
+              💰 تكلفة القوالب تعتمد على نوع القالب والمنطقة الجغرافية
+            </p>
+          )}
+        </div>
       )}
     </div>
   )

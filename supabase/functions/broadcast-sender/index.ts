@@ -147,7 +147,7 @@ interface Broadcast {
     subject: string | null
     channels: string[]
     message_template_id: string | null
-    message_template_params: unknown[]
+    message_template_params: Record<string, string> | unknown[]
     message_template_language: string | null
     messages_per_second: number
     respect_quiet_hours: boolean
@@ -731,6 +731,20 @@ async function sendToRecipient(
                     }
                 }
 
+                // Mark session with template timestamp for session-reopen logic
+                // When a customer replies after this template, the session reopens instead of creating new
+                if (channel === 'whatsapp' && broadcast.message_template_id && result.success && contactId) {
+                    try {
+                        await supabase.rpc('execute_sql', {
+                            sql: `UPDATE ${broadcast.schema_name}.chat_sessions
+                                  SET last_template_sent_at = NOW(), last_message_at = NOW()
+                                  WHERE whatsapp_contact_id = $1 AND ended_at IS NULL
+                                  OR id = (SELECT current_session_id FROM ${broadcast.schema_name}.whatsapp_contacts WHERE id = $1)`,
+                            params: [contactId],
+                        })
+                    } catch { /* non-critical */ }
+                }
+
                 // Record send for frequency capping
                 const contactIdentifier = recipient.phone_number || recipient.email
                 if (contactIdentifier) {
@@ -749,12 +763,25 @@ async function sendToRecipient(
                 // Log template message for contact tracking (WhatsApp only, when template used)
                 if (channel === 'whatsapp' && broadcast.message_template_id) {
                     try {
+                        // Resolve template category from DB for accurate logging
+                        let tplCategory = 'MARKETING'
+                        try {
+                            const { data: tplCatData } = await supabase.rpc('get_whatsapp_template_by_name', {
+                                p_tenant_id: broadcast.tenant_id,
+                                p_name: broadcast.message_template_id,
+                                p_language: broadcast.message_template_language || 'ar',
+                            })
+                            const tplCatRow = Array.isArray(tplCatData) ? tplCatData[0] : tplCatData
+                            if (tplCatRow?.category) tplCategory = tplCatRow.category
+                        } catch { /* fallback to MARKETING */ }
+
                         await logContactTemplateMessage(
                             supabase,
                             broadcast.tenant_id,
                             channel,
                             broadcast.message_template_id,
                             broadcast.message_template_language || 'ar',
+                            tplCategory,
                             broadcast.message_template_params || {},
                             recipient.phone_number || null,
                             recipient.whatsapp_contact_id || null,
@@ -819,6 +846,7 @@ async function logContactTemplateMessage(
     channel: string,
     templateName: string,
     templateLanguage: string,
+    templateCategory: string,
     templateParams: unknown,
     phoneNumber: string | null,
     whatsappContactId: string | null,
@@ -833,7 +861,7 @@ async function logContactTemplateMessage(
         p_channel: channel,
         p_template_name: templateName,
         p_template_language: templateLanguage,
-        p_template_category: 'MARKETING', // Broadcast templates are typically marketing
+        p_template_category: templateCategory,
         p_template_params: typeof templateParams === 'object' ? templateParams : {},
         p_message_type: 'broadcast',
         p_phone_number: phoneNumber,
@@ -855,9 +883,10 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
     }
 
     // Check channel is configured and enabled (cached)
+    const supabaseWa = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
     const cacheKey = `${broadcast.tenant_id}:whatsapp`
     const chConfig = channelConfigCache.get(cacheKey) || await fetchChannelConfig(
-        createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), broadcast.tenant_id, 'whatsapp'
+        supabaseWa, broadcast.tenant_id, 'whatsapp'
     )
     if (!chConfig.is_configured) {
         return { channel: 'whatsapp', success: false, error: 'WhatsApp not configured for this tenant' }
@@ -869,7 +898,7 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
     // Check messaging window for this contact
     const windowOpen = recipient.whatsapp_contact_id
         ? await checkContactWindowOpen(
-              createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
+              supabaseWa,
               broadcast.schema_name, 'whatsapp', recipient.whatsapp_contact_id
           )
         : false

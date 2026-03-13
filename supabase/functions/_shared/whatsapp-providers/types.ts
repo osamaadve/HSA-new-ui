@@ -343,16 +343,13 @@ export function isValidPhoneNumber(phone: string): boolean {
 export function sanitizeMessageContent(text: string, maxLength = 4000): string {
     if (!text) return ''
 
-    // Remove script tags
+    // Remove script tags (safety measure)
     let clean = text.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
 
-    // Escape HTML entities
-    clean = clean
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
+    // Strip remaining HTML tags but preserve content
+    // WhatsApp uses plain text with its own formatting (*bold*, _italic_, ~strike~)
+    // so we must NOT escape HTML entities — they'd appear literally to the customer
+    clean = clean.replace(/<[^>]*>/g, '')
 
     // Limit length
     return clean.substring(0, maxLength)

@@ -35,7 +35,7 @@ export const POST = withManagerContext(async (request, context, params) => {
     }
 
     const body = await request.json()
-    const { message, template_name, template_params, template_language } = body
+    const { message, template_name, template_params, template_language, template_header_params } = body
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
       return NextResponse.json({ error: 'Message content is required' }, { status: 400 })
@@ -91,6 +91,9 @@ export const POST = withManagerContext(async (request, context, params) => {
           sendPayload.template_name = template_name
           sendPayload.template_params = template_params || {}
           sendPayload.template_language = template_language || 'ar'
+          if (template_header_params && Object.keys(template_header_params).length > 0) {
+            sendPayload.template_header_params = template_header_params
+          }
         }
         break
       case 'telegram':

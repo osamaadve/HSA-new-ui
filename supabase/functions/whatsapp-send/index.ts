@@ -53,6 +53,7 @@ interface SendRequest {
     template_name?: string                    // Meta-approved template name
     template_params?: Record<string, string>  // Template variable values
     template_language?: string                // Template language code (default: 'ar')
+    template_header_params?: Record<string, string> // Header variable values (for TEXT headers with {{1}})
 
     // For agent replies
     ticket_id?: string
@@ -242,12 +243,13 @@ serve(async (req) => {
                 )
             }
 
-            console.log(`[WhatsApp] Sending template: ${body.template_name} to ${phoneNumber}`)
+            console.log(`[WhatsApp] Sending template: ${body.template_name} to ${phoneNumber}${body.template_header_params ? ' (with header params)' : ''}`)
             result = await provider.sendTemplateMessage(
                 phoneNumber!,
                 body.template_name,
                 body.template_params || {},
-                body.template_language || 'ar'
+                body.template_language || 'ar',
+                body.template_header_params || undefined
             )
         } else {
             // Regular text message
@@ -274,6 +276,32 @@ serve(async (req) => {
                 deliveryStatus: result.success ? 'sent' : 'failed',
                 metadata: Object.keys(messageMetadata).length > 0 ? messageMetadata : undefined,
             })
+
+            // Mark session with template send timestamp so it can be reopened
+            // when the customer replies (even after session timeout expires).
+            // ALSO update the contact's current_session_id to point back to this session,
+            // because the send API uses the session the agent is viewing (which may differ
+            // from current_session_id if another session was created in between).
+            if (messageType === 'template' && body.template_name && result.success) {
+                try {
+                    await supabase.rpc('execute_sql', {
+                        sql: `
+                            UPDATE ${tenant.schema_name}.chat_sessions 
+                            SET last_template_sent_at = NOW(), last_message_at = NOW() 
+                            WHERE id = $1;
+                            
+                            UPDATE ${tenant.schema_name}.whatsapp_contacts 
+                            SET current_session_id = $1, updated_at = NOW() 
+                            WHERE id = (
+                                SELECT whatsapp_contact_id FROM ${tenant.schema_name}.chat_sessions WHERE id = $1
+                            );
+                        `,
+                        params: [body.session_id],
+                    })
+                } catch {
+                    // Non-critical
+                }
+            }
         }
 
         // Track template usage after successful template send
@@ -306,13 +334,27 @@ serve(async (req) => {
         // Broadcast sends are logged by broadcast-sender
         if (messageType === 'template' && body.template_name && !body.broadcast_id) {
             try {
+                // Resolve actual template category from DB instead of hardcoding
+                let resolvedCategory = 'UTILITY'
+                try {
+                    const { data: catData } = await supabase.rpc('get_whatsapp_template_by_name', {
+                        p_tenant_id: body.tenant_id,
+                        p_name: body.template_name,
+                        p_language: body.template_language || 'ar',
+                    })
+                    const catRow = Array.isArray(catData) ? catData[0] : catData
+                    if (catRow?.category) resolvedCategory = catRow.category
+                } catch {
+                    // Fall back to UTILITY if lookup fails
+                }
+
                 const messageType = body.session_id ? 'ai_chat_reopen' : 'manual_send'
                 await supabase.rpc('log_contact_template_message', {
                     p_tenant_id: body.tenant_id,
                     p_channel: 'whatsapp',
                     p_template_name: body.template_name,
                     p_template_language: body.template_language || 'ar',
-                    p_template_category: 'UTILITY', // Chat reopen templates are typically utility
+                    p_template_category: resolvedCategory,
                     p_template_params: body.template_params || {},
                     p_message_type: messageType,
                     p_phone_number: phoneNumber || null,

@@ -188,6 +188,32 @@ export const POST = withManagerContext(async (request, context) => {
             }
         }
 
+        // F05: Server-side template validation — ensure template exists and is APPROVED
+        if (message_template_id && validChannels.includes("whatsapp")) {
+            try {
+                const { data: tplData } = await supabase.rpc("get_whatsapp_template_by_name", {
+                    p_tenant_id: tenant_id,
+                    p_name: message_template_id,
+                    p_language: message_template_language || "ar",
+                })
+                const tpl = Array.isArray(tplData) ? tplData[0] : tplData
+                if (!tpl) {
+                    return NextResponse.json(
+                        { error: `قالب واتساب "${message_template_id}" غير موجود. تأكد من مزامنة القوالب من Meta أولاً.` },
+                        { status: 400 }
+                    )
+                }
+                if (tpl.status !== "APPROVED") {
+                    return NextResponse.json(
+                        { error: `قالب واتساب "${message_template_id}" غير معتمد (الحالة: ${tpl.status}). يجب اعتماده من Meta أولاً.` },
+                        { status: 400 }
+                    )
+                }
+            } catch {
+                // Template validation RPC may not exist yet — skip gracefully
+            }
+        }
+
         const { data, error } = await supabase.rpc("create_broadcast", {
             p_tenant_id: tenant_id,
             p_name: name,
@@ -198,7 +224,7 @@ export const POST = withManagerContext(async (request, context) => {
             p_audience_filter: audience_filter || {},
             p_subject: subject || null,
             p_message_template_id: message_template_id || null,
-            p_message_template_params: message_template_params || [],
+            p_message_template_params: message_template_params || {},
             p_schedule_type: schedule_type,
             p_scheduled_at: scheduled_at || null,
             p_timezone: timezone,
