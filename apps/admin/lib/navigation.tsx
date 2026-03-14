@@ -97,26 +97,21 @@ export const supportManagerNavigation: NavigationItem[] = [
     href: "/manager-tickets",
     icon: Ticket,
   },
-  {
-    label: "الفريق",
-    href: "/manager-team",
-    icon: Users2,
-  },
   // {
   //   label: "قاعدة المعرفة",
   //   href: "/knowledge-base",
   //   icon: BookOpen,
-  // },
-  // {
-  //   label: "المحادثات",
-  //   href: "/manager-conversations",
-  //   icon: MessageSquare,
   // },
   {
     label: "محادثات الذكاء الاصطناعي",
     href: "/manager-ai-conversations",
     icon: Bot,
     status: "experimental",
+  },
+    {
+    label: "جهات اتصال سوشل ميديا",
+    href: "/manager-social-contacts",
+    icon: Contact2,
   },
   {
     label: "الرسائل الجماعية",
@@ -130,15 +125,15 @@ export const supportManagerNavigation: NavigationItem[] = [
     status: "new",
   },
   {
-    label: "جهات اتصال سوشل ميديا",
-    href: "/manager-social-contacts",
-    icon: Contact2,
-  },
-  {
     label: "العملاء",
     href: "/manager-customers",
     icon: UserCircle,
     status: "new",
+  },
+    {
+    label: "الفريق",
+    href: "/manager-team",
+    icon: Users2,
   },
   {
     label: "قوائم الاتصال",
@@ -180,11 +175,11 @@ export const supportManagerNavigation: NavigationItem[] = [
   //   href: "/manager-sla-analytics",
   //   icon: Timer,
   // },
-  {
-    label: "التحليلات",
-    href: "/manager-analytics",
-    icon: BarChart3,
-  },
+  // {
+  //   label: "التحليلات",
+  //   href: "/manager-analytics",
+  //   icon: BarChart3,
+  // },
   // TEMPORARILY HIDDEN: Social media integrations until production ready
   // {
   //   label: "واتساب",

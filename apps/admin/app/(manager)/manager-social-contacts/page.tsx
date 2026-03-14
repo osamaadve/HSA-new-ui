@@ -1096,6 +1096,22 @@ export default function SocialContactsPage() {
                                     <MessageSquare className="h-4 w-4 ml-2" />
                                     عرض المحادثات
                                 </Button>
+                                <Button size="sm" variant="outline" onClick={() => {
+                                    setDetailOpen(false)
+                                    const searchTerm = detailContact.display_name || detailContact.platform_identifier || ''
+                                    router.push(`/manager-tickets?search=${encodeURIComponent(searchTerm)}`)
+                                }}>
+                                    <Eye className="h-4 w-4 ml-2" />
+                                    عرض التذاكر
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => {
+                                    setDetailOpen(false)
+                                    const searchTerm = detailContact.display_name || detailContact.platform_identifier || ''
+                                    router.push(`/manager-customers?search=${encodeURIComponent(searchTerm)}`)
+                                }}>
+                                    <Users className="h-4 w-4 ml-2" />
+                                    ملف العميل
+                                </Button>
                             </div>
                         </div>
                     )}

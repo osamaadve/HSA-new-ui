@@ -14,13 +14,16 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { MotionDiv } from '@/components/lazy'
-import { useRouter } from 'next/navigation'
+import { Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
     RefreshCw, Search,
     UserPlus, AlertTriangle, Clock,
     CheckCircle2, XCircle, Loader2,
-    BarChart3, List
+    BarChart3, List, MessageSquare
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
@@ -50,20 +53,30 @@ interface Ticket {
     created_at: string
     updated_at: string
     sla_deadline?: string
+    response_due_at?: string
+    resolution_due_at?: string
+    first_response_at?: string
     is_escalated?: boolean
+    escalation_count?: number
+    priority_id?: string
     priority_name?: string
     priority_level?: number
     priority_color?: string
+    category_id?: string
     category_name?: string
     assignee_id?: string
     assignee_name?: string
+    requester_id?: string
     requester_name?: string
+    team_id?: string
     team_name?: string
-    // NEW: Civil Services fields
+    // Civil Services fields
     district_id?: string
     district_name?: string
     service_catalog_id?: string
     service_name?: string
+    // AI/Social platform linkage
+    chat_session_id?: string
 }
 
 interface DashboardData {
@@ -86,8 +99,33 @@ const statusConfig = {
     closed: { label: 'مغلقة', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: XCircle },
 }
 
-export default function ManagerTicketsPage() {
+// Conversation type for the conversations tab
+interface Conversation {
+    id: string
+    ticket_id: string
+    ticket_number: string
+    subject: string
+    status: 'active' | 'pending' | 'resolved'
+    customer: { id: string; name: string; email: string }
+    assignee?: { id: string; name: string; team_name?: string }
+    team_name?: string
+    last_message: string
+    last_message_at: string
+    message_count: number
+    priority: string
+}
+
+const convStatusConfig = {
+    active: { label: 'نشطة', color: 'bg-emerald-500', bgLight: 'bg-emerald-50' },
+    pending: { label: 'معلقة', color: 'bg-amber-500', bgLight: 'bg-amber-50' },
+    resolved: { label: 'محلولة', color: 'bg-slate-400', bgLight: 'bg-slate-50' },
+}
+
+function ManagerTicketsPageContent() {
     const { businessHours } = useBusinessHours()
+    const searchParams = useSearchParams()
+    const initialTab = searchParams.get('tab') || 'tickets'
+
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -114,6 +152,12 @@ export default function ManagerTicketsPage() {
     // Ticket detail modal state
     const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
     const [detailModalOpen, setDetailModalOpen] = useState(false)
+
+    // Conversations tab state
+    const [conversations, setConversations] = useState<Conversation[]>([])
+    const [loadingConversations, setLoadingConversations] = useState(false)
+    const [convSearchQuery, setConvSearchQuery] = useState('')
+    const [convStatusFilter, setConvStatusFilter] = useState<string>('all')
 
     const loadTickets = useCallback(async (isRefresh = false) => {
         try {
@@ -274,9 +318,54 @@ export default function ManagerTicketsPage() {
         return { open, inProgress, escalated, unassigned }
     }, [tickets])
 
+    // Load conversations for the conversations tab
+    const loadConversations = useCallback(async () => {
+        try {
+            setLoadingConversations(true)
+            const params = new URLSearchParams()
+            if (convStatusFilter !== 'all') params.set('status', convStatusFilter)
+            if (convSearchQuery) params.set('search', convSearchQuery)
+            params.set('limit', '50')
+
+            const response = await fetch(`/api/manager/conversations?${params}`)
+            if (response.ok) {
+                const data = await response.json()
+                setConversations(data.data || [])
+            }
+        } catch (error) {
+            console.error('Error loading conversations:', error)
+        } finally {
+            setLoadingConversations(false)
+        }
+    }, [convStatusFilter, convSearchQuery])
+
+    // Filtered conversations for search
+    const filteredConversations = useMemo(() => {
+        if (!convSearchQuery) return conversations
+        const q = convSearchQuery.toLowerCase()
+        return conversations.filter(c =>
+            c.subject.toLowerCase().includes(q) ||
+            c.customer.name.toLowerCase().includes(q) ||
+            c.ticket_number.toLowerCase().includes(q)
+        )
+    }, [conversations, convSearchQuery])
+
+    const formatTime = (dateStr: string) => {
+        const date = new Date(dateStr)
+        const now = new Date()
+        const diff = now.getTime() - date.getTime()
+        const minutes = Math.floor(diff / 60000)
+        const hours = Math.floor(minutes / 60)
+        if (minutes < 1) return 'الآن'
+        if (minutes < 60) return `منذ ${minutes} د`
+        if (hours < 24) return `منذ ${hours} س`
+        return date.toLocaleDateString('ar-SA', { month: 'short', day: 'numeric' })
+    }
+
     const handleRefreshAll = () => {
         loadTickets(true)
         loadDashboard()
+        loadConversations()
     }
 
     return (
@@ -306,15 +395,21 @@ export default function ManagerTicketsPage() {
                 </div>
             </div>
 
-            <Tabs defaultValue="dashboard" className="space-y-6">
-                <TabsList className="grid w-full max-w-[400px] grid-cols-2">
-                    <TabsTrigger value="dashboard" className="gap-2">
-                        <BarChart3 className="h-4 w-4" />
-                        التحليلات والمؤشرات
-                    </TabsTrigger>
+            <Tabs defaultValue={initialTab} className="space-y-6" onValueChange={(val) => {
+                if (val === 'conversations' && conversations.length === 0) loadConversations()
+            }}>
+                <TabsList className="grid w-full max-w-[600px] grid-cols-3">
                     <TabsTrigger value="tickets" className="gap-2">
                         <List className="h-4 w-4" />
                         قائمة التذاكر
+                    </TabsTrigger>
+                    <TabsTrigger value="conversations" className="gap-2">
+                        <MessageSquare className="h-4 w-4" />
+                        المحادثات
+                    </TabsTrigger>
+                    <TabsTrigger value="dashboard" className="gap-2">
+                        <BarChart3 className="h-4 w-4" />
+                        التحليلات
                     </TabsTrigger>
                 </TabsList>
 
@@ -511,6 +606,115 @@ export default function ManagerTicketsPage() {
                         </CardContent>
                     </Card>
                 </TabsContent>
+
+                {/* ============ CONVERSATIONS TAB ============ */}
+                <TabsContent value="conversations" className="space-y-6">
+                    {/* Search & Filter */}
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex flex-wrap items-center gap-4">
+                                <div className="relative flex-1 min-w-[250px]">
+                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        placeholder="بحث بالموضوع أو اسم العميل أو رقم التذكرة..."
+                                        value={convSearchQuery}
+                                        onChange={(e) => setConvSearchQuery(e.target.value)}
+                                        className="pr-10"
+                                    />
+                                </div>
+                                <div className="flex gap-2">
+                                    {['all', 'active', 'pending', 'resolved'].map(status => (
+                                        <Button
+                                            key={status}
+                                            variant={convStatusFilter === status ? 'default' : 'outline'}
+                                            size="sm"
+                                            onClick={() => {
+                                                setConvStatusFilter(status)
+                                                setTimeout(() => loadConversations(), 0)
+                                            }}
+                                        >
+                                            {status === 'all' ? 'الكل' : convStatusConfig[status as keyof typeof convStatusConfig]?.label}
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Conversations Grid */}
+                    {loadingConversations ? (
+                        <div className="flex items-center justify-center py-16">
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : filteredConversations.length === 0 ? (
+                        <Card>
+                            <CardContent className="flex flex-col items-center justify-center py-16">
+                                <MessageSquare className="h-16 w-16 text-muted-foreground/30 mb-4" />
+                                <p className="text-lg font-medium">لا توجد محادثات</p>
+                                <p className="text-sm text-muted-foreground">جرب تغيير الفلاتر أو البحث</p>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {filteredConversations.map((conv) => (
+                                <Card
+                                    key={conv.id}
+                                    className="cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5"
+                                    onClick={() => {
+                                        setSelectedTicketId(conv.ticket_id || conv.id)
+                                        setDetailModalOpen(true)
+                                    }}
+                                >
+                                    <CardContent className="p-5">
+                                        {/* Header */}
+                                        <div className="flex items-start gap-3 mb-3">
+                                            <Avatar className="h-10 w-10">
+                                                <AvatarFallback className="bg-primary/10 text-primary">
+                                                    {conv.customer.name.charAt(0)}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center justify-between mb-0.5">
+                                                    <h3 className="font-semibold text-sm truncate">{conv.customer.name}</h3>
+                                                    <span className="text-[10px] text-muted-foreground shrink-0 mr-2">
+                                                        {formatTime(conv.last_message_at)}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-muted-foreground">#{conv.ticket_number}</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Subject */}
+                                        <p className="font-medium text-sm mb-2 line-clamp-1">{conv.subject}</p>
+
+                                        {/* Last Message */}
+                                        <p className="text-xs text-muted-foreground line-clamp-2 mb-3 min-h-[32px]">
+                                            {conv.last_message || 'لا توجد رسائل'}
+                                        </p>
+
+                                        {/* Footer */}
+                                        <div className="flex items-center justify-between pt-2.5 border-t">
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="outline" className={cn('text-xs', convStatusConfig[conv.status]?.bgLight)}>
+                                                    <span className={cn('mr-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
+                                                    {convStatusConfig[conv.status]?.label}
+                                                </Badge>
+                                                <Badge variant="secondary" className="text-xs">
+                                                    {conv.message_count} رسالة
+                                                </Badge>
+                                            </div>
+                                            {conv.assignee && (
+                                                <p className="text-xs text-muted-foreground truncate max-w-[100px]">
+                                                    {conv.assignee.name}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    )}
+                </TabsContent>
             </Tabs>
 
             {/* Ticket Detail Modal - Accessible from anywhere */}
@@ -524,5 +728,14 @@ export default function ManagerTicketsPage() {
                 onUpdate={() => loadTickets()}
             />
         </MotionDiv>
+    )
+}
+
+// Wrapper with Suspense for useSearchParams
+export default function ManagerTicketsPage() {
+    return (
+        <Suspense fallback={<div className="flex items-center justify-center h-[50vh]"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+            <ManagerTicketsPageContent />
+        </Suspense>
     )
 }

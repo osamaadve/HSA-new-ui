@@ -49,21 +49,33 @@ interface Ticket {
     subject: string
     status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
     source?: string
+    priority_id?: string
     priority_name?: string
     priority_level?: number
     priority_color?: string
+    category_id?: string
     category_name?: string
     assignee_id?: string
     assignee_name?: string
+    requester_id?: string
     requester_name?: string
+    team_id?: string
+    team_name?: string
     sla_deadline?: string
+    response_due_at?: string
+    resolution_due_at?: string
+    first_response_at?: string
     is_escalated?: boolean
+    escalation_count?: number
     created_at: string
-    // NEW: Civil Services fields
+    updated_at?: string
+    // Civil Services fields
     district_id?: string
     district_name?: string
     service_catalog_id?: string
     service_name?: string
+    // AI/Social platform linkage
+    chat_session_id?: string
 }
 
 interface TicketsTableProps {

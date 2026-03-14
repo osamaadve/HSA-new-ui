@@ -1,24 +1,22 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { StatusHistoryTimeline } from "@/components/tickets/status-history-timeline"
 import { TransferHistory } from "@/components/manager/transfer-history"
 import { MotionDiv, AnimatePresence } from "@/components/lazy"
 import {
     X, Users, User, Tag, Calendar, MessageSquare, Bot,
-    AlertTriangle, CheckCircle2, Loader2, ChevronLeft, ExternalLink,
-    Lock, Send, ArrowUpRight, Timer, History
+    AlertTriangle, CheckCircle2, Loader2, ExternalLink,
+    ArrowUpRight, Timer, History
 } from "lucide-react"
-import { format, formatDistanceToNow, isPast, differenceInHours } from "date-fns"
+import { format, isPast, differenceInHours } from "date-fns"
 import { ar } from "date-fns/locale"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/components/ui/use-toast"
 import { cn } from "@/lib/utils"
 import { useRouter } from "next/navigation"
@@ -28,18 +26,6 @@ import { calculateBusinessHoursSLA, BusinessHoursConfig } from "@/lib/utils/busi
 // =====================================================
 // Types
 // =====================================================
-interface Message {
-    id: string
-    content: string
-    is_internal: boolean
-    sender: {
-        id: string
-        name: string
-        role: 'customer' | 'agent' | 'manager'
-        avatar_url?: string
-    }
-    created_at: string
-}
 
 interface EscalationHistory {
     id: string
@@ -143,6 +129,11 @@ interface TicketDetail {
 
     // AI/Social platform linkage
     chat_session_id?: string | null
+    whatsapp_contact_id?: string | null
+    messenger_contact_id?: string | null
+    instagram_contact_id?: string | null
+    telegram_contact_id?: string | null
+    tiktok_contact_id?: string | null
     metadata?: Record<string, unknown> | null
 
     // Lifecycle
@@ -225,10 +216,6 @@ function getSlaStatus(
     return { status: 'ok', label: `${hoursRemaining}س متبقية`, color: 'text-emerald-500' }
 }
 
-function getInitials(name: string): string {
-    if (!name) return '?'
-    return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
-}
 
 function formatDateTime(date: string | null | undefined): string {
     if (!date) return '-'
@@ -289,7 +276,14 @@ function normalizeTicket(data: Record<string, any>): TicketDetail {
         status: data.status || data.ticket_status,
         source: data.source || 'web',
         tags: data.tags || [],
+        
+        // AI/Social platform linkage
         chat_session_id: data.chat_session_id || null,
+        whatsapp_contact_id: data.whatsapp_contact_id || null,
+        messenger_contact_id: data.messenger_contact_id || null,
+        instagram_contact_id: data.instagram_contact_id || null,
+        telegram_contact_id: data.telegram_contact_id || null,
+        tiktok_contact_id: data.tiktok_contact_id || null,
         metadata: data.metadata || null,
 
         // Priority
@@ -350,19 +344,14 @@ function normalizeTicket(data: Record<string, any>): TicketDetail {
 // =====================================================
 // Main Component
 // =====================================================
-export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketDetailModalProps) {
+export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModalProps) {
     const router = useRouter()
     const { toast } = useToast()
     const { businessHours } = useBusinessHours()
     const [ticket, setTicket] = useState<TicketDetail | null>(null)
     const [loading, setLoading] = useState(false)
-    const [messages, setMessages] = useState<Message[]>([])
-    const [loadingMessages, setLoadingMessages] = useState(false)
     const [escalationHistory, setEscalationHistory] = useState<EscalationHistory[]>([])
     const [loadingEscalation, setLoadingEscalation] = useState(false)
-    const [noteContent, setNoteContent] = useState('')
-    const [sendingNote, setSendingNote] = useState(false)
-    const messagesEndRef = useRef<HTMLDivElement>(null)
 
     const fetchTicketDetail = useCallback(async () => {
         if (!ticketId) return
@@ -394,27 +383,6 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
         }
     }, [ticketId, toast])
 
-    const fetchMessages = useCallback(async () => {
-        if (!ticketId) return
-
-        try {
-            setLoadingMessages(true)
-            const response = await fetch(`/api/manager/conversations/${ticketId}`)
-
-            if (!response.ok) {
-                console.log("Failed to fetch messages")
-                return
-            }
-
-            const result = await response.json()
-            setMessages(result.messages || [])
-        } catch (error) {
-            console.error("Error fetching messages:", error)
-        } finally {
-            setLoadingMessages(false)
-        }
-    }, [ticketId])
-
     const fetchEscalationHistory = useCallback(async () => {
         if (!ticketId) return
 
@@ -437,54 +405,12 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
         }
     }, [ticketId])
 
-    const sendInternalNote = async () => {
-        if (!noteContent.trim() || !ticketId) return
-
-        setSendingNote(true)
-        try {
-            const newNote: Message = {
-                id: `note-${Date.now()}`,
-                content: noteContent,
-                is_internal: true,
-                sender: {
-                    id: 'manager',
-                    name: 'المدير',
-                    role: 'manager',
-                },
-                created_at: new Date().toISOString()
-            }
-            setMessages(prev => [...prev, newNote])
-            setNoteContent('')
-
-            try {
-                await fetch(`/api/manager/conversations/${ticketId}/note`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ content: noteContent })
-                })
-            } catch {
-                // API might not be implemented
-            }
-        } finally {
-            setSendingNote(false)
-        }
-    }
-
     useEffect(() => {
         if (open && ticketId) {
             fetchTicketDetail()
-            fetchMessages()
             fetchEscalationHistory()
         }
-    }, [open, ticketId, fetchTicketDetail, fetchMessages, fetchEscalationHistory])
-
-    useEffect(() => {
-        if (open && messages.length > 0) {
-            setTimeout(() => {
-                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-            }, 100)
-        }
-    }, [messages, open])
+    }, [open, ticketId, fetchTicketDetail, fetchEscalationHistory])
 
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
@@ -497,12 +423,8 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
     const responseSla = getSlaStatus(ticket?.response_due_at ?? null, !!ticket?.first_response_at, businessHours)
     const resolutionSla = getSlaStatus(ticket?.resolution_due_at ?? null, !!ticket?.resolved_at, businessHours)
 
-    const goToConversations = () => {
-        if (ticketId) {
-            router.push('/manager-conversations')
-            onClose()
-        }
-    }
+    // Determine if ticket was created from a social media platform
+    const isSocialSource = ticket?.source && ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok'].includes(ticket.source)
 
     return (
         <AnimatePresence>
@@ -513,28 +435,28 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black/50 z-40"
+                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40"
                         onClick={onClose}
                     />
 
-                    {/* Slide-over Panel */}
+                    {/* Centered Modal Panel */}
                     <MotionDiv
-                        initial={{ x: '100%' }}
-                        animate={{ x: 0 }}
-                        exit={{ x: '100%' }}
-                        transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                        className="fixed left-0 top-0 h-full w-full max-w-2xl bg-background border-r shadow-2xl z-50 flex flex-col"
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                        className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+                    >
+                      <div
+                        className="w-[95vw] max-w-4xl h-[90vh] bg-background rounded-xl shadow-2xl flex flex-col overflow-hidden pointer-events-auto"
                     >
                         {loading ? (
                             <TicketDetailSkeleton />
                         ) : ticket ? (
                             <>
                                 {/* Header */}
-                                <div className="flex items-start justify-between p-4 border-b bg-muted/30">
+                                <div className="flex items-start justify-between p-4 border-b bg-gradient-to-l from-muted/50 to-background">
                                     <div className="flex items-center gap-3">
-                                        <Button variant="ghost" size="icon" onClick={onClose}>
-                                            <ChevronLeft className="h-5 w-5" />
-                                        </Button>
                                         <div>
                                             <div className="flex items-center gap-2 mb-1">
                                                 <h2 className="text-lg font-bold">
@@ -593,11 +515,30 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
 
                                         {/* Parties Section - Requester & Assignee */}
                                         <div className="grid grid-cols-2 gap-4">
-                                            {/* Requester */}
-                                            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                                                <div className="flex items-center gap-2 mb-2">
-                                                    <User className="h-4 w-4 text-blue-600" />
-                                                    <span className="text-xs font-medium text-blue-600">مقدم الطلب</span>
+                                            {/* Requester - Clickable to customer profile */}
+                                            <div
+                                                className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors group"
+                                                onClick={() => {
+                                                    const searchTerm = ticket.requester_email || ticket.requester_name || ''
+                                                    if (isSocialSource) {
+                                                        router.push(`/manager-social-contacts?search=${encodeURIComponent(searchTerm)}`)
+                                                    } else {
+                                                        router.push(`/manager-customers?search=${encodeURIComponent(searchTerm)}`)
+                                                    }
+                                                    onClose()
+                                                }}
+                                            >
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <User className="h-4 w-4 text-blue-600" />
+                                                        <span className="text-xs font-medium text-blue-600">مقدم الطلب</span>
+                                                        {isSocialSource && ticket.source && (
+                                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
+                                                                {ticket.source}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <ExternalLink className="h-3 w-3 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                 </div>
                                                 <p className="font-semibold text-sm">
                                                     {ticket.requester_name && ticket.requester_name !== ticket.requester_email
@@ -607,13 +548,32 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                                 {ticket.requester_name && ticket.requester_email && ticket.requester_name !== ticket.requester_email && (
                                                     <p className="text-xs text-muted-foreground mt-1">{ticket.requester_email}</p>
                                                 )}
+                                                <p className="text-[10px] text-blue-500 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    {isSocialSource ? 'عرض بيانات الاتصال ←' : 'عرض ملف العميل ←'}
+                                                </p>
                                             </div>
 
-                                            {/* Assignee */}
-                                            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
-                                                <div className="flex items-center gap-2 mb-2">
-                                                    <Users className="h-4 w-4 text-emerald-600" />
-                                                    <span className="text-xs font-medium text-emerald-600">المكلف</span>
+                                            {/* Assignee - Clickable to agent tickets */}
+                                            <div
+                                                className={cn(
+                                                    "p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800",
+                                                    ticket.assignee_id && "cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-colors group"
+                                                )}
+                                                onClick={() => {
+                                                    if (ticket.assignee_id) {
+                                                        router.push(`/manager-tickets?assignee=${ticket.assignee_id}`)
+                                                        onClose()
+                                                    }
+                                                }}
+                                            >
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <Users className="h-4 w-4 text-emerald-600" />
+                                                        <span className="text-xs font-medium text-emerald-600">المكلف</span>
+                                                    </div>
+                                                    {ticket.assignee_id && (
+                                                        <ExternalLink className="h-3 w-3 text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    )}
                                                 </div>
                                                 {ticket.assignee_id ? (
                                                     <>
@@ -628,6 +588,9 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                                         {ticket.team_name && (
                                                             <p className="text-xs text-emerald-600 mt-1">فريق: {ticket.team_name}</p>
                                                         )}
+                                                        <p className="text-[10px] text-emerald-500 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            عرض تذاكر الموظف ←
+                                                        </p>
                                                     </>
                                                 ) : (
                                                     <p className="text-sm text-muted-foreground">غير معين</p>
@@ -794,40 +757,6 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                             </>
                                         )}
 
-                                        {/* Linked AI Conversation */}
-                                        {ticket.chat_session_id && (
-                                            <>
-                                                <Separator />
-                                                <div className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800">
-                                                    <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-2">
-                                                            <Bot className="h-4 w-4 text-violet-600" />
-                                                            <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
-                                                                محادثة مرتبطة مع المساعد الذكي
-                                                            </span>
-                                                        </div>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="text-xs gap-1 text-violet-600"
-                                                            onClick={() => {
-                                                                router.push(`/manager-ai-conversations?session=${ticket.chat_session_id}`)
-                                                                onClose()
-                                                            }}
-                                                        >
-                                                            <ExternalLink className="h-3 w-3" />
-                                                            عرض المحادثة
-                                                        </Button>
-                                                    </div>
-                                                    {ticket.source && !['web', 'chat', 'email', 'api', 'phone'].includes(ticket.source) && (
-                                                        <p className="text-xs text-muted-foreground mt-1">
-                                                            تم إنشاء هذه التذكرة من محادثة عبر {ticket.source === 'whatsapp' ? 'واتساب' : ticket.source === 'messenger' ? 'ماسنجر' : ticket.source === 'instagram' ? 'انستغرام' : ticket.source === 'telegram' ? 'تليجرام' : ticket.source === 'tiktok' ? 'تيك توك' : ticket.source}
-                                                        </p>
-                                                    )}
-                                                </div>
-                                            </>
-                                        )}
-
                                         {/* Escalation History */}
                                         {(ticket.is_escalated || escalationHistory.length > 0) && (
                                             <>
@@ -899,146 +828,72 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
 
                                         <Separator />
 
-                                        {/* Messages Section */}
+                                        {/* Conversation Links Section */}
                                         <div>
-                                            <div className="flex items-center justify-between mb-3">
-                                                <h3 className="font-semibold text-sm flex items-center gap-2">
-                                                    <MessageSquare className="h-4 w-4" />
-                                                    المحادثة ({messages.length})
-                                                </h3>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="text-xs gap-1"
-                                                    onClick={goToConversations}
-                                                >
-                                                    <ExternalLink className="h-3 w-3" />
-                                                    عرض الكل
-                                                </Button>
-                                            </div>
-
-                                            {/* Messages List */}
-                                            <div className="bg-muted/30 rounded-lg p-3 max-h-[250px] overflow-y-auto">
-                                                {loadingMessages ? (
-                                                    <div className="flex items-center justify-center py-6">
-                                                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                                                    </div>
-                                                ) : messages.length === 0 ? (
-                                                    <p className="text-sm text-muted-foreground text-center py-6">
-                                                        لا توجد رسائل بعد
-                                                    </p>
-                                                ) : (
-                                                    <div className="space-y-3">
-                                                        {messages.map((message) => (
-                                                            <div
-                                                                key={message.id}
-                                                                className={cn(
-                                                                    'flex gap-2',
-                                                                    message.sender.role === 'customer' ? 'flex-row' : 'flex-row-reverse'
-                                                                )}
-                                                            >
-                                                                <Avatar className="h-7 w-7 shrink-0">
-                                                                    <AvatarImage src={message.sender.avatar_url} />
-                                                                    <AvatarFallback className={cn(
-                                                                        'text-xs',
-                                                                        message.sender.role === 'customer'
-                                                                            ? 'bg-muted text-muted-foreground'
-                                                                            : 'bg-primary/10 text-primary'
-                                                                    )}>
-                                                                        {getInitials(message.sender.name)}
-                                                                    </AvatarFallback>
-                                                                </Avatar>
-                                                                <div className={cn(
-                                                                    'max-w-[75%]',
-                                                                    message.sender.role !== 'customer' && 'text-left'
-                                                                )}>
-                                                                    <div className={cn(
-                                                                        'rounded-xl p-2.5 text-sm',
-                                                                        message.is_internal
-                                                                            ? 'bg-amber-100 dark:bg-amber-900/30 border border-amber-300'
-                                                                            : message.sender.role === 'customer'
-                                                                                ? 'bg-white dark:bg-card shadow-sm'
-                                                                                : 'bg-primary text-primary-foreground'
-                                                                    )}>
-                                                                        {message.is_internal && (
-                                                                            <div className="flex items-center gap-1 mb-1 text-xs text-amber-700 dark:text-amber-400">
-                                                                                <Lock className="h-3 w-3" />
-                                                                                <span>ملاحظة داخلية</span>
-                                                                            </div>
-                                                                        )}
-                                                                        <p className="whitespace-pre-wrap text-xs">{message.content}</p>
-                                                                    </div>
-                                                                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground px-1">
-                                                                        <span>{message.sender.name}</span>
-                                                                        <span>•</span>
-                                                                        <span>
-                                                                            {formatDistanceToNow(new Date(message.created_at), {
-                                                                                addSuffix: true,
-                                                                                locale: ar
-                                                                            })}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
+                                            <h3 className="font-semibold text-sm flex items-center gap-2 mb-3">
+                                                <MessageSquare className="h-4 w-4" />
+                                                المحادثات
+                                            </h3>
+                                            <div className="space-y-2">
+                                                {/* AI Social Chat Link - for tickets created from social platforms */}
+                                                {isSocialSource && ticket.chat_session_id && (
+                                                    <div
+                                                        className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 cursor-pointer hover:bg-violet-100 dark:hover:bg-violet-900/30 transition-colors"
+                                                        onClick={() => {
+                                                            router.push(`/manager-ai-conversations?session=${ticket.chat_session_id}`)
+                                                            onClose()
+                                                        }}
+                                                    >
+                                                        <div className="flex items-center justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <Bot className="h-4 w-4 text-violet-600" />
+                                                                <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                                                                    محادثة المساعد الذكي
+                                                                </span>
+                                                                <Badge variant="outline" className="text-xs bg-violet-100 dark:bg-violet-900/40 border-violet-300">
+                                                                    {ticket.source === 'whatsapp' ? 'واتساب' : ticket.source === 'messenger' ? 'ماسنجر' : ticket.source === 'instagram' ? 'انستغرام' : ticket.source === 'telegram' ? 'تليجرام' : ticket.source === 'tiktok' ? 'تيك توك' : ticket.source}
+                                                                </Badge>
                                                             </div>
-                                                        ))}
-                                                        <div ref={messagesEndRef} />
+                                                            <ExternalLink className="h-4 w-4 text-violet-500" />
+                                                        </div>
+                                                        <p className="text-xs text-muted-foreground mt-1">
+                                                            عرض محادثة الذكاء الاصطناعي التي أنشئت منها هذه التذكرة
+                                                        </p>
                                                     </div>
                                                 )}
-                                            </div>
 
-                                            {/* Internal Note Input */}
-                                            <div className="mt-3">
-                                                <div className="flex items-center gap-2 mb-2">
-                                                    <Lock className="h-3 w-3 text-amber-600" />
-                                                    <span className="text-xs text-amber-600 font-medium">إضافة ملاحظة داخلية</span>
-                                                </div>
-                                                <div className="flex gap-2">
-                                                    <Textarea
-                                                        placeholder="اكتب ملاحظة داخلية للفريق..."
-                                                        value={noteContent}
-                                                        onChange={(e) => setNoteContent(e.target.value)}
-                                                        className="min-h-[50px] text-sm resize-none"
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter' && !e.shiftKey) {
-                                                                e.preventDefault()
-                                                                sendInternalNote()
-                                                            }
-                                                        }}
-                                                    />
-                                                    <Button
-                                                        size="icon"
-                                                        onClick={sendInternalNote}
-                                                        disabled={!noteContent.trim() || sendingNote}
-                                                        className="h-[50px] w-[50px]"
-                                                    >
-                                                        {sendingNote ? (
-                                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                                        ) : (
-                                                            <Send className="h-4 w-4" />
-                                                        )}
-                                                    </Button>
+                                                {/* Internal Conversations Link - for all tickets */}
+                                                <div
+                                                    className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
+                                                    onClick={() => {
+                                                        router.push('/manager-tickets?tab=conversations')
+                                                        onClose()
+                                                    }}
+                                                >
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex items-center gap-2">
+                                                            <MessageSquare className="h-4 w-4 text-blue-600" />
+                                                            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                                                                المحادثات الداخلية
+                                                            </span>
+                                                        </div>
+                                                        <ExternalLink className="h-4 w-4 text-blue-500" />
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground mt-1">
+                                                        عرض رسائل التذكرة والملاحظات الداخلية
+                                                    </p>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                 </ScrollArea>
-
-                                {/* Footer */}
-                                <div className="p-3 border-t bg-muted/30">
-                                    <Button
-                                        className="w-full gap-2"
-                                        onClick={goToConversations}
-                                    >
-                                        <MessageSquare className="h-4 w-4" />
-                                        الانتقال للمحادثات
-                                    </Button>
-                                </div>
                             </>
                         ) : (
                             <div className="flex-1 flex items-center justify-center">
                                 <p className="text-muted-foreground">التذكرة غير موجودة</p>
                             </div>
                         )}
+                      </div>
                     </MotionDiv>
                 </>
             )

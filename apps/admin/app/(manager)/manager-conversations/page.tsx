@@ -725,6 +725,20 @@ export default function ConversationMonitoringPage() {
                                     <div className="flex items-center justify-center h-full">
                                         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
                                     </div>
+                                ) : messages.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center h-full text-center">
+                                        <MessageSquare className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                                        <p className="text-sm font-medium text-muted-foreground">لا توجد رسائل بعد</p>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            أضف ملاحظة داخلية لبدء المحادثة
+                                        </p>
+                                        {selectedConversation.subject && (
+                                            <div className="mt-4 p-3 bg-muted/50 rounded-lg max-w-md">
+                                                <p className="text-xs text-muted-foreground mb-1">موضوع التذكرة:</p>
+                                                <p className="text-sm">{selectedConversation.subject}</p>
+                                            </div>
+                                        )}
+                                    </div>
                                 ) : (
                                     <>
                                         {messages.map((message) => {

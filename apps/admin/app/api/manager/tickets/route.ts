@@ -57,25 +57,12 @@ export const GET = withManagerContext(async (request, context) => {
       )
     }
 
-    // Get total count for pagination
-    const { data: countResult, error: countError } = await supabase.rpc('count_tickets', {
-      p_tenant_id: context.tenantId,
-      p_user_id: context.userId,
-      p_user_role: context.userRole,
-      p_filters: {
-        status: status || undefined,
-        priority: priority || undefined,
-        search: search || undefined,
-        district: district || undefined,
-        source: source || undefined,
-      }
-    })
-
-    const total = countError ? tickets?.length || 0 : (countResult || 0)
+    // Get total count from first ticket row (list_tickets returns total_count via COUNT(*) OVER())
+    const total = tickets?.[0]?.total_count || 0
 
     // Map database fields to expected frontend format
     // Note: list_tickets RPC returns ticket_id instead of id, and ticket_status instead of status
-    const mappedTickets = (tickets || []).map(({ ticket_id, ticket_status, ...ticket }: { total_count: number; ticket_id: string; ticket_status: string; [key: string]: unknown }) => ({
+    const mappedTickets = (tickets || []).map(({ ticket_id, ticket_status, total_count, ...ticket }: { total_count: number; ticket_id: string; ticket_status: string; [key: string]: unknown }) => ({
       id: ticket_id,
       status: ticket_status,
       ...ticket

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import {
   MessageSquare, Search, RefreshCw, ChevronDown, ChevronLeft, ChevronRight,
   Clock, Bot, User, Shield, Send, X, AlertTriangle, Download, Ticket,
@@ -205,8 +206,13 @@ function DeliveryStatusIcon({ status }: { status: string | null }) {
 // MAIN PAGE COMPONENT
 // =====================================================
 
-export default function AIConversationsPage() {
+function AIConversationsPageContent() {
   const { toast } = useToast()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const initialSessionId = searchParams.get('session')
+  const [initialSessionHandled, setInitialSessionHandled] = useState(false)
+  
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -263,6 +269,9 @@ export default function AIConversationsPage() {
 
   // AI Quality scoring
   const [scoringMessageId, setScoringMessageId] = useState<string | null>(null)
+
+  // Linked ticket state (for showing ticket link in chat detail)
+  const [linkedTicket, setLinkedTicket] = useState<{ id: string; ticket_number: string; subject: string; status: string } | null>(null)
 
   // Takeover state
   const [takeoverActive, setTakeoverActive] = useState(false)
@@ -491,6 +500,45 @@ export default function AIConversationsPage() {
     loadTags()
   }, [])
 
+  // Auto-open conversation from URL session parameter (e.g., from ticket detail modal link)
+  useEffect(() => {
+    if (initialSessionId && !initialSessionHandled && !loading) {
+      setInitialSessionHandled(true)
+      // Directly fetch and open the conversation by session ID
+      const openSessionFromUrl = async () => {
+        try {
+          setModalOpen(true)
+          setLoadingMessages(true)
+          setMessages([])
+          
+          const response = await fetch(`/api/manager/social-conversations/${initialSessionId}`)
+          if (!response.ok) {
+            toast({
+              title: 'خطأ',
+              description: 'فشل تحميل المحادثة المطلوبة',
+              variant: 'destructive',
+            })
+            setModalOpen(false)
+            return
+          }
+
+          const data = await response.json()
+          setSelectedConversation(data.conversation || null)
+          setMessages(data.messages || [])
+
+          // Clear the session param from URL without reload
+          router.replace('/manager-ai-conversations', { scroll: false })
+        } catch (error) {
+          console.error('Error loading conversation from URL:', error)
+          setModalOpen(false)
+        } finally {
+          setLoadingMessages(false)
+        }
+      }
+      openSessionFromUrl()
+    }
+  }, [initialSessionId, initialSessionHandled, loading, router, toast])
+
   // Modal message search
   const searchMessages = useCallback(async (query: string) => {
     if (!query || query.length < 2 || !selectedConversation) {
@@ -519,6 +567,7 @@ export default function AIConversationsPage() {
     setModalSearchQuery('')
     setModalSearchResults([])
     setContactTemplateStats(null)
+    setLinkedTicket(null)
 
     try {
       const response = await fetch(`/api/manager/social-conversations/${conv.session_id}`)
@@ -537,6 +586,24 @@ export default function AIConversationsPage() {
           })
           .catch(() => { /* ignore template stats errors */ })
       }
+
+      // Check if a ticket is linked to this conversation via chat_session_id
+      fetch(`/api/manager/tickets?search=${conv.session_id}&limit=1`)
+        .then(res => res.ok ? res.json() : null)
+        .then(ticketData => {
+          const tickets = ticketData?.data || []
+          // Find ticket where chat_session_id matches
+          const linked = tickets.find((t: { chat_session_id?: string }) => t.chat_session_id === conv.session_id)
+          if (linked) {
+            setLinkedTicket({
+              id: linked.id,
+              ticket_number: linked.ticket_number,
+              subject: linked.subject,
+              status: linked.status,
+            })
+          }
+        })
+        .catch(() => { /* ignore ticket lookup errors */ })
     } catch (error) {
       console.error('Error loading conversation:', error)
       setSelectedConversation(null)
@@ -1403,6 +1470,28 @@ export default function AIConversationsPage() {
                 </div>
               </DialogHeader>
 
+              {/* Linked Ticket Banner */}
+              {linkedTicket && (
+                <div
+                  className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors"
+                  onClick={() => {
+                    setModalOpen(false)
+                    router.push(`/manager-tickets?search=${linkedTicket.ticket_number}`)
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <Ticket className="h-4 w-4 text-amber-600" />
+                    <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                      تذكرة مرتبطة: #{linkedTicket.ticket_number}
+                    </span>
+                    <span className="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]">
+                      {linkedTicket.subject}
+                    </span>
+                  </div>
+                  <span className="text-xs text-amber-500">عرض التذكرة ←</span>
+                </div>
+              )}
+
               {/* Modal Body */}
               <div className="flex-1 flex overflow-hidden">
                 {/* Messages Area */}
@@ -1961,5 +2050,14 @@ export default function AIConversationsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+// Wrapper with Suspense for useSearchParams
+export default function AIConversationsPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+      <AIConversationsPageContent />
+    </Suspense>
   )
 }

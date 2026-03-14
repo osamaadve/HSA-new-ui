@@ -13,14 +13,19 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   Users, Search, RefreshCw, ChevronLeft, ChevronRight,
   Phone, MessageCircle, Instagram, Send, Music2, Globe,
-  Ticket, MessageSquare,
+  Ticket, MessageSquare, MoreHorizontal, Bot, UserCircle,
 } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { ContactTierBadge, type ContactTier } from '@/components/contacts/ContactTierBadge'
 import { formatDistanceToNow } from 'date-fns'
 import { ar } from 'date-fns/locale'
+import { useRouter } from 'next/navigation'
 
 // =====================================================
 // TYPES
@@ -131,6 +136,7 @@ function CustomerStats({ customers, totalCount }: { customers: UnifiedCustomer[]
 
 export default function ManagerCustomersPage() {
   const { toast } = useToast()
+  const router = useRouter()
   const [customers, setCustomers] = useState<UnifiedCustomer[]>([])
   const [pagination, setPagination] = useState<Pagination>({
     page: 1, limit: 50, total_count: 0, total_pages: 0, has_next: false, has_prev: false,
@@ -266,6 +272,7 @@ export default function ManagerCustomersPage() {
                   <TableHead>الرسائل</TableHead>
                   <TableHead>التذاكر</TableHead>
                   <TableHead>آخر نشاط</TableHead>
+                  <TableHead className="w-[50px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -318,6 +325,52 @@ export default function ManagerCustomersPage() {
                       ) : (
                         <span className="text-xs text-muted-foreground">-</span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={e => e.stopPropagation()}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {customer.total_tickets > 0 && (
+                            <DropdownMenuItem onClick={() => {
+                              const searchTerm = customer.display_name || customer.user_email || customer.platform_identifier || ''
+                              router.push(`/manager-tickets?search=${encodeURIComponent(searchTerm)}`)
+                            }}>
+                              <Ticket className="h-4 w-4 ml-2" />
+                              عرض التذاكر ({customer.total_tickets})
+                            </DropdownMenuItem>
+                          )}
+                          {customer.platform !== 'portal' && (
+                            <>
+                              <DropdownMenuItem onClick={() => {
+                                const searchTerm = customer.platform_identifier || customer.display_name || ''
+                                router.push(`/manager-ai-conversations?search=${encodeURIComponent(searchTerm)}`)
+                              }}>
+                                <Bot className="h-4 w-4 ml-2" />
+                                عرض محادثات AI
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => {
+                                const searchTerm = customer.platform_identifier || customer.display_name || ''
+                                router.push(`/manager-social-contacts?search=${encodeURIComponent(searchTerm)}`)
+                              }}>
+                                <UserCircle className="h-4 w-4 ml-2" />
+                                بيانات الاتصال
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {customer.platform === 'portal' && (
+                            <DropdownMenuItem onClick={() => {
+                              router.push('/manager-tickets?tab=conversations')
+                            }}>
+                              <MessageSquare className="h-4 w-4 ml-2" />
+                              المحادثات الداخلية
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { MotionDiv, staggerContainerVariants, slideUpVariants } from '@/components/lazy'
 import {
   Ticket, Users2, Clock, CheckCircle2,
-  AlertTriangle, TrendingUp, RefreshCw, Calendar, BarChart3, MapPin, Layers
+  AlertTriangle, RefreshCw, Calendar, BarChart3, MapPin, Layers,
+  Bot, UserCircle, Contact2,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -379,6 +380,22 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         </Button>
         <Button
           variant="outline"
+          onClick={() => router.push('/manager-ai-conversations')}
+          className="gap-2"
+        >
+          <Bot className="h-4 w-4" />
+          محادثات الذكاء الاصطناعي
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => router.push('/manager-customers')}
+          className="gap-2"
+        >
+          <UserCircle className="h-4 w-4" />
+          العملاء
+        </Button>
+        <Button
+          variant="outline"
           onClick={() => router.push('/manager-team')}
           className="gap-2"
         >
@@ -387,11 +404,11 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         </Button>
         <Button
           variant="outline"
-          onClick={() => router.push('/manager-analytics')}
+          onClick={() => router.push('/manager-social-contacts')}
           className="gap-2"
         >
-          <TrendingUp className="h-4 w-4" />
-          التقارير المتقدمة
+          <Contact2 className="h-4 w-4" />
+          جهات الاتصال
         </Button>
       </MotionDiv>
     </MotionDiv>
