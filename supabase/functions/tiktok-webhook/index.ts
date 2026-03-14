@@ -318,6 +318,29 @@ async function processCommentEvent(
 
     // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
 
+    // Detect contact tier (Layer 1/2/3)
+    if (contact.user_id) {
+        contact.contact_tier = 'authenticated'
+    } else {
+        try {
+            const { data: tierData } = await supabase.rpc('get_contact_ai_tier', {
+                p_tenant_id: tenantId,
+                p_platform: 'tiktok',
+                p_contact_id: contact.contact_id as string,
+            })
+            if (tierData?.[0]) {
+                contact.contact_tier = 'recognized'
+                contact.recognized_tags = tierData[0].member_tags
+                contact.recognized_custom_fields = tierData[0].custom_fields
+            } else {
+                contact.contact_tier = 'anonymous'
+            }
+        } catch (err) {
+            console.warn('[TikTok] Tier detection failed, defaulting to anonymous:', err)
+            contact.contact_tier = 'anonymous'
+        }
+    }
+
     // Check if auto-reply is enabled
     const authSettings = config.auth_settings as Record<string, unknown> || {}
     const autoReplyEnabled = authSettings.auto_reply_enabled !== false
@@ -326,13 +349,14 @@ async function processCommentEvent(
         // Call AI for response
         try {
             const aiResponse = await callAiChat(tenantId, session?.session_id, comment.message, contact)
+            const responseText = aiResponse?.response || aiResponse?.message
             
-            if (aiResponse) {
+            if (responseText) {
                 // Reply to the comment
                 const sendResult = await provider.replyToComment(
                     comment.videoId,
                     comment.commentId,
-                    aiResponse
+                    responseText
                 )
 
                 if (sendResult.success) {
@@ -340,18 +364,48 @@ async function processCommentEvent(
                     await supabase.rpc('update_tiktok_comment_reply', {
                         p_tenant_id: tenantId,
                         p_comment_id: comment.commentId,
-                        p_reply_message: aiResponse,
+                        p_reply_message: responseText,
                         p_reply_comment_id: sendResult.messageId || null,
                     })
 
                     // Note: ai-chat-rag already stored the assistant message
                     // No duplicate storage needed
+
+                    // Handle ticket creation if suggested
+                    if (aiResponse?.ticket_suggestion?.should_create_ticket) {
+                        await handleTicketSuggestion(
+                            tenantId,
+                            schemaName,
+                            contact,
+                            aiResponse.ticket_suggestion,
+                            session?.session_id || null
+                        )
+                    }
                 } else {
                     console.error('[TikTok Webhook] Failed to send reply:', sendResult.error)
                 }
             }
         } catch (aiError) {
             console.error('[TikTok Webhook] AI chat error:', aiError)
+        }
+    }
+
+    // K3: Auto-recognize contact if enabled and currently anonymous
+    if (contact.contact_tier === 'anonymous') {
+        const autoRecConfig = (config.auth_settings as Record<string, unknown>)?.auto_conversion as Record<string, unknown> | undefined
+        const autoRecognize = autoRecConfig?.auto_recognize as Record<string, unknown> | undefined
+        if (autoRecognize?.enabled) {
+            try {
+                const { data: recognized } = await supabase.rpc('evaluate_auto_recognize', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'tiktok',
+                    p_contact_id: contact.contact_id as string,
+                    p_config: autoRecognize,
+                })
+                if (recognized) {
+                    console.log(`[TikTok] Auto-recognized contact ${contact.contact_id}`)
+                }
+            } catch { /* non-critical */ }
         }
     }
 
@@ -454,6 +508,29 @@ async function processDirectMessageEvent(
 
     // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
 
+    // Detect contact tier (Layer 1/2/3)
+    if (contact.user_id) {
+        contact.contact_tier = 'authenticated'
+    } else {
+        try {
+            const { data: tierData } = await supabase.rpc('get_contact_ai_tier', {
+                p_tenant_id: tenantId,
+                p_platform: 'tiktok',
+                p_contact_id: contact.contact_id as string,
+            })
+            if (tierData?.[0]) {
+                contact.contact_tier = 'recognized'
+                contact.recognized_tags = tierData[0].member_tags
+                contact.recognized_custom_fields = tierData[0].custom_fields
+            } else {
+                contact.contact_tier = 'anonymous'
+            }
+        } catch (err) {
+            console.warn('[TikTok] Tier detection failed, defaulting to anonymous:', err)
+            contact.contact_tier = 'anonymous'
+        }
+    }
+
     // Generate AI response and send DM
     const authSettings = config.auth_settings as Record<string, unknown> || {}
     const autoReplyEnabled = authSettings.auto_reply_enabled !== false
@@ -461,15 +538,46 @@ async function processDirectMessageEvent(
     if (autoReplyEnabled && provider) {
         try {
             const aiResponse = await callAiChat(tenantId, session?.session_id, message.text, contact)
+            const responseText = aiResponse?.response || aiResponse?.message
             
-            if (aiResponse) {
-                const sendResult = await provider.sendDirectMessage(message.senderId, aiResponse)
+            if (responseText) {
+                const sendResult = await provider.sendDirectMessage(message.senderId, responseText)
 
                 // Note: ai-chat-rag already stored the assistant message
                 // No duplicate storage needed
+
+                // Handle ticket creation if suggested
+                if (aiResponse?.ticket_suggestion?.should_create_ticket) {
+                    await handleTicketSuggestion(
+                        tenantId,
+                        schemaName,
+                        contact,
+                        aiResponse.ticket_suggestion,
+                        session?.session_id || null
+                    )
+                }
             }
         } catch (aiError) {
             console.error('[TikTok Webhook] AI chat error:', aiError)
+        }
+    }
+
+    // K3: Auto-recognize contact if enabled and currently anonymous (DM handler)
+    if (contact.contact_tier === 'anonymous') {
+        const autoRecConfig = (config.auth_settings as Record<string, unknown>)?.auto_conversion as Record<string, unknown> | undefined
+        const autoRecognize = autoRecConfig?.auto_recognize as Record<string, unknown> | undefined
+        if (autoRecognize?.enabled) {
+            try {
+                const { data: recognized } = await supabase.rpc('evaluate_auto_recognize', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'tiktok',
+                    p_contact_id: contact.contact_id as string,
+                    p_config: autoRecognize,
+                })
+                if (recognized) {
+                    console.log(`[TikTok DM] Auto-recognized contact ${contact.contact_id}`)
+                }
+            } catch { /* non-critical */ }
         }
     }
 
@@ -550,6 +658,18 @@ async function processAuthorizationRevokeEvent(
     }
 }
 
+// AI Response type for TikTok
+interface TikTokAIResponse {
+    response?: string
+    message?: string
+    ticket_suggestion?: {
+        should_create_ticket: boolean
+        subject?: string
+        description?: string
+        category_id?: string
+    }
+}
+
 /**
  * Call AI chat for generating response
  */
@@ -558,7 +678,7 @@ async function callAiChat(
     sessionId: string | null,
     userMessage: string,
     contact: Record<string, unknown>
-): Promise<string | null> {
+): Promise<TikTokAIResponse | null> {
     try {
         // Call ai-chat-rag edge function
         const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat-rag`, {
@@ -570,25 +690,83 @@ async function callAiChat(
             body: JSON.stringify({
                 tenant_id: tenantId,
                 session_id: sessionId,
+                user_id: contact.user_id || `tiktok:${contact.contact_id}`,
                 message: userMessage,
                 channel: 'tiktok',
-                customer_context: {
-                    name: contact.customer_name,
+                context: {
+                    channel: 'tiktok',
                     auth_status: contact.auth_status,
+                    customer_name: contact.customer_name,
+                    contact_tier: contact.contact_tier || 'anonymous',
+                    contact_id: contact.contact_id,
                     platform: 'tiktok',
+                    recognized_tags: contact.recognized_tags || null,
+                    recognized_custom_fields: contact.recognized_custom_fields || null,
                 },
+                analyze_for_ticket: true,
             }),
         })
 
         if (!response.ok) {
             console.error('[TikTok Webhook] AI chat failed:', response.status)
-            return TIKTOK_FALLBACK_MESSAGES.ar.ai_error
+            return { response: TIKTOK_FALLBACK_MESSAGES.ar.ai_error }
         }
 
-        const data = await response.json()
-        return data.response || data.message || null
+        return await response.json()
     } catch (error) {
         console.error('[TikTok Webhook] AI chat exception:', error)
-        return TIKTOK_FALLBACK_MESSAGES.ar.ai_error
+        return { response: TIKTOK_FALLBACK_MESSAGES.ar.ai_error }
+    }
+}
+
+/**
+ * Handle ticket suggestion from AI response
+ */
+async function handleTicketSuggestion(
+    tenantId: string,
+    schemaName: string,
+    contact: Record<string, unknown>,
+    suggestion: TikTokAIResponse['ticket_suggestion'],
+    sessionId: string | null
+): Promise<void> {
+    if (!suggestion?.should_create_ticket) return
+
+    try {
+        const { data: categories } = await supabase.rpc('execute_sql', {
+            sql: `
+                SELECT c.id as category_id, p.id as priority_id
+                FROM ${schemaName}.ticket_categories c
+                CROSS JOIN ${schemaName}.ticket_priorities p
+                WHERE c.is_active = true
+                ORDER BY p.level ASC
+                LIMIT 1
+            `,
+            params: [],
+        })
+
+        if (!categories?.[0]) return
+
+        const ticketData = {
+            subject: suggestion.subject || 'تذكرة من تيك توك',
+            description: suggestion.description || '',
+            category_id: suggestion.category_id || categories[0].category_id,
+            priority_id: categories[0].priority_id,
+            source: 'tiktok',
+            requester_id: contact.user_id || null,
+            tiktok_contact_id: contact.contact_id || null,
+            chat_session_id: sessionId || null,
+        }
+
+        const { data, error } = await supabase.rpc('create_ticket', {
+            p_tenant_id: tenantId,
+            p_ticket_data: ticketData,
+            p_user_id: contact.user_id as string || null,
+        })
+
+        if (!error && data?.ticket_number) {
+            console.log(`[TikTok Webhook] Created ticket #${data.ticket_number} for contact ${contact.contact_id}`)
+        }
+    } catch (err) {
+        console.error('[TikTok Webhook] Error creating ticket from suggestion:', err)
     }
 }

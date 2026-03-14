@@ -28,7 +28,8 @@ export const GET = withAuthenticatedContext(async (request, context) => {
     const category = searchParams.get('category')
     const assignee = searchParams.get('assignee')
     const team = searchParams.get('team')
-    const district = searchParams.get('district')  // NEW: district filter
+    const district = searchParams.get('district')
+    const source = searchParams.get('source')
     const dateFrom = searchParams.get('dateFrom')
     const dateTo = searchParams.get('dateTo')
     const sortBy = searchParams.get('sortBy') || 'created_at'
@@ -60,7 +61,8 @@ export const GET = withAuthenticatedContext(async (request, context) => {
         category: category || null,
         assignee: assignee === 'unassigned' ? null : (assignee || null),
         team: team || null,
-        district: district || null,  // NEW: district filter
+        district: district || null,
+        source: source || null,
         dateFrom: dateFrom || null,
         dateTo: dateTo || null,
         sortBy,

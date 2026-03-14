@@ -431,6 +431,11 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                         <SelectItem value="api">API</SelectItem>
                         <SelectItem value="chat">Chat</SelectItem>
                         <SelectItem value="phone">Phone</SelectItem>
+                        <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                        <SelectItem value="messenger">Messenger</SelectItem>
+                        <SelectItem value="instagram">Instagram</SelectItem>
+                        <SelectItem value="telegram">Telegram</SelectItem>
+                        <SelectItem value="tiktok">TikTok</SelectItem>
                     </SelectContent>
                 </Select>
                 {hasFilters && (

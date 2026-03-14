@@ -80,16 +80,24 @@ export const POST = withManagerContext(async (request, context, params) => {
       description: ticketDescription,
       source: conv.channel,
       requester_id: conv.linked_user_id || null,
+      chat_session_id: sessionId,
+    }
+
+    // Map platform contact_id based on channel
+    if (conv.contact_id) {
+      const contactIdField = `${conv.channel}_contact_id`
+      ticketData[contactIdField] = conv.contact_id
     }
 
     if (priority_id) ticketData.priority_id = priority_id
     if (category_id) ticketData.category_id = category_id
 
     // Create ticket via RPC
+    // Note: p_user_id should be the actual requester (linked user), NOT the manager
     const { data: ticketResult, error: ticketError } = await supabase.rpc('create_ticket', {
       p_tenant_id: context.tenantId,
       p_ticket_data: ticketData,
-      p_user_id: conv.linked_user_id || context.userId,
+      p_user_id: conv.linked_user_id || null,
     })
 
     if (ticketError) {

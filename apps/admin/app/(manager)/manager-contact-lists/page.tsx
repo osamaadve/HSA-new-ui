@@ -229,10 +229,10 @@ export default function ContactListsPage() {
                 </div>
 
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => router.push("/manager-social-contacts")}>
+                    {/* <Button variant="outline" onClick={() => router.push("/manager-social-contacts")}>
                         <Users className="h-4 w-4 ml-2" />
                         جهات الاتصال الاجتماعية
-                    </Button>
+                    </Button> */}
                     <Button variant="outline" onClick={() => router.push("/manager-contact-lists/import")}>
                         <Upload className="h-4 w-4 ml-2" />
                         استيراد CSV

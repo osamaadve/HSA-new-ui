@@ -48,7 +48,7 @@ const createTicketSchema = z.object({
     requester_id: z.string().uuid("Invalid requester"),
     assignee_id: z.string().uuid("Invalid assignee").optional(),
     team_id: z.string().uuid("Invalid team").optional(),
-    source: z.enum(["web", "email", "api", "chat", "phone"]).default("web"),
+    source: z.enum(["web", "email", "api", "chat", "phone", "whatsapp", "messenger", "instagram", "telegram", "tiktok"]).default("web"),
     tags: z.array(z.string()).optional(),
     due_date: z.string().optional(),
     // Phase 3: District and service fields
@@ -322,6 +322,11 @@ export function CreateTicketModal({
                                             <SelectItem value="api">API</SelectItem>
                                             <SelectItem value="chat">Chat</SelectItem>
                                             <SelectItem value="phone">Phone</SelectItem>
+                                            <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                                            <SelectItem value="messenger">Messenger</SelectItem>
+                                            <SelectItem value="instagram">Instagram</SelectItem>
+                                            <SelectItem value="telegram">Telegram</SelectItem>
+                                            <SelectItem value="tiktok">TikTok</SelectItem>
                                         </SelectContent>
                                     </Select>
                                     <FormMessage />

@@ -108,7 +108,7 @@ export function validateTemplateCompatibility(
     if (isBroadcast) {
       warnings.push({
         code: 'MEDIA_HEADER_UNSUPPORTED',
-        message_ar: `الرأس يتطلب ${formatLabel} — البث الجماعي لا يدعم إرسال وسائط في الرأس حالياً. سيتم إرسال القالب بدون رأس.`,
+        message_ar: `الرأس يتطلب ${formatLabel} — الرسائل الجماعية الجماعي لا يدعم إرسال وسائط في الرأس حالياً. سيتم إرسال القالب بدون رأس.`,
         message_en: `Header requires ${template.header_format} media — broadcast doesn't support media headers yet. Template will be sent without header.`,
         severity: 'warning',
       })
@@ -258,7 +258,7 @@ export function validateTemplateCompatibility(
   if (template.language !== 'ar' && isBroadcast) {
     warnings.push({
       code: 'NON_ARABIC_TEMPLATE',
-      message_ar: `القالب باللغة "${template.language}" وليس العربية — تأكد أن جمهور البث يفهم هذه اللغة.`,
+      message_ar: `القالب باللغة "${template.language}" وليس العربية — تأكد أن جمهور الرسائل الجماعية يفهم هذه اللغة.`,
       message_en: `Template language is "${template.language}", not Arabic — ensure your audience understands this language.`,
       severity: 'info',
     })

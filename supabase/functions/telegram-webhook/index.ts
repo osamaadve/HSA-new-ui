@@ -289,8 +289,36 @@ async function handleMessageEvent(
 
     // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
 
+    // Detect contact tier (Layer 1/2/3)
+    let contactTier = 'anonymous'
+    let recognizedTags: unknown = null
+    let recognizedCustomFields: unknown = null
+    if (contact.user_id) {
+        contactTier = 'authenticated'
+    } else {
+        try {
+            const { data: tierData } = await supabase.rpc('get_contact_ai_tier', {
+                p_tenant_id: tenantId,
+                p_platform: 'telegram',
+                p_contact_id: contact.contact_id,
+            })
+            if (tierData?.[0]) {
+                contactTier = 'recognized'
+                recognizedTags = tierData[0].member_tags
+                recognizedCustomFields = tierData[0].custom_fields
+            }
+        } catch (err) {
+            console.warn('Telegram: Tier detection failed, defaulting to anonymous:', err)
+        }
+    }
+
     // Build context for AI
     const context = buildAIContext(contact, session, channelConfig)
+    context.contact_tier = contactTier
+    context.contact_id = contact.contact_id
+    context.platform = 'telegram'
+    if (recognizedTags) context.recognized_tags = recognizedTags
+    if (recognizedCustomFields) context.recognized_custom_fields = recognizedCustomFields
 
     // Call AI chat RAG
     const effectiveUserId = contact.user_id || `telegram:${contact.contact_id}`
@@ -350,7 +378,9 @@ async function handleMessageEvent(
             contact,
             aiResponse.ticket_suggestion,
             provider,
-            message.chatId
+            message.chatId,
+            session.session_id,
+            channelConfig
         )
     }
 
@@ -369,6 +399,25 @@ async function handleMessageEvent(
                     p_source: 'ai_chat',
                     p_session_id: session.session_id,
                 })
+            } catch { /* non-critical */ }
+        }
+    }
+
+    // K3: Auto-recognize contact if enabled and currently anonymous
+    if (contactTier === 'anonymous') {
+        const autoRecConfig = (channelConfig.auth_settings as Record<string, unknown>)?.auto_conversion as Record<string, unknown> | undefined
+        const autoRecognize = autoRecConfig?.auto_recognize as Record<string, unknown> | undefined
+        if (autoRecognize?.enabled) {
+            try {
+                const { data: recognized } = await supabase.rpc('evaluate_auto_recognize', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'telegram',
+                    p_contact_id: contact.contact_id,
+                    p_config: autoRecognize,
+                })
+                if (recognized) {
+                    console.log(`Telegram: Auto-recognized contact ${contact.contact_id}`)
+                }
             } catch { /* non-critical */ }
         }
     }
@@ -614,6 +663,11 @@ interface AIContext {
     customer_name?: string
     is_new_session: boolean
     greeting?: string
+    contact_tier?: string
+    contact_id?: string
+    platform?: string
+    recognized_tags?: unknown
+    recognized_custom_fields?: unknown
 }
 
 interface AIResponse {
@@ -804,6 +858,7 @@ async function callAIChatRag(
             message,
             channel: 'telegram',
             context,
+            analyze_for_ticket: true,
         }),
     })
 
@@ -901,9 +956,20 @@ async function handleTicketSuggestion(
     contact: ContactInfo,
     suggestion: AIResponse['ticket_suggestion'],
     provider: TelegramProvider,
-    chatId: string
+    chatId: string,
+    sessionId: string,
+    channelConfig: ChannelConfig
 ): Promise<void> {
     if (!suggestion?.should_create_ticket) return
+
+    // F1: Check if guest tickets are allowed for unauthenticated contacts
+    if (contact.auth_status === 'unauthenticated') {
+        const authSettings = channelConfig.auth_settings as Record<string, unknown> || {}
+        if (!authSettings.allow_guest_tickets) {
+            console.log('Telegram: Guest tickets not allowed for this tenant')
+            return
+        }
+    }
 
     try {
         const { data: categories } = await supabase.rpc('execute_sql', {
@@ -927,6 +993,8 @@ async function handleTicketSuggestion(
             priority_id: categories[0].priority_id,
             source: 'telegram',
             requester_id: contact.user_id || null,
+            telegram_contact_id: contact.contact_id,
+            chat_session_id: sessionId,
         }
 
         const { data, error } = await supabase.rpc('create_ticket', {
@@ -936,9 +1004,24 @@ async function handleTicketSuggestion(
         })
 
         if (!error && data?.[0]?.ticket_number) {
+            const ticketNumber = data[0].ticket_number
+            const ticketId = data[0].ticket_id || data[0].id
+
+            // F2: Update chat session with ticket reference
+            await supabase.rpc('execute_sql', {
+                sql: `UPDATE ${schemaName}.chat_sessions SET ticket_id = $1, updated_at = NOW() WHERE id = $2`,
+                params: [ticketId, sessionId],
+            })
+
+            // F3: Update telegram_contact with linked ticket metadata
+            await supabase.rpc('execute_sql', {
+                sql: `UPDATE ${schemaName}.telegram_contacts SET metadata = COALESCE(metadata, '{}'::jsonb) || $1, updated_at = NOW() WHERE id = $2`,
+                params: [JSON.stringify({ last_ticket_id: ticketId, last_ticket_number: ticketNumber }), contact.contact_id],
+            })
+
             await provider.sendTextMessage(
                 chatId,
-                `✅ تم إنشاء تذكرة دعم برقم #${data[0].ticket_number}. سيتواصل معك فريق الدعم قريباً.`
+                `✅ تم إنشاء تذكرة دعم برقم #${ticketNumber}. سيتواصل معك فريق الدعم قريباً.`
             )
         }
     } catch (err) {

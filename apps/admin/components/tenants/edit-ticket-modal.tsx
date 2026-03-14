@@ -45,7 +45,7 @@ const editTicketSchema = z.object({
     category_id: z.string().uuid("Invalid category").optional().nullable(),
     assignee_id: z.string().uuid("Invalid assignee").optional().nullable(),
     team_id: z.string().uuid("Invalid team").optional().nullable(),
-    source: z.enum(["web", "email", "api", "chat", "phone"]).optional(),
+    source: z.enum(["web", "email", "api", "chat", "phone", "whatsapp", "messenger", "instagram", "telegram", "tiktok"]).optional(),
     due_date: z.string().optional().nullable(),
     // Phase 3: District and service fields
     district_id: z.string().uuid().optional().nullable(),
@@ -70,7 +70,7 @@ interface TenantTicket {
     assignee_name?: string | null
     team_id: string | null
     team_name?: string | null
-    source: "web" | "email" | "api" | "chat" | "phone"
+    source: "web" | "email" | "api" | "chat" | "phone" | "whatsapp" | "messenger" | "instagram" | "telegram" | "tiktok"
     due_date: string | null
     // Phase 3
     district_id?: string | null
@@ -275,6 +275,11 @@ export function EditTicketModal({
                                                 <SelectItem value="api">API</SelectItem>
                                                 <SelectItem value="chat">Chat</SelectItem>
                                                 <SelectItem value="phone">Phone</SelectItem>
+                                                <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                                                <SelectItem value="messenger">Messenger</SelectItem>
+                                                <SelectItem value="instagram">Instagram</SelectItem>
+                                                <SelectItem value="telegram">Telegram</SelectItem>
+                                                <SelectItem value="tiktok">TikTok</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />

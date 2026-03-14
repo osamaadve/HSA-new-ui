@@ -251,6 +251,12 @@ export const routeConfig: RouteConfig[] = [
     redirectTo: '/manager-dashboard'
   },
   {
+    path: '/manager-customers',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+  {
     path: '/manager-ai-conversations',
     allowedRoles: ['system_admin', 'support_manager'],
     requiresTenant: true,

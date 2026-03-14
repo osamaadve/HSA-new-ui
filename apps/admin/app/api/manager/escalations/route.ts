@@ -76,8 +76,13 @@ interface EscalationTicket {
   subject?: string
   description?: string
   status?: string
+  source?: string
   is_escalated?: boolean
+  escalation_count?: number
   sla_deadline?: string
+  response_due_at?: string
+  resolution_due_at?: string
+  chat_session_id?: string
   priority_name?: string
   priority_level?: number
   priority_color?: string
@@ -129,12 +134,18 @@ async function fallbackToListTickets(supabase: SupabaseClient, context: Fallback
         subject: t.subject,
         description: t.description,
         status: t.status,
+        source: t.source,
         type: slaDeadline && slaDeadline < now ? 'sla_breach' : 'auto',
         reason: slaDeadline && slaDeadline < now
           ? 'خرق SLA - تجاوز الموعد النهائي'
           : 'تصعيد تلقائي',
+        is_escalated: t.is_escalated,
+        escalation_count: t.escalation_count || 0,
         sla_deadline: t.sla_deadline,
         sla_hours_remaining: hoursRemaining ? Math.round(hoursRemaining * 10) / 10 : null,
+        response_due_at: t.response_due_at,
+        resolution_due_at: t.resolution_due_at,
+        chat_session_id: t.chat_session_id,
         priority_name: t.priority_name,
         priority_level: t.priority_level,
         priority_color: t.priority_color,

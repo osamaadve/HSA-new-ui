@@ -48,10 +48,13 @@ export class MessagingRouter {
     }
 
     // Create new session
+    // Note: create_chat_session expects (p_tenant_id, p_user_id, p_ticket_id, p_channel, p_title)
+    // For external messaging contacts, user_id is unknown at this stage — pass null
     const { data: newSession } = await this.supabase.rpc('create_chat_session', {
       p_tenant_id: tenantId,
+      p_user_id: null,
       p_channel: channel,
-      p_external_id: externalId,
+      p_title: `${channel} session: ${externalId}`,
     })
 
     return newSession?.id

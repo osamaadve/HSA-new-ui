@@ -39,7 +39,7 @@ const GROQ_API_KEYS = [
     Deno.env.get('GROQ_API_KEY_3'),
 ].filter(Boolean) as string[]
 
-const PRIMARY_AI_PROVIDER = (Deno.env.get('PRIMARY_AI_PROVIDER') || 'groq').toLowerCase()
+const PRIMARY_AI_PROVIDER = (Deno.env.get('PRIMARY_AI_PROVIDER') || 'gemini').toLowerCase()
 
 // Key rotation state
 const FAILED_KEYS = new Map<string, number>()
@@ -283,7 +283,7 @@ async function handleEnhanceMessage(req: EnhanceRequest): Promise<EnhanceRespons
     const tone = req.tone || 'professional'
     const lang = req.language || 'ar'
 
-    const userPrompt = `حسّن رسالة البث التالية لتكون أكثر جاذبية وفعالية تسويقياً.
+    const userPrompt = `حسّن رسالة الرسائل الجماعية التالية لتكون أكثر جاذبية وفعالية تسويقياً.
 
 المنصات المستهدفة: ${channelList}
 النبرة المطلوبة: ${tone}

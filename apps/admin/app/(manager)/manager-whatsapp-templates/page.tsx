@@ -739,7 +739,7 @@ function TemplateSetupGuide() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">1</span>
-                  <span className="text-sm font-bold">قالب البث المخصص (رسالة مخصصة)</span>
+                  <span className="text-sm font-bold">قالب الرسائل الجماعية المخصص (رسالة مخصصة)</span>
                 </div>
                 <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
               </div>
@@ -768,7 +768,7 @@ function TemplateSetupGuide() {
               </div>
 
               <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج البث:</p>
+                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
                 <p className="text-blue-600">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot; (يُعبأ تلقائياً لكل مستلم)</p>
                 <p className="text-blue-600">{"{{2}}"} ← اختر &quot;📝 نص الرسالة&quot; (النص الذي كتبته في الحملة)</p>
                 <p className="text-blue-600/70">يمكنك عكس الترتيب أو استخدام &quot;قيمة مخصصة&quot; لأي متغير حسب تصميمك</p>
@@ -809,7 +809,7 @@ function TemplateSetupGuide() {
               </div>
 
               <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج البث:</p>
+                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
                 <p className="text-blue-600">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot;</p>
                 <p className="text-blue-600">{"{{2}}"} ← اختر &quot;🛍️ تفاصيل المنتجات (من الكتالوج)&quot; — يُملأ تلقائياً بأسماء وأسعار ووصف المنتجات المختارة</p>
               </div>
@@ -849,7 +849,7 @@ function TemplateSetupGuide() {
               </div>
 
               <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج البث:</p>
+                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
                 <p className="text-blue-600">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot;</p>
                 <p className="text-blue-600">{"{{2}}"} ← اختر &quot;📋 تفاصيل الخدمات (من الكتالوج)&quot; — يُملأ تلقائياً بأسماء ورسوم ومدة الخدمات المختارة</p>
               </div>
@@ -916,11 +916,11 @@ function TemplateSetupGuide() {
 
         <GuideStep
           number={4}
-          title="استخدم القوالب في البث والمحادثات"
+          title="استخدم القوالب في الرسائل الجماعية والمحادثات"
           description=""
         >
           <div className="space-y-1.5 mt-1 text-xs text-muted-foreground">
-            <p><strong>البث الجماعي:</strong> عند إنشاء حملة جديدة ← خطوة الرسالة ← قسم &quot;قالب واتساب&quot; ← اختر القالب المناسب لنوع حملتك ← اربط المتغيرات بالبيانات المطلوبة.</p>
+            <p><strong>الرسائل الجماعية الجماعي:</strong> عند إنشاء حملة جديدة ← خطوة الرسالة ← قسم &quot;قالب واتساب&quot; ← اختر القالب المناسب لنوع حملتك ← اربط المتغيرات بالبيانات المطلوبة.</p>
             <p><strong>المحادثات:</strong> عند تولي محادثة والنافذة مغلقة ← قالب إعادة التواصل يظهر تلقائياً ← اضغط لإرساله.</p>
             <p className="text-[10px] text-primary font-medium">💡 ترتيب المتغيرات مرن: يمكنك تخصيص أي مصدر بيانات لأي رقم متغير {"{{N}}"} حسب تصميم قالبك في Meta.</p>
           </div>
@@ -997,7 +997,7 @@ function TemplateSetupGuide() {
 
             <div>
               <p className="font-semibold text-foreground">هل يمكنني تغيير ترتيب المتغيرات؟</p>
-              <p className="text-muted-foreground mt-0.5">نعم! عند اختيار القالب في معالج البث، كل متغير {"{{N}}"} له قائمة منسدلة لاختيار مصدر البيانات. يمكنك وضع اسم العميل في {"{{2}}"} وتفاصيل المنتجات في {"{{1}}"} حسب تصميمك للقالب في Meta.</p>
+              <p className="text-muted-foreground mt-0.5">نعم! عند اختيار القالب في معالج الرسائل الجماعية، كل متغير {"{{N}}"} له قائمة منسدلة لاختيار مصدر البيانات. يمكنك وضع اسم العميل في {"{{2}}"} وتفاصيل المنتجات في {"{{1}}"} حسب تصميمك للقالب في Meta.</p>
             </div>
 
             <div>
@@ -1081,7 +1081,7 @@ function TemplateSetupGuide() {
             <li>بعد إنشاء القالب في Meta، يجب الضغط على &quot;مزامنة من Meta&quot; هنا ليظهر في النظام</li>
             <li>كل لغة تُعد كقالب منفصل — إذا جمهورك يتحدث الإنجليزية أيضاً، أنشئ نسخة English</li>
             <li>القوالب التسويقية (Marketing) للبث والعروض — القوالب الخدمية (Utility) للمحادثات والإشعارات</li>
-            <li>قوالب المصادقة (Authentication) غير مدعومة في البث أو المحادثات</li>
+            <li>قوالب المصادقة (Authentication) غير مدعومة في الرسائل الجماعية أو المحادثات</li>
             <li>إذا تم رفض القالب من Meta: عدّل المحتوى وأعد الإرسال — تجنب المحتوى الترويجي المبالغ فيه</li>
           </ul>
         </div>

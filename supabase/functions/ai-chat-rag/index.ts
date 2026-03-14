@@ -911,6 +911,51 @@ ${ticketSummaries}
 ملاحظة: استخدم هذه المعلومات لتقديم دعم مخصص. إذا كانت المشكلة الحالية مرتبطة بتذكرة سابقة، أشر إلى ذلك.\n`
 }
 
+// P3-04b: Fetch contact's recent tickets by platform contact_id (Layer 1/2)
+async function getContactProfile(
+  supabase: any,
+  tenantId: string,
+  platform: string,
+  contactId: string
+): Promise<CustomerProfile> {
+  const cacheKey = `${tenantId}:${platform}:${contactId}`
+  const now = Date.now()
+
+  const cached = PROFILE_CACHE.get(cacheKey)
+  if (cached && (now - cached.timestamp) < PROFILE_CACHE_TTL_MS) {
+    console.log(`P3-04b: Using cached contact profile`)
+    return cached.profile
+  }
+
+  try {
+    const { data: tickets, error } = await supabase.rpc('get_contact_recent_tickets', {
+      p_tenant_id: tenantId,
+      p_platform: platform,
+      p_contact_id: contactId,
+      p_limit: 5
+    })
+
+    if (error) {
+      console.warn('P3-04b: Failed to get contact tickets:', error.message)
+      return { tickets: [], hasHistory: false, recentIssueTypes: [] }
+    }
+
+    const profile: CustomerProfile = {
+      tickets: tickets || [],
+      hasHistory: (tickets?.length || 0) > 0,
+      recentIssueTypes: [...new Set((tickets || []).map((t: CustomerTicket) => t.category_name))]
+    }
+
+    PROFILE_CACHE.set(cacheKey, { profile, timestamp: now })
+    console.log(`P3-04b: Contact has ${profile.tickets.length} recent tickets via ${platform}`)
+
+    return profile
+  } catch (err) {
+    console.error('P3-04b: Error fetching contact profile:', err)
+    return { tickets: [], hasHistory: false, recentIssueTypes: [] }
+  }
+}
+
 // P2-05: Check for similar/duplicate tickets
 async function checkSimilarTickets(
   supabase: any,
@@ -2174,12 +2219,18 @@ interface ChatRequest {
     tenant_name?: string
     user_role?: string
     // WhatsApp-specific context
-    channel?: 'web' | 'whatsapp' | 'telegram'
+    channel?: 'web' | 'whatsapp' | 'telegram' | 'messenger' | 'instagram' | 'tiktok'
     auth_status?: 'authenticated' | 'unauthenticated' | 'pending_verification'
     customer_name?: string
     customer_phone?: string
     is_new_session?: boolean
     greeting?: string
+    // Tier detection fields (H1/H3)
+    contact_tier?: 'anonymous' | 'recognized' | 'authenticated'
+    contact_id?: string
+    platform?: string
+    recognized_tags?: unknown
+    recognized_custom_fields?: unknown
   }
   // New: Enable ticket analysis mode
   analyze_for_ticket?: boolean
@@ -2734,6 +2785,10 @@ serve(async (req) => {
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
+    // Determine if user_id is a real UUID or synthetic (e.g., 'whatsapp:uuid')
+    const isSyntheticUserId = user_id?.includes(':')
+    const realUserId = isSyntheticUserId ? null : user_id
+
     // 1. Get or create session
     // P2-04: Handle session timeout - verify session exists and is valid
     let currentSessionId = session_id
@@ -2766,8 +2821,9 @@ serve(async (req) => {
     if (!currentSessionId) {
       const { data: newSession, error: sessErr } = await supabase.rpc('create_chat_session', {
         p_tenant_id: tenant_id,
-        p_user_id: user_id,
+        p_user_id: realUserId,
         p_ticket_id: ticket_id || null,
+        p_channel: effectiveChannel,
       })
       if (sessErr) throw new Error(`Session creation failed: ${sessErr.message}`)
       currentSessionId = newSession?.session_id
@@ -2944,7 +3000,18 @@ serve(async (req) => {
     let customerProfile: CustomerProfile = { tickets: [], hasHistory: false, recentIssueTypes: [] }
     let profileContext = ''
     if (toggles.enableCustomerProfile) {
-      customerProfile = await getCustomerProfile(supabase, tenant_id, user_id)
+      // Tier-aware: use platform contact_id for Layer 1/2, user_id for Layer 3
+      const contactTier = context?.contact_tier || (user_id?.includes(':') ? 'anonymous' : 'authenticated')
+      const contactPlatform = context?.platform || effectiveChannel
+      const contactId = context?.contact_id
+
+      if (contactTier === 'authenticated' && user_id && !user_id.includes(':')) {
+        // Layer 3: use existing user-based ticket lookup
+        customerProfile = await getCustomerProfile(supabase, tenant_id, user_id)
+      } else if (contactId && contactPlatform) {
+        // Layer 1/2: use platform contact_id-based ticket lookup
+        customerProfile = await getContactProfile(supabase, tenant_id, contactPlatform, contactId)
+      }
       profileContext = formatProfileForPrompt(customerProfile)
     }
 
@@ -3087,7 +3154,30 @@ ${context?.auth_status === 'unauthenticated' ? `
   - Personalize responses using their name
   - Reference their ticket history when relevant
 ` : ''}` : ''}
-
+${context?.contact_tier === 'anonymous' ? `
+=== CONTACT TIER: ANONYMOUS (Layer 1) ===
+This is a new/unknown contact via ${context?.platform || effectiveChannel}.
+- Gather: name, contact method, issue description
+- Can create guest tickets (will be linked by platform contact ID)
+- No ticket history available for this contact
+- Be welcoming and helpful - this may be their first interaction
+- After resolving their issue, mention they can get faster service by linking their account
+` : ''}${context?.contact_tier === 'recognized' ? `
+=== CONTACT TIER: RECOGNIZED (Layer 2) ===
+This contact is recognized in our system via ${context?.platform || effectiveChannel}.
+${context?.recognized_tags ? `Tags: ${JSON.stringify(context.recognized_tags)}` : ''}
+- Use any known info to skip redundant questions
+- Can create tickets confidently - they have established contact history
+- Reference their previous tickets if relevant to current issue
+- Provide more personalized service than anonymous contacts
+` : ''}${context?.contact_tier === 'authenticated' ? `
+=== CONTACT TIER: AUTHENTICATED (Layer 3) ===
+This is a fully authenticated user with a linked account.
+- Full personalization available - use their name and history
+- Reference their ticket history when relevant
+- Can perform all account-related actions
+- Highest level of service and trust
+` : ''}
 === P7-05: SAFETY GUARDRAILS ===
 NEVER do these things:
 ❌ Disclose internal policies, pricing formulas, or confidential business information
@@ -3401,11 +3491,11 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
         console.log(`Ticket analysis result: should_create=${ticketSuggestion?.should_create_ticket}, confidence=${ticketSuggestion?.confidence}, subject=${ticketSuggestion?.subject}`)
 
         // P2-05: If ticket suggestion is ready, check for duplicates (controlled by toggle)
-        if (toggles.enableDuplicateDetection && ticketSuggestion?.should_create_ticket) {
+        if (toggles.enableDuplicateDetection && ticketSuggestion?.should_create_ticket && realUserId) {
           similarTickets = await checkSimilarTickets(
             supabase,
             tenant_id,
-            user_id,
+            realUserId,
             ticketSuggestion.subject,
             ticketSuggestion.category_id || undefined
           )

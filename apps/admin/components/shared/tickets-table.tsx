@@ -11,7 +11,16 @@ import {
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
-    User
+    User,
+    Globe,
+    Mail,
+    Code,
+    MessageSquare,
+    Phone,
+    MessageCircle,
+    Instagram,
+    Send,
+    Music2,
 } from 'lucide-react'
 import {
     Table,
@@ -39,6 +48,7 @@ interface Ticket {
     ticket_number: string
     subject: string
     status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'closed'
+    source?: string
     priority_name?: string
     priority_level?: number
     priority_color?: string
@@ -77,6 +87,20 @@ const statusConfig = {
     pending: { label: 'معلقة', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300', icon: Clock },
     resolved: { label: 'محلولة', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', icon: CheckCircle2 },
     closed: { label: 'مغلقة', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: XCircle },
+}
+
+// Source configuration
+const sourceConfig: Record<string, { label: string; icon: typeof Globe; color: string }> = {
+    web: { label: 'ويب', icon: Globe, color: 'text-slate-600' },
+    email: { label: 'بريد', icon: Mail, color: 'text-blue-600' },
+    api: { label: 'API', icon: Code, color: 'text-purple-600' },
+    chat: { label: 'محادثة', icon: MessageSquare, color: 'text-cyan-600' },
+    phone: { label: 'هاتف', icon: Phone, color: 'text-green-600' },
+    whatsapp: { label: 'واتساب', icon: Phone, color: 'text-emerald-600' },
+    messenger: { label: 'ماسنجر', icon: MessageCircle, color: 'text-blue-500' },
+    instagram: { label: 'انستغرام', icon: Instagram, color: 'text-pink-600' },
+    telegram: { label: 'تليجرام', icon: Send, color: 'text-sky-500' },
+    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-gray-800 dark:text-gray-200' },
 }
 
 // Priority configuration
@@ -249,6 +273,7 @@ export function TicketsTable({
                         <TableRow className="bg-muted/50 hover:bg-muted/50">
                             <TableHead className="text-right font-semibold h-12 w-[140px]">رقم التذكرة</TableHead>
                             <TableHead className="text-right font-semibold h-12">الموضوع</TableHead>
+                            <TableHead className="text-right font-semibold h-12 w-[90px]">المصدر</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[140px]">اسم العميل</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[120px]">الأولوية</TableHead>
                             <TableHead className="text-right font-semibold h-12 w-[140px]">الحالة</TableHead>
@@ -275,7 +300,7 @@ export function TicketsTable({
                         ) : tickets.length === 0 ? (
                             // Empty state
                             <TableRow>
-                                <TableCell colSpan={8} className="h-40 text-center">
+                                <TableCell colSpan={9} className="h-40 text-center">
                                     <div className="flex flex-col items-center justify-center text-muted-foreground">
                                         <Clock className="mb-3 h-10 w-10 opacity-50" />
                                         <p className="text-base font-medium">لا توجد تذاكر</p>
@@ -332,6 +357,20 @@ export function TicketsTable({
                                                     )}
                                                 </div>
                                             </div>
+                                        </TableCell>
+
+                                        {/* Source */}
+                                        <TableCell className="py-4">
+                                            {(() => {
+                                                const src = sourceConfig[ticket.source || 'web']
+                                                const SourceIcon = src?.icon || Globe
+                                                return (
+                                                    <div className="flex items-center gap-1.5" title={src?.label || ticket.source}>
+                                                        <SourceIcon className={cn('h-4 w-4', src?.color || 'text-muted-foreground')} />
+                                                        <span className="text-xs text-muted-foreground">{src?.label || ticket.source}</span>
+                                                    </div>
+                                                )
+                                            })()}
                                         </TableCell>
 
                                         {/* Client Name */}

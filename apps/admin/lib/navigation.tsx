@@ -17,6 +17,7 @@ import {
   // Timer,
   Megaphone,
   Contact2,
+  UserCircle,
   // TEMPORARILY HIDDEN: Social media icons - uncomment when re-enabling
   // MessageCircle,
   // Instagram,
@@ -118,7 +119,7 @@ export const supportManagerNavigation: NavigationItem[] = [
     status: "experimental",
   },
   {
-    label: "البث",
+    label: "الرسائل الجماعية",
     href: "/manager-broadcasts",
     icon: Megaphone,
   },
@@ -126,6 +127,17 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "قوالب واتساب",
     href: "/manager-whatsapp-templates",
     icon: FileText,
+    status: "new",
+  },
+  {
+    label: "جهات اتصال سوشل ميديا",
+    href: "/manager-social-contacts",
+    icon: Contact2,
+  },
+  {
+    label: "العملاء",
+    href: "/manager-customers",
+    icon: UserCircle,
     status: "new",
   },
   {

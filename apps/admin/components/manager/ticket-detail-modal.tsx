@@ -5,7 +5,7 @@ import { StatusHistoryTimeline } from "@/components/tickets/status-history-timel
 import { TransferHistory } from "@/components/manager/transfer-history"
 import { MotionDiv, AnimatePresence } from "@/components/lazy"
 import {
-    X, Users, User, Tag, Calendar, MessageSquare,
+    X, Users, User, Tag, Calendar, MessageSquare, Bot,
     AlertTriangle, CheckCircle2, Loader2, ChevronLeft, ExternalLink,
     Lock, Send, ArrowUpRight, Timer, History
 } from "lucide-react"
@@ -140,6 +140,10 @@ interface TicketDetail {
         service_name_ar: string
         service_name_en?: string
     } | null
+
+    // AI/Social platform linkage
+    chat_session_id?: string | null
+    metadata?: Record<string, unknown> | null
 
     // Lifecycle
     created_at: string
@@ -285,6 +289,8 @@ function normalizeTicket(data: Record<string, any>): TicketDetail {
         status: data.status || data.ticket_status,
         source: data.source || 'web',
         tags: data.tags || [],
+        chat_session_id: data.chat_session_id || null,
+        metadata: data.metadata || null,
 
         // Priority
         priority_id: data.priority?.id || data.priority_id,
@@ -540,6 +546,11 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                                 )}>
                                                     {statusConfig[ticket.status]?.label || ticket.status}
                                                 </Badge>
+                                                {ticket.source && ticket.source !== 'web' && (
+                                                    <Badge variant="outline" className="text-xs capitalize">
+                                                        {ticket.source}
+                                                    </Badge>
+                                                )}
                                                 {ticket.is_escalated && (
                                                     <Badge variant="destructive" className="gap-1 text-xs">
                                                         <AlertTriangle className="h-3 w-3" />
@@ -779,6 +790,40 @@ export function TicketDetailModal({ ticketId, open, onClose, onUpdate }: TicketD
                                                     <p className="text-sm text-muted-foreground whitespace-pre-wrap bg-muted/30 p-3 rounded-lg">
                                                         {ticket.description}
                                                     </p>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {/* Linked AI Conversation */}
+                                        {ticket.chat_session_id && (
+                                            <>
+                                                <Separator />
+                                                <div className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex items-center gap-2">
+                                                            <Bot className="h-4 w-4 text-violet-600" />
+                                                            <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                                                                محادثة مرتبطة مع المساعد الذكي
+                                                            </span>
+                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="text-xs gap-1 text-violet-600"
+                                                            onClick={() => {
+                                                                router.push(`/manager-ai-conversations?session=${ticket.chat_session_id}`)
+                                                                onClose()
+                                                            }}
+                                                        >
+                                                            <ExternalLink className="h-3 w-3" />
+                                                            عرض المحادثة
+                                                        </Button>
+                                                    </div>
+                                                    {ticket.source && !['web', 'chat', 'email', 'api', 'phone'].includes(ticket.source) && (
+                                                        <p className="text-xs text-muted-foreground mt-1">
+                                                            تم إنشاء هذه التذكرة من محادثة عبر {ticket.source === 'whatsapp' ? 'واتساب' : ticket.source === 'messenger' ? 'ماسنجر' : ticket.source === 'instagram' ? 'انستغرام' : ticket.source === 'telegram' ? 'تليجرام' : ticket.source === 'tiktok' ? 'تيك توك' : ticket.source}
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </>
                                         )}

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Separator } from "@/components/ui/separator"
 import {
     Send,
     Settings,
@@ -42,6 +43,13 @@ interface TelegramConfig {
         session_timeout_minutes: number
         authenticated_greeting: string
         unauthenticated_greeting: string
+        auto_conversion?: {
+            auto_recognize?: {
+                enabled: boolean
+                rules?: { min_messages: number; min_sessions: number; on_ticket_created: boolean; require_name: boolean; active_days: number }
+                rule_logic?: 'conservative' | 'moderate' | 'aggressive'
+            }
+        }
     }
     rate_limits: {
         messages_per_minute: number
@@ -63,6 +71,7 @@ const DEFAULT_CONFIG: TelegramConfig = {
         session_timeout_minutes: 30,
         authenticated_greeting: "مرحباً {name}! كيف يمكنني مساعدتك اليوم؟",
         unauthenticated_greeting: "مرحباً! أنا مساعدك الذكي. كيف يمكنني مساعدتك؟",
+        auto_conversion: { auto_recognize: { enabled: false, rules: { min_messages: 5, min_sessions: 3, on_ticket_created: true, require_name: true, active_days: 7 }, rule_logic: 'conservative' } },
     },
     rate_limits: {
         messages_per_minute: 30,
@@ -453,6 +462,46 @@ export default function TelegramSettingsPage() {
                                 </p>
                             </div>
 
+                            <Separator className="my-4" />
+                            <div className="space-y-4">
+                                <div>
+                                    <h4 className="text-sm font-semibold">اعتماد العملاء التلقائي</h4>
+                                    <p className="text-xs text-muted-foreground">ترقية العملاء المجهولين تلقائياً إلى عملاء معتمدين</p>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <Label>تفعيل الاعتماد التلقائي</Label>
+                                        <p className="text-sm text-muted-foreground">ترقية العملاء عند استيفاء الشروط</p>
+                                    </div>
+                                    <Switch
+                                        checked={config.auth_settings.auto_conversion?.auto_recognize?.enabled || false}
+                                        onCheckedChange={(checked) => setConfig({ ...config, auth_settings: { ...config.auth_settings, auto_conversion: { ...config.auth_settings.auto_conversion, auto_recognize: { ...config.auth_settings.auto_conversion?.auto_recognize, enabled: checked, rules: config.auth_settings.auto_conversion?.auto_recognize?.rules || { min_messages: 5, min_sessions: 3, on_ticket_created: true, require_name: true, active_days: 7 }, rule_logic: config.auth_settings.auto_conversion?.auto_recognize?.rule_logic || 'conservative' } } } })}
+                                    />
+                                </div>
+                                {config.auth_settings.auto_conversion?.auto_recognize?.enabled && (
+                                    <div className="space-y-3 p-3 rounded-lg bg-muted/50 border">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="space-y-1">
+                                                <Label className="text-xs">الحد الأدنى للرسائل</Label>
+                                                <Input type="number" min={1} value={config.auth_settings.auto_conversion?.auto_recognize?.rules?.min_messages || 5} onChange={(e) => setConfig({ ...config, auth_settings: { ...config.auth_settings, auto_conversion: { ...config.auth_settings.auto_conversion, auto_recognize: { ...(config.auth_settings.auto_conversion?.auto_recognize || { enabled: true }), rules: { ...(config.auth_settings.auto_conversion?.auto_recognize?.rules || {}), min_messages: parseInt(e.target.value) || 5 } } } } })} />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label className="text-xs">الحد الأدنى للجلسات</Label>
+                                                <Input type="number" min={1} value={config.auth_settings.auto_conversion?.auto_recognize?.rules?.min_sessions || 3} onChange={(e) => setConfig({ ...config, auth_settings: { ...config.auth_settings, auto_conversion: { ...config.auth_settings.auto_conversion, auto_recognize: { ...(config.auth_settings.auto_conversion?.auto_recognize || { enabled: true }), rules: { ...(config.auth_settings.auto_conversion?.auto_recognize?.rules || {}), min_sessions: parseInt(e.target.value) || 3 } } } } })} />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs">منطق القواعد</Label>
+                                            <select className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={config.auth_settings.auto_conversion?.auto_recognize?.rule_logic || 'conservative'} onChange={(e) => setConfig({ ...config, auth_settings: { ...config.auth_settings, auto_conversion: { ...config.auth_settings.auto_conversion, auto_recognize: { ...(config.auth_settings.auto_conversion?.auto_recognize || { enabled: true }), rule_logic: e.target.value as 'conservative' | 'moderate' | 'aggressive' } } } })}>
+                                                <option value="conservative">متحفظ (جميع الشروط)</option>
+                                                <option value="moderate">معتدل (أغلبية الشروط)</option>
+                                                <option value="aggressive">متساهل (أي شرط)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <Separator className="my-4" />
                             <div className="space-y-2">
                                 <Label>رسالة ترحيب للضيوف</Label>
                                 <Input

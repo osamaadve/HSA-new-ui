@@ -135,6 +135,21 @@ export const GET = withManagerContext(async (
       needs_manager_review: ticket.needs_manager_review || false,
       manager_review_reason: ticket.manager_review_reason || null,
 
+      // NEW: Civil Services fields
+      district_id: ticket.district_id || null,
+      district_name: ticket.district?.name_ar || ticket.district_name || null,
+      service_catalog_id: ticket.service_catalog_id || null,
+      service_name: ticket.service?.service_name_ar || ticket.service_name || null,
+
+      // NEW: AI/Social platform linkage
+      chat_session_id: ticket.chat_session_id || null,
+      whatsapp_contact_id: ticket.whatsapp_contact_id || null,
+      messenger_contact_id: ticket.messenger_contact_id || null,
+      instagram_contact_id: ticket.instagram_contact_id || null,
+      telegram_contact_id: ticket.telegram_contact_id || null,
+      tiktok_contact_id: ticket.tiktok_contact_id || null,
+      metadata: ticket.metadata || null,
+
       // Lifecycle dates
       created_at: ticket.created_at,
       updated_at: ticket.updated_at,

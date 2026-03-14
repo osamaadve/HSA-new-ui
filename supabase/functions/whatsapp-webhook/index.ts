@@ -388,8 +388,36 @@ async function handleMessageEventAsync(
         // AI mode: Do NOT store user/assistant messages here — ai-chat-rag stores them
         // This prevents duplicate messages in the database
 
+        // Detect contact tier (Layer 1/2/3)
+        let contactTier = 'anonymous'
+        let recognizedTags: unknown = null
+        let recognizedCustomFields: unknown = null
+        if (contact.user_id) {
+            contactTier = 'authenticated'
+        } else {
+            try {
+                const { data: tierData } = await supabase.rpc('get_contact_ai_tier', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'whatsapp',
+                    p_contact_id: contact.contact_id,
+                })
+                if (tierData?.[0]) {
+                    contactTier = 'recognized'
+                    recognizedTags = tierData[0].member_tags
+                    recognizedCustomFields = tierData[0].custom_fields
+                }
+            } catch (err) {
+                console.warn('Tier detection failed, defaulting to anonymous:', err)
+            }
+        }
+
         // Build context based on auth status
         const context = await buildAIContext(supabase, schemaName, contact, session, channelConfig)
+        context.contact_tier = contactTier
+        context.contact_id = contact.contact_id
+        context.platform = 'whatsapp'
+        if (recognizedTags) context.recognized_tags = recognizedTags
+        if (recognizedCustomFields) context.recognized_custom_fields = recognizedCustomFields
 
         // Call AI chat RAG
         const effectiveUserId = contact.user_id || `whatsapp:${contact.contact_id}`
@@ -473,6 +501,21 @@ async function handleMessageEventAsync(
             }
         }
         
+        // K3: Auto-recognize contact if enabled and currently anonymous
+        if (contactTier === 'anonymous' && channelConfig.auth_settings?.auto_conversion?.auto_recognize?.enabled) {
+            try {
+                const { data: recognized } = await supabase.rpc('evaluate_auto_recognize', {
+                    p_tenant_id: tenantId,
+                    p_platform: 'whatsapp',
+                    p_contact_id: contact.contact_id,
+                    p_config: channelConfig.auth_settings.auto_conversion.auto_recognize,
+                })
+                if (recognized) {
+                    console.log(`WhatsApp: Auto-recognized contact ${contact.contact_id}`)
+                }
+            } catch { /* non-critical */ }
+        }
+
         const duration = Date.now() - startTime
         console.log(`Async message processing completed in ${duration}ms`, { tenantId })
     } catch (error) {
@@ -804,6 +847,11 @@ interface AIContext {
     recent_tickets?: unknown[]
     is_new_session: boolean
     greeting?: string
+    contact_tier?: string
+    contact_id?: string
+    platform?: string
+    recognized_tags?: unknown
+    recognized_custom_fields?: unknown
 }
 
 async function buildAIContext(
@@ -870,6 +918,7 @@ async function callAIChatRag(
             message,
             channel: 'whatsapp',
             context,
+            analyze_for_ticket: true,
         }),
     })
 
@@ -1064,9 +1113,9 @@ async function handleTicketSuggestion(
             priority_id: priorityId,
             source: 'whatsapp',
             requester_id: contact.user_id || null,
+            whatsapp_contact_id: contact.contact_id,
+            chat_session_id: sessionId,
             metadata: {
-                whatsapp_contact_id: contact.contact_id,
-                chat_session_id: sessionId,
                 ai_suggested: true,
                 problem_summary: suggestion.problem_summary || null,
             },

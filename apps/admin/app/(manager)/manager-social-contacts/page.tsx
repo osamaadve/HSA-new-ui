@@ -55,7 +55,6 @@ import {
     Send,
     Music2,
     MessageSquare,
-    Shield,
     ShieldCheck,
     ListPlus,
     Download,
@@ -64,6 +63,7 @@ import {
     Mail,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
+import { ContactTierBadge, deriveTier } from "@/components/contacts/ContactTierBadge"
 import { useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import { ar } from "date-fns/locale"
@@ -718,21 +718,7 @@ export default function SocialContactsPage() {
                                                 <PlatformBadge platform={contact.platform} />
                                             </TableCell>
                                             <TableCell>
-                                                {contact.user_id ? (
-                                                    <Badge variant="default" className="gap-1">
-                                                        <ShieldCheck className="h-3 w-3" />
-                                                        مستخدم
-                                                    </Badge>
-                                                ) : contact.auth_status === "authenticated" ? (
-                                                    <Badge variant="outline" className="gap-1 text-green-700 border-green-300">
-                                                        <Shield className="h-3 w-3" />
-                                                        موثق
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant="secondary" className="gap-1">
-                                                        غير موثق
-                                                    </Badge>
-                                                )}
+                                                <ContactTierBadge tier={deriveTier(contact)} />
                                             </TableCell>
                                             <TableCell>
                                                 <span className="text-sm font-medium">{contact.total_messages}</span>

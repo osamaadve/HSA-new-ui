@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   MessageSquare, Search, RefreshCw, ChevronDown, ChevronLeft, ChevronRight,
   Clock, Bot, User, Shield, Send, X, AlertTriangle, Download, Ticket,
+  // Shield kept for linked account section icon
   Eye, PenLine, Filter, MessageCircle, Phone, Hash,
   Instagram, Music2, ArrowLeft, Loader2, CheckCheck, Check,
   ThumbsUp, ThumbsDown, FileText, Wifi, WifiOff, Megaphone,
@@ -29,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/components/ui/use-toast'
+import { ContactTierBadge } from '@/components/contacts/ContactTierBadge'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import {
@@ -1151,9 +1153,7 @@ export default function AIConversationsPage() {
                         <h3 className="font-semibold truncate">
                           {conv.contact_name || conv.contact_username || conv.platform_identifier || 'مجهول'}
                         </h3>
-                        {conv.auth_status === 'authenticated' && (
-                          <Shield className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                        )}
+                        <ContactTierBadge tier={conv.linked_user_id ? 'authenticated' : conv.auth_status === 'authenticated' ? 'authenticated' : 'anonymous'} showLabel={false} />
                       </div>
                       <span className="text-xs text-muted-foreground shrink-0 mr-2">
                         {formatTime(conv.last_message_at)}

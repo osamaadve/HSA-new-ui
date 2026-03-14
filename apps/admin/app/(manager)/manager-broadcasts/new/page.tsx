@@ -543,7 +543,7 @@ export default function NewBroadcastPage() {
                     components: selectedTpl.components as any,
                 }, tplContext)
                 if (!v.compatible) {
-                    toast({ variant: "destructive", title: "القالب غير متوافق", description: v.errors[0]?.message_ar || "القالب المحدد غير متوافق مع هذا النوع من البث" })
+                    toast({ variant: "destructive", title: "القالب غير متوافق", description: v.errors[0]?.message_ar || "القالب المحدد غير متوافق مع هذا النوع من الرسائل الجماعية" })
                     return
                 }
                 // Check all params are mapped
@@ -1292,7 +1292,7 @@ export default function NewBroadcastPage() {
                                                 {validation && !validation.compatible ? (
                                                     <p className="text-[10px] text-red-600 flex items-center gap-1">
                                                         <AlertTriangle className="h-3 w-3" />
-                                                        القالب غير متوافق مع البث — {validation.errors[0]?.message_ar}
+                                                        القالب غير متوافق مع الرسائل الجماعية — {validation.errors[0]?.message_ar}
                                                     </p>
                                                 ) : (
                                                     <p className="text-[10px] text-emerald-600 flex items-center gap-1">
