@@ -175,6 +175,7 @@ interface ChannelResult {
     skipped?: boolean       // true when skipped due to window policy (not a real failure)
     message_id?: string
     error?: string
+    message_type?: 'text' | 'template'  // Track message type for delivery warnings
 }
 
 interface ProcessingStats {
@@ -183,6 +184,9 @@ interface ProcessingStats {
     messages_sent: number
     messages_failed: number
     messages_skipped: number
+    // Track message types for delivery warnings
+    text_messages_sent: number
+    template_messages_sent: number
 }
 
 // =====================================================
@@ -207,6 +211,8 @@ serve(async (req) => {
         messages_sent: 0,
         messages_failed: 0,
         messages_skipped: 0,
+        text_messages_sent: 0,
+        template_messages_sent: 0,
     }
 
     console.log(`[Broadcast] ▶ Run started at ${new Date().toISOString()} | method=${req.method}`)
@@ -369,6 +375,17 @@ serve(async (req) => {
                     await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'sent_count')
                     stats.messages_sent++
                     consecutiveFailures = 0 // Reset on success
+                    
+                    // Track message types for delivery warnings
+                    for (const r of results) {
+                        if (r.channel === 'whatsapp' && r.success) {
+                            if (r.message_type === 'template') {
+                                stats.template_messages_sent++
+                            } else {
+                                stats.text_messages_sent++
+                            }
+                        }
+                    }
                 } else if (overallStatus === 'failed') {
                     await incrementBroadcastCounter(supabase, broadcast.tenant_id, broadcast.id, 'failed_count')
                     stats.messages_failed++
@@ -411,6 +428,13 @@ serve(async (req) => {
 
         const duration = Date.now() - startTime
         console.log(`[Broadcast] ✓ Run complete: ${stats.broadcasts_processed} broadcasts, ${stats.recipients_processed} recipients (sent=${stats.messages_sent} failed=${stats.messages_failed} skipped=${stats.messages_skipped}) in ${duration}ms`)
+        
+        // Add delivery warning if template messages were sent
+        if (stats.template_messages_sent > 0) {
+            console.warn(`[Broadcast] ⚠️ IMPORTANT: ${stats.template_messages_sent} template message(s) were ACCEPTED but may not be DELIVERED.`)
+            console.warn(`[Broadcast] 📊 Text messages: ${stats.text_messages_sent} (immediate delivery) | Template messages: ${stats.template_messages_sent} (check Meta Business Manager for actual delivery status)`)
+            console.warn(`[Broadcast] 💡 Tip: Recipients with open windows (recent chat) receive text messages. Recipients with closed windows (no chat in 24h) require templates.`)
+        }
 
         return new Response(
             JSON.stringify({
@@ -903,12 +927,37 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
           )
         : false
 
+    // Log window status for debugging delivery issues
+    const recipientLabel = recipient.display_name || recipient.phone_number
+    console.log(`[Broadcast] 📱 ${recipientLabel}: window=${windowOpen ? 'OPEN (text)' : 'CLOSED (template)'} contact_id=${recipient.whatsapp_contact_id || 'none'}`)
+
     // Determine message type based on window state
     let messageType: 'text' | 'template' = 'text'
     if (!windowOpen) {
         // Window closed — must use template
         if (broadcast.message_template_id) {
             messageType = 'template'
+            
+            // Pre-flight: validate template is approved before sending
+            const templateStatus = await validateTemplateStatus(
+                supabaseWa,
+                broadcast.tenant_id,
+                broadcast.message_template_id,
+                broadcast.message_template_language || 'ar'
+            )
+            
+            if (!templateStatus.valid) {
+                console.error(`[Broadcast] ⛔ Template '${broadcast.message_template_id}' not valid: ${templateStatus.error}`)
+                return {
+                    channel: 'whatsapp',
+                    success: false,
+                    error: `Template not valid: ${templateStatus.error}. Check Meta Business Manager.`,
+                }
+            }
+            
+            if (templateStatus.warning) {
+                console.warn(`[Broadcast] ⚠️ Template warning: ${templateStatus.warning}`)
+            }
         } else {
             // No template configured — skip this recipient
             return {
@@ -1052,11 +1101,30 @@ async function sendViaWhatsApp(broadcast: Broadcast, recipient: Recipient): Prom
 
     const data = await response.json()
 
+    // Enhanced logging for delivery tracking
+    const sendLabel = recipient.display_name || recipient.phone_number
+    if (data.success) {
+        if (messageType === 'template') {
+            // IMPORTANT: WhatsApp "accepted" status doesn't mean delivered!
+            // Template messages are queued by WhatsApp and may fail silently if:
+            // - Template is not approved for the region
+            // - Template quality score is low
+            // - Recipient hasn't opted in to marketing messages
+            // - Phone number is invalid or not on WhatsApp
+            console.log(`[Broadcast] 📨 ${sendLabel}: Template ACCEPTED (msg_id=${data.message_id}). Note: 'accepted' ≠ 'delivered'. Check Meta Business Manager for actual delivery status.`)
+        } else {
+            console.log(`[Broadcast] ✅ ${sendLabel}: Text message sent (msg_id=${data.message_id})`)
+        }
+    } else {
+        console.error(`[Broadcast] ❌ ${sendLabel}: Send failed - ${data.error}`)
+    }
+
     return {
         channel: 'whatsapp',
         success: data.success === true,
         message_id: data.message_id,
         error: data.error,
+        message_type: messageType,
     }
 }
 
@@ -1351,6 +1419,91 @@ async function checkContactWindowOpen(
     } catch (err) {
         console.error(`[Broadcast] Error checking window for ${channel}:`, err)
         return false // Default to closed on error (safer — avoids sending without template)
+    }
+}
+
+/**
+ * Validate that a WhatsApp template is approved and ready to use.
+ * Returns { valid: true } if template can be used, or { valid: false, error } if not.
+ * Also returns warnings for quality issues that may affect delivery.
+ */
+interface TemplateValidationResult {
+    valid: boolean
+    error?: string
+    warning?: string
+    status?: string
+    qualityScore?: string
+}
+
+// Cache template validation to avoid repeated lookups for same broadcast
+const templateValidationCache = new Map<string, TemplateValidationResult>()
+
+async function validateTemplateStatus(
+    supabase: SupabaseClient,
+    tenantId: string,
+    templateName: string,
+    language: string
+): Promise<TemplateValidationResult> {
+    const cacheKey = `${tenantId}:${templateName}:${language}`
+    const cached = templateValidationCache.get(cacheKey)
+    if (cached) return cached
+
+    try {
+        // Look up template in local DB first (synced from Meta)
+        const { data: tplData } = await supabase.rpc('get_whatsapp_template_by_name', {
+            p_tenant_id: tenantId,
+            p_name: templateName,
+            p_language: language,
+        })
+
+        const template = Array.isArray(tplData) ? tplData[0] : tplData
+
+        if (!template) {
+            const result: TemplateValidationResult = {
+                valid: false,
+                error: `Template '${templateName}' (${language}) not found in database. Sync templates from Meta Business Manager.`,
+            }
+            templateValidationCache.set(cacheKey, result)
+            return result
+        }
+
+        // Check template status
+        const status = template.status?.toUpperCase()
+        if (status !== 'APPROVED') {
+            const result: TemplateValidationResult = {
+                valid: false,
+                error: `Template status is '${status}' (must be APPROVED)`,
+                status,
+            }
+            templateValidationCache.set(cacheKey, result)
+            return result
+        }
+
+        // Check quality score if available
+        const qualityScore = template.quality_score?.toUpperCase()
+        let warning: string | undefined
+        if (qualityScore === 'RED' || qualityScore === 'LOW') {
+            warning = `Template quality is ${qualityScore}. Messages may have reduced delivery. Consider improving template quality in Meta Business Manager.`
+        } else if (qualityScore === 'YELLOW' || qualityScore === 'MEDIUM') {
+            warning = `Template quality is ${qualityScore}. Monitor delivery rates.`
+        }
+
+        const result: TemplateValidationResult = {
+            valid: true,
+            status,
+            qualityScore,
+            warning,
+        }
+        templateValidationCache.set(cacheKey, result)
+        return result
+
+    } catch (err) {
+        console.error(`[Broadcast] Error validating template ${templateName}:`, err)
+        // On error, allow sending but warn — don't block broadcast due to validation failure
+        return {
+            valid: true,
+            warning: 'Could not validate template status. Proceeding with send.',
+        }
     }
 }
 

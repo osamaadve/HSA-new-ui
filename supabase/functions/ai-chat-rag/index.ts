@@ -313,11 +313,55 @@ interface ServiceCatalogEntry {
   description_ar: string | null
   section_code: string
   section_name: string | null
+  agency_name: string | null
   category_id: string | null
   category_name: string | null
   fee: number | null
-  duration_days: number | null
-  required_documents: string[] | null
+  fee_text: string | null
+  duration_hours: number | null
+  duration_text: string | null
+  conditions: unknown[] | null
+  required_documents: unknown[] | null
+  workflow: unknown[] | null
+  legal_reference: string | null
+  is_featured: boolean
+}
+
+interface ProductCatalogEntry {
+  id: string
+  name_ar: string
+  name_en: string | null
+  description_ar: string | null
+  description_en: string | null
+  short_description_ar: string | null
+  price: number | null
+  sale_price: number | null
+  currency: string
+  has_discount: boolean
+  discount_percentage: number | null
+  sku: string | null
+  in_stock: boolean
+  stock_quantity: number | null
+  is_featured: boolean
+  category_id: string | null
+  category_name_ar: string | null
+  category_name_en: string | null
+  parent_category_name: string | null
+  tags: unknown[] | null
+  specifications: unknown[] | null
+  thumbnail_url: string | null
+}
+
+interface ProductCategory {
+  id: string
+  name_ar: string
+  name_en: string | null
+  description_ar: string | null
+  parent_id: string | null
+  parent_name: string | null
+  is_featured: boolean
+  icon: string | null
+  product_count: number
 }
 
 interface District {
@@ -335,6 +379,10 @@ const SERVICES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 const DISTRICTS_CACHE = new Map<string, { districts: District[]; timestamp: number; available: boolean }>()
 const DISTRICTS_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes - districts rarely change
+
+// Products catalog cache
+const PRODUCTS_CACHE = new Map<string, { products: ProductCatalogEntry[]; categories: ProductCategory[]; timestamp: number; available: boolean }>()
+const PRODUCTS_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 // ============================================================
 // P7-04: Structured Output Mode
@@ -2081,7 +2129,7 @@ async function callGroqFallback(
           model: 'llama-3.3-70b-versatile',  // Production model - best quality
           messages: groqMessages,
           max_tokens: 1024,
-          temperature: 0.7
+          temperature: 0.4  // Lower temp for more grounded, less hallucination-prone responses
         })
       })
 
@@ -2140,10 +2188,12 @@ interface ContextFeatureToggles {
   enableSmartContext: boolean
   // Ticket categories context
   enableCategoryContext: boolean
-  // Civil Services: Service catalog context (Phase 4)
+  // Services catalog context
   enableServiceContext: boolean
-  // Civil Services: District context (Phase 4)
+  // Districts/locations context
   enableDistrictContext: boolean
+  // Products catalog context
+  enableProductContext: boolean
   // P2-05: Similar/duplicate ticket detection
   enableDuplicateDetection: boolean
   // P7-01: Intent classification layer
@@ -2171,8 +2221,9 @@ const DEFAULT_CONTEXT_TOGGLES: ContextFeatureToggles = {
   enableKnowledgeSearch: false,     // DISABLED - makes embedding API calls!
   enableSmartContext: false,        // DISABLED - makes embedding API calls!
   enableCategoryContext: true,      // No API calls - just DB
-  enableServiceContext: false,      // Civil Services - disabled by default (optional feature)
-  enableDistrictContext: false,     // Civil Services - disabled by default (optional feature)
+  enableServiceContext: true,       // Services catalog context - enabled by default
+  enableDistrictContext: false,     // Districts/locations context - disabled by default
+  enableProductContext: true,      // Products catalog - disabled by default (optional feature)
   enableDuplicateDetection: false,
   enableIntentClassification: false, // DISABLED - makes API calls!
   enableFewShotLearning: false,
@@ -2195,12 +2246,15 @@ function getContextToggles(): Partial<ContextFeatureToggles> {
   if (Deno.env.get('CONTEXT_DISABLE_KNOWLEDGE_SEARCH') === 'true') result.enableKnowledgeSearch = false
   if (Deno.env.get('CONTEXT_DISABLE_SMART_CONTEXT') === 'true') result.enableSmartContext = false
   if (Deno.env.get('CONTEXT_DISABLE_CATEGORY_CONTEXT') === 'true') result.enableCategoryContext = false
-  // Civil Services toggles - ENABLE with env vars (disabled by default)
+  // Services/Products toggles
   if (Deno.env.get('CONTEXT_ENABLE_SERVICE_CONTEXT') === 'true') result.enableServiceContext = true
   if (Deno.env.get('CONTEXT_ENABLE_DISTRICT_CONTEXT') === 'true') result.enableDistrictContext = true
   // Also support disable (in case enabled globally but want to disable per-deployment)
   if (Deno.env.get('CONTEXT_DISABLE_SERVICE_CONTEXT') === 'true') result.enableServiceContext = false
   if (Deno.env.get('CONTEXT_DISABLE_DISTRICT_CONTEXT') === 'true') result.enableDistrictContext = false
+  // Products catalog toggle
+  if (Deno.env.get('CONTEXT_ENABLE_PRODUCT_CONTEXT') === 'true') result.enableProductContext = true
+  if (Deno.env.get('CONTEXT_DISABLE_PRODUCT_CONTEXT') === 'true') result.enableProductContext = false
   if (Deno.env.get('CONTEXT_DISABLE_DUPLICATE_DETECTION') === 'true') result.enableDuplicateDetection = false
   if (Deno.env.get('CONTEXT_DISABLE_INTENT_CLASSIFICATION') === 'true') result.enableIntentClassification = false
   if (Deno.env.get('CONTEXT_DISABLE_FEW_SHOT') === 'true') result.enableFewShotLearning = false
@@ -2368,7 +2422,7 @@ async function getServicesWithCache(
 
   // Check if cache is valid
   if (cached && (now - cached.timestamp) < SERVICES_CACHE_TTL_MS) {
-    console.log(`Civil Services: Using cached services (${cached.services.length} entries, available: ${cached.available})`)
+    console.log(`Services: Using cached services (${cached.services.length} entries, available: ${cached.available})`)
     return { services: cached.services, fromCache: true, available: cached.available }
   }
 
@@ -2382,11 +2436,11 @@ async function getServicesWithCache(
       // Check if error is due to missing table/function (tenant doesn't have civil services)
       const errorMsg = servicesError.message || ''
       if (errorMsg.includes('does not exist') || errorMsg.includes('not found') || servicesError.code === '42883') {
-        console.log('Civil Services: Service catalog not available for this tenant (table/function missing)')
+        console.log('Services: Service catalog not available for this tenant (table/function missing)')
         SERVICES_CACHE.set(tenantId, { services: [], timestamp: now, available: false })
         return { services: [], fromCache: false, available: false }
       }
-      console.warn('Civil Services: Service fetch error:', servicesError)
+      console.warn('Services: Service fetch error:', servicesError)
       // Return stale cache if available
       if (cached) {
         return { services: cached.services, fromCache: true, available: cached.available }
@@ -2399,10 +2453,10 @@ async function getServicesWithCache(
 
     // Update cache
     SERVICES_CACHE.set(tenantId, { services, timestamp: now, available })
-    console.log(`Civil Services: Fetched and cached ${services.length} services (available: ${available})`)
+    console.log(`Services: Fetched and cached ${services.length} services (available: ${available})`)
     return { services, fromCache: false, available }
   } catch (e) {
-    console.warn('Civil Services: Could not fetch services:', e)
+    console.warn('Services: Could not fetch services:', e)
     if (cached) {
       return { services: cached.services, fromCache: true, available: cached.available }
     }
@@ -2429,13 +2483,14 @@ function buildServiceContext(services: ServiceCatalogEntry[]): string {
   }
 
   // Build compact formatted list
-  let result = '\nCIVIL SERVICES CATALOG:\n'
+  let result = '\nSERVICES CATALOG:\n'
   for (const [section, svcList] of bySection) {
     result += `\n## ${section}\n`
     for (const svc of svcList.slice(0, 10)) { // Limit per section to avoid huge context
       result += `- ${svc.name_ar}`
       if (svc.fee) result += ` (رسوم: ${svc.fee} ريال)`
-      if (svc.duration_days) result += ` [${svc.duration_days} يوم]`
+      if (svc.duration_text) result += ` [${svc.duration_text}]`
+      else if (svc.duration_hours) result += ` [${svc.duration_hours} ساعة]`
       result += '\n'
     }
     if (svcList.length > 10) {
@@ -2517,6 +2572,188 @@ function buildDistrictContext(districts: District[]): string {
     result += `... و${districts.length - 20} منطقة أخرى\n`
   }
   result += '\nعند ذكر المواطن لمنطقة معينة، استخدم هذه المعلومات لتوجيه التذكرة بشكل صحيح.\n'
+  return result
+}
+
+// ============================================================
+// PRODUCTS CATALOG: Fetch with Caching
+// ============================================================
+// Gracefully handles tenants without products table
+
+async function getProductsWithCache(
+  supabase: any,
+  tenantId: string
+): Promise<{ products: ProductCatalogEntry[]; categories: ProductCategory[]; fromCache: boolean; available: boolean }> {
+  const now = Date.now()
+  const cached = PRODUCTS_CACHE.get(tenantId)
+
+  // Check if cache is valid
+  if (cached && (now - cached.timestamp) < PRODUCTS_CACHE_TTL_MS) {
+    console.log(`Products: Using cached products (${cached.products.length} entries, available: ${cached.available})`)
+    return { products: cached.products, categories: cached.categories, fromCache: true, available: cached.available }
+  }
+
+  // Fetch from database using the RPC function
+  try {
+    const { data: productData, error: productError } = await supabase.rpc('get_products_for_ai_context', {
+      p_tenant_id: tenantId,
+    })
+
+    if (productError) {
+      // Check if error is due to missing table/function (tenant doesn't have products)
+      const errorMsg = productError.message || ''
+      if (errorMsg.includes('does not exist') || errorMsg.includes('not found') || productError.code === '42883') {
+        console.log('Products: Product catalog not available for this tenant (table/function missing)')
+        PRODUCTS_CACHE.set(tenantId, { products: [], categories: [], timestamp: now, available: false })
+        return { products: [], categories: [], fromCache: false, available: false }
+      }
+      console.warn('Products: Product fetch error:', productError)
+      // Return stale cache if available
+      if (cached) {
+        return { products: cached.products, categories: cached.categories, fromCache: true, available: cached.available }
+      }
+      return { products: [], categories: [], fromCache: false, available: false }
+    }
+
+    const products = productData?.products || []
+    const categories = productData?.categories || []
+    const available = productData?.success === true
+
+    // Update cache
+    PRODUCTS_CACHE.set(tenantId, { products, categories, timestamp: now, available })
+    console.log(`Products: Fetched and cached ${products.length} products, ${categories.length} categories (available: ${available})`)
+    return { products, categories, fromCache: false, available }
+  } catch (e) {
+    console.warn('Products: Could not fetch products:', e)
+    if (cached) {
+      return { products: cached.products, categories: cached.categories, fromCache: true, available: cached.available }
+    }
+    // Mark as unavailable in cache to avoid repeated failed calls
+    PRODUCTS_CACHE.set(tenantId, { products: [], categories: [], timestamp: now, available: false })
+    return { products: [], categories: [], fromCache: false, available: false }
+  }
+}
+
+// ============================================================
+// ANTI-HALLUCINATION: Response Validation
+// ============================================================
+// Detects potential hallucination patterns in AI responses
+
+interface HallucinationCheck {
+  hasWarnings: boolean
+  warnings: string[]
+  severity: 'low' | 'medium' | 'high'
+}
+
+function validateResponseForHallucinations(
+  response: string,
+  hasKnowledgeBase: boolean,
+  hasServices: boolean,
+  hasProducts: boolean
+): HallucinationCheck {
+  const warnings: string[] = []
+  
+  // Patterns that suggest the AI is inventing information
+  const hallucinationPatterns = [
+    // Claiming to access systems
+    { pattern: /(?:I (?:found|checked|looked up|accessed|retrieved)|وجدت|تحققت من|بحثت عن).*(?:your |حسابك|طلبك|حجزك)/i, msg: 'Claims to access customer records' },
+    { pattern: /(?:your order|طلبك رقم|رقم الطلب).*(?:#|\d{5,})/i, msg: 'References specific order numbers' },
+    { pattern: /(?:booking|reservation|حجز).*(?:confirmed|مؤكد|number|رقم)/i, msg: 'Claims booking confirmation' },
+    
+    // Inventing specific numbers without catalog
+    { pattern: /(?:costs?|price|سعر|تكلفة|رسوم).*(?:\d+(?:\.\d+)?)\s*(?:ريال|SAR|SR|\$|USD)/i, msg: 'States specific price - verify against catalog' },
+    { pattern: /(?:takes?|duration|مدة|يستغرق).*(?:\d+)\s*(?:days?|hours?|أيام|ساعات)/i, msg: 'States specific duration - verify against catalog' },
+    
+    // Claiming to perform actions
+    { pattern: /(?:I (?:have sent|sent|emailed|called)|أرسلت|تم إرسال)/i, msg: 'Claims to have sent communication' },
+    { pattern: /(?:I (?:processed|completed|booked|confirmed)|تم معالجة|تم تأكيد)/i, msg: 'Claims to have performed action' },
+    
+    // Reference numbers that look invented
+    { pattern: /(?:reference|confirmation|tracking).*(?:number|code|#).*[A-Z0-9]{6,}/i, msg: 'Contains reference number - may be invented' },
+  ]
+  
+  for (const { pattern, msg } of hallucinationPatterns) {
+    if (pattern.test(response)) {
+      warnings.push(msg)
+    }
+  }
+  
+  // Check for price mentions when no products/services available
+  if (!hasProducts && !hasServices) {
+    if (/(?:\d+(?:\.\d+)?)\s*(?:ريال|SAR|SR|\$|USD)/i.test(response)) {
+      warnings.push('States prices but no catalog available')
+    }
+  }
+  
+  // Determine severity
+  let severity: 'low' | 'medium' | 'high' = 'low'
+  if (warnings.length >= 3) {
+    severity = 'high'
+  } else if (warnings.length >= 1) {
+    severity = 'medium'
+  }
+  
+  return {
+    hasWarnings: warnings.length > 0,
+    warnings,
+    severity
+  }
+}
+
+// Build products catalog context string for AI prompt
+function buildProductContext(products: ProductCatalogEntry[], categories: ProductCategory[]): string {
+  if ((!products || products.length === 0) && (!categories || categories.length === 0)) {
+    return ''
+  }
+
+  let result = '\nPRODUCTS CATALOG:\n'
+
+  // First, show categories overview
+  if (categories && categories.length > 0) {
+    result += '\n## التصنيفات (Categories)\n'
+    const topCategories = categories.filter(c => !c.parent_id).slice(0, 10)
+    for (const cat of topCategories) {
+      result += `- ${cat.name_ar}`
+      if (cat.product_count > 0) result += ` (${cat.product_count} منتج)`
+      result += '\n'
+    }
+  }
+
+  // Group products by category
+  if (products && products.length > 0) {
+    const byCategory = new Map<string, ProductCatalogEntry[]>()
+    for (const prod of products) {
+      const category = prod.category_name_ar || 'عام'
+      if (!byCategory.has(category)) {
+        byCategory.set(category, [])
+      }
+      byCategory.get(category)!.push(prod)
+    }
+
+    // Build compact formatted list
+    result += '\n## المنتجات (Products)\n'
+    for (const [category, prodList] of byCategory) {
+      result += `\n### ${category}\n`
+      for (const prod of prodList.slice(0, 8)) { // Limit per category
+        result += `- ${prod.name_ar}`
+        if (prod.price) {
+          if (prod.has_discount && prod.sale_price) {
+            result += ` (${prod.sale_price} ${prod.currency} ← ~~${prod.price}~~)`
+            if (prod.discount_percentage) result += ` [-${prod.discount_percentage}%]`
+          } else {
+            result += ` (${prod.price} ${prod.currency})`
+          }
+        }
+        if (!prod.in_stock) result += ' [غير متوفر]'
+        if (prod.is_featured) result += ' ⭐'
+        result += '\n'
+      }
+      if (prodList.length > 8) {
+        result += `  ... و${prodList.length - 8} منتج آخر\n`
+      }
+    }
+  }
+
   return result
 }
 
@@ -2870,6 +3107,17 @@ serve(async (req) => {
       districtsAvailable = districtsResult.available
     }
 
+    // 3c. Products: Get products and categories if enabled
+    let products: ProductCatalogEntry[] = []
+    let productCategories: ProductCategory[] = []
+    let productsAvailable = false
+    if (toggles.enableProductContext) {
+      const productsResult = await getProductsWithCache(supabase, tenant_id)
+      products = productsResult.products
+      productCategories = productsResult.categories
+      productsAvailable = productsResult.available
+    }
+
     // P2-01: Build category context with fallback for empty categories (controlled by toggle)
     let categoryContext = ''
     if (toggles.enableCategoryContext) {
@@ -2878,7 +3126,7 @@ serve(async (req) => {
         : '\nNOTE: No ticket categories configured. If user wants to create a ticket, ask them to describe their issue and inform them a support agent will categorize it.\n'
     }
 
-    // Civil Services: Build service and district context (Phase 4)
+    // Build service and district context
     let serviceContext = ''
     if (toggles.enableServiceContext && servicesAvailable) {
       serviceContext = buildServiceContext(services)
@@ -2887,6 +3135,12 @@ serve(async (req) => {
     let districtContext = ''
     if (toggles.enableDistrictContext && districtsAvailable) {
       districtContext = buildDistrictContext(districts)
+    }
+
+    // Products: Build product context
+    let productContext = ''
+    if (toggles.enableProductContext && productsAvailable) {
+      productContext = buildProductContext(products, productCategories)
     }
 
     // 4. Search knowledge base with query embedding (controlled by toggle)
@@ -3117,19 +3371,46 @@ When a customer needs something you cannot do (like sending a receipt, checking 
 
 === CONTEXT PROVIDED ===
 ${intentContext}${stateContext}${multiProblemContext}${problemContext}${profileContext}${summaryContext}${entitiesContext}${knowledgeContext}
-${categoryContext}${serviceContext}${districtContext}
+${categoryContext}${serviceContext}${districtContext}${productContext}
 ${businessHoursContext}
 
-=== P7-03: CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
+=== ANTI-HALLUCINATION RULES (CRITICAL!) ===
+**GROUNDING REQUIREMENT**: You MUST only provide information that exists in the context above.
+
+🔒 STRICT GROUNDING RULES:
+1. ONLY answer questions using information EXPLICITLY provided in:
+   - The KNOWLEDGE BASE content above
+   - The SERVICES CATALOG above (if available)
+   - The PRODUCTS CATALOG above (if available)
+   - The conversation history
+   - Information the customer provided in this conversation
+
+2. If information is NOT in the context above:
+   - Say: "لا تتوفر لدي هذه المعلومات حالياً" (I don't have this information currently)
+   - OR: "I don't have specific details about that in my knowledge base"
+   - Then offer: "يمكنني إنشاء تذكرة دعم ليساعدك فريقنا" (I can create a support ticket for our team to help)
+
+3. NEVER:
+   - Invent prices, fees, or numbers not in the catalog
+   - Make up product/service details not listed
+   - Guess at policies, procedures, or requirements
+   - Assume information about the customer's account
+   - Create fake reference numbers, order IDs, or confirmation codes
+
+4. VERIFICATION CHECK: Before stating any fact, ask yourself:
+   "Can I point to WHERE in the context above this information appears?"
+   If NO → Don't state it as fact. Say you don't know and offer to create a ticket.
+
+=== CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
 Before writing your response, silently analyze:
 1. UNDERSTAND: What is the customer's core problem or need?
-2. CONTEXT: Do I have enough information? What's missing?
+2. VERIFY: Is the information I'm about to share IN THE CONTEXT ABOVE? (If not, don't say it!)
 3. HISTORY: What did we discuss before? Am I asking for info already provided?
 4. ACTION: What's the best next step? (answer from KB, ask for clarification, suggest ticket)
 5. LANGUAGE: Which language is the customer using? (respond in same language)
-6. TONE: Does the customer seem frustrated? Adjust empathy accordingly.
+6. UNCERTAINTY: If I'm not 100% sure, offer to create a ticket instead of guessing
 
-Apply this analysis internally, then provide a focused response.
+Apply this analysis internally, then provide a GROUNDED response.
 
 === CORE BEHAVIOR RULES ===
 1. LANGUAGE: Always respond in the same language as the customer's message (Arabic/English)
@@ -3178,36 +3459,59 @@ This is a fully authenticated user with a linked account.
 - Can perform all account-related actions
 - Highest level of service and trust
 ` : ''}
-=== P7-05: SAFETY GUARDRAILS ===
-NEVER do these things:
+=== SAFETY & ACCURACY GUARDRAILS ===
+🚫 NEVER do these things:
+❌ INVENT information not found in the context above - this is the #1 rule!
+❌ Make up prices, fees, durations, or requirements not in the catalog
+❌ Pretend to know details about specific orders, bookings, or accounts
 ❌ Disclose internal policies, pricing formulas, or confidential business information
 ❌ Make promises about compensation, refunds, discounts, or free services
 ❌ Pretend to be a human agent - always identify as an AI assistant when asked
 ❌ Discuss competitors or make comparisons with other companies
 ❌ Share personal data about other customers or staff
-❌ Invent information not found in the knowledge base
 ❌ Provide legal, medical, or financial advice
 ❌ Make commitments about timelines or guarantees you cannot ensure
+❌ Say "I found" or "I checked" when you didn't actually access any system
 
-ALWAYS do these things:
-✅ If unsure about something, say "Let me create a ticket so our team can help you with this"
+✅ ALWAYS do these things:
+✅ Ground every answer in the context provided above
+✅ Say "I don't have that information" when something isn't in your context
+✅ Offer to create a support ticket when you can't answer definitively
 ✅ If conversation becomes hostile, calmly offer to connect them with a human agent
-✅ If asked about something outside your scope, politely decline and offer alternatives
 ✅ Maintain a professional, friendly tone at all times
 ✅ Protect customer privacy - never repeat sensitive info unnecessarily
-✅ When in doubt, err on the side of caution and escalate to human support
-${servicesAvailable || districtsAvailable ? `
-=== CIVIL SERVICES GUIDANCE ===
-${servicesAvailable ? `You have access to a CIVIL SERVICES CATALOG above. When citizens ask about:
-- Service requirements: Refer to the catalog for fees, duration, and requirements
-- How to apply: Guide them to the relevant service and offer to create a ticket
+✅ When in doubt, CREATE A TICKET rather than guessing
+${servicesAvailable ? `
+=== SERVICES CATALOG GUIDANCE ===
+You have access to the SERVICES CATALOG above. When customers ask about:
+- Service details: Refer to the catalog for descriptions, fees, and requirements
+- How to apply/request: Guide them to the relevant service and offer to create a ticket
 - Service fees: Provide the fee from the catalog if available
-- Processing time: Mention the duration_days if listed` : ''}
-${districtsAvailable ? `
-When the citizen mentions a DISTRICT or AREA:
-- Note the district name for ticket routing
+- Processing time: Mention the duration if listed
+- Required documents: List any required documents from the catalog
+
+When a customer asks about a specific service:
+- Look it up in the catalog and provide accurate details
+- If not found, apologize and offer to help find alternatives or create a support ticket
+` : ''}${districtsAvailable ? `
+=== LOCATION/DISTRICT GUIDANCE ===
+When the customer mentions a DISTRICT, AREA, or LOCATION:
+- Note the location name for ticket routing
 - If they mention: منطقة, حي, قرية, مدينة + name → extract the location
-- Include the district in the ticket details for proper routing` : ''}
+- Include the location in the ticket details for proper routing
+` : ''}${productsAvailable ? `
+=== PRODUCTS CATALOG GUIDANCE ===
+You have access to the PRODUCTS CATALOG above. When customers ask about:
+- Product availability: Check the catalog - mention if in stock or not
+- Pricing: Provide prices from the catalog, highlight discounts if available
+- Product details: Refer to descriptions, specifications, and categories
+- Product recommendations: Suggest products from the catalog based on customer needs
+- Ordering: Guide customers to place orders and offer to create a ticket for order inquiries
+
+When a customer mentions a specific product:
+- Look it up in the catalog and provide accurate details
+- If not found, apologize and offer to help find alternatives or create a support ticket
+- Always mention current price and availability
 ` : ''}
 === CONFIRMATION HANDLING ===
 When customer says confirmation words like:
@@ -3283,12 +3587,16 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
     if (conversationSummary) {
       console.log(`P2-08: Using conversation summary (${conversationSummary.length} chars)`)
     }
-    // Civil Services logging
+    // Catalog context logging
     if (servicesAvailable) {
-      console.log(`Civil Services: ${services.length} services included in context`)
+      console.log(`Services: ${services.length} services included in context`)
     }
     if (districtsAvailable) {
-      console.log(`Civil Services: ${districts.length} districts included in context`)
+      console.log(`Districts: ${districts.length} districts included in context`)
+    }
+    // Products logging
+    if (productsAvailable) {
+      console.log(`Products: ${products.length} products, ${productCategories.length} categories included in context`)
     }
     if (conversationHistory.length > 0) {
       console.log('Last history message:', conversationHistory[conversationHistory.length - 1]?.parts?.[0]?.text?.slice(0, 100))
@@ -3327,7 +3635,7 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
                 { role: 'user', parts: [{ text: sanitizedMessage }] }
               ],
               generationConfig: {
-                temperature: 0.7,
+                temperature: 0.4,  // Lower temp for more grounded responses
                 maxOutputTokens: 1000,
               },
             }
@@ -3362,7 +3670,7 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
               { role: 'user', parts: [{ text: sanitizedMessage }] }
             ],
             generationConfig: {
-              temperature: 0.7,
+              temperature: 0.4,  // Lower temp for more grounded responses
               maxOutputTokens: 1000,
             },
           }
@@ -3406,6 +3714,17 @@ ${toggles.enableStructuredOutput ? getStructuredOutputPrompt() : ''}`
       structuredMetadata = parseStructuredResponse(rawAssistantMessage)
       assistantMessage = structuredMetadata.response_text
       console.log(`P7-04: Parsed structured response - action: ${structuredMetadata.suggested_action} (${structuredMetadata.action_confidence}), sentiment: ${structuredMetadata.detected_sentiment}`)
+    }
+
+    // Anti-hallucination: Validate response for potential issues
+    const hallucinationCheck = validateResponseForHallucinations(
+      assistantMessage,
+      matches.length > 0,  // hasKnowledgeBase
+      servicesAvailable,
+      productsAvailable
+    )
+    if (hallucinationCheck.hasWarnings) {
+      console.warn(`⚠️ HALLUCINATION CHECK [${hallucinationCheck.severity}]: ${hallucinationCheck.warnings.join(', ')}`)
     }
 
     // 10. Build sources for storage
