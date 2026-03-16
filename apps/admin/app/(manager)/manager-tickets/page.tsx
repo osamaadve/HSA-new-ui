@@ -125,11 +125,13 @@ function ManagerTicketsPageContent() {
     const { businessHours } = useBusinessHours()
     const searchParams = useSearchParams()
     const initialTab = searchParams.get('tab') || 'tickets'
+    const initialTicketId = searchParams.get('ticket')
+    const [initialTicketHandled, setInitialTicketHandled] = useState(false)
 
     const [tickets, setTickets] = useState<Ticket[]>([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
-    const [searchQuery, setSearchQuery] = useState('')
+    const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '')
     const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
     const [selectedPriorities, setSelectedPriorities] = useState<string[]>([])
     const [selectedAgent, setSelectedAgent] = useState<string>('')
@@ -192,6 +194,15 @@ function ManagerTicketsPageContent() {
             setRefreshing(false)
         }
     }, [currentPage, pageSize, searchQuery, selectedStatuses, selectedPriorities, selectedAgent, selectedDistrict])
+
+    // Auto-open ticket from URL ?ticket=uuid parameter (cross-linking from customer detail panel, etc.)
+    useEffect(() => {
+        if (initialTicketId && !initialTicketHandled && !loading) {
+            setInitialTicketHandled(true)
+            setSelectedTicketId(initialTicketId)
+            setDetailModalOpen(true)
+        }
+    }, [initialTicketId, initialTicketHandled, loading])
 
     const loadDashboard = useCallback(async () => {
         try {

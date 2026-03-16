@@ -32,8 +32,11 @@ export function useContactTier(contactId: string, platform: string): UseContactT
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Portal users have no social contact — skip all API calls
+  const isPortalOrInvalid = !contactId || !platform || platform === 'portal'
+
   const fetchTier = useCallback(async () => {
-    if (!contactId || !platform) return
+    if (isPortalOrInvalid) return
     setIsLoading(true)
     setError(null)
 
@@ -52,9 +55,10 @@ export function useContactTier(contactId: string, platform: string): UseContactT
     } finally {
       setIsLoading(false)
     }
-  }, [contactId, platform])
+  }, [contactId, platform, isPortalOrInvalid])
 
   const recognize = useCallback(async (tags?: string[], customFields?: Record<string, unknown>): Promise<boolean> => {
+    if (isPortalOrInvalid) return false
     setIsLoading(true)
     setError(null)
 
@@ -84,9 +88,10 @@ export function useContactTier(contactId: string, platform: string): UseContactT
     } finally {
       setIsLoading(false)
     }
-  }, [contactId, platform, fetchTier])
+  }, [contactId, platform, fetchTier, isPortalOrInvalid])
 
   const unrecognize = useCallback(async (): Promise<boolean> => {
+    if (isPortalOrInvalid) return false
     setIsLoading(true)
     setError(null)
 
@@ -114,7 +119,7 @@ export function useContactTier(contactId: string, platform: string): UseContactT
     } finally {
       setIsLoading(false)
     }
-  }, [contactId, platform, fetchTier])
+  }, [contactId, platform, fetchTier, isPortalOrInvalid])
 
   return { tierData, isLoading, error, fetchTier, recognize, unrecognize }
 }

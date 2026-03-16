@@ -404,11 +404,11 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         </Button>
         <Button
           variant="outline"
-          onClick={() => router.push('/manager-social-contacts')}
+          onClick={() => router.push('/manager-customers')}
           className="gap-2"
         >
           <Contact2 className="h-4 w-4" />
-          جهات الاتصال
+          إدارة العملاء
         </Button>
       </MotionDiv>
     </MotionDiv>

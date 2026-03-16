@@ -18,7 +18,7 @@ const TIER_CONFIG: Record<ContactTier, {
   className: string
 }> = {
   anonymous: {
-    label: 'غير موثق',
+    label: 'زائر',
     icon: ShieldAlert,
     variant: 'secondary',
     className: '',

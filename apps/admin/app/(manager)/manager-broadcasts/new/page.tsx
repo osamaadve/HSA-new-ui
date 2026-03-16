@@ -199,7 +199,9 @@ export default function NewBroadcastPage() {
 
             if (listsRes.ok) {
                 const data = await listsRes.json()
-                setContactLists(data.lists || [])
+                // Filter out ai_recognized system lists (G27/G54)
+                const lists = (data.lists || []).filter((l: { purpose?: string }) => l.purpose !== 'ai_recognized')
+                setContactLists(lists)
             }
 
             if (channelsRes.ok) {
@@ -1026,7 +1028,7 @@ export default function NewBroadcastPage() {
                                                 <Button
                                                     variant="link"
                                                     size="sm"
-                                                    onClick={() => router.push("/manager-contact-lists")}
+                                                    onClick={() => router.push("/manager-customers?tab=contact-lists")}
                                                 >
                                                     إنشاء قائمة جديدة
                                                 </Button>

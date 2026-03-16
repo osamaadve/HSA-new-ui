@@ -16,7 +16,6 @@ import {
   // Clock,
   // Timer,
   Megaphone,
-  Contact2,
   UserCircle,
   // TEMPORARILY HIDDEN: Social media icons - uncomment when re-enabling
   // MessageCircle,
@@ -108,10 +107,10 @@ export const supportManagerNavigation: NavigationItem[] = [
     icon: Bot,
     status: "experimental",
   },
-    {
-    label: "جهات اتصال سوشل ميديا",
-    href: "/manager-social-contacts",
-    icon: Contact2,
+  {
+    label: "إدارة العملاء",
+    href: "/manager-customers",
+    icon: UserCircle,
   },
   {
     label: "الرسائل الجماعية",
@@ -125,20 +124,9 @@ export const supportManagerNavigation: NavigationItem[] = [
     status: "new",
   },
   {
-    label: "العملاء",
-    href: "/manager-customers",
-    icon: UserCircle,
-    status: "new",
-  },
-    {
     label: "الفريق",
     href: "/manager-team",
     icon: Users2,
-  },
-  {
-    label: "قوائم الاتصال",
-    href: "/manager-contact-lists",
-    icon: Contact2,
   },
   {
     label: "كتالوج الخدمات",

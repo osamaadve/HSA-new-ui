@@ -32,6 +32,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/components/ui/use-toast'
 import { ContactTierBadge } from '@/components/contacts/ContactTierBadge'
+import { ContactTierManager } from '@/components/contacts/ContactTierManager'
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import {
@@ -74,6 +75,7 @@ interface Conversation {
   last_user_message_at: string | null
   window_open: boolean
   tags: Array<{ id: string; name: string; color: string }>
+  contact_tier?: string
 }
 
 interface ConversationDetail extends Conversation {
@@ -85,6 +87,7 @@ interface ConversationDetail extends Conversation {
   window_hours: number
   window_expires_at: string | null
   remaining_minutes: number
+  contact_tier?: string
 }
 
 interface ConversationTag {
@@ -223,10 +226,10 @@ function AIConversationsPageContent() {
   const [totalPages, setTotalPages] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
 
-  // Filters
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedChannel, setSelectedChannel] = useState<string>('all')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  // Filters — initialize from URL params for cross-linking support
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '')
+  const [selectedChannel, setSelectedChannel] = useState<string>(searchParams.get('channel') || 'all')
+  const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('search') || '')
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null)
   const [availableTags, setAvailableTags] = useState<ConversationTag[]>([])
 
@@ -1220,7 +1223,7 @@ function AIConversationsPageContent() {
                         <h3 className="font-semibold truncate">
                           {conv.contact_name || conv.contact_username || conv.platform_identifier || 'مجهول'}
                         </h3>
-                        <ContactTierBadge tier={conv.linked_user_id ? 'authenticated' : conv.auth_status === 'authenticated' ? 'authenticated' : 'anonymous'} showLabel={false} />
+                        <ContactTierBadge tier={(conv.contact_tier as 'anonymous' | 'recognized' | 'authenticated') || (conv.linked_user_id ? 'authenticated' : 'anonymous')} showLabel={false} />
                       </div>
                       <span className="text-xs text-muted-foreground shrink-0 mr-2">
                         {formatTime(conv.last_message_at)}
@@ -1453,17 +1456,17 @@ function AIConversationsPageContent() {
                       <Ticket className="h-3.5 w-3.5" />
                       تصعيد لتذكرة
                     </Button>
-                    {!selectedConversation.linked_user_id && selectedConversation.contact_id && (
+                    {selectedConversation.contact_id && (
                       <Button
                         variant="outline"
                         size="sm"
                         className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                         onClick={() => {
-                          window.open(`/manager-social-contacts?search=${selectedConversation.platform_identifier || selectedConversation.contact_name || ''}`, '_blank')
+                          window.open(`/manager-customers?search=${encodeURIComponent(selectedConversation.platform_identifier || selectedConversation.contact_name || '')}`, '_blank')
                         }}
                       >
                         <User className="h-3.5 w-3.5" />
-                        عرض جهة الاتصال
+                        عرض ملف العميل
                       </Button>
                     )}
                   </div>
@@ -1905,10 +1908,25 @@ function AIConversationsPageContent() {
                         <p className="font-mono text-xs break-all">{selectedConversation.platform_identifier || '-'}</p>
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">حالة التوثيق</p>
-                        <Badge variant={selectedConversation.auth_status === 'authenticated' ? 'default' : 'secondary'}>
-                          {selectedConversation.auth_status === 'authenticated' ? 'موثق' : 'غير موثق'}
-                        </Badge>
+                        <p className="text-xs text-muted-foreground">مستوى العميل</p>
+                        <ContactTierManager
+                          contact={{
+                            contact_id: selectedConversation.contact_id || '',
+                            platform: selectedConversation.channel,
+                            display_name: selectedConversation.contact_name,
+                            platform_identifier: selectedConversation.platform_identifier,
+                          }}
+                          authStatus={selectedConversation.auth_status === 'authenticated' ? 'authenticated' : 'unauthenticated'}
+                          linkedUserId={selectedConversation.linked_user_id}
+                          isRecognized={selectedConversation.contact_tier === 'recognized'}
+                          variant="inline"
+                          onTierChanged={() => {
+                            // Reload conversation to reflect tier change
+                            if (selectedConversation) {
+                              openConversation(selectedConversation)
+                            }
+                          }}
+                        />
                       </div>
                     </div>
                   </div>

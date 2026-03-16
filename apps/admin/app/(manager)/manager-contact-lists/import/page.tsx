@@ -257,7 +257,7 @@ export default function ImportContactsPage() {
         <div className="container mx-auto py-6 space-y-6 max-w-4xl">
             {/* Header */}
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" onClick={() => router.push("/manager-contact-lists")}>
+                <Button variant="ghost" size="icon" onClick={() => router.push("/manager-customers?tab=contact-lists")}>
                     <ArrowRight className="h-5 w-5" />
                 </Button>
                 <div>
@@ -501,10 +501,10 @@ export default function ImportContactsPage() {
                         )}
 
                         <div className="flex justify-center gap-4">
-                            <Button variant="outline" onClick={() => router.push("/manager-contact-lists")}>
+                            <Button variant="outline" onClick={() => router.push("/manager-customers?tab=contact-lists")}>
                                 العودة للقوائم
                             </Button>
-                            <Button onClick={() => router.push(`/manager-contact-lists/${selectedListId}`)}>
+                            <Button onClick={() => router.push(`/manager-customers?tab=contact-lists`)}>
                                 عرض القائمة
                             </Button>
                         </div>

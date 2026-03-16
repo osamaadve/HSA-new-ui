@@ -135,6 +135,9 @@ interface TicketDetail {
     telegram_contact_id?: string | null
     tiktok_contact_id?: string | null
     metadata?: Record<string, unknown> | null
+    // G11: Social contact fallback fields
+    contact_display_name?: string | null
+    contact_platform?: string | null
 
     // Lifecycle
     created_at: string
@@ -285,6 +288,8 @@ function normalizeTicket(data: Record<string, any>): TicketDetail {
         telegram_contact_id: data.telegram_contact_id || null,
         tiktok_contact_id: data.tiktok_contact_id || null,
         metadata: data.metadata || null,
+        contact_display_name: data.contact_display_name || null,
+        contact_platform: data.contact_platform || null,
 
         // Priority
         priority_id: data.priority?.id || data.priority_id,
@@ -520,11 +525,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors group"
                                                 onClick={() => {
                                                     const searchTerm = ticket.requester_email || ticket.requester_name || ''
-                                                    if (isSocialSource) {
-                                                        router.push(`/manager-social-contacts?search=${encodeURIComponent(searchTerm)}`)
-                                                    } else {
-                                                        router.push(`/manager-customers?search=${encodeURIComponent(searchTerm)}`)
-                                                    }
+                                                    router.push(`/manager-customers?search=${encodeURIComponent(searchTerm)}`)
                                                     onClose()
                                                 }}
                                             >
@@ -549,7 +550,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                     <p className="text-xs text-muted-foreground mt-1">{ticket.requester_email}</p>
                                                 )}
                                                 <p className="text-[10px] text-blue-500 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    {isSocialSource ? 'عرض بيانات الاتصال ←' : 'عرض ملف العميل ←'}
+                                                    عرض ملف العميل ←
                                                 </p>
                                             </div>
 
@@ -835,12 +836,19 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 المحادثات
                                             </h3>
                                             <div className="space-y-2">
-                                                {/* AI Social Chat Link - for tickets created from social platforms */}
-                                                {isSocialSource && ticket.chat_session_id && (
+                                                {/* AI Social Chat Link - for tickets from social platforms */}
+                                                {isSocialSource && (
                                                     <div
                                                         className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 cursor-pointer hover:bg-violet-100 dark:hover:bg-violet-900/30 transition-colors"
                                                         onClick={() => {
-                                                            router.push(`/manager-ai-conversations?session=${ticket.chat_session_id}`)
+                                                            if (ticket.chat_session_id) {
+                                                                // Direct link to the specific conversation that created this ticket
+                                                                router.push(`/manager-ai-conversations?session=${ticket.chat_session_id}`)
+                                                            } else {
+                                                                // Fallback: search by contact name/identifier to show all their conversations
+                                                                const searchTerm = ticket.contact_display_name || ticket.requester_name || ticket.requester_email || ''
+                                                                router.push(`/manager-ai-conversations?search=${encodeURIComponent(searchTerm)}&channel=${ticket.source}`)
+                                                            }
                                                             onClose()
                                                         }}
                                                     >
@@ -848,7 +856,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                             <div className="flex items-center gap-2">
                                                                 <Bot className="h-4 w-4 text-violet-600" />
                                                                 <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
-                                                                    محادثة المساعد الذكي
+                                                                    {ticket.chat_session_id ? 'محادثة المساعد الذكي' : 'محادثات العميل'}
                                                                 </span>
                                                                 <Badge variant="outline" className="text-xs bg-violet-100 dark:bg-violet-900/40 border-violet-300">
                                                                     {ticket.source === 'whatsapp' ? 'واتساب' : ticket.source === 'messenger' ? 'ماسنجر' : ticket.source === 'instagram' ? 'انستغرام' : ticket.source === 'telegram' ? 'تليجرام' : ticket.source === 'tiktok' ? 'تيك توك' : ticket.source}
@@ -857,7 +865,10 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                             <ExternalLink className="h-4 w-4 text-violet-500" />
                                                         </div>
                                                         <p className="text-xs text-muted-foreground mt-1">
-                                                            عرض محادثة الذكاء الاصطناعي التي أنشئت منها هذه التذكرة
+                                                            {ticket.chat_session_id
+                                                                ? 'عرض محادثة الذكاء الاصطناعي التي أنشئت منها هذه التذكرة'
+                                                                : 'عرض جميع محادثات هذا العميل عبر المساعد الذكي'
+                                                            }
                                                         </p>
                                                     </div>
                                                 )}
