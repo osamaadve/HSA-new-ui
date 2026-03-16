@@ -1,14 +1,8 @@
 -- =====================================================
--- FIX clone_schema FUNCTION - TRIGGERS BUG
+-- UPDATE clone_schema FUNCTION - SEED DEFAULT CONTACT LIST
 -- =====================================================
--- The original clone_schema function has a bug where it creates
--- triggers with action_statement pointing to the SOURCE schema
--- instead of the TARGET schema.
---
--- Example: trigger created with "EXECUTE FUNCTION template.validate_team_manager()"
--- instead of "EXECUTE FUNCTION tenant_newclient.validate_team_manager()"
---
--- This migration fixes that bug permanently.
+-- Adds automatic seeding of the "العملاء المعتمدون" (AI Recognized Customers)
+-- contact list for each new tenant during schema cloning.
 -- =====================================================
 
 CREATE OR REPLACE FUNCTION public.clone_schema(
@@ -243,10 +237,15 @@ BEGIN
         FROM pg_views
         WHERE schemaname = source_schema
     LOOP
+        -- Only replace schema-qualified references, not all occurrences of schema name
+        buffer := view_record.definition;
+        buffer := replace(buffer, source_schema || '.', target_schema || '.');
+        buffer := replace(buffer, '"' || source_schema || '"', '"' || target_schema || '"');
+        
         buffer := format(
             'CREATE OR REPLACE VIEW %I.%I AS %s',
             target_schema, view_record.viewname,
-            replace(view_record.definition, source_schema, target_schema)
+            buffer
         );
         BEGIN
             EXECUTE buffer;
@@ -269,7 +268,26 @@ BEGIN
         WHERE n.nspname = source_schema
         ORDER BY p.proname
     LOOP
-        buffer := replace(func_record.definition, source_schema, target_schema);
+        -- IMPORTANT: Only replace schema-qualified references (schema.object), not all occurrences
+        -- This prevents corrupting function names that contain the source schema name
+        -- e.g., "create_conversation_template" should NOT become "create_conversation_tenant_xyz"
+        buffer := func_record.definition;
+        
+        -- Replace "schema." references (schema-qualified identifiers)
+        buffer := replace(buffer, source_schema || '.', target_schema || '.');
+        
+        -- Replace quoted schema references: "schema" -> "target"
+        buffer := replace(buffer, '"' || source_schema || '"', '"' || target_schema || '"');
+        
+        -- Replace CREATE FUNCTION schema.func_name - need to update the schema part only
+        -- The function name in CREATE FUNCTION statement appears as: CREATE ... FUNCTION schema.name(
+        buffer := regexp_replace(
+            buffer,
+            'FUNCTION ' || source_schema || '\.([a-z_][a-z0-9_]*)',
+            'FUNCTION ' || target_schema || '.\1',
+            'gi'
+        );
+        
         BEGIN
             EXECUTE buffer;
             function_count := function_count + 1;
@@ -452,6 +470,29 @@ BEGIN
     RAISE NOTICE 'Granted permissions on schema: %', target_schema;
 
     -- =========================================
+    -- SEED DEFAULT DATA FOR NEW TENANT
+    -- =========================================
+    -- Insert AI Recognized Customers contact list
+    
+    BEGIN
+        EXECUTE format(
+            'INSERT INTO %I.contact_lists (name, description, list_type, purpose, is_active)
+             VALUES (
+                 ''العملاء المعتمدون'',
+                 ''العملاء المعتمدون للمساعد الذكي - يتم ترقية مستوى الخدمة تلقائياً'',
+                 ''manual'',
+                 ''ai_recognized'',
+                 true
+             )
+             ON CONFLICT DO NOTHING',
+            target_schema
+        );
+        RAISE NOTICE 'Seeded AI recognized customers contact list for schema: %', target_schema;
+    EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'Failed to seed contact_lists for %: %', target_schema, SQLERRM;
+    END;
+
+    -- =========================================
     -- RETURN SUCCESS RESULT
     -- =========================================
 
@@ -486,4 +527,6 @@ $function$;
 
 COMMENT ON FUNCTION public.clone_schema(TEXT, TEXT, BOOLEAN, TEXT[]) IS 
 'Clones a PostgreSQL schema including tables, sequences, functions, triggers, views, policies, and realtime configuration. 
-FIXED: Now correctly replaces source schema references in trigger action_statements.';
+FIXED: Now correctly replaces source schema references in trigger action_statements.
+FIXED: Only replaces schema-qualified references (schema.object), not all occurrences of schema name - prevents corrupting function/view names containing "template".
+NEW: Seeds default AI recognized customers contact list for each new tenant.';
