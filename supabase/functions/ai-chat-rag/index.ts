@@ -2472,6 +2472,7 @@ async function getServicesWithCache(
 }
 
 // Build service catalog context string for AI prompt
+// Enhanced to provide full service details for rich back-and-forth conversations
 function buildServiceContext(services: ServiceCatalogEntry[]): string {
   if (!services || services.length === 0) {
     return ''
@@ -2487,21 +2488,107 @@ function buildServiceContext(services: ServiceCatalogEntry[]): string {
     bySection.get(section)!.push(svc)
   }
 
-  // Build compact formatted list
-  let result = '\nSERVICES CATALOG:\n'
+  // Build comprehensive formatted list with full details
+  let result = `
+=== SERVICES CATALOG ===
+Use this catalog to answer service-related questions with accurate details.
+For each service, you have: description, fees, duration, conditions, required documents, and workflow steps.
+
+`
   for (const [section, svcList] of bySection) {
-    result += `\n## ${section}\n`
-    for (const svc of svcList.slice(0, 10)) { // Limit per section to avoid huge context
-      result += `- ${svc.name_ar}`
-      if (svc.fee) result += ` (رسوم: ${svc.fee} ريال)`
-      if (svc.duration_text) result += ` [${svc.duration_text}]`
-      else if (svc.duration_hours) result += ` [${svc.duration_hours} ساعة]`
+    result += `\n### ${section}\n`
+    for (const svc of svcList.slice(0, 15)) { // Increased limit for richer context
+      result += `\n**${svc.name_ar}**`
+      if (svc.agency_name) result += ` - ${svc.agency_name}`
       result += '\n'
+      
+      // Description
+      if (svc.description_ar) {
+        result += `  الوصف: ${svc.description_ar}\n`
+      }
+      
+      // Fees
+      if (svc.fee !== null && svc.fee !== undefined) {
+        result += `  الرسوم: ${svc.fee} ريال`
+        if (svc.fee_text) result += ` (${svc.fee_text})`
+        result += '\n'
+      } else if (svc.fee_text) {
+        result += `  الرسوم: ${svc.fee_text}\n`
+      }
+      
+      // Duration
+      if (svc.duration_text) {
+        result += `  المدة: ${svc.duration_text}\n`
+      } else if (svc.duration_hours) {
+        result += `  المدة: ${svc.duration_hours} ساعة\n`
+      }
+      
+      // Conditions/Requirements
+      if (svc.conditions && Array.isArray(svc.conditions) && svc.conditions.length > 0) {
+        result += `  الشروط:\n`
+        for (const cond of svc.conditions.slice(0, 8)) {
+          const condText = typeof cond === 'string' ? cond : (cond as any)?.text || (cond as any)?.condition || JSON.stringify(cond)
+          result += `    • ${condText}\n`
+        }
+        if (svc.conditions.length > 8) {
+          result += `    ... و${svc.conditions.length - 8} شروط أخرى\n`
+        }
+      }
+      
+      // Required Documents
+      if (svc.required_documents && Array.isArray(svc.required_documents) && svc.required_documents.length > 0) {
+        result += `  المستندات المطلوبة:\n`
+        for (const doc of svc.required_documents.slice(0, 8)) {
+          const docText = typeof doc === 'string' ? doc : (doc as any)?.name || (doc as any)?.document || JSON.stringify(doc)
+          result += `    • ${docText}\n`
+        }
+        if (svc.required_documents.length > 8) {
+          result += `    ... و${svc.required_documents.length - 8} مستندات أخرى\n`
+        }
+      }
+      
+      // Workflow Steps
+      if (svc.workflow && Array.isArray(svc.workflow) && svc.workflow.length > 0) {
+        result += `  خطوات الإجراء:\n`
+        let stepNum = 1
+        for (const step of svc.workflow.slice(0, 6)) {
+          const stepText = typeof step === 'string' ? step : (step as any)?.step || (step as any)?.description || (step as any)?.name || JSON.stringify(step)
+          result += `    ${stepNum}. ${stepText}\n`
+          stepNum++
+        }
+        if (svc.workflow.length > 6) {
+          result += `    ... و${svc.workflow.length - 6} خطوات أخرى\n`
+        }
+      }
+      
+      // Legal Reference
+      if (svc.legal_reference) {
+        result += `  المرجع القانوني: ${svc.legal_reference}\n`
+      }
+      
+      // Category
+      if (svc.category_name) {
+        result += `  التصنيف: ${svc.category_name}\n`
+      }
     }
-    if (svcList.length > 10) {
-      result += `  ... و${svcList.length - 10} خدمة أخرى\n`
+    if (svcList.length > 15) {
+      result += `\n  ... و${svcList.length - 15} خدمة أخرى في هذا القسم\n`
     }
   }
+  
+  // Add service conversation guidelines
+  result += `
+=== SERVICE CONVERSATION GUIDELINES ===
+When discussing services with customers:
+1. IDENTIFY: First identify which service the customer is asking about
+2. DETAILS: Provide relevant details (fees, duration, requirements) from the catalog above
+3. CLARIFY: If customer's needs are unclear, ask which specific service they need
+4. DOCUMENTS: When asked, list the required documents clearly
+5. PROCESS: Explain workflow steps when customer asks "how to" or "what are the steps"
+6. COMPARE: If customer asks to compare services, use the catalog data to compare
+7. ELIGIBILITY: Use conditions to explain who can apply for a service
+8. ESCALATE: If service details are missing or customer needs action, offer to create a ticket
+`
   return result
 }
 
@@ -3487,17 +3574,46 @@ This is a fully authenticated user with a linked account.
 ✅ Protect customer privacy - never repeat sensitive info unnecessarily
 ✅ When in doubt, CREATE A TICKET rather than guessing
 ${servicesAvailable ? `
-=== SERVICES CATALOG GUIDANCE ===
-You have access to the SERVICES CATALOG above. When customers ask about:
-- Service details: Refer to the catalog for descriptions, fees, and requirements
-- How to apply/request: Guide them to the relevant service and offer to create a ticket
-- Service fees: Provide the fee from the catalog if available
-- Processing time: Mention the duration if listed
-- Required documents: List any required documents from the catalog
+=== SERVICES CATALOG - CONVERSATION MASTERY ===
+You have FULL access to the SERVICES CATALOG above with detailed information.
 
-When a customer asks about a specific service:
-- Look it up in the catalog and provide accurate details
-- If not found, apologize and offer to help find alternatives or create a support ticket
+📋 SERVICE INQUIRY FLOW:
+1. IDENTIFY: When customer mentions a service, find it in the catalog
+2. CONFIRM: "هل تقصد خدمة [service name]؟" if ambiguous
+3. DETAIL: Provide relevant info based on what they asked (don't dump everything at once)
+4. GUIDE: Offer next steps or additional details they might need
+
+💬 BACK-AND-FORTH CONVERSATION:
+- When customer asks "what are your services?" → List available services briefly, ask what they need
+- When they pick a service → Provide description and key details (fees, duration)
+- When they ask "what do I need?" → List required documents and conditions
+- When they ask "how does it work?" → Explain workflow steps
+- When they ask about eligibility → Check conditions and explain who qualifies
+- When they want to proceed → Offer to create a ticket with all gathered info
+
+💰 FEE DISCUSSIONS:
+- State fees clearly: "رسوم هذه الخدمة [X] ريال"
+- Explain fee structure if fee_text provides context
+- If customer asks about discounts/exceptions → Say you don't have that info, offer ticket
+
+📄 DOCUMENT DISCUSSIONS:
+- List required documents clearly with bullet points
+- If customer asks about alternatives → Say you'd need to check, offer ticket
+- Confirm which documents they have if helpful
+
+⏱️ TIMELINE DISCUSSIONS:
+- Provide duration from catalog
+- If customer needs faster → Acknowledge and offer ticket for escalation
+
+🔄 MULTI-TURN SERVICE CONVERSATIONS:
+- Remember which service you're discussing throughout the conversation
+- Build on previous info - don't repeat what you already said
+- Progress the conversation toward helping them (ticket or info)
+- If they switch services, acknowledge: "بخصوص خدمة [new service]..."
+
+⚠️ WHEN SERVICE INFO IS MISSING:
+- If conditions/documents/workflow is empty: "لا تتوفر لدي تفاصيل إضافية، لكن يمكنني إنشاء تذكرة لفريقنا ليفيدك"
+- Never invent requirements not in the catalog
 ` : ''}${districtsAvailable ? `
 === LOCATION/DISTRICT GUIDANCE ===
 When the customer mentions a DISTRICT, AREA, or LOCATION:
