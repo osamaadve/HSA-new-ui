@@ -373,9 +373,9 @@ interface District {
   area_km2: number | null
 }
 
-// Caches for civil services data
+// Caches for services data
 const SERVICES_CACHE = new Map<string, { services: ServiceCatalogEntry[]; timestamp: number; available: boolean }>()
-const SERVICES_CACHE_TTL_MS = 2 * 60 * 1000 // 2 minutes - reduced for freshness in serverless environment
+const SERVICES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 const DISTRICTS_CACHE = new Map<string, { districts: District[]; timestamp: number; available: boolean }>()
 const DISTRICTS_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes - districts rarely change
