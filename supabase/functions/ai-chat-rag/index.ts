@@ -375,7 +375,7 @@ interface District {
 
 // Caches for civil services data
 const SERVICES_CACHE = new Map<string, { services: ServiceCatalogEntry[]; timestamp: number; available: boolean }>()
-const SERVICES_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
+const SERVICES_CACHE_TTL_MS = 2 * 60 * 1000 // 2 minutes - reduced for freshness in serverless environment
 
 const DISTRICTS_CACHE = new Map<string, { districts: District[]; timestamp: number; available: boolean }>()
 const DISTRICTS_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes - districts rarely change
@@ -2415,15 +2415,20 @@ function buildCategoryContext(categories: Category[]): string {
 
 async function getServicesWithCache(
   supabase: any,
-  tenantId: string
+  tenantId: string,
+  forceRefresh: boolean = false
 ): Promise<{ services: ServiceCatalogEntry[]; fromCache: boolean; available: boolean }> {
   const now = Date.now()
   const cached = SERVICES_CACHE.get(tenantId)
 
-  // Check if cache is valid
-  if (cached && (now - cached.timestamp) < SERVICES_CACHE_TTL_MS) {
+  // Check if cache is valid (skip if force refresh requested)
+  if (!forceRefresh && cached && (now - cached.timestamp) < SERVICES_CACHE_TTL_MS) {
     console.log(`Services: Using cached services (${cached.services.length} entries, available: ${cached.available})`)
     return { services: cached.services, fromCache: true, available: cached.available }
+  }
+  
+  if (forceRefresh) {
+    console.log('Services: Force refresh requested, bypassing cache')
   }
 
   // Fetch from database using the new RPC function
