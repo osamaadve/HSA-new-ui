@@ -13,7 +13,7 @@ export const POST = withManagerContext(async (request, context) => {
   try {
     const supabase = await createSupabaseServerClient()
 
-    if (!context.tenantId) {
+    if (!context.tenantId || !context.schemaName) {
       return NextResponse.json({ error: 'Tenant context required' }, { status: 400 })
     }
 
@@ -36,15 +36,28 @@ export const POST = withManagerContext(async (request, context) => {
       params: [],
     })
 
-    if (listError || !lists?.[0]) {
+    console.log('[Recognize API] Schema:', context.schemaName, 'Lists result:', JSON.stringify(lists), 'Error:', listError)
+
+    if (listError) {
+      console.error('[Recognize API] Query error:', listError)
       return NextResponse.json(
-        { error: 'No ai_recognized list found for this tenant' },
+        { error: 'Failed to query contact lists', details: listError.message },
+        { status: 500 }
+      )
+    }
+
+    // Handle different response formats from execute_sql RPC
+    const listArray = Array.isArray(lists) ? lists : (lists ? [lists] : [])
+    
+    if (!listArray[0]) {
+      return NextResponse.json(
+        { error: 'No ai_recognized list found for this tenant', schema: context.schemaName },
         { status: 404 }
       )
     }
 
-    const listId = lists[0].id
-    const listName = lists[0].name
+    const listId = listArray[0].id
+    const listName = listArray[0].name
 
     // 2. Build the platform contact_id column name
     const contactIdColumn = `${platform}_contact_id`
