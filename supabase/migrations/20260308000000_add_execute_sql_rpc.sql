@@ -35,3 +35,7 @@ BEGIN
     RETURN v_result;
 END;
 $function$;
+
+
+GRANT EXECUTE ON FUNCTION public.execute_sql(text, jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.execute_sql(text, jsonb) TO service_role;
