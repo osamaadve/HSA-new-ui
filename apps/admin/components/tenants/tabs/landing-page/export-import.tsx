@@ -100,6 +100,17 @@ export function ExportImport({ configId, tenantId, onImport }: ExportImportProps
             return
         }
 
+        // Validate file size (max 5MB) (§12.19)
+        const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+        if (file.size > MAX_FILE_SIZE) {
+            toast({
+                title: 'خطأ',
+                description: 'حجم الملف كبير جداً. الحد الأقصى 5 ميجابايت.',
+                variant: 'destructive',
+            })
+            return
+        }
+
         setIsImporting(true)
         try {
             const text = await file.text()

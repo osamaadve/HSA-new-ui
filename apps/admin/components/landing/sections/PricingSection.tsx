@@ -24,15 +24,11 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                 {/* Heading */}
                 {section.content?.heading && (
                     <h2
-                        className="lp-section-title lp-animate"
+                        className="lp-section-title lp-heading-gradient lp-animate"
                         style={{
                             fontSize: '2.25rem',
                             fontWeight: 700,
                             marginBottom: '1rem',
-                            background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                            backgroundClip: 'text',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
                         }}
                     >
                         {section.content.heading}
@@ -86,8 +82,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                 <div className="p-8">
                                     {/* Plan Name */}
                                     <h3
-                                        className="text-xl font-bold mb-2"
-                                        style={{ color: secondary }}
+                                        className="text-xl font-bold mb-2 lp-text-secondary"
                                     >
                                         {item.name || item.title}
                                     </h3>
@@ -95,10 +90,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                     {/* Price */}
                                     <div className="mb-6">
                                         <span
-                                            className="text-4xl font-extrabold lp-gradient-text"
-                                            style={{
-                                                backgroundImage: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                                            }}
+                                            className="text-4xl font-extrabold lp-heading-gradient"
                                         >
                                             {item.price}
                                         </span>

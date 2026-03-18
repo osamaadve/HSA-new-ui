@@ -50,6 +50,7 @@ function AnimatedCounter({
             return
         }
         
+        let rafId: number
         const startTime = Date.now()
         const startValue = 0
         
@@ -64,13 +65,16 @@ function AnimatedCounter({
             setDisplayValue(`${prefix}${formatNumber(currentValue, hasDecimal)}${suffix}`)
             
             if (progress < 1) {
-                requestAnimationFrame(animate)
+                rafId = requestAnimationFrame(animate)
             } else {
                 setDisplayValue(value) // Ensure exact final value
             }
         }
         
-        requestAnimationFrame(animate)
+        rafId = requestAnimationFrame(animate)
+
+        // Cancel animation on cleanup to prevent competing frames (§12.13)
+        return () => cancelAnimationFrame(rafId)
     }, [isVisible, value, num, prefix, suffix, hasDecimal, duration])
     
     return <>{displayValue}</>

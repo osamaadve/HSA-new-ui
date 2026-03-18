@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { sectionReorderSchema } from '@/lib/validations/landing-page'
 import { z } from 'zod'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/sections/reorder
  * Reorder landing page sections (drag & drop)
+ * Requires: tenant_settings.landing_pages permission
  */
-export const POST = withSystemAdminContext(
-    async (request: NextRequest, _context, _routeParams) => {
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
+    async (request: NextRequest) => {
         const supabase = createSupabaseAdminClient()
 
         try {
@@ -45,4 +49,6 @@ export const POST = withSystemAdminContext(
             )
         }
     }
+  ),
+  { logAccess: true }
 )

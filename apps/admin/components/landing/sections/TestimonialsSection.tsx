@@ -2,6 +2,7 @@
 
 import type { BaseSectionProps, TestimonialItem } from './types'
 import { getAnimationDelay } from './utils'
+import { sanitizeImageUrl } from './security'
 
 /**
  * Testimonials Section Component
@@ -16,15 +17,11 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
             <div className="max-w-6xl mx-auto text-center">
                 {/* Heading */}
                 <h2
-                    className="lp-section-title lp-animate"
+                    className="lp-section-title lp-heading-gradient lp-animate"
                     style={{
                         fontSize: '2.25rem',
                         fontWeight: 700,
                         marginBottom: '3rem',
-                        background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                        backgroundClip: 'text',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
                     }}
                 >
                     {section.content?.heading || 'آراء العملاء'}
@@ -59,7 +56,7 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                 <div className="flex items-center gap-3">
                                     {item.avatar_url ? (
                                         <img
-                                            src={item.avatar_url}
+                                            src={sanitizeImageUrl(item.avatar_url)}
                                             alt={item.name}
                                             className="w-12 h-12 rounded-full object-cover"
                                             style={{

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FileText, Clock, Coins, Loader2, Star, ExternalLink } from "lucide-react"
+import { FileText, Clock, Coins, Loader2, Star } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ServiceItem {
@@ -234,16 +234,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     )}
                 </div>
 
-                <button
-                    className="mt-4 w-full py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
-                    style={{
-                        backgroundColor: colorPrimary,
-                        color: "#FFFFFF",
-                    }}
-                >
-                    <ExternalLink className="h-4 w-4" />
-                    عرض التفاصيل
-                </button>
+                {/* Action button removed — no detail page system exists (§12.6) */}
             </div>
         </div>
     )

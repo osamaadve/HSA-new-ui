@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/reset
  * Reset landing page to default template
+ * Requires: tenant_settings.landing_pages_publish permission
  */
-export const POST = withSystemAdminContext(
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages_publish',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -33,4 +37,6 @@ export const POST = withSystemAdminContext(
             )
         }
     }
+  ),
+  { logAccess: true }
 )

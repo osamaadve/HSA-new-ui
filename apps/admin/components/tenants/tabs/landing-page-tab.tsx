@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
@@ -22,6 +22,7 @@ import { FooterSettingsSection } from './landing-page/footer-settings'
 import { BannerSettingsEditor } from './landing-page/banner-settings'
 import { VersionHistory } from './landing-page/version-history'
 import { ExportImport } from './landing-page/export-import'
+import { CustomDomainSettings } from './landing-page/custom-domain-settings'
 import type { BannerSettings } from '@/lib/types/landing-page'
 
 interface Props {
@@ -48,7 +49,43 @@ export function LandingPageTab({ tenant }: Props) {
         resolver: zodResolver(landingPageConfigSchema)
     })
 
+    // Auto-save with debounce (§7.2) — saves draft after 30s of inactivity
+    const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
+    const autoSave = useCallback(() => {
+        if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+        autoSaveTimerRef.current = setTimeout(() => {
+            if (hasChanges && !isSaving && canEdit) {
+                const values = form.getValues()
+                handleSave(values).catch(() => {
+                    // Silent fail for auto-save — user can manually save
+                })
+            }
+        }, 30000) // 30 seconds debounce
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hasChanges, isSaving, canEdit])
+
+    // Trigger auto-save when changes occur
+    useEffect(() => {
+        if (hasChanges) autoSave()
+        return () => {
+            if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+        }
+    }, [hasChanges, autoSave])
+
+    // Warn before leaving with unsaved changes (§7.1)
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (hasChanges) {
+                e.preventDefault()
+                e.returnValue = ''
+            }
+        }
+        window.addEventListener('beforeunload', handleBeforeUnload)
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+    }, [hasChanges])
+
     // Fetch landing page config
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => {
         fetchLandingPage()
     }, [tenant.id])
@@ -456,7 +493,10 @@ export function LandingPageTab({ tenant }: Props) {
                                 <SeoSettings
                                     form={form}
                                     onUpdate={() => setHasChanges(true)}
+                                    tenantSubdomain={tenant.subdomain}
                                 />
+                                {/* Custom Domain Settings (Phase 5) */}
+                                <CustomDomainSettings tenantId={tenant.id} />
                             </TabsContent>
                         </Tabs>
                     </Form>
@@ -471,6 +511,7 @@ export function LandingPageTab({ tenant }: Props) {
                             tenantId={tenant.id}
                             isPublished={data?.config?.status === 'published'}
                             onRefresh={refreshPreview}
+                            liveData={hasChanges ? { config: form.getValues() as Record<string, unknown>, sections: data?.sections as unknown as Record<string, unknown>[] } : null}
                         />
                     </div>
                 )}

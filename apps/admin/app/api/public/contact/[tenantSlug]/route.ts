@@ -8,8 +8,34 @@ import { createClient } from '@supabase/supabase-js'
  * Receives contact form submissions from landing pages and saves to tenant contacts
  */
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+// ── Rate Limiting (§3.1) ──────────────────────────────────────────────
+const RATE_LIMIT = { max: 5, windowMs: 15 * 60 * 1000 } // 5 per 15 min
+const ipCounts = new Map<string, { count: number; resetAt: number }>()
+
+function checkRateLimit(ip: string): boolean {
+    const now = Date.now()
+    const entry = ipCounts.get(ip)
+    if (!entry || now > entry.resetAt) {
+        ipCounts.set(ip, { count: 1, resetAt: now + RATE_LIMIT.windowMs })
+        return true
+    }
+    if (entry.count >= RATE_LIMIT.max) return false
+    entry.count++
+    return true
+}
+// Periodic cleanup to prevent memory leak (every 30 min)
+if (typeof globalThis !== 'undefined') {
+    const CLEANUP_INTERVAL = 30 * 60 * 1000
+    const cleanupKey = '__contact_rate_limit_cleanup'
+    if (!(globalThis as Record<string, unknown>)[cleanupKey]) {
+        ;(globalThis as Record<string, unknown>)[cleanupKey] = setInterval(() => {
+            const now = Date.now()
+            for (const [ip, entry] of ipCounts) {
+                if (now > entry.resetAt) ipCounts.delete(ip)
+            }
+        }, CLEANUP_INTERVAL)
+    }
+}
 
 interface ContactFormData {
     name: string
@@ -25,6 +51,17 @@ export async function POST(
 ) {
     try {
         const { tenantSlug } = params
+
+        // Rate limiting by IP (§3.1)
+        const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+            || request.headers.get('x-real-ip')
+            || 'unknown'
+        if (!checkRateLimit(clientIp)) {
+            return NextResponse.json(
+                { success: false, error: 'تم تجاوز الحد المسموح. حاول مرة أخرى لاحقاً.' },
+                { status: 429, headers: { 'Retry-After': '900' } }
+            )
+        }
         
         // Parse and validate request body
         const body: ContactFormData = await request.json()
@@ -60,14 +97,17 @@ export async function POST(
             )
         }
         
-        // Create Supabase client with service role
-        const supabase = createClient(supabaseUrl, supabaseServiceKey)
+        // Create Supabase client with service role (inside handler, not module-level §12.20)
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!
+        )
         
-        // Get tenant by slug
+        // Get tenant by subdomain (not slug - slug column doesn't exist)
         const { data: tenant, error: tenantError } = await supabase
             .from('tenants')
             .select('id, schema_name')
-            .eq('slug', tenantSlug)
+            .eq('subdomain', tenantSlug)
             .single()
         
         if (tenantError || !tenant) {

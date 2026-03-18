@@ -1,6 +1,6 @@
 'use client'
 
-import { UseFormReturn } from 'react-hook-form'
+import { UseFormReturn, useWatch } from 'react-hook-form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -34,6 +34,16 @@ interface Props {
 export function BrandingSection({ form, tenantId, onUpdate }: Props) {
     const { toast } = useToast()
     const [isUploading, setIsUploading] = useState(false)
+
+    // Batch watch all color fields at once instead of 11 inline form.watch() calls (§6.8)
+    const watchedColors = useWatch({
+        control: form.control,
+        name: ['color_primary', 'color_secondary', 'color_accent', 'color_background'],
+    })
+    const colorPrimary = watchedColors[0] || '#3B82F6'
+    const colorSecondary = watchedColors[1] || '#1E40AF'
+    const colorAccent = watchedColors[2] || '#F59E0B'
+    const colorBackground = watchedColors[3] || '#FFFFFF'
 
     const handleLogoUpload = async (file: File) => {
         setIsUploading(true)
@@ -93,7 +103,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                     </FormControl>
                                     <input
                                         type="file"
-                                        accept="image/*"
+                                        accept="image/jpeg,image/png,image/webp,image/svg+xml"
                                         className="hidden"
                                         id="logo-upload"
                                         onChange={(e) => {
@@ -175,8 +185,8 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
                         {COLOR_TEMPLATE_PRESETS.map((preset) => {
                             const isSelected = 
-                                form.watch('color_primary')?.toLowerCase() === preset.primary.toLowerCase() &&
-                                form.watch('color_secondary')?.toLowerCase() === preset.secondary.toLowerCase()
+                                colorPrimary?.toLowerCase() === preset.primary.toLowerCase() &&
+                                colorSecondary?.toLowerCase() === preset.secondary.toLowerCase()
                             return (
                                 <button
                                     key={preset.id}
@@ -214,31 +224,31 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                     </div>
 
                     {/* Color Preview Bar */}
-                    <div className="mb-6 p-4 rounded-lg border" style={{ backgroundColor: form.watch('color_background') || '#FFFFFF' }}>
+                    <div className="mb-6 p-4 rounded-lg border" style={{ backgroundColor: colorBackground }}>
                         <div className="flex items-center gap-4 mb-3">
                             <div 
                                 className="px-4 py-2 rounded-lg text-white font-medium"
-                                style={{ backgroundColor: form.watch('color_primary') || '#3B82F6' }}
+                                style={{ backgroundColor: colorPrimary }}
                             >
                                 زر أساسي
                             </div>
                             <div 
                                 className="px-4 py-2 rounded-lg text-white font-medium"
-                                style={{ backgroundColor: form.watch('color_secondary') || '#1E40AF' }}
+                                style={{ backgroundColor: colorSecondary }}
                             >
                                 زر ثانوي
                             </div>
                             <div 
                                 className="px-4 py-2 rounded-lg text-white font-medium"
-                                style={{ backgroundColor: form.watch('color_accent') || '#F59E0B' }}
+                                style={{ backgroundColor: colorAccent }}
                             >
                                 تمييز
                             </div>
                         </div>
-                        <p style={{ color: form.watch('color_primary') || '#3B82F6' }} className="font-semibold">
+                        <p style={{ color: colorPrimary }} className="font-semibold">
                             هذا نص عنوان بلون أساسي
                         </p>
-                        <p style={{ color: form.watch('color_secondary') || '#1E40AF' }} className="text-sm">
+                        <p style={{ color: colorSecondary }} className="text-sm">
                             هذا نص فرعي بلون ثانوي
                         </p>
                     </div>

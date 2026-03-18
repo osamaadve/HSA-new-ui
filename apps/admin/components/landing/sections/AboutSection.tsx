@@ -7,7 +7,7 @@ import type { BaseSectionProps } from './types'
  * Centered text with gradient accent bar
  */
 export function AboutSection({ section, theme }: BaseSectionProps) {
-    const { primary, secondary, accent } = theme
+    const { primary, accent } = theme
 
     return (
         <section className="lp-section py-24 px-6" style={section.style_overrides || {}}>
@@ -21,15 +21,11 @@ export function AboutSection({ section, theme }: BaseSectionProps) {
 
                     {/* Heading */}
                     <h2
-                        className="lp-section-title"
+                        className="lp-section-title lp-heading-gradient"
                         style={{
                             fontSize: '2.25rem',
                             fontWeight: 700,
                             marginBottom: '1.5rem',
-                            background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                            backgroundClip: 'text',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
                         }}
                     >
                         {section.content?.heading || 'من نحن'}

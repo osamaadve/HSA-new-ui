@@ -20,16 +20,16 @@ const LINK_TYPES = [
 ] as const
 
 const SECTION_PRESETS = [
-    { value: '#hero', label: 'الرئيسية' },
-    { value: '#features', label: 'المميزات' },
-    { value: '#services', label: 'الخدمات' },
-    { value: '#products', label: 'المنتجات' },
-    { value: '#about', label: 'من نحن' },
-    { value: '#statistics', label: 'الإحصائيات' },
-    { value: '#testimonials', label: 'آراء العملاء' },
-    { value: '#faq', label: 'الأسئلة الشائعة' },
-    { value: '#contact', label: 'تواصل معنا' },
-    { value: '#pricing', label: 'الأسعار' },
+    { value: '#hero_main', label: 'الرئيسية' },
+    { value: '#features_main', label: 'المميزات' },
+    { value: '#services_main', label: 'الخدمات' },
+    { value: '#products_main', label: 'المنتجات' },
+    { value: '#about_main', label: 'من نحن' },
+    { value: '#stats_main', label: 'الإحصائيات' },
+    { value: '#testimonials_main', label: 'آراء العملاء' },
+    { value: '#faq_main', label: 'الأسئلة الشائعة' },
+    { value: '#contact_main', label: 'تواصل معنا' },
+    { value: '#pricing_main', label: 'الأسعار' },
 ]
 
 export function NavItemsEditor({ items, onChange, maxItems = 10 }: Props) {

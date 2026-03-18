@@ -5,6 +5,7 @@ import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react'
 import type { BaseSectionProps, GalleryItem } from './types'
 import { getAnimationDelay } from './utils'
 import { OptimizedImage } from './OptimizedImage'
+import { sanitizeImageUrl } from './security'
 
 /**
  * Lightbox Component
@@ -119,7 +120,7 @@ function Lightbox({
                 onClick={() => !isZoomed && setIsZoomed(true)}
             >
                 <img
-                    src={currentImage.image_url || currentImage.url}
+                    src={sanitizeImageUrl(currentImage.image_url || currentImage.url)}
                     alt={currentImage.caption || currentImage.title || ''}
                     className={`transition-transform duration-300 ${isZoomed ? 'scale-150' : 'scale-100'}`}
                     style={{
@@ -152,7 +153,7 @@ function Lightbox({
  * Masonry-style grid with hover zoom, caption reveal, and lightbox
  */
 export function GallerySection({ section, theme }: BaseSectionProps) {
-    const { primary, secondary } = theme
+    const {} = theme // colors now via CSS vars (.lp-heading-gradient)
     const items = section.content?.items as GalleryItem[] | undefined
     const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
@@ -178,15 +179,11 @@ export function GallerySection({ section, theme }: BaseSectionProps) {
                     {/* Heading */}
                     {section.content?.heading && (
                         <h2
-                            className="lp-section-title lp-animate"
+                            className="lp-section-title lp-heading-gradient lp-animate"
                             style={{
                                 fontSize: '2.25rem',
                                 fontWeight: 700,
                                 marginBottom: '1rem',
-                                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                                backgroundClip: 'text',
-                                WebkitBackgroundClip: 'text',
-                                WebkitTextFillColor: 'transparent',
                             }}
                         >
                             {section.content.heading}

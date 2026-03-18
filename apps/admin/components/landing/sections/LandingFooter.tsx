@@ -43,6 +43,7 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
         columns,
         showSocialLinks,
         socialLinks,
+        showContactInfo,
         backgroundColor,
         textColor,
     } = footerSettings
@@ -99,6 +100,35 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
         )
     }
 
+    const renderContactInfo = () => {
+        if (!showContactInfo) return null
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const configAny = config as any
+        const phone = configAny.contact_phone as string | undefined
+        const email = configAny.contact_email as string | undefined
+        const address = configAny.contact_address as string | undefined
+        if (!phone && !email && !address) return null
+        return (
+            <div className="flex flex-wrap items-center gap-4 text-sm" style={{ color: `${txtColor}cc` }}>
+                {phone && (
+                    <a href={`tel:${phone}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
+                        <span aria-hidden="true">📞</span> {phone}
+                    </a>
+                )}
+                {email && (
+                    <a href={`mailto:${email}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
+                        <span aria-hidden="true">✉️</span> {email}
+                    </a>
+                )}
+                {address && (
+                    <span className="flex items-center gap-1">
+                        <span aria-hidden="true">📍</span> {address}
+                    </span>
+                )}
+            </div>
+        )
+    }
+
     const renderColumns = () => {
         if (!columns || columns.length === 0) return null
         return (
@@ -128,6 +158,7 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
     const renderSimpleFooter = () => (
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             {renderLogo()}
+            {renderContactInfo()}
             {renderSocialLinks()}
             {renderCopyright()}
         </div>
@@ -136,6 +167,7 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
     const renderCenteredFooter = () => (
         <div className="flex flex-col items-center gap-6 text-center">
             {renderLogo()}
+            {renderContactInfo()}
             {renderSocialLinks()}
             {renderCopyright()}
         </div>

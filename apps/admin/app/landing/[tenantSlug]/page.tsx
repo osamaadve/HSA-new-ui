@@ -30,6 +30,8 @@ import {
     CustomSection,
     type LandingTheme,
 } from '@/components/landing/sections'
+import { LanguageProvider } from '@/components/landing/sections/LanguageProvider'
+import type { Language } from '@/components/landing/sections/i18n'
 import type { LandingPageConfig } from '@/lib/types/landing-page'
 
 // ─────────────────────────────────────────────────────────────
@@ -358,10 +360,10 @@ function useGoogleFonts(config: LandingPageConfig | null | undefined) {
             document.head.appendChild(preconnect2)
         }
 
-        // Load each font
-        googleFonts.forEach((fontFamily, index) => {
+        // Load each font — use font name as ID to avoid index-based orphaning (§12.10)
+        googleFonts.forEach((fontFamily) => {
             const fontUrl = getGoogleFontUrl(fontFamily)
-            const linkId = `dynamic-google-font-${index}`
+            const linkId = `dynamic-google-font-${fontFamily.replace(/\s+/g, '-').toLowerCase()}`
 
             // Skip if already loaded
             const existingLink = document.getElementById(linkId) as HTMLLinkElement | null
@@ -396,10 +398,11 @@ function useGoogleFonts(config: LandingPageConfig | null | undefined) {
             document.head.appendChild(style)
         }
 
-        // Cleanup: remove font links on unmount
+        // Cleanup: remove font links on unmount using font-name-based IDs
         return () => {
-            googleFonts.forEach((_, index) => {
-                const el = document.getElementById(`dynamic-google-font-${index}`)
+            googleFonts.forEach((fontFamily) => {
+                const linkId = `dynamic-google-font-${fontFamily.replace(/\s+/g, '-').toLowerCase()}`
+                const el = document.getElementById(linkId)
                 if (el) el.remove()
             })
         }
@@ -433,64 +436,87 @@ export default function LandingPagePreview() {
     // Generate theme styles from theme_settings
     const themeStyles = generateThemeStyles(config.theme_settings, config.font_family || 'Cairo')
 
-    // Debug: Log font settings
-    console.log('[Landing] Font settings:', {
-        font_family: config.font_family,
-        headingFont: config.theme_settings?.typography?.headingFont,
-        bodyFont: config.theme_settings?.typography?.bodyFont,
-        theme_settings: config.theme_settings
-    })
+    // Extract i18n settings from header config (§7.4)
+    const headerSettings = config.header_settings
+    const availableLanguages = (headerSettings?.availableLanguages as Language[] | undefined) || ['ar']
+    const showLanguageSelector = headerSettings?.showLanguageSelector === true
+    const initialLanguage: Language = availableLanguages[0] || 'ar'
 
     return (
-        <div
-            dir="rtl"
-            className={`lp-root min-h-screen ${isDarkMode ? 'lp-dark' : ''}`}
-            style={{
-                backgroundColor: isDarkMode ? 'var(--lp-bg)' : theme.background,
-                color: isDarkMode ? 'var(--lp-text)' : '#1f2937',
-            }}
+        <LanguageProvider
+            initialLanguage={initialLanguage}
+            availableLanguages={showLanguageSelector ? availableLanguages : [initialLanguage]}
+            storageKey={`lp-lang-${tenantSlug}`}
         >
-            <style>{landingStyles}</style>
-            <style>{cssVars}</style>
-            <style>{themeStyles}</style>
+            <div
+                className={`lp-root min-h-screen ${isDarkMode ? 'lp-dark' : ''}`}
+                style={{
+                    backgroundColor: isDarkMode ? 'var(--lp-bg)' : theme.background,
+                    color: isDarkMode ? 'var(--lp-text)' : '#1f2937',
+                }}
+            >
+                <style>{landingStyles}</style>
+                <style>{cssVars}</style>
+                <style>{themeStyles}</style>
+                {/* Reduced-motion: disable animations for users who prefer it (§8.7) */}
+                <style>{`
+                    @media (prefers-reduced-motion: reduce) {
+                        .lp-root *, .lp-root *::before, .lp-root *::after {
+                            animation-duration: 0.01ms !important;
+                            animation-iteration-count: 1 !important;
+                            transition-duration: 0.01ms !important;
+                            scroll-behavior: auto !important;
+                        }
+                    }
+                `}</style>
 
-            {/* ═══════════════ BANNER (Top Position) ═══════════════ */}
-            {config.banner_settings?.enabled && config.banner_settings?.position === 'top' && (
-                <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
-            )}
+                {/* Skip to content link for keyboard navigation (§8.7) */}
+                <a
+                    href="#main-content"
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:text-white focus:text-sm focus:font-medium"
+                    style={{ backgroundColor: theme.primary }}
+                >
+                    تخطي إلى المحتوى الرئيسي
+                </a>
 
-            {/* ═══════════════ HEADER ═══════════════ */}
-            <LandingHeader config={config} theme={theme} tenantSlug={tenantSlug} sections={sections} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />
-
-            {/* ═══════════════ SECTIONS ═══════════════ */}
-            <main id="main-content">
-                {sections.map((section, sectionIndex) => (
-                    <div key={section.id} id={section.section_key || `section-${section.id}`}>
-                        {/* Divider between sections (skip before first) */}
-                        {sectionIndex > 0 && section.section_type !== 'hero' && (
-                            <div className="lp-section-divider" />
-                        )}
-
-                        {/* Render section based on type */}
-                        <SectionRenderer
-                            section={section}
-                            theme={theme}
-                            tenantSlug={tenantSlug}
-                            config={config}
-                        />
-                    </div>
-                ))}
-            </main>
-
-            {/* ═══════════════ FOOTER ═══════════════ */}
-            <LandingFooter config={config} theme={theme} />
-
-            {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
-            {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (
-                <div className="fixed bottom-0 left-0 right-0 z-50">
+                {/* ═══════════════ BANNER (Top Position) ═══════════════ */}
+                {config.banner_settings?.enabled && config.banner_settings?.position === 'top' && (
                     <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
-                </div>
-            )}
-        </div>
+                )}
+
+                {/* ═══════════════ HEADER ═══════════════ */}
+                <LandingHeader config={config} theme={theme} tenantSlug={tenantSlug} sections={sections} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />
+
+                {/* ═══════════════ SECTIONS ═══════════════ */}
+                <main id="main-content">
+                    {sections.map((section, sectionIndex) => (
+                        <div key={section.id} id={section.section_key || `section-${section.id}`}>
+                            {/* Divider between sections (skip before first) */}
+                            {sectionIndex > 0 && section.section_type !== 'hero' && (
+                                <div className="lp-section-divider" />
+                            )}
+
+                            {/* Render section based on type */}
+                            <SectionRenderer
+                                section={section}
+                                theme={theme}
+                                tenantSlug={tenantSlug}
+                                config={config}
+                            />
+                        </div>
+                    ))}
+                </main>
+
+                {/* ═══════════════ FOOTER ═══════════════ */}
+                <LandingFooter config={config} theme={theme} />
+
+                {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
+                {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (
+                    <div className="fixed bottom-0 left-0 right-0 z-50">
+                        <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
+                    </div>
+                )}
+            </div>
+        </LanguageProvider>
     )
 }

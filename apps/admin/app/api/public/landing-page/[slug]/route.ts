@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SupabaseClient, createClient } from '@supabase/supabase-js'
+import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
+import { cookies } from 'next/headers'
 
 /**
  * GET /api/public/landing-page/[slug]
@@ -30,7 +32,19 @@ export async function GET(
 
     try {
         // Preview mode: bypass published-only restriction (admin iframe)
+        // Requires authenticated admin session (§2.5)
         if (isPreview) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const authSupabase = createRouteHandlerClient({ cookies } as any)
+            const { data: { user }, error: authError } = await authSupabase.auth.getUser()
+
+            if (authError || !user) {
+                return NextResponse.json(
+                    { error: 'Authentication required for preview mode' },
+                    { status: 401 }
+                )
+            }
+
             return await handlePreviewMode(supabase, slug)
         }
 

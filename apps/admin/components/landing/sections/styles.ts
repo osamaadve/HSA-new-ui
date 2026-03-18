@@ -4,7 +4,7 @@
  */
 
 export const landingStyles = `
-  :root {
+  .lp-root {
     --lp-primary: #3B82F6;
     --lp-secondary: #1E40AF;
     --lp-accent: #F59E0B;
@@ -190,6 +190,61 @@ export const landingStyles = `
     overflow: hidden;
   }
 
+  /* ═══ Dark-mode-aware utility classes (§7.5) ═══ */
+
+  /* Gradient heading text — uses theme colors, stays visible in dark mode */
+  .lp-heading-gradient {
+    background: linear-gradient(135deg, var(--lp-primary), var(--lp-secondary));
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Text colored with theme secondary — auto-adjusts in dark mode */
+  .lp-text-primary { color: var(--lp-primary); }
+  .lp-text-secondary { color: var(--lp-secondary); }
+  .lp-text-accent { color: var(--lp-accent); }
+  .lp-text-body { color: var(--lp-text); }
+  .lp-text-body-muted { color: var(--lp-text-muted); }
+
+  /* Icon container with subtle theme background */
+  .lp-icon-bg {
+    background: linear-gradient(135deg, rgba(var(--lp-primary-rgb, 59, 130, 246), 0.08), rgba(var(--lp-secondary-rgb, 30, 64, 175), 0.08));
+    color: var(--lp-primary);
+  }
+  .lp-dark .lp-icon-bg {
+    background: linear-gradient(135deg, rgba(var(--lp-primary-rgb, 59, 130, 246), 0.2), rgba(var(--lp-secondary-rgb, 30, 64, 175), 0.2));
+  }
+
+  /* Section with light gradient background */
+  .lp-section-bg-light {
+    background: linear-gradient(180deg, var(--lp-bg) 0%, rgba(var(--lp-primary-rgb, 59, 130, 246), 0.03) 100%);
+  }
+  .lp-dark .lp-section-bg-light {
+    background: linear-gradient(180deg, var(--lp-bg) 0%, rgba(var(--lp-primary-rgb, 59, 130, 246), 0.08) 100%);
+  }
+
+  /* Card subtext — muted in light, slightly brighter in dark */
+  .lp-dark .text-gray-400 { color: #9CA3AF !important; }
+  .lp-dark .text-gray-300 { color: #D1D5DB !important; }
+
+  /* FAQ accordion in dark mode */
+  .lp-dark .lp-accordion-content p { color: var(--lp-text-muted); }
+
+  /* Contact form inputs in dark mode */
+  .lp-dark input, .lp-dark textarea {
+    background-color: var(--lp-card-bg) !important;
+    color: var(--lp-text) !important;
+    border-color: var(--lp-border) !important;
+  }
+  .lp-dark label { color: var(--lp-text) !important; }
+
+  /* Gradient CTA button — uses theme vars */
+  .lp-btn-gradient {
+    background: linear-gradient(135deg, var(--lp-primary), var(--lp-secondary));
+    color: #ffffff;
+  }
+
   @media (max-width: 768px) {
     .lp-hero-title { font-size: 2.25rem !important; }
     .lp-section-title { font-size: 1.75rem !important; }
@@ -208,7 +263,7 @@ export function generateCssVariables(colors: {
     secondaryRgb: string
 }): string {
     return `
-        :root {
+        .lp-root {
             --lp-primary: ${colors.primary};
             --lp-secondary: ${colors.secondary};
             --lp-accent: ${colors.accent};
@@ -226,8 +281,8 @@ interface ThemeSettingsForCss {
     typography?: {
         headingFont?: string | null
         bodyFont?: string | null
-        headingWeight?: number
-        baseFontSize?: number
+        headingWeight?: number | string
+        baseFontSize?: number | string
         lineHeight?: 'tight' | 'normal' | 'relaxed'
     }
     colors?: {
@@ -304,7 +359,7 @@ export function generateThemeStyles(theme: ThemeSettingsForCss | undefined | nul
     }
 
     return `
-        :root {
+        .lp-root {
             --lp-heading-font: ${headingFont}, sans-serif;
             --lp-body-font: ${bodyFont}, sans-serif;
             --lp-heading-weight: ${headingWeight};

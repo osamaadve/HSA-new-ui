@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId, RouteParams } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/versions/[versionId]/restore
  * Restore a specific version
+ * Requires: tenant_settings.landing_pages permission
  */
-export const POST = withSystemAdminContext(
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const versionId = (routeParams as RouteParams)?.params?.versionId
@@ -26,10 +30,10 @@ export const POST = withSystemAdminContext(
             )
         }
 
-        // Get current config
+        // Get current config (full data for auto-snapshot)
         const { data: config } = await supabase
             .from('landing_page_configs')
-            .select('id')
+            .select('*')
             .eq('tenant_id', tenantId)
             .single()
 
@@ -38,6 +42,36 @@ export const POST = withSystemAdminContext(
                 { error: 'Landing page config not found' },
                 { status: 404 }
             )
+        }
+
+        // Auto-create snapshot of current state before restore (§4.5)
+        try {
+            const { data: currentSections } = await supabase
+                .from('landing_page_sections')
+                .select('*')
+                .eq('config_id', config.id)
+                .order('display_order')
+
+            const { data: maxVer } = await supabase
+                .from('landing_page_versions')
+                .select('version_number')
+                .eq('config_id', config.id)
+                .order('version_number', { ascending: false })
+                .limit(1)
+                .single()
+
+            await supabase
+                .from('landing_page_versions')
+                .insert({
+                    config_id: config.id,
+                    version_number: (maxVer?.version_number || 0) + 1,
+                    name: `قبل الاستعادة - ${new Date().toLocaleDateString('ar-SA')}`,
+                    description: 'نسخة احتياطية تلقائية قبل استعادة نسخة سابقة',
+                    config_snapshot: config,
+                    sections_snapshot: currentSections || [],
+                })
+        } catch (snapshotErr) {
+            console.warn('Auto-snapshot before restore failed (non-blocking):', snapshotErr)
         }
 
         // Restore config from snapshot (preserve id, tenant_id, created_at)
@@ -98,4 +132,6 @@ export const POST = withSystemAdminContext(
 
         return NextResponse.json({ success: true })
     }
+  ),
+  { logAccess: true }
 )

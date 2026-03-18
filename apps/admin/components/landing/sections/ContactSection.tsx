@@ -242,15 +242,11 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
             <div className="max-w-4xl mx-auto text-center">
                 {/* Heading */}
                 <h2
-                    className="lp-section-title lp-animate"
+                    className="lp-section-title lp-heading-gradient lp-animate"
                     style={{
                         fontSize: '2.25rem',
                         fontWeight: 700,
                         marginBottom: '1rem',
-                        background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                        backgroundClip: 'text',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
                     }}
                 >
                     {content?.heading || 'تواصل معنا'}
@@ -271,11 +267,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                     {content?.email && (
                         <div className="lp-card p-6 text-center lp-animate lp-animate-delay-1">
                             <div
-                                className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                                style={{
-                                    background: `linear-gradient(135deg, ${primary}15, ${secondary}15)`,
-                                    color: primary,
-                                }}
+                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
                             >
                                 ✉️
                             </div>
@@ -293,11 +285,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                     {content?.phone && (
                         <div className="lp-card p-6 text-center lp-animate lp-animate-delay-2">
                             <div
-                                className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                                style={{
-                                    background: `linear-gradient(135deg, ${primary}15, ${secondary}15)`,
-                                    color: primary,
-                                }}
+                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
                             >
                                 📞
                             </div>
@@ -315,11 +303,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                     {content?.address && (
                         <div className="lp-card p-6 text-center lp-animate lp-animate-delay-3">
                             <div
-                                className="w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                                style={{
-                                    background: `linear-gradient(135deg, ${primary}15, ${secondary}15)`,
-                                    color: primary,
-                                }}
+                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
                             >
                                 📍
                             </div>
@@ -346,8 +330,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                 {showForm && (
                     <div className="lp-card p-8 max-w-xl mx-auto lp-animate lp-animate-delay-5">
                         <h3
-                            className="text-xl font-bold mb-6 text-center"
-                            style={{ color: secondary }}
+                            className="text-xl font-bold mb-6 text-center lp-text-secondary"
                         >
                             أرسل لنا رسالة
                         </h3>

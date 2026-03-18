@@ -160,6 +160,44 @@ export async function middleware(req: NextRequest) {
   // Extract subdomain
   const subdomain = hostname.split('.')[0]
 
+  // ✅ CUSTOM DOMAIN: Check if hostname is a custom domain (not platform domain)
+  const platformDomain = process.env.NEXT_PUBLIC_DOMAIN || ''
+  const isCustomDomain = !hostname.includes('localhost') 
+    && !hostname.includes('127.0.0.1')
+    && !hostname.includes('.vercel.app')
+    && platformDomain 
+    && !hostname.endsWith(platformDomain)
+    && hostname !== platformDomain
+
+  if (isCustomDomain && (pathname === '/' || pathname === '' || pathname.startsWith('/landing'))) {
+    // Resolve custom domain to tenant via RPC
+    try {
+      const cdnRes = NextResponse.next()
+      // @ts-expect-error - Type mismatch between monorepo Next.js versions
+      const cdnSupabase = createMiddlewareClient({ req, res: cdnRes })
+      
+      const { data: domainResult, error: domainError } = await cdnSupabase.rpc('resolve_custom_domain', {
+        p_domain: hostname,
+      })
+
+      if (!domainError && domainResult && domainResult.length > 0 && domainResult[0].domain_verified) {
+        const tenantSubdomain = domainResult[0].tenant_subdomain
+        devLog(`[CUSTOM-DOMAIN] Resolved ${hostname} → tenant subdomain: ${tenantSubdomain}`)
+        
+        // Rewrite to the landing page for this tenant
+        url.pathname = `/landing/${tenantSubdomain}`
+        const rewriteRes = NextResponse.rewrite(url)
+        // Set header so the landing page knows it's served via custom domain
+        rewriteRes.headers.set('x-custom-domain', hostname)
+        return rewriteRes
+      } else {
+        devLog(`[CUSTOM-DOMAIN] No verified domain found for: ${hostname}`)
+      }
+    } catch (cdnError) {
+      devWarn('[CUSTOM-DOMAIN] Resolution failed:', cdnError)
+    }
+  }
+
   try {
     // Get current session with JWT claims
     const {

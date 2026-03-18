@@ -1,7 +1,9 @@
 /**
  * Security utilities for landing page components
- * Provides URL validation and HTML sanitization
+ * Provides URL validation and HTML sanitization (DOMPurify)
  */
+
+import DOMPurify from 'dompurify'
 
 /**
  * Allowed URL protocols for links
@@ -51,61 +53,38 @@ export function sanitizeUrl(url: string | null | undefined, fallback = '#'): str
 }
 
 /**
- * Basic HTML tag whitelist for sanitization
- */
-const ALLOWED_TAGS = [
-    'p', 'br', 'b', 'i', 'u', 'strong', 'em', 'span', 'div',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'ul', 'ol', 'li',
-    'a', 'img',
-    'blockquote', 'pre', 'code',
-    'table', 'thead', 'tbody', 'tr', 'th', 'td',
-]
-
-/**
- * Allowed attributes per tag
- */
-const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
-    '*': ['class', 'style', 'id'],
-    'a': ['href', 'target', 'rel', 'title'],
-    'img': ['src', 'alt', 'width', 'height', 'loading'],
-    'td': ['colspan', 'rowspan'],
-    'th': ['colspan', 'rowspan'],
-}
-
-/**
- * Simple HTML sanitizer (for basic use cases)
- * For production, consider using DOMPurify library
+ * HTML sanitizer using DOMPurify (§3.4)
+ * Replaces the previous regex-based sanitizer with proper DOM-based sanitization.
  * @param html - HTML string to sanitize
- * @returns Sanitized HTML string
+ * @returns Sanitized HTML string safe for rendering
  */
 export function sanitizeHtml(html: string | null | undefined): string {
     if (!html || typeof html !== 'string') return ''
     
-    // Remove script tags and their content
-    let sanitized = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    // DOMPurify only works in browser environments
+    if (typeof window !== 'undefined') {
+        return DOMPurify.sanitize(html, {
+            ALLOWED_TAGS: [
+                'p', 'br', 'b', 'i', 'u', 'strong', 'em', 'span', 'div',
+                'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'ul', 'ol', 'li',
+                'a', 'img',
+                'blockquote', 'pre', 'code',
+                'table', 'thead', 'tbody', 'tr', 'th', 'td',
+            ],
+            ALLOWED_ATTR: [
+                'class', 'style', 'id', 'dir',
+                'href', 'target', 'rel', 'title',
+                'src', 'alt', 'width', 'height', 'loading',
+                'colspan', 'rowspan',
+            ],
+            ALLOW_DATA_ATTR: false,
+            ADD_ATTR: ['target'],
+        })
+    }
     
-    // Remove event handlers (onclick, onerror, etc.)
-    sanitized = sanitized.replace(/\s*on\w+\s*=\s*["'][^"']*["']/gi, '')
-    sanitized = sanitized.replace(/\s*on\w+\s*=\s*[^\s>]*/gi, '')
-    
-    // Remove javascript: URLs
-    sanitized = sanitized.replace(/javascript\s*:/gi, '')
-    
-    // Remove data: URLs (potential XSS vector)
-    sanitized = sanitized.replace(/data\s*:/gi, '')
-    
-    // Remove vbscript: URLs
-    sanitized = sanitized.replace(/vbscript\s*:/gi, '')
-    
-    // Remove style tags
-    sanitized = sanitized.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    
-    // Remove iframe, object, embed tags
-    sanitized = sanitized.replace(/<(iframe|object|embed|form|input|button)[^>]*>.*?<\/\1>/gi, '')
-    sanitized = sanitized.replace(/<(iframe|object|embed|form|input|button)[^>]*\/?>/gi, '')
-    
-    return sanitized.trim()
+    // SSR fallback: strip all HTML tags (safe but loses formatting)
+    return html.replace(/<[^>]*>/g, '')
 }
 
 /**
