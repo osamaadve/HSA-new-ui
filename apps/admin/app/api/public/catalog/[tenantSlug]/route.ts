@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
-const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
-
 export async function GET(
     request: NextRequest,
     { params }: { params: { tenantSlug: string } }
 ) {
     try {
+        // Create Supabase client inside handler, not module-level (§12.20)
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!
+        )
         const { searchParams } = new URL(request.url)
         const catalogType = searchParams.get("type") || "services"
         const sectionCode = searchParams.get("section_code")
@@ -40,6 +40,10 @@ export async function GET(
             data: data?.items || [],
             sections: data?.sections || [],
             categories: data?.categories || [],
+        }, {
+            headers: {
+                'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+            },
         })
     } catch (error: unknown) {
         console.error("Error in public catalog API:", error)

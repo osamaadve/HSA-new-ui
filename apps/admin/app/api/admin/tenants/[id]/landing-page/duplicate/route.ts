@@ -1,18 +1,56 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/duplicate
  * Duplicate landing page configuration
+ * Requires: tenant_settings.landing_pages permission
  */
-export const POST = withSystemAdminContext(
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
         const supabase = createSupabaseAdminClient()
 
-        // Get existing config
+        const targetTenantId = body.target_tenant_id || tenantId
+
+        // Prevent creating a second config for the same tenant (§12.15)
+        // Duplicate to same tenant is only allowed if the target tenant has no config
+        if (targetTenantId !== tenantId) {
+            // Cross-tenant duplicate: verify target tenant exists
+            const { data: targetTenant } = await supabase
+                .from('tenants')
+                .select('id')
+                .eq('id', targetTenantId)
+                .single()
+
+            if (!targetTenant) {
+                return NextResponse.json(
+                    { error: 'Target tenant not found' },
+                    { status: 404 }
+                )
+            }
+        }
+
+        // Check if target tenant already has a config
+        const { data: targetExisting } = await supabase
+            .from('landing_page_configs')
+            .select('id')
+            .eq('tenant_id', targetTenantId)
+            .single()
+
+        if (targetExisting) {
+            return NextResponse.json(
+                { error: 'Target tenant already has a landing page configuration. Delete it first or use import to overwrite.' },
+                { status: 409 }
+            )
+        }
+
+        // Get source config
         const { data: existingConfig, error: configError } = await supabase
             .from('landing_page_configs')
             .select('*')
@@ -26,20 +64,21 @@ export const POST = withSystemAdminContext(
             )
         }
 
-        // Get existing sections
+        // Get source sections
         const { data: existingSections } = await supabase
             .from('landing_page_sections')
             .select('*')
             .eq('config_id', existingConfig.id)
             .order('display_order')
 
-        // Create new config (copy)
+        // Create new config (copy) — explicitly set tenant_id to target
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { id: _id, created_at: _ca, updated_at: _ua, published_at: _pa, ...configData } = existingConfig
+        const { id: _id, created_at: _ca, updated_at: _ua, published_at: _pa, tenant_id: _tid, ...configData } = existingConfig
         const { data: newConfig, error: createError } = await supabase
             .from('landing_page_configs')
             .insert({
                 ...configData,
+                tenant_id: targetTenantId,
                 page_title: `${existingConfig.page_title || 'صفحة مقصودة'} - ${body.name || 'نسخة'}`,
                 status: 'draft',
             })
@@ -76,4 +115,6 @@ export const POST = withSystemAdminContext(
 
         return NextResponse.json({ success: true, config: newConfig })
     }
+  ),
+  { logAccess: true }
 )

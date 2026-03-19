@@ -51,15 +51,8 @@ export { OptimizedImage, generateSrcSet, getOptimalImageSize } from './Optimized
 // Focus Management
 export { useFocusTrap, useSkipLink, useAnnounce } from './useFocusTrap'
 
-// Drag and Drop
-export {
-    useDragDrop,
-    dragDropStyles,
-    getDragDropItemStyle,
-    type DragDropItem,
-    type UseDragDropOptions,
-    type UseDragDropReturn,
-} from './useDragDrop'
+// Drag and Drop — REMOVED: Dead code, never imported by any consumer (§18.2)
+// Source file retained but exports removed to reduce bundle size.
 
 // Internationalization (i18n)
 export {
@@ -94,30 +87,8 @@ export {
     applyTemplate,
 } from './templates'
 
-// Version History
-export {
-    useVersionHistory,
-    formatVersionDate,
-    getRelativeTime,
-    type LandingPageVersion,
-    type VersionHistoryState,
-    type UseVersionHistoryOptions,
-    type UseVersionHistoryReturn,
-    type VersionDiff,
-} from './useVersionHistory'
-
-// A/B Testing
-export {
-    useABTesting,
-    calculateSignificance,
-    determineWinner,
-    type ABTest,
-    type ABTestVariant,
-    type ABTestResult,
-    type ABTestAnalytics,
-    type UseABTestingOptions,
-    type UseABTestingReturn,
-} from './useABTesting'
+// Version History — REMOVED: Dead code, admin uses version-history.tsx component instead (§18.2)
+// A/B Testing — REMOVED: Dead code, no backend or admin UI exists (§18.2)
 
 // Security Utilities
 export {
@@ -129,52 +100,13 @@ export {
     getSafeLinkProps,
 } from './security'
 
-// Zod Validation Schemas
-export {
-    heroContentSchema,
-    featuresContentSchema,
-    servicesContentSchema,
-    testimonialsContentSchema,
-    faqContentSchema,
-    contactContentSchema,
-    galleryContentSchema,
-    pricingContentSchema,
-    statisticsContentSchema,
-    aboutContentSchema,
-    customContentSchema,
-    sectionContentSchemas,
-    sectionTypeSchema,
-    landingPageSectionSchema,
-    styleOverridesSchema,
-    validateSectionContent,
-    type HeroContent,
-    type FeaturesContent,
-    type ServicesContent,
-    type TestimonialsContent,
-    type FaqContent,
-    type ContactContent,
-    type GalleryContent,
-    type PricingContent,
-    type StatisticsContent,
-    type AboutContent,
-    type CustomContent,
-    type SectionType,
-    type LandingPageSectionData,
-} from './schemas'
+// Zod Validation Schemas — DEPRECATED (§15.2, §6.9)
+// Source of truth is lib/validations/landing-page.ts
+// These schemas have divergent field definitions and should NOT be used.
+// Kept for backward compatibility but re-exports removed.
+// TODO: Delete sections/schemas.ts once confirmed no external consumers exist.
 
-// Skeleton Loaders
-export {
-    HeroSkeleton,
-    FeaturesSkeleton,
-    CardGridSkeleton,
-    StatisticsSkeleton,
-    TestimonialsSkeleton,
-    GallerySkeleton,
-    FaqSkeleton,
-    ContactSkeleton,
-    PricingSkeleton,
-    LandingPageSkeleton,
-} from './SkeletonLoaders'
+// Skeleton Loaders — REMOVED: Dead code, landing page uses inline LoadingState (§18.2)
 
 // Section Components
 export { HeroSection } from './HeroSection'

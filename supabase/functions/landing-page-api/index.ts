@@ -22,10 +22,29 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 // CORS HEADERS
 // =====================================================
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+// Restrict CORS to known domains (§3.3)
+const ALLOWED_ORIGINS = [
+    Deno.env.get('ALLOWED_ORIGIN') || 'https://admin-ammar-it7s-projects.vercel.app',
+    'http://localhost:3000',
+    'http://localhost:3001',
+].filter(Boolean)
+
+function getCorsOrigin(request: Request): string {
+    const origin = request.headers.get('origin') || ''
+    if (ALLOWED_ORIGINS.includes(origin)) return origin
+    // Allow subdomain patterns for tenant landing pages
+    const platformDomain = Deno.env.get('PLATFORM_DOMAIN') || 'vercel.app'
+    if (origin.endsWith(`.${platformDomain}`)) return origin
+    return ALLOWED_ORIGINS[0]
+}
+
+function corsHeaders(request?: Request): Record<string, string> {
+    return {
+        'Access-Control-Allow-Origin': request ? getCorsOrigin(request) : ALLOWED_ORIGINS[0],
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Vary': 'Origin',
+    }
 }
 
 interface ContactFormData {
@@ -46,7 +65,7 @@ interface VersionSnapshot {
 serve(async (req) => {
     // Handle CORS preflight
     if (req.method === 'OPTIONS') {
-        return new Response(null, { headers: corsHeaders })
+        return new Response(null, { headers: corsHeaders(req) })
     }
 
     try {
@@ -66,7 +85,7 @@ serve(async (req) => {
         if (!action || !id) {
             return new Response(
                 JSON.stringify({ error: 'Invalid endpoint' }),
-                { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                { status: 400, headers: { ...corsHeaders(req), 'Content-Type': 'application/json' } }
             )
         }
 
@@ -87,14 +106,14 @@ serve(async (req) => {
             default:
                 return new Response(
                     JSON.stringify({ error: 'Unknown action' }),
-                    { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                    { status: 404, headers: { ...corsHeaders(req), 'Content-Type': 'application/json' } }
                 )
         }
     } catch (error) {
         console.error('Landing page API error:', error)
         return new Response(
             JSON.stringify({ error: 'Internal server error', details: error.message }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 500, headers: { ...corsHeaders(req), 'Content-Type': 'application/json' } }
         )
     }
 })
@@ -111,21 +130,21 @@ async function handleContactForm(
     if (req.method !== 'POST') {
         return new Response(
             JSON.stringify({ error: 'Method not allowed' }),
-            { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 405, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
-    // Get tenant by slug
+    // Get tenant by subdomain (not slug - slug column doesn't exist)
     const { data: tenant, error: tenantError } = await supabase
         .from('tenants')
         .select('id, schema_name')
-        .eq('slug', tenantSlug)
+        .eq('subdomain', tenantSlug)
         .single()
 
     if (tenantError || !tenant) {
         return new Response(
             JSON.stringify({ error: 'Tenant not found' }),
-            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 404, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -136,7 +155,7 @@ async function handleContactForm(
     if (!formData.name || !formData.email || !formData.message) {
         return new Response(
             JSON.stringify({ error: 'Name, email, and message are required' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 400, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -145,7 +164,7 @@ async function handleContactForm(
     if (!emailRegex.test(formData.email)) {
         return new Response(
             JSON.stringify({ error: 'Invalid email format' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 400, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -173,13 +192,13 @@ async function handleContactForm(
         console.error('Contact insert error:', insertError)
         return new Response(
             JSON.stringify({ error: 'Failed to save contact', details: insertError.message }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 500, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
     return new Response(
         JSON.stringify({ success: true, message: 'Contact form submitted successfully', id: contact?.id }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 200, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
     )
 }
 
@@ -205,13 +224,13 @@ async function handleVersions(
         if (error) {
             return new Response(
                 JSON.stringify({ error: 'Failed to fetch versions', details: error.message }),
-                { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                { status: 500, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
             )
         }
 
         return new Response(
             JSON.stringify({ versions: versions || [] }),
-            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 200, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -246,19 +265,19 @@ async function handleVersions(
         if (error) {
             return new Response(
                 JSON.stringify({ error: 'Failed to create version', details: error.message }),
-                { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+                { status: 500, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
             )
         }
 
         return new Response(
             JSON.stringify({ success: true, version }),
-            { status: 201, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 201, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
     return new Response(
         JSON.stringify({ error: 'Method not allowed' }),
-        { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 405, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
     )
 }
 
@@ -274,7 +293,7 @@ async function handleDuplicate(
     if (req.method !== 'POST') {
         return new Response(
             JSON.stringify({ error: 'Method not allowed' }),
-            { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 405, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -291,7 +310,7 @@ async function handleDuplicate(
     if (configError || !originalConfig) {
         return new Response(
             JSON.stringify({ error: 'Config not found' }),
-            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 404, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -317,7 +336,7 @@ async function handleDuplicate(
     if (createError || !newConfig) {
         return new Response(
             JSON.stringify({ error: 'Failed to duplicate config', details: createError?.message }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 500, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -336,7 +355,7 @@ async function handleDuplicate(
 
     return new Response(
         JSON.stringify({ success: true, config: newConfig }),
-        { status: 201, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 201, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
     )
 }
 
@@ -352,7 +371,7 @@ async function handleExport(
     if (req.method !== 'GET') {
         return new Response(
             JSON.stringify({ error: 'Method not allowed' }),
-            { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 405, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -366,7 +385,7 @@ async function handleExport(
     if (configError || !config) {
         return new Response(
             JSON.stringify({ error: 'Config not found' }),
-            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 404, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -422,7 +441,7 @@ async function handleImport(
     if (req.method !== 'POST') {
         return new Response(
             JSON.stringify({ error: 'Method not allowed' }),
-            { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 405, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -431,7 +450,7 @@ async function handleImport(
     if (!importData.config || !importData.sections) {
         return new Response(
             JSON.stringify({ error: 'Invalid import format. Expected config and sections.' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 400, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -450,7 +469,7 @@ async function handleImport(
     if (configError || !newConfig) {
         return new Response(
             JSON.stringify({ error: 'Failed to import config', details: configError?.message }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            { status: 500, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
         )
     }
 
@@ -459,7 +478,7 @@ async function handleImport(
         const newSections = importData.sections.map((section: Record<string, unknown>, index: number) => ({
             ...section,
             config_id: newConfig.id,
-            display_order: index,
+            display_order: index + 1, // 1-based, not 0-based (DB constraint requires > 0)
         }))
 
         const { error: sectionsError } = await supabase
@@ -473,6 +492,6 @@ async function handleImport(
 
     return new Response(
         JSON.stringify({ success: true, config: newConfig }),
-        { status: 201, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 201, headers: { ...corsHeaders(), 'Content-Type': 'application/json' } }
     )
 }

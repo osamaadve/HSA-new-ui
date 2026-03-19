@@ -38,15 +38,11 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
                     <div className="text-center">
                         {/* Heading */}
                         <h2
-                            className="lp-section-title lp-animate"
+                            className="lp-section-title lp-heading-gradient lp-animate"
                             style={{
                                 fontSize: '2.25rem',
                                 fontWeight: 700,
                                 marginBottom: '1rem',
-                                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                                backgroundClip: 'text',
-                                WebkitBackgroundClip: 'text',
-                                WebkitTextFillColor: 'transparent',
                             }}
                         >
                             {section.content?.heading || 'خدماتنا'}
@@ -72,18 +68,13 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
                                     >
                                         {item.icon && (
                                             <div
-                                                className="mx-auto mb-5 w-14 h-14 rounded-xl flex items-center justify-center text-2xl"
-                                                style={{
-                                                    background: `linear-gradient(135deg, ${primary}15, ${secondary}15)`,
-                                                    color: primary,
-                                                }}
+                                                className="lp-icon-bg mx-auto mb-5 w-14 h-14 rounded-xl flex items-center justify-center text-2xl"
                                             >
                                                 {item.icon}
                                             </div>
                                         )}
                                         <h3
-                                            className="text-lg font-bold mb-2"
-                                            style={{ color: secondary }}
+                                            className="text-lg font-bold mb-2 lp-text-secondary"
                                         >
                                             {item.title}
                                         </h3>

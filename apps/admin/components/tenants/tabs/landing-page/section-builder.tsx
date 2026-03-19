@@ -27,6 +27,7 @@ import {
 } from './section-item-editors'
 import { SectionStyleEditor } from './section-style-editor'
 import { HeroSettingsEditor } from './hero-settings-editor'
+import { getTemplatesByCategory } from '@/components/landing/sections/templates'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Paintbrush, FileText as ContentIcon } from 'lucide-react'
 
@@ -225,7 +226,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                 </Card>
             ) : (
                 <div className="space-y-2">
-                    {sections
+                    {[...sections]
                         .sort((a, b) => a.display_order - b.display_order)
                         .map((section) => (
                             <Card key={section.id} className={!section.is_visible ? 'opacity-60' : ''}>
@@ -260,7 +261,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                 size="icon"
                                                 className="h-5 w-5"
                                                 onClick={() => handleMoveSection(section.id, 'up')}
-                                                disabled={sections.sort((a, b) => a.display_order - b.display_order)[0]?.id === section.id}
+                                                disabled={[...sections].sort((a, b) => a.display_order - b.display_order)[0]?.id === section.id}
                                                 title="تحريك لأعلى"
                                             >
                                                 <ChevronUp className="h-3 w-3" />
@@ -270,7 +271,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                 size="icon"
                                                 className="h-5 w-5"
                                                 onClick={() => handleMoveSection(section.id, 'down')}
-                                                disabled={sections.sort((a, b) => a.display_order - b.display_order)[sections.length - 1]?.id === section.id}
+                                                disabled={[...sections].sort((a, b) => a.display_order - b.display_order)[sections.length - 1]?.id === section.id}
                                                 title="تحريك لأسفل"
                                             >
                                                 <ChevronDown className="h-3 w-3" />
@@ -313,11 +314,11 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
 
             {/* Add Section Dialog */}
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogContent className="sm:max-w-[500px]" dir="rtl">
+                <DialogContent className="sm:max-w-[600px]" dir="rtl">
                     <DialogHeader>
                         <DialogTitle>إضافة قسم جديد</DialogTitle>
                         <DialogDescription>
-                            اختر نوع القسم وأضف المحتوى الأساسي
+                            اختر نوع القسم واختر قالباً جاهزاً أو أضف المحتوى يدوياً
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
@@ -326,13 +327,57 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                             <select
                                 className="w-full px-3 py-2 border rounded-md"
                                 value={newSection.section_type}
-                                onChange={(e) => setNewSection({ ...newSection, section_type: e.target.value as LandingPageSection['section_type'] })}
+                                onChange={(e) => {
+                                    const type = e.target.value as LandingPageSection['section_type']
+                                    setNewSection({
+                                        ...newSection,
+                                        section_type: type,
+                                        section_key: `${type}_${Date.now().toString(36)}`,
+                                        content: { heading: '', description: '' }
+                                    })
+                                }}
                             >
                                 {Object.entries(SECTION_TYPE_LABELS).map(([value, label]) => (
                                     <option key={value} value={value}>{label}</option>
                                 ))}
                             </select>
                         </div>
+
+                        {/* Template Picker (§7.3, §9.2) */}
+                        {(() => {
+                            const templates = getTemplatesByCategory(newSection.section_type as SectionTemplate['category'])
+                            if (templates.length === 0) return null
+                            return (
+                                <div className="space-y-2">
+                                    <Label>قالب جاهز (اختياري)</Label>
+                                    <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                                        {templates.map((tpl) => (
+                                            <button
+                                                key={tpl.id}
+                                                type="button"
+                                                className="p-3 border rounded-lg text-right hover:border-primary hover:bg-primary/5 transition-colors text-sm"
+                                                onClick={() => {
+                                                    const tplContent = tpl.section.content || {}
+                                                    setNewSection({
+                                                        ...newSection,
+                                                        section_key: `${newSection.section_type}_${Date.now().toString(36)}`,
+                                                        content: {
+                                                            heading: (tplContent as Record<string, string>).headingAr || (tplContent as Record<string, string>).heading || '',
+                                                            description: (tplContent as Record<string, string>).descriptionAr || (tplContent as Record<string, string>).description || '',
+                                                            ...tplContent,
+                                                        }
+                                                    })
+                                                }}
+                                            >
+                                                <p className="font-medium">{tpl.nameAr}</p>
+                                                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{tpl.descriptionAr}</p>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )
+                        })()}
+
                         <div className="space-y-2">
                             <Label>المفتاح</Label>
                             <Input
@@ -747,11 +792,11 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
 
                             <TabsContent value="style" className="space-y-4">
                                 <SectionStyleEditor
-                                    styleOverrides={editingSection.content?.style_overrides || {}}
+                                    styleOverrides={editingSection.style_overrides || {}}
                                     onChange={(overrides) => {
                                         setEditingSection({
                                             ...editingSection,
-                                            content: { ...editingSection.content, style_overrides: overrides }
+                                            style_overrides: overrides
                                         })
                                     }}
                                 />
@@ -764,7 +809,10 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                         </Button>
                         <Button onClick={() => {
                             if (editingSection) {
-                                handleUpdateSection(editingSection.id, { content: editingSection.content })
+                                handleUpdateSection(editingSection.id, {
+                                    content: editingSection.content,
+                                    style_overrides: editingSection.style_overrides,
+                                })
                             }
                         }}>
                             حفظ

@@ -130,15 +130,11 @@ export function FaqSection({ section, theme }: BaseSectionProps) {
             <div className="max-w-3xl mx-auto">
                 {/* Heading */}
                 <h2
-                    className="lp-section-title lp-animate text-center"
+                    className="lp-section-title lp-heading-gradient lp-animate text-center"
                     style={{
                         fontSize: '2.25rem',
                         fontWeight: 700,
                         marginBottom: '3rem',
-                        background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                        backgroundClip: 'text',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
                     }}
                 >
                     {section.content?.heading || 'الأسئلة الشائعة'}

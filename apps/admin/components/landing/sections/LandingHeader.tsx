@@ -97,6 +97,8 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         showCta,
         navItems,
         autoGenerateSectionLinks,
+        showPhone,
+        showEmail,
         socialLinks,
         layout,
         height,
@@ -204,6 +206,29 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                     {availableLanguages.includes('ar') && <option value="ar">العربية</option>}
                     {availableLanguages.includes('en') && <option value="en">English</option>}
                 </select>
+            </div>
+        )
+    }
+
+    const renderContactInfo = () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const configAny = config as any
+        const phone = configAny.contact_phone as string | undefined
+        const email = configAny.contact_email as string | undefined
+        const hasInfo = (showPhone && phone) || (showEmail && email)
+        if (!hasInfo) return null
+        return (
+            <div className="hidden md:flex items-center gap-3 text-sm" style={{ color: secondary }}>
+                {showPhone && phone && (
+                    <a href={`tel:${phone}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
+                        <span aria-hidden="true">📞</span> {phone}
+                    </a>
+                )}
+                {showEmail && email && (
+                    <a href={`mailto:${email}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
+                        <span aria-hidden="true">✉️</span> {email}
+                    </a>
+                )}
             </div>
         )
     }
@@ -373,6 +398,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 return (
                     <>
                         <div className="flex-1 flex items-center justify-start gap-4">
+                            {renderContactInfo()}
                             {renderNavItems()}
                             {renderSocialLinks()}
                         </div>
@@ -391,6 +417,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 return (
                     <>
                         <div className="flex items-center gap-4">
+                            {renderContactInfo()}
                             {renderNavItems()}
                             {renderSocialLinks()}
                         </div>
@@ -411,6 +438,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                             {renderLogo()}
                         </div>
                         <div className="flex items-center gap-6">
+                            {renderContactInfo()}
                             {renderNavItems()}
                             {renderSocialLinks()}
                             {renderThemeToggle()}

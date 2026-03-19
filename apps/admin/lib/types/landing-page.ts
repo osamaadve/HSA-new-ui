@@ -8,45 +8,45 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 export interface ThemeTypography {
-    headingFont: string | null
-    bodyFont: string | null
-    headingWeight: 400 | 500 | 600 | 700 | 800
-    baseFontSize: 14 | 16 | 18
-    lineHeight: 'tight' | 'normal' | 'relaxed'
+    headingFont?: string | null
+    bodyFont?: string | null
+    headingWeight?: 400 | 500 | 600 | 700 | 800 | '400' | '500' | '600' | '700' | '800'
+    baseFontSize?: 14 | 16 | 18 | '14' | '16' | '18'
+    lineHeight?: 'tight' | 'normal' | 'relaxed'
 }
 
 export interface ThemeColors {
-    textPrimary: string | null
-    textSecondary: string | null
-    textMuted: string
-    border: string
-    cardBackground: string
+    textPrimary?: string | null
+    textSecondary?: string | null
+    textMuted?: string
+    border?: string
+    cardBackground?: string
 }
 
 export interface ThemeSpacing {
-    sectionPadding: 'compact' | 'normal' | 'spacious'
-    containerWidth: 'narrow' | 'default' | 'wide' | 'full'
+    sectionPadding?: 'compact' | 'normal' | 'spacious'
+    containerWidth?: 'narrow' | 'default' | 'wide' | 'full'
 }
 
 export interface ThemeStyle {
-    borderRadius: 'none' | 'sm' | 'md' | 'lg' | 'full'
-    shadowIntensity: 'none' | 'subtle' | 'medium' | 'strong'
-    cardStyle: 'flat' | 'bordered' | 'elevated'
+    borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'full'
+    shadowIntensity?: 'none' | 'subtle' | 'medium' | 'strong'
+    cardStyle?: 'flat' | 'bordered' | 'elevated'
 }
 
 export interface ThemeAnimations {
-    enabled: boolean
-    speed: 'slow' | 'normal' | 'fast'
-    type: 'fade' | 'slide' | 'scale'
+    enabled?: boolean
+    speed?: 'slow' | 'normal' | 'fast'
+    type?: 'fade' | 'slide' | 'scale'
 }
 
 export interface ThemeSettings {
-    typography: ThemeTypography
-    colors: ThemeColors
-    spacing: ThemeSpacing
-    style: ThemeStyle
-    animations: ThemeAnimations
-    mode: 'light' | 'dark' | 'auto'
+    typography?: ThemeTypography
+    colors?: ThemeColors
+    spacing?: ThemeSpacing
+    style?: ThemeStyle
+    animations?: ThemeAnimations
+    mode?: 'light' | 'dark' | 'auto'
 }
 
 export interface NavItem {

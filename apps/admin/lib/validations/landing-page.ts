@@ -28,10 +28,10 @@ export const landingPageConfigSchema = z.object({
     cta_url: z.string().url().nullable().optional(),
     cta_style: z.enum(['primary', 'secondary', 'outline', 'ghost']).optional(),
     cta_size: z.enum(['sm', 'default', 'lg']).optional(),
-    theme_settings: z.any().optional(),
-    header_settings: z.any().optional(),
-    footer_settings: z.any().optional(),
-    banner_settings: z.any().optional(),
+    theme_settings: z.lazy(() => themeSettingsSchema).optional(),
+    header_settings: z.lazy(() => headerSettingsSchema).optional(),
+    footer_settings: z.lazy(() => footerSettingsSchema).optional(),
+    banner_settings: z.lazy(() => bannerSettingsSchema).optional(),
 })
 
 // ═══════════════════════════════════════════════════════════════════════

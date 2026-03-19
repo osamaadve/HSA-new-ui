@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 /**
  * GET /api/admin/tenants/[id]/landing-page/versions
  * List all versions for the tenant's landing page
+ * Requires: tenant_settings.landing_pages permission
  */
-export const GET = withSystemAdminContext(
+export const GET = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const supabase = createSupabaseAdminClient()
@@ -37,13 +41,18 @@ export const GET = withSystemAdminContext(
 
         return NextResponse.json({ versions: versions || [] })
     }
+  ),
+  { logAccess: true }
 )
 
 /**
  * POST /api/admin/tenants/[id]/landing-page/versions
  * Create a new version snapshot
+ * Requires: tenant_settings.landing_pages permission
  */
-export const POST = withSystemAdminContext(
+export const POST = withPermissionCheck(
+  'tenant_settings.landing_pages',
+  withSystemAdminContext(
     async (request: NextRequest, context, routeParams) => {
         const tenantId = getRouteId(routeParams)
         const body = await request.json()
@@ -97,6 +106,28 @@ export const POST = withSystemAdminContext(
             )
         }
 
+        // Cleanup: enforce max 20 versions per config (§5.5, §7.6)
+        const MAX_VERSIONS = 20
+        try {
+            const { data: allVersions } = await supabase
+                .from('landing_page_versions')
+                .select('id')
+                .eq('config_id', config.id)
+                .order('version_number', { ascending: false })
+
+            if (allVersions && allVersions.length > MAX_VERSIONS) {
+                const idsToDelete = allVersions.slice(MAX_VERSIONS).map(v => v.id)
+                await supabase
+                    .from('landing_page_versions')
+                    .delete()
+                    .in('id', idsToDelete)
+            }
+        } catch (cleanupErr) {
+            console.warn('Version cleanup failed (non-blocking):', cleanupErr)
+        }
+
         return NextResponse.json({ success: true, version })
     }
+  ),
+  { logAccess: true }
 )

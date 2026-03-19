@@ -13,9 +13,10 @@ import type { LandingPageConfig } from '@/lib/types/landing-page'
 interface Props {
     form: UseFormReturn<Partial<LandingPageConfig>>
     onUpdate: () => void
+    tenantSubdomain?: string
 }
 
-export function SeoSettings({ form, onUpdate }: Props) {
+export function SeoSettings({ form, onUpdate, tenantSubdomain }: Props) {
     const [keywordInput, setKeywordInput] = useState('')
 
     const handleAddKeyword = () => {
@@ -108,7 +109,7 @@ export function SeoSettings({ form, onUpdate }: Props) {
                                     <Input
                                         value={keywordInput}
                                         onChange={(e) => setKeywordInput(e.target.value)}
-                                        onKeyPress={(e) => {
+                                        onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
                                                 e.preventDefault()
                                                 handleAddKeyword()
@@ -156,7 +157,10 @@ export function SeoSettings({ form, onUpdate }: Props) {
                             {form.watch('page_title') || 'عنوان الصفحة'}
                         </p>
                         <p className="text-green-600 text-sm">
-                            https://{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}
+                            {tenantSubdomain
+                                ? `https://${tenantSubdomain}.${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
+                                : `https://${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
+                            }
                         </p>
                         <p className="text-sm text-gray-600">
                             {form.watch('meta_description') || 'وصف الصفحة سيظهر هنا...'}

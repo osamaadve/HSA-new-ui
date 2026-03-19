@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Package, Star, ShoppingCart, Loader2, ExternalLink } from "lucide-react"
+import { Package, Star, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ProductItem {
@@ -289,33 +289,10 @@ function ProductCard({
                     )}
                 </div>
 
-                {/* Actions */}
-                <div className="flex gap-2">
-                    <button
-                        className="flex-1 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
-                        style={{
-                            backgroundColor: `${colorPrimary}10`,
-                            color: colorPrimary,
-                        }}
-                        onClick={onClick}
-                    >
-                        <ExternalLink className="h-4 w-4" />
-                        التفاصيل
-                    </button>
-                    {!isOutOfStock && (
-                        <button
-                            className="flex-1 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 text-white"
-                            style={{ backgroundColor: colorPrimary }}
-                            onClick={(e) => {
-                                e.stopPropagation()
-                                onAddToCart?.()
-                            }}
-                        >
-                            <ShoppingCart className="h-4 w-4" />
-                            أضف
-                        </button>
-                    )}
-                </div>
+                {/* Info badge — no action buttons since no cart/detail system exists (§12.5) */}
+                {isOutOfStock && (
+                    <p className="text-sm text-red-500 font-medium">غير متوفر حالياً</p>
+                )}
             </div>
         </div>
     )

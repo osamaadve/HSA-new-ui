@@ -24,11 +24,8 @@ export function LanguageProvider({
 
     return (
         <LanguageContext.Provider value={languageState}>
-            <div
-                dir={languageState.dir}
-                lang={languageState.language}
-                style={{ fontFamily: languageState.fontFamily }}
-            >
+            {/* dir and lang set here; fontFamily is handled by theme CSS vars on .lp-root */}
+            <div dir={languageState.dir} lang={languageState.language}>
                 {children}
             </div>
         </LanguageContext.Provider>

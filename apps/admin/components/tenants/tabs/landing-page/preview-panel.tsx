@@ -12,6 +12,9 @@ interface PreviewPanelProps {
     tenantId: string
     isPublished: boolean
     onRefresh?: () => void
+    /** Live preview data to send via postMessage (§7.1) */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    liveData?: { config?: Record<string, unknown>; sections?: any[] } | null
 }
 
 const DEVICE_SIZES = {
@@ -20,7 +23,7 @@ const DEVICE_SIZES = {
     mobile: { width: '375px', height: '667px', label: 'هاتف محمول' }
 }
 
-export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh }: PreviewPanelProps) {
+export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liveData }: PreviewPanelProps) {
     const [device, setDevice] = useState<DeviceType>('desktop')
     const [isFullscreen, setIsFullscreen] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
@@ -30,6 +33,19 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh }: P
     const previewUrl = tenantSlug 
         ? `/landing/${tenantSlug}?preview=true` 
         : `/landing/${tenantId}?preview=true`
+
+    // Live preview: send data to iframe via postMessage when liveData changes (§7.1)
+    useEffect(() => {
+        if (!liveData || !iframeRef.current?.contentWindow) return
+        try {
+            iframeRef.current.contentWindow.postMessage(
+                { type: 'LANDING_PAGE_PREVIEW_UPDATE', payload: liveData },
+                '*'
+            )
+        } catch {
+            // Silently fail — iframe may not be ready
+        }
+    }, [liveData])
 
     const handleRefresh = () => {
         setIsLoading(true)
