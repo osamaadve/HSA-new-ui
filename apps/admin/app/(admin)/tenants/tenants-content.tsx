@@ -35,12 +35,24 @@ interface TenantsContentProps {
 // Test tenant subdomains to filter out from the list and stats
 const TEST_TENANT_SUBDOMAINS = ['ather', 'example', 'taiz', 'binameen', 'nojomarwa',"athr","betacompany","test123123"]
 
+interface TierMeta {
+  tier: string
+  displayName: string
+  displayNameAr: string
+  icon: string
+  color: string
+  sortOrder: number
+  isActive: boolean
+  isDefault: boolean
+}
+
 export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [planFilter, setPlanFilter] = useState('all')
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants)
+  const [tierList, setTierList] = useState<TierMeta[]>([])
 
   // Filter out test tenants from the list
   const filteredTenants = useMemo(() => 
@@ -50,12 +62,28 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [loading, setLoading] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
+  // Load dynamic tier list
+  useEffect(() => {
+    fetch('/api/admin/ai-settings/subscription-tiers/manage')
+      .then(res => res.ok ? res.json() : { tiers: [] })
+      .then(data => {
+        const tiers = (data.tiers || []).filter((t: TierMeta) => t.isActive)
+        setTierList(tiers)
+        // Set default tier for create form
+        const defaultTier = tiers.find((t: TierMeta) => t.isDefault) || tiers[0]
+        if (defaultTier) {
+          setCreateFormData(prev => ({ ...prev, subscription_tier: defaultTier.tier }))
+        }
+      })
+      .catch(() => {})
+  }, [])
+
   const [createFormData, setCreateFormData] = useState({
     name: '',
     subdomain: '',
     owner_email: '',
     owner_name: '',
-    subscription_tier: 'professional',
+    subscription_tier: 'basic',
     company_size: '',
     industry: '',
     template_id: undefined as string | undefined,
@@ -255,7 +283,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
         subdomain: '',
         owner_email: '',
         owner_name: '',
-        subscription_tier: 'professional',
+        subscription_tier: 'basic',
         company_size: '',
         industry: '',
         template_id: undefined,
@@ -286,17 +314,13 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
       value: filteredTenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
       delta: 'عبر جميع المستأجرين',
     },
-    {
-      title: 'الاحترافي',
-      value: filteredTenants.filter(t => t.subscription_tier === 'professional').length.toString(),
-      delta: 'الاشتراكات النشطة',
-    },
-    {
-      title: 'المؤسسي',
-      value: filteredTenants.filter(t => t.subscription_tier === 'enterprise').length.toString(),
-      delta: 'الفئة المميزة',
-    },
-  ], [filteredTenants])
+    // Dynamic tier stats from DB
+    ...tierList.map(tier => ({
+      title: tier.displayNameAr,
+      value: filteredTenants.filter(t => t.subscription_tier === tier.tier).length.toString(),
+      delta: tier.displayName,
+    })),
+  ], [filteredTenants, tierList])
 
   return (
     <>
@@ -371,8 +395,9 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   className="w-[130px]"
                 >
                   <SelectItem value="all">جميع الخطط</SelectItem>
-                  <SelectItem value="professional">الاحترافي</SelectItem>
-                  <SelectItem value="enterprise">المؤسسي</SelectItem>
+                  {tierList.map(t => (
+                    <SelectItem key={t.tier} value={t.tier}>{t.displayNameAr}</SelectItem>
+                  ))}
                 </SelectField>
               </div>
 
@@ -401,7 +426,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             </div>
           ) : (
-            <TenantsTable data={filteredTenants} onUpdate={fetchTenants} />
+            <TenantsTable data={filteredTenants} onUpdate={fetchTenants} tierList={tierList} />
           )}
         </section>
       </div>
@@ -503,8 +528,9 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   setCreateFormData({ ...createFormData, subscription_tier: value })
                 }
               >
-                <SelectItem value="professional">الاحترافي</SelectItem>
-                <SelectItem value="enterprise">المؤسسي</SelectItem>
+                {tierList.map(t => (
+                  <SelectItem key={t.tier} value={t.tier}>{t.displayNameAr}</SelectItem>
+                ))}
               </SelectField>
 
               <Input
@@ -546,7 +572,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   subdomain: '',
                   owner_email: '',
                   owner_name: '',
-                  subscription_tier: 'professional',
+                  subscription_tier: 'pro',
                   company_size: '',
                   industry: '',
                   template_id: undefined,

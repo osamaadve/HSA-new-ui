@@ -12,7 +12,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Ticket, RefreshCw, Search } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
@@ -44,7 +44,7 @@ interface AgentTicket {
     sla_deadline: string | null
     created_at: string
     updated_at: string
-    // NEW: Civil Services fields
+    // NEW: Services fields
     district?: {
         id: string
         name_ar: string

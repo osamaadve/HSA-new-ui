@@ -51,6 +51,49 @@ export const PUT = withPermissionCheck(
                 )
             }
 
+            // Enforce max_channels limit: check if enabling a new channel would exceed the plan limit
+            const isEnablingAI = body.aiEnabled !== false // default true if not specified
+            if (isEnablingAI) {
+                // Get tenant's effective limits (includes max_channels from tier + override)
+                const { data: limits } = await supabase.rpc("get_tenant_ai_limits", {
+                    p_tenant_id: tenantId,
+                })
+                const maxChannels = limits?.maxChannels ?? 1
+
+                // Count currently enabled AI channels (excluding the one being updated)
+                const { count: enabledCount } = await supabase
+                    .from("tenant_ai_channel_settings")
+                    .select("id", { count: "exact", head: true })
+                    .eq("tenant_id", tenantId)
+                    .eq("ai_enabled", true)
+                    .neq("channel_type", channelType)
+
+                // Also check if this channel already has settings (update vs new)
+                const { data: existing } = await supabase
+                    .from("tenant_ai_channel_settings")
+                    .select("id, ai_enabled")
+                    .eq("tenant_id", tenantId)
+                    .eq("channel_type", channelType)
+                    .maybeSingle()
+
+                const currentEnabled = enabledCount ?? 0
+                const isNewChannel = !existing || !existing.ai_enabled
+                if (isNewChannel && currentEnabled >= maxChannels) {
+                    // Check allowed_channels too
+                    const allowedChannels: string[] = limits?.allowedChannels ?? ["web"]
+                    if (!allowedChannels.includes(channelType)) {
+                        return NextResponse.json(
+                            { error: `Channel ${channelType} is not included in your plan (${limits?.subscriptionTier}). Allowed: ${allowedChannels.join(", ")}` },
+                            { status: 403 }
+                        )
+                    }
+                    return NextResponse.json(
+                        { error: `Maximum ${maxChannels} AI channel(s) allowed on your plan (${limits?.subscriptionTier}). Currently ${currentEnabled} active.` },
+                        { status: 403 }
+                    )
+                }
+            }
+
             // Upsert AI settings for this channel
             const { data, error } = await supabase.rpc("upsert_tenant_ai_channel_settings", {
                 p_tenant_id: tenantId,

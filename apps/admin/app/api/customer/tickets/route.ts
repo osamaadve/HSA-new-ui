@@ -126,8 +126,8 @@ export const POST = withSchemaContext(async (request, context) => {
       description, 
       priority_id, 
       category_id,
-      district_id,         // NEW: Civil Services district
-      service_catalog_id   // NEW: Civil Services service
+      district_id,         // NEW: Services district
+      service_catalog_id   // NEW: Services service
     } = body
 
     // Validation
@@ -196,8 +196,8 @@ export const POST = withSchemaContext(async (request, context) => {
         category_id,
         requester_id: context.userId,
         team_id: finalTeamId,
-        district_id: district_id || null,           // NEW: Civil Services district
-        service_catalog_id: service_catalog_id || null,  // NEW: Civil Services service
+        district_id: district_id || null,           // NEW: Services district
+        service_catalog_id: service_catalog_id || null,  // NEW: Services service
         source: 'web',
         metadata: {
           created_via: 'customer_portal'

@@ -193,7 +193,7 @@ function buildToggles(limits: TenantAILimits): ContextFeatureToggles {
     enableSmartContext: limits.enableSmartContext,
     enableDuplicateDetection: limits.enableDuplicateDetection,
     enableStructuredOutput: limits.enableStructuredOutput,
-    enableCivilServices: limits.enableCivilServices,
+    enableServices: limits.enableServices,
     enableConversationSummary: limits.enableConversationSummary,
     enableCustomerProfile: limits.enableCustomerProfile,
     enableBusinessHoursContext: limits.enableBusinessHoursContext,

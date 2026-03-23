@@ -28,7 +28,7 @@ export const POST = withSchemaContext(async (request, context) => {
       additional_context,
       // NEW: AI analysis metadata
       ai_analysis,
-      // NEW: Civil Services fields
+      // NEW: Services fields
       district_id,
       service_catalog_id,
     } = await request.json()
@@ -109,8 +109,8 @@ export const POST = withSchemaContext(async (request, context) => {
         category_id,
         requester_id: context.userId,
         team_id: finalTeamId,
-        district_id: district_id || null,           // NEW: Civil Services district
-        service_catalog_id: service_catalog_id || null,  // NEW: Civil Services service
+        district_id: district_id || null,           // NEW: Services district
+        service_catalog_id: service_catalog_id || null,  // NEW: Services service
         source: 'chat',
         chat_session_id: session_id,
         metadata: {

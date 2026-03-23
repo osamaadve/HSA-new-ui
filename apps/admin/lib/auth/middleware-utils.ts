@@ -92,7 +92,6 @@ export function getUserContextFromHeaders(): MiddlewareUserContext | null {
     if (!userId) return null
 
     const userRole = headersList.get('x-user-role') || 'customer'
-    const jwtClaimsValid = headersList.get('x-jwt-claims-valid') === 'true'
     const jwtTenantRole = headersList.get('x-jwt-tenant-role') || undefined
 
     return {
@@ -141,18 +140,9 @@ export function hasTenantFeatureFromHeaders(feature: string): boolean {
   
   if (!tenant) return false
   
-  // Check explicit features first
-  if (tenant.features[feature] === true) return true
-  
-  // Check tier-based features
-  const tierFeatures: Record<string, string[]> = {
-    basic: ['tickets', 'users', 'basic_analytics'],
-    professional: ['tickets', 'users', 'analytics', 'teams', 'sla_management', 'automation'],
-    enterprise: ['tickets', 'users', 'advanced_analytics', 'teams', 'sla_management', 'automation', 'api_access', 'custom_integrations']
-  }
-  
-  const availableFeatures = tierFeatures[tenant.tier] || tierFeatures.basic
-  return availableFeatures.includes(feature)
+  // Feature availability is determined by tenant.features (set by tier assignment in DB)
+  // No hardcoded tier-to-feature mapping — tiers are dynamic
+  return tenant.features[feature] === true
 }
 
 /**

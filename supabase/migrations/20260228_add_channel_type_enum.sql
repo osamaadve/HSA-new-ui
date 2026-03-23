@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- Migration: AI Platform Customization Settings
 -- Date: 2026-02-28
 -- Description: Comprehensive AI settings with tier-based limits, tenant overrides, and channel customization
@@ -20,12 +20,15 @@
 -- ============================================================
 
 -- Drop tables first (CASCADE will handle functions and triggers that depend on them)
+-- NOTE: subscription_tiers must be dropped AFTER subscription_ai_limits and tenants FK constraints
 DROP TABLE IF EXISTS public.tenant_ai_channel_settings CASCADE;
 DROP TABLE IF EXISTS public.ai_channel_defaults CASCADE;
 DROP TABLE IF EXISTS public.tenant_ai_limits CASCADE;
 DROP TABLE IF EXISTS public.tenant_ai_credentials CASCADE;
 DROP TABLE IF EXISTS public.global_ai_provider_settings CASCADE;
+DROP TABLE IF EXISTS public.global_ai_credentials CASCADE;
 DROP TABLE IF EXISTS public.subscription_ai_limits CASCADE;
+DROP TABLE IF EXISTS public.subscription_tiers CASCADE;
 
 -- Drop any remaining RPC functions (use DO block to handle any signature)
 DO $$ 
@@ -68,13 +71,56 @@ BEGIN
   EXECUTE 'DROP FUNCTION IF EXISTS public.delete_tenant_ai_credential(UUID, UUID)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.toggle_tenant_ai_credential(UUID, UUID, BOOLEAN)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.get_tenant_api_key(UUID, TEXT)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_tenant_api_key(UUID, TEXT, TEXT)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.mark_credential_failed(UUID, INTEGER)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.get_global_ai_providers()';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_global_api_key(TEXT)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_global_api_key(TEXT, TEXT)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.mark_global_credential_failed(UUID, INTEGER)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.update_global_ai_provider(TEXT, JSONB)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.auto_create_tenant_ai_limits()';
 EXCEPTION WHEN OTHERS THEN NULL;
 END $$;
 
+-- Drop global credential CRUD functions
+DO $$
+BEGIN
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_global_ai_credentials()';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.upsert_global_ai_credential(TEXT, TEXT, TEXT, INTEGER, TEXT[], INTEGER, INTEGER, INTEGER)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.delete_global_ai_credential(UUID)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.toggle_global_ai_credential(UUID, BOOLEAN)';
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- Drop usage dashboard functions
+DO $$
+BEGIN
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_ai_usage_dashboard_stats()';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_ai_usage_warnings(INTEGER)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_ai_tenant_usage_list(TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER)';
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- Drop dynamic subscription tier management functions
+DO $$
+BEGIN
+  EXECUTE 'DROP FUNCTION IF EXISTS public.get_subscription_tier_list()';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.create_subscription_tier(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, BOOLEAN)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.delete_subscription_tier(TEXT, TEXT)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.update_subscription_tier_metadata(TEXT, JSONB)';
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+-- Drop auto-create trigger
+DROP TRIGGER IF EXISTS trg_auto_create_tenant_ai_limits ON public.tenants;
+
 -- Drop trigger function
 DROP FUNCTION IF EXISTS public.update_updated_at_column() CASCADE;
+
+-- ============================================================
+-- STEP 0: Enable required extensions
+-- ============================================================
+CREATE EXTENSION IF NOT EXISTS supabase_vault CASCADE;
 
 -- ============================================================
 -- STEP 1: Create Subscription AI Limits Table (Tier-Based Defaults)
@@ -85,7 +131,7 @@ DROP FUNCTION IF EXISTS public.update_updated_at_column() CASCADE;
 
 CREATE TABLE IF NOT EXISTS public.subscription_ai_limits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  subscription_tier text NOT NULL UNIQUE CHECK (subscription_tier IN ('free', 'basic', 'pro', 'enterprise')),
+  subscription_tier text NOT NULL UNIQUE,
   
   -- ========== Usage Quotas (NULL = unlimited) ==========
   messages_per_day integer DEFAULT 100,
@@ -168,13 +214,47 @@ CREATE TABLE IF NOT EXISTS public.subscription_ai_limits (
   enable_smart_context boolean NOT NULL DEFAULT false,
   enable_duplicate_detection boolean NOT NULL DEFAULT true,
   enable_structured_output boolean NOT NULL DEFAULT true,
-  enable_civil_services boolean NOT NULL DEFAULT false,
+  enable_services boolean NOT NULL DEFAULT false,
   enable_conversation_summary boolean NOT NULL DEFAULT true,
   enable_customer_profile boolean NOT NULL DEFAULT true,
   enable_business_hours_context boolean NOT NULL DEFAULT true,
   enable_knowledge_base boolean NOT NULL DEFAULT true,
   enable_ticket_creation boolean NOT NULL DEFAULT true,
   enable_human_handoff boolean NOT NULL DEFAULT true,
+  -- Context feature toggles (Phase 1 - match production DEFAULT_CONTEXT_TOGGLES)
+  enable_category_context boolean NOT NULL DEFAULT true,
+  enable_service_context boolean NOT NULL DEFAULT true,
+  enable_district_context boolean NOT NULL DEFAULT false,
+  enable_product_context boolean NOT NULL DEFAULT true,
+  
+  -- ========== Knowledge Base Search Parameters ==========
+  kb_match_count integer NOT NULL DEFAULT 5 CHECK (kb_match_count > 0),
+  kb_match_threshold numeric(3,2) NOT NULL DEFAULT 0.70 CHECK (kb_match_threshold BETWEEN 0 AND 1),
+  
+  -- ========== Duplicate Detection Parameters ==========
+  duplicate_check_hours_back integer NOT NULL DEFAULT 24 CHECK (duplicate_check_hours_back > 0),
+  duplicate_similarity_threshold numeric(3,2) NOT NULL DEFAULT 0.40 CHECK (duplicate_similarity_threshold BETWEEN 0 AND 1),
+  duplicate_block_threshold numeric(3,2) NOT NULL DEFAULT 0.60 CHECK (duplicate_block_threshold BETWEEN 0 AND 1),
+  duplicate_block_hours integer NOT NULL DEFAULT 2 CHECK (duplicate_block_hours > 0),
+  
+  -- ========== Context Display Limits ==========
+  max_services_in_context integer NOT NULL DEFAULT 15 CHECK (max_services_in_context > 0),
+  max_districts_in_context integer NOT NULL DEFAULT 20 CHECK (max_districts_in_context > 0),
+  max_product_categories_in_context integer NOT NULL DEFAULT 10 CHECK (max_product_categories_in_context > 0),
+  max_products_per_category_in_context integer NOT NULL DEFAULT 8 CHECK (max_products_per_category_in_context > 0),
+  customer_profile_ticket_limit integer NOT NULL DEFAULT 5 CHECK (customer_profile_ticket_limit > 0),
+  
+  -- ========== Additional Cache TTLs (milliseconds) ==========
+  services_cache_ttl_ms integer NOT NULL DEFAULT 900000,      -- 15 minutes
+  districts_cache_ttl_ms integer NOT NULL DEFAULT 1800000,     -- 30 minutes
+  products_cache_ttl_ms integer NOT NULL DEFAULT 900000,       -- 15 minutes
+  multi_problem_cache_ttl_ms integer NOT NULL DEFAULT 1800000, -- 30 minutes
+  
+  -- ========== Other Config ==========
+  summary_max_chars integer NOT NULL DEFAULT 500 CHECK (summary_max_chars > 0),
+  embedding_max_input_chars integer NOT NULL DEFAULT 2000 CHECK (embedding_max_input_chars > 0),
+  multi_problem_confidence_threshold numeric(3,2) NOT NULL DEFAULT 0.30 CHECK (multi_problem_confidence_threshold BETWEEN 0 AND 1),
+  min_messages_for_ticket_analysis integer NOT NULL DEFAULT 3 CHECK (min_messages_for_ticket_analysis > 0),
   
   -- ========== Safety & Quality ==========
   content_filter_level text NOT NULL DEFAULT 'standard' CHECK (content_filter_level IN ('off', 'standard', 'strict')),
@@ -206,8 +286,8 @@ CREATE TABLE IF NOT EXISTS public.tenant_ai_credentials (
   -- Provider identification
   provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding')),
   
-  -- Credential details (encrypted)
-  api_key_encrypted text NOT NULL,  -- Encrypted with pgcrypto or vault
+  -- Credential details (encrypted via Supabase Vault)
+  vault_secret_id uuid,             -- Reference to vault.secrets.id (encrypted storage)
   api_key_hint text,                -- Last 4 chars for identification (e.g., "...xK7m")
   key_name text,                    -- Human-readable name (e.g., "Production Key 1")
   
@@ -286,25 +366,97 @@ CREATE TABLE IF NOT EXISTS public.global_ai_provider_settings (
 
 COMMENT ON TABLE public.global_ai_provider_settings IS 'Platform-wide AI provider configuration';
 
--- Insert default provider settings
+-- ============================================================
+-- STEP 1d: Create Global AI Credentials Table
+-- ============================================================
+-- Platform-wide API keys for each provider. Used as fallback when
+-- a tenant does not have their own keys (or use_own_api_keys = false).
+-- Keys are stored encrypted in Supabase Vault.
+-- Hierarchy: tenant_ai_credentials (own keys) → global_ai_credentials → error
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS public.global_ai_credentials (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+  -- Provider identification
+  provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding')),
+
+  -- Credential details (encrypted via Supabase Vault)
+  vault_secret_id uuid,             -- Reference to vault.secrets.id (encrypted storage)
+  api_key_hint text,                -- Last 4 chars for identification (e.g., "...xK7m")
+  key_name text,                    -- Human-readable name (e.g., "Gemini Key 1")
+
+  -- Rotation support
+  priority integer NOT NULL DEFAULT 1,  -- Lower = higher priority, for round-robin
+  is_active boolean NOT NULL DEFAULT true,
+
+  -- Rate limit tracking for this specific key
+  requests_today integer NOT NULL DEFAULT 0,
+  requests_this_hour integer NOT NULL DEFAULT 0,
+  last_used_at timestamptz,
+  last_failed_at timestamptz,
+  failure_count integer NOT NULL DEFAULT 0,
+  cooldown_until timestamptz,
+
+  -- Usage limits per key
+  daily_request_limit integer,      -- NULL = unlimited
+  hourly_request_limit integer,     -- NULL = unlimited
+  monthly_token_limit integer,      -- NULL = unlimited
+  tokens_used_this_month integer NOT NULL DEFAULT 0,
+
+  -- Model restrictions
+  allowed_models text[],            -- NULL = all models for this provider
+
+  -- Metadata
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  last_reset_at timestamptz NOT NULL DEFAULT now(),
+
+  CONSTRAINT global_ai_credentials_unique UNIQUE(provider, priority)
+);
+
+COMMENT ON TABLE public.global_ai_credentials IS 'Platform-wide AI provider API credentials with rotation support (fallback when tenant has no own keys)';
+
+CREATE INDEX IF NOT EXISTS idx_global_ai_credentials_provider ON public.global_ai_credentials(provider) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_global_ai_credentials_active ON public.global_ai_credentials(provider, priority) WHERE is_active = true AND cooldown_until IS NULL;
+
+-- Insert default provider settings (with api_base_url as source of truth for DB-driven URL resolution)
 INSERT INTO public.global_ai_provider_settings (
-  provider, is_enabled, is_default_fallback, default_chat_model, default_embedding_model, available_models
+  provider, is_enabled, is_default_fallback,
+  api_base_url, api_version,
+  default_chat_model, default_embedding_model, available_models
 ) VALUES
-  ('groq', true, true, 'llama-3.3-70b-versatile', NULL, 
+  ('groq', true, true,
+   'https://api.groq.com/openai/v1', '2024-03-01',
+   'llama-3.3-70b-versatile', NULL,
    ARRAY['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768']::text[]),
-  ('gemini', true, false, 'gemini-2.0-flash', 'text-embedding-004',
-   ARRAY['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro']::text[]),
-  ('openai', true, false, 'gpt-4o-mini', 'text-embedding-3-small',
+  ('gemini', true, false,
+   'https://generativelanguage.googleapis.com/v1beta', 'v1beta',
+   'gemini-2.0-flash', 'text-embedding-004',
+   ARRAY['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro']::text[]),
+  ('openai', true, false,
+   'https://api.openai.com/v1', '2024-01-01',
+   'gpt-4o-mini', 'text-embedding-3-small',
    ARRAY['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo']::text[]),
-  ('anthropic', true, false, 'claude-3-haiku-20240307', NULL,
+  ('anthropic', true, false,
+   'https://api.anthropic.com/v1', '2023-06-01',
+   'claude-3-haiku-20240307', NULL,
    ARRAY['claude-3-5-sonnet-20241022', 'claude-3-haiku-20240307', 'claude-3-opus-20240229']::text[]),
-  ('embedding', true, false, 'text-embedding-004', 'text-embedding-004',
+  ('embedding', true, false,
+   'https://generativelanguage.googleapis.com/v1beta', 'v1beta',
+   'text-embedding-004', 'text-embedding-004',
    ARRAY['text-embedding-004', 'text-embedding-3-small', 'text-embedding-3-large']::text[])
 ON CONFLICT (provider) DO UPDATE SET
-  available_models = EXCLUDED.available_models,
-  updated_at = now();
+  is_enabled          = EXCLUDED.is_enabled,
+  is_default_fallback = EXCLUDED.is_default_fallback,
+  api_base_url        = EXCLUDED.api_base_url,
+  api_version         = EXCLUDED.api_version,
+  default_chat_model      = EXCLUDED.default_chat_model,
+  default_embedding_model = EXCLUDED.default_embedding_model,
+  available_models    = EXCLUDED.available_models,
+  updated_at          = now();
 
--- Insert tier defaults
+-- Insert tier defaults (complete — all columns the code reads via cfg.* are explicit here)
 INSERT INTO public.subscription_ai_limits (
   subscription_tier,
   -- Quotas
@@ -313,14 +465,38 @@ INSERT INTO public.subscription_ai_limits (
   messages_per_minute, messages_per_hour, cooldown_after_limit_seconds, contact_messages_per_day,
   -- Model settings
   primary_ai_provider, fallback_enabled, model_temperature, max_response_tokens, max_input_message_length,
+  -- Model names (explicit — code reads cfg.groqModel, cfg.geminiModel etc. — must come from DB)
+  gemini_model, groq_model, openai_model, anthropic_model,
+  embedding_model, embedding_provider, fallback_provider_order,
   -- Context
   max_history_messages, max_context_chars, max_messages_per_session,
-  -- Features
+  max_history_chars_per_message, recent_messages_to_keep, chars_per_token,
+  -- Smart context
+  max_relevant_older_messages, relevance_threshold,
+  -- Per-task temperatures
+  classification_temperature, summarization_temperature, analysis_temperature,
+  -- Per-task token limits
+  classification_max_tokens, summarization_max_tokens, analysis_max_tokens,
+  -- Retry & failover
+  max_retries, initial_retry_delay_ms, key_cooldown_ms,
+  -- Features (16 original)
   enable_conversation_state, enable_multi_problem_detection, enable_problem_refinement,
   enable_entity_extraction, enable_intent_classification, enable_few_shot_learning,
   enable_smart_context, enable_duplicate_detection, enable_structured_output,
-  enable_civil_services, enable_conversation_summary, enable_customer_profile,
+  enable_services, enable_conversation_summary, enable_customer_profile,
   enable_business_hours_context, enable_knowledge_base, enable_ticket_creation, enable_human_handoff,
+  -- Features (4 context toggles)
+  enable_category_context, enable_service_context, enable_district_context, enable_product_context,
+  -- KB search
+  kb_match_count, kb_match_threshold,
+  -- Duplicate detection
+  duplicate_check_hours_back, duplicate_similarity_threshold, duplicate_block_threshold, duplicate_block_hours,
+  -- Context display limits
+  max_services_in_context, max_districts_in_context, max_product_categories_in_context, max_products_per_category_in_context, customer_profile_ticket_limit,
+  -- Additional cache TTLs
+  services_cache_ttl_ms, districts_cache_ttl_ms, products_cache_ttl_ms, multi_problem_cache_ttl_ms,
+  -- Other config
+  summary_max_chars, embedding_max_input_chars, multi_problem_confidence_threshold, min_messages_for_ticket_analysis,
   -- Safety
   content_filter_level, auto_escalate_after_turns, escalate_on_negative_sentiment,
   -- Channels
@@ -331,57 +507,109 @@ INSERT INTO public.subscription_ai_limits (
    50, 1000, 100000,
    3, 30, 120, 20,
    'groq', false, 0.70, 512, 2000,
+   'gemini-2.0-flash', 'llama-3.3-70b-versatile', 'gpt-4o-mini', 'claude-3-haiku-20240307',
+   'text-embedding-004', 'gemini', ARRAY['groq', 'gemini']::text[],
    10, 16000, 50,
+   1500, 6, 4,
+   4, 0.30,
+   0.10, 0.30, 0.20,
+   100, 200, 1000,
+   3, 1000, 300000,
    true, false, false,
    false, false, false,
    false, false, false,
    false, false, false,
    false, true, true, false,
+   true, false, false, false,
+   3, 0.75,
+   12, 0.40, 0.60, 2,
+   5, 10, 5, 3, 3,
+   900000, 1800000, 900000, 1800000,
+   300, 1000, 0.30, 3,
    'strict', 5, true,
    ARRAY['web']::text[], 1),
-   
+
   -- BASIC TIER: Standard features
   ('basic',
    200, 5000, 500000,
    5, 60, 60, 30,
-   'groq', true, 0.70, 1024, 5000,
+   'groq', true, 0.40, 1024, 5000,
+   'gemini-2.0-flash', 'llama-3.3-70b-versatile', 'gpt-4o-mini', 'claude-3-haiku-20240307',
+   'text-embedding-004', 'gemini', ARRAY['groq', 'gemini']::text[],
    20, 32000, 100,
+   1500, 6, 4,
+   4, 0.30,
+   0.10, 0.30, 0.20,
+   100, 200, 1000,
+   3, 1000, 300000,
    true, false, true,
-   true, true, false,
-   false, true, true,
-   false, true, true,
-   true, true, true, true,
+   true, false, false,
+   false, false, false,
+   false, false, false,
+   true, false, true, true,
+   true, true, false, true,
+   5, 0.70,
+   24, 0.40, 0.60, 2,
+   15, 20, 10, 8, 5,
+   900000, 1800000, 900000, 1800000,
+   500, 2000, 0.30, 3,
    'standard', 10, false,
    ARRAY['web', 'whatsapp']::text[], 2),
-   
+
   -- PRO TIER: Advanced features
   ('pro',
    500, 15000, 1500000,
    10, 120, 30, 50,
-   'groq', true, 0.70, 2048, 5000,
+   'groq', true, 0.40, 2048, 5000,
+   'gemini-2.0-flash', 'llama-3.3-70b-versatile', 'gpt-4o-mini', 'claude-3-haiku-20240307',
+   'text-embedding-004', 'gemini', ARRAY['groq', 'gemini']::text[],
    30, 48000, 200,
+   1500, 6, 4,
+   4, 0.30,
+   0.10, 0.30, 0.20,
+   100, 200, 1000,
+   3, 1000, 300000,
    true, true, true,
    true, true, true,
    true, true, true,
    true, true, true,
    true, true, true, true,
+   true, true, false, true,
+   5, 0.70,
+   24, 0.40, 0.60, 2,
+   15, 20, 10, 8, 5,
+   900000, 1800000, 900000, 1800000,
+   500, 2000, 0.30, 3,
    'standard', NULL, false,
    ARRAY['web', 'whatsapp', 'messenger', 'instagram', 'telegram']::text[], 5),
-   
+
   -- ENTERPRISE TIER: Unlimited/maximum
   ('enterprise',
-   NULL, NULL, NULL,  -- NULL = unlimited
+   NULL, NULL, NULL,
    20, 300, 10, 100,
    'gemini', true, 0.70, 4096, 10000,
+   'gemini-2.0-flash', 'llama-3.3-70b-versatile', 'gpt-4o', 'claude-3-5-sonnet-20241022',
+   'text-embedding-004', 'gemini', ARRAY['gemini', 'groq']::text[],
    50, 64000, 500,
+   2000, 8, 4,
+   6, 0.25,
+   0.10, 0.30, 0.20,
+   100, 300, 2000,
+   5, 1000, 120000,
    true, true, true,
    true, true, true,
    true, true, true,
    true, true, true,
    true, true, true, true,
+   true, true, true, true,
+   10, 0.60,
+   48, 0.40, 0.60, 4,
+   30, 40, 20, 15, 10,
+   900000, 1800000, 900000, 1800000,
+   1000, 4000, 0.30, 3,
    'off', NULL, false,
    ARRAY['web', 'whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']::text[], 6)
-   
+
 ON CONFLICT (subscription_tier) DO UPDATE SET
   messages_per_day = EXCLUDED.messages_per_day,
   messages_per_month = EXCLUDED.messages_per_month,
@@ -392,8 +620,77 @@ ON CONFLICT (subscription_tier) DO UPDATE SET
   contact_messages_per_day = EXCLUDED.contact_messages_per_day,
   primary_ai_provider = EXCLUDED.primary_ai_provider,
   fallback_enabled = EXCLUDED.fallback_enabled,
+  model_temperature = EXCLUDED.model_temperature,
+  max_response_tokens = EXCLUDED.max_response_tokens,
+  max_input_message_length = EXCLUDED.max_input_message_length,
+  gemini_model = EXCLUDED.gemini_model,
+  groq_model = EXCLUDED.groq_model,
+  openai_model = EXCLUDED.openai_model,
+  anthropic_model = EXCLUDED.anthropic_model,
+  embedding_model = EXCLUDED.embedding_model,
+  embedding_provider = EXCLUDED.embedding_provider,
+  fallback_provider_order = EXCLUDED.fallback_provider_order,
+  max_history_messages = EXCLUDED.max_history_messages,
+  max_context_chars = EXCLUDED.max_context_chars,
+  max_messages_per_session = EXCLUDED.max_messages_per_session,
+  max_history_chars_per_message = EXCLUDED.max_history_chars_per_message,
+  recent_messages_to_keep = EXCLUDED.recent_messages_to_keep,
+  chars_per_token = EXCLUDED.chars_per_token,
+  max_relevant_older_messages = EXCLUDED.max_relevant_older_messages,
+  relevance_threshold = EXCLUDED.relevance_threshold,
+  classification_temperature = EXCLUDED.classification_temperature,
+  summarization_temperature = EXCLUDED.summarization_temperature,
+  analysis_temperature = EXCLUDED.analysis_temperature,
+  classification_max_tokens = EXCLUDED.classification_max_tokens,
+  summarization_max_tokens = EXCLUDED.summarization_max_tokens,
+  analysis_max_tokens = EXCLUDED.analysis_max_tokens,
+  max_retries = EXCLUDED.max_retries,
+  initial_retry_delay_ms = EXCLUDED.initial_retry_delay_ms,
+  key_cooldown_ms = EXCLUDED.key_cooldown_ms,
+  enable_conversation_state = EXCLUDED.enable_conversation_state,
+  enable_multi_problem_detection = EXCLUDED.enable_multi_problem_detection,
+  enable_problem_refinement = EXCLUDED.enable_problem_refinement,
+  enable_entity_extraction = EXCLUDED.enable_entity_extraction,
+  enable_intent_classification = EXCLUDED.enable_intent_classification,
+  enable_few_shot_learning = EXCLUDED.enable_few_shot_learning,
+  enable_smart_context = EXCLUDED.enable_smart_context,
+  enable_duplicate_detection = EXCLUDED.enable_duplicate_detection,
+  enable_structured_output = EXCLUDED.enable_structured_output,
+  enable_services = EXCLUDED.enable_services,
+  enable_conversation_summary = EXCLUDED.enable_conversation_summary,
+  enable_customer_profile = EXCLUDED.enable_customer_profile,
+  enable_business_hours_context = EXCLUDED.enable_business_hours_context,
+  enable_knowledge_base = EXCLUDED.enable_knowledge_base,
+  enable_ticket_creation = EXCLUDED.enable_ticket_creation,
+  enable_human_handoff = EXCLUDED.enable_human_handoff,
+  enable_category_context = EXCLUDED.enable_category_context,
+  enable_service_context = EXCLUDED.enable_service_context,
+  enable_district_context = EXCLUDED.enable_district_context,
+  enable_product_context = EXCLUDED.enable_product_context,
+  kb_match_count = EXCLUDED.kb_match_count,
+  kb_match_threshold = EXCLUDED.kb_match_threshold,
+  duplicate_check_hours_back = EXCLUDED.duplicate_check_hours_back,
+  duplicate_similarity_threshold = EXCLUDED.duplicate_similarity_threshold,
+  duplicate_block_threshold = EXCLUDED.duplicate_block_threshold,
+  duplicate_block_hours = EXCLUDED.duplicate_block_hours,
+  max_services_in_context = EXCLUDED.max_services_in_context,
+  max_districts_in_context = EXCLUDED.max_districts_in_context,
+  max_product_categories_in_context = EXCLUDED.max_product_categories_in_context,
+  max_products_per_category_in_context = EXCLUDED.max_products_per_category_in_context,
+  customer_profile_ticket_limit = EXCLUDED.customer_profile_ticket_limit,
+  services_cache_ttl_ms = EXCLUDED.services_cache_ttl_ms,
+  districts_cache_ttl_ms = EXCLUDED.districts_cache_ttl_ms,
+  products_cache_ttl_ms = EXCLUDED.products_cache_ttl_ms,
+  multi_problem_cache_ttl_ms = EXCLUDED.multi_problem_cache_ttl_ms,
+  summary_max_chars = EXCLUDED.summary_max_chars,
+  embedding_max_input_chars = EXCLUDED.embedding_max_input_chars,
+  multi_problem_confidence_threshold = EXCLUDED.multi_problem_confidence_threshold,
+  min_messages_for_ticket_analysis = EXCLUDED.min_messages_for_ticket_analysis,
   allowed_channels = EXCLUDED.allowed_channels,
   max_channels = EXCLUDED.max_channels,
+  content_filter_level = EXCLUDED.content_filter_level,
+  auto_escalate_after_turns = EXCLUDED.auto_escalate_after_turns,
+  escalate_on_negative_sentiment = EXCLUDED.escalate_on_negative_sentiment,
   updated_at = now();
 
 -- ============================================================
@@ -489,13 +786,47 @@ CREATE TABLE IF NOT EXISTS public.tenant_ai_limits (
   enable_smart_context_override boolean,
   enable_duplicate_detection_override boolean,
   enable_structured_output_override boolean,
-  enable_civil_services_override boolean,
+  enable_services_override boolean,
   enable_conversation_summary_override boolean,
   enable_customer_profile_override boolean,
   enable_business_hours_context_override boolean,
   enable_knowledge_base_override boolean,
   enable_ticket_creation_override boolean,
   enable_human_handoff_override boolean,
+  -- Context feature toggle overrides (Phase 1)
+  enable_category_context_override boolean,
+  enable_service_context_override boolean,
+  enable_district_context_override boolean,
+  enable_product_context_override boolean,
+  
+  -- ========== Knowledge Base Search Overrides ==========
+  kb_match_count_override integer CHECK (kb_match_count_override IS NULL OR kb_match_count_override > 0),
+  kb_match_threshold_override numeric(3,2) CHECK (kb_match_threshold_override IS NULL OR kb_match_threshold_override BETWEEN 0 AND 1),
+  
+  -- ========== Duplicate Detection Overrides ==========
+  duplicate_check_hours_back_override integer CHECK (duplicate_check_hours_back_override IS NULL OR duplicate_check_hours_back_override > 0),
+  duplicate_similarity_threshold_override numeric(3,2) CHECK (duplicate_similarity_threshold_override IS NULL OR duplicate_similarity_threshold_override BETWEEN 0 AND 1),
+  duplicate_block_threshold_override numeric(3,2) CHECK (duplicate_block_threshold_override IS NULL OR duplicate_block_threshold_override BETWEEN 0 AND 1),
+  duplicate_block_hours_override integer CHECK (duplicate_block_hours_override IS NULL OR duplicate_block_hours_override > 0),
+  
+  -- ========== Context Display Limit Overrides ==========
+  max_services_in_context_override integer CHECK (max_services_in_context_override IS NULL OR max_services_in_context_override > 0),
+  max_districts_in_context_override integer CHECK (max_districts_in_context_override IS NULL OR max_districts_in_context_override > 0),
+  max_product_categories_in_context_override integer CHECK (max_product_categories_in_context_override IS NULL OR max_product_categories_in_context_override > 0),
+  max_products_per_category_in_context_override integer CHECK (max_products_per_category_in_context_override IS NULL OR max_products_per_category_in_context_override > 0),
+  customer_profile_ticket_limit_override integer CHECK (customer_profile_ticket_limit_override IS NULL OR customer_profile_ticket_limit_override > 0),
+  
+  -- ========== Additional Cache TTL Overrides ==========
+  services_cache_ttl_ms_override integer CHECK (services_cache_ttl_ms_override IS NULL OR services_cache_ttl_ms_override > 0),
+  districts_cache_ttl_ms_override integer CHECK (districts_cache_ttl_ms_override IS NULL OR districts_cache_ttl_ms_override > 0),
+  products_cache_ttl_ms_override integer CHECK (products_cache_ttl_ms_override IS NULL OR products_cache_ttl_ms_override > 0),
+  multi_problem_cache_ttl_ms_override integer CHECK (multi_problem_cache_ttl_ms_override IS NULL OR multi_problem_cache_ttl_ms_override > 0),
+  
+  -- ========== Other Config Overrides ==========
+  summary_max_chars_override integer CHECK (summary_max_chars_override IS NULL OR summary_max_chars_override > 0),
+  embedding_max_input_chars_override integer CHECK (embedding_max_input_chars_override IS NULL OR embedding_max_input_chars_override > 0),
+  multi_problem_confidence_threshold_override numeric(3,2) CHECK (multi_problem_confidence_threshold_override IS NULL OR multi_problem_confidence_threshold_override BETWEEN 0 AND 1),
+  min_messages_for_ticket_analysis_override integer CHECK (min_messages_for_ticket_analysis_override IS NULL OR min_messages_for_ticket_analysis_override > 0),
   
   -- ========== Channel Overrides ==========
   allowed_channels_override text[],
@@ -796,6 +1127,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_defaults jsonb;
@@ -909,6 +1241,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_result jsonb := '[]'::jsonb;
@@ -947,6 +1280,7 @@ CREATE OR REPLACE FUNCTION public.upsert_tenant_ai_channel_settings(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_result_id uuid;
@@ -1066,6 +1400,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_subscription_tier text;
@@ -1082,6 +1417,7 @@ DECLARE
   v_tier_cache jsonb;
   v_tier_features jsonb;
   v_tier_safety jsonb;
+  v_tier_phase1 jsonb;
   
   v_override_quotas jsonb;
   v_override_models jsonb;
@@ -1090,6 +1426,7 @@ DECLARE
   v_override_cache jsonb;
   v_override_features jsonb;
   v_override_safety jsonb;
+  v_override_phase1 jsonb;
 BEGIN
   -- Get tenant's subscription tier
   SELECT t.subscription_tier INTO v_subscription_tier
@@ -1176,7 +1513,7 @@ BEGIN
       'enableSmartContext', sal.enable_smart_context,
       'enableDuplicateDetection', sal.enable_duplicate_detection,
       'enableStructuredOutput', sal.enable_structured_output,
-      'enableCivilServices', sal.enable_civil_services,
+      'enableServices', sal.enable_services,
       'enableConversationSummary', sal.enable_conversation_summary,
       'enableCustomerProfile', sal.enable_customer_profile,
       'enableBusinessHoursContext', sal.enable_business_hours_context,
@@ -1191,13 +1528,39 @@ BEGIN
       'escalateOnNegativeSentiment', sal.escalate_on_negative_sentiment,
       'allowedChannels', sal.allowed_channels,
       'maxChannels', sal.max_channels
+    ),
+    -- Chunk 8: Phase 1 new columns
+    jsonb_build_object(
+      'enableCategoryContext', sal.enable_category_context,
+      'enableServiceContext', sal.enable_service_context,
+      'enableDistrictContext', sal.enable_district_context,
+      'enableProductContext', sal.enable_product_context,
+      'kbMatchCount', sal.kb_match_count,
+      'kbMatchThreshold', sal.kb_match_threshold,
+      'duplicateCheckHoursBack', sal.duplicate_check_hours_back,
+      'duplicateSimilarityThreshold', sal.duplicate_similarity_threshold,
+      'duplicateBlockThreshold', sal.duplicate_block_threshold,
+      'duplicateBlockHours', sal.duplicate_block_hours,
+      'maxServicesInContext', sal.max_services_in_context,
+      'maxDistrictsInContext', sal.max_districts_in_context,
+      'maxProductCategoriesInContext', sal.max_product_categories_in_context,
+      'maxProductsPerCategoryInContext', sal.max_products_per_category_in_context,
+      'customerProfileTicketLimit', sal.customer_profile_ticket_limit,
+      'servicesCacheTtlMs', sal.services_cache_ttl_ms,
+      'districtsCacheTtlMs', sal.districts_cache_ttl_ms,
+      'productsCacheTtlMs', sal.products_cache_ttl_ms,
+      'multiProblemCacheTtlMs', sal.multi_problem_cache_ttl_ms,
+      'summaryMaxChars', sal.summary_max_chars,
+      'embeddingMaxInputChars', sal.embedding_max_input_chars,
+      'multiProblemConfidenceThreshold', sal.multi_problem_confidence_threshold,
+      'minMessagesForTicketAnalysis', sal.min_messages_for_ticket_analysis
     )
-  INTO v_tier_quotas, v_tier_models, v_tier_temps, v_tier_context, v_tier_cache, v_tier_features, v_tier_safety
+  INTO v_tier_quotas, v_tier_models, v_tier_temps, v_tier_context, v_tier_cache, v_tier_features, v_tier_safety, v_tier_phase1
   FROM public.subscription_ai_limits sal
   WHERE sal.subscription_tier = v_subscription_tier;
   
   -- Merge tier chunks
-  v_tier_limits := v_tier_quotas || v_tier_models || v_tier_temps || v_tier_context || v_tier_cache || v_tier_features || v_tier_safety;
+  v_tier_limits := v_tier_quotas || v_tier_models || v_tier_temps || v_tier_context || v_tier_cache || v_tier_features || v_tier_safety || v_tier_phase1;
   
   -- Get tenant overrides in chunks
   SELECT 
@@ -1275,7 +1638,7 @@ BEGIN
       'enableSmartContext', COALESCE(tal.enable_smart_context_override, (v_tier_limits->>'enableSmartContext')::boolean),
       'enableDuplicateDetection', COALESCE(tal.enable_duplicate_detection_override, (v_tier_limits->>'enableDuplicateDetection')::boolean),
       'enableStructuredOutput', COALESCE(tal.enable_structured_output_override, (v_tier_limits->>'enableStructuredOutput')::boolean),
-      'enableCivilServices', COALESCE(tal.enable_civil_services_override, (v_tier_limits->>'enableCivilServices')::boolean),
+      'enableServices', COALESCE(tal.enable_services_override, (v_tier_limits->>'enableServices')::boolean),
       'enableConversationSummary', COALESCE(tal.enable_conversation_summary_override, (v_tier_limits->>'enableConversationSummary')::boolean),
       'enableCustomerProfile', COALESCE(tal.enable_customer_profile_override, (v_tier_limits->>'enableCustomerProfile')::boolean),
       'enableBusinessHoursContext', COALESCE(tal.enable_business_hours_context_override, (v_tier_limits->>'enableBusinessHoursContext')::boolean),
@@ -1294,6 +1657,32 @@ BEGIN
       'suspendedUntil', tal.suspended_until,
       'suspensionReason', tal.suspension_reason
     ),
+    -- Chunk 8: Phase 1 new column overrides
+    jsonb_build_object(
+      'enableCategoryContext', COALESCE(tal.enable_category_context_override, (v_tier_limits->>'enableCategoryContext')::boolean),
+      'enableServiceContext', COALESCE(tal.enable_service_context_override, (v_tier_limits->>'enableServiceContext')::boolean),
+      'enableDistrictContext', COALESCE(tal.enable_district_context_override, (v_tier_limits->>'enableDistrictContext')::boolean),
+      'enableProductContext', COALESCE(tal.enable_product_context_override, (v_tier_limits->>'enableProductContext')::boolean),
+      'kbMatchCount', COALESCE(tal.kb_match_count_override, (v_tier_limits->>'kbMatchCount')::integer),
+      'kbMatchThreshold', COALESCE(tal.kb_match_threshold_override, (v_tier_limits->>'kbMatchThreshold')::numeric),
+      'duplicateCheckHoursBack', COALESCE(tal.duplicate_check_hours_back_override, (v_tier_limits->>'duplicateCheckHoursBack')::integer),
+      'duplicateSimilarityThreshold', COALESCE(tal.duplicate_similarity_threshold_override, (v_tier_limits->>'duplicateSimilarityThreshold')::numeric),
+      'duplicateBlockThreshold', COALESCE(tal.duplicate_block_threshold_override, (v_tier_limits->>'duplicateBlockThreshold')::numeric),
+      'duplicateBlockHours', COALESCE(tal.duplicate_block_hours_override, (v_tier_limits->>'duplicateBlockHours')::integer),
+      'maxServicesInContext', COALESCE(tal.max_services_in_context_override, (v_tier_limits->>'maxServicesInContext')::integer),
+      'maxDistrictsInContext', COALESCE(tal.max_districts_in_context_override, (v_tier_limits->>'maxDistrictsInContext')::integer),
+      'maxProductCategoriesInContext', COALESCE(tal.max_product_categories_in_context_override, (v_tier_limits->>'maxProductCategoriesInContext')::integer),
+      'maxProductsPerCategoryInContext', COALESCE(tal.max_products_per_category_in_context_override, (v_tier_limits->>'maxProductsPerCategoryInContext')::integer),
+      'customerProfileTicketLimit', COALESCE(tal.customer_profile_ticket_limit_override, (v_tier_limits->>'customerProfileTicketLimit')::integer),
+      'servicesCacheTtlMs', COALESCE(tal.services_cache_ttl_ms_override, (v_tier_limits->>'servicesCacheTtlMs')::integer),
+      'districtsCacheTtlMs', COALESCE(tal.districts_cache_ttl_ms_override, (v_tier_limits->>'districtsCacheTtlMs')::integer),
+      'productsCacheTtlMs', COALESCE(tal.products_cache_ttl_ms_override, (v_tier_limits->>'productsCacheTtlMs')::integer),
+      'multiProblemCacheTtlMs', COALESCE(tal.multi_problem_cache_ttl_ms_override, (v_tier_limits->>'multiProblemCacheTtlMs')::integer),
+      'summaryMaxChars', COALESCE(tal.summary_max_chars_override, (v_tier_limits->>'summaryMaxChars')::integer),
+      'embeddingMaxInputChars', COALESCE(tal.embedding_max_input_chars_override, (v_tier_limits->>'embeddingMaxInputChars')::integer),
+      'multiProblemConfidenceThreshold', COALESCE(tal.multi_problem_confidence_threshold_override, (v_tier_limits->>'multiProblemConfidenceThreshold')::numeric),
+      'minMessagesForTicketAnalysis', COALESCE(tal.min_messages_for_ticket_analysis_override, (v_tier_limits->>'minMessagesForTicketAnalysis')::integer)
+    ),
     -- Usage stats
     jsonb_build_object(
       'messagesToday', tal.messages_today,
@@ -1307,13 +1696,13 @@ BEGIN
       'totalTicketsCreated', tal.total_tickets_created,
       'totalEscalations', tal.total_escalations
     )
-  INTO v_override_quotas, v_override_models, v_override_temps, v_override_context, v_override_cache, v_override_features, v_override_safety, v_tenant_usage
+  INTO v_override_quotas, v_override_models, v_override_temps, v_override_context, v_override_cache, v_override_features, v_override_safety, v_override_phase1, v_tenant_usage
   FROM public.tenant_ai_limits tal
   WHERE tal.tenant_id = p_tenant_id;
   
   -- Merge override chunks
   IF v_override_quotas IS NOT NULL THEN
-    v_tenant_overrides := v_override_quotas || v_override_models || v_override_temps || v_override_context || v_override_cache || v_override_features || v_override_safety;
+    v_tenant_overrides := v_override_quotas || v_override_models || v_override_temps || v_override_context || v_override_cache || v_override_features || v_override_safety || v_override_phase1;
   END IF;
   
   -- Build result
@@ -1349,6 +1738,7 @@ CREATE OR REPLACE FUNCTION public.check_ai_quota(p_tenant_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_limits jsonb;
@@ -1356,8 +1746,10 @@ DECLARE
   v_reason text;
   v_messages_today integer;
   v_messages_month integer;
+  v_tokens_month integer;
   v_daily_limit integer;
   v_monthly_limit integer;
+  v_token_limit integer;
 BEGIN
   -- Get effective limits
   v_limits := public.get_tenant_ai_limits(p_tenant_id);
@@ -1383,8 +1775,10 @@ BEGIN
   -- Get usage
   v_messages_today := COALESCE((v_limits->'usage'->>'messagesToday')::integer, 0);
   v_messages_month := COALESCE((v_limits->'usage'->>'messagesThisMonth')::integer, 0);
+  v_tokens_month := COALESCE((v_limits->'usage'->>'tokensThisMonth')::integer, 0);
   v_daily_limit := (v_limits->>'messagesPerDay')::integer;
   v_monthly_limit := (v_limits->>'messagesPerMonth')::integer;
+  v_token_limit := (v_limits->>'aiTokensPerMonth')::integer;
   
   -- Check daily limit (NULL = unlimited)
   IF v_daily_limit IS NOT NULL AND v_messages_today >= v_daily_limit THEN
@@ -1406,10 +1800,21 @@ BEGIN
     );
   END IF;
   
+  -- Check monthly token limit (NULL = unlimited)
+  IF v_token_limit IS NOT NULL AND v_tokens_month >= v_token_limit THEN
+    RETURN jsonb_build_object(
+      'canSend', false, 
+      'reason', 'Monthly token limit reached',
+      'limit', v_token_limit,
+      'used', v_tokens_month
+    );
+  END IF;
+  
   RETURN jsonb_build_object(
     'canSend', true,
     'dailyRemaining', CASE WHEN v_daily_limit IS NULL THEN NULL ELSE v_daily_limit - v_messages_today END,
-    'monthlyRemaining', CASE WHEN v_monthly_limit IS NULL THEN NULL ELSE v_monthly_limit - v_messages_month END
+    'monthlyRemaining', CASE WHEN v_monthly_limit IS NULL THEN NULL ELSE v_monthly_limit - v_messages_month END,
+    'tokensRemaining', CASE WHEN v_token_limit IS NULL THEN NULL ELSE v_token_limit - v_tokens_month END
   );
 END;
 $$;
@@ -1428,6 +1833,7 @@ CREATE OR REPLACE FUNCTION public.increment_ai_usage(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_limits_id uuid;
@@ -1480,6 +1886,7 @@ $$;
 COMMENT ON FUNCTION public.increment_ai_usage IS 'Increment AI usage counters for a tenant';
 
 -- Upsert tenant AI limits (for admin override)
+-- Uses COALESCE on UPDATE to preserve existing values when fields are not in the request
 CREATE OR REPLACE FUNCTION public.upsert_tenant_ai_limits(
   p_tenant_id uuid,
   p_settings jsonb,
@@ -1488,6 +1895,7 @@ CREATE OR REPLACE FUNCTION public.upsert_tenant_ai_limits(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_result_id uuid;
@@ -1495,153 +1903,226 @@ BEGIN
   INSERT INTO public.tenant_ai_limits (
     tenant_id,
     -- Quotas
-    messages_per_day_override,
-    messages_per_month_override,
-    ai_tokens_per_month_override,
+    messages_per_day_override, messages_per_month_override, ai_tokens_per_month_override,
     -- Rate limits
-    messages_per_minute_override,
-    messages_per_hour_override,
-    cooldown_after_limit_seconds_override,
-    contact_messages_per_day_override,
+    messages_per_minute_override, messages_per_hour_override, cooldown_after_limit_seconds_override, contact_messages_per_day_override,
     -- Model settings
-    primary_ai_provider_override,
-    fallback_enabled_override,
-    model_temperature_override,
-    max_response_tokens_override,
-    max_input_message_length_override,
+    primary_ai_provider_override, fallback_enabled_override, model_temperature_override, max_response_tokens_override, max_input_message_length_override,
+    -- Model names
+    gemini_model_override, groq_model_override, openai_model_override, anthropic_model_override,
+    embedding_model_override, embedding_provider_override, fallback_provider_order_override,
+    -- System prompt
+    base_system_prompt_override, system_prompt_language_override,
+    -- Task temperatures
+    classification_temperature_override, summarization_temperature_override, analysis_temperature_override,
+    -- Task max tokens
+    classification_max_tokens_override, summarization_max_tokens_override, analysis_max_tokens_override,
+    -- Retry & Failover
+    max_retries_override, initial_retry_delay_ms_override, key_cooldown_ms_override,
     -- Context & History
-    max_history_messages_override,
-    max_context_chars_override,
-    max_messages_per_session_override,
-    -- ALL Feature toggles
-    enable_conversation_state_override,
-    enable_multi_problem_detection_override,
-    enable_problem_refinement_override,
-    enable_entity_extraction_override,
-    enable_intent_classification_override,
-    enable_few_shot_learning_override,
-    enable_smart_context_override,
-    enable_duplicate_detection_override,
-    enable_structured_output_override,
-    enable_civil_services_override,
-    enable_conversation_summary_override,
-    enable_customer_profile_override,
-    enable_business_hours_context_override,
-    enable_knowledge_base_override,
-    enable_ticket_creation_override,
-    enable_human_handoff_override,
+    max_history_messages_override, max_context_chars_override, max_messages_per_session_override,
+    max_history_chars_per_message_override, recent_messages_to_keep_override, chars_per_token_override,
+    -- Smart Context
+    max_relevant_older_messages_override, relevance_threshold_override,
+    -- Cache TTLs (original 9)
+    summary_cache_ttl_ms_override, category_cache_ttl_ms_override, entity_cache_ttl_ms_override,
+    state_cache_ttl_ms_override, profile_cache_ttl_ms_override, problem_cache_ttl_ms_override,
+    intent_cache_ttl_ms_override, examples_cache_ttl_ms_override, business_hours_cache_ttl_ms_override,
+    -- Feature toggles (16 original)
+    enable_conversation_state_override, enable_multi_problem_detection_override, enable_problem_refinement_override,
+    enable_entity_extraction_override, enable_intent_classification_override, enable_few_shot_learning_override,
+    enable_smart_context_override, enable_duplicate_detection_override, enable_structured_output_override,
+    enable_services_override, enable_conversation_summary_override, enable_customer_profile_override,
+    enable_business_hours_context_override, enable_knowledge_base_override, enable_ticket_creation_override, enable_human_handoff_override,
+    -- Feature toggles (4 new context)
+    enable_category_context_override, enable_service_context_override, enable_district_context_override, enable_product_context_override,
+    -- KB search
+    kb_match_count_override, kb_match_threshold_override,
+    -- Duplicate detection
+    duplicate_check_hours_back_override, duplicate_similarity_threshold_override, duplicate_block_threshold_override, duplicate_block_hours_override,
+    -- Context display limits
+    max_services_in_context_override, max_districts_in_context_override, max_product_categories_in_context_override, max_products_per_category_in_context_override, customer_profile_ticket_limit_override,
+    -- Additional cache TTLs
+    services_cache_ttl_ms_override, districts_cache_ttl_ms_override, products_cache_ttl_ms_override, multi_problem_cache_ttl_ms_override,
+    -- Other config
+    summary_max_chars_override, embedding_max_input_chars_override, multi_problem_confidence_threshold_override, min_messages_for_ticket_analysis_override,
     -- Channels
-    allowed_channels_override,
-    max_channels_override,
+    allowed_channels_override, max_channels_override,
     -- Safety
-    content_filter_level_override,
-    auto_escalate_after_turns_override,
-    escalate_on_negative_sentiment_override,
+    content_filter_level_override, auto_escalate_after_turns_override, escalate_on_negative_sentiment_override,
     -- Status
-    ai_enabled,
-    suspended_until,
-    suspension_reason,
-    created_by,
-    updated_by
+    ai_enabled, suspended_until, suspension_reason,
+    created_by, updated_by
   ) VALUES (
     p_tenant_id,
     -- Quotas
-    (p_settings->>'messagesPerDay')::integer,
-    (p_settings->>'messagesPerMonth')::integer,
-    (p_settings->>'aiTokensPerMonth')::integer,
+    (p_settings->>'messagesPerDay')::integer, (p_settings->>'messagesPerMonth')::integer, (p_settings->>'aiTokensPerMonth')::integer,
     -- Rate limits
-    (p_settings->>'messagesPerMinute')::integer,
-    (p_settings->>'messagesPerHour')::integer,
-    (p_settings->>'cooldownAfterLimitSeconds')::integer,
-    (p_settings->>'contactMessagesPerDay')::integer,
+    (p_settings->>'messagesPerMinute')::integer, (p_settings->>'messagesPerHour')::integer, (p_settings->>'cooldownAfterLimitSeconds')::integer, (p_settings->>'contactMessagesPerDay')::integer,
     -- Model settings
-    p_settings->>'primaryAiProvider',
-    (p_settings->>'fallbackEnabled')::boolean,
-    (p_settings->>'modelTemperature')::numeric,
-    (p_settings->>'maxResponseTokens')::integer,
-    (p_settings->>'maxInputMessageLength')::integer,
+    p_settings->>'primaryAiProvider', (p_settings->>'fallbackEnabled')::boolean, (p_settings->>'modelTemperature')::numeric, (p_settings->>'maxResponseTokens')::integer, (p_settings->>'maxInputMessageLength')::integer,
+    -- Model names
+    p_settings->>'geminiModel', p_settings->>'groqModel', p_settings->>'openaiModel', p_settings->>'anthropicModel',
+    p_settings->>'embeddingModel', p_settings->>'embeddingProvider',
+    CASE WHEN p_settings->'fallbackProviderOrder' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'fallbackProviderOrder')) ELSE NULL END,
+    -- System prompt
+    p_settings->>'baseSystemPrompt', p_settings->>'systemPromptLanguage',
+    -- Task temperatures
+    (p_settings->>'classificationTemperature')::numeric, (p_settings->>'summarizationTemperature')::numeric, (p_settings->>'analysisTemperature')::numeric,
+    -- Task max tokens
+    (p_settings->>'classificationMaxTokens')::integer, (p_settings->>'summarizationMaxTokens')::integer, (p_settings->>'analysisMaxTokens')::integer,
+    -- Retry & Failover
+    (p_settings->>'maxRetries')::integer, (p_settings->>'initialRetryDelayMs')::integer, (p_settings->>'keyCooldownMs')::integer,
     -- Context & History
-    (p_settings->>'maxHistoryMessages')::integer,
-    (p_settings->>'maxContextChars')::integer,
-    (p_settings->>'maxMessagesPerSession')::integer,
-    -- ALL Feature toggles
-    (p_settings->>'enableConversationState')::boolean,
-    (p_settings->>'enableMultiProblemDetection')::boolean,
-    (p_settings->>'enableProblemRefinement')::boolean,
-    (p_settings->>'enableEntityExtraction')::boolean,
-    (p_settings->>'enableIntentClassification')::boolean,
-    (p_settings->>'enableFewShotLearning')::boolean,
-    (p_settings->>'enableSmartContext')::boolean,
-    (p_settings->>'enableDuplicateDetection')::boolean,
-    (p_settings->>'enableStructuredOutput')::boolean,
-    (p_settings->>'enableCivilServices')::boolean,
-    (p_settings->>'enableConversationSummary')::boolean,
-    (p_settings->>'enableCustomerProfile')::boolean,
-    (p_settings->>'enableBusinessHoursContext')::boolean,
-    (p_settings->>'enableKnowledgeBase')::boolean,
-    (p_settings->>'enableTicketCreation')::boolean,
-    (p_settings->>'enableHumanHandoff')::boolean,
+    (p_settings->>'maxHistoryMessages')::integer, (p_settings->>'maxContextChars')::integer, (p_settings->>'maxMessagesPerSession')::integer,
+    (p_settings->>'maxHistoryCharsPerMessage')::integer, (p_settings->>'recentMessagesToKeep')::integer, (p_settings->>'charsPerToken')::integer,
+    -- Smart Context
+    (p_settings->>'maxRelevantOlderMessages')::integer, (p_settings->>'relevanceThreshold')::numeric,
+    -- Cache TTLs (original 9)
+    (p_settings->>'summaryCacheTtlMs')::integer, (p_settings->>'categoryCacheTtlMs')::integer, (p_settings->>'entityCacheTtlMs')::integer,
+    (p_settings->>'stateCacheTtlMs')::integer, (p_settings->>'profileCacheTtlMs')::integer, (p_settings->>'problemCacheTtlMs')::integer,
+    (p_settings->>'intentCacheTtlMs')::integer, (p_settings->>'examplesCacheTtlMs')::integer, (p_settings->>'businessHoursCacheTtlMs')::integer,
+    -- Feature toggles (16 original)
+    (p_settings->>'enableConversationState')::boolean, (p_settings->>'enableMultiProblemDetection')::boolean, (p_settings->>'enableProblemRefinement')::boolean,
+    (p_settings->>'enableEntityExtraction')::boolean, (p_settings->>'enableIntentClassification')::boolean, (p_settings->>'enableFewShotLearning')::boolean,
+    (p_settings->>'enableSmartContext')::boolean, (p_settings->>'enableDuplicateDetection')::boolean, (p_settings->>'enableStructuredOutput')::boolean,
+    (p_settings->>'enableServices')::boolean, (p_settings->>'enableConversationSummary')::boolean, (p_settings->>'enableCustomerProfile')::boolean,
+    (p_settings->>'enableBusinessHoursContext')::boolean, (p_settings->>'enableKnowledgeBase')::boolean, (p_settings->>'enableTicketCreation')::boolean, (p_settings->>'enableHumanHandoff')::boolean,
+    -- Feature toggles (4 new context)
+    (p_settings->>'enableCategoryContext')::boolean, (p_settings->>'enableServiceContext')::boolean, (p_settings->>'enableDistrictContext')::boolean, (p_settings->>'enableProductContext')::boolean,
+    -- KB search
+    (p_settings->>'kbMatchCount')::integer, (p_settings->>'kbMatchThreshold')::numeric,
+    -- Duplicate detection
+    (p_settings->>'duplicateCheckHoursBack')::integer, (p_settings->>'duplicateSimilarityThreshold')::numeric, (p_settings->>'duplicateBlockThreshold')::numeric, (p_settings->>'duplicateBlockHours')::integer,
+    -- Context display limits
+    (p_settings->>'maxServicesInContext')::integer, (p_settings->>'maxDistrictsInContext')::integer, (p_settings->>'maxProductCategoriesInContext')::integer, (p_settings->>'maxProductsPerCategoryInContext')::integer, (p_settings->>'customerProfileTicketLimit')::integer,
+    -- Additional cache TTLs
+    (p_settings->>'servicesCacheTtlMs')::integer, (p_settings->>'districtsCacheTtlMs')::integer, (p_settings->>'productsCacheTtlMs')::integer, (p_settings->>'multiProblemCacheTtlMs')::integer,
+    -- Other config
+    (p_settings->>'summaryMaxChars')::integer, (p_settings->>'embeddingMaxInputChars')::integer, (p_settings->>'multiProblemConfidenceThreshold')::numeric, (p_settings->>'minMessagesForTicketAnalysis')::integer,
     -- Channels
-    CASE WHEN p_settings->'allowedChannels' IS NOT NULL 
-      THEN (SELECT array_agg(x) FROM jsonb_array_elements_text(p_settings->'allowedChannels') x)
-      ELSE NULL END,
+    CASE WHEN p_settings->'allowedChannels' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'allowedChannels')) ELSE NULL END,
     (p_settings->>'maxChannels')::integer,
     -- Safety
-    p_settings->>'contentFilterLevel',
-    (p_settings->>'autoEscalateAfterTurns')::integer,
-    (p_settings->>'escalateOnNegativeSentiment')::boolean,
+    p_settings->>'contentFilterLevel', (p_settings->>'autoEscalateAfterTurns')::integer, (p_settings->>'escalateOnNegativeSentiment')::boolean,
     -- Status
-    COALESCE((p_settings->>'aiEnabled')::boolean, true),
-    (p_settings->>'suspendedUntil')::timestamptz,
-    p_settings->>'suspensionReason',
-    p_user_id,
-    p_user_id
+    COALESCE((p_settings->>'aiEnabled')::boolean, true), (p_settings->>'suspendedUntil')::timestamptz, p_settings->>'suspensionReason',
+    p_user_id, p_user_id
   )
   ON CONFLICT (tenant_id) DO UPDATE SET
+    -- COALESCE pattern: preserves existing value when field not in request (NULL from EXCLUDED)
     -- Quotas
-    messages_per_day_override = EXCLUDED.messages_per_day_override,
-    messages_per_month_override = EXCLUDED.messages_per_month_override,
-    ai_tokens_per_month_override = EXCLUDED.ai_tokens_per_month_override,
+    messages_per_day_override = COALESCE(EXCLUDED.messages_per_day_override, tenant_ai_limits.messages_per_day_override),
+    messages_per_month_override = COALESCE(EXCLUDED.messages_per_month_override, tenant_ai_limits.messages_per_month_override),
+    ai_tokens_per_month_override = COALESCE(EXCLUDED.ai_tokens_per_month_override, tenant_ai_limits.ai_tokens_per_month_override),
     -- Rate limits
-    messages_per_minute_override = EXCLUDED.messages_per_minute_override,
-    messages_per_hour_override = EXCLUDED.messages_per_hour_override,
-    cooldown_after_limit_seconds_override = EXCLUDED.cooldown_after_limit_seconds_override,
-    contact_messages_per_day_override = EXCLUDED.contact_messages_per_day_override,
+    messages_per_minute_override = COALESCE(EXCLUDED.messages_per_minute_override, tenant_ai_limits.messages_per_minute_override),
+    messages_per_hour_override = COALESCE(EXCLUDED.messages_per_hour_override, tenant_ai_limits.messages_per_hour_override),
+    cooldown_after_limit_seconds_override = COALESCE(EXCLUDED.cooldown_after_limit_seconds_override, tenant_ai_limits.cooldown_after_limit_seconds_override),
+    contact_messages_per_day_override = COALESCE(EXCLUDED.contact_messages_per_day_override, tenant_ai_limits.contact_messages_per_day_override),
     -- Model settings
-    primary_ai_provider_override = EXCLUDED.primary_ai_provider_override,
-    fallback_enabled_override = EXCLUDED.fallback_enabled_override,
-    model_temperature_override = EXCLUDED.model_temperature_override,
-    max_response_tokens_override = EXCLUDED.max_response_tokens_override,
-    max_input_message_length_override = EXCLUDED.max_input_message_length_override,
+    primary_ai_provider_override = COALESCE(EXCLUDED.primary_ai_provider_override, tenant_ai_limits.primary_ai_provider_override),
+    fallback_enabled_override = COALESCE(EXCLUDED.fallback_enabled_override, tenant_ai_limits.fallback_enabled_override),
+    model_temperature_override = COALESCE(EXCLUDED.model_temperature_override, tenant_ai_limits.model_temperature_override),
+    max_response_tokens_override = COALESCE(EXCLUDED.max_response_tokens_override, tenant_ai_limits.max_response_tokens_override),
+    max_input_message_length_override = COALESCE(EXCLUDED.max_input_message_length_override, tenant_ai_limits.max_input_message_length_override),
+    -- Model names
+    gemini_model_override = COALESCE(EXCLUDED.gemini_model_override, tenant_ai_limits.gemini_model_override),
+    groq_model_override = COALESCE(EXCLUDED.groq_model_override, tenant_ai_limits.groq_model_override),
+    openai_model_override = COALESCE(EXCLUDED.openai_model_override, tenant_ai_limits.openai_model_override),
+    anthropic_model_override = COALESCE(EXCLUDED.anthropic_model_override, tenant_ai_limits.anthropic_model_override),
+    embedding_model_override = COALESCE(EXCLUDED.embedding_model_override, tenant_ai_limits.embedding_model_override),
+    embedding_provider_override = COALESCE(EXCLUDED.embedding_provider_override, tenant_ai_limits.embedding_provider_override),
+    fallback_provider_order_override = COALESCE(EXCLUDED.fallback_provider_order_override, tenant_ai_limits.fallback_provider_order_override),
+    -- System prompt
+    base_system_prompt_override = COALESCE(EXCLUDED.base_system_prompt_override, tenant_ai_limits.base_system_prompt_override),
+    system_prompt_language_override = COALESCE(EXCLUDED.system_prompt_language_override, tenant_ai_limits.system_prompt_language_override),
+    -- Task temperatures
+    classification_temperature_override = COALESCE(EXCLUDED.classification_temperature_override, tenant_ai_limits.classification_temperature_override),
+    summarization_temperature_override = COALESCE(EXCLUDED.summarization_temperature_override, tenant_ai_limits.summarization_temperature_override),
+    analysis_temperature_override = COALESCE(EXCLUDED.analysis_temperature_override, tenant_ai_limits.analysis_temperature_override),
+    -- Task max tokens
+    classification_max_tokens_override = COALESCE(EXCLUDED.classification_max_tokens_override, tenant_ai_limits.classification_max_tokens_override),
+    summarization_max_tokens_override = COALESCE(EXCLUDED.summarization_max_tokens_override, tenant_ai_limits.summarization_max_tokens_override),
+    analysis_max_tokens_override = COALESCE(EXCLUDED.analysis_max_tokens_override, tenant_ai_limits.analysis_max_tokens_override),
+    -- Retry & Failover
+    max_retries_override = COALESCE(EXCLUDED.max_retries_override, tenant_ai_limits.max_retries_override),
+    initial_retry_delay_ms_override = COALESCE(EXCLUDED.initial_retry_delay_ms_override, tenant_ai_limits.initial_retry_delay_ms_override),
+    key_cooldown_ms_override = COALESCE(EXCLUDED.key_cooldown_ms_override, tenant_ai_limits.key_cooldown_ms_override),
     -- Context & History
-    max_history_messages_override = EXCLUDED.max_history_messages_override,
-    max_context_chars_override = EXCLUDED.max_context_chars_override,
-    max_messages_per_session_override = EXCLUDED.max_messages_per_session_override,
-    -- ALL Feature toggles
-    enable_conversation_state_override = EXCLUDED.enable_conversation_state_override,
-    enable_multi_problem_detection_override = EXCLUDED.enable_multi_problem_detection_override,
-    enable_problem_refinement_override = EXCLUDED.enable_problem_refinement_override,
-    enable_entity_extraction_override = EXCLUDED.enable_entity_extraction_override,
-    enable_intent_classification_override = EXCLUDED.enable_intent_classification_override,
-    enable_few_shot_learning_override = EXCLUDED.enable_few_shot_learning_override,
-    enable_smart_context_override = EXCLUDED.enable_smart_context_override,
-    enable_duplicate_detection_override = EXCLUDED.enable_duplicate_detection_override,
-    enable_structured_output_override = EXCLUDED.enable_structured_output_override,
-    enable_civil_services_override = EXCLUDED.enable_civil_services_override,
-    enable_conversation_summary_override = EXCLUDED.enable_conversation_summary_override,
-    enable_customer_profile_override = EXCLUDED.enable_customer_profile_override,
-    enable_business_hours_context_override = EXCLUDED.enable_business_hours_context_override,
-    enable_knowledge_base_override = EXCLUDED.enable_knowledge_base_override,
-    enable_ticket_creation_override = EXCLUDED.enable_ticket_creation_override,
-    enable_human_handoff_override = EXCLUDED.enable_human_handoff_override,
+    max_history_messages_override = COALESCE(EXCLUDED.max_history_messages_override, tenant_ai_limits.max_history_messages_override),
+    max_context_chars_override = COALESCE(EXCLUDED.max_context_chars_override, tenant_ai_limits.max_context_chars_override),
+    max_messages_per_session_override = COALESCE(EXCLUDED.max_messages_per_session_override, tenant_ai_limits.max_messages_per_session_override),
+    max_history_chars_per_message_override = COALESCE(EXCLUDED.max_history_chars_per_message_override, tenant_ai_limits.max_history_chars_per_message_override),
+    recent_messages_to_keep_override = COALESCE(EXCLUDED.recent_messages_to_keep_override, tenant_ai_limits.recent_messages_to_keep_override),
+    chars_per_token_override = COALESCE(EXCLUDED.chars_per_token_override, tenant_ai_limits.chars_per_token_override),
+    -- Smart Context
+    max_relevant_older_messages_override = COALESCE(EXCLUDED.max_relevant_older_messages_override, tenant_ai_limits.max_relevant_older_messages_override),
+    relevance_threshold_override = COALESCE(EXCLUDED.relevance_threshold_override, tenant_ai_limits.relevance_threshold_override),
+    -- Cache TTLs (original 9)
+    summary_cache_ttl_ms_override = COALESCE(EXCLUDED.summary_cache_ttl_ms_override, tenant_ai_limits.summary_cache_ttl_ms_override),
+    category_cache_ttl_ms_override = COALESCE(EXCLUDED.category_cache_ttl_ms_override, tenant_ai_limits.category_cache_ttl_ms_override),
+    entity_cache_ttl_ms_override = COALESCE(EXCLUDED.entity_cache_ttl_ms_override, tenant_ai_limits.entity_cache_ttl_ms_override),
+    state_cache_ttl_ms_override = COALESCE(EXCLUDED.state_cache_ttl_ms_override, tenant_ai_limits.state_cache_ttl_ms_override),
+    profile_cache_ttl_ms_override = COALESCE(EXCLUDED.profile_cache_ttl_ms_override, tenant_ai_limits.profile_cache_ttl_ms_override),
+    problem_cache_ttl_ms_override = COALESCE(EXCLUDED.problem_cache_ttl_ms_override, tenant_ai_limits.problem_cache_ttl_ms_override),
+    intent_cache_ttl_ms_override = COALESCE(EXCLUDED.intent_cache_ttl_ms_override, tenant_ai_limits.intent_cache_ttl_ms_override),
+    examples_cache_ttl_ms_override = COALESCE(EXCLUDED.examples_cache_ttl_ms_override, tenant_ai_limits.examples_cache_ttl_ms_override),
+    business_hours_cache_ttl_ms_override = COALESCE(EXCLUDED.business_hours_cache_ttl_ms_override, tenant_ai_limits.business_hours_cache_ttl_ms_override),
+    -- Feature toggles (16 original)
+    enable_conversation_state_override = COALESCE(EXCLUDED.enable_conversation_state_override, tenant_ai_limits.enable_conversation_state_override),
+    enable_multi_problem_detection_override = COALESCE(EXCLUDED.enable_multi_problem_detection_override, tenant_ai_limits.enable_multi_problem_detection_override),
+    enable_problem_refinement_override = COALESCE(EXCLUDED.enable_problem_refinement_override, tenant_ai_limits.enable_problem_refinement_override),
+    enable_entity_extraction_override = COALESCE(EXCLUDED.enable_entity_extraction_override, tenant_ai_limits.enable_entity_extraction_override),
+    enable_intent_classification_override = COALESCE(EXCLUDED.enable_intent_classification_override, tenant_ai_limits.enable_intent_classification_override),
+    enable_few_shot_learning_override = COALESCE(EXCLUDED.enable_few_shot_learning_override, tenant_ai_limits.enable_few_shot_learning_override),
+    enable_smart_context_override = COALESCE(EXCLUDED.enable_smart_context_override, tenant_ai_limits.enable_smart_context_override),
+    enable_duplicate_detection_override = COALESCE(EXCLUDED.enable_duplicate_detection_override, tenant_ai_limits.enable_duplicate_detection_override),
+    enable_structured_output_override = COALESCE(EXCLUDED.enable_structured_output_override, tenant_ai_limits.enable_structured_output_override),
+    enable_services_override = COALESCE(EXCLUDED.enable_services_override, tenant_ai_limits.enable_services_override),
+    enable_conversation_summary_override = COALESCE(EXCLUDED.enable_conversation_summary_override, tenant_ai_limits.enable_conversation_summary_override),
+    enable_customer_profile_override = COALESCE(EXCLUDED.enable_customer_profile_override, tenant_ai_limits.enable_customer_profile_override),
+    enable_business_hours_context_override = COALESCE(EXCLUDED.enable_business_hours_context_override, tenant_ai_limits.enable_business_hours_context_override),
+    enable_knowledge_base_override = COALESCE(EXCLUDED.enable_knowledge_base_override, tenant_ai_limits.enable_knowledge_base_override),
+    enable_ticket_creation_override = COALESCE(EXCLUDED.enable_ticket_creation_override, tenant_ai_limits.enable_ticket_creation_override),
+    enable_human_handoff_override = COALESCE(EXCLUDED.enable_human_handoff_override, tenant_ai_limits.enable_human_handoff_override),
+    -- Feature toggles (4 new context)
+    enable_category_context_override = COALESCE(EXCLUDED.enable_category_context_override, tenant_ai_limits.enable_category_context_override),
+    enable_service_context_override = COALESCE(EXCLUDED.enable_service_context_override, tenant_ai_limits.enable_service_context_override),
+    enable_district_context_override = COALESCE(EXCLUDED.enable_district_context_override, tenant_ai_limits.enable_district_context_override),
+    enable_product_context_override = COALESCE(EXCLUDED.enable_product_context_override, tenant_ai_limits.enable_product_context_override),
+    -- KB search
+    kb_match_count_override = COALESCE(EXCLUDED.kb_match_count_override, tenant_ai_limits.kb_match_count_override),
+    kb_match_threshold_override = COALESCE(EXCLUDED.kb_match_threshold_override, tenant_ai_limits.kb_match_threshold_override),
+    -- Duplicate detection
+    duplicate_check_hours_back_override = COALESCE(EXCLUDED.duplicate_check_hours_back_override, tenant_ai_limits.duplicate_check_hours_back_override),
+    duplicate_similarity_threshold_override = COALESCE(EXCLUDED.duplicate_similarity_threshold_override, tenant_ai_limits.duplicate_similarity_threshold_override),
+    duplicate_block_threshold_override = COALESCE(EXCLUDED.duplicate_block_threshold_override, tenant_ai_limits.duplicate_block_threshold_override),
+    duplicate_block_hours_override = COALESCE(EXCLUDED.duplicate_block_hours_override, tenant_ai_limits.duplicate_block_hours_override),
+    -- Context display limits
+    max_services_in_context_override = COALESCE(EXCLUDED.max_services_in_context_override, tenant_ai_limits.max_services_in_context_override),
+    max_districts_in_context_override = COALESCE(EXCLUDED.max_districts_in_context_override, tenant_ai_limits.max_districts_in_context_override),
+    max_product_categories_in_context_override = COALESCE(EXCLUDED.max_product_categories_in_context_override, tenant_ai_limits.max_product_categories_in_context_override),
+    max_products_per_category_in_context_override = COALESCE(EXCLUDED.max_products_per_category_in_context_override, tenant_ai_limits.max_products_per_category_in_context_override),
+    customer_profile_ticket_limit_override = COALESCE(EXCLUDED.customer_profile_ticket_limit_override, tenant_ai_limits.customer_profile_ticket_limit_override),
+    -- Additional cache TTLs
+    services_cache_ttl_ms_override = COALESCE(EXCLUDED.services_cache_ttl_ms_override, tenant_ai_limits.services_cache_ttl_ms_override),
+    districts_cache_ttl_ms_override = COALESCE(EXCLUDED.districts_cache_ttl_ms_override, tenant_ai_limits.districts_cache_ttl_ms_override),
+    products_cache_ttl_ms_override = COALESCE(EXCLUDED.products_cache_ttl_ms_override, tenant_ai_limits.products_cache_ttl_ms_override),
+    multi_problem_cache_ttl_ms_override = COALESCE(EXCLUDED.multi_problem_cache_ttl_ms_override, tenant_ai_limits.multi_problem_cache_ttl_ms_override),
+    -- Other config
+    summary_max_chars_override = COALESCE(EXCLUDED.summary_max_chars_override, tenant_ai_limits.summary_max_chars_override),
+    embedding_max_input_chars_override = COALESCE(EXCLUDED.embedding_max_input_chars_override, tenant_ai_limits.embedding_max_input_chars_override),
+    multi_problem_confidence_threshold_override = COALESCE(EXCLUDED.multi_problem_confidence_threshold_override, tenant_ai_limits.multi_problem_confidence_threshold_override),
+    min_messages_for_ticket_analysis_override = COALESCE(EXCLUDED.min_messages_for_ticket_analysis_override, tenant_ai_limits.min_messages_for_ticket_analysis_override),
     -- Channels
-    allowed_channels_override = EXCLUDED.allowed_channels_override,
-    max_channels_override = EXCLUDED.max_channels_override,
+    allowed_channels_override = COALESCE(EXCLUDED.allowed_channels_override, tenant_ai_limits.allowed_channels_override),
+    max_channels_override = COALESCE(EXCLUDED.max_channels_override, tenant_ai_limits.max_channels_override),
     -- Safety
-    content_filter_level_override = EXCLUDED.content_filter_level_override,
-    auto_escalate_after_turns_override = EXCLUDED.auto_escalate_after_turns_override,
-    escalate_on_negative_sentiment_override = EXCLUDED.escalate_on_negative_sentiment_override,
-    -- Status
+    content_filter_level_override = COALESCE(EXCLUDED.content_filter_level_override, tenant_ai_limits.content_filter_level_override),
+    auto_escalate_after_turns_override = COALESCE(EXCLUDED.auto_escalate_after_turns_override, tenant_ai_limits.auto_escalate_after_turns_override),
+    escalate_on_negative_sentiment_override = COALESCE(EXCLUDED.escalate_on_negative_sentiment_override, tenant_ai_limits.escalate_on_negative_sentiment_override),
+    -- Status (these always overwrite - they are explicit actions, not optional fields)
     ai_enabled = EXCLUDED.ai_enabled,
     suspended_until = EXCLUDED.suspended_until,
     suspension_reason = EXCLUDED.suspension_reason,
@@ -1657,117 +2138,185 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.upsert_tenant_ai_limits IS 'Create or update AI limits for a tenant';
+COMMENT ON FUNCTION public.upsert_tenant_ai_limits IS 'Create or update AI limits for a tenant (uses COALESCE to preserve existing values on partial updates)';
 
 -- ============================================================
 -- STEP 5c: Global Admin RPC Functions
 -- ============================================================
 
--- Get all subscription tiers
+-- Get all subscription tiers (dynamic — JOINs subscription_tiers for metadata + sort_order)
+-- NOTE: subscription_tiers table is created in STEP 8a. PL/pgSQL doesn't validate table refs at CREATE time.
 CREATE OR REPLACE FUNCTION public.get_subscription_tiers()
-RETURNS JSONB
+RETURNS jsonb
 LANGUAGE plpgsql
+STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
   RETURN (
-    SELECT jsonb_agg(
+    SELECT COALESCE(jsonb_agg(
+      -- Chunk 1: Core tier info from subscription_tiers metadata
       jsonb_build_object(
-        'tier', subscription_tier,
-        'messages_per_day', messages_per_day,
-        'messages_per_month', messages_per_month,
-        'ai_tokens_per_month', ai_tokens_per_month,
-        'messages_per_minute', messages_per_minute,
-        'messages_per_hour', messages_per_hour,
-        'cooldown_after_limit_seconds', cooldown_after_limit_seconds,
-        'contact_messages_per_day', contact_messages_per_day,
-        'primary_ai_provider', primary_ai_provider,
-        'fallback_enabled', fallback_enabled,
-        'model_temperature', model_temperature,
-        'max_response_tokens', max_response_tokens,
-        'max_input_message_length', max_input_message_length,
-        'max_history_messages', max_history_messages,
-        'max_context_chars', max_context_chars,
-        'max_messages_per_session', max_messages_per_session,
-        'max_history_chars_per_message', max_history_chars_per_message,
-        'recent_messages_to_keep', recent_messages_to_keep,
-        'chars_per_token', chars_per_token,
-        -- Model names
-        'gemini_model', gemini_model,
-        'groq_model', groq_model,
-        'openai_model', openai_model,
-        'anthropic_model', anthropic_model,
-        'embedding_model', embedding_model,
-        'embedding_provider', embedding_provider,
-        'fallback_provider_order', fallback_provider_order,
-        -- System prompt
-        'base_system_prompt', base_system_prompt,
-        'system_prompt_language', system_prompt_language,
-        -- Temperature settings
-        'classification_temperature', classification_temperature,
-        'summarization_temperature', summarization_temperature,
-        'analysis_temperature', analysis_temperature,
-        -- Token limits
-        'classification_max_tokens', classification_max_tokens,
-        'summarization_max_tokens', summarization_max_tokens,
-        'analysis_max_tokens', analysis_max_tokens,
-        -- Retry & Failover
-        'max_retries', max_retries,
-        'initial_retry_delay_ms', initial_retry_delay_ms,
-        'key_cooldown_ms', key_cooldown_ms,
-        -- Smart Context
-        'max_relevant_older_messages', max_relevant_older_messages,
-        'relevance_threshold', relevance_threshold,
-        -- Cache TTLs
-        'summary_cache_ttl_ms', summary_cache_ttl_ms,
-        'category_cache_ttl_ms', category_cache_ttl_ms,
-        'entity_cache_ttl_ms', entity_cache_ttl_ms,
-        'state_cache_ttl_ms', state_cache_ttl_ms,
-        'profile_cache_ttl_ms', profile_cache_ttl_ms,
-        'problem_cache_ttl_ms', problem_cache_ttl_ms,
-        'intent_cache_ttl_ms', intent_cache_ttl_ms,
-        'examples_cache_ttl_ms', examples_cache_ttl_ms,
-        'business_hours_cache_ttl_ms', business_hours_cache_ttl_ms,
-        -- Features
-        'enable_conversation_state', enable_conversation_state,
-        'enable_multi_problem_detection', enable_multi_problem_detection,
-        'enable_problem_refinement', enable_problem_refinement,
-        'enable_entity_extraction', enable_entity_extraction,
-        'enable_intent_classification', enable_intent_classification,
-        'enable_few_shot_learning', enable_few_shot_learning,
-        'enable_smart_context', enable_smart_context,
-        'enable_duplicate_detection', enable_duplicate_detection,
-        'enable_structured_output', enable_structured_output,
-        'enable_civil_services', enable_civil_services,
-        'enable_conversation_summary', enable_conversation_summary,
-        'enable_customer_profile', enable_customer_profile,
-        'enable_business_hours_context', enable_business_hours_context,
-        'enable_knowledge_base', enable_knowledge_base,
-        'enable_ticket_creation', enable_ticket_creation,
-        'enable_human_handoff', enable_human_handoff,
-        'allowed_channels', allowed_channels,
-        'max_channels', max_channels,
-        'content_filter_level', content_filter_level,
-        'auto_escalate_after_turns', auto_escalate_after_turns,
-        'escalate_on_negative_sentiment', escalate_on_negative_sentiment,
-        'created_at', created_at,
-        'updated_at', updated_at
+        'tier', sal.subscription_tier,
+        'displayName', st.display_name,
+        'displayNameAr', st.display_name_ar,
+        'description', st.description,
+        'descriptionAr', st.description_ar,
+        'icon', st.icon,
+        'color', st.color
       )
-      ORDER BY 
-        CASE subscription_tier 
-          WHEN 'free' THEN 1 
-          WHEN 'basic' THEN 2 
-          WHEN 'pro' THEN 3 
-          WHEN 'enterprise' THEN 4 
-        END
-    )
-    FROM public.subscription_ai_limits
+      -- Chunk 2: Tier metadata + first quota field
+      || jsonb_build_object(
+        'sortOrder', st.sort_order,
+        'isActive', st.is_active,
+        'isDefault', st.is_default,
+        'messages_per_day', sal.messages_per_day
+      )
+      -- Chunk 3: Quotas and rate limits
+      || jsonb_build_object(
+        'messages_per_month', sal.messages_per_month,
+        'ai_tokens_per_month', sal.ai_tokens_per_month,
+        'messages_per_minute', sal.messages_per_minute,
+        'messages_per_hour', sal.messages_per_hour,
+        'cooldown_after_limit_seconds', sal.cooldown_after_limit_seconds,
+        'contact_messages_per_day', sal.contact_messages_per_day,
+        'primary_ai_provider', sal.primary_ai_provider
+      )
+      -- Chunk 4: Model settings
+      || jsonb_build_object(
+        'fallback_enabled', sal.fallback_enabled,
+        'model_temperature', sal.model_temperature,
+        'max_response_tokens', sal.max_response_tokens,
+        'max_input_message_length', sal.max_input_message_length,
+        'gemini_model', sal.gemini_model,
+        'groq_model', sal.groq_model,
+        'openai_model', sal.openai_model
+      )
+      -- Chunk 5: More models + context
+      || jsonb_build_object(
+        'anthropic_model', sal.anthropic_model,
+        'embedding_model', sal.embedding_model,
+        'embedding_provider', sal.embedding_provider,
+        'fallback_provider_order', sal.fallback_provider_order,
+        'base_system_prompt', sal.base_system_prompt,
+        'system_prompt_language', sal.system_prompt_language,
+        'max_history_messages', sal.max_history_messages
+      )
+      -- Chunk 6: Context settings
+      || jsonb_build_object(
+        'max_context_chars', sal.max_context_chars,
+        'max_messages_per_session', sal.max_messages_per_session,
+        'max_history_chars_per_message', sal.max_history_chars_per_message,
+        'recent_messages_to_keep', sal.recent_messages_to_keep,
+        'chars_per_token', sal.chars_per_token,
+        'max_relevant_older_messages', sal.max_relevant_older_messages,
+        'relevance_threshold', sal.relevance_threshold
+      )
+      -- Chunk 7: Temperatures, tokens, retry
+      || jsonb_build_object(
+        'classification_temperature', sal.classification_temperature,
+        'summarization_temperature', sal.summarization_temperature,
+        'analysis_temperature', sal.analysis_temperature,
+        'classification_max_tokens', sal.classification_max_tokens,
+        'summarization_max_tokens', sal.summarization_max_tokens,
+        'analysis_max_tokens', sal.analysis_max_tokens,
+        'max_retries', sal.max_retries
+      )
+      -- Chunk 8: Retry + Features
+      || jsonb_build_object(
+        'initial_retry_delay_ms', sal.initial_retry_delay_ms,
+        'key_cooldown_ms', sal.key_cooldown_ms,
+        'enable_conversation_state', sal.enable_conversation_state,
+        'enable_multi_problem_detection', sal.enable_multi_problem_detection,
+        'enable_problem_refinement', sal.enable_problem_refinement,
+        'enable_entity_extraction', sal.enable_entity_extraction,
+        'enable_intent_classification', sal.enable_intent_classification
+      )
+      -- Chunk 9: More features
+      || jsonb_build_object(
+        'enable_few_shot_learning', sal.enable_few_shot_learning,
+        'enable_smart_context', sal.enable_smart_context,
+        'enable_duplicate_detection', sal.enable_duplicate_detection,
+        'enable_structured_output', sal.enable_structured_output,
+        'enable_services', sal.enable_services,
+        'enable_conversation_summary', sal.enable_conversation_summary,
+        'enable_customer_profile', sal.enable_customer_profile
+      )
+      -- Chunk 10: More features
+      || jsonb_build_object(
+        'enable_business_hours_context', sal.enable_business_hours_context,
+        'enable_knowledge_base', sal.enable_knowledge_base,
+        'enable_ticket_creation', sal.enable_ticket_creation,
+        'enable_human_handoff', sal.enable_human_handoff,
+        'enable_category_context', sal.enable_category_context,
+        'enable_service_context', sal.enable_service_context,
+        'enable_district_context', sal.enable_district_context
+      )
+      -- Chunk 11: KB, duplicate detection
+      || jsonb_build_object(
+        'enable_product_context', sal.enable_product_context,
+        'kb_match_count', sal.kb_match_count,
+        'kb_match_threshold', sal.kb_match_threshold,
+        'duplicate_check_hours_back', sal.duplicate_check_hours_back,
+        'duplicate_similarity_threshold', sal.duplicate_similarity_threshold,
+        'duplicate_block_threshold', sal.duplicate_block_threshold,
+        'duplicate_block_hours', sal.duplicate_block_hours
+      )
+      -- Chunk 12: Context limits
+      || jsonb_build_object(
+        'max_services_in_context', sal.max_services_in_context,
+        'max_districts_in_context', sal.max_districts_in_context,
+        'max_product_categories_in_context', sal.max_product_categories_in_context,
+        'max_products_per_category_in_context', sal.max_products_per_category_in_context,
+        'customer_profile_ticket_limit', sal.customer_profile_ticket_limit,
+        'summary_max_chars', sal.summary_max_chars,
+        'embedding_max_input_chars', sal.embedding_max_input_chars
+      )
+      -- Chunk 13: Other config + safety
+      || jsonb_build_object(
+        'multi_problem_confidence_threshold', sal.multi_problem_confidence_threshold,
+        'min_messages_for_ticket_analysis', sal.min_messages_for_ticket_analysis,
+        'allowed_channels', sal.allowed_channels,
+        'max_channels', sal.max_channels,
+        'content_filter_level', sal.content_filter_level,
+        'auto_escalate_after_turns', sal.auto_escalate_after_turns,
+        'escalate_on_negative_sentiment', sal.escalate_on_negative_sentiment
+      )
+      -- Chunk 14: Cache TTLs
+      || jsonb_build_object(
+        'services_cache_ttl_ms', sal.services_cache_ttl_ms,
+        'districts_cache_ttl_ms', sal.districts_cache_ttl_ms,
+        'products_cache_ttl_ms', sal.products_cache_ttl_ms,
+        'multi_problem_cache_ttl_ms', sal.multi_problem_cache_ttl_ms,
+        'summary_cache_ttl_ms', sal.summary_cache_ttl_ms,
+        'category_cache_ttl_ms', sal.category_cache_ttl_ms,
+        'entity_cache_ttl_ms', sal.entity_cache_ttl_ms
+      )
+      -- Chunk 15: More cache TTLs + metadata
+      || jsonb_build_object(
+        'state_cache_ttl_ms', sal.state_cache_ttl_ms,
+        'profile_cache_ttl_ms', sal.profile_cache_ttl_ms,
+        'problem_cache_ttl_ms', sal.problem_cache_ttl_ms,
+        'intent_cache_ttl_ms', sal.intent_cache_ttl_ms,
+        'examples_cache_ttl_ms', sal.examples_cache_ttl_ms,
+        'business_hours_cache_ttl_ms', sal.business_hours_cache_ttl_ms,
+        'created_at', sal.created_at
+      )
+      -- Chunk 16: Final metadata
+      || jsonb_build_object(
+        'updated_at', sal.updated_at
+      )
+      ORDER BY st.sort_order ASC
+    ), '[]'::jsonb)
+    FROM public.subscription_ai_limits sal
+    JOIN public.subscription_tiers st ON st.tier = sal.subscription_tier
+    WHERE st.is_active = true
   );
 END;
 $$;
 
-COMMENT ON FUNCTION public.get_subscription_tiers IS 'Get all subscription tier defaults';
+COMMENT ON FUNCTION public.get_subscription_tiers IS 'Get all subscription tier defaults (dynamic — joins subscription_tiers for metadata)';
 
 -- Update subscription tier
 CREATE OR REPLACE FUNCTION public.update_subscription_tier(
@@ -1782,9 +2331,9 @@ AS $$
 DECLARE
   v_tier public.subscription_ai_limits%ROWTYPE;
 BEGIN
-  -- Validate tier
-  IF p_tier NOT IN ('free', 'basic', 'pro', 'enterprise') THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Invalid tier');
+  -- Validate tier exists in subscription_tiers table (dynamic)
+  IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_tier) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tier not found: ' || p_tier);
   END IF;
   
   -- Update tier with provided settings
@@ -1814,13 +2363,83 @@ BEGIN
     enable_smart_context = COALESCE((p_settings->>'enable_smart_context')::BOOLEAN, enable_smart_context),
     enable_duplicate_detection = COALESCE((p_settings->>'enable_duplicate_detection')::BOOLEAN, enable_duplicate_detection),
     enable_structured_output = COALESCE((p_settings->>'enable_structured_output')::BOOLEAN, enable_structured_output),
-    enable_civil_services = COALESCE((p_settings->>'enable_civil_services')::BOOLEAN, enable_civil_services),
+    enable_services = COALESCE((p_settings->>'enable_services')::BOOLEAN, enable_services),
     enable_conversation_summary = COALESCE((p_settings->>'enable_conversation_summary')::BOOLEAN, enable_conversation_summary),
     enable_customer_profile = COALESCE((p_settings->>'enable_customer_profile')::BOOLEAN, enable_customer_profile),
     enable_business_hours_context = COALESCE((p_settings->>'enable_business_hours_context')::BOOLEAN, enable_business_hours_context),
     enable_knowledge_base = COALESCE((p_settings->>'enable_knowledge_base')::BOOLEAN, enable_knowledge_base),
     enable_ticket_creation = COALESCE((p_settings->>'enable_ticket_creation')::BOOLEAN, enable_ticket_creation),
     enable_human_handoff = COALESCE((p_settings->>'enable_human_handoff')::BOOLEAN, enable_human_handoff),
+    -- Model names (previously missing from RPC)
+    gemini_model = COALESCE(p_settings->>'gemini_model', gemini_model),
+    groq_model = COALESCE(p_settings->>'groq_model', groq_model),
+    openai_model = COALESCE(p_settings->>'openai_model', openai_model),
+    anthropic_model = COALESCE(p_settings->>'anthropic_model', anthropic_model),
+    embedding_model = COALESCE(p_settings->>'embedding_model', embedding_model),
+    embedding_provider = COALESCE(p_settings->>'embedding_provider', embedding_provider),
+    fallback_provider_order = CASE WHEN p_settings->'fallback_provider_order' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'fallback_provider_order')) ELSE fallback_provider_order END,
+    -- System prompt
+    base_system_prompt = COALESCE(p_settings->>'base_system_prompt', base_system_prompt),
+    system_prompt_language = COALESCE(p_settings->>'system_prompt_language', system_prompt_language),
+    -- Task temperatures
+    classification_temperature = COALESCE((p_settings->>'classification_temperature')::NUMERIC, classification_temperature),
+    summarization_temperature = COALESCE((p_settings->>'summarization_temperature')::NUMERIC, summarization_temperature),
+    analysis_temperature = COALESCE((p_settings->>'analysis_temperature')::NUMERIC, analysis_temperature),
+    -- Task max tokens
+    classification_max_tokens = COALESCE((p_settings->>'classification_max_tokens')::INTEGER, classification_max_tokens),
+    summarization_max_tokens = COALESCE((p_settings->>'summarization_max_tokens')::INTEGER, summarization_max_tokens),
+    analysis_max_tokens = COALESCE((p_settings->>'analysis_max_tokens')::INTEGER, analysis_max_tokens),
+    -- Retry & Failover
+    max_retries = COALESCE((p_settings->>'max_retries')::INTEGER, max_retries),
+    initial_retry_delay_ms = COALESCE((p_settings->>'initial_retry_delay_ms')::INTEGER, initial_retry_delay_ms),
+    key_cooldown_ms = COALESCE((p_settings->>'key_cooldown_ms')::INTEGER, key_cooldown_ms),
+    -- Context details
+    max_history_chars_per_message = COALESCE((p_settings->>'max_history_chars_per_message')::INTEGER, max_history_chars_per_message),
+    recent_messages_to_keep = COALESCE((p_settings->>'recent_messages_to_keep')::INTEGER, recent_messages_to_keep),
+    chars_per_token = COALESCE((p_settings->>'chars_per_token')::INTEGER, chars_per_token),
+    -- Smart Context
+    max_relevant_older_messages = COALESCE((p_settings->>'max_relevant_older_messages')::INTEGER, max_relevant_older_messages),
+    relevance_threshold = COALESCE((p_settings->>'relevance_threshold')::NUMERIC, relevance_threshold),
+    -- Cache TTLs (original 9)
+    summary_cache_ttl_ms = COALESCE((p_settings->>'summary_cache_ttl_ms')::INTEGER, summary_cache_ttl_ms),
+    category_cache_ttl_ms = COALESCE((p_settings->>'category_cache_ttl_ms')::INTEGER, category_cache_ttl_ms),
+    entity_cache_ttl_ms = COALESCE((p_settings->>'entity_cache_ttl_ms')::INTEGER, entity_cache_ttl_ms),
+    state_cache_ttl_ms = COALESCE((p_settings->>'state_cache_ttl_ms')::INTEGER, state_cache_ttl_ms),
+    profile_cache_ttl_ms = COALESCE((p_settings->>'profile_cache_ttl_ms')::INTEGER, profile_cache_ttl_ms),
+    problem_cache_ttl_ms = COALESCE((p_settings->>'problem_cache_ttl_ms')::INTEGER, problem_cache_ttl_ms),
+    intent_cache_ttl_ms = COALESCE((p_settings->>'intent_cache_ttl_ms')::INTEGER, intent_cache_ttl_ms),
+    examples_cache_ttl_ms = COALESCE((p_settings->>'examples_cache_ttl_ms')::INTEGER, examples_cache_ttl_ms),
+    business_hours_cache_ttl_ms = COALESCE((p_settings->>'business_hours_cache_ttl_ms')::INTEGER, business_hours_cache_ttl_ms),
+    -- Phase 1: Context feature toggles
+    enable_category_context = COALESCE((p_settings->>'enable_category_context')::BOOLEAN, enable_category_context),
+    enable_service_context = COALESCE((p_settings->>'enable_service_context')::BOOLEAN, enable_service_context),
+    enable_district_context = COALESCE((p_settings->>'enable_district_context')::BOOLEAN, enable_district_context),
+    enable_product_context = COALESCE((p_settings->>'enable_product_context')::BOOLEAN, enable_product_context),
+    -- Phase 1: KB search
+    kb_match_count = COALESCE((p_settings->>'kb_match_count')::INTEGER, kb_match_count),
+    kb_match_threshold = COALESCE((p_settings->>'kb_match_threshold')::NUMERIC, kb_match_threshold),
+    -- Phase 1: Duplicate detection
+    duplicate_check_hours_back = COALESCE((p_settings->>'duplicate_check_hours_back')::INTEGER, duplicate_check_hours_back),
+    duplicate_similarity_threshold = COALESCE((p_settings->>'duplicate_similarity_threshold')::NUMERIC, duplicate_similarity_threshold),
+    duplicate_block_threshold = COALESCE((p_settings->>'duplicate_block_threshold')::NUMERIC, duplicate_block_threshold),
+    duplicate_block_hours = COALESCE((p_settings->>'duplicate_block_hours')::INTEGER, duplicate_block_hours),
+    -- Phase 1: Context display limits
+    max_services_in_context = COALESCE((p_settings->>'max_services_in_context')::INTEGER, max_services_in_context),
+    max_districts_in_context = COALESCE((p_settings->>'max_districts_in_context')::INTEGER, max_districts_in_context),
+    max_product_categories_in_context = COALESCE((p_settings->>'max_product_categories_in_context')::INTEGER, max_product_categories_in_context),
+    max_products_per_category_in_context = COALESCE((p_settings->>'max_products_per_category_in_context')::INTEGER, max_products_per_category_in_context),
+    customer_profile_ticket_limit = COALESCE((p_settings->>'customer_profile_ticket_limit')::INTEGER, customer_profile_ticket_limit),
+    -- Phase 1: Additional cache TTLs
+    services_cache_ttl_ms = COALESCE((p_settings->>'services_cache_ttl_ms')::INTEGER, services_cache_ttl_ms),
+    districts_cache_ttl_ms = COALESCE((p_settings->>'districts_cache_ttl_ms')::INTEGER, districts_cache_ttl_ms),
+    products_cache_ttl_ms = COALESCE((p_settings->>'products_cache_ttl_ms')::INTEGER, products_cache_ttl_ms),
+    multi_problem_cache_ttl_ms = COALESCE((p_settings->>'multi_problem_cache_ttl_ms')::INTEGER, multi_problem_cache_ttl_ms),
+    -- Phase 1: Other config
+    summary_max_chars = COALESCE((p_settings->>'summary_max_chars')::INTEGER, summary_max_chars),
+    embedding_max_input_chars = COALESCE((p_settings->>'embedding_max_input_chars')::INTEGER, embedding_max_input_chars),
+    multi_problem_confidence_threshold = COALESCE((p_settings->>'multi_problem_confidence_threshold')::NUMERIC, multi_problem_confidence_threshold),
+    min_messages_for_ticket_analysis = COALESCE((p_settings->>'min_messages_for_ticket_analysis')::INTEGER, min_messages_for_ticket_analysis),
+    -- Channels, Safety
     allowed_channels = CASE 
       WHEN p_settings->'allowed_channels' IS NOT NULL 
       THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'allowed_channels'))
@@ -1932,6 +2551,15 @@ BEGIN
     supports_buttons = COALESCE((p_settings->>'supports_buttons')::BOOLEAN, supports_buttons),
     supports_quick_replies = COALESCE((p_settings->>'supports_quick_replies')::BOOLEAN, supports_quick_replies),
     session_timeout_minutes = COALESCE((p_settings->>'session_timeout_minutes')::INTEGER, session_timeout_minutes),
+    -- Previously missing fields
+    typing_indicator_enabled = COALESCE((p_settings->>'typing_indicator_enabled')::BOOLEAN, typing_indicator_enabled),
+    response_delay_min_ms = COALESCE((p_settings->>'response_delay_min_ms')::INTEGER, response_delay_min_ms),
+    response_delay_max_ms = COALESCE((p_settings->>'response_delay_max_ms')::INTEGER, response_delay_max_ms),
+    language_detection_enabled = COALESCE((p_settings->>'language_detection_enabled')::BOOLEAN, language_detection_enabled),
+    default_language = COALESCE(p_settings->>'default_language', default_language),
+    welcome_flow_enabled = COALESCE((p_settings->>'welcome_flow_enabled')::BOOLEAN, welcome_flow_enabled),
+    max_consecutive_ai_messages = COALESCE((p_settings->>'max_consecutive_ai_messages')::INTEGER, max_consecutive_ai_messages),
+    --
     default_greeting = COALESCE(p_settings->>'default_greeting', default_greeting),
     default_greeting_ar = COALESCE(p_settings->>'default_greeting_ar', default_greeting_ar),
     features = COALESCE(p_settings->'features', features),
@@ -1958,6 +2586,7 @@ CREATE OR REPLACE FUNCTION public.get_tenant_ai_credentials(p_tenant_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
   RETURN (
@@ -2008,10 +2637,14 @@ CREATE OR REPLACE FUNCTION public.upsert_tenant_ai_credential(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_key_hint text;
   v_result_id uuid;
+  v_vault_id uuid;
+  v_existing_vault_id uuid;
+  v_secret_name text;
 BEGIN
   -- Validate provider
   IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding') THEN
@@ -2021,19 +2654,36 @@ BEGIN
   -- Create key hint (last 4 chars)
   v_key_hint := '...' || RIGHT(p_api_key, 4);
   
-  -- Insert or update credential
-  -- Note: In production, encrypt p_api_key with pgcrypto or Vault
+  -- Generate a unique secret name for vault
+  v_secret_name := 'tenant_ai_key_' || p_tenant_id || '_' || p_provider || '_' || p_priority;
+  
+  -- Check if credential already exists (for update case)
+  SELECT vault_secret_id INTO v_existing_vault_id
+  FROM public.tenant_ai_credentials
+  WHERE tenant_id = p_tenant_id AND provider = p_provider AND priority = p_priority;
+  
+  -- Store or update API key in Supabase Vault
+  IF v_existing_vault_id IS NOT NULL THEN
+    -- Update existing vault secret
+    PERFORM vault.update_secret(v_existing_vault_id, p_api_key, v_secret_name, 'AI API key for ' || p_provider);
+    v_vault_id := v_existing_vault_id;
+  ELSE
+    -- Create new vault secret
+    v_vault_id := vault.create_secret(p_api_key, v_secret_name, 'AI API key for ' || p_provider);
+  END IF;
+  
+  -- Insert or update credential (vault_secret_id instead of plaintext key)
   INSERT INTO public.tenant_ai_credentials (
-    tenant_id, provider, api_key_encrypted, api_key_hint, key_name,
+    tenant_id, provider, vault_secret_id, api_key_hint, key_name,
     priority, allowed_models, daily_request_limit, hourly_request_limit,
     monthly_token_limit, created_by
   ) VALUES (
-    p_tenant_id, p_provider, p_api_key, v_key_hint, p_key_name,
+    p_tenant_id, p_provider, v_vault_id, v_key_hint, p_key_name,
     p_priority, p_allowed_models, p_daily_limit, p_hourly_limit,
     p_monthly_token_limit, p_user_id
   )
   ON CONFLICT (tenant_id, provider, priority) DO UPDATE SET
-    api_key_encrypted = EXCLUDED.api_key_encrypted,
+    vault_secret_id = EXCLUDED.vault_secret_id,
     api_key_hint = EXCLUDED.api_key_hint,
     key_name = COALESCE(EXCLUDED.key_name, tenant_ai_credentials.key_name),
     allowed_models = COALESCE(EXCLUDED.allowed_models, tenant_ai_credentials.allowed_models),
@@ -2067,15 +2717,27 @@ CREATE OR REPLACE FUNCTION public.delete_tenant_ai_credential(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_remaining integer;
+  v_vault_id uuid;
 BEGIN
+  -- Get vault_secret_id before deleting
+  SELECT vault_secret_id INTO v_vault_id
+  FROM public.tenant_ai_credentials
+  WHERE id = p_credential_id AND tenant_id = p_tenant_id;
+
   DELETE FROM public.tenant_ai_credentials
   WHERE id = p_credential_id AND tenant_id = p_tenant_id;
   
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'error', 'Credential not found');
+  END IF;
+  
+  -- Clean up vault secret
+  IF v_vault_id IS NOT NULL THEN
+    DELETE FROM vault.secrets WHERE id = v_vault_id;
   END IF;
   
   -- Check if any credentials remain
@@ -2105,6 +2767,7 @@ CREATE OR REPLACE FUNCTION public.toggle_tenant_ai_credential(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
   UPDATE public.tenant_ai_credentials
@@ -2122,13 +2785,16 @@ $$;
 COMMENT ON FUNCTION public.toggle_tenant_ai_credential IS 'Toggle tenant API credential active status';
 
 -- Get available API key for tenant (for Edge Functions)
+-- Enforces: daily/hourly request limits, monthly token limit, allowed_models, cooldown
 CREATE OR REPLACE FUNCTION public.get_tenant_api_key(
   p_tenant_id uuid,
-  p_provider text
+  p_provider text,
+  p_model text DEFAULT NULL  -- Optional: model name to validate against allowed_models
 )
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
   v_use_own_keys boolean;
@@ -2143,17 +2809,44 @@ BEGIN
     RETURN jsonb_build_object('useGlobalKeys', true);
   END IF;
   
-  -- Get next available key (round-robin by priority, skip cooled down)
-  SELECT id, api_key_encrypted, priority
-  INTO v_credential
-  FROM public.tenant_ai_credentials
+  -- Reset stale credential counters before selecting
+  UPDATE public.tenant_ai_credentials
+  SET requests_this_hour = 0
   WHERE tenant_id = p_tenant_id
     AND provider = p_provider
-    AND is_active = true
-    AND (cooldown_until IS NULL OR cooldown_until < now())
-    AND (daily_request_limit IS NULL OR requests_today < daily_request_limit)
-    AND (hourly_request_limit IS NULL OR requests_this_hour < hourly_request_limit)
-  ORDER BY priority, last_used_at NULLS FIRST
+    AND last_used_at < now() - interval '1 hour'
+    AND requests_this_hour > 0;
+
+  UPDATE public.tenant_ai_credentials
+  SET requests_today = 0, last_reset_at = now()
+  WHERE tenant_id = p_tenant_id
+    AND provider = p_provider
+    AND last_reset_at::date < CURRENT_DATE
+    AND requests_today > 0;
+
+  -- Reset monthly token counters on new month
+  UPDATE public.tenant_ai_credentials
+  SET tokens_used_this_month = 0
+  WHERE tenant_id = p_tenant_id
+    AND provider = p_provider
+    AND date_trunc('month', last_reset_at) < date_trunc('month', now())
+    AND tokens_used_this_month > 0;
+  
+  -- Get next available key (round-robin by priority, skip cooled down)
+  -- Enforces: daily/hourly limits, monthly token limit, allowed_models
+  SELECT c.id, c.vault_secret_id, c.priority
+  INTO v_credential
+  FROM public.tenant_ai_credentials c
+  WHERE c.tenant_id = p_tenant_id
+    AND c.provider = p_provider
+    AND c.is_active = true
+    AND c.vault_secret_id IS NOT NULL
+    AND (c.cooldown_until IS NULL OR c.cooldown_until < now())
+    AND (c.daily_request_limit IS NULL OR c.requests_today < c.daily_request_limit)
+    AND (c.hourly_request_limit IS NULL OR c.requests_this_hour < c.hourly_request_limit)
+    AND (c.monthly_token_limit IS NULL OR c.tokens_used_this_month < c.monthly_token_limit)
+    AND (c.allowed_models IS NULL OR p_model IS NULL OR p_model = ANY(c.allowed_models))
+  ORDER BY c.priority, c.last_used_at NULLS FIRST
   LIMIT 1;
   
   IF v_credential IS NULL THEN
@@ -2165,15 +2858,16 @@ BEGIN
   SET last_used_at = now(), requests_today = requests_today + 1, requests_this_hour = requests_this_hour + 1
   WHERE id = v_credential.id;
   
+  -- Decrypt API key from vault
   RETURN jsonb_build_object(
     'useGlobalKeys', false,
-    'apiKey', v_credential.api_key_encrypted,
+    'apiKey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE id = v_credential.vault_secret_id),
     'credentialId', v_credential.id
   );
 END;
 $$;
 
-COMMENT ON FUNCTION public.get_tenant_api_key IS 'Get available API key for tenant (for Edge Functions)';
+COMMENT ON FUNCTION public.get_tenant_api_key IS 'Get available API key for tenant (for Edge Functions). Enforces daily/hourly/monthly limits and allowed_models.';
 
 -- Mark credential as failed (for Edge Functions)
 CREATE OR REPLACE FUNCTION public.mark_credential_failed(
@@ -2183,6 +2877,7 @@ CREATE OR REPLACE FUNCTION public.mark_credential_failed(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
   UPDATE public.tenant_ai_credentials
@@ -2196,12 +2891,289 @@ $$;
 
 COMMENT ON FUNCTION public.mark_credential_failed IS 'Mark credential as failed with cooldown';
 
+-- Get global (platform-wide) API key for a provider
+-- Cascades within global_ai_credentials: round-robin by priority, skip cooled-down keys
+CREATE OR REPLACE FUNCTION public.get_global_api_key(
+  p_provider text,
+  p_model text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_credential RECORD;
+BEGIN
+  -- Reset stale hourly counters
+  UPDATE public.global_ai_credentials
+  SET requests_this_hour = 0
+  WHERE provider = p_provider
+    AND last_used_at < now() - interval '1 hour'
+    AND requests_this_hour > 0;
+
+  -- Reset stale daily counters
+  UPDATE public.global_ai_credentials
+  SET requests_today = 0, last_reset_at = now()
+  WHERE provider = p_provider
+    AND last_reset_at::date < CURRENT_DATE
+    AND requests_today > 0;
+
+  -- Reset monthly token counters on new month
+  UPDATE public.global_ai_credentials
+  SET tokens_used_this_month = 0
+  WHERE provider = p_provider
+    AND date_trunc('month', last_reset_at) < date_trunc('month', now())
+    AND tokens_used_this_month > 0;
+
+  -- Get next available key (round-robin by priority, skip cooled down)
+  SELECT c.id, c.vault_secret_id, c.priority
+  INTO v_credential
+  FROM public.global_ai_credentials c
+  WHERE c.provider = p_provider
+    AND c.is_active = true
+    AND c.vault_secret_id IS NOT NULL
+    AND (c.cooldown_until IS NULL OR c.cooldown_until < now())
+    AND (c.daily_request_limit IS NULL OR c.requests_today < c.daily_request_limit)
+    AND (c.hourly_request_limit IS NULL OR c.requests_this_hour < c.hourly_request_limit)
+    AND (c.monthly_token_limit IS NULL OR c.tokens_used_this_month < c.monthly_token_limit)
+    AND (c.allowed_models IS NULL OR p_model IS NULL OR p_model = ANY(c.allowed_models))
+  ORDER BY c.priority, c.last_used_at NULLS FIRST
+  LIMIT 1;
+
+  IF v_credential IS NULL THEN
+    RETURN jsonb_build_object('apiKey', null, 'reason', 'No available global keys for ' || p_provider);
+  END IF;
+
+  -- Update last used
+  UPDATE public.global_ai_credentials
+  SET last_used_at = now(), requests_today = requests_today + 1, requests_this_hour = requests_this_hour + 1
+  WHERE id = v_credential.id;
+
+  -- Decrypt API key from vault
+  RETURN jsonb_build_object(
+    'apiKey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE id = v_credential.vault_secret_id),
+    'credentialId', v_credential.id
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_global_api_key IS 'Get next available global API key for a provider (round-robin with rate limits). For Edge Functions.';
+
+-- Mark global credential as failed (for Edge Functions)
+CREATE OR REPLACE FUNCTION public.mark_global_credential_failed(
+  p_credential_id uuid,
+  p_cooldown_ms integer DEFAULT 300000
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.global_ai_credentials
+  SET 
+    last_failed_at = now(),
+    failure_count = failure_count + 1,
+    cooldown_until = now() + (p_cooldown_ms || ' milliseconds')::interval
+  WHERE id = p_credential_id;
+END;
+$$;
+
+COMMENT ON FUNCTION public.mark_global_credential_failed IS 'Mark global credential as failed with cooldown';
+
+-- ============================================================
+-- Global AI Credentials Management (CRUD for admin UI)
+-- ============================================================
+
+-- Get all global API credentials (without revealing full keys)
+CREATE OR REPLACE FUNCTION public.get_global_ai_credentials()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN (
+    SELECT COALESCE(jsonb_agg(
+      jsonb_build_object(
+        'id', id,
+        'provider', provider,
+        'keyHint', api_key_hint,
+        'keyName', key_name,
+        'priority', priority,
+        'isActive', is_active,
+        'requestsToday', requests_today,
+        'requestsThisHour', requests_this_hour,
+        'lastUsedAt', last_used_at,
+        'lastFailedAt', last_failed_at,
+        'failureCount', failure_count,
+        'cooldownUntil', cooldown_until,
+        'dailyRequestLimit', daily_request_limit,
+        'hourlyRequestLimit', hourly_request_limit,
+        'monthlyTokenLimit', monthly_token_limit,
+        'tokensUsedThisMonth', tokens_used_this_month,
+        'allowedModels', allowed_models,
+        'createdAt', created_at
+      )
+      ORDER BY provider, priority
+    ), '[]'::jsonb)
+    FROM public.global_ai_credentials
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_global_ai_credentials IS 'Get global API credentials (keys masked)';
+
+-- Add or update global API credential
+CREATE OR REPLACE FUNCTION public.upsert_global_ai_credential(
+  p_provider text,
+  p_api_key text,
+  p_key_name text DEFAULT NULL,
+  p_priority integer DEFAULT 1,
+  p_allowed_models text[] DEFAULT NULL,
+  p_daily_limit integer DEFAULT NULL,
+  p_hourly_limit integer DEFAULT NULL,
+  p_monthly_token_limit integer DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_key_hint text;
+  v_result_id uuid;
+  v_vault_id uuid;
+  v_existing_vault_id uuid;
+  v_secret_name text;
+BEGIN
+  -- Validate provider
+  IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Invalid provider');
+  END IF;
+
+  -- Create key hint (last 4 chars)
+  v_key_hint := '...' || RIGHT(p_api_key, 4);
+
+  -- Generate a unique secret name for vault
+  v_secret_name := 'global_ai_key_' || p_provider || '_' || p_priority;
+
+  -- Check if credential already exists (for update case)
+  SELECT vault_secret_id INTO v_existing_vault_id
+  FROM public.global_ai_credentials
+  WHERE provider = p_provider AND priority = p_priority;
+
+  -- Store or update API key in Supabase Vault
+  IF v_existing_vault_id IS NOT NULL THEN
+    -- Update existing vault secret
+    PERFORM vault.update_secret(v_existing_vault_id, p_api_key, v_secret_name, 'Global AI API key for ' || p_provider);
+    v_vault_id := v_existing_vault_id;
+  ELSE
+    -- Create new vault secret
+    v_vault_id := vault.create_secret(p_api_key, v_secret_name, 'Global AI API key for ' || p_provider);
+  END IF;
+
+  -- Insert or update credential (vault_secret_id instead of plaintext key)
+  INSERT INTO public.global_ai_credentials (
+    provider, vault_secret_id, api_key_hint, key_name,
+    priority, allowed_models, daily_request_limit, hourly_request_limit,
+    monthly_token_limit
+  ) VALUES (
+    p_provider, v_vault_id, v_key_hint, p_key_name,
+    p_priority, p_allowed_models, p_daily_limit, p_hourly_limit,
+    p_monthly_token_limit
+  )
+  ON CONFLICT (provider, priority) DO UPDATE SET
+    vault_secret_id = EXCLUDED.vault_secret_id,
+    api_key_hint = EXCLUDED.api_key_hint,
+    key_name = COALESCE(EXCLUDED.key_name, global_ai_credentials.key_name),
+    allowed_models = COALESCE(EXCLUDED.allowed_models, global_ai_credentials.allowed_models),
+    daily_request_limit = COALESCE(EXCLUDED.daily_request_limit, global_ai_credentials.daily_request_limit),
+    hourly_request_limit = COALESCE(EXCLUDED.hourly_request_limit, global_ai_credentials.hourly_request_limit),
+    monthly_token_limit = COALESCE(EXCLUDED.monthly_token_limit, global_ai_credentials.monthly_token_limit),
+    updated_at = now()
+  RETURNING id INTO v_result_id;
+
+  RETURN jsonb_build_object('success', true, 'id', v_result_id);
+END;
+$$;
+
+COMMENT ON FUNCTION public.upsert_global_ai_credential IS 'Add or update global API credential';
+
+-- Delete global API credential
+CREATE OR REPLACE FUNCTION public.delete_global_ai_credential(
+  p_credential_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_remaining integer;
+  v_vault_id uuid;
+BEGIN
+  -- Get vault_secret_id before deleting
+  SELECT vault_secret_id INTO v_vault_id
+  FROM public.global_ai_credentials
+  WHERE id = p_credential_id;
+
+  DELETE FROM public.global_ai_credentials
+  WHERE id = p_credential_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Credential not found');
+  END IF;
+
+  -- Clean up vault secret
+  IF v_vault_id IS NOT NULL THEN
+    DELETE FROM vault.secrets WHERE id = v_vault_id;
+  END IF;
+
+  -- Return remaining count
+  SELECT COUNT(*) INTO v_remaining
+  FROM public.global_ai_credentials;
+
+  RETURN jsonb_build_object('success', true, 'remainingCredentials', v_remaining);
+END;
+$$;
+
+COMMENT ON FUNCTION public.delete_global_ai_credential IS 'Delete global API credential';
+
+-- Toggle global credential active status
+CREATE OR REPLACE FUNCTION public.toggle_global_ai_credential(
+  p_credential_id uuid,
+  p_is_active boolean
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.global_ai_credentials
+  SET is_active = p_is_active, updated_at = now()
+  WHERE id = p_credential_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Credential not found');
+  END IF;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+COMMENT ON FUNCTION public.toggle_global_ai_credential IS 'Toggle global API credential active status';
+
 -- Get global AI provider settings
 CREATE OR REPLACE FUNCTION public.get_global_ai_providers()
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
   RETURN (
@@ -2236,6 +3208,76 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.get_global_ai_providers IS 'Get all global AI provider settings';
+
+-- Update global AI provider settings
+CREATE OR REPLACE FUNCTION public.update_global_ai_provider(
+  p_provider TEXT,
+  p_settings JSONB
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.global_ai_provider_settings SET
+    is_enabled = COALESCE((p_settings->>'is_enabled')::BOOLEAN, is_enabled),
+    is_default_fallback = COALESCE((p_settings->>'is_default_fallback')::BOOLEAN, is_default_fallback),
+    api_base_url = COALESCE(p_settings->>'api_base_url', api_base_url),
+    api_version = COALESCE(p_settings->>'api_version', api_version),
+    default_chat_model = COALESCE(p_settings->>'default_chat_model', default_chat_model),
+    default_embedding_model = COALESCE(p_settings->>'default_embedding_model', default_embedding_model),
+    available_models = CASE
+      WHEN p_settings->'available_models' IS NOT NULL
+      THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'available_models'))
+      ELSE available_models END,
+    requests_per_minute_limit = COALESCE((p_settings->>'requests_per_minute_limit')::INTEGER, requests_per_minute_limit),
+    requests_per_day_limit = COALESCE((p_settings->>'requests_per_day_limit')::INTEGER, requests_per_day_limit),
+    tokens_per_minute_limit = COALESCE((p_settings->>'tokens_per_minute_limit')::INTEGER, tokens_per_minute_limit),
+    cost_per_1k_input_tokens = COALESCE((p_settings->>'cost_per_1k_input_tokens')::NUMERIC, cost_per_1k_input_tokens),
+    cost_per_1k_output_tokens = COALESCE((p_settings->>'cost_per_1k_output_tokens')::NUMERIC, cost_per_1k_output_tokens),
+    updated_at = now()
+  WHERE provider = p_provider;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Provider not found');
+  END IF;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+COMMENT ON FUNCTION public.update_global_ai_provider IS 'Update global AI provider settings';
+
+-- ============================================================
+-- STEP 5f: Auto-create tenant_ai_limits on tenant creation
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.auto_create_tenant_ai_limits()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.tenant_ai_limits (tenant_id)
+  VALUES (NEW.id)
+  ON CONFLICT (tenant_id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_auto_create_tenant_ai_limits ON public.tenants;
+CREATE TRIGGER trg_auto_create_tenant_ai_limits
+  AFTER INSERT ON public.tenants
+  FOR EACH ROW
+  EXECUTE FUNCTION public.auto_create_tenant_ai_limits();
+
+COMMENT ON FUNCTION public.auto_create_tenant_ai_limits IS 'Auto-create tenant_ai_limits row when a new tenant is created';
+
+-- Backfill: create tenant_ai_limits rows for existing tenants that don't have one
+INSERT INTO public.tenant_ai_limits (tenant_id)
+SELECT t.id FROM public.tenants t
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.tenant_ai_limits tal WHERE tal.tenant_id = t.id
+)
+ON CONFLICT (tenant_id) DO NOTHING;
 
 -- ============================================================
 -- STEP 6: Add updated_at triggers
@@ -2291,6 +3333,382 @@ CREATE TRIGGER update_global_ai_provider_settings_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+-- Global AI Credentials trigger
+DROP TRIGGER IF EXISTS update_global_ai_credentials_updated_at ON public.global_ai_credentials;
+CREATE TRIGGER update_global_ai_credentials_updated_at
+  BEFORE UPDATE ON public.global_ai_credentials
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_updated_at_column();
+
+-- ============================================================
+-- AI Usage Dashboard RPCs (System Admin Monitoring)
+-- ============================================================
+
+-- 1. Platform-wide aggregated stats
+CREATE OR REPLACE FUNCTION public.get_ai_usage_dashboard_stats()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_result jsonb;
+BEGIN
+  SELECT jsonb_build_object(
+    -- Tenant counts
+    'totalTenants', (SELECT COUNT(*) FROM public.tenants WHERE status = 'active' AND deleted_at IS NULL),
+    'tenantsWithAI', (SELECT COUNT(*) FROM public.tenant_ai_limits WHERE ai_enabled = true),
+    'tenantsWithOwnKeys', (SELECT COUNT(*) FROM public.tenant_ai_limits WHERE use_own_api_keys = true),
+    'tenantsSuspended', (SELECT COUNT(*) FROM public.tenant_ai_limits WHERE suspended_until IS NOT NULL AND suspended_until > now()),
+    'tenantsAIDisabled', (SELECT COUNT(*) FROM public.tenant_ai_limits WHERE ai_enabled = false),
+    -- Current period usage (all tenants combined)
+    'totalMessagesToday', (SELECT COALESCE(SUM(messages_today), 0) FROM public.tenant_ai_limits),
+    'totalMessagesThisMonth', (SELECT COALESCE(SUM(messages_this_month), 0) FROM public.tenant_ai_limits),
+    'totalTokensThisMonth', (SELECT COALESCE(SUM(tokens_this_month), 0) FROM public.tenant_ai_limits),
+    -- All-time stats
+    'totalMessagesAllTime', (SELECT COALESCE(SUM(total_messages_all_time), 0) FROM public.tenant_ai_limits),
+    'totalTokensAllTime', (SELECT COALESCE(SUM(total_tokens_all_time), 0) FROM public.tenant_ai_limits),
+    'totalSessionsAllTime', (SELECT COALESCE(SUM(total_sessions_all_time), 0) FROM public.tenant_ai_limits),
+    'totalTicketsCreated', (SELECT COALESCE(SUM(total_tickets_created), 0) FROM public.tenant_ai_limits),
+    'totalEscalations', (SELECT COALESCE(SUM(total_escalations), 0) FROM public.tenant_ai_limits),
+    -- Global API key stats
+    'globalKeysTotal', (SELECT COUNT(*) FROM public.global_ai_credentials),
+    'globalKeysActive', (SELECT COUNT(*) FROM public.global_ai_credentials WHERE is_active = true AND (cooldown_until IS NULL OR cooldown_until < now())),
+    'globalKeysInCooldown', (SELECT COUNT(*) FROM public.global_ai_credentials WHERE cooldown_until IS NOT NULL AND cooldown_until > now()),
+    'globalKeyRequestsToday', (SELECT COALESCE(SUM(requests_today), 0) FROM public.global_ai_credentials),
+    -- Usage by tier (joined with subscription_tiers for metadata and sort_order)
+    'usageByTier', (
+      SELECT COALESCE(jsonb_agg(tier_stats), '[]'::jsonb)
+      FROM (
+        SELECT jsonb_build_object(
+          'tier', st.tier,
+          'displayName', st.display_name,
+          'displayNameAr', st.display_name_ar,
+          'color', st.color,
+          'tenantCount', COUNT(t.id),
+          'messagesToday', COALESCE(SUM(l.messages_today), 0),
+          'messagesThisMonth', COALESCE(SUM(l.messages_this_month), 0),
+          'tokensThisMonth', COALESCE(SUM(l.tokens_this_month), 0)
+        ) AS tier_stats
+        FROM public.subscription_tiers st
+        LEFT JOIN public.tenants t ON t.subscription_tier = st.tier AND t.status = 'active' AND t.deleted_at IS NULL
+        LEFT JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+        WHERE st.is_active = true
+        GROUP BY st.tier, st.display_name, st.display_name_ar, st.color, st.sort_order
+        ORDER BY st.sort_order ASC
+      ) sub
+    ),
+    -- Usage by provider (from global keys)
+    'usageByProvider', (
+      SELECT COALESCE(jsonb_agg(provider_stats), '[]'::jsonb)
+      FROM (
+        SELECT jsonb_build_object(
+          'provider', provider,
+          'keysTotal', COUNT(*),
+          'keysActive', COUNT(*) FILTER (WHERE is_active = true),
+          'requestsToday', COALESCE(SUM(requests_today), 0),
+          'requestsThisHour', COALESCE(SUM(requests_this_hour), 0),
+          'tokensThisMonth', COALESCE(SUM(tokens_used_this_month), 0),
+          'failureCount', COALESCE(SUM(failure_count), 0)
+        ) AS provider_stats
+        FROM public.global_ai_credentials
+        GROUP BY provider
+        ORDER BY provider
+      ) sub
+    )
+  ) INTO v_result;
+
+  RETURN v_result;
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_ai_usage_dashboard_stats IS 'Get platform-wide AI usage dashboard statistics';
+
+-- 2. Tenants approaching or exceeding limits (warnings)
+CREATE OR REPLACE FUNCTION public.get_ai_usage_warnings(
+  p_threshold_pct integer DEFAULT 80
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN (
+    SELECT COALESCE(jsonb_agg(warning ORDER BY severity DESC, usage_pct DESC), '[]'::jsonb)
+    FROM (
+      -- Daily message limit warnings
+      SELECT jsonb_build_object(
+        'tenantId', t.id,
+        'tenantName', t.name,
+        'subdomain', t.subdomain,
+        'tier', t.subscription_tier,
+        'warningType', 'daily_messages',
+        'current', l.messages_today,
+        'limit', COALESCE(l.messages_per_day_override, s.messages_per_day),
+        'usagePct', CASE
+          WHEN COALESCE(l.messages_per_day_override, s.messages_per_day) IS NULL THEN 0
+          WHEN COALESCE(l.messages_per_day_override, s.messages_per_day) = 0 THEN 100
+          ELSE ROUND(l.messages_today * 100.0 / COALESCE(l.messages_per_day_override, s.messages_per_day))
+        END,
+        'severity', CASE
+          WHEN l.messages_today >= COALESCE(l.messages_per_day_override, s.messages_per_day) THEN 'critical'
+          ELSE 'warning'
+        END
+      ) AS warning,
+      CASE WHEN l.messages_today >= COALESCE(l.messages_per_day_override, s.messages_per_day) THEN 2 ELSE 1 END AS severity,
+      CASE
+        WHEN COALESCE(l.messages_per_day_override, s.messages_per_day) IS NULL THEN 0
+        WHEN COALESCE(l.messages_per_day_override, s.messages_per_day) = 0 THEN 100
+        ELSE ROUND(l.messages_today * 100.0 / COALESCE(l.messages_per_day_override, s.messages_per_day))
+      END AS usage_pct
+      FROM public.tenants t
+      JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+      JOIN public.subscription_ai_limits s ON s.subscription_tier = t.subscription_tier
+      WHERE t.status = 'active' AND t.deleted_at IS NULL
+        AND COALESCE(l.messages_per_day_override, s.messages_per_day) IS NOT NULL
+        AND l.messages_today >= (COALESCE(l.messages_per_day_override, s.messages_per_day) * p_threshold_pct / 100)
+
+      UNION ALL
+
+      -- Monthly message limit warnings
+      SELECT jsonb_build_object(
+        'tenantId', t.id,
+        'tenantName', t.name,
+        'subdomain', t.subdomain,
+        'tier', t.subscription_tier,
+        'warningType', 'monthly_messages',
+        'current', l.messages_this_month,
+        'limit', COALESCE(l.messages_per_month_override, s.messages_per_month),
+        'usagePct', CASE
+          WHEN COALESCE(l.messages_per_month_override, s.messages_per_month) IS NULL THEN 0
+          WHEN COALESCE(l.messages_per_month_override, s.messages_per_month) = 0 THEN 100
+          ELSE ROUND(l.messages_this_month * 100.0 / COALESCE(l.messages_per_month_override, s.messages_per_month))
+        END,
+        'severity', CASE
+          WHEN l.messages_this_month >= COALESCE(l.messages_per_month_override, s.messages_per_month) THEN 'critical'
+          ELSE 'warning'
+        END
+      ),
+      CASE WHEN l.messages_this_month >= COALESCE(l.messages_per_month_override, s.messages_per_month) THEN 2 ELSE 1 END,
+      CASE
+        WHEN COALESCE(l.messages_per_month_override, s.messages_per_month) IS NULL THEN 0
+        WHEN COALESCE(l.messages_per_month_override, s.messages_per_month) = 0 THEN 100
+        ELSE ROUND(l.messages_this_month * 100.0 / COALESCE(l.messages_per_month_override, s.messages_per_month))
+      END
+      FROM public.tenants t
+      JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+      JOIN public.subscription_ai_limits s ON s.subscription_tier = t.subscription_tier
+      WHERE t.status = 'active' AND t.deleted_at IS NULL
+        AND COALESCE(l.messages_per_month_override, s.messages_per_month) IS NOT NULL
+        AND l.messages_this_month >= (COALESCE(l.messages_per_month_override, s.messages_per_month) * p_threshold_pct / 100)
+
+      UNION ALL
+
+      -- Monthly token limit warnings
+      SELECT jsonb_build_object(
+        'tenantId', t.id,
+        'tenantName', t.name,
+        'subdomain', t.subdomain,
+        'tier', t.subscription_tier,
+        'warningType', 'monthly_tokens',
+        'current', l.tokens_this_month,
+        'limit', COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month),
+        'usagePct', CASE
+          WHEN COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) IS NULL THEN 0
+          WHEN COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) = 0 THEN 100
+          ELSE ROUND(l.tokens_this_month * 100.0 / COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month))
+        END,
+        'severity', CASE
+          WHEN l.tokens_this_month >= COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) THEN 'critical'
+          ELSE 'warning'
+        END
+      ),
+      CASE WHEN l.tokens_this_month >= COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) THEN 2 ELSE 1 END,
+      CASE
+        WHEN COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) IS NULL THEN 0
+        WHEN COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) = 0 THEN 100
+        ELSE ROUND(l.tokens_this_month * 100.0 / COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month))
+      END
+      FROM public.tenants t
+      JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+      JOIN public.subscription_ai_limits s ON s.subscription_tier = t.subscription_tier
+      WHERE t.status = 'active' AND t.deleted_at IS NULL
+        AND COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) IS NOT NULL
+        AND l.tokens_this_month >= (COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) * p_threshold_pct / 100)
+
+      UNION ALL
+
+      -- Suspended tenants
+      SELECT jsonb_build_object(
+        'tenantId', t.id,
+        'tenantName', t.name,
+        'subdomain', t.subdomain,
+        'tier', t.subscription_tier,
+        'warningType', 'suspended',
+        'current', 0,
+        'limit', 0,
+        'usagePct', 100,
+        'severity', 'critical',
+        'suspendedUntil', l.suspended_until,
+        'suspensionReason', l.suspension_reason
+      ),
+      3, -- highest severity
+      100
+      FROM public.tenants t
+      JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+      WHERE t.status = 'active' AND t.deleted_at IS NULL
+        AND l.suspended_until IS NOT NULL AND l.suspended_until > now()
+
+      UNION ALL
+
+      -- AI disabled tenants
+      SELECT jsonb_build_object(
+        'tenantId', t.id,
+        'tenantName', t.name,
+        'subdomain', t.subdomain,
+        'tier', t.subscription_tier,
+        'warningType', 'ai_disabled',
+        'current', 0,
+        'limit', 0,
+        'usagePct', 0,
+        'severity', 'info'
+      ),
+      0,
+      0
+      FROM public.tenants t
+      JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+      WHERE t.status = 'active' AND t.deleted_at IS NULL
+        AND l.ai_enabled = false
+    ) warnings
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_ai_usage_warnings IS 'Get tenants approaching or exceeding AI usage limits';
+
+-- 3. Paginated tenant AI usage list with sorting/filtering
+CREATE OR REPLACE FUNCTION public.get_ai_tenant_usage_list(
+  p_sort_by text DEFAULT 'messages_today',
+  p_sort_dir text DEFAULT 'desc',
+  p_filter_tier text DEFAULT NULL,
+  p_filter_status text DEFAULT NULL, -- 'active', 'suspended', 'ai_disabled', 'own_keys'
+  p_search text DEFAULT NULL,
+  p_limit integer DEFAULT 50,
+  p_offset integer DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_total integer;
+  v_rows jsonb;
+BEGIN
+  -- Count total matching rows
+  SELECT COUNT(*) INTO v_total
+  FROM public.tenants t
+  LEFT JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+  WHERE t.status = 'active' AND t.deleted_at IS NULL
+    AND (p_filter_tier IS NULL OR t.subscription_tier = p_filter_tier)
+    AND (p_filter_status IS NULL
+      OR (p_filter_status = 'suspended' AND l.suspended_until IS NOT NULL AND l.suspended_until > now())
+      OR (p_filter_status = 'ai_disabled' AND l.ai_enabled = false)
+      OR (p_filter_status = 'own_keys' AND l.use_own_api_keys = true)
+      OR (p_filter_status = 'active' AND l.ai_enabled = true AND (l.suspended_until IS NULL OR l.suspended_until <= now()))
+    )
+    AND (p_search IS NULL OR t.name ILIKE '%' || p_search || '%' OR t.subdomain ILIKE '%' || p_search || '%');
+
+  -- Get paginated rows with dynamic sorting
+  SELECT COALESCE(jsonb_agg(row_data), '[]'::jsonb) INTO v_rows
+  FROM (
+    SELECT jsonb_build_object(
+      'tenantId', t.id,
+      'tenantName', t.name,
+      'subdomain', t.subdomain,
+      'tier', t.subscription_tier,
+      'aiEnabled', COALESCE(l.ai_enabled, true),
+      'useOwnKeys', COALESCE(l.use_own_api_keys, false),
+      'suspendedUntil', l.suspended_until,
+      'suspensionReason', l.suspension_reason,
+      -- Current period
+      'messagesToday', COALESCE(l.messages_today, 0),
+      'messagesThisMonth', COALESCE(l.messages_this_month, 0),
+      'tokensThisMonth', COALESCE(l.tokens_this_month, 0),
+      -- Effective limits (override > tier default)
+      'dailyMessageLimit', COALESCE(l.messages_per_day_override, s.messages_per_day),
+      'monthlyMessageLimit', COALESCE(l.messages_per_month_override, s.messages_per_month),
+      'monthlyTokenLimit', COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month),
+      -- Usage percentages
+      'dailyUsagePct', CASE
+        WHEN COALESCE(l.messages_per_day_override, s.messages_per_day) IS NULL OR COALESCE(l.messages_per_day_override, s.messages_per_day) = 0 THEN 0
+        ELSE LEAST(ROUND(COALESCE(l.messages_today, 0) * 100.0 / COALESCE(l.messages_per_day_override, s.messages_per_day)), 999)
+      END,
+      'monthlyUsagePct', CASE
+        WHEN COALESCE(l.messages_per_month_override, s.messages_per_month) IS NULL OR COALESCE(l.messages_per_month_override, s.messages_per_month) = 0 THEN 0
+        ELSE LEAST(ROUND(COALESCE(l.messages_this_month, 0) * 100.0 / COALESCE(l.messages_per_month_override, s.messages_per_month)), 999)
+      END,
+      'tokenUsagePct', CASE
+        WHEN COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) IS NULL OR COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month) = 0 THEN 0
+        ELSE LEAST(ROUND(COALESCE(l.tokens_this_month, 0) * 100.0 / COALESCE(l.ai_tokens_per_month_override, s.ai_tokens_per_month)), 999)
+      END,
+      -- All-time
+      'totalMessagesAllTime', COALESCE(l.total_messages_all_time, 0),
+      'totalTokensAllTime', COALESCE(l.total_tokens_all_time, 0),
+      'totalSessionsAllTime', COALESCE(l.total_sessions_all_time, 0),
+      'totalTicketsCreated', COALESCE(l.total_tickets_created, 0),
+      'totalEscalations', COALESCE(l.total_escalations, 0),
+      -- Own key count
+      'ownKeyCount', (SELECT COUNT(*) FROM public.tenant_ai_credentials c WHERE c.tenant_id = t.id),
+      -- Timestamps
+      'lastDailyReset', l.last_daily_reset,
+      'lastMonthlyReset', l.last_monthly_reset
+    ) AS row_data
+    FROM public.tenants t
+    LEFT JOIN public.tenant_ai_limits l ON l.tenant_id = t.id
+    LEFT JOIN public.subscription_ai_limits s ON s.subscription_tier = t.subscription_tier
+    LEFT JOIN public.subscription_tiers st ON st.tier = t.subscription_tier
+    WHERE t.status = 'active' AND t.deleted_at IS NULL
+      AND (p_filter_tier IS NULL OR t.subscription_tier = p_filter_tier)
+      AND (p_filter_status IS NULL
+        OR (p_filter_status = 'suspended' AND l.suspended_until IS NOT NULL AND l.suspended_until > now())
+        OR (p_filter_status = 'ai_disabled' AND l.ai_enabled = false)
+        OR (p_filter_status = 'own_keys' AND l.use_own_api_keys = true)
+        OR (p_filter_status = 'active' AND l.ai_enabled = true AND (l.suspended_until IS NULL OR l.suspended_until <= now()))
+      )
+      AND (p_search IS NULL OR t.name ILIKE '%' || p_search || '%' OR t.subdomain ILIKE '%' || p_search || '%')
+    ORDER BY
+      CASE WHEN p_sort_by = 'messages_today' AND p_sort_dir = 'desc' THEN COALESCE(l.messages_today, 0) END DESC NULLS LAST,
+      CASE WHEN p_sort_by = 'messages_today' AND p_sort_dir = 'asc' THEN COALESCE(l.messages_today, 0) END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'messages_month' AND p_sort_dir = 'desc' THEN COALESCE(l.messages_this_month, 0) END DESC NULLS LAST,
+      CASE WHEN p_sort_by = 'messages_month' AND p_sort_dir = 'asc' THEN COALESCE(l.messages_this_month, 0) END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'tokens_month' AND p_sort_dir = 'desc' THEN COALESCE(l.tokens_this_month, 0) END DESC NULLS LAST,
+      CASE WHEN p_sort_by = 'tokens_month' AND p_sort_dir = 'asc' THEN COALESCE(l.tokens_this_month, 0) END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'total_messages' AND p_sort_dir = 'desc' THEN COALESCE(l.total_messages_all_time, 0) END DESC NULLS LAST,
+      CASE WHEN p_sort_by = 'total_messages' AND p_sort_dir = 'asc' THEN COALESCE(l.total_messages_all_time, 0) END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'name' AND p_sort_dir = 'asc' THEN t.name END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'name' AND p_sort_dir = 'desc' THEN t.name END DESC NULLS LAST,
+      CASE WHEN p_sort_by = 'tier' AND p_sort_dir = 'asc' THEN COALESCE(st.sort_order, 999) END ASC NULLS LAST,
+      CASE WHEN p_sort_by = 'tier' AND p_sort_dir = 'desc' THEN COALESCE(st.sort_order, 999) END DESC NULLS LAST,
+      t.name ASC -- secondary sort
+    LIMIT p_limit OFFSET p_offset
+  ) sub;
+
+  RETURN jsonb_build_object(
+    'total', v_total,
+    'tenants', v_rows,
+    'limit', p_limit,
+    'offset', p_offset
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_ai_tenant_usage_list IS 'Get paginated tenant AI usage list with sorting and filtering';
+
 -- ============================================================
 -- STEP 7: Grant permissions
 -- ============================================================
@@ -2300,6 +3718,21 @@ GRANT SELECT ON public.subscription_ai_limits TO authenticated;
 GRANT SELECT ON public.tenant_ai_limits TO authenticated;
 GRANT SELECT ON public.ai_channel_defaults TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tenant_ai_channel_settings TO authenticated;
+
+-- ============================================================
+-- STEP 7b: Enable Row Level Security (Defense in Depth)
+-- ============================================================
+-- All access goes through SECURITY DEFINER RPCs (bypass RLS) or service_role key.
+-- Enabling RLS with no permissive policies blocks direct Supabase client access.
+-- This prevents any authenticated user from directly querying/modifying tables.
+
+ALTER TABLE public.subscription_ai_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_ai_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_ai_credentials ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.global_ai_provider_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_channel_defaults ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenant_ai_channel_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.global_ai_credentials ENABLE ROW LEVEL SECURITY;
 
 -- System admins can manage tenant limits
 GRANT SELECT, INSERT, UPDATE ON public.tenant_ai_limits TO authenticated;
@@ -2326,7 +3759,21 @@ GRANT EXECUTE ON FUNCTION public.delete_tenant_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.toggle_tenant_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_tenant_api_key TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_credential_failed TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_global_api_key TO authenticated;
+GRANT EXECUTE ON FUNCTION public.mark_global_credential_failed TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_global_ai_providers TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_global_ai_provider TO authenticated;
+
+-- Global credential management functions
+GRANT EXECUTE ON FUNCTION public.get_global_ai_credentials TO authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_global_ai_credential TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_global_ai_credential TO authenticated;
+GRANT EXECUTE ON FUNCTION public.toggle_global_ai_credential TO authenticated;
+
+-- Usage dashboard functions
+GRANT EXECUTE ON FUNCTION public.get_ai_usage_dashboard_stats TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_ai_usage_warnings TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_ai_tenant_usage_list TO authenticated;
 
 -- Tenant credentials table permissions
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tenant_ai_credentials TO authenticated;
@@ -2341,27 +3788,516 @@ GRANT UPDATE ON public.global_ai_provider_settings TO authenticated;
 -- MIGRATION COMPLETE - Summary
 -- ============================================================
 -- 
--- Tables Created:
---   1. subscription_ai_limits - Tier-based AI limits (free, basic, pro, enterprise)
---   2. tenant_ai_limits - Per-tenant overrides and usage tracking
---   3. ai_channel_defaults - Default AI behavior per channel type
---   4. tenant_ai_channel_settings - Per-tenant, per-channel customization
+-- Tables Created (7):
+--   1. subscription_ai_limits - Tier-based AI limits (92 columns incl. 23 Phase 1)
+--   2. tenant_ai_limits - Per-tenant overrides and usage tracking (~103 columns incl. 23 Phase 1)
+--   3. tenant_ai_credentials - Per-tenant API key management
+--   4. global_ai_provider_settings - Platform-wide provider config
+--   5. global_ai_credentials - Platform-wide API key management (vault-encrypted)
+--   6. ai_channel_defaults - Default AI behavior per channel type
+--   7. tenant_ai_channel_settings - Per-tenant, per-channel customization
 --
--- Functions Created:
+-- Functions Created (28):
 --   - get_tenant_ai_limits(tenant_id) - Get merged limits (tier + tenant)
---   - check_ai_quota(tenant_id) - Check if tenant can send messages
+--   - check_ai_quota(tenant_id) - Check quotas (daily/monthly/tokens)
 --   - increment_ai_usage(...) - Track message/token usage
---   - upsert_tenant_ai_limits(...) - Update tenant limits
+--   - upsert_tenant_ai_limits(...) - Update tenant limits (COALESCE pattern)
 --   - get_ai_channel_settings(tenant_id, channel) - Get channel settings
 --   - get_tenant_ai_settings(tenant_id) - Get all channel settings
 --   - upsert_tenant_ai_channel_settings(...) - Update channel settings
+--   - get_subscription_tiers() - List all tier configurations
+--   - update_subscription_tier(tier, settings) - Update tier defaults
+--   - get_channel_defaults() - List all channel defaults
+--   - update_channel_default(channel, settings) - Update channel defaults
+--   - get_global_ai_providers() - List provider settings
+--   - update_global_ai_provider(provider, settings) - Update provider settings
+--   - get_tenant_ai_credentials(tenant_id) - List tenant API keys
+--   - upsert_tenant_ai_credential(...) - Add/update API key
+--   - delete_tenant_ai_credential(...) - Remove API key
+--   - toggle_tenant_ai_credential(...) - Enable/disable API key
+--   - get_tenant_api_key(tenant_id, provider) - Get key for edge function (with counter reset)
+--   - mark_credential_failed(...) - Mark tenant key as failed with cooldown
+--   - get_global_api_key(provider, model) - Get global key for edge function (round-robin with rate limits)
+--   - mark_global_credential_failed(...) - Mark global key as failed with cooldown
+--   - get_global_ai_credentials() - List global API credentials (keys masked)
+--   - upsert_global_ai_credential(...) - Add/update global API credential (vault-encrypted)
+--   - delete_global_ai_credential(...) - Delete global API credential
+--   - toggle_global_ai_credential(...) - Toggle global API credential active status
+--   - get_ai_usage_dashboard_stats() - Platform-wide AI usage statistics
+--   - get_ai_usage_warnings(threshold_pct) - Tenants approaching/exceeding limits
+--   - get_ai_tenant_usage_list(...) - Paginated tenant usage with sorting/filtering
+--
+-- Triggers:
+--   - auto_create_tenant_ai_limits - Creates tenant_ai_limits on tenant insert
+--   - updated_at triggers on all 7 tables
 --
 -- Hierarchy:
 --   subscription_ai_limits (tier defaults)
---     └── tenant_ai_limits (tenant overrides)
+--     └── tenant_ai_limits (tenant overrides + usage tracking)
 --           └── ai_channel_defaults (channel defaults)
 --                 └── tenant_ai_channel_settings (channel overrides)
 -- ============================================================
+
+-- ============================================================
+-- STEP 8: Dynamic Subscription Tiers
+-- ============================================================
+-- Makes subscription tiers fully dynamic instead of hardcoded.
+-- Adds a subscription_tiers master table for metadata (display names,
+-- icons, colors, sort order). Replaces CHECK constraints with FK
+-- references. Adds CRUD RPCs for tier management.
+-- ============================================================
+
+-- 8a: Create the subscription_tiers master table
+CREATE TABLE IF NOT EXISTS public.subscription_tiers (
+  tier text PRIMARY KEY,
+  display_name text NOT NULL,
+  display_name_ar text NOT NULL,
+  description text,
+  description_ar text,
+  icon text NOT NULL DEFAULT 'star',
+  color text NOT NULL DEFAULT 'blue',
+  sort_order integer NOT NULL DEFAULT 0,
+  is_active boolean NOT NULL DEFAULT true,
+  is_default boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.subscription_tiers IS 'Master table for subscription tier metadata — dynamic tier definitions';
+
+CREATE INDEX IF NOT EXISTS idx_subscription_tiers_sort ON public.subscription_tiers(sort_order);
+CREATE INDEX IF NOT EXISTS idx_subscription_tiers_active ON public.subscription_tiers(is_active) WHERE is_active = true;
+
+-- updated_at trigger
+DROP TRIGGER IF EXISTS update_subscription_tiers_updated_at ON public.subscription_tiers;
+CREATE TRIGGER update_subscription_tiers_updated_at
+  BEFORE UPDATE ON public.subscription_tiers
+  FOR EACH ROW
+  EXECUTE FUNCTION public.update_updated_at_column();
+
+-- RLS (defense in depth — access via SECURITY DEFINER RPCs)
+ALTER TABLE public.subscription_tiers ENABLE ROW LEVEL SECURITY;
+
+-- 8b: Seed the 4 default tiers
+INSERT INTO public.subscription_tiers (tier, display_name, display_name_ar, description, description_ar, icon, color, sort_order, is_default)
+VALUES
+  ('free',       'Free',       'مجاني',   'Limited features, basic AI',              'ميزات محدودة، ذكاء اصطناعي أساسي',      'gift',     'gray',   1, false),
+  ('basic',      'Basic',      'أساسي',   'Standard features for small businesses',   'ميزات قياسية للأعمال الصغيرة',           'star',     'blue',   2, true),
+  ('pro',        'Pro',        'إحترافي', 'Advanced features and higher limits',      'ميزات متقدمة وحدود أعلى',               'sparkles', 'purple', 3, false),
+  ('enterprise', 'Enterprise', 'مؤسسي',   'Unlimited features for large organizations','ميزات غير محدودة للمؤسسات الكبيرة',    'crown',    'amber',  4, false)
+ON CONFLICT (tier) DO NOTHING;
+
+-- 8c: Add FK references from subscription_ai_limits and tenants to subscription_tiers
+-- (The old hardcoded CHECK constraint on subscription_ai_limits was already removed in STEP 1.
+--  The tenants.subscription_tier_check constraint is on the existing tenants table — drop it here.)
+DO $$
+DECLARE
+  v_constraint_name text;
+BEGIN
+  -- Drop CHECK constraint on tenants.subscription_tier if it exists
+  SELECT constraint_name INTO v_constraint_name
+  FROM information_schema.table_constraints tc
+  WHERE tc.table_name = 'tenants'
+    AND tc.constraint_type = 'CHECK'
+    AND tc.constraint_name = 'tenants_subscription_tier_check';
+
+  IF v_constraint_name IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.tenants DROP CONSTRAINT tenants_subscription_tier_check';
+  END IF;
+END $$;
+
+-- Add FK references
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'subscription_ai_limits_tier_fk'
+  ) THEN
+    ALTER TABLE public.subscription_ai_limits
+      ADD CONSTRAINT subscription_ai_limits_tier_fk
+      FOREIGN KEY (subscription_tier) REFERENCES public.subscription_tiers(tier)
+      ON UPDATE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'tenants_subscription_tier_fk'
+  ) THEN
+    ALTER TABLE public.tenants
+      ADD CONSTRAINT tenants_subscription_tier_fk
+      FOREIGN KEY (subscription_tier) REFERENCES public.subscription_tiers(tier)
+      ON UPDATE CASCADE;
+  END IF;
+END $$;
+
+-- (8d and 8e were removed — get_subscription_tiers and update_subscription_tier
+--  are now fixed in-place at their original STEP 5c definitions above.
+--  No duplicate CREATE OR REPLACE needed.)
+
+-- 8d: New CRUD RPCs for subscription tier management
+
+-- Get tier list (metadata only — for dropdowns/selectors)
+CREATE OR REPLACE FUNCTION public.get_subscription_tier_list()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN (
+    SELECT COALESCE(jsonb_agg(
+      jsonb_build_object(
+        'tier', tier,
+        'displayName', display_name,
+        'displayNameAr', display_name_ar,
+        'description', description,
+        'descriptionAr', description_ar,
+        'icon', icon,
+        'color', color,
+        'sortOrder', sort_order,
+        'isActive', is_active,
+        'isDefault', is_default,
+        'tenantCount', (SELECT COUNT(*) FROM public.tenants t WHERE t.subscription_tier = subscription_tiers.tier AND t.status = 'active' AND t.deleted_at IS NULL),
+        'createdAt', created_at,
+        'updatedAt', updated_at
+      )
+      ORDER BY sort_order ASC
+    ), '[]'::jsonb)
+    FROM public.subscription_tiers
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.get_subscription_tier_list IS 'Get subscription tier metadata list (for dropdowns, management UI)';
+
+-- Create a new tier (clones AI limits from an existing tier)
+CREATE OR REPLACE FUNCTION public.create_subscription_tier(
+  p_tier text,
+  p_display_name text,
+  p_display_name_ar text,
+  p_clone_from text DEFAULT 'basic',
+  p_description text DEFAULT NULL,
+  p_description_ar text DEFAULT NULL,
+  p_icon text DEFAULT 'star',
+  p_color text DEFAULT 'blue',
+  p_sort_order integer DEFAULT NULL,
+  p_is_default boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_sort_order integer;
+BEGIN
+  -- Validate tier key format (lowercase, alphanumeric + underscore)
+  IF p_tier !~ '^[a-z][a-z0-9_]*$' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tier key must be lowercase alphanumeric with underscores, starting with a letter');
+  END IF;
+
+  -- Check if tier already exists
+  IF EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_tier) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tier already exists: ' || p_tier);
+  END IF;
+
+  -- Validate clone source exists
+  IF NOT EXISTS (SELECT 1 FROM public.subscription_ai_limits WHERE subscription_tier = p_clone_from) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Clone source tier not found: ' || p_clone_from);
+  END IF;
+
+  -- Auto-calculate sort_order if not provided
+  IF p_sort_order IS NULL THEN
+    SELECT COALESCE(MAX(sort_order), 0) + 1 INTO v_sort_order FROM public.subscription_tiers;
+  ELSE
+    v_sort_order := p_sort_order;
+  END IF;
+
+  -- If setting as default, unset previous default
+  IF p_is_default THEN
+    UPDATE public.subscription_tiers SET is_default = false WHERE is_default = true;
+  END IF;
+
+  -- Create tier metadata
+  INSERT INTO public.subscription_tiers (tier, display_name, display_name_ar, description, description_ar, icon, color, sort_order, is_default)
+  VALUES (p_tier, p_display_name, p_display_name_ar, p_description, p_description_ar, p_icon, p_color, v_sort_order, p_is_default);
+
+  -- Clone AI limits from source tier
+  INSERT INTO public.subscription_ai_limits (
+    subscription_tier,
+    messages_per_day, messages_per_month, ai_tokens_per_month,
+    messages_per_minute, messages_per_hour, cooldown_after_limit_seconds, contact_messages_per_day,
+    primary_ai_provider, fallback_enabled, model_temperature, max_response_tokens, max_input_message_length,
+    gemini_model, groq_model, openai_model, anthropic_model,
+    embedding_model, embedding_provider, fallback_provider_order,
+    base_system_prompt, system_prompt_language,
+    max_history_messages, max_context_chars, max_messages_per_session,
+    max_history_chars_per_message, recent_messages_to_keep, chars_per_token,
+    max_relevant_older_messages, relevance_threshold,
+    classification_temperature, summarization_temperature, analysis_temperature,
+    classification_max_tokens, summarization_max_tokens, analysis_max_tokens,
+    max_retries, initial_retry_delay_ms, key_cooldown_ms,
+    enable_conversation_state, enable_multi_problem_detection, enable_problem_refinement,
+    enable_entity_extraction, enable_intent_classification, enable_few_shot_learning,
+    enable_smart_context, enable_duplicate_detection, enable_structured_output,
+    enable_services, enable_conversation_summary, enable_customer_profile,
+    enable_business_hours_context, enable_knowledge_base, enable_ticket_creation, enable_human_handoff,
+    enable_category_context, enable_service_context, enable_district_context, enable_product_context,
+    kb_match_count, kb_match_threshold,
+    duplicate_check_hours_back, duplicate_similarity_threshold, duplicate_block_threshold, duplicate_block_hours,
+    max_services_in_context, max_districts_in_context, max_product_categories_in_context,
+    max_products_per_category_in_context, customer_profile_ticket_limit,
+    services_cache_ttl_ms, districts_cache_ttl_ms, products_cache_ttl_ms, multi_problem_cache_ttl_ms,
+    summary_max_chars, embedding_max_input_chars, multi_problem_confidence_threshold, min_messages_for_ticket_analysis,
+    content_filter_level, auto_escalate_after_turns, escalate_on_negative_sentiment,
+    allowed_channels, max_channels,
+    summary_cache_ttl_ms, category_cache_ttl_ms, entity_cache_ttl_ms,
+    state_cache_ttl_ms, profile_cache_ttl_ms, problem_cache_ttl_ms,
+    intent_cache_ttl_ms, examples_cache_ttl_ms, business_hours_cache_ttl_ms
+  )
+  SELECT
+    p_tier,
+    messages_per_day, messages_per_month, ai_tokens_per_month,
+    messages_per_minute, messages_per_hour, cooldown_after_limit_seconds, contact_messages_per_day,
+    primary_ai_provider, fallback_enabled, model_temperature, max_response_tokens, max_input_message_length,
+    gemini_model, groq_model, openai_model, anthropic_model,
+    embedding_model, embedding_provider, fallback_provider_order,
+    base_system_prompt, system_prompt_language,
+    max_history_messages, max_context_chars, max_messages_per_session,
+    max_history_chars_per_message, recent_messages_to_keep, chars_per_token,
+    max_relevant_older_messages, relevance_threshold,
+    classification_temperature, summarization_temperature, analysis_temperature,
+    classification_max_tokens, summarization_max_tokens, analysis_max_tokens,
+    max_retries, initial_retry_delay_ms, key_cooldown_ms,
+    enable_conversation_state, enable_multi_problem_detection, enable_problem_refinement,
+    enable_entity_extraction, enable_intent_classification, enable_few_shot_learning,
+    enable_smart_context, enable_duplicate_detection, enable_structured_output,
+    enable_services, enable_conversation_summary, enable_customer_profile,
+    enable_business_hours_context, enable_knowledge_base, enable_ticket_creation, enable_human_handoff,
+    enable_category_context, enable_service_context, enable_district_context, enable_product_context,
+    kb_match_count, kb_match_threshold,
+    duplicate_check_hours_back, duplicate_similarity_threshold, duplicate_block_threshold, duplicate_block_hours,
+    max_services_in_context, max_districts_in_context, max_product_categories_in_context,
+    max_products_per_category_in_context, customer_profile_ticket_limit,
+    services_cache_ttl_ms, districts_cache_ttl_ms, products_cache_ttl_ms, multi_problem_cache_ttl_ms,
+    summary_max_chars, embedding_max_input_chars, multi_problem_confidence_threshold, min_messages_for_ticket_analysis,
+    content_filter_level, auto_escalate_after_turns, escalate_on_negative_sentiment,
+    allowed_channels, max_channels,
+    summary_cache_ttl_ms, category_cache_ttl_ms, entity_cache_ttl_ms,
+    state_cache_ttl_ms, profile_cache_ttl_ms, problem_cache_ttl_ms,
+    intent_cache_ttl_ms, examples_cache_ttl_ms, business_hours_cache_ttl_ms
+  FROM public.subscription_ai_limits
+  WHERE subscription_tier = p_clone_from;
+
+  RETURN jsonb_build_object('success', true, 'tier', p_tier, 'clonedFrom', p_clone_from);
+END;
+$$;
+
+COMMENT ON FUNCTION public.create_subscription_tier IS 'Create a new subscription tier by cloning AI limits from an existing tier';
+
+-- Delete a subscription tier (block by default, allow with p_migrate_to)
+CREATE OR REPLACE FUNCTION public.delete_subscription_tier(
+  p_tier text,
+  p_migrate_to text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_tenant_count integer;
+  v_is_default boolean;
+BEGIN
+  -- Validate tier exists
+  IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_tier) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tier not found: ' || p_tier);
+  END IF;
+
+  -- Check if it's the default tier
+  SELECT is_default INTO v_is_default FROM public.subscription_tiers WHERE tier = p_tier;
+  IF v_is_default THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Cannot delete the default tier. Set another tier as default first.');
+  END IF;
+
+  -- Count tenants on this tier
+  SELECT COUNT(*) INTO v_tenant_count
+  FROM public.tenants
+  WHERE subscription_tier = p_tier AND status = 'active' AND deleted_at IS NULL;
+
+  -- Block if tenants exist and no migration target
+  IF v_tenant_count > 0 AND p_migrate_to IS NULL THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'Cannot delete tier with ' || v_tenant_count || ' active tenants. Specify p_migrate_to to migrate them.',
+      'tenantCount', v_tenant_count
+    );
+  END IF;
+
+  -- Validate migration target if specified
+  IF p_migrate_to IS NOT NULL THEN
+    IF p_migrate_to = p_tier THEN
+      RETURN jsonb_build_object('success', false, 'error', 'Cannot migrate to the same tier');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_migrate_to) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'Migration target tier not found: ' || p_migrate_to);
+    END IF;
+
+    -- Migrate tenants
+    UPDATE public.tenants
+    SET subscription_tier = p_migrate_to, updated_at = now()
+    WHERE subscription_tier = p_tier;
+  END IF;
+
+  -- Delete AI limits row
+  DELETE FROM public.subscription_ai_limits WHERE subscription_tier = p_tier;
+
+  -- Delete tier metadata
+  DELETE FROM public.subscription_tiers WHERE tier = p_tier;
+
+  RETURN jsonb_build_object('success', true, 'deletedTier', p_tier, 'migratedTenants', v_tenant_count, 'migratedTo', p_migrate_to);
+END;
+$$;
+
+COMMENT ON FUNCTION public.delete_subscription_tier IS 'Delete subscription tier — blocks if tenants exist unless p_migrate_to is specified';
+
+-- Update tier metadata (display name, icon, color, sort_order — NOT AI limits)
+CREATE OR REPLACE FUNCTION public.update_subscription_tier_metadata(
+  p_tier text,
+  p_settings jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_tier) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tier not found: ' || p_tier);
+  END IF;
+
+  -- If setting as default, unset previous default
+  IF (p_settings->>'isDefault')::boolean = true THEN
+    UPDATE public.subscription_tiers SET is_default = false WHERE is_default = true AND tier != p_tier;
+  END IF;
+
+  UPDATE public.subscription_tiers
+  SET
+    display_name = COALESCE(p_settings->>'displayName', display_name),
+    display_name_ar = COALESCE(p_settings->>'displayNameAr', display_name_ar),
+    description = CASE WHEN p_settings ? 'description' THEN p_settings->>'description' ELSE description END,
+    description_ar = CASE WHEN p_settings ? 'descriptionAr' THEN p_settings->>'descriptionAr' ELSE description_ar END,
+    icon = COALESCE(p_settings->>'icon', icon),
+    color = COALESCE(p_settings->>'color', color),
+    sort_order = COALESCE((p_settings->>'sortOrder')::integer, sort_order),
+    is_active = COALESCE((p_settings->>'isActive')::boolean, is_active),
+    is_default = COALESCE((p_settings->>'isDefault')::boolean, is_default),
+    updated_at = now()
+  WHERE tier = p_tier;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+COMMENT ON FUNCTION public.update_subscription_tier_metadata IS 'Update subscription tier display metadata (name, icon, color, sort order)';
+
+-- 8e: Fix create_tenant — validate tier exists in subscription_tiers instead of hardcoded list
+CREATE OR REPLACE FUNCTION public.create_tenant(
+  tenant_name text,
+  subdomain_input text,
+  tenant_mode text DEFAULT 'single',
+  subscription_tier_input text DEFAULT NULL
+)
+RETURNS TABLE(tenant_id uuid, schema_name text, success boolean, message text)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    new_tenant_id UUID;
+    schema_name_generated TEXT;
+    v_default_tier text;
+    v_actual_tier text;
+BEGIN
+    -- Validate inputs
+    IF tenant_name IS NULL OR LENGTH(tenant_name) < 2 THEN
+        RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, 'Tenant name must be at least 2 characters'::TEXT;
+        RETURN;
+    END IF;
+    
+    IF subdomain_input IS NULL OR subdomain_input !~ '^[a-z0-9]+([a-z0-9\-]*[a-z0-9])?$' THEN
+        RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, 'Invalid subdomain format'::TEXT;
+        RETURN;
+    END IF;
+
+    -- Resolve tier: use provided tier, or fall back to the default tier
+    IF subscription_tier_input IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = subscription_tier_input AND is_active = true) THEN
+            RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, ('Invalid or inactive subscription tier: ' || subscription_tier_input)::TEXT;
+            RETURN;
+        END IF;
+        v_actual_tier := subscription_tier_input;
+    ELSE
+        SELECT tier INTO v_default_tier FROM public.subscription_tiers WHERE is_default = true LIMIT 1;
+        IF v_default_tier IS NULL THEN
+            SELECT tier INTO v_default_tier FROM public.subscription_tiers WHERE is_active = true ORDER BY sort_order ASC LIMIT 1;
+        END IF;
+        IF v_default_tier IS NULL THEN
+            RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, 'No active subscription tiers available'::TEXT;
+            RETURN;
+        END IF;
+        v_actual_tier := v_default_tier;
+    END IF;
+    
+    -- Check if subdomain already exists
+    IF EXISTS (SELECT 1 FROM public.tenants WHERE subdomain = subdomain_input) THEN
+        RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, 'Subdomain already exists'::TEXT;
+        RETURN;
+    END IF;
+    
+    -- Generate schema name
+    schema_name_generated := 'tenant_' || replace(subdomain_input, '-', '_');
+    
+    -- Check if schema already exists
+    IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schemata.schema_name = schema_name_generated) THEN
+        RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, 'Schema already exists'::TEXT;
+        RETURN;
+    END IF;
+    
+    BEGIN
+        -- Create tenant record
+        INSERT INTO public.tenants (name, subdomain, schema_name, mode, subscription_tier)
+        VALUES (tenant_name, subdomain_input, schema_name_generated, tenant_mode, v_actual_tier)
+        RETURNING id INTO new_tenant_id;
+        
+        -- Clone template schema
+        PERFORM clone_schema('template', schema_name_generated);
+        
+        -- Add multi-tenant support if needed
+        IF tenant_mode = 'multi' THEN
+            PERFORM add_multi_tenant_support(schema_name_generated);
+        END IF;
+        
+        -- Return success
+        RETURN QUERY SELECT new_tenant_id, schema_name_generated, true, 'Tenant created successfully'::TEXT;
+        
+    EXCEPTION WHEN OTHERS THEN
+        -- Rollback on error
+        DELETE FROM public.tenants WHERE id = new_tenant_id;
+        PERFORM drop_schema_cascade(schema_name_generated);
+        
+        RETURN QUERY SELECT NULL::UUID, NULL::TEXT, false, SQLERRM;
+    END;
+END;
+$$;
+
+COMMENT ON FUNCTION public.create_tenant IS 'Create a new tenant with dynamic tier validation from subscription_tiers table';
+
+-- 8f: GRANTs for new functions and table
+GRANT SELECT ON public.subscription_tiers TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_subscription_tier_list TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_subscription_tier TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_subscription_tier TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_subscription_tier_metadata TO authenticated;
 
 -- ============================================================
 -- ROLLBACK SCRIPT (keep commented for reference)

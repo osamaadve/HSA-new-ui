@@ -1,4 +1,4 @@
-export type SubscriptionTier = "starter" | "professional" | "enterprise"
+export type SubscriptionTier = string
 export type TenantStatus = "active" | "suspended" | "inactive"
 
 export interface TenantSettings {

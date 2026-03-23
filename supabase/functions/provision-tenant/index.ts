@@ -11,7 +11,7 @@ interface TenantProvisionRequest {
   subdomain: string
   admin_email: string
   mode?: 'single' | 'multi'
-  subscription_tier?: 'basic' | 'professional' | 'enterprise'
+  subscription_tier?: string
   settings?: Record<string, any>
 }
 

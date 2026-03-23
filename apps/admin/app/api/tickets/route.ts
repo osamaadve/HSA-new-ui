@@ -124,8 +124,8 @@ export const POST = withAuthenticatedContext(async (request, context) => {
       requester_id,
       assignee_id,
       team_id: inputTeamId,
-      district_id,           // NEW: Civil Services district
-      service_catalog_id,    // NEW: Civil Services service
+      district_id,           // NEW: Services district
+      service_catalog_id,    // NEW: Services service
       source = 'web',
       tags = [],
       metadata = {}
@@ -244,8 +244,8 @@ export const POST = withAuthenticatedContext(async (request, context) => {
         requester_id: finalRequesterId,
         assignee_id: assignee_id || null,
         team_id: finalTeamId || null,
-        district_id: district_id || null,           // NEW: Civil Services district
-        service_catalog_id: service_catalog_id || null,  // NEW: Civil Services service
+        district_id: district_id || null,           // NEW: Services district
+        service_catalog_id: service_catalog_id || null,  // NEW: Services service
         source,
         tags,
         metadata: {

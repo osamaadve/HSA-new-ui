@@ -102,7 +102,7 @@ export const POST = withManagerContext(async (request, context) => {
       name,
       role = 'customer',
       team_id,
-      district_id,  // NEW: Civil Services district
+      district_id,  // NEW: Services district
       password,
       phone,
       settings = {}
@@ -148,7 +148,7 @@ export const POST = withManagerContext(async (request, context) => {
         name: name.trim(),
         role,
         team_id: team_id || null,
-        district_id: district_id || null,  // NEW: Civil Services district
+        district_id: district_id || null,  // NEW: Services district
         phone: phone || null,
         settings: {
           ...settings,

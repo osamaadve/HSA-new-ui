@@ -70,7 +70,7 @@ interface Ticket {
     requester_name?: string
     team_id?: string
     team_name?: string
-    // Civil Services fields
+    // Services fields
     district_id?: string
     district_name?: string
     service_catalog_id?: string

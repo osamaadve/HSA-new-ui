@@ -1,8 +1,11 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useForm, type Resolver } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { Tenant } from "@/lib/types/tenant"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
+import { credentialAddSchema, credentialEditSchema, type CredentialAddFormValues, type CredentialEditFormValues } from "@/lib/validations/ai-settings"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -14,7 +17,15 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+    FormDescription,
+} from "@/components/ui/form"
 import {
     Select,
     SelectContent,
@@ -49,6 +60,7 @@ import {
     CheckCircle2,
     XCircle,
     RefreshCw,
+    Pencil,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 
@@ -68,10 +80,12 @@ interface Credential {
     monthlyTokenLimit: number | null
     requestsToday: number
     requestsThisHour: number
-    tokensThisMonth: number
+    tokensUsedThisMonth: number
     lastUsedAt: string | null
     lastFailedAt: string | null
     failureCount: number
+    cooldownUntil: string | null
+    allowedModels: string[] | null
     createdAt: string
 }
 
@@ -99,18 +113,32 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
     const [credentials, setCredentials] = useState<Credential[]>([])
     const [addDialogOpen, setAddDialogOpen] = useState(false)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+    const [editDialogOpen, setEditDialogOpen] = useState(false)
     const [selectedCredential, setSelectedCredential] = useState<Credential | null>(null)
     const [saving, setSaving] = useState(false)
 
-    // New credential form state
-    const [newCredential, setNewCredential] = useState({
-        provider: "gemini",
-        apiKey: "",
-        keyName: "",
-        priority: 1,
-        dailyLimit: "",
-        hourlyLimit: "",
-        monthlyTokenLimit: "",
+    const addForm = useForm<CredentialAddFormValues>({
+        resolver: zodResolver(credentialAddSchema) as Resolver<CredentialAddFormValues>,
+        defaultValues: {
+            provider: "gemini",
+            apiKey: "",
+            keyName: null,
+            priority: 1,
+            dailyLimit: null,
+            hourlyLimit: null,
+            monthlyTokenLimit: null,
+        },
+    })
+
+    const editForm = useForm<CredentialEditFormValues>({
+        resolver: zodResolver(credentialEditSchema) as Resolver<CredentialEditFormValues>,
+        defaultValues: {
+            keyName: null,
+            priority: 1,
+            dailyLimit: null,
+            hourlyLimit: null,
+            monthlyTokenLimit: null,
+        },
     })
 
     const fetchCredentials = useCallback(async () => {
@@ -135,30 +163,13 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
         fetchCredentials()
     }, [fetchCredentials])
 
-    const handleAddCredential = async () => {
-        if (!newCredential.apiKey || !newCredential.provider) {
-            toast({
-                title: "خطأ",
-                description: "يرجى إدخال المزود ومفتاح API",
-                variant: "destructive",
-            })
-            return
-        }
-
+    const handleAddCredential = async (values: CredentialAddFormValues) => {
         setSaving(true)
         try {
             const response = await fetch(`/api/tenants/${tenant.id}/ai-credentials`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    provider: newCredential.provider,
-                    apiKey: newCredential.apiKey,
-                    keyName: newCredential.keyName || null,
-                    priority: newCredential.priority,
-                    dailyLimit: newCredential.dailyLimit ? parseInt(newCredential.dailyLimit) : null,
-                    hourlyLimit: newCredential.hourlyLimit ? parseInt(newCredential.hourlyLimit) : null,
-                    monthlyTokenLimit: newCredential.monthlyTokenLimit ? parseInt(newCredential.monthlyTokenLimit) : null,
-                }),
+                body: JSON.stringify(values),
             })
 
             if (!response.ok) throw new Error("Failed to add")
@@ -169,15 +180,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             })
 
             setAddDialogOpen(false)
-            setNewCredential({
-                provider: "gemini",
-                apiKey: "",
-                keyName: "",
-                priority: 1,
-                dailyLimit: "",
-                hourlyLimit: "",
-                monthlyTokenLimit: "",
-            })
+            addForm.reset()
             await fetchCredentials()
         } catch {
             toast({
@@ -249,6 +252,54 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
         } finally {
             setSaving(false)
         }
+    }
+
+    const handleEditCredential = async (values: CredentialEditFormValues) => {
+        if (!selectedCredential) return
+
+        setSaving(true)
+        try {
+            const response = await fetch(
+                `/api/tenants/${tenant.id}/ai-credentials/${selectedCredential.id}`,
+                {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(values),
+                }
+            )
+
+            if (!response.ok) throw new Error("Failed to update")
+
+            toast({
+                title: "تم التحديث",
+                description: "تم تحديث مفتاح API بنجاح",
+            })
+
+            setEditDialogOpen(false)
+            setSelectedCredential(null)
+            await fetchCredentials()
+        } catch {
+            toast({
+                title: "خطأ",
+                description: "فشل في تحديث مفتاح API",
+                variant: "destructive",
+            })
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const openEditDialog = (credential: Credential) => {
+        setSelectedCredential(credential)
+        editForm.reset({
+            keyName: credential.keyName || null,
+            priority: credential.priority,
+            dailyLimit: credential.dailyRequestLimit,
+            hourlyLimit: credential.hourlyRequestLimit,
+            monthlyTokenLimit: credential.monthlyTokenLimit,
+            allowedModels: credential.allowedModels || null,
+        })
+        setEditDialogOpen(true)
     }
 
     if (loading) {
@@ -364,14 +415,22 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                         <div className="text-muted-foreground">الساعة</div>
                                     </div>
                                     <div className="text-center p-2 bg-muted rounded">
-                                        <div className="font-bold">{credential.tokensThisMonth.toLocaleString()}</div>
+                                        <div className="font-bold">{credential.tokensUsedThisMonth.toLocaleString()}</div>
                                         <div className="text-muted-foreground">توكن/شهر</div>
                                     </div>
                                 </div>
 
                                 {/* Actions */}
                                 {canEdit && (
-                                    <div className="flex justify-end pt-2">
+                                    <div className="flex justify-end gap-2 pt-2">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => openEditDialog(credential)}
+                                        >
+                                            <Pencil className="h-4 w-4 ml-1" />
+                                            تعديل
+                                        </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
@@ -403,7 +462,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             )}
 
             {/* Add Credential Dialog */}
-            <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+            <Dialog open={addDialogOpen} onOpenChange={(open) => { setAddDialogOpen(open); if (!open) addForm.reset() }}>
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle>إضافة مفتاح API</DialogTitle>
@@ -412,90 +471,152 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="space-y-4 py-4">
-                        <div className="grid gap-2">
-                            <Label>المزود</Label>
-                            <Select
-                                value={newCredential.provider}
-                                onValueChange={(v) => setNewCredential({ ...newCredential, provider: v })}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="gemini">Google Gemini</SelectItem>
-                                    <SelectItem value="groq">Groq (Llama)</SelectItem>
-                                    <SelectItem value="openai">OpenAI</SelectItem>
-                                    <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
-                                    <SelectItem value="embedding">Embedding Provider</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label>مفتاح API</Label>
-                            <Input
-                                type="password"
-                                placeholder="sk-..."
-                                value={newCredential.apiKey}
-                                onChange={(e) => setNewCredential({ ...newCredential, apiKey: e.target.value })}
+                    <Form {...addForm}>
+                        <form onSubmit={addForm.handleSubmit(handleAddCredential)} className="space-y-4 py-4">
+                            <FormField
+                                control={addForm.control}
+                                name="provider"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>المزود</FormLabel>
+                                        <Select value={field.value} onValueChange={field.onChange}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="gemini">Google Gemini</SelectItem>
+                                                <SelectItem value="groq">Groq (Llama)</SelectItem>
+                                                <SelectItem value="openai">OpenAI</SelectItem>
+                                                <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
+                                                <SelectItem value="embedding">Embedding Provider</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                        </div>
 
-                        <div className="grid gap-2">
-                            <Label>اسم المفتاح (اختياري)</Label>
-                            <Input
-                                placeholder="مفتاح الإنتاج"
-                                value={newCredential.keyName}
-                                onChange={(e) => setNewCredential({ ...newCredential, keyName: e.target.value })}
+                            <FormField
+                                control={addForm.control}
+                                name="apiKey"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>مفتاح API</FormLabel>
+                                        <FormControl>
+                                            <Input type="password" placeholder="sk-..." {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                        </div>
 
-                        <div className="grid gap-2">
-                            <Label>الأولوية</Label>
-                            <Input
-                                type="number"
-                                min={1}
-                                max={10}
-                                value={newCredential.priority}
-                                onChange={(e) => setNewCredential({ ...newCredential, priority: parseInt(e.target.value) || 1 })}
+                            <FormField
+                                control={addForm.control}
+                                name="keyName"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>اسم المفتاح (اختياري)</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="مفتاح الإنتاج" {...field} value={field.value ?? ""} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                            <p className="text-xs text-muted-foreground">
-                                المفاتيح ذات الأولوية الأقل تُستخدم أولاً
-                            </p>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="grid gap-2">
-                                <Label>حد يومي</Label>
-                                <Input
-                                    type="number"
-                                    placeholder="غير محدود"
-                                    value={newCredential.dailyLimit}
-                                    onChange={(e) => setNewCredential({ ...newCredential, dailyLimit: e.target.value })}
+                            <FormField
+                                control={addForm.control}
+                                name="priority"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>الأولوية</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" min={1} max={10} {...field} onChange={(e) => field.onChange(e.target.value)} />
+                                        </FormControl>
+                                        <FormDescription>المفاتيح ذات الأولوية الأقل تُستخدم أولاً</FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                    control={addForm.control}
+                                    name="dailyLimit"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>حد يومي</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={addForm.control}
+                                    name="hourlyLimit"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>حد ساعي</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
                                 />
                             </div>
-                            <div className="grid gap-2">
-                                <Label>حد ساعي</Label>
-                                <Input
-                                    type="number"
-                                    placeholder="غير محدود"
-                                    value={newCredential.hourlyLimit}
-                                    onChange={(e) => setNewCredential({ ...newCredential, hourlyLimit: e.target.value })}
-                                />
-                            </div>
-                        </div>
-                    </div>
 
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
-                            إلغاء
-                        </Button>
-                        <Button onClick={handleAddCredential} disabled={saving}>
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
-                            إضافة
-                        </Button>
-                    </DialogFooter>
+                            <FormField
+                                control={addForm.control}
+                                name="monthlyTokenLimit"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>حد التوكنات الشهري</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={addForm.control}
+                                name="allowedModels"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>النماذج المسموحة</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="الكل (اتركه فارغًا)"
+                                                value={(field.value || []).join(", ")}
+                                                onChange={(e) => {
+                                                    const val = e.target.value
+                                                    field.onChange(val ? val.split(",").map(s => s.trim()).filter(Boolean) : null)
+                                                }}
+                                            />
+                                        </FormControl>
+                                        <FormDescription>أسماء النماذج المسموحة مفصولة بفاصلة (فارغ = الكل)</FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setAddDialogOpen(false)}>
+                                    إلغاء
+                                </Button>
+                                <Button type="submit" disabled={saving}>
+                                    {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                    إضافة
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
 
@@ -520,6 +641,137 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* Edit Credential Dialog */}
+            <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>تعديل مفتاح API</DialogTitle>
+                        <DialogDescription>
+                            تعديل إعدادات المفتاح (لا يمكن تغيير المفتاح نفسه)
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {selectedCredential && (
+                        <Form {...editForm}>
+                            <form onSubmit={editForm.handleSubmit(handleEditCredential)} className="space-y-4 py-4">
+                                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                                    <Badge className={PROVIDER_COLORS[selectedCredential.provider]}>
+                                        {PROVIDER_LABELS[selectedCredential.provider]}
+                                    </Badge>
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                        {selectedCredential.keyHint}
+                                    </span>
+                                </div>
+
+                                <FormField
+                                    control={editForm.control}
+                                    name="keyName"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>اسم المفتاح</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="مفتاح الإنتاج" {...field} value={field.value ?? ""} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={editForm.control}
+                                    name="priority"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>الأولوية</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" min={1} max={10} {...field} onChange={(e) => field.onChange(e.target.value)} />
+                                            </FormControl>
+                                            <FormDescription>المفاتيح ذات الأولوية الأقل تُستخدم أولاً</FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField
+                                        control={editForm.control}
+                                        name="dailyLimit"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>حد يومي</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={editForm.control}
+                                        name="hourlyLimit"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>حد ساعي</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+
+                                <FormField
+                                    control={editForm.control}
+                                    name="monthlyTokenLimit"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>حد التوكنات الشهري</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" placeholder="غير محدود" {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={editForm.control}
+                                    name="allowedModels"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>النماذج المسموحة</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    placeholder="الكل (اتركه فارغًا)"
+                                                    value={(field.value || []).join(", ")}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value
+                                                        field.onChange(val ? val.split(",").map(s => s.trim()).filter(Boolean) : null)
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormDescription>أسماء النماذج المسموحة مفصولة بفاصلة (فارغ = الكل)</FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <DialogFooter>
+                                    <Button type="button" variant="outline" onClick={() => setEditDialogOpen(false)}>
+                                        إلغاء
+                                    </Button>
+                                    <Button type="submit" disabled={saving}>
+                                        {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                        حفظ التغييرات
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

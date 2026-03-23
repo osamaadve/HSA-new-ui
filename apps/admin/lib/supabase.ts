@@ -65,7 +65,7 @@ export interface Database {
           mode: 'single' | 'multi'
           status: 'active' | 'suspended' | 'archived'
           limits: Record<string, unknown>
-          subscription_tier: 'basic' | 'professional' | 'enterprise'
+          subscription_tier: string
           settings: Record<string, unknown>
           features: Record<string, unknown>
           created_at: string
@@ -79,7 +79,7 @@ export interface Database {
           mode?: 'single' | 'multi'
           status?: 'active' | 'suspended' | 'archived'
           limits?: Record<string, unknown>
-          subscription_tier?: 'basic' | 'professional' | 'enterprise'
+          subscription_tier?: string
           settings?: Record<string, unknown>
           features?: Record<string, unknown>
           created_at?: string
@@ -93,7 +93,7 @@ export interface Database {
           mode?: 'single' | 'multi'
           status?: 'active' | 'suspended' | 'archived'
           limits?: Record<string, unknown>
-          subscription_tier?: 'basic' | 'professional' | 'enterprise'
+          subscription_tier?: string
           settings?: Record<string, unknown>
           features?: Record<string, unknown>
           created_at?: string

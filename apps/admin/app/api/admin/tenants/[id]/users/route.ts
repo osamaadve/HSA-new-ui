@@ -237,7 +237,7 @@ export const POST = withPermissionCheck(
       team_id: validated.team_id || null,
       avatar_url: validated.avatar_url || null,
       is_active: validated.is_active,
-      district_id: validated.district_id || null  // NEW: Civil Services district
+      district_id: validated.district_id || null  // NEW: Services district
     }
     
     // Call the database function to create tenant user

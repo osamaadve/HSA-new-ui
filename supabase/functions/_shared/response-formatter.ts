@@ -9,7 +9,9 @@
 import { 
   ChannelType, 
   getChannelConfig,
-  EmojiFrequency 
+  getChannelConfigWithOverrides,
+  EmojiFrequency,
+  type ChannelConfigOverrides,
 } from './channel-types.ts'
 
 // ============================================================
@@ -269,14 +271,16 @@ export function addContextualEmoji(
 // ============================================================
 
 /**
- * Format response for specific channel
+ * Format response for specific channel.
+ * When channelOverrides is provided, DB ChannelSettings are merged on top of platform defaults.
  */
 export function formatResponseForChannel(
   response: string,
   channel: ChannelType,
-  options: FormatterOptions = {}
+  options: FormatterOptions = {},
+  channelOverrides?: ChannelConfigOverrides
 ): FormattedResponse {
-  const config = getChannelConfig(channel)
+  const config = getChannelConfigWithOverrides(channel, channelOverrides)
   const maxLength = config.maxMessageLength
   const originalLength = response.length
   

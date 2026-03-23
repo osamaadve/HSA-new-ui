@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
@@ -22,7 +21,7 @@ interface TenantProvisioningResult {
 const createTenantSchema = z.object({
   name: z.string().min(2).max(100),
   subdomain: z.string().min(3).max(50).regex(/^[a-z0-9-]+$/),
-  plan: z.enum(['starter', 'professional', 'enterprise']),
+  plan: z.string().min(1).max(50),
   owner_email: z.string().email(),
   owner_name: z.string().min(2).max(100),
   company_size: z.string().optional(),
@@ -96,7 +95,7 @@ export const GET = withPermissionCheck(
  */
 export const POST = withPermissionCheck(
   'tenants.create',
-  async (request, { admin, supabase }) => {
+  async (request, {supabase }) => {
     const startTime = Date.now()
     
     try {

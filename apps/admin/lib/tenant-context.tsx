@@ -216,57 +216,20 @@ export function TenantProvider({ children, initialTenant }: TenantProviderProps)
   const isFeatureEnabled = useCallback((feature: string): boolean => {
     if (!tenant) return false
     
-    // Check if feature is explicitly enabled
+    // Feature availability is determined by tenant.features (set by tier assignment in DB)
+    // No hardcoded tier-to-feature mapping — tiers are dynamic
     if (tenant.features[feature] === true) return true
     if (tenant.features[feature] === false) return false
     
-    // Check based on subscription tier
-    const tierFeatures = {
-      basic: [
-        'tickets',
-        'users',
-        'teams'
-      ],
-      professional: [
-        'tickets',
-        'users', 
-        'teams',
-        'file_upload',
-        'ai_chat',
-        'api_access'
-      ],
-      enterprise: [
-        'tickets',
-        'users',
-        'teams', 
-        'file_upload',
-        'ai_chat',
-        'api_access',
-        'white_label',
-        'custom_domain',
-        'sla_automation'
-      ]
-    }
-
-    const tierLevel = tenant.subscription_tier as keyof typeof tierFeatures
-    return tierFeatures[tierLevel]?.includes(feature) || false
+    return false
   }, [tenant])
 
   const canAccessFeature = useCallback((feature: string, userRole?: string): boolean => {
     if (!tenant) return false
     
-    // Check if feature is enabled first
-    const featureEnabled = (() => {
-      if (tenant.features[feature] === true) return true
-      if (tenant.features[feature] === false) return false
-      const tierFeatures = {
-        basic: ['tickets', 'users', 'teams'],
-        professional: ['tickets', 'users', 'teams', 'file_upload', 'ai_chat', 'api_access'],
-        enterprise: ['tickets', 'users', 'teams', 'file_upload', 'ai_chat', 'api_access', 'white_label', 'custom_domain', 'sla_automation']
-      }
-      const tierLevel = tenant.subscription_tier as keyof typeof tierFeatures
-      return tierFeatures[tierLevel]?.includes(feature) || false
-    })()
+    // Check if feature is enabled (from tenant.features set by tier assignment in DB)
+    // No hardcoded tier-to-feature mapping — tiers are dynamic
+    const featureEnabled = tenant.features[feature] === true
     
     if (!featureEnabled) return false
     

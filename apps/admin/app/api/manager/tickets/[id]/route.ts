@@ -135,7 +135,7 @@ export const GET = withManagerContext(async (
       needs_manager_review: ticket.needs_manager_review || false,
       manager_review_reason: ticket.manager_review_reason || null,
 
-      // NEW: Civil Services fields
+      // NEW: Services fields
       district_id: ticket.district_id || null,
       district_name: ticket.district?.name_ar || ticket.district_name || null,
       service_catalog_id: ticket.service_catalog_id || null,

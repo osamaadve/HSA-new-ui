@@ -186,21 +186,22 @@ export async function getTenantFeatures(): Promise<string[]> {
   try {
     const claims = await getTenantClaims()
     
-    if (!claims?.subscription_tier) {
-      return ['basic']
+    if (!claims) {
+      return []
     }
 
-    // Define features by subscription tier
-    const tierFeatures: Record<string, string[]> = {
-      basic: ['tickets', 'users', 'basic_analytics'],
-      professional: ['tickets', 'users', 'analytics', 'teams', 'sla_management', 'automation'],
-      enterprise: ['tickets', 'users', 'advanced_analytics', 'teams', 'sla_management', 'automation', 'api_access', 'custom_integrations']
+    // Features come from tenant claims (set by tier assignment in DB)
+    // No hardcoded tier-to-feature mapping — tiers are dynamic
+    if (claims.features && typeof claims.features === 'object') {
+      return Object.entries(claims.features)
+        .filter(([, enabled]) => enabled === true)
+        .map(([feature]) => feature)
     }
 
-    return tierFeatures[claims.subscription_tier] || tierFeatures.basic
+    return []
   } catch (error) {
     console.error('Error getting tenant features:', error)
-    return ['basic']
+    return []
   }
 }
 

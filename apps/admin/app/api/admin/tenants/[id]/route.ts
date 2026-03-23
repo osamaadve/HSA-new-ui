@@ -1,6 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
 import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
@@ -8,7 +6,7 @@ import { z } from 'zod'
 const updateTenantSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   status: z.enum(['active', 'suspended', 'archived']).optional(),
-  subscription_tier: z.enum(['starter', 'professional', 'enterprise']).optional(),
+  subscription_tier: z.string().min(1).max(50).optional(),
   settings: z.record(z.unknown()).optional(),
   features: z.record(z.unknown()).optional(),
 })

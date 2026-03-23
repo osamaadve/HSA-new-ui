@@ -9,7 +9,7 @@
  * - get_ai_channel_settings(tenant_id, channel_type)
  * - check_ai_quota(tenant_id)
  * - increment_ai_usage(...)
- * - get_tenant_api_key(tenant_id, provider)
+ * - get_tenant_api_key(tenant_id, provider, model)
  * - mark_credential_failed(credential_id, cooldown_ms)
  */
 
@@ -18,7 +18,7 @@
 // ============================================================
 
 export interface TenantAILimits {
-  subscriptionTier: 'free' | 'basic' | 'pro' | 'enterprise'
+  subscriptionTier: string
   
   // Quotas (null = unlimited)
   messagesPerDay: number | null
@@ -88,6 +88,10 @@ export interface TenantAILimits {
   intentCacheTtlMs: number
   examplesCacheTtlMs: number
   businessHoursCacheTtlMs: number
+  servicesCacheTtlMs: number
+  districtsCacheTtlMs: number
+  productsCacheTtlMs: number
+  multiProblemCacheTtlMs: number
   
   // Feature toggles
   enableConversationState: boolean
@@ -99,13 +103,41 @@ export interface TenantAILimits {
   enableSmartContext: boolean
   enableDuplicateDetection: boolean
   enableStructuredOutput: boolean
-  enableCivilServices: boolean
+  enableServices: boolean
   enableConversationSummary: boolean
   enableCustomerProfile: boolean
   enableBusinessHoursContext: boolean
   enableKnowledgeBase: boolean
   enableTicketCreation: boolean
   enableHumanHandoff: boolean
+  // Context feature toggles (Phase 1)
+  enableCategoryContext: boolean
+  enableServiceContext: boolean
+  enableDistrictContext: boolean
+  enableProductContext: boolean
+  
+  // Knowledge Base search params
+  kbMatchCount: number
+  kbMatchThreshold: number
+  
+  // Duplicate detection params
+  duplicateCheckHoursBack: number
+  duplicateSimilarityThreshold: number
+  duplicateBlockThreshold: number
+  duplicateBlockHours: number
+  
+  // Context display limits
+  maxServicesInContext: number
+  maxDistrictsInContext: number
+  maxProductCategoriesInContext: number
+  maxProductsPerCategoryInContext: number
+  customerProfileTicketLimit: number
+  
+  // Other config
+  summaryMaxChars: number
+  embeddingMaxInputChars: number
+  multiProblemConfidenceThreshold: number
+  minMessagesForTicketAnalysis: number
   
   // Safety
   contentFilterLevel: 'off' | 'standard' | 'strict'
@@ -207,6 +239,7 @@ export interface QuotaCheckResult {
   used?: number
   dailyRemaining?: number | null
   monthlyRemaining?: number | null
+  tokensRemaining?: number | null
   suspendedUntil?: string
 }
 
@@ -217,38 +250,37 @@ export interface ApiKeyResult {
   reason?: string
 }
 
+export interface FeatureToggles {
+  conversationState: boolean
+  multiProblemDetection: boolean
+  problemRefinement: boolean
+  entityExtraction: boolean
+  intentClassification: boolean
+  fewShotLearning: boolean
+  smartContext: boolean
+  duplicateDetection: boolean
+  structuredOutput: boolean
+  services: boolean
+  conversationSummary: boolean
+  customerProfile: boolean
+  businessHoursContext: boolean
+  knowledgeBase: boolean
+  ticketCreation: boolean
+  humanHandoff: boolean
+  categoryContext: boolean
+  serviceContext: boolean
+  districtContext: boolean
+  productContext: boolean
+}
+
 export interface AIConfig {
-  // Limits
   limits: TenantAILimits
-  
-  // Channel settings
   channel: ChannelSettings
-  
-  // Computed values for easy access
   provider: string
   model: string
   temperature: number
   maxTokens: number
-  
-  // Feature toggles object for easy checking
-  features: {
-    conversationState: boolean
-    multiProblemDetection: boolean
-    problemRefinement: boolean
-    entityExtraction: boolean
-    intentClassification: boolean
-    fewShotLearning: boolean
-    smartContext: boolean
-    duplicateDetection: boolean
-    structuredOutput: boolean
-    civilServices: boolean
-    conversationSummary: boolean
-    customerProfile: boolean
-    businessHoursContext: boolean
-    knowledgeBase: boolean
-    ticketCreation: boolean
-    humanHandoff: boolean
-  }
+  features: FeatureToggles
 }
 
 // ============================================================
@@ -265,13 +297,94 @@ interface CachedChannelSettings {
   timestamp: number
 }
 
+export interface GlobalProviderConfig {
+  provider: string
+  isEnabled: boolean
+  isDefaultFallback: boolean
+  apiBaseUrl: string | null
+  apiVersion: string | null
+  defaultChatModel: string
+  defaultEmbeddingModel: string | null
+  availableModels: string[]
+}
+
+interface CachedGlobalProviders {
+  providers: GlobalProviderConfig[]
+  timestamp: number
+}
+
 const SETTINGS_CACHE = new Map<string, CachedSettings>()
 const CHANNEL_SETTINGS_CACHE = new Map<string, CachedChannelSettings>()
+let GLOBAL_PROVIDERS_CACHE: CachedGlobalProviders | null = null
 const SETTINGS_CACHE_TTL_MS = 60 * 1000 // 1 minute cache
+const GLOBAL_PROVIDERS_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes (rarely changes)
 
 // ============================================================
 // Main Functions
 // ============================================================
+
+/**
+ * Load global AI provider settings (with caching).
+ * Returns platform-wide provider configuration including enabled status and available models.
+ */
+export async function loadGlobalProviders(
+  supabase: any
+): Promise<GlobalProviderConfig[]> {
+  const now = Date.now()
+  if (GLOBAL_PROVIDERS_CACHE && (now - GLOBAL_PROVIDERS_CACHE.timestamp) < GLOBAL_PROVIDERS_CACHE_TTL_MS) {
+    return GLOBAL_PROVIDERS_CACHE.providers
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_global_ai_providers')
+    if (error || !data) {
+      console.warn('Failed to load global AI providers:', error?.message)
+      return GLOBAL_PROVIDERS_CACHE?.providers ?? []
+    }
+
+    const providers: GlobalProviderConfig[] = (Array.isArray(data) ? data : []).map((p: any) => ({
+      provider: p.provider,
+      isEnabled: p.isEnabled ?? true,
+      isDefaultFallback: p.isDefaultFallback ?? false,
+      apiBaseUrl: p.apiBaseUrl ?? null,
+      apiVersion: p.apiVersion ?? null,
+      defaultChatModel: p.defaultChatModel,
+      defaultEmbeddingModel: p.defaultEmbeddingModel ?? null,
+      availableModels: p.availableModels ?? [],
+    }))
+
+    GLOBAL_PROVIDERS_CACHE = { providers, timestamp: now }
+    return providers
+  } catch (err) {
+    console.error('Error loading global AI providers:', err)
+    return GLOBAL_PROVIDERS_CACHE?.providers ?? []
+  }
+}
+
+/**
+ * Check if a provider is globally enabled
+ */
+export function isProviderEnabled(providers: GlobalProviderConfig[], providerName: string): boolean {
+  const p = providers.find(g => g.provider === providerName)
+  return p?.isEnabled ?? true // default to enabled if not found
+}
+
+/**
+ * Check if a model is in the global available models list for its provider
+ */
+export function isModelAvailable(providers: GlobalProviderConfig[], providerName: string, modelName: string): boolean {
+  const p = providers.find(g => g.provider === providerName)
+  if (!p || p.availableModels.length === 0) return true // no restrictions
+  return p.availableModels.includes(modelName)
+}
+
+/**
+ * Get API base URL from global settings (overrides hardcoded URLs)
+ */
+export function getProviderBaseUrl(providers: GlobalProviderConfig[], providerName: string): string | null {
+  const p = providers.find(g => g.provider === providerName)
+  return p?.apiBaseUrl ?? null
+}
 
 /**
  * Load tenant AI limits (with caching)
@@ -379,6 +492,10 @@ export async function loadTenantAILimits(
       intentCacheTtlMs: data.intentCacheTtlMs || 300000,
       examplesCacheTtlMs: data.examplesCacheTtlMs || 900000,
       businessHoursCacheTtlMs: data.businessHoursCacheTtlMs || 900000,
+      servicesCacheTtlMs: data.servicesCacheTtlMs || 900000,
+      districtsCacheTtlMs: data.districtsCacheTtlMs || 1800000,
+      productsCacheTtlMs: data.productsCacheTtlMs || 900000,
+      multiProblemCacheTtlMs: data.multiProblemCacheTtlMs || 1800000,
       
       // Feature toggles
       enableConversationState: data.enableConversationState ?? true,
@@ -390,13 +507,41 @@ export async function loadTenantAILimits(
       enableSmartContext: data.enableSmartContext ?? false,
       enableDuplicateDetection: data.enableDuplicateDetection ?? true,
       enableStructuredOutput: data.enableStructuredOutput ?? true,
-      enableCivilServices: data.enableCivilServices ?? false,
+      enableServices: data.enableServices ?? false,
       enableConversationSummary: data.enableConversationSummary ?? true,
       enableCustomerProfile: data.enableCustomerProfile ?? true,
       enableBusinessHoursContext: data.enableBusinessHoursContext ?? true,
       enableKnowledgeBase: data.enableKnowledgeBase ?? true,
       enableTicketCreation: data.enableTicketCreation ?? true,
       enableHumanHandoff: data.enableHumanHandoff ?? true,
+      // Context feature toggles (Phase 1)
+      enableCategoryContext: data.enableCategoryContext ?? true,
+      enableServiceContext: data.enableServiceContext ?? true,
+      enableDistrictContext: data.enableDistrictContext ?? false,
+      enableProductContext: data.enableProductContext ?? true,
+      
+      // KB search params
+      kbMatchCount: data.kbMatchCount || 5,
+      kbMatchThreshold: parseFloat(data.kbMatchThreshold) || 0.70,
+      
+      // Duplicate detection params
+      duplicateCheckHoursBack: data.duplicateCheckHoursBack || 24,
+      duplicateSimilarityThreshold: parseFloat(data.duplicateSimilarityThreshold) || 0.40,
+      duplicateBlockThreshold: parseFloat(data.duplicateBlockThreshold) || 0.60,
+      duplicateBlockHours: data.duplicateBlockHours || 2,
+      
+      // Context display limits
+      maxServicesInContext: data.maxServicesInContext || 15,
+      maxDistrictsInContext: data.maxDistrictsInContext || 20,
+      maxProductCategoriesInContext: data.maxProductCategoriesInContext || 10,
+      maxProductsPerCategoryInContext: data.maxProductsPerCategoryInContext || 8,
+      customerProfileTicketLimit: data.customerProfileTicketLimit || 5,
+      
+      // Other config
+      summaryMaxChars: data.summaryMaxChars || 500,
+      embeddingMaxInputChars: data.embeddingMaxInputChars || 2000,
+      multiProblemConfidenceThreshold: parseFloat(data.multiProblemConfidenceThreshold) || 0.30,
+      minMessagesForTicketAnalysis: data.minMessagesForTicketAnalysis || 3,
       
       // Safety
       contentFilterLevel: data.contentFilterLevel || 'standard',
@@ -573,6 +718,7 @@ export async function checkQuota(
       used: data?.used,
       dailyRemaining: data?.dailyRemaining,
       monthlyRemaining: data?.monthlyRemaining,
+      tokensRemaining: data?.tokensRemaining,
       suspendedUntil: data?.suspendedUntil,
     }
     
@@ -628,12 +774,14 @@ export async function incrementUsage(
 export async function getApiKey(
   supabase: any,
   tenantId: string,
-  provider: string
+  provider: string,
+  model?: string
 ): Promise<ApiKeyResult> {
   try {
     const { data, error } = await supabase.rpc('get_tenant_api_key', {
       p_tenant_id: tenantId,
-      p_provider: provider
+      p_provider: provider,
+      p_model: model || null,
     })
     
     if (error) {
@@ -669,6 +817,61 @@ export async function markCredentialFailed(
     })
   } catch (err) {
     console.error('Error marking credential failed:', err)
+  }
+}
+
+/**
+ * Get global (platform-wide) API key for a provider.
+ * Used when tenant does not have their own keys.
+ */
+export async function getGlobalApiKey(
+  supabase: any,
+  provider: string,
+  model?: string
+): Promise<ApiKeyResult> {
+  try {
+    const { data, error } = await supabase.rpc('get_global_api_key', {
+      p_provider: provider,
+      p_model: model || null,
+    })
+
+    if (error) {
+      console.error('Failed to get global API key:', error.message)
+      return { useGlobalKeys: true, reason: 'Global API key fetch failed' }
+    }
+
+    if (!data?.apiKey) {
+      return { useGlobalKeys: true, reason: data?.reason || 'No global key available' }
+    }
+
+    return {
+      useGlobalKeys: false,
+      apiKey: data.apiKey,
+      credentialId: data.credentialId,
+      reason: 'global',
+    }
+
+  } catch (err) {
+    console.error('Error getting global API key:', err)
+    return { useGlobalKeys: true, reason: 'Global API key fetch error' }
+  }
+}
+
+/**
+ * Mark a global credential as failed (for cooldown)
+ */
+export async function markGlobalCredentialFailed(
+  supabase: any,
+  credentialId: string,
+  cooldownMs: number = 300000
+): Promise<void> {
+  try {
+    await supabase.rpc('mark_global_credential_failed', {
+      p_credential_id: credentialId,
+      p_cooldown_ms: cooldownMs
+    })
+  } catch (err) {
+    console.error('Error marking global credential failed:', err)
   }
 }
 
@@ -774,13 +977,17 @@ export async function loadAIConfig(
       smartContext: limits.enableSmartContext,
       duplicateDetection: limits.enableDuplicateDetection,
       structuredOutput: limits.enableStructuredOutput,
-      civilServices: limits.enableCivilServices,
+      services: limits.enableServices,
       conversationSummary: limits.enableConversationSummary,
       customerProfile: limits.enableCustomerProfile,
       businessHoursContext: limits.enableBusinessHoursContext,
       knowledgeBase: limits.enableKnowledgeBase && channelSettings.kbSearchEnabled,
       ticketCreation: limits.enableTicketCreation && channelSettings.ticketFlowEnabled,
       humanHandoff: limits.enableHumanHandoff && channelSettings.humanHandoffEnabled,
+      categoryContext: limits.enableCategoryContext,
+      serviceContext: limits.enableServiceContext,
+      districtContext: limits.enableDistrictContext,
+      productContext: limits.enableProductContext,
     }
   }
 }
@@ -844,14 +1051,76 @@ export function buildChannelPromptAddition(channel: ChannelSettings): string {
     parts.push(`ESCALATION TRIGGERS - If user says: ${channel.escalationKeywords.join(', ')} → Immediately offer human agent`)
   }
   
+  // Personality traits
+  if (channel.personalityTraits && Object.keys(channel.personalityTraits).length > 0) {
+    const traits = Object.entries(channel.personalityTraits)
+      .map(([key, value]) => `- ${key}: ${value}`)
+      .join('\n')
+    parts.push(`PERSONALITY TRAITS:\n${traits}`)
+  }
+
   // Custom prompt addition
   if (channel.customPromptAddition) {
     parts.push(`\nADDITIONAL INSTRUCTIONS:\n${channel.customPromptAddition}`)
   }
-  
+
   if (parts.length === 0) return ''
   
   return `\n=== ${channel.displayName.toUpperCase()} CHANNEL RULES ===\n${parts.join('\n')}\n`
+}
+
+/**
+ * Call an OpenAI-compatible API (Groq, OpenAI, and potentially others)
+ */
+export async function callOpenAICompatible(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  messages: Array<{ role: string; parts?: Array<{ text: string }> }>,
+  currentMessage: string,
+  temperature: number,
+  maxTokens: number
+): Promise<string | null> {
+  const chatMessages = [
+    { role: 'system', content: systemPrompt },
+    ...messages.map(msg => ({
+      role: msg.role === 'model' ? 'assistant' : 'user',
+      content: msg.parts?.[0]?.text || ''
+    })),
+    { role: 'user', content: currentMessage }
+  ]
+
+  try {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages: chatMessages,
+        max_tokens: maxTokens,
+        temperature
+      })
+    })
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => '(no body)')
+      console.error(`OpenAI-compatible API error (${baseUrl}): ${response.status} ${response.statusText} — ${errBody.slice(0, 300)}`)
+      return null
+    }
+    const data = await response.json()
+    const content = data.choices?.[0]?.message?.content || null
+    if (!content) {
+      console.warn(`OpenAI-compatible API (${baseUrl}): response OK but no content — finish_reason=${data.choices?.[0]?.finish_reason}, model=${data.model}`)
+    }
+    return content
+  } catch (err) {
+    console.error(`OpenAI-compatible API call failed (${baseUrl}):`, err)
+    return null
+  }
 }
 
 /**

@@ -69,6 +69,8 @@ export default function TenantDetailPage() {
     const [loading, setLoading] = useState(true)
     // Edit modal disabled - state removed
     const [activeTab, setActiveTab] = useState<string>("overview")
+    const [tierDisplayName, setTierDisplayName] = useState<string>("")
+    const [tierColor, setTierColor] = useState<string>("")
     
     // Permission-based tab filtering
     const { hasPermission, isLoading: permissionsLoading } = useAdminPermissions()
@@ -110,6 +112,21 @@ export default function TenantDetailPage() {
             setActiveTab(tab)
         }
     }, [searchParams])
+
+    // Load tier metadata for colored badge
+    useEffect(() => {
+        if (!tenant?.subscription_tier) return
+        fetch('/api/admin/ai-settings/subscription-tiers/manage')
+            .then(res => res.ok ? res.json() : { tiers: [] })
+            .then(data => {
+                const meta = (data.tiers || []).find((t: { tier: string }) => t.tier === tenant.subscription_tier)
+                if (meta) {
+                    setTierDisplayName(meta.displayNameAr || meta.displayName || tenant.subscription_tier)
+                    setTierColor(meta.color || '')
+                }
+            })
+            .catch(() => {})
+    }, [tenant?.subscription_tier])
 
     // Update URL when tab changes
     const handleTabChange = useCallback((tabId: string) => {
@@ -162,7 +179,7 @@ export default function TenantDetailPage() {
                                     <Building2 className="h-4 w-4 text-muted-foreground" />
                                 </CardHeader>
                                 <CardContent>
-                                    <div className="text-2xl font-bold capitalize">{tenant.subscription_tier}</div>
+                                    <div className="text-2xl font-bold">{tierDisplayName || tenant.subscription_tier}</div>
                                 </CardContent>
                             </Card>
                             <Card>
@@ -199,7 +216,7 @@ export default function TenantDetailPage() {
                                         </div>
                                         <div>
                                             <p className="text-sm font-medium text-muted-foreground">الاشتراك</p>
-                                            <p className="text-sm capitalize">{tenant.subscription_tier}</p>
+                                            <p className="text-sm">{tierDisplayName || tenant.subscription_tier}</p>
                                         </div>
                                         <div>
                                             <p className="text-sm font-medium text-muted-foreground">حجم الشركة</p>

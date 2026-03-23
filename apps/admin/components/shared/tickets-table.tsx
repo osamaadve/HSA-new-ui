@@ -69,7 +69,7 @@ interface Ticket {
     escalation_count?: number
     created_at: string
     updated_at?: string
-    // Civil Services fields
+    // Services fields
     district_id?: string
     district_name?: string
     service_catalog_id?: string
