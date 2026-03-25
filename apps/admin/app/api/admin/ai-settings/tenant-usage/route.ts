@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async (request: NextRequest) => {
+    async (request: NextRequest, { supabase }) => {
         try {
             const { searchParams } = new URL(request.url)
 
@@ -42,8 +41,6 @@ export const GET = withPermissionCheck(
                 )
             }
 
-            const supabase = createSupabaseAdminClient()
-
             const { data, error } = await supabase.rpc("get_ai_tenant_usage_list", {
                 p_sort_by: sortBy,
                 p_sort_dir: sortDir,
@@ -59,6 +56,13 @@ export const GET = withPermissionCheck(
                 return NextResponse.json(
                     { error: "Failed to fetch tenant usage list" },
                     { status: 500 }
+                )
+            }
+
+            if (data && typeof data === "object" && "error" in data) {
+                return NextResponse.json(
+                    { error: (data as { error: string }).error },
+                    { status: 403 }
                 )
             }
 

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
@@ -7,7 +6,7 @@ export const GET = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tier } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             const { data, error } = await supabase.rpc("get_subscription_tiers")
 
@@ -48,7 +47,7 @@ export const PUT = withPermissionCheck(
                 return NextResponse.json({ error: "Settings body required" }, { status: 400 })
             }
 
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             const { data, error } = await supabase.rpc("update_subscription_tier", {
                 p_tier: tier,

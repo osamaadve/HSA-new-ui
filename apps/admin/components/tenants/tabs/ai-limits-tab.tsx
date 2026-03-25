@@ -73,6 +73,11 @@ interface AILimitsTabProps {
     tenant: Tenant
 }
 
+// Type for tracking which fields are overridden vs tier defaults
+type OverrideStatus = {
+    [K in keyof TenantAILimits]?: boolean
+}
+
 interface TenantAILimits {
     subscriptionTier: string
     // Quotas
@@ -190,7 +195,7 @@ interface TenantAILimits {
     suspendedUntil: string | null
     suspensionReason: string | null
     useOwnApiKeys: boolean
-    // Usage
+    // Usage tracking - preserved during resets
     usage: {
         messagesToday: number
         messagesThisMonth: number
@@ -203,6 +208,8 @@ interface TenantAILimits {
         totalTicketsCreated: number
         totalEscalations: number
     }
+    // Indicates which fields are tenant overrides vs tier defaults
+    _overrides?: OverrideStatus
 }
 
 const TIER_COLOR_MAP: Record<string, string> = {
@@ -228,6 +235,8 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
     const [suspendDate, setSuspendDate] = useState<Date | undefined>(undefined)
     const [suspendReason, setSuspendReason] = useState("")
     const [showSuspendDialog, setShowSuspendDialog] = useState(false)
+    const [showResetDialog, setShowResetDialog] = useState(false)
+    const [resetWithUsage, setResetWithUsage] = useState(false)
     const [tierMeta, setTierMeta] = useState<{ displayNameAr: string; color: string } | null>(null)
 
     // react-hook-form with zod validation — only dirty fields are sent to API
@@ -321,18 +330,26 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
         }
     }
 
-    const handleReset = async () => {
+    const handleReset = async (resetUsage = false) => {
         setSaving(true)
         try {
             const response = await fetch(`/api/tenants/${tenant.id}/ai-limits`, {
                 method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    _operation: "reset",
+                    _resetType: resetUsage ? "all" : "overrides_only",
+                    _resetUsage: resetUsage
+                }),
             })
 
             if (!response.ok) throw new Error("Failed to reset")
 
             toast({
                 title: "تمت الإعادة",
-                description: "تمت إعادة الحدود للإعدادات الافتراضية للباقة",
+                description: resetUsage 
+                    ? "تمت إعادة الحدود والعدادات للإعدادات الافتراضية" 
+                    : "تمت إعادة الحدود للإعدادات الافتراضية (المحافظة على الاستخدام)",
             })
 
             await fetchLimits()
@@ -340,6 +357,38 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
             toast({
                 title: "خطأ",
                 description: "فشل في إعادة الحدود",
+                variant: "destructive",
+            })
+        } finally {
+            setSaving(false)
+            setShowResetDialog(false)
+        }
+    }
+
+    const handleClearField = async (fieldName: string) => {
+        setSaving(true)
+        try {
+            const response = await fetch(`/api/tenants/${tenant.id}/ai-limits`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    _operation: "clear_fields",
+                    _fields: [fieldName]
+                }),
+            })
+
+            if (!response.ok) throw new Error("Failed to clear field")
+
+            toast({
+                title: "تمت الإعادة",
+                description: "تم إعادة الحقل للقيمة الافتراضية",
+            })
+
+            await fetchLimits()
+        } catch {
+            toast({
+                title: "خطأ",
+                description: "فشل في إعادة الحقل",
                 variant: "destructive",
             })
         } finally {
@@ -548,7 +597,12 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                 </div>
                 {canEdit && (
                     <div className="flex gap-2">
-                        <Button variant="outline" onClick={handleReset} disabled={saving} size="sm">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setShowResetDialog(true)} 
+                            disabled={saving} 
+                            size="sm"
+                        >
                             <RotateCcw className="h-4 w-4 ml-2" />
                             إعادة للباقة
                         </Button>
@@ -1074,7 +1128,21 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid gap-2">
-                            <Label>رسائل يومية</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>رسائل يومية</Label>
+                                {limits?._overrides?.messagesPerDay && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        onClick={() => handleClearField("messagesPerDay")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={0}
@@ -1082,10 +1150,28 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("messagesPerDay") ?? ""}
                                 onChange={(e) => updateField("messagesPerDay", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.messagesPerDay ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.messagesPerDay && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>رسائل شهرية</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>رسائل شهرية</Label>
+                                {limits?._overrides?.messagesPerMonth && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        onClick={() => handleClearField("messagesPerMonth")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={0}
@@ -1093,10 +1179,28 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("messagesPerMonth") ?? ""}
                                 onChange={(e) => updateField("messagesPerMonth", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.messagesPerMonth ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.messagesPerMonth && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>توكنات شهرية</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>توكنات شهرية</Label>
+                                {limits?._overrides?.aiTokensPerMonth && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        onClick={() => handleClearField("aiTokensPerMonth")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={0}
@@ -1104,10 +1208,27 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("aiTokensPerMonth") ?? ""}
                                 onChange={(e) => updateField("aiTokensPerMonth", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.aiTokensPerMonth ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.aiTokensPerMonth && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>رسائل في الدقيقة</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>رسائل في الدقيقة</Label>
+                                {limits?._overrides?.messagesPerMinute && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        onClick={() => handleClearField("messagesPerMinute")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={1}
@@ -1115,10 +1236,27 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("messagesPerMinute")}
                                 onChange={(e) => updateField("messagesPerMinute", parseInt(e.target.value))}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.messagesPerMinute ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.messagesPerMinute && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>رسائل في الساعة</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>رسائل في الساعة</Label>
+                                {limits?._overrides?.messagesPerHour && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        onClick={() => handleClearField("messagesPerHour")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={1}
@@ -1126,7 +1264,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("messagesPerHour")}
                                 onChange={(e) => updateField("messagesPerHour", parseInt(e.target.value))}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.messagesPerHour ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.messagesPerHour && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                     </CardContent>
                 </Card>
@@ -1142,13 +1284,27 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid gap-2">
-                            <Label>مزود AI الأساسي</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>مزود AI الأساسي</Label>
+                                {limits?._overrides?.primaryAiProvider && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        onClick={() => handleClearField("primaryAiProvider")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
                             <Select
                                 value={getValue("primaryAiProvider")}
                                 onValueChange={(v) => updateField("primaryAiProvider", v)}
                                 disabled={!canEdit}
                             >
-                                <SelectTrigger>
+                                <SelectTrigger className={limits?._overrides?.primaryAiProvider ? "border-amber-300 bg-amber-50/30" : ""}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1158,10 +1314,26 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
                                 </SelectContent>
                             </Select>
+                            {limits?._overrides?.primaryAiProvider && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
-                                <Label>تفعيل المزود الاحتياطي</Label>
+                                <div className="flex items-center gap-2">
+                                    <Label>تفعيل المزود الاحتياطي</Label>
+                                    {limits?._overrides?.fallbackEnabled && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                            onClick={() => handleClearField("fallbackEnabled")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     استخدام مزود بديل عند الفشل
                                 </p>
@@ -1170,10 +1342,24 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 checked={getValue("fallbackEnabled")}
                                 onCheckedChange={(v) => updateField("fallbackEnabled", v)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.fallbackEnabled ? "data-[state=checked]:bg-amber-500" : ""}
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label>درجة الحرارة ({getValue("modelTemperature")})</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>درجة الحرارة ({getValue("modelTemperature")})</Label>
+                                {limits?._overrides?.modelTemperature && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        onClick={() => handleClearField("modelTemperature")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="range"
                                 min={0}
@@ -1182,13 +1368,30 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("modelTemperature")}
                                 onChange={(e) => updateField("modelTemperature", parseFloat(e.target.value))}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.modelTemperature ? "accent-amber-500" : ""}
                             />
                             <p className="text-xs text-muted-foreground">
                                 0 = حتمي، 2 = إبداعي
                             </p>
+                            {limits?._overrides?.modelTemperature && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>الحد الأقصى لرموز الرد</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>الحد الأقصى لرموز الرد</Label>
+                                {limits?._overrides?.maxResponseTokens && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        onClick={() => handleClearField("maxResponseTokens")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={128}
@@ -1196,7 +1399,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("maxResponseTokens")}
                                 onChange={(e) => updateField("maxResponseTokens", parseInt(e.target.value))}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.maxResponseTokens ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.maxResponseTokens && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                     </CardContent>
                 </Card>
@@ -1212,13 +1419,27 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid gap-2">
-                            <Label>مستوى تصفية المحتوى</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>مستوى تصفية المحتوى</Label>
+                                {limits?._overrides?.contentFilterLevel && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        onClick={() => handleClearField("contentFilterLevel")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
                             <Select
                                 value={getValue("contentFilterLevel")}
                                 onValueChange={(v) => updateField("contentFilterLevel", v)}
                                 disabled={!canEdit}
                             >
-                                <SelectTrigger>
+                                <SelectTrigger className={limits?._overrides?.contentFilterLevel ? "border-amber-300 bg-amber-50/30" : ""}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1227,9 +1448,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <SelectItem value="strict">صارم</SelectItem>
                                 </SelectContent>
                             </Select>
+                            {limits?._overrides?.contentFilterLevel && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
-                            <Label>التصعيد التلقائي بعد (دورات)</Label>
+                            <div className="flex items-center justify-between">
+                                <Label>التصعيد التلقائي بعد (دورات)</Label>
+                                {limits?._overrides?.autoEscalateAfterTurns && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        onClick={() => handleClearField("autoEscalateAfterTurns")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
                             <Input
                                 type="number"
                                 min={1}
@@ -1238,11 +1475,28 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("autoEscalateAfterTurns") ?? ""}
                                 onChange={(e) => updateField("autoEscalateAfterTurns", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.autoEscalateAfterTurns ? "border-amber-300 bg-amber-50/30" : ""}
                             />
+                            {limits?._overrides?.autoEscalateAfterTurns && (
+                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                            )}
                         </div>
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
-                                <Label>التصعيد عند المشاعر السلبية</Label>
+                                <div className="flex items-center gap-2">
+                                    <Label>التصعيد عند المشاعر السلبية</Label>
+                                    {limits?._overrides?.escalateOnNegativeSentiment && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                            onClick={() => handleClearField("escalateOnNegativeSentiment")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     تصعيد تلقائي عند اكتشاف غضب
                                 </p>
@@ -1251,11 +1505,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 checked={getValue("escalateOnNegativeSentiment")}
                                 onCheckedChange={(v) => updateField("escalateOnNegativeSentiment", v)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.escalateOnNegativeSentiment ? "data-[state=checked]:bg-amber-500" : ""}
                             />
                         </div>
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
-                                <Label>تفعيل الذكاء الاصطناعي</Label>
+                                <div className="flex items-center gap-2">
+                                    <Label>تفعيل الذكاء الاصطناعي</Label>
+                                    {limits?._overrides?.aiEnabled && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                            onClick={() => handleClearField("aiEnabled")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     تشغيل/إيقاف AI للمستأجر
                                 </p>
@@ -1264,11 +1532,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 checked={getValue("aiEnabled")}
                                 onCheckedChange={(v) => updateField("aiEnabled", v)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.aiEnabled ? "data-[state=checked]:bg-amber-500" : ""}
                             />
                         </div>
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
-                                <Label>استخدام مفاتيح API خاصة</Label>
+                                <div className="flex items-center gap-2">
+                                    <Label>استخدام مفاتيح API خاصة</Label>
+                                    {limits?._overrides?.useOwnApiKeys && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                            onClick={() => handleClearField("useOwnApiKeys")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     استخدام مفاتيح المستأجر بدلاً من مفاتيح المنصة
                                 </p>
@@ -1277,6 +1559,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 checked={getValue("useOwnApiKeys")}
                                 onCheckedChange={(v) => updateField("useOwnApiKeys", v)}
                                 disabled={!canEdit}
+                                className={limits?._overrides?.useOwnApiKeys ? "data-[state=checked]:bg-amber-500" : ""}
                             />
                         </div>
                     </CardContent>
@@ -1301,11 +1584,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 { key: "enableDuplicateDetection", label: "كشف التكرار" },
                             ].map(({ key, label }) => (
                                 <div key={key} className="flex items-center justify-between py-1">
-                                    <Label className="font-normal">{label}</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
                                     <Switch
                                         checked={getValue(key as keyof TenantAILimits) as boolean}
                                         onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
                                         disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-amber-500" : ""}
                                     />
                                 </div>
                             ))}
@@ -1320,11 +1617,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 { key: "enableCustomerProfile", label: "ملف العميل" },
                             ].map(({ key, label }) => (
                                 <div key={key} className="flex items-center justify-between py-1">
-                                    <Label className="font-normal">{label}</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
                                     <Switch
                                         checked={getValue(key as keyof TenantAILimits) as boolean}
                                         onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
                                         disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-amber-500" : ""}
                                     />
                                 </div>
                             ))}
@@ -1339,11 +1650,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 { key: "enableBusinessHoursContext", label: "ساعات العمل" },
                             ].map(({ key, label }) => (
                                 <div key={key} className="flex items-center justify-between py-1">
-                                    <Label className="font-normal">{label}</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
                                     <Switch
                                         checked={getValue(key as keyof TenantAILimits) as boolean}
                                         onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
                                         disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-amber-500" : ""}
                                     />
                                 </div>
                             ))}
@@ -1356,11 +1681,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 { key: "enableServices", label: "الخدمات" },
                             ].map(({ key, label }) => (
                                 <div key={key} className="flex items-center justify-between py-1">
-                                    <Label className="font-normal">{label}</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
                                     <Switch
                                         checked={getValue(key as keyof TenantAILimits) as boolean}
                                         onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
                                         disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-amber-500" : ""}
                                     />
                                 </div>
                             ))}
@@ -1393,21 +1732,48 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "embeddingModel", label: "نموذج Embedding", ph: "embedding-001" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value || undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
                                     <div className="grid gap-1">
-                                        <Label className="text-xs">مزود Embedding</Label>
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">مزود Embedding</Label>
+                                            {limits?._overrides?.embeddingProvider && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                    onClick={() => handleClearField("embeddingProvider")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
                                         <Select
                                             value={getValue("embeddingProvider" as keyof TenantAILimits) as string || ""}
                                             onValueChange={(v) => updateField("embeddingProvider" as keyof TenantAILimits, v as never)}
                                         >
-                                            <SelectTrigger><SelectValue placeholder="الافتراضي" /></SelectTrigger>
+                                            <SelectTrigger className={limits?._overrides?.embeddingProvider ? "border-amber-300 bg-amber-50/30" : ""}><SelectValue placeholder="الافتراضي" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="gemini">Gemini</SelectItem>
                                                 <SelectItem value="openai">OpenAI</SelectItem>
@@ -1433,7 +1799,20 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "analysisMaxTokens", label: "توكنات التحليل", ph: "1000" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number"
                                                 step={key.includes("Temperature") ? 0.05 : 1}
@@ -1441,6 +1820,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                                 placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? Number(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
@@ -1460,11 +1840,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "keyCooldownMs", label: "تبريد المفتاح (مللي ثانية)", ph: "300000" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
@@ -1489,20 +1883,48 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "maxInputMessageLength", label: "أقصى طول الرسالة", ph: "5000" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
                                     <div className="grid gap-1">
-                                        <Label className="text-xs">عتبة الملاءمة (0-1)</Label>
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">عتبة الملاءمة (0-1)</Label>
+                                            {limits?._overrides?.relevanceThreshold && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                    onClick={() => handleClearField("relevanceThreshold")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
                                         <Input
                                             type="number" min={0} max={1} step={0.05} placeholder="0.3"
                                             value={(form.getValues() as Record<string, unknown>)["relevanceThreshold"] as string ?? ""}
                                             onChange={(e) => updateField("relevanceThreshold" as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                            className={limits?._overrides?.relevanceThreshold ? "border-amber-300 bg-amber-50/30" : ""}
                                         />
                                     </div>
                                 </div>
@@ -1521,11 +1943,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "duplicateBlockHours", label: "ساعات الحظر", ph: "2" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
@@ -1535,11 +1971,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "duplicateBlockThreshold", label: "عتبة الحظر", ph: "0.6" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label} (0-1)</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label} (0-1)</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} max={1} step={0.05} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
@@ -1564,20 +2014,48 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "minMessagesForTicketAnalysis", label: "رسائل قبل تحليل التذكرة", ph: "3" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
                                     <div className="grid gap-1">
-                                        <Label className="text-xs">عتبة ثقة المشاكل (0-1)</Label>
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">عتبة ثقة المشاكل (0-1)</Label>
+                                            {limits?._overrides?.multiProblemConfidenceThreshold && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                    onClick={() => handleClearField("multiProblemConfidenceThreshold")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
                                         <Input
                                             type="number" min={0} max={1} step={0.05} placeholder="0.3"
                                             value={(form.getValues() as Record<string, unknown>)["multiProblemConfidenceThreshold"] as string ?? ""}
                                             onChange={(e) => updateField("multiProblemConfidenceThreshold" as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                            className={limits?._overrides?.multiProblemConfidenceThreshold ? "border-amber-300 bg-amber-50/30" : ""}
                                         />
                                     </div>
                                 </div>
@@ -1596,11 +2074,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         { key: "maxChannels", label: "أقصى عدد قنوات", ph: "2" },
                                     ].map(({ key, label, ph }) => (
                                         <div key={key} className="grid gap-1">
-                                            <Label className="text-xs">{label}</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
                                             <Input
                                                 type="number" min={0} placeholder={ph}
                                                 value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
                                                 onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-amber-300 bg-amber-50/30" : ""}
                                             />
                                         </div>
                                     ))}
@@ -1612,6 +2104,61 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
             </div>
                 </TabsContent>
             </Tabs>
+
+            {/* Reset Options Dialog */}
+            <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>إعادة الحدود للقيم الافتراضية</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            اختر نوع الإعادة المطلوبة. سيتم الحفاظ على إحصائيات الاستخدام والعدادات ما لم تختر خلاف ذلك.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="flex items-center space-x-2 space-x-reverse">
+                            <input
+                                type="radio"
+                                id="reset-overrides-only"
+                                name="reset-type"
+                                checked={!resetWithUsage}
+                                onChange={() => setResetWithUsage(false)}
+                                className="h-4 w-4"
+                            />
+                            <Label htmlFor="reset-overrides-only" className="cursor-pointer">
+                                إعادة الحدود فقط (المحافظة على الاستخدام)
+                            </Label>
+                        </div>
+                        <div className="flex items-center space-x-2 space-x-reverse">
+                            <input
+                                type="radio"
+                                id="reset-all"
+                                name="reset-type"
+                                checked={resetWithUsage}
+                                onChange={() => setResetWithUsage(true)}
+                                className="h-4 w-4"
+                            />
+                            <Label htmlFor="reset-all" className="cursor-pointer text-red-600">
+                                إعادة الحدود والعدادات (إعادة ضبط كاملة)
+                            </Label>
+                        </div>
+                        {resetWithUsage && (
+                            <p className="text-xs text-red-500 bg-red-50 p-2 rounded">
+                                تحذير: سيتم إعادة ضبط عدادات اليوم والشهر والإحصائيات التاريخية!
+                            </p>
+                        )}
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setShowResetDialog(false)}>إلغاء</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={() => handleReset(resetWithUsage)}
+                            className={resetWithUsage ? "bg-red-600 hover:bg-red-700" : ""}
+                        >
+                            {saving ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : null}
+                            إعادة الضبط
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

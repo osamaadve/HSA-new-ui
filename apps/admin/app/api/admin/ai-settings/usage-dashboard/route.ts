@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async () => {
+    async (_req, { supabase }) => {
         try {
-            const supabase = createSupabaseAdminClient()
-
             const { data, error } = await supabase.rpc("get_ai_usage_dashboard_stats")
 
             if (error) {
@@ -18,7 +15,14 @@ export const GET = withPermissionCheck(
                 )
             }
 
-            return NextResponse.json({ stats: data || {} })
+            if (data && typeof data === "object" && "error" in data) {
+                return NextResponse.json(
+                    { error: (data as { error: string }).error },
+                    { status: 403 }
+                )
+            }
+
+            return NextResponse.json({ stats: data && typeof data === "object" ? data : {} })
         } catch (error) {
             console.error("AI usage dashboard GET error:", error)
             return NextResponse.json(

@@ -167,6 +167,9 @@ export interface TenantAILimits {
     totalTicketsCreated: number
     totalEscalations: number
   }
+  
+  // Override metadata (UI-only, indicates which fields are tenant overrides vs tier defaults)
+  _overrides?: Record<string, boolean>
 }
 
 export interface ChannelSettings {
@@ -248,6 +251,50 @@ export interface ApiKeyResult {
   apiKey?: string
   credentialId?: string
   reason?: string
+}
+
+// ============================================================
+// Structured Error Response (Task 4.4)
+// ============================================================
+
+export type ErrorCode =
+  | 'NO_KEYS_AVAILABLE'
+  | 'AI_COMPLETION_FAILED' // providers reachable but no assistant text (or mixed/non-credential errors)
+  | 'QUOTA_EXCEEDED'
+  | 'RATE_LIMITED'
+  | 'PROVIDER_DISABLED'
+  | 'AI_DISABLED'
+  | 'TENANT_SUSPENDED'
+  | 'CHANNEL_DISABLED'
+  | 'CHANNEL_NOT_ALLOWED'
+  | 'VALIDATION_ERROR'
+  | 'CONFIG_UNAVAILABLE'
+  | 'INTERNAL_ERROR'
+
+export interface ErrorResponseBody {
+  error: {
+    code: ErrorCode
+    message: string
+    details?: Record<string, unknown>
+  }
+}
+
+/**
+ * Build a structured error response body.
+ * Use with: new Response(JSON.stringify(buildErrorResponse(...)), { status, headers })
+ */
+export function buildErrorResponse(
+  code: ErrorCode,
+  message: string,
+  details?: Record<string, unknown>
+): ErrorResponseBody {
+  return {
+    error: {
+      code,
+      message,
+      ...(details && Object.keys(details).length > 0 ? { details } : {}),
+    },
+  }
 }
 
 export interface FeatureToggles {
@@ -876,6 +923,27 @@ export async function markGlobalCredentialFailed(
 }
 
 /**
+ * Increment per-credential token usage (for monthly_token_limit enforcement)
+ */
+export async function incrementCredentialTokenUsage(
+  supabase: any,
+  credentialId: string,
+  tokens: number,
+  isGlobal: boolean = false
+): Promise<void> {
+  if (tokens <= 0) return
+  try {
+    await supabase.rpc('increment_credential_token_usage', {
+      p_credential_id: credentialId,
+      p_tokens: tokens,
+      p_is_global: isGlobal,
+    })
+  } catch (err) {
+    console.error('Error incrementing credential token usage:', err)
+  }
+}
+
+/**
  * Load complete AI configuration for a tenant+channel
  */
 export async function loadAIConfig(
@@ -1070,7 +1138,25 @@ export function buildChannelPromptAddition(channel: ChannelSettings): string {
 }
 
 /**
+ * Token usage data from OpenAI-compatible API responses
+ */
+export interface TokenUsage {
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+}
+
+/**
+ * Result from callOpenAICompatible — includes both text and token usage
+ */
+export interface OpenAICompatibleResult {
+  text: string | null
+  usage?: TokenUsage
+}
+
+/**
  * Call an OpenAI-compatible API (Groq, OpenAI, and potentially others)
+ * Returns both response text and token usage for accurate tracking.
  */
 export async function callOpenAICompatible(
   baseUrl: string,
@@ -1081,7 +1167,7 @@ export async function callOpenAICompatible(
   currentMessage: string,
   temperature: number,
   maxTokens: number
-): Promise<string | null> {
+): Promise<OpenAICompatibleResult> {
   const chatMessages = [
     { role: 'system', content: systemPrompt },
     ...messages.map(msg => ({
@@ -1109,17 +1195,23 @@ export async function callOpenAICompatible(
     if (!response.ok) {
       const errBody = await response.text().catch(() => '(no body)')
       console.error(`OpenAI-compatible API error (${baseUrl}): ${response.status} ${response.statusText} — ${errBody.slice(0, 300)}`)
-      return null
+      return { text: null }
     }
     const data = await response.json()
     const content = data.choices?.[0]?.message?.content || null
     if (!content) {
       console.warn(`OpenAI-compatible API (${baseUrl}): response OK but no content — finish_reason=${data.choices?.[0]?.finish_reason}, model=${data.model}`)
     }
-    return content
+    // Extract token usage from OpenAI-compatible response
+    const usage: TokenUsage | undefined = data.usage ? {
+      prompt_tokens: data.usage.prompt_tokens ?? 0,
+      completion_tokens: data.usage.completion_tokens ?? 0,
+      total_tokens: data.usage.total_tokens ?? 0,
+    } : undefined
+    return { text: content, usage }
   } catch (err) {
     console.error(`OpenAI-compatible API call failed (${baseUrl}):`, err)
-    return null
+    return { text: null }
   }
 }
 

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
@@ -7,7 +6,7 @@ export const GET = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Get all credentials for this tenant (keys are masked)
             const { data, error } = await supabase.rpc("get_tenant_ai_credentials", {
@@ -39,7 +38,7 @@ export const POST = withPermissionCheck(
         try {
             const { tenantId } = await context.params
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Validate required fields
             if (!body.provider || !body.apiKey) {

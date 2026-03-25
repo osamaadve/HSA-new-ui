@@ -162,10 +162,12 @@ const PROVIDER_LABELS: Record<string, string> = {
 
 type SortField = "messages_today" | "messages_month" | "tokens_month" | "total_messages" | "name" | "tier"
 
-function formatNumber(n: number): string {
-    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M"
-    if (n >= 1_000) return (n / 1_000).toFixed(1) + "K"
-    return n.toLocaleString()
+function formatNumber(n: number | undefined | null): string {
+    const x = Number(n)
+    if (!Number.isFinite(x)) return "0"
+    if (x >= 1_000_000) return (x / 1_000_000).toFixed(1) + "M"
+    if (x >= 1_000) return (x / 1_000).toFixed(1) + "K"
+    return x.toLocaleString()
 }
 
 function usagePctColor(pct: number): string {
@@ -428,7 +430,7 @@ export function AIUsageDashboardTab() {
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-2">
-                                    {stats.usageByTier.map(t => (
+                                    {(Array.isArray(stats.usageByTier) ? stats.usageByTier : []).map(t => (
                                         <div key={t.tier} className="flex items-center justify-between text-sm">
                                             <div className="flex items-center gap-2">
                                                 <Badge className={getTierColor(t.color || 'blue')} variant="secondary">
@@ -453,7 +455,7 @@ export function AIUsageDashboardTab() {
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-2">
-                                    {stats.usageByProvider.map(p => (
+                                    {(Array.isArray(stats.usageByProvider) ? stats.usageByProvider : []).map(p => (
                                         <div key={p.provider} className="flex items-center justify-between text-sm">
                                             <div className="flex items-center gap-2">
                                                 <span className="font-medium">{PROVIDER_LABELS[p.provider] || p.provider}</span>
@@ -467,7 +469,7 @@ export function AIUsageDashboardTab() {
                                             </div>
                                         </div>
                                     ))}
-                                    {stats.usageByProvider.length === 0 && (
+                                    {(Array.isArray(stats.usageByProvider) ? stats.usageByProvider : []).length === 0 && (
                                         <p className="text-xs text-muted-foreground text-center py-2">لا توجد مفاتيح عامة</p>
                                     )}
                                 </div>
@@ -709,11 +711,11 @@ export function AIUsageDashboardTab() {
                                                             </TooltipTrigger>
                                                             <TooltipContent side="right" className="text-right">
                                                                 <div className="space-y-1">
-                                                                    <div>رسائل: {t.totalMessagesAllTime.toLocaleString()}</div>
-                                                                    <div>توكنات: {t.totalTokensAllTime.toLocaleString()}</div>
-                                                                    <div>جلسات: {t.totalSessionsAllTime.toLocaleString()}</div>
-                                                                    <div>تذاكر: {t.totalTicketsCreated.toLocaleString()}</div>
-                                                                    <div>تصعيدات: {t.totalEscalations.toLocaleString()}</div>
+                                                                    <div>رسائل: {formatNumber(t.totalMessagesAllTime)}</div>
+                                                                    <div>توكنات: {formatNumber(t.totalTokensAllTime)}</div>
+                                                                    <div>جلسات: {formatNumber(t.totalSessionsAllTime)}</div>
+                                                                    <div>تذاكر: {formatNumber(t.totalTicketsCreated)}</div>
+                                                                    <div>تصعيدات: {formatNumber(t.totalEscalations)}</div>
                                                                 </div>
                                                             </TooltipContent>
                                                         </Tooltip>

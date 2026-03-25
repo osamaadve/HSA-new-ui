@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
@@ -7,7 +6,7 @@ export const GET = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId, channelType } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Get AI settings for specific channel
             const { data, error } = await supabase.rpc("get_ai_channel_settings", {
@@ -40,7 +39,7 @@ export const PUT = withPermissionCheck(
         try {
             const { tenantId, channelType } = await context.params
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Validate channel type
             const validChannels = ["web", "whatsapp", "messenger", "instagram", "telegram", "tiktok"]
@@ -126,7 +125,7 @@ export const DELETE = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId, channelType } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Delete tenant-specific settings (will fall back to defaults)
             const { error } = await supabase

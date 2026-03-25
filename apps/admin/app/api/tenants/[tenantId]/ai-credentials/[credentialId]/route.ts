@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const DELETE = withPermissionCheck(
@@ -7,7 +6,7 @@ export const DELETE = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId, credentialId } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Delete the credential
             const { data, error } = await supabase.rpc("delete_tenant_ai_credential", {
@@ -47,7 +46,7 @@ export const PUT = withPermissionCheck(
         try {
             const { tenantId, credentialId } = await context.params
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             if (!body || typeof body !== "object" || Object.keys(body).length === 0) {
                 return NextResponse.json(
@@ -110,7 +109,7 @@ export const PATCH = withPermissionCheck(
         try {
             const { tenantId, credentialId } = await context.params
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Toggle credential active status
             if (typeof body.isActive === "boolean") {

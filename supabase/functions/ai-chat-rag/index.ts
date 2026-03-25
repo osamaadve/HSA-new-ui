@@ -8,15 +8,20 @@ import {
   markCredentialFailed,
   getGlobalApiKey,
   markGlobalCredentialFailed,
+  incrementCredentialTokenUsage,
   buildChannelPromptAddition,
   getModelForProvider,
   callOpenAICompatible,
   loadGlobalProviders,
   isProviderEnabled,
+  isModelAvailable,
   getProviderBaseUrl,
+  buildErrorResponse,
   type AIConfig,
   type FeatureToggles,
   type GlobalProviderConfig,
+  type ErrorCode,
+  type TokenUsage,
 } from './ai-settings-loader.ts'
 import {
   formatResponseForChannel,
@@ -207,6 +212,7 @@ const ENTITY_CACHE = new BoundedMap<string, { entities: ExtractedEntities; times
 // P3-03: Conversation State Machine
 type ConversationPhase =
   | 'greeting'           // Initial greeting, no problem identified yet
+  | 'general_inquiry'    // Informational questions (services, offerings, FAQs) — not a support problem
   | 'problem_discovery'  // Customer describing their issue
   | 'info_gathering'     // AI asking clarifying questions
   | 'solution_offering'  // AI proposing solutions or ticket creation
@@ -310,6 +316,7 @@ interface IntentClassification {
   confidence: number
   reasoning: string
   sub_intent?: string  // e.g., "maintenance_request", "billing_question"
+  tokenUsage?: number  // Task 4.20: token usage from LLM call
 }
 
 const INTENT_CACHE = new BoundedMap<string, { classification: IntentClassification; timestamp: number }>(1000)
@@ -528,8 +535,21 @@ async function getTextEmbedding(
   // DB-driven: tenant's own OpenAI key (from tenant_ai_credentials)
   tenantOpenAIKey?: string,
   supabase?: any,
+  // DB-driven base URLs (Task 4.6: from getProviderBaseUrl)
+  geminiBaseUrl?: string,
+  openaiBaseUrl?: string,
+  // Task 4.8: global provider configs for isProviderEnabled check
+  globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[],
 ): Promise<number[] | null> {
   const truncatedText = text.slice(0, embeddingMaxInputChars)
+
+  // Task 4.8: Check if embedding provider is globally enabled
+  if (globalProviders && globalProviders.length > 0) {
+    if (!isProviderEnabled(globalProviders, embeddingProvider)) {
+      console.warn(`Embedding: provider ${embeddingProvider} is disabled globally, skipping`)
+      return null
+    }
+  }
 
   // OpenAI embedding path
   if (embeddingProvider === 'openai') {
@@ -551,7 +571,8 @@ async function getTextEmbedding(
       console.warn('OpenAI embedding requested but no OpenAI API key available (tenant or global), falling back to Gemini')
     } else {
       try {
-        const response = await fetch('https://api.openai.com/v1/embeddings', {
+        const effectiveOpenaiUrl = openaiBaseUrl || 'https://api.openai.com/v1'
+        const response = await fetch(`${effectiveOpenaiUrl}/embeddings`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -585,7 +606,8 @@ async function getTextEmbedding(
   // Gemini embedding path (default)
   // DB-driven: try tenant key first, then fall back to global key rotation
   const geminiEmbedCall = async (apiKey: string): Promise<number[] | null> => {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${embeddingModel}:embedContent?key=${apiKey}`
+    const effectiveGeminiUrl = geminiBaseUrl || 'https://generativelanguage.googleapis.com/v1beta'
+    const url = `${effectiveGeminiUrl}/models/${embeddingModel}:embedContent?key=${apiKey}`
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -652,7 +674,7 @@ const EMBEDDING_CACHE = new BoundedMap<string, number[]>(200)
 async function scoreMessagesByRelevance(
   messages: ChatMessage[],
   currentQuery: string,
-  embeddingOpts?: { model?: string; maxChars?: number; provider?: 'gemini' | 'openai'; tenantGeminiKey?: string; tenantOpenAIKey?: string; supabaseClient?: any }
+  embeddingOpts?: { model?: string; maxChars?: number; provider?: 'gemini' | 'openai'; tenantGeminiKey?: string; tenantOpenAIKey?: string; supabaseClient?: any; geminiBaseUrl?: string; openaiBaseUrl?: string; globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[] }
 ): Promise<Array<{ message: ChatMessage; score: number; index: number }>> {
   if (!messages || messages.length === 0) {
     return []
@@ -663,7 +685,7 @@ async function scoreMessagesByRelevance(
     const cacheKey = simpleHash(text.slice(0, 200))
     const cached = EMBEDDING_CACHE.get(cacheKey)
     if (cached) return cached
-    const embedding = await getTextEmbedding(text, embeddingOpts!.model!, embeddingOpts?.maxChars, embeddingOpts?.provider, embeddingOpts?.tenantGeminiKey, embeddingOpts?.tenantOpenAIKey, embeddingOpts?.supabaseClient)
+    const embedding = await getTextEmbedding(text, embeddingOpts!.model!, embeddingOpts?.maxChars, embeddingOpts?.provider, embeddingOpts?.tenantGeminiKey, embeddingOpts?.tenantOpenAIKey, embeddingOpts?.supabaseClient, embeddingOpts?.geminiBaseUrl, embeddingOpts?.openaiBaseUrl, embeddingOpts?.globalProviders)
     if (embedding) EMBEDDING_CACHE.set(cacheKey, embedding)
     return embedding
   }
@@ -708,7 +730,7 @@ async function scoreMessagesByRelevance(
 async function selectSmartContext(
   allMessages: ChatMessage[],
   currentQuery: string,
-  options?: { recentMessagesToKeep?: number; maxRelevantOlder?: number; relevanceThreshold?: number; embeddingModel?: string; embeddingMaxChars?: number; embeddingProvider?: 'gemini' | 'openai'; tenantGeminiKey?: string; tenantOpenAIKey?: string; supabaseClient?: any }
+  options?: { recentMessagesToKeep?: number; maxRelevantOlder?: number; relevanceThreshold?: number; embeddingModel?: string; embeddingMaxChars?: number; embeddingProvider?: 'gemini' | 'openai'; tenantGeminiKey?: string; tenantOpenAIKey?: string; supabaseClient?: any; geminiBaseUrl?: string; openaiBaseUrl?: string; globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[] }
 ): Promise<{ selectedMessages: ChatMessage[]; relevanceInfo: string }> {
   const _recentToKeep = options?.recentMessagesToKeep ?? 6
   const _maxRelevantOlder = options?.maxRelevantOlder ?? 4
@@ -743,6 +765,9 @@ async function selectSmartContext(
     tenantGeminiKey: options?.tenantGeminiKey,
     tenantOpenAIKey: options?.tenantOpenAIKey,
     supabaseClient: options?.supabaseClient,
+    geminiBaseUrl: options?.geminiBaseUrl,
+    openaiBaseUrl: options?.openaiBaseUrl,
+    globalProviders: options?.globalProviders,
   })
 
   // Filter by threshold and sort by score
@@ -940,6 +965,16 @@ function detectConversationPhase(
     'what is', 'which', 'can you', 'please tell', 'could you'
   ]
 
+  // Informational / catalog questions (user) — not greetings, not incidents
+  const generalInquiryPatterns = [
+    'خدمات', 'خدماتكم', 'خدماتك', 'عندكم خدمات', 'ايش خدمات', 'ايش خدماتكم', 'وش خدمات', 'شنو خدمات',
+    'تقدموا', 'تقدمون', 'وش تقدم', 'ايش تقدم', 'شنو تقدم', 'شنو عندكم', 'وش عندكم', 'ايش عندكم',
+    'ابغى اعرف', 'أبغى أعرف', 'ابغي اعرف', 'أبي أعرف', 'ابي اعرف', 'أود أعرف', 'اعرف عن', 'أعرف عن',
+    'معلومات عن', 'اسعار', 'أسعار', 'السعر', 'كم السعر', 'قائمة الأسعار', 'price', 'pricing', 'rates',
+    'what services', 'your services', 'offer', 'what do you', 'menu', 'catalog',
+    'ايش عندك', 'وش عندك', 'شحالتك', 'اخبارك', 'أخبارك', 'كيف حالك', 'شلونك', 'عساك طيب', // casual check-in
+  ]
+
   // Ticket/solution offering indicators
   const ticketOfferPatterns = [
     'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم', 'أرغب في مساعدتك',
@@ -972,6 +1007,7 @@ function detectConversationPhase(
   const hasConfirmation = confirmationPatterns.some(p => lowerMessage.includes(p))
   const hasEscalation = escalationPatterns.some(p => lowerMessage.includes(p))
   const hasResolution = resolutionPatterns.some(p => lowerMessage.includes(p))
+  const hasGeneralInquiry = generalInquiryPatterns.some(p => lowerMessage.includes(p))
 
   // State transitions
   if (hasEscalation) {
@@ -986,6 +1022,9 @@ function detectConversationPhase(
     state.confirmationPending = true
   } else if (hasQuestion && state.problemIdentified) {
     state.phase = 'info_gathering'
+  } else if (hasGeneralInquiry) {
+    // Prefer catalog/FAQ over generic greeting when user asks about offerings
+    state.phase = 'general_inquiry'
   } else if (hasProblem) {
     state.phase = 'problem_discovery'
     state.problemIdentified = true
@@ -996,10 +1035,17 @@ function detectConversationPhase(
     state.phase = hasQuestion ? 'info_gathering' : 'problem_discovery'
   }
 
+  // Long threads often leave phase stuck on greeting; exit once past the first exchanges
+  if (state.phase === 'greeting' && state.turnCount > 2 && !hasGreeting) {
+    state.phase = 'general_inquiry'
+  }
+
   // Cache the state
   STATE_CACHE.set(sessionId, { state, timestamp: now })
 
-  console.log(`P3-03: Conversation phase: ${state.phase}, turn: ${state.turnCount}, problem: ${state.problemIdentified}`)
+  const phaseHint =
+    state.phase === 'general_inquiry' ? ' (informational / catalog — not incident intake)' : ''
+  console.log(`P3-03: Conversation phase: ${state.phase}${phaseHint}, turn: ${state.turnCount}, problem: ${state.problemIdentified}`)
 
   return state
 }
@@ -1008,6 +1054,7 @@ function detectConversationPhase(
 function formatStateForPrompt(state: ConversationState): string {
   const phaseDescriptions: Record<ConversationPhase, string> = {
     greeting: 'العميل في مرحلة الترحيب - قم بالترحيب واسأل كيف يمكنك المساعدة',
+    general_inquiry: 'العميل يطرح سؤالاً معلوماتياً (خدمات، عروض، أسئلة عامة) — أجب من كتالوج الخدمات/السياق دون افتراض وجود عطل',
     problem_discovery: 'العميل يشرح مشكلته - استمع بعناية واطلب التفاصيل',
     info_gathering: 'جاري جمع المعلومات - اطرح أسئلة توضيحية محددة',
     solution_offering: 'تقديم الحل - اقترح إنشاء تذكرة دعم مع التفاصيل',
@@ -1745,7 +1792,262 @@ function detectIntentLocally(message: string): IntentClassification | null {
   return null
 }
 
+// ===== TASK 4.14: Shared multi-provider sub-call helper =====
+// Iterates through a provider order, resolves keys (tenant → global), calls the appropriate
+// API format (OpenAI-compatible for Groq/OpenAI, Gemini REST, Anthropic Messages API),
+// and returns the first successful text response. Used by classifyIntent, summarizeConversation,
+// and analyzeForTicket to avoid duplicated provider-switching logic.
+
+interface SubCallOptions {
+  supabase: any
+  tenantId: string
+  providerOrder: string[]
+  globalProviders: GlobalProviderConfig[]
+  prompt: string
+  temperature: number
+  maxTokens: number
+  // Model names per provider (from cfg)
+  geminiModel: string
+  groqModel: string
+  openaiModel: string
+  anthropicModel: string
+  // Optional: request-scoped key cache (from Task 4.5) to avoid inflating rate-limit counters
+  getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>
+  // For logging context
+  purpose: string
+  // Optional: reduced retry opts for non-critical calls
+  maxGlobalKeyAttempts?: number
+  // Tenant-configured cooldown duration (default: 300000ms = 5 min)
+  keyCooldownMs?: number
+}
+
+interface SubCallResult {
+  text: string | null
+  provider: string
+  usage?: TokenUsage
+}
+
+async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallResult> {
+  const {
+    supabase: sb, tenantId, providerOrder, globalProviders, prompt,
+    temperature, maxTokens, geminiModel, groqModel, openaiModel, anthropicModel,
+    getCachedApiKey, purpose, maxGlobalKeyAttempts = 2, keyCooldownMs = 300000,
+  } = opts
+
+  // Filter out globally disabled providers and unavailable models
+  const activeProviders = globalProviders.length > 0
+    ? providerOrder.filter(p => {
+        if (!isProviderEnabled(globalProviders, p)) return false
+        const m = p === 'gemini' ? geminiModel : p === 'groq' ? groqModel : p === 'openai' ? openaiModel : anthropicModel
+        if (!isModelAvailable(globalProviders, p, m)) {
+          console.warn(`${purpose}: Skipping ${p} — model '${m}' not in available_models`)
+          return false
+        }
+        return true
+      })
+    : providerOrder
+  if (activeProviders.length === 0) {
+    console.warn(`${purpose}: All providers disabled/unavailable, trying full list anyway`)
+    activeProviders.push(...providerOrder)
+  }
+
+  for (const providerName of activeProviders) {
+    const model = providerName === 'gemini' ? geminiModel
+      : providerName === 'groq' ? groqModel
+      : providerName === 'openai' ? openaiModel
+      : anthropicModel
+
+    // Resolve tenant key (if getCachedApiKey is provided)
+    let tenantApiKey: string | undefined
+    let tenantCredentialId: string | undefined
+    if (getCachedApiKey) {
+      try {
+        const keyResult = await getCachedApiKey(providerName, model)
+        if (!keyResult.useGlobalKeys && keyResult.apiKey) {
+          tenantApiKey = keyResult.apiKey
+          tenantCredentialId = keyResult.credentialId
+        }
+      } catch { /* fall through to global keys */ }
+    }
+
+    try {
+      let skipNoResponseLog = false
+
+      if (providerName === 'gemini') {
+        const geminiBaseUrl = getProviderBaseUrl(globalProviders, 'gemini') ?? 'https://generativelanguage.googleapis.com/v1beta'
+
+        // Try tenant key first
+        if (tenantApiKey) {
+          try {
+            const url = `${geminiBaseUrl}/models/${model}:generateContent?key=${tenantApiKey}`
+            const resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature, maxOutputTokens: maxTokens },
+              }),
+            })
+            if (resp.ok) {
+              const data = await resp.json()
+              const text = data.candidates?.[0]?.content?.parts?.[0]?.text || null
+              if (text) {
+                console.log(`${purpose}: Gemini (tenant key) successful`)
+                return { text, provider: 'gemini' }
+              }
+            } else {
+              console.warn(`${purpose}: Gemini tenant key failed (${resp.status}), trying global`)
+              if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+            }
+          } catch (e) {
+            console.warn(`${purpose}: Gemini tenant key error:`, e)
+            if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+          }
+        }
+
+        // Global Gemini key rotation
+        try {
+          const resp = await fetchGeminiWithKeyRotation(
+            `models/${model}:generateContent`,
+            {
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature, maxOutputTokens: maxTokens },
+            },
+            { maxRetries: 1, initialDelayMs: 500 },
+            geminiBaseUrl
+          )
+          if (resp.ok) {
+            const data = await resp.json()
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || null
+            if (text) {
+              console.log(`${purpose}: Gemini (global key) successful`)
+              return { text, provider: 'gemini' }
+            }
+          }
+        } catch (e) {
+          const em = e instanceof Error ? e.message : String(e)
+          if (em.includes('No global Gemini API key')) {
+            skipNoResponseLog = true
+            console.warn(`${purpose}: Gemini: no API key available`)
+          } else {
+            console.warn(`${purpose}: Global Gemini keys failed:`, e)
+          }
+        }
+
+      } else if (providerName === 'groq' || providerName === 'openai') {
+        // OpenAI-compatible path (Groq & OpenAI share the same API format)
+        const baseUrl = getProviderBaseUrl(globalProviders, providerName)
+          ?? (providerName === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1')
+
+        if (tenantApiKey) {
+          const result = await callOpenAICompatible(
+            baseUrl, tenantApiKey, model,
+            '', // no system prompt — prompt is the user message
+            [], // no history
+            prompt,
+            temperature, maxTokens
+          )
+          if (result.text) {
+            console.log(`${purpose}: ${providerName} (tenant key) successful`)
+            return { text: result.text, provider: providerName, usage: result.usage }
+          }
+          if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+        }
+
+        // Global key rotation
+        for (let i = 0; i < maxGlobalKeyAttempts; i++) {
+          const globalKey = await getGlobalApiKey(sb, providerName, model)
+          if (!globalKey.apiKey) {
+            if (i === 0) {
+              skipNoResponseLog = true
+              console.warn(`${purpose}: ${providerName}: no global API key available`)
+            }
+            break
+          }
+          const result = await callOpenAICompatible(
+            baseUrl, globalKey.apiKey, model,
+            '', [], prompt, temperature, maxTokens
+          )
+          if (result.text) {
+            console.log(`${purpose}: ${providerName} (global key) successful`)
+            return { text: result.text, provider: providerName, usage: result.usage }
+          }
+          if (globalKey.credentialId) markGlobalCredentialFailed(sb, globalKey.credentialId, keyCooldownMs).catch(() => {})
+        }
+
+      } else if (providerName === 'anthropic') {
+        const anthropicBaseUrl = getProviderBaseUrl(globalProviders, 'anthropic') ?? 'https://api.anthropic.com/v1'
+        const anthropicProvider = globalProviders.find(p => p.provider === 'anthropic')
+        const anthropicApiVersion = anthropicProvider?.apiVersion ?? '2023-06-01'
+
+        // Resolve key: tenant first, then global
+        let apiKey = tenantApiKey
+        let credentialId = tenantCredentialId
+        let isGlobal = false
+        if (!apiKey) {
+          const globalKey = await getGlobalApiKey(sb, 'anthropic', model)
+          apiKey = globalKey.apiKey
+          credentialId = globalKey.credentialId
+          isGlobal = true
+        }
+
+        if (apiKey) {
+          try {
+            const resp = await fetch(`${anthropicBaseUrl}/messages`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': apiKey,
+                'anthropic-version': anthropicApiVersion,
+              },
+              body: JSON.stringify({
+                model,
+                max_tokens: maxTokens,
+                messages: [{ role: 'user', content: prompt }],
+                temperature,
+              }),
+            })
+            if (resp.ok) {
+              const data = await resp.json()
+              const text = data.content?.[0]?.text || null
+              if (text) {
+                console.log(`${purpose}: Anthropic successful`)
+                return { text, provider: 'anthropic' }
+              }
+            } else {
+              console.warn(`${purpose}: Anthropic failed (${resp.status})`)
+              if (credentialId) {
+                const markFn = isGlobal ? markGlobalCredentialFailed : markCredentialFailed
+                markFn(sb, credentialId, keyCooldownMs).catch(() => {})
+              }
+            }
+          } catch (e) {
+            console.warn(`${purpose}: Anthropic error:`, e)
+            if (credentialId) {
+              const markFn = isGlobal ? markGlobalCredentialFailed : markCredentialFailed
+              markFn(sb, credentialId, keyCooldownMs).catch(() => {})
+            }
+          }
+        } else {
+          skipNoResponseLog = true
+          console.warn(`${purpose}: anthropic: no API key available`)
+        }
+      }
+
+      if (!skipNoResponseLog) {
+        console.warn(`${purpose}: ${providerName} returned no response, trying next`)
+      }
+    } catch (err) {
+      console.warn(`${purpose}: ${providerName} failed:`, err)
+    }
+  }
+
+  console.warn(`${purpose}: All providers exhausted`)
+  return { text: null, provider: '' }
+}
+
 // P7-01: Classify customer intent (with heuristic bypass, timeout, and DB-driven provider)
+// Task 4.11: Now provider-agnostic — supports all 4 providers via callWithProviderFallback
 async function classifyIntent(
   supabase: any,
   tenantId: string,
@@ -1754,9 +2056,19 @@ async function classifyIntent(
   conversationHistory: ChatMessage[],
   options?: {
     geminiModel?: string; classificationTemperature?: number; classificationMaxTokens?: number;
-    provider?: string; groqModel?: string; tenantApiKey?: string;
+    provider?: string; groqModel?: string; openaiModel?: string; anthropicModel?: string;
+    tenantApiKey?: string;
     // DB-driven base URLs (from global_ai_provider_settings.api_base_url)
     groqBaseUrl?: string;
+    geminiBaseUrl?: string;
+    // Task 4.10: global provider configs for isProviderEnabled check
+    globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[];
+    // Task 4.11: fallback support
+    fallbackProviderOrder?: string[];
+    fallbackEnabled?: boolean;
+    // Task 4.5: request-scoped key cache
+    getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
+    keyCooldownMs?: number;
   }
 ): Promise<IntentClassification> {
   const now = Date.now()
@@ -1807,100 +2119,57 @@ INTENT CATEGORIES (choose one):
 Return ONLY valid JSON (no markdown):
 {"intent":"...", "confidence":0.0-1.0, "reasoning":"brief reason", "sub_intent":"optional specific type"}`
 
+  // Build provider order: primary first, then fallback chain
+  const effectiveProvider = options?.provider ?? 'gemini'
+  const fallbackAllowed = options?.fallbackEnabled ?? true
+  const defaultFallback = effectiveProvider === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq']
+  const providerOrder: string[] = fallbackAllowed
+    ? (options?.fallbackProviderOrder ?? defaultFallback)
+    : [effectiveProvider]
+  // Ensure primary is first
+  if (fallbackAllowed && providerOrder[0] !== effectiveProvider) {
+    const filtered = providerOrder.filter(p => p !== effectiveProvider)
+    providerOrder.length = 0
+    providerOrder.push(effectiveProvider, ...filtered)
+  }
+
   // Wrap LLM call with 5-second timeout to prevent 30s+ blocking
   const INTENT_TIMEOUT_MS = 5000
+  let intentTimeoutId: ReturnType<typeof setTimeout> | undefined
   const timeoutPromise = new Promise<IntentClassification>((resolve) => {
-    setTimeout(() => {
+    intentTimeoutId = setTimeout(() => {
+      intentTimeoutId = undefined
       console.warn(`P7-01: Intent classification timed out after ${INTENT_TIMEOUT_MS}ms`)
-      resolve({ intent: 'UNKNOWN', confidence: 0, reasoning: 'Timeout' })
+      resolve({ intent: 'UNKNOWN', confidence: 0, reasoning: 'Timeout', tokenUsage: 0 })
     }, INTENT_TIMEOUT_MS)
   })
 
   const llmPromise = (async (): Promise<IntentClassification> => {
     try {
-      let text = ''
-      const effectiveProvider = options?.provider ?? 'gemini'
+      const result = await callWithProviderFallback({
+        supabase,
+        tenantId,
+        providerOrder,
+        globalProviders: options?.globalProviders ?? [],
+        prompt: classificationPrompt,
+        temperature: options?.classificationTemperature ?? 0.1,
+        maxTokens: options?.classificationMaxTokens ?? 100,
+        geminiModel: options?.geminiModel ?? 'gemini-2.0-flash',
+        groqModel: options?.groqModel ?? 'llama-3.3-70b-versatile',
+        openaiModel: options?.openaiModel ?? 'gpt-4o-mini',
+        anthropicModel: options?.anthropicModel ?? 'claude-3-haiku-20240307',
+        getCachedApiKey: options?.getCachedApiKey,
+        purpose: 'P7-01 Intent',
+        maxGlobalKeyAttempts: 1,
+        keyCooldownMs: options?.keyCooldownMs,
+      })
 
-      if (effectiveProvider === 'groq') {
-        // Use Groq for intent classification (faster, DB-driven)
-        // Try tenant key first, then global key from DB
-        let groqKey = options?.tenantApiKey
-        let groqCredentialId: string | undefined
-        if (!groqKey) {
-          const globalGroq = await getGlobalApiKey(supabase, 'groq', options?.groqModel)
-          groqKey = globalGroq.apiKey
-          groqCredentialId = globalGroq.credentialId
-        }
-        if (groqKey) {
-          const groqModel = options?.groqModel!
-          // DB-driven URL: global_ai_provider_settings.api_base_url takes precedence
-          const groqBaseUrl = options?.groqBaseUrl ?? 'https://api.groq.com/openai/v1'
-          const resp = await fetch(`${groqBaseUrl}/chat/completions`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({
-              model: groqModel,
-              messages: [{ role: 'user', content: classificationPrompt }],
-              temperature: options?.classificationTemperature ?? 0.1,
-              max_tokens: options?.classificationMaxTokens ?? 100,
-            }),
-          })
-          if (resp.ok) {
-            const data = await resp.json()
-            text = data.choices?.[0]?.message?.content || ''
-          } else {
-            console.warn(`P7-01: Groq intent classification failed: ${resp.status}`)
-            if (groqCredentialId) markGlobalCredentialFailed(supabase, groqCredentialId).catch(() => {})
-          }
-        } else {
-          console.warn('P7-01: No Groq key available for intent classification')
-        }
-      } else {
-        // Gemini path: prefer tenant key, fallback to global rotation
-        if (options?.tenantApiKey) {
-          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${options?.geminiModel!}:generateContent?key=${options.tenantApiKey}`
-          const resp = await fetch(geminiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
-              generationConfig: { temperature: options?.classificationTemperature ?? 0.1, maxOutputTokens: options?.classificationMaxTokens ?? 100 },
-            }),
-          })
-          if (resp.ok) {
-            const data = await resp.json()
-            text = data.candidates?.[0]?.content?.parts?.[0]?.text || ''
-          } else {
-            console.warn(`P7-01: Gemini tenant key intent failed: ${resp.status}`)
-          }
-        }
-        // If tenant key failed or unavailable, try global keys (DB-driven, with reduced retries)
-        if (!text) {
-          try {
-            const resp = await fetchGeminiWithKeyRotation(
-              `models/${options?.geminiModel!}:generateContent`,
-              {
-                contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
-                generationConfig: { temperature: options?.classificationTemperature ?? 0.1, maxOutputTokens: options?.classificationMaxTokens ?? 100 },
-              },
-              { maxRetries: 1, initialDelayMs: 500 } // Reduced retries for intent (not critical)
-            )
-            if (resp.ok) {
-              const data = await resp.json()
-              text = data.candidates?.[0]?.content?.parts?.[0]?.text || ''
-            }
-          } catch (geminiErr) {
-            console.warn('P7-01: Global Gemini keys failed for intent:', geminiErr)
-          }
-        }
-      }
-
-      if (!text) {
-        return { intent: 'UNKNOWN', confidence: 0, reasoning: 'No response from provider' }
+      if (!result.text) {
+        return { intent: 'UNKNOWN', confidence: 0, reasoning: 'No response from provider', tokenUsage: 0 }
       }
 
       // Parse JSON response
-      let jsonStr = text.trim()
+      let jsonStr = result.text.trim()
       const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/)
       if (jsonMatch) jsonStr = jsonMatch[1]
       const classification = JSON.parse(jsonStr.trim()) as IntentClassification
@@ -1909,11 +2178,16 @@ Return ONLY valid JSON (no markdown):
       if (!validIntents.includes(classification.intent)) classification.intent = 'UNKNOWN'
 
       INTENT_CACHE.set(cacheKey, { classification, timestamp: now })
-      console.log(`P7-01: Intent classified as ${classification.intent} (${Math.round(classification.confidence * 100)}%) via ${effectiveProvider}`)
-      return classification
+      console.log(`P7-01: Intent classified as ${classification.intent} (${Math.round(classification.confidence * 100)}%) via ${result.provider}`)
+      return { ...classification, tokenUsage: result.usage?.total_tokens ?? 0 }
     } catch (error) {
       console.warn('P7-01: Intent classification error:', error)
-      return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Error during classification' }
+      return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Error during classification', tokenUsage: 0 }
+    } finally {
+      if (intentTimeoutId !== undefined) {
+        clearTimeout(intentTimeoutId)
+        intentTimeoutId = undefined
+      }
     }
   })()
 
@@ -1946,18 +2220,30 @@ ${intent.reasoning ? `REASONING: ${intent.reasoning}` : ''}\n`
 }
 
 // P2-08: Summarize older conversation messages to fit context window
+// Task 4.12: Now provider-agnostic — supports all 4 providers via callWithProviderFallback
 async function summarizeConversation(
   supabase: any,
   tenantId: string,
   sessionId: string,
   messages: ChatMessage[],
   currentMessageCount: number,
-  options?: { summaryMaxChars?: number; geminiModel?: string; summarizationTemperature?: number; summarizationMaxTokens?: number; recentMessagesToKeep?: number; maxContextChars?: number; tenantGeminiKey?: string }
-): Promise<{ summary: string | null; recentMessages: ChatMessage[] }> {
+  options?: {
+    summaryMaxChars?: number; geminiModel?: string; groqModel?: string; openaiModel?: string; anthropicModel?: string;
+    summarizationTemperature?: number; summarizationMaxTokens?: number;
+    recentMessagesToKeep?: number; maxContextChars?: number;
+    tenantGeminiKey?: string; geminiBaseUrl?: string;
+    globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[];
+    // Task 4.12: fallback support
+    provider?: string;
+    fallbackProviderOrder?: string[];
+    fallbackEnabled?: boolean;
+    getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
+    keyCooldownMs?: number;
+  }
+): Promise<{ summary: string | null; recentMessages: ChatMessage[]; tokenUsage: number }> {
   const _recentToKeep = options?.recentMessagesToKeep!
   const _maxContextChars = options?.maxContextChars!
   const _summaryMaxChars = options?.summaryMaxChars!
-  const _geminiModel = options?.geminiModel!
   const _sumTemp = options?.summarizationTemperature ?? 0.3
   const _sumMaxTokens = options?.summarizationMaxTokens ?? 200
   // Check cache first
@@ -1970,19 +2256,20 @@ async function summarizeConversation(
     console.log(`Using cached summary for session ${sessionId}`)
     return {
       summary: cached.summary,
-      recentMessages: messages.slice(-_recentToKeep)
+      recentMessages: messages.slice(-_recentToKeep),
+      tokenUsage: 0
     }
   }
 
   // If we have few messages, no summarization needed
   if (messages.length <= _recentToKeep) {
-    return { summary: null, recentMessages: messages }
+    return { summary: null, recentMessages: messages, tokenUsage: 0 }
   }
 
   // Check if context size exceeds threshold
   const totalChars = estimateContextSize(messages)
   if (totalChars <= _maxContextChars) {
-    return { summary: null, recentMessages: messages }
+    return { summary: null, recentMessages: messages, tokenUsage: 0 }
   }
 
   console.log(`Summarizing conversation: ${messages.length} messages, ${totalChars} chars`)
@@ -2010,54 +2297,38 @@ ${conversationText}
 
 SUMMARY:`
 
+  // Build provider order: primary first, then fallback chain
+  const effectiveProvider = options?.provider ?? 'gemini'
+  const fallbackAllowed = options?.fallbackEnabled ?? true
+  const defaultFallback = effectiveProvider === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']
+  const providerOrder: string[] = fallbackAllowed
+    ? (options?.fallbackProviderOrder ?? defaultFallback)
+    : [effectiveProvider]
+  if (fallbackAllowed && providerOrder[0] !== effectiveProvider) {
+    const filtered = providerOrder.filter(p => p !== effectiveProvider)
+    providerOrder.length = 0
+    providerOrder.push(effectiveProvider, ...filtered)
+  }
+
   try {
-    // P6-07: Try tenant key first (if available), then fall back to global key rotation
-    let response: Response | undefined
+    const result = await callWithProviderFallback({
+      supabase,
+      tenantId,
+      providerOrder,
+      globalProviders: options?.globalProviders ?? [],
+      prompt: summarizationPrompt,
+      temperature: _sumTemp,
+      maxTokens: _sumMaxTokens,
+      geminiModel: options?.geminiModel ?? 'gemini-2.0-flash',
+      groqModel: options?.groqModel ?? 'llama-3.3-70b-versatile',
+      openaiModel: options?.openaiModel ?? 'gpt-4o-mini',
+      anthropicModel: options?.anthropicModel ?? 'claude-3-haiku-20240307',
+      getCachedApiKey: options?.getCachedApiKey,
+      purpose: 'P2-08 Summarization',
+      keyCooldownMs: options?.keyCooldownMs,
+    })
 
-    if (options?.tenantGeminiKey) {
-      try {
-        const tenantUrl = `https://generativelanguage.googleapis.com/v1beta/models/${_geminiModel}:generateContent?key=${options.tenantGeminiKey}`
-        const tenantResp = await fetch(tenantUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: summarizationPrompt }] }],
-            generationConfig: { temperature: _sumTemp, maxOutputTokens: _sumMaxTokens },
-          }),
-        })
-        if (tenantResp.ok) {
-          response = tenantResp
-          console.log('Summarization: used tenant Gemini key')
-        } else {
-          console.warn(`Summarization: tenant key failed (${tenantResp.status}), falling back to global keys`)
-        }
-      } catch (tenantErr) {
-        console.warn('Summarization: tenant key error, falling back to global keys:', tenantErr)
-      }
-    }
-
-    // Fall back to global key rotation
-    if (!response) {
-      response = await fetchGeminiWithKeyRotation(
-        `models/${_geminiModel}:generateContent`,
-        {
-          contents: [{ role: 'user', parts: [{ text: summarizationPrompt }] }],
-          generationConfig: {
-            temperature: _sumTemp,
-            maxOutputTokens: _sumMaxTokens,
-          },
-        }
-      )
-    }
-
-    if (!response.ok) {
-      console.error('Summarization failed:', await response.text())
-      // Fallback: just use recent messages without summary
-      return { summary: null, recentMessages }
-    }
-
-    const data = await response.json()
-    const summary = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+    const summary = result.text?.trim() || null
 
     if (summary) {
       // Cache the summary
@@ -2066,13 +2337,13 @@ SUMMARY:`
         messageCount: currentMessageCount,
         timestamp: now
       })
-      console.log(`Generated summary: ${summary.slice(0, 100)}...`)
+      console.log(`Generated summary via ${result.provider}: ${summary.slice(0, 100)}...`)
     }
 
-    return { summary, recentMessages }
+    return { summary, recentMessages, tokenUsage: result.usage?.total_tokens ?? 0 }
   } catch (error) {
     console.error('Error summarizing conversation:', error)
-    return { summary: null, recentMessages }
+    return { summary: null, recentMessages, tokenUsage: 0 }
   }
 }
 
@@ -2289,9 +2560,12 @@ async function fetchWithRetry(
 async function fetchGeminiWithKeyRotation(
   endpoint: string, // e.g., 'models/gemini-2.0-flash:generateContent'
   body: object,
-  retryOpts?: { maxRetries?: number; initialDelayMs?: number }
+  retryOpts?: { maxRetries?: number; initialDelayMs?: number },
+  baseUrl?: string, // DB-driven: from getProviderBaseUrl(globalProviders, 'gemini')
+  cooldownMs?: number // Tenant-configured cooldown (default: SQL default 300000ms)
 ): Promise<Response> {
   let lastError: Error | null = null
+  const effectiveBaseUrl = baseUrl || 'https://generativelanguage.googleapis.com/v1beta'
   // Extract model from endpoint (e.g., 'models/gemini-2.0-flash:generateContent' → 'gemini-2.0-flash')
   const modelMatch = endpoint.match(/models\/([^:]+)/)
   const model = modelMatch?.[1] ?? undefined
@@ -2301,7 +2575,7 @@ async function fetchGeminiWithKeyRotation(
     if (!globalResult.apiKey) {
       throw new Error('No global Gemini API key available')
     }
-    const url = `https://generativelanguage.googleapis.com/v1beta/${endpoint}?key=${globalResult.apiKey}`
+    const url = `${effectiveBaseUrl}/${endpoint}?key=${globalResult.apiKey}`
 
     try {
       const response = await fetchWithRetry(url, {
@@ -2313,21 +2587,21 @@ async function fetchGeminiWithKeyRotation(
       // Check for API key specific errors
       if (response.status === 401 || response.status === 403) {
         console.warn(`P6-07: API key auth error (${response.status}), trying next key`)
-        if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId)
+        if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId, cooldownMs)
         continue
       }
 
       // Rate limit - try next key immediately
       if (response.status === 429) {
         console.warn('P6-07: Rate limit hit, trying next key')
-        if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId)
+        if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId, cooldownMs)
         continue
       }
 
       return response
     } catch (error) {
       console.error(`P6-07: Error with key attempt ${keyAttempt + 1}:`, error)
-      if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId)
+      if (globalResult.credentialId) markGlobalCredentialFailed(supabase, globalResult.credentialId, cooldownMs)
       lastError = error as Error
     }
   }
@@ -2378,6 +2652,7 @@ interface TicketSuggestion {
   priority_id: string | null
   priority_name: string | null
   problem_summary: string
+  tokenUsage?: number  // Task 4.20: token usage from LLM call
   reasoning: string
 }
 
@@ -2406,10 +2681,15 @@ async function generateEmbedding(
   maxInputChars: number = 2000,
   tenantGeminiKey?: string,
   tenantOpenAIKey?: string,
-  supabaseClient?: any
+  supabaseClient?: any,
+  geminiBaseUrl?: string,
+  openaiBaseUrl?: string,
+  globalProviders?: import('./ai-settings-loader.ts').GlobalProviderConfig[],
 ): Promise<number[]> {
-  const result = await getTextEmbedding(text, embeddingModel, maxInputChars, embeddingProvider, tenantGeminiKey, tenantOpenAIKey, supabaseClient)
-  if (!result) throw new Error('Embedding generation failed after all retries')
+  const result = await getTextEmbedding(text, embeddingModel, maxInputChars, embeddingProvider, tenantGeminiKey, tenantOpenAIKey, supabaseClient, geminiBaseUrl, openaiBaseUrl, globalProviders)
+  if (!result) {
+    throw new Error('Embedding unavailable: no vector returned (missing credentials, provider error, or exhausted keys — see Embedding: logs above)')
+  }
   return result
 }
 
@@ -2922,6 +3202,7 @@ function buildProductContext(products: ProductCatalogEntry[], categories: Produc
 }
 
 // Analyze conversation for ticket creation
+// Task 4.13: Now provider-agnostic — supports all 4 providers via callWithProviderFallback
 async function analyzeForTicket(
   conversationHistory: ChatMessage[],
   currentMessage: string,
@@ -2929,7 +3210,7 @@ async function analyzeForTicket(
   categories: Category[],
   extractedEntities?: ExtractedEntities, // P3-02: Include extracted entities
   options?: {
-    geminiModel?: string; groqModel?: string;
+    geminiModel?: string; groqModel?: string; openaiModel?: string; anthropicModel?: string;
     analysisTemperature?: number; analysisMaxTokens?: number;
     tenantGeminiKey?: string;
     tenantGroqKey?: string;
@@ -2939,6 +3220,12 @@ async function analyzeForTicket(
     groqBaseUrl?: string;
     // Global provider enable/disable flags
     globalProviders?: GlobalProviderConfig[];
+    // Task 4.13: fallback support
+    fallbackProviderOrder?: string[];
+    fallbackEnabled?: boolean;
+    getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
+    keyCooldownMs?: number;
+    tenantId?: string;
   }
 ): Promise<TicketSuggestion | null> {
   // Build the analysis prompt
@@ -3034,139 +3321,49 @@ IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket
     return JSON.parse(jsonStr.trim()) as TicketSuggestion
   }
 
-  // Build provider order: primary first, then the other as fallback
-  // This mirrors the main provider loop so ticket analysis respects the same DB-driven config.
+  // Build provider order: primary first, then fallback chain from config
   const primaryProvider = options?.provider ?? 'gemini'
-  const secondaryProvider = primaryProvider === 'gemini' ? 'groq' : 'gemini'
-  const analysisProviders = [primaryProvider, secondaryProvider]
-  const groqBaseUrl = options?.groqBaseUrl ?? 'https://api.groq.com/openai/v1'
-  const geminiModel = options!.geminiModel
-
-  for (const providerName of analysisProviders) {
-    // Check if provider is globally enabled (respects global_ai_provider_settings)
-    const providers = options?.globalProviders ?? []
-    if (providers.length > 0 && !isProviderEnabled(providers, providerName)) {
-      console.log(`Ticket analysis: skipping ${providerName} — disabled in global_ai_provider_settings`)
-      continue
-    }
-
-    try {
-      let response: Response | null = null
-
-      if (providerName === 'gemini') {
-        // P6-07: Try tenant key first for ticket analysis, then fall back to global keys
-        if (options?.tenantGeminiKey) {
-          try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${options.tenantGeminiKey}`
-            response = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: analysisPrompt }] }],
-                generationConfig: { temperature: options?.analysisTemperature ?? 0.2, maxOutputTokens: options?.analysisMaxTokens ?? 1000 },
-              }),
-            })
-            if (!response.ok) {
-              console.warn(`Ticket analysis: Gemini tenant key failed (${response.status}), trying global keys`)
-              response = null
-            }
-          } catch (tenantErr) {
-            console.warn('Ticket analysis: Gemini tenant key error, trying global keys:', tenantErr)
-          }
-        }
-
-        if (!response) {
-          try {
-            response = await fetchGeminiWithKeyRotation(
-              `models/${geminiModel}:generateContent`,
-              {
-                contents: [{ role: 'user', parts: [{ text: analysisPrompt }] }],
-                generationConfig: { temperature: options?.analysisTemperature ?? 0.2, maxOutputTokens: options?.analysisMaxTokens ?? 1000 },
-              },
-              { maxRetries: 1, initialDelayMs: 500 }
-            )
-          } catch (globalGeminiErr) {
-            console.warn('Ticket analysis: Global Gemini keys failed:', globalGeminiErr)
-          }
-        }
-
-        if (response && response.ok) {
-          const data = await response.json()
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text
-          if (text) {
-            console.log(`Ticket analysis: Gemini successful`)
-            return parseTicketSuggestion(text)
-          }
-        }
-        console.warn('Ticket analysis: Gemini returned no usable response')
-
-      } else if (providerName === 'groq') {
-        // DB-driven Groq: tenant key first, then global key rotation
-        let groqApiKey = options?.tenantGroqKey
-        let groqCredentialId: string | undefined
-
-        if (!groqApiKey) {
-          const globalGroq = await getGlobalApiKey(supabase, 'groq', options!.groqModel)
-          groqApiKey = globalGroq.apiKey
-          groqCredentialId = globalGroq.credentialId
-        }
-
-        if (!groqApiKey) {
-          console.log('Ticket analysis: Groq not available (no keys), skipping')
-          continue
-        }
-
-        const MAX_GROQ_ATTEMPTS = 3
-        for (let i = 0; i < MAX_GROQ_ATTEMPTS; i++) {
-          try {
-            const keyEnd = groqApiKey.slice(-4)
-            console.log(`Ticket analysis: Trying Groq key attempt ${i + 1} (...${keyEnd})`)
-            const groqResponse = await fetch(`${groqBaseUrl}/chat/completions`, {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${groqApiKey}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                model: options!.groqModel,
-                messages: [{ role: 'user', content: analysisPrompt }],
-                temperature: options?.analysisTemperature ?? 0.2,
-                max_tokens: options?.analysisMaxTokens ?? 1000,
-              }),
-            })
-
-            if (groqResponse.ok) {
-              const data = await groqResponse.json()
-              const text = data.choices?.[0]?.message?.content
-              if (text) {
-                console.log(`Ticket analysis: Groq successful`)
-                return parseTicketSuggestion(text)
-              }
-            }
-            // Mark current key failed, try next global key
-            if (groqCredentialId) {
-              markGlobalCredentialFailed(supabase, groqCredentialId).catch(() => {})
-            }
-            // Get next global key for retry
-            const nextGroq = await getGlobalApiKey(supabase, 'groq', options!.groqModel)
-            if (!nextGroq.apiKey) break
-            groqApiKey = nextGroq.apiKey
-            groqCredentialId = nextGroq.credentialId
-          } catch (groqError) {
-            console.error(`Ticket analysis: Groq attempt ${i + 1} failed:`, groqError)
-            if (groqCredentialId) {
-              markGlobalCredentialFailed(supabase, groqCredentialId).catch(() => {})
-            }
-          }
-        }
-        console.warn('Ticket analysis: All Groq key attempts failed')
-      }
-    } catch (err) {
-      console.error(`Ticket analysis: provider ${providerName} error:`, err)
-    }
+  const fallbackAllowed = options?.fallbackEnabled ?? true
+  const defaultFallback = primaryProvider === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']
+  const providerOrder: string[] = fallbackAllowed
+    ? (options?.fallbackProviderOrder ?? defaultFallback)
+    : [primaryProvider]
+  if (fallbackAllowed && providerOrder[0] !== primaryProvider) {
+    const filtered = providerOrder.filter(p => p !== primaryProvider)
+    providerOrder.length = 0
+    providerOrder.push(primaryProvider, ...filtered)
   }
 
-  console.error('Ticket analysis: All providers failed')
+  try {
+    const result = await callWithProviderFallback({
+      supabase,
+      tenantId: options?.tenantId ?? '',
+      providerOrder,
+      globalProviders: options?.globalProviders ?? [],
+      prompt: analysisPrompt,
+      temperature: options?.analysisTemperature ?? 0.2,
+      maxTokens: options?.analysisMaxTokens ?? 1000,
+      geminiModel: options?.geminiModel ?? 'gemini-2.0-flash',
+      groqModel: options?.groqModel ?? 'llama-3.3-70b-versatile',
+      openaiModel: options?.openaiModel ?? 'gpt-4o-mini',
+      anthropicModel: options?.anthropicModel ?? 'claude-3-haiku-20240307',
+      getCachedApiKey: options?.getCachedApiKey,
+      purpose: 'Ticket analysis',
+      maxGlobalKeyAttempts: 2,
+      keyCooldownMs: options?.keyCooldownMs,
+    })
+
+    if (result.text) {
+      console.log(`Ticket analysis: ${result.provider} successful`)
+      const suggestion = parseTicketSuggestion(result.text)
+      if (suggestion) suggestion.tokenUsage = result.usage?.total_tokens ?? 0
+      return suggestion
+    }
+  } catch (err) {
+    console.error('Ticket analysis: All providers failed:', err)
+  }
+
+  console.error('Ticket analysis: No provider returned usable response')
   return null
 }
 
@@ -3198,21 +3395,21 @@ serve(async (req: Request) => {
     // P1-03: Server-side input validation (hardcoded safety net BEFORE config loads)
     if (!message || typeof message !== 'string') {
       return new Response(
-        JSON.stringify({ error: 'Message is required' }),
+        JSON.stringify(buildErrorResponse('VALIDATION_ERROR', 'Message is required')),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
     if (message.length > 10000) {
       return new Response(
-        JSON.stringify({ error: `Message too long (max 10000 characters) � hard limit before config loads` }),
+        JSON.stringify(buildErrorResponse('VALIDATION_ERROR', 'Message too long (max 10000 characters)', { maxLength: 10000, actualLength: message.length })),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
     if (!tenant_id || !user_id) {
       return new Response(
-        JSON.stringify({ error: 'tenant_id and user_id are required' }),
+        JSON.stringify(buildErrorResponse('VALIDATION_ERROR', 'tenant_id and user_id are required')),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
@@ -3222,10 +3419,7 @@ serve(async (req: Request) => {
     const rateCheck = checkRateLimit(user_id)
     if (!rateCheck.allowed) {
       return new Response(
-        JSON.stringify({
-          error: 'Rate limit exceeded. Please try again later.',
-          retry_after: rateCheck.retryAfter
-        }),
+        JSON.stringify(buildErrorResponse('RATE_LIMITED', 'Rate limit exceeded. Please try again later.', { retry_after: rateCheck.retryAfter })),
         {
           status: 429,
           headers: {
@@ -3258,11 +3452,20 @@ serve(async (req: Request) => {
       // No fallback: if config load fails, we cannot serve the request
       console.error('Failed to load AI config — returning 503:', err)
       return new Response(
-        JSON.stringify({ error: 'AI configuration unavailable. Please retry.' }),
+        JSON.stringify(buildErrorResponse('CONFIG_UNAVAILABLE', 'AI configuration unavailable. Please retry.')),
         { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
     flow.lap('config', aiConfig ? `provider=${aiConfig.provider} tier=${aiConfig.limits.subscriptionTier}` : 'fallback')
+
+    // Early return if config is null (non-existent tenant, missing subscription tier)
+    if (!aiConfig) {
+      console.error(`AI config is null for tenant ${tenant_id} — tenant not found or missing subscription tier`)
+      return new Response(
+        JSON.stringify(buildErrorResponse('CONFIG_UNAVAILABLE', 'AI configuration not found for this tenant')),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Extract effective values (DB config or fallback defaults)
     const cfg = aiConfig?.limits
@@ -3273,7 +3476,7 @@ serve(async (req: Request) => {
       // Check if AI is enabled for tenant
       if (!cfg?.aiEnabled) {
         return new Response(
-          JSON.stringify({ error: 'AI is disabled for this tenant' }),
+          JSON.stringify(buildErrorResponse('AI_DISABLED', 'AI is disabled for this tenant')),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -3281,10 +3484,7 @@ serve(async (req: Request) => {
       // Check suspension
       if (cfg?.suspendedUntil && new Date(cfg.suspendedUntil) > new Date()) {
         return new Response(
-          JSON.stringify({
-            error: cfg.suspensionReason || 'AI access suspended',
-            suspended_until: cfg.suspendedUntil,
-          }),
+          JSON.stringify(buildErrorResponse('TENANT_SUSPENDED', cfg.suspensionReason || 'AI access suspended', { suspended_until: cfg.suspendedUntil })),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -3292,7 +3492,7 @@ serve(async (req: Request) => {
       // Check channel enabled
       if (ch && !ch.aiEnabled) {
         return new Response(
-          JSON.stringify({ error: `AI is disabled for ${ch.displayName} channel` }),
+          JSON.stringify(buildErrorResponse('CHANNEL_DISABLED', `AI is disabled for ${ch.displayName} channel`, { channel: effectiveChannel })),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -3300,7 +3500,7 @@ serve(async (req: Request) => {
       // Check channel allowed by tier
       if (cfg?.allowedChannels && !cfg.allowedChannels.includes(effectiveChannel)) {
         return new Response(
-          JSON.stringify({ error: `Channel ${effectiveChannel} not enabled for your plan` }),
+          JSON.stringify(buildErrorResponse('CHANNEL_NOT_ALLOWED', `Channel ${effectiveChannel} not enabled for your plan`, { channel: effectiveChannel, allowed: cfg.allowedChannels })),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -3310,7 +3510,11 @@ serve(async (req: Request) => {
       if (!quota.canSend) {
         const cooldownSec = cfg?.cooldownAfterLimitSeconds ?? 60
         return new Response(
-          JSON.stringify({ error: quota.reason || 'Quota exceeded', ...quota, retry_after: cooldownSec }),
+          JSON.stringify(buildErrorResponse('QUOTA_EXCEEDED', quota.reason || 'Quota exceeded', {
+            limit: quota.limit, used: quota.used,
+            dailyRemaining: quota.dailyRemaining, monthlyRemaining: quota.monthlyRemaining,
+            tokensRemaining: quota.tokensRemaining, retry_after: cooldownSec,
+          })),
           {
             status: 429,
             headers: {
@@ -3334,7 +3538,7 @@ serve(async (req: Request) => {
         if (minuteEntry && now < minuteEntry.resetTime && minuteEntry.count >= effectiveRpm) {
           const retrySec = Math.ceil((minuteEntry.resetTime - now) / 1000)
           return new Response(
-            JSON.stringify({ error: 'Per-minute rate limit exceeded', retry_after: retrySec, limit: effectiveRpm }),
+            JSON.stringify(buildErrorResponse('RATE_LIMITED', 'Per-minute rate limit exceeded', { retry_after: retrySec, limit: effectiveRpm })),
             { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': String(retrySec) } }
           )
         }
@@ -3352,7 +3556,7 @@ serve(async (req: Request) => {
         if (hourEntry && now < hourEntry.resetTime && hourEntry.count >= effectiveRph) {
           const retrySec = Math.ceil((hourEntry.resetTime - now) / 1000)
           return new Response(
-            JSON.stringify({ error: 'Per-hour rate limit exceeded', retry_after: retrySec, limit: effectiveRph }),
+            JSON.stringify(buildErrorResponse('RATE_LIMITED', 'Per-hour rate limit exceeded', { retry_after: retrySec, limit: effectiveRph })),
             { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': String(retrySec) } }
           )
         }
@@ -3372,7 +3576,7 @@ serve(async (req: Request) => {
         const dayMs = 24 * 60 * 60 * 1000
         if (contactEntry && now < contactEntry.resetTime && contactEntry.count >= cfg.contactMessagesPerDay) {
           return new Response(
-            JSON.stringify({ error: 'Daily message limit reached for this contact', limit: cfg.contactMessagesPerDay }),
+            JSON.stringify(buildErrorResponse('RATE_LIMITED', 'Daily message limit reached for this contact', { limit: cfg.contactMessagesPerDay })),
             { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           )
         }
@@ -3394,11 +3598,38 @@ serve(async (req: Request) => {
       ...requestToggles,
     }
 
+    // ===== REQUEST-SCOPED API KEY CACHE (Task 4.5) =====
+    // Prevents multiple getApiKey() DB calls per request from inflating rate limit counters.
+    // Each getApiKey() call increments requests_today/requests_this_hour in the DB.
+    // Without this cache, a single request can call getApiKey() 3-5 times (embedding, intent,
+    // main chat, ticket analysis), artificially consuming rate limit budget.
+    const _requestKeyCache = new Map<string, import('./ai-settings-loader.ts').ApiKeyResult>()
+    async function getCachedApiKey(provider: string, model?: string): Promise<import('./ai-settings-loader.ts').ApiKeyResult> {
+      const cacheKey = `${provider}:${model || '*'}`
+      const cached = _requestKeyCache.get(cacheKey)
+      if (cached) return cached
+      const result = await getApiKey(supabase, tenant_id, provider, model)
+      // Task 4.18: If tenant uses global keys, resolve the global key now and cache it
+      // so multiple sub-calls share the same global key without re-calling getGlobalApiKey
+      if (result.useGlobalKeys) {
+        const globalResult = await getGlobalApiKey(supabase, provider, model)
+        const resolved: import('./ai-settings-loader.ts').ApiKeyResult = {
+          useGlobalKeys: true,
+          apiKey: globalResult.apiKey,
+          credentialId: globalResult.credentialId,
+        }
+        _requestKeyCache.set(cacheKey, resolved)
+        return resolved
+      }
+      _requestKeyCache.set(cacheKey, result)
+      return result
+    }
+
     // Sanitize message (basic XSS prevention for storage)
     // Use config-driven max length with hardcoded fallback
     const effectiveMaxMessageLength = cfg?.maxInputMessageLength!
     if (!effectiveMaxMessageLength) {
-      return new Response(JSON.stringify({ error: 'AI configuration unavailable (maxInputMessageLength not set in DB)' }), { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify(buildErrorResponse('CONFIG_UNAVAILABLE', 'AI configuration unavailable (maxInputMessageLength not set in DB)')), { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
     const sanitizedMessage = message
       .trim()
@@ -3477,26 +3708,28 @@ serve(async (req: Request) => {
 
     // ===== PARALLEL DATA FETCH (Batch 1) =====
     // All independent DB/API calls run concurrently for maximum throughput.
-    // Resolve tenant embedding key (DB-driven: tenant key > global keys)
+    // Resolve embedding key via request-scoped cache (Task 4.22: covers both tenant and global keys)
+    // getCachedApiKey (enhanced by Task 4.18) resolves global keys too, preventing
+    // getTextEmbedding from independently calling getGlobalApiKey and inflating rate-limit counters.
     let embeddingTenantGeminiKey: string | undefined
     let embeddingTenantOpenAIKey: string | undefined
-    if (cfg?.useOwnApiKeys && features.knowledgeBase) {
+    if (features.knowledgeBase) {
       try {
         const embProvider = cfg?.embeddingProvider ?? 'gemini'
-        // Look up credential with provider matching embedding provider (e.g., 'gemini' or 'openai')
-        const keyResult = await getApiKey(supabase, tenant_id, embProvider, cfg!.embeddingModel)
-        if (!keyResult.useGlobalKeys && keyResult.apiKey) {
+        const keyResult = await getCachedApiKey(embProvider, cfg!.embeddingModel)
+        if (keyResult.apiKey) {
           if (embProvider === 'openai') {
             embeddingTenantOpenAIKey = keyResult.apiKey
           } else {
             embeddingTenantGeminiKey = keyResult.apiKey
           }
-          console.log(`Embedding: using tenant API key for ${embProvider}`)
+          console.log(`Embedding: using ${keyResult.useGlobalKeys ? 'global' : 'tenant'} API key for ${embProvider}`)
         }
-      } catch (_) { /* use global keys */ }
+      } catch (_) { /* getTextEmbedding will fall back to getGlobalApiKey if needed */ }
     }
 
     // KB search requires an embedding first, so it's a chained promise.
+    let kbFetchStatus: 'disabled' | 'ok' | 'empty' | 'embed_failed' | 'rpc_error' = 'disabled'
     const kbSearchPromise = features.knowledgeBase
       ? generateEmbedding(
           sanitizedMessage.slice(0, cfg?.embeddingMaxInputChars ?? 2000),
@@ -3505,7 +3738,10 @@ serve(async (req: Request) => {
           cfg?.embeddingMaxInputChars ?? 2000,
           embeddingTenantGeminiKey,
           embeddingTenantOpenAIKey,
-          supabase
+          supabase,
+          getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
+          getProviderBaseUrl(globalProviders, 'openai') ?? undefined,
+          globalProviders,
         ).then(queryEmbedding =>
           supabase.rpc('search_knowledge_base', {
             p_tenant_id: tenant_id,
@@ -3514,10 +3750,18 @@ serve(async (req: Request) => {
             p_match_threshold: cfg?.kbMatchThreshold ?? 0.7,
           })
         ).then(({ data, error }) => {
-          if (error) { console.warn('KB search error:', error.message); return [] }
-          return data || []
+          if (error) {
+            kbFetchStatus = 'rpc_error'
+            console.warn('KB search error:', error.message)
+            return []
+          }
+          const rows = data || []
+          kbFetchStatus = rows.length > 0 ? 'ok' : 'empty'
+          return rows
         }).catch(err => {
-          console.warn('KB search failed:', err); return []
+          kbFetchStatus = 'embed_failed'
+          console.warn('KB search failed:', err)
+          return []
         })
       : Promise.resolve([])
 
@@ -3602,7 +3846,10 @@ serve(async (req: Request) => {
     if (historyError) {
       flow.warn(`Chat history error: ${historyError.message}`)
     }
-    flow.lap('parallel-fetch', `history=${history?.length || 0} cats=${categories.length} kb=${matches?.length || 0} svc=${services.length} prod=${products.length} profile=${customerProfile.hasHistory}`)
+    flow.lap(
+      'parallel-fetch',
+      `history=${history?.length || 0} cats=${categories.length} kb_matches=${matches?.length || 0} kb_status=${kbFetchStatus} svc=${services.length} prod=${products.length} profile=${customerProfile.hasHistory}`,
+    )
 
     // P2-01: Build category context with fallback for empty categories (controlled by toggle)
     let categoryContext = ''
@@ -3634,11 +3881,7 @@ serve(async (req: Request) => {
       const sessionMsgCount = history?.length || 0
       if (sessionMsgCount >= cfg.maxMessagesPerSession) {
         return new Response(
-          JSON.stringify({
-            error: 'Session message limit reached. Please start a new conversation.',
-            limit: cfg.maxMessagesPerSession,
-            used: sessionMsgCount,
-          }),
+          JSON.stringify(buildErrorResponse('RATE_LIMITED', 'Session message limit reached. Please start a new conversation.', { limit: cfg.maxMessagesPerSession, used: sessionMsgCount })),
           { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
@@ -3691,28 +3934,24 @@ serve(async (req: Request) => {
           tenantGeminiKey: embeddingTenantGeminiKey,
           tenantOpenAIKey: embeddingTenantOpenAIKey,
           supabaseClient: supabase,
+          geminiBaseUrl: getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
+          openaiBaseUrl: getProviderBaseUrl(globalProviders, 'openai') ?? undefined,
+          globalProviders,
         }
       )
       conversationHistory = selectedMessages
       smartContextInfo = relevanceInfo
     }
 
+    // Task 4.20: Accumulate sub-call token usage for accurate total reporting
+    let subCallTokenUsage = 0
+
     // P2-08: Summarize if still too long after smart selection
     let conversationSummary: string | null = null
     const contextSize = estimateContextSize(conversationHistory)
 
     if (features.conversationSummary && contextSize > (cfg!.maxContextChars) && conversationHistory.length > (cfg!.recentMessagesToKeep)) {
-      // Resolve tenant Gemini key for summarization if useOwnApiKeys is enabled
-      let summaryTenantKey: string | undefined
-      if (cfg?.useOwnApiKeys) {
-        try {
-          const keyResult = await getApiKey(supabase, tenant_id, 'gemini', cfg!.geminiModel)
-          if (!keyResult.useGlobalKeys && keyResult.apiKey) {
-            summaryTenantKey = keyResult.apiKey
-          }
-        } catch (_) { /* use global keys */ }
-      }
-      const { summary, recentMessages } = await summarizeConversation(
+      const { summary, recentMessages, tokenUsage: summaryTokenUsage } = await summarizeConversation(
         supabase,
         tenant_id,
         currentSessionId!,
@@ -3721,15 +3960,26 @@ serve(async (req: Request) => {
         {
           summaryMaxChars: cfg?.summaryMaxChars,
           geminiModel: cfg?.geminiModel,
+          groqModel: cfg?.groqModel,
+          openaiModel: cfg?.openaiModel,
+          anthropicModel: cfg?.anthropicModel,
           summarizationTemperature: cfg?.summarizationTemperature,
           summarizationMaxTokens: cfg?.summarizationMaxTokens,
           recentMessagesToKeep: cfg?.recentMessagesToKeep,
           maxContextChars: cfg?.maxContextChars,
-          tenantGeminiKey: summaryTenantKey,
+          geminiBaseUrl: getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
+          globalProviders,
+          // Task 4.12: provider-agnostic fallback
+          provider: cfg?.primaryAiProvider,
+          fallbackProviderOrder: cfg?.fallbackProviderOrder,
+          fallbackEnabled: cfg?.fallbackEnabled,
+          getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
+          keyCooldownMs: cfg?.keyCooldownMs,
         }
       )
       conversationSummary = summary
       conversationHistory = recentMessages
+      subCallTokenUsage += summaryTokenUsage ?? 0
     }
 
     // P3-02: Extract entities from conversation (controlled by toggle)
@@ -3818,18 +4068,6 @@ serve(async (req: Request) => {
     }
     let intentContext = ''
     if (features.intentClassification) {
-      // Resolve tenant API key for intent classification (same logic as main AI call)
-      let intentTenantKey: string | undefined
-      if (cfg?.useOwnApiKeys) {
-        try {
-          const effectiveProvider = cfg?.primaryAiProvider ?? 'gemini'
-          const intentModel = effectiveProvider === 'groq' ? (cfg!.groqModel) : (cfg!.geminiModel)
-          const keyResult = await getApiKey(supabase, tenant_id, effectiveProvider, intentModel)
-          if (!keyResult.useGlobalKeys && keyResult.apiKey) {
-            intentTenantKey = keyResult.apiKey
-          }
-        } catch (_) { /* use global keys */ }
-      }
       intentClassification = await classifyIntent(
         supabase,
         tenant_id,
@@ -3839,15 +4077,24 @@ serve(async (req: Request) => {
         {
           geminiModel: cfg?.geminiModel,
           groqModel: cfg?.groqModel,
+          openaiModel: cfg?.openaiModel,
+          anthropicModel: cfg?.anthropicModel,
           classificationTemperature: cfg?.classificationTemperature,
           classificationMaxTokens: cfg?.classificationMaxTokens,
           provider: cfg?.primaryAiProvider,
-          tenantApiKey: intentTenantKey,
-          // DB-driven base URL from global_ai_provider_settings
+          // DB-driven base URLs from global_ai_provider_settings
           groqBaseUrl: getProviderBaseUrl(globalProviders, 'groq') ?? undefined,
+          geminiBaseUrl: getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
+          globalProviders,
+          // Task 4.11: provider-agnostic fallback
+          fallbackProviderOrder: cfg?.fallbackProviderOrder,
+          fallbackEnabled: cfg?.fallbackEnabled,
+          getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
+          keyCooldownMs: cfg?.keyCooldownMs,
         }
       )
       intentContext = formatIntentForPrompt(intentClassification)
+      subCallTokenUsage += intentClassification.tokenUsage ?? 0
     }
 
     // P7-02: Few-shot examples already fetched in parallel batch above
@@ -4165,8 +4412,6 @@ When customer confirms they want a ticket (says نعم/ايوة/yes/اي/ok):
 - Do NOT write anything after "سأقوم بإعداد تذكرة الدعم" when creating ticket
 ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.structuredOutput ? getStructuredOutputPrompt() : ''}`
 
-    // Debug: Log conversation being sent to Gemini
-    console.log(`Sending to Gemini: ${conversationHistory.length}/${rawHistory.length} history messages + current message`)
     if (smartContextInfo) {
       console.log(`P3-01: Smart context - ${smartContextInfo}`)
     }
@@ -4206,6 +4451,9 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
     let rawAssistantMessage: string | undefined
     let usedFallback = false
     let usedProvider = ''
+    let mainCallTokenUsage = 0 // Task 4.7: actual token usage from OpenAI-compatible APIs
+    let usedCredentialId: string | undefined // Task 4.37: track credential for per-credential token increment
+    let usedCredentialIsGlobal = false
     // Resolved per-provider inside the loop below
     let tenantApiKey: string | undefined
     let tenantCredentialId: string | undefined
@@ -4229,11 +4477,22 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
 
     // Filter out globally disabled providers
     const activeProviderOrder = globalProviders.length > 0
-      ? providerOrder.filter(p => isProviderEnabled(globalProviders, p))
+      ? providerOrder.filter(p => {
+          if (!isProviderEnabled(globalProviders, p)) return false
+          const m = getModelForProvider(cfg!, p)
+          if (!isModelAvailable(globalProviders, p, m)) {
+            console.warn(`P6-09: Skipping ${p} — model '${m}' not in available_models`)
+            return false
+          }
+          return true
+        })
       : providerOrder
     if (activeProviderOrder.length === 0) activeProviderOrder.push(...providerOrder) // fallback: use all if filter empties
 
     console.log(`P6-09: Provider order: [${activeProviderOrder.join(' → ')}]${activeProviderOrder.length < providerOrder.length ? ` (filtered from [${providerOrder.join(', ')}])` : ''}`)
+    console.log(`P6-09: Chat completion prompt: ${conversationHistory.length}/${rawHistory.length} history messages + current (multi-provider pipeline)`)
+
+    let completionFailureAllNoCredentials = true
 
     for (let provIdx = 0; provIdx < activeProviderOrder.length; provIdx++) {
       const providerName = activeProviderOrder[provIdx]
@@ -4244,7 +4503,7 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       tenantCredentialId = undefined
       if (cfg?.useOwnApiKeys) {
         try {
-          const keyResult = await getApiKey(supabase, tenant_id, providerName, model)
+          const keyResult = await getCachedApiKey(providerName, model)
           if (!keyResult.useGlobalKeys && keyResult.apiKey) {
             tenantApiKey = keyResult.apiKey
             tenantCredentialId = keyResult.credentialId
@@ -4256,14 +4515,16 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       }
 
       try {
-        console.log(`P6-09: Trying provider ${provIdx + 1}/${providerOrder.length}: ${providerName} (model: ${model})`)
+        console.log(`P6-09: Trying provider ${provIdx + 1}/${activeProviderOrder.length}: ${providerName} (model: ${model})`)
 
         let response: string | null = null
+        let missDueToNoCredentials = false
 
         if (providerName === 'gemini') {
           // Gemini: try tenant key first, then fall through to global key rotation
           if (tenantApiKey) {
-            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${tenantApiKey}`
+            const geminiBaseUrl = getProviderBaseUrl(globalProviders, 'gemini') ?? 'https://generativelanguage.googleapis.com/v1beta'
+            const geminiUrl = `${geminiBaseUrl}/models/${model}:generateContent?key=${tenantApiKey}`
             const geminiResp = await fetch(geminiUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -4279,6 +4540,9 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
             if (geminiResp.ok) {
               const data = await geminiResp.json()
               response = data.candidates?.[0]?.content?.parts?.[0]?.text || null
+              // Extract Gemini token usage
+              const geminiTokens = data.usageMetadata?.totalTokenCount ?? (data.usageMetadata?.promptTokenCount ?? 0) + (data.usageMetadata?.candidatesTokenCount ?? 0)
+              if (geminiTokens > 0) mainCallTokenUsage = geminiTokens
               if (!response) {
                 const blockReason = data.candidates?.[0]?.finishReason || data.promptFeedback?.blockReason || 'unknown'
                 console.warn(`P6-09: Gemini tenant key OK but empty response — finishReason=${blockReason}, candidates=${data.candidates?.length || 0}`)
@@ -4307,36 +4571,60 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
                     { role: 'user', parts: [{ text: sanitizedMessage }] }
                   ],
                   generationConfig: { temperature: effectiveTemp, maxOutputTokens: effectiveMaxTokens },
-                }
+                },
+                undefined,
+                getProviderBaseUrl(globalProviders, 'gemini') ?? undefined
               )
               if (geminiResp.ok) {
                 const data = await geminiResp.json()
                 response = data.candidates?.[0]?.content?.parts?.[0]?.text || null
+                // Extract Gemini token usage
+                const geminiTokens = data.usageMetadata?.totalTokenCount ?? (data.usageMetadata?.promptTokenCount ?? 0) + (data.usageMetadata?.candidatesTokenCount ?? 0)
+                if (geminiTokens > 0) mainCallTokenUsage = geminiTokens
               }
             } catch (globalGeminiErr) {
-              console.warn('P6-09: Global Gemini keys also failed:', globalGeminiErr)
+              const gmsg = globalGeminiErr instanceof Error ? globalGeminiErr.message : String(globalGeminiErr)
+              if (gmsg.includes('No global Gemini API key')) {
+                missDueToNoCredentials = true
+                console.warn('P6-09: Gemini: no API key usable (configure tenant or global Gemini credentials)')
+              } else {
+                console.warn('P6-09: Global Gemini keys also failed:', globalGeminiErr)
+              }
             }
           }
         } else if (providerName === 'groq') {
           // DB-driven URL: use api_base_url from global_ai_provider_settings if set
           const groqBaseUrl = getProviderBaseUrl(globalProviders, 'groq') ?? 'https://api.groq.com/openai/v1'
           if (tenantApiKey) {
-            response = await callOpenAICompatible(
+            const groqResult = await callOpenAICompatible(
               groqBaseUrl, tenantApiKey, model,
               systemInstruction, conversationHistory, sanitizedMessage,
               effectiveTemp, effectiveMaxTokens
             )
+            response = groqResult.text
+            if (groqResult.usage) mainCallTokenUsage = groqResult.usage.total_tokens
+            if (!response && tenantCredentialId) {
+              markCredentialFailed(supabase, tenantCredentialId, cfg?.keyCooldownMs ?? 300000).catch(() => {})
+            }
           } else {
             // DB-driven global Groq key rotation
             const MAX_GROQ_ATTEMPTS = 3
             for (let gki = 0; gki < MAX_GROQ_ATTEMPTS; gki++) {
               const globalGroq = await getGlobalApiKey(supabase, 'groq', model)
-              if (!globalGroq.apiKey) break
-              response = await callOpenAICompatible(
+              if (!globalGroq.apiKey) {
+                if (gki === 0) {
+                  missDueToNoCredentials = true
+                  console.warn('P6-09: groq: no global API key configured')
+                }
+                break
+              }
+              const groqResult = await callOpenAICompatible(
                 groqBaseUrl, globalGroq.apiKey, model,
                 systemInstruction, conversationHistory, sanitizedMessage,
                 effectiveTemp, effectiveMaxTokens
               )
+              response = groqResult.text
+              if (groqResult.usage) mainCallTokenUsage = groqResult.usage.total_tokens
               if (response) break
               if (globalGroq.credentialId) {
                 markGlobalCredentialFailed(supabase, globalGroq.credentialId).catch(() => {})
@@ -4346,72 +4634,130 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
         } else if (providerName === 'openai') {
           // DB-driven URL: allows pointing to an OpenAI-compatible proxy
           const openaiBaseUrl = getProviderBaseUrl(globalProviders, 'openai') ?? 'https://api.openai.com/v1'
-          // Tenant key first, then global key from DB
-          let openaiKey = tenantApiKey
-          let openaiCredentialId: string | undefined
-          if (!openaiKey) {
-            const globalOpenai = await getGlobalApiKey(supabase, 'openai', model)
-            openaiKey = globalOpenai.apiKey
-            openaiCredentialId = globalOpenai.credentialId
-          }
-          if (openaiKey) {
-            response = await callOpenAICompatible(
-              openaiBaseUrl, openaiKey, model,
+          if (tenantApiKey) {
+            const openaiResult = await callOpenAICompatible(
+              openaiBaseUrl, tenantApiKey, model,
               systemInstruction, conversationHistory, sanitizedMessage,
               effectiveTemp, effectiveMaxTokens
             )
-            if (!response && openaiCredentialId) {
-              markGlobalCredentialFailed(supabase, openaiCredentialId).catch(() => {})
+            response = openaiResult.text
+            if (openaiResult.usage) mainCallTokenUsage = openaiResult.usage.total_tokens
+            if (!response && tenantCredentialId) {
+              markCredentialFailed(supabase, tenantCredentialId, cfg?.keyCooldownMs ?? 300000).catch(() => {})
+            }
+          } else {
+            // DB-driven global OpenAI key rotation (matching Groq pattern)
+            const MAX_OPENAI_ATTEMPTS = 3
+            for (let oki = 0; oki < MAX_OPENAI_ATTEMPTS; oki++) {
+              const globalOpenai = await getGlobalApiKey(supabase, 'openai', model)
+              if (!globalOpenai.apiKey) {
+                if (oki === 0) {
+                  missDueToNoCredentials = true
+                  console.warn('P6-09: openai: no global API key configured')
+                }
+                break
+              }
+              const openaiResult = await callOpenAICompatible(
+                openaiBaseUrl, globalOpenai.apiKey, model,
+                systemInstruction, conversationHistory, sanitizedMessage,
+                effectiveTemp, effectiveMaxTokens
+              )
+              response = openaiResult.text
+              if (openaiResult.usage) mainCallTokenUsage = openaiResult.usage.total_tokens
+              if (response) break
+              if (globalOpenai.credentialId) {
+                markGlobalCredentialFailed(supabase, globalOpenai.credentialId).catch(() => {})
+              }
             }
           }
         } else if (providerName === 'anthropic') {
-          // Tenant key first, then global key from DB
-          let anthropicKey = tenantApiKey
-          let anthropicCredentialId: string | undefined
-          if (!anthropicKey) {
-            const globalAnthropic = await getGlobalApiKey(supabase, 'anthropic', model)
-            anthropicKey = globalAnthropic.apiKey
-            anthropicCredentialId = globalAnthropic.credentialId
+          // Anthropic has a different API format (Messages API)
+          // DB-driven URL and API version from global_ai_provider_settings
+          const anthropicBaseUrl = getProviderBaseUrl(globalProviders, 'anthropic') ?? 'https://api.anthropic.com/v1'
+          const anthropicProvider = globalProviders.find(p => p.provider === 'anthropic')
+          const anthropicApiVersion = anthropicProvider?.apiVersion ?? '2023-06-01'
+          // Build messages and deduplicate consecutive same-role entries
+          // (Anthropic Messages API requires strict user/assistant alternation)
+          const rawAnthropicMsgs = [
+            ...conversationHistory.map(msg => ({
+              role: (msg.role === 'model' ? 'assistant' : 'user') as string,
+              content: msg.parts?.[0]?.text || ''
+            })),
+            { role: 'user', content: sanitizedMessage }
+          ]
+          const anthropicMessages: { role: string; content: string }[] = []
+          for (const msg of rawAnthropicMsgs) {
+            const prev = anthropicMessages[anthropicMessages.length - 1]
+            if (prev && prev.role === msg.role) {
+              prev.content += '\n' + msg.content
+            } else {
+              anthropicMessages.push({ ...msg })
+            }
           }
-          if (anthropicKey) {
-            // Anthropic has a different API format (Messages API)
-            // DB-driven URL and API version from global_ai_provider_settings
-            const anthropicBaseUrl = getProviderBaseUrl(globalProviders, 'anthropic') ?? 'https://api.anthropic.com/v1'
-            const anthropicProvider = globalProviders.find(p => p.provider === 'anthropic')
-            const anthropicApiVersion = anthropicProvider?.apiVersion ?? '2023-06-01'
+
+          const callAnthropic = async (key: string): Promise<{ text: string | null, tokens: number }> => {
+            const resp = await fetch(`${anthropicBaseUrl}/messages`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': key,
+                'anthropic-version': anthropicApiVersion,
+              },
+              body: JSON.stringify({
+                model,
+                max_tokens: effectiveMaxTokens,
+                system: systemInstruction,
+                messages: anthropicMessages,
+                temperature: effectiveTemp,
+              }),
+            })
+            if (resp.ok) {
+              const data = await resp.json()
+              const tokens = (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0)
+              return { text: data.content?.[0]?.text || null, tokens }
+            }
+            return { text: null, tokens: 0 }
+          }
+
+          if (tenantApiKey) {
             try {
-              const anthropicMessages = [
-                ...conversationHistory.map(msg => ({
-                  role: msg.role === 'model' ? 'assistant' : 'user',
-                  content: msg.parts?.[0]?.text || ''
-                })),
-                { role: 'user', content: sanitizedMessage }
-              ]
-              const anthropicResp = await fetch(`${anthropicBaseUrl}/messages`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-api-key': anthropicKey,
-                  'anthropic-version': anthropicApiVersion,
-                },
-                body: JSON.stringify({
-                  model,
-                  max_tokens: effectiveMaxTokens,
-                  system: systemInstruction,
-                  messages: anthropicMessages,
-                  temperature: effectiveTemp,
-                }),
-              })
-              if (anthropicResp.ok) {
-                const data = await anthropicResp.json()
-                response = data.content?.[0]?.text || null
-              } else if (anthropicCredentialId) {
-                markGlobalCredentialFailed(supabase, anthropicCredentialId).catch(() => {})
+              const anthropicResult = await callAnthropic(tenantApiKey)
+              response = anthropicResult.text
+              if (anthropicResult.tokens > 0) mainCallTokenUsage = anthropicResult.tokens
+              if (!response && tenantCredentialId) {
+                markCredentialFailed(supabase, tenantCredentialId, cfg?.keyCooldownMs ?? 300000).catch(() => {})
               }
             } catch (anthropicErr) {
-              console.warn(`P6-09: Anthropic call error:`, anthropicErr)
-              if (anthropicCredentialId) {
-                markGlobalCredentialFailed(supabase, anthropicCredentialId).catch(() => {})
+              console.warn(`P6-09: Anthropic tenant key error:`, anthropicErr)
+              if (tenantCredentialId) {
+                markCredentialFailed(supabase, tenantCredentialId, cfg?.keyCooldownMs ?? 300000).catch(() => {})
+              }
+            }
+          } else {
+            // DB-driven global Anthropic key rotation (matching Groq/OpenAI pattern)
+            const MAX_ANTHROPIC_ATTEMPTS = 3
+            for (let aki = 0; aki < MAX_ANTHROPIC_ATTEMPTS; aki++) {
+              const globalAnthropic = await getGlobalApiKey(supabase, 'anthropic', model)
+              if (!globalAnthropic.apiKey) {
+                if (aki === 0) {
+                  missDueToNoCredentials = true
+                  console.warn('P6-09: anthropic: no global API key configured')
+                }
+                break
+              }
+              try {
+                const anthropicResult = await callAnthropic(globalAnthropic.apiKey)
+                response = anthropicResult.text
+                if (anthropicResult.tokens > 0) mainCallTokenUsage = anthropicResult.tokens
+                if (response) break
+                if (globalAnthropic.credentialId) {
+                  markGlobalCredentialFailed(supabase, globalAnthropic.credentialId).catch(() => {})
+                }
+              } catch (anthropicErr) {
+                console.warn(`P6-09: Anthropic global key ${aki + 1} error:`, anthropicErr)
+                if (globalAnthropic.credentialId) {
+                  markGlobalCredentialFailed(supabase, globalAnthropic.credentialId).catch(() => {})
+                }
               }
             }
           }
@@ -4421,24 +4767,52 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
           rawAssistantMessage = response
           usedProvider = providerName
           usedFallback = provIdx > 0
+          // Task 4.37: Track which credential produced the successful response
+          usedCredentialId = tenantCredentialId // set if tenant key was used
+          usedCredentialIsGlobal = !tenantApiKey // global if we didn't use a tenant key
           console.log(`P6-09: ${providerName} successful${usedFallback ? ' (fallback)' : ''}`)
           break
         }
 
-        console.warn(`P6-09: ${providerName} returned empty response, trying next`)
-      } catch (err) {
-        console.warn(`P6-09: ${providerName} failed:`, err)
-        // Mark tenant credential as failed for cooldown
-        if (tenantCredentialId) {
-          markCredentialFailed(supabase, tenantCredentialId, cfg?.keyCooldownMs ?? 300000)
-            .catch(e => console.error('Failed to mark credential:', e))
+        if (missDueToNoCredentials) {
+          console.warn(`P6-09: ${providerName}: skipped — no credential, trying next`)
+        } else {
+          completionFailureAllNoCredentials = false
+          console.warn(`P6-09: ${providerName} returned empty response, trying next`)
         }
+      } catch (err) {
+        completionFailureAllNoCredentials = false
+        console.warn(`P6-09: ${providerName} failed (infrastructure error, credential NOT marked):`, err)
+        // NOTE (Task 4.25): Do NOT mark credentials failed here. This outer catch
+        // handles infrastructure errors (network timeouts, DNS, JSON parse) that are
+        // unrelated to the API key. Each provider-specific path above already marks
+        // credentials failed for key-specific errors (401, 403, null response).
       }
     }
 
     if (!rawAssistantMessage) {
-      flow.warn(`All AI providers failed: [${providerOrder.join(', ')}]`)
-      throw new Error(`All AI providers failed: [${providerOrder.join(', ')}]`)
+      const failureDetail = completionFailureAllNoCredentials
+        ? 'reason=no_usable_api_credentials'
+        : 'reason=empty_response_or_non_credential_error'
+      flow.warn(`All AI providers failed: [${providerOrder.join(', ')}] (${failureDetail})`)
+      if (completionFailureAllNoCredentials) {
+        return new Response(
+          JSON.stringify(buildErrorResponse(
+            'NO_KEYS_AVAILABLE',
+            'AI is not configured: no usable API credentials for the selected providers. Contact the administrator.',
+            { providers: providerOrder, failureDetail },
+          )),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify(buildErrorResponse(
+          'AI_COMPLETION_FAILED',
+          'All AI providers failed to return a response. Please try again later.',
+          { providers: providerOrder, failureDetail },
+        )),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      )
     }
     flow.lap('ai-call', `provider=${usedProvider} fallback=${usedFallback} response=${rawAssistantMessage.length}chars`)
     flow.set('provider', usedProvider)
@@ -4595,19 +4969,6 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       console.log(`Ticket analysis: totalMessages=${totalMessages}`)
       if (totalMessages >= (cfg?.minMessagesForTicketAnalysis ?? 3)) {
         console.log('Running ticket analysis...')
-        // Resolve per-provider tenant keys for ticket analysis (if useOwnApiKeys enabled)
-        let ticketTenantGeminiKey: string | undefined
-        let ticketTenantGroqKey: string | undefined
-        if (cfg?.useOwnApiKeys) {
-          try {
-            const geminiKeyResult = await getApiKey(supabase, tenant_id, 'gemini', cfg!.geminiModel)
-            if (!geminiKeyResult.useGlobalKeys && geminiKeyResult.apiKey) ticketTenantGeminiKey = geminiKeyResult.apiKey
-          } catch (_) { /* use global */ }
-          try {
-            const groqKeyResult = await getApiKey(supabase, tenant_id, 'groq', cfg!.groqModel)
-            if (!groqKeyResult.useGlobalKeys && groqKeyResult.apiKey) ticketTenantGroqKey = groqKeyResult.apiKey
-          } catch (_) { /* use global */ }
-        }
         ticketSuggestion = await analyzeForTicket(
           conversationHistory,
           sanitizedMessage,
@@ -4617,17 +4978,24 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
           {
             geminiModel: cfg?.geminiModel,
             groqModel: cfg?.groqModel,
+            openaiModel: cfg?.openaiModel,
+            anthropicModel: cfg?.anthropicModel,
             analysisTemperature: cfg?.analysisTemperature,
             analysisMaxTokens: cfg?.analysisMaxTokens,
-            tenantGeminiKey: ticketTenantGeminiKey,
-            tenantGroqKey: ticketTenantGroqKey,
             // DB-driven: respect primaryAiProvider + global_ai_provider_settings
             provider: cfg?.primaryAiProvider,
             groqBaseUrl: getProviderBaseUrl(globalProviders, 'groq') ?? undefined,
             globalProviders,
+            // Task 4.13: provider-agnostic fallback
+            fallbackProviderOrder: cfg?.fallbackProviderOrder,
+            fallbackEnabled: cfg?.fallbackEnabled,
+            getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
+            keyCooldownMs: cfg?.keyCooldownMs,
+            tenantId: tenant_id,
           }
         )
 
+        subCallTokenUsage += ticketSuggestion?.tokenUsage ?? 0
         console.log(`Ticket analysis result: should_create=${ticketSuggestion?.should_create_ticket}, confidence=${ticketSuggestion?.confidence}, subject=${ticketSuggestion?.subject}`)
 
         // require_name_before_ticket: block ticket creation if no customer name
@@ -4699,14 +5067,22 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
 
     // ===== TRACK USAGE =====
     const wasEscalated = autoEscalated || structuredMetadata?.suggested_action === 'escalate'
+    const mainTokens = mainCallTokenUsage > 0 ? mainCallTokenUsage : Math.ceil(assistantMessage.length / (cfg?.charsPerToken ?? 4))
+    const effectiveTokenCount = mainTokens + subCallTokenUsage
     if (aiConfig) {
       incrementUsage(supabase, tenant_id, {
         messages: 1,
-        tokens: Math.ceil(assistantMessage.length / (cfg?.charsPerToken ?? 4)),
+        tokens: effectiveTokenCount,
         sessionStarted: !session_id,
         ticketCreated: ticketSuggestion?.should_create_ticket ?? false,
         escalated: wasEscalated,
       }).catch(err => console.error('Usage tracking failed:', err))
+
+      // Task 4.37: Increment per-credential token counter (for monthly_token_limit enforcement)
+      if (usedCredentialId && effectiveTokenCount > 0) {
+        incrementCredentialTokenUsage(supabase, usedCredentialId, effectiveTokenCount, usedCredentialIsGlobal)
+          .catch(err => console.error('Credential token tracking failed:', err))
+      }
     }
 
     // Flow tracing: final summary
@@ -4785,7 +5161,7 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
     // Flow tracer may not exist if error happened before init
     try { console.log(`[ERROR] ${errMsg}`) } catch (_) { /* ignore */ }
     return new Response(
-      JSON.stringify({ error: errMsg }),
+      JSON.stringify(buildErrorResponse('INTERNAL_ERROR', errMsg)),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }

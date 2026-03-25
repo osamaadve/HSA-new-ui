@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async () => {
+    async (_req, { supabase }) => {
         try {
-            const supabase = createSupabaseAdminClient()
-
             const { data, error } = await supabase.rpc("get_global_ai_credentials")
 
             if (error) {
@@ -18,7 +15,14 @@ export const GET = withPermissionCheck(
                 )
             }
 
-            return NextResponse.json({ credentials: data || [] })
+            if (data && typeof data === "object" && "error" in data && !Array.isArray(data)) {
+                return NextResponse.json(
+                    { error: (data as { error: string }).error },
+                    { status: 403 }
+                )
+            }
+
+            return NextResponse.json({ credentials: Array.isArray(data) ? data : [] })
         } catch (error) {
             console.error("Global AI credentials GET error:", error)
             return NextResponse.json(
@@ -31,10 +35,9 @@ export const GET = withPermissionCheck(
 
 export const POST = withPermissionCheck(
     'ai_settings.edit_providers',
-    async (request: NextRequest) => {
+    async (request: NextRequest, { supabase }) => {
         try {
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
 
             // Validate required fields
             if (!body.provider || !body.apiKey) {

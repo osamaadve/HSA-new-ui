@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 const validChannels = ["web", "whatsapp", "messenger", "instagram", "telegram", "tiktok"]
@@ -9,7 +8,7 @@ export const GET = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { channelType } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             const { data, error } = await supabase.rpc("get_channel_defaults")
 
@@ -54,7 +53,7 @@ export const PUT = withPermissionCheck(
                 return NextResponse.json({ error: "Settings body required" }, { status: 400 })
             }
 
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             const { data, error } = await supabase.rpc("update_channel_default", {
                 p_channel_type: channelType,

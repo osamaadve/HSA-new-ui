@@ -1,4 +1,4 @@
-﻿-- ============================================================
+-- ============================================================
 -- Migration: AI Platform Customization Settings
 -- Date: 2026-02-28
 -- Description: Comprehensive AI settings with tier-based limits, tenant overrides, and channel customization
@@ -58,8 +58,8 @@ DO $$
 BEGIN
   EXECUTE 'DROP FUNCTION IF EXISTS public.get_ai_channel_settings(UUID, TEXT)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.upsert_tenant_ai_channel_settings(UUID, TEXT, JSONB, UUID)';
-  EXECUTE 'DROP FUNCTION IF EXISTS public.upsert_tenant_ai_limits(UUID, JSONB, UUID)';
   EXECUTE 'DROP FUNCTION IF EXISTS public.increment_ai_usage(UUID, INTEGER, INTEGER, BOOLEAN, BOOLEAN, BOOLEAN)';
+  EXECUTE 'DROP FUNCTION IF EXISTS public.upsert_tenant_ai_limits(uuid, jsonb, uuid);';
 EXCEPTION WHEN OTHERS THEN NULL;
 END $$;
 
@@ -284,7 +284,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_ai_credentials (
   tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   
   -- Provider identification
-  provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding')),
+  provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic')),
   
   -- Credential details (encrypted via Supabase Vault)
   vault_secret_id uuid,             -- Reference to vault.secrets.id (encrypted storage)
@@ -379,7 +379,7 @@ CREATE TABLE IF NOT EXISTS public.global_ai_credentials (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 
   -- Provider identification
-  provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding')),
+  provider text NOT NULL CHECK (provider IN ('gemini', 'groq', 'openai', 'anthropic')),
 
   -- Credential details (encrypted via Supabase Vault)
   vault_secret_id uuid,             -- Reference to vault.secrets.id (encrypted storage)
@@ -503,10 +503,13 @@ INSERT INTO public.subscription_ai_limits (
   allowed_channels, max_channels
 ) VALUES
   -- FREE TIER: Limited, basic features only
+  -- Task 4.15: fallback_enabled changed from false→true so free tenants can still get AI
+  -- responses when the primary provider (groq) is unavailable. Cost control is handled by
+  -- lower quotas (50 msg/day, 100K tokens/month) and strict rate limits instead.
   ('free',
    50, 1000, 100000,
    3, 30, 120, 20,
-   'groq', false, 0.70, 512, 2000,
+   'groq', true, 0.70, 512, 2000,
    'gemini-2.0-flash', 'llama-3.3-70b-versatile', 'gpt-4o-mini', 'claude-3-haiku-20240307',
    'text-embedding-004', 'gemini', ARRAY['groq', 'gemini']::text[],
    10, 16000, 50,
@@ -1285,6 +1288,11 @@ AS $$
 DECLARE
   v_result_id uuid;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   INSERT INTO public.tenant_ai_channel_settings (
     tenant_id,
     channel_type,
@@ -1407,6 +1415,7 @@ DECLARE
   v_tier_limits jsonb;
   v_tenant_overrides jsonb;
   v_tenant_usage jsonb;
+  v_overrides jsonb;  -- Track which fields are overridden
   v_result jsonb;
   
   -- Temporary variables for chunked JSONB building
@@ -1427,6 +1436,16 @@ DECLARE
   v_override_features jsonb;
   v_override_safety jsonb;
   v_override_phase1 jsonb;
+  
+  -- Chunked _overrides building
+  v_overrides_quotas jsonb;
+  v_overrides_models jsonb;
+  v_overrides_temps jsonb;
+  v_overrides_context jsonb;
+  v_overrides_cache jsonb;
+  v_overrides_features jsonb;
+  v_overrides_safety jsonb;
+  v_overrides_phase1 jsonb;
 BEGIN
   -- Get tenant's subscription tier
   SELECT t.subscription_tier INTO v_subscription_tier
@@ -1703,11 +1722,135 @@ BEGIN
   -- Merge override chunks
   IF v_override_quotas IS NOT NULL THEN
     v_tenant_overrides := v_override_quotas || v_override_models || v_override_temps || v_override_context || v_override_cache || v_override_features || v_override_safety || v_override_phase1;
+    
+    -- Build _overrides object in chunks to avoid 100 argument limit
+    SELECT 
+      -- Chunk 1: Quota overrides
+      jsonb_build_object(
+        'messagesPerDay', tal.messages_per_day_override IS NOT NULL,
+        'messagesPerMonth', tal.messages_per_month_override IS NOT NULL,
+        'aiTokensPerMonth', tal.ai_tokens_per_month_override IS NOT NULL,
+        'messagesPerMinute', tal.messages_per_minute_override IS NOT NULL,
+        'messagesPerHour', tal.messages_per_hour_override IS NOT NULL,
+        'cooldownAfterLimitSeconds', tal.cooldown_after_limit_seconds_override IS NOT NULL,
+        'contactMessagesPerDay', tal.contact_messages_per_day_override IS NOT NULL
+      ),
+      -- Chunk 2: Model overrides
+      jsonb_build_object(
+        'primaryAiProvider', tal.primary_ai_provider_override IS NOT NULL,
+        'fallbackEnabled', tal.fallback_enabled_override IS NOT NULL,
+        'modelTemperature', tal.model_temperature_override IS NOT NULL,
+        'maxResponseTokens', tal.max_response_tokens_override IS NOT NULL,
+        'maxInputMessageLength', tal.max_input_message_length_override IS NOT NULL,
+        'geminiModel', tal.gemini_model_override IS NOT NULL,
+        'groqModel', tal.groq_model_override IS NOT NULL,
+        'openaiModel', tal.openai_model_override IS NOT NULL,
+        'anthropicModel', tal.anthropic_model_override IS NOT NULL,
+        'embeddingModel', tal.embedding_model_override IS NOT NULL,
+        'embeddingProvider', tal.embedding_provider_override IS NOT NULL,
+        'fallbackProviderOrder', tal.fallback_provider_order_override IS NOT NULL,
+        'baseSystemPrompt', tal.base_system_prompt_override IS NOT NULL,
+        'systemPromptLanguage', tal.system_prompt_language_override IS NOT NULL
+      ),
+      -- Chunk 3: Temperature and token overrides
+      jsonb_build_object(
+        'classificationTemperature', tal.classification_temperature_override IS NOT NULL,
+        'summarizationTemperature', tal.summarization_temperature_override IS NOT NULL,
+        'analysisTemperature', tal.analysis_temperature_override IS NOT NULL,
+        'classificationMaxTokens', tal.classification_max_tokens_override IS NOT NULL,
+        'summarizationMaxTokens', tal.summarization_max_tokens_override IS NOT NULL,
+        'analysisMaxTokens', tal.analysis_max_tokens_override IS NOT NULL,
+        'maxRetries', tal.max_retries_override IS NOT NULL,
+        'initialRetryDelayMs', tal.initial_retry_delay_ms_override IS NOT NULL,
+        'keyCooldownMs', tal.key_cooldown_ms_override IS NOT NULL
+      ),
+      -- Chunk 4: Context overrides
+      jsonb_build_object(
+        'maxHistoryMessages', tal.max_history_messages_override IS NOT NULL,
+        'maxContextChars', tal.max_context_chars_override IS NOT NULL,
+        'maxMessagesPerSession', tal.max_messages_per_session_override IS NOT NULL,
+        'maxHistoryCharsPerMessage', tal.max_history_chars_per_message_override IS NOT NULL,
+        'recentMessagesToKeep', tal.recent_messages_to_keep_override IS NOT NULL,
+        'charsPerToken', tal.chars_per_token_override IS NOT NULL,
+        'maxRelevantOlderMessages', tal.max_relevant_older_messages_override IS NOT NULL,
+        'relevanceThreshold', tal.relevance_threshold_override IS NOT NULL
+      ),
+      -- Chunk 5: Cache TTL overrides
+      jsonb_build_object(
+        'summaryCacheTtlMs', tal.summary_cache_ttl_ms_override IS NOT NULL,
+        'categoryCacheTtlMs', tal.category_cache_ttl_ms_override IS NOT NULL,
+        'entityCacheTtlMs', tal.entity_cache_ttl_ms_override IS NOT NULL,
+        'stateCacheTtlMs', tal.state_cache_ttl_ms_override IS NOT NULL,
+        'profileCacheTtlMs', tal.profile_cache_ttl_ms_override IS NOT NULL,
+        'problemCacheTtlMs', tal.problem_cache_ttl_ms_override IS NOT NULL,
+        'intentCacheTtlMs', tal.intent_cache_ttl_ms_override IS NOT NULL,
+        'examplesCacheTtlMs', tal.examples_cache_ttl_ms_override IS NOT NULL,
+        'businessHoursCacheTtlMs', tal.business_hours_cache_ttl_ms_override IS NOT NULL
+      ),
+      -- Chunk 6: Feature toggles (16 original)
+      jsonb_build_object(
+        'enableConversationState', tal.enable_conversation_state_override IS NOT NULL,
+        'enableMultiProblemDetection', tal.enable_multi_problem_detection_override IS NOT NULL,
+        'enableProblemRefinement', tal.enable_problem_refinement_override IS NOT NULL,
+        'enableEntityExtraction', tal.enable_entity_extraction_override IS NOT NULL,
+        'enableIntentClassification', tal.enable_intent_classification_override IS NOT NULL,
+        'enableFewShotLearning', tal.enable_few_shot_learning_override IS NOT NULL,
+        'enableSmartContext', tal.enable_smart_context_override IS NOT NULL,
+        'enableDuplicateDetection', tal.enable_duplicate_detection_override IS NOT NULL,
+        'enableStructuredOutput', tal.enable_structured_output_override IS NOT NULL,
+        'enableServices', tal.enable_services_override IS NOT NULL,
+        'enableConversationSummary', tal.enable_conversation_summary_override IS NOT NULL,
+        'enableCustomerProfile', tal.enable_customer_profile_override IS NOT NULL,
+        'enableBusinessHoursContext', tal.enable_business_hours_context_override IS NOT NULL,
+        'enableKnowledgeBase', tal.enable_knowledge_base_override IS NOT NULL,
+        'enableTicketCreation', tal.enable_ticket_creation_override IS NOT NULL,
+        'enableHumanHandoff', tal.enable_human_handoff_override IS NOT NULL
+      ),
+      -- Chunk 7: Safety + 4 context toggles
+      jsonb_build_object(
+        'contentFilterLevel', tal.content_filter_level_override IS NOT NULL,
+        'autoEscalateAfterTurns', tal.auto_escalate_after_turns_override IS NOT NULL,
+        'escalateOnNegativeSentiment', tal.escalate_on_negative_sentiment_override IS NOT NULL,
+        'enableCategoryContext', tal.enable_category_context_override IS NOT NULL,
+        'enableServiceContext', tal.enable_service_context_override IS NOT NULL,
+        'enableDistrictContext', tal.enable_district_context_override IS NOT NULL,
+        'enableProductContext', tal.enable_product_context_override IS NOT NULL
+      ),
+      -- Chunk 8: Phase 1 settings (KB, duplicate, context limits)
+      jsonb_build_object(
+        'kbMatchCount', tal.kb_match_count_override IS NOT NULL,
+        'kbMatchThreshold', tal.kb_match_threshold_override IS NOT NULL,
+        'duplicateCheckHoursBack', tal.duplicate_check_hours_back_override IS NOT NULL,
+        'duplicateSimilarityThreshold', tal.duplicate_similarity_threshold_override IS NOT NULL,
+        'duplicateBlockThreshold', tal.duplicate_block_threshold_override IS NOT NULL,
+        'duplicateBlockHours', tal.duplicate_block_hours_override IS NOT NULL,
+        'maxServicesInContext', tal.max_services_in_context_override IS NOT NULL,
+        'maxDistrictsInContext', tal.max_districts_in_context_override IS NOT NULL,
+        'maxProductCategoriesInContext', tal.max_product_categories_in_context_override IS NOT NULL,
+        'maxProductsPerCategoryInContext', tal.max_products_per_category_in_context_override IS NOT NULL,
+        'customerProfileTicketLimit', tal.customer_profile_ticket_limit_override IS NOT NULL,
+        'servicesCacheTtlMs', tal.services_cache_ttl_ms_override IS NOT NULL,
+        'districtsCacheTtlMs', tal.districts_cache_ttl_ms_override IS NOT NULL,
+        'productsCacheTtlMs', tal.products_cache_ttl_ms_override IS NOT NULL,
+        'multiProblemCacheTtlMs', tal.multi_problem_cache_ttl_ms_override IS NOT NULL,
+        'summaryMaxChars', tal.summary_max_chars_override IS NOT NULL,
+        'embeddingMaxInputChars', tal.embedding_max_input_chars_override IS NOT NULL,
+        'multiProblemConfidenceThreshold', tal.multi_problem_confidence_threshold_override IS NOT NULL,
+        'minMessagesForTicketAnalysis', tal.min_messages_for_ticket_analysis_override IS NOT NULL,
+        'allowedChannels', tal.allowed_channels_override IS NOT NULL,
+        'maxChannels', tal.max_channels_override IS NOT NULL
+      )
+    INTO v_overrides_quotas, v_overrides_models, v_overrides_temps, v_overrides_context, v_overrides_cache, v_overrides_features, v_overrides_safety, v_overrides_phase1
+    FROM public.tenant_ai_limits tal
+    WHERE tal.tenant_id = p_tenant_id;
+    
+    -- Merge override chunks
+    v_overrides := v_overrides_quotas || v_overrides_models || v_overrides_temps || v_overrides_context || v_overrides_cache || v_overrides_features || v_overrides_safety || v_overrides_phase1;
   END IF;
   
   -- Build result
   IF v_tenant_overrides IS NOT NULL THEN
-    v_result := v_tier_limits || v_tenant_overrides || jsonb_build_object('usage', v_tenant_usage);
+    v_result := v_tier_limits || v_tenant_overrides || jsonb_build_object('usage', v_tenant_usage, '_overrides', COALESCE(v_overrides, '{}'::jsonb));
   ELSE
     -- No tenant-specific limits, use tier defaults
     v_result := v_tier_limits || jsonb_build_object(
@@ -1723,7 +1866,8 @@ BEGIN
         'totalSessionsAllTime', 0,
         'totalTicketsCreated', 0,
         'totalEscalations', 0
-      )
+      ),
+      '_overrides', '{}'::jsonb
     );
   END IF;
   
@@ -1731,7 +1875,7 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.get_tenant_ai_limits IS 'Get effective AI limits for a tenant (merges tier defaults with tenant overrides)';
+COMMENT ON FUNCTION public.get_tenant_ai_limits IS 'Get effective AI limits for a tenant (merges tier defaults with tenant overrides). Returns _overrides object indicating which fields are tenant-specific overrides.';
 
 -- Check if tenant can send AI message (quota and rate limit check)
 CREATE OR REPLACE FUNCTION public.check_ai_quota(p_tenant_id uuid)
@@ -1772,6 +1916,21 @@ BEGIN
     );
   END IF;
   
+  -- Reset stale daily counters (prevents deadlock: quota rejects → increment never runs → counter never resets)
+  UPDATE public.tenant_ai_limits
+  SET messages_today = 0, last_daily_reset = now()
+  WHERE tenant_id = p_tenant_id
+    AND last_daily_reset::date < CURRENT_DATE;
+
+  -- Reset stale monthly counters
+  UPDATE public.tenant_ai_limits
+  SET messages_this_month = 0, tokens_this_month = 0, last_monthly_reset = now()
+  WHERE tenant_id = p_tenant_id
+    AND date_trunc('month', last_monthly_reset) < date_trunc('month', now());
+
+  -- Re-read limits after potential counter resets
+  v_limits := public.get_tenant_ai_limits(p_tenant_id);
+
   -- Get usage
   v_messages_today := COALESCE((v_limits->'usage'->>'messagesToday')::integer, 0);
   v_messages_month := COALESCE((v_limits->'usage'->>'messagesThisMonth')::integer, 0);
@@ -1885,9 +2044,14 @@ $$;
 
 COMMENT ON FUNCTION public.increment_ai_usage IS 'Increment AI usage counters for a tenant';
 
--- Upsert tenant AI limits (for admin override)
--- Uses COALESCE on UPDATE to preserve existing values when fields are not in the request
-CREATE OR REPLACE FUNCTION public.upsert_tenant_ai_limits(
+-- ============================================================================
+-- FLEXIBLE TENANT AI LIMITS MANAGEMENT
+-- ============================================================================
+-- Supports: Full reset, partial updates, individual field clearing, batch ops
+-- Preserves: Usage tracking, historical stats, status fields
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.manage_tenant_ai_limits(
   p_tenant_id uuid,
   p_settings jsonb,
   p_user_id uuid DEFAULT NULL
@@ -1899,246 +2063,711 @@ SET search_path = public
 AS $$
 DECLARE
   v_result_id uuid;
+  v_operation text;
+  v_affected_fields integer := 0;
+  v_reset_usage boolean := false;
+  v_reset_type text;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object(
+      'success', false, 
+      'error', 'Unauthorized: system admin access required'
+    );
+  END IF;
+
+  -- Determine operation mode
+  v_operation := COALESCE(p_settings->>'_operation', 'upsert');
+  v_reset_usage := COALESCE((p_settings->>'_resetUsage')::boolean, false);
+  v_reset_type := COALESCE(p_settings->>'_resetType', 'overrides_only'); -- 'overrides_only', 'usage_only', 'all'
+
+  -- ============================================================================
+  -- OPERATION: Full Reset (clear all overrides to NULL, preserve or reset usage)
+  -- ============================================================================
+  IF v_operation = 'reset' THEN
+    
+    -- Reset usage tracking if requested
+    IF v_reset_usage OR v_reset_type = 'usage_only' OR v_reset_type = 'all' THEN
+      UPDATE public.tenant_ai_limits
+      SET 
+        messages_today = 0,
+        messages_this_month = 0,
+        tokens_this_month = 0,
+        last_daily_reset = now(),
+        last_monthly_reset = now(),
+        updated_by = p_user_id,
+        updated_at = now()
+      WHERE tenant_id = p_tenant_id;
+    END IF;
+
+    -- Reset all overrides to NULL (preserve usage tracking)
+    IF v_reset_type = 'overrides_only' OR v_reset_type = 'all' THEN
+      UPDATE public.tenant_ai_limits
+      SET 
+        -- Quotas
+        messages_per_day_override = NULL,
+        messages_per_month_override = NULL,
+        ai_tokens_per_month_override = NULL,
+        -- Rate limits
+        messages_per_minute_override = NULL,
+        messages_per_hour_override = NULL,
+        cooldown_after_limit_seconds_override = NULL,
+        contact_messages_per_day_override = NULL,
+        -- Model settings
+        primary_ai_provider_override = NULL,
+        fallback_enabled_override = NULL,
+        model_temperature_override = NULL,
+        max_response_tokens_override = NULL,
+        max_input_message_length_override = NULL,
+        -- Model names
+        gemini_model_override = NULL,
+        groq_model_override = NULL,
+        openai_model_override = NULL,
+        anthropic_model_override = NULL,
+        embedding_model_override = NULL,
+        embedding_provider_override = NULL,
+        fallback_provider_order_override = NULL,
+        -- System prompt
+        base_system_prompt_override = NULL,
+        system_prompt_language_override = NULL,
+        -- Task temperatures
+        classification_temperature_override = NULL,
+        summarization_temperature_override = NULL,
+        analysis_temperature_override = NULL,
+        -- Task max tokens
+        classification_max_tokens_override = NULL,
+        summarization_max_tokens_override = NULL,
+        analysis_max_tokens_override = NULL,
+        -- Retry & Failover
+        max_retries_override = NULL,
+        initial_retry_delay_ms_override = NULL,
+        key_cooldown_ms_override = NULL,
+        -- Context & History
+        max_history_messages_override = NULL,
+        max_context_chars_override = NULL,
+        max_messages_per_session_override = NULL,
+        max_history_chars_per_message_override = NULL,
+        recent_messages_to_keep_override = NULL,
+        chars_per_token_override = NULL,
+        -- Smart Context
+        max_relevant_older_messages_override = NULL,
+        relevance_threshold_override = NULL,
+        -- Cache TTLs (original 9)
+        summary_cache_ttl_ms_override = NULL,
+        category_cache_ttl_ms_override = NULL,
+        entity_cache_ttl_ms_override = NULL,
+        state_cache_ttl_ms_override = NULL,
+        profile_cache_ttl_ms_override = NULL,
+        problem_cache_ttl_ms_override = NULL,
+        intent_cache_ttl_ms_override = NULL,
+        examples_cache_ttl_ms_override = NULL,
+        business_hours_cache_ttl_ms_override = NULL,
+        -- Feature toggles (16 original)
+        enable_conversation_state_override = NULL,
+        enable_multi_problem_detection_override = NULL,
+        enable_problem_refinement_override = NULL,
+        enable_entity_extraction_override = NULL,
+        enable_intent_classification_override = NULL,
+        enable_few_shot_learning_override = NULL,
+        enable_smart_context_override = NULL,
+        enable_duplicate_detection_override = NULL,
+        enable_structured_output_override = NULL,
+        enable_services_override = NULL,
+        enable_conversation_summary_override = NULL,
+        enable_customer_profile_override = NULL,
+        enable_business_hours_context_override = NULL,
+        enable_knowledge_base_override = NULL,
+        enable_ticket_creation_override = NULL,
+        enable_human_handoff_override = NULL,
+        -- Feature toggles (4 new context)
+        enable_category_context_override = NULL,
+        enable_service_context_override = NULL,
+        enable_district_context_override = NULL,
+        enable_product_context_override = NULL,
+        -- KB search
+        kb_match_count_override = NULL,
+        kb_match_threshold_override = NULL,
+        -- Duplicate detection
+        duplicate_check_hours_back_override = NULL,
+        duplicate_similarity_threshold_override = NULL,
+        duplicate_block_threshold_override = NULL,
+        duplicate_block_hours_override = NULL,
+        -- Context display limits
+        max_services_in_context_override = NULL,
+        max_districts_in_context_override = NULL,
+        max_product_categories_in_context_override = NULL,
+        max_products_per_category_in_context_override = NULL,
+        customer_profile_ticket_limit_override = NULL,
+        -- Additional cache TTLs
+        services_cache_ttl_ms_override = NULL,
+        districts_cache_ttl_ms_override = NULL,
+        products_cache_ttl_ms_override = NULL,
+        multi_problem_cache_ttl_ms_override = NULL,
+        -- Other config
+        summary_max_chars_override = NULL,
+        embedding_max_input_chars_override = NULL,
+        multi_problem_confidence_threshold_override = NULL,
+        min_messages_for_ticket_analysis_override = NULL,
+        -- Channels
+        allowed_channels_override = NULL,
+        max_channels_override = NULL,
+        -- Safety
+        content_filter_level_override = NULL,
+        auto_escalate_after_turns_override = NULL,
+        escalate_on_negative_sentiment_override = NULL,
+        -- Status (preserve unless explicitly cleared)
+        ai_enabled = COALESCE((p_settings->>'aiEnabled')::boolean, ai_enabled),
+        suspended_until = CASE WHEN p_settings ? 'suspendedUntil' THEN (p_settings->>'suspendedUntil')::timestamptz ELSE suspended_until END,
+        suspension_reason = CASE WHEN p_settings ? 'suspensionReason' THEN p_settings->>'suspensionReason' ELSE suspension_reason END,
+        updated_by = p_user_id,
+        updated_at = now()
+      WHERE tenant_id = p_tenant_id
+      RETURNING id INTO v_result_id;
+    END IF;
+
+    RETURN jsonb_build_object(
+      'success', true,
+      'operation', 'reset',
+      'resetType', v_reset_type,
+      'usageReset', v_reset_usage,
+      'id', v_result_id,
+      'limits', public.get_tenant_ai_limits(p_tenant_id)
+    );
+  END IF;
+
+  -- ============================================================================
+  -- OPERATION: Clear Specific Fields (set individual overrides to NULL)
+  -- ============================================================================
+  IF v_operation = 'clear_fields' THEN
+    IF NOT p_settings ? '_fields' THEN
+      RETURN jsonb_build_object(
+        'success', false,
+        'error', 'clear_fields operation requires _fields array'
+      );
+    END IF;
+
+    -- Build and execute dynamic SQL for clearing specific fields
+    UPDATE public.tenant_ai_limits
+    SET 
+      -- Build dynamic case statements for each field to clear
+      messages_per_day_override = CASE WHEN 'messagesPerDay' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE messages_per_day_override END,
+      messages_per_month_override = CASE WHEN 'messagesPerMonth' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE messages_per_month_override END,
+      ai_tokens_per_month_override = CASE WHEN 'aiTokensPerMonth' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE ai_tokens_per_month_override END,
+      messages_per_minute_override = CASE WHEN 'messagesPerMinute' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE messages_per_minute_override END,
+      messages_per_hour_override = CASE WHEN 'messagesPerHour' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE messages_per_hour_override END,
+      cooldown_after_limit_seconds_override = CASE WHEN 'cooldownAfterLimitSeconds' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE cooldown_after_limit_seconds_override END,
+      contact_messages_per_day_override = CASE WHEN 'contactMessagesPerDay' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE contact_messages_per_day_override END,
+      primary_ai_provider_override = CASE WHEN 'primaryAiProvider' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE primary_ai_provider_override END,
+      fallback_enabled_override = CASE WHEN 'fallbackEnabled' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE fallback_enabled_override END,
+      model_temperature_override = CASE WHEN 'modelTemperature' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE model_temperature_override END,
+      max_response_tokens_override = CASE WHEN 'maxResponseTokens' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_response_tokens_override END,
+      max_input_message_length_override = CASE WHEN 'maxInputMessageLength' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_input_message_length_override END,
+      gemini_model_override = CASE WHEN 'geminiModel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE gemini_model_override END,
+      groq_model_override = CASE WHEN 'groqModel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE groq_model_override END,
+      openai_model_override = CASE WHEN 'openaiModel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE openai_model_override END,
+      anthropic_model_override = CASE WHEN 'anthropicModel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE anthropic_model_override END,
+      embedding_model_override = CASE WHEN 'embeddingModel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE embedding_model_override END,
+      embedding_provider_override = CASE WHEN 'embeddingProvider' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE embedding_provider_override END,
+      fallback_provider_order_override = CASE WHEN 'fallbackProviderOrder' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE fallback_provider_order_override END,
+      base_system_prompt_override = CASE WHEN 'baseSystemPrompt' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE base_system_prompt_override END,
+      system_prompt_language_override = CASE WHEN 'systemPromptLanguage' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE system_prompt_language_override END,
+      classification_temperature_override = CASE WHEN 'classificationTemperature' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE classification_temperature_override END,
+      summarization_temperature_override = CASE WHEN 'summarizationTemperature' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE summarization_temperature_override END,
+      analysis_temperature_override = CASE WHEN 'analysisTemperature' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE analysis_temperature_override END,
+      classification_max_tokens_override = CASE WHEN 'classificationMaxTokens' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE classification_max_tokens_override END,
+      summarization_max_tokens_override = CASE WHEN 'summarizationMaxTokens' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE summarization_max_tokens_override END,
+      analysis_max_tokens_override = CASE WHEN 'analysisMaxTokens' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE analysis_max_tokens_override END,
+      max_retries_override = CASE WHEN 'maxRetries' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_retries_override END,
+      initial_retry_delay_ms_override = CASE WHEN 'initialRetryDelayMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE initial_retry_delay_ms_override END,
+      key_cooldown_ms_override = CASE WHEN 'keyCooldownMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE key_cooldown_ms_override END,
+      max_history_messages_override = CASE WHEN 'maxHistoryMessages' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_history_messages_override END,
+      max_context_chars_override = CASE WHEN 'maxContextChars' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_context_chars_override END,
+      max_messages_per_session_override = CASE WHEN 'maxMessagesPerSession' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_messages_per_session_override END,
+      max_history_chars_per_message_override = CASE WHEN 'maxHistoryCharsPerMessage' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_history_chars_per_message_override END,
+      recent_messages_to_keep_override = CASE WHEN 'recentMessagesToKeep' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE recent_messages_to_keep_override END,
+      chars_per_token_override = CASE WHEN 'charsPerToken' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE chars_per_token_override END,
+      max_relevant_older_messages_override = CASE WHEN 'maxRelevantOlderMessages' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_relevant_older_messages_override END,
+      relevance_threshold_override = CASE WHEN 'relevanceThreshold' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE relevance_threshold_override END,
+      summary_cache_ttl_ms_override = CASE WHEN 'summaryCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE summary_cache_ttl_ms_override END,
+      category_cache_ttl_ms_override = CASE WHEN 'categoryCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE category_cache_ttl_ms_override END,
+      entity_cache_ttl_ms_override = CASE WHEN 'entityCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE entity_cache_ttl_ms_override END,
+      state_cache_ttl_ms_override = CASE WHEN 'stateCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE state_cache_ttl_ms_override END,
+      profile_cache_ttl_ms_override = CASE WHEN 'profileCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE profile_cache_ttl_ms_override END,
+      problem_cache_ttl_ms_override = CASE WHEN 'problemCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE problem_cache_ttl_ms_override END,
+      intent_cache_ttl_ms_override = CASE WHEN 'intentCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE intent_cache_ttl_ms_override END,
+      examples_cache_ttl_ms_override = CASE WHEN 'examplesCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE examples_cache_ttl_ms_override END,
+      business_hours_cache_ttl_ms_override = CASE WHEN 'businessHoursCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE business_hours_cache_ttl_ms_override END,
+      enable_conversation_state_override = CASE WHEN 'enableConversationState' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_conversation_state_override END,
+      enable_multi_problem_detection_override = CASE WHEN 'enableMultiProblemDetection' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_multi_problem_detection_override END,
+      enable_problem_refinement_override = CASE WHEN 'enableProblemRefinement' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_problem_refinement_override END,
+      enable_entity_extraction_override = CASE WHEN 'enableEntityExtraction' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_entity_extraction_override END,
+      enable_intent_classification_override = CASE WHEN 'enableIntentClassification' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_intent_classification_override END,
+      enable_few_shot_learning_override = CASE WHEN 'enableFewShotLearning' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_few_shot_learning_override END,
+      enable_smart_context_override = CASE WHEN 'enableSmartContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_smart_context_override END,
+      enable_duplicate_detection_override = CASE WHEN 'enableDuplicateDetection' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_duplicate_detection_override END,
+      enable_structured_output_override = CASE WHEN 'enableStructuredOutput' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_structured_output_override END,
+      enable_services_override = CASE WHEN 'enableServices' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_services_override END,
+      enable_conversation_summary_override = CASE WHEN 'enableConversationSummary' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_conversation_summary_override END,
+      enable_customer_profile_override = CASE WHEN 'enableCustomerProfile' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_customer_profile_override END,
+      enable_business_hours_context_override = CASE WHEN 'enableBusinessHoursContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_business_hours_context_override END,
+      enable_knowledge_base_override = CASE WHEN 'enableKnowledgeBase' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_knowledge_base_override END,
+      enable_ticket_creation_override = CASE WHEN 'enableTicketCreation' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_ticket_creation_override END,
+      enable_human_handoff_override = CASE WHEN 'enableHumanHandoff' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_human_handoff_override END,
+      enable_category_context_override = CASE WHEN 'enableCategoryContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_category_context_override END,
+      enable_service_context_override = CASE WHEN 'enableServiceContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_service_context_override END,
+      enable_district_context_override = CASE WHEN 'enableDistrictContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_district_context_override END,
+      enable_product_context_override = CASE WHEN 'enableProductContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE enable_product_context_override END,
+      kb_match_count_override = CASE WHEN 'kbMatchCount' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE kb_match_count_override END,
+      kb_match_threshold_override = CASE WHEN 'kbMatchThreshold' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE kb_match_threshold_override END,
+      duplicate_check_hours_back_override = CASE WHEN 'duplicateCheckHoursBack' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE duplicate_check_hours_back_override END,
+      duplicate_similarity_threshold_override = CASE WHEN 'duplicateSimilarityThreshold' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE duplicate_similarity_threshold_override END,
+      duplicate_block_threshold_override = CASE WHEN 'duplicateBlockThreshold' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE duplicate_block_threshold_override END,
+      duplicate_block_hours_override = CASE WHEN 'duplicateBlockHours' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE duplicate_block_hours_override END,
+      max_services_in_context_override = CASE WHEN 'maxServicesInContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_services_in_context_override END,
+      max_districts_in_context_override = CASE WHEN 'maxDistrictsInContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_districts_in_context_override END,
+      max_product_categories_in_context_override = CASE WHEN 'maxProductCategoriesInContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_product_categories_in_context_override END,
+      max_products_per_category_in_context_override = CASE WHEN 'maxProductsPerCategoryInContext' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_products_per_category_in_context_override END,
+      customer_profile_ticket_limit_override = CASE WHEN 'customerProfileTicketLimit' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE customer_profile_ticket_limit_override END,
+      services_cache_ttl_ms_override = CASE WHEN 'servicesCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE services_cache_ttl_ms_override END,
+      districts_cache_ttl_ms_override = CASE WHEN 'districtsCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE districts_cache_ttl_ms_override END,
+      products_cache_ttl_ms_override = CASE WHEN 'productsCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE products_cache_ttl_ms_override END,
+      multi_problem_cache_ttl_ms_override = CASE WHEN 'multiProblemCacheTtlMs' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE multi_problem_cache_ttl_ms_override END,
+      summary_max_chars_override = CASE WHEN 'summaryMaxChars' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE summary_max_chars_override END,
+      embedding_max_input_chars_override = CASE WHEN 'embeddingMaxInputChars' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE embedding_max_input_chars_override END,
+      multi_problem_confidence_threshold_override = CASE WHEN 'multiProblemConfidenceThreshold' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE multi_problem_confidence_threshold_override END,
+      min_messages_for_ticket_analysis_override = CASE WHEN 'minMessagesForTicketAnalysis' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE min_messages_for_ticket_analysis_override END,
+      allowed_channels_override = CASE WHEN 'allowedChannels' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE allowed_channels_override END,
+      max_channels_override = CASE WHEN 'maxChannels' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE max_channels_override END,
+      content_filter_level_override = CASE WHEN 'contentFilterLevel' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE content_filter_level_override END,
+      auto_escalate_after_turns_override = CASE WHEN 'autoEscalateAfterTurns' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE auto_escalate_after_turns_override END,
+      escalate_on_negative_sentiment_override = CASE WHEN 'escalateOnNegativeSentiment' = ANY(ARRAY(SELECT jsonb_array_elements_text(p_settings->'_fields'))) THEN NULL ELSE escalate_on_negative_sentiment_override END,
+      updated_by = p_user_id,
+      updated_at = now()
+    WHERE tenant_id = p_tenant_id
+    RETURNING id INTO v_result_id;
+
+    v_affected_fields := jsonb_array_length(p_settings->'_fields');
+
+    RETURN jsonb_build_object(
+      'success', true,
+      'operation', 'clear_fields',
+      'clearedFields', p_settings->'_fields',
+      'clearedCount', v_affected_fields,
+      'id', v_result_id,
+      'limits', public.get_tenant_ai_limits(p_tenant_id)
+    );
+  END IF;
+
+  -- ============================================================================
+  -- OPERATION: Batch Update (update multiple fields at once)
+  -- ============================================================================
+  IF v_operation = 'batch_update' THEN
+    -- Same as upsert but with explicit batch behavior
+    -- This uses the same INSERT...ON CONFLICT pattern as the original
+    INSERT INTO public.tenant_ai_limits (
+      tenant_id,
+      messages_per_day_override, messages_per_month_override, ai_tokens_per_month_override,
+      messages_per_minute_override, messages_per_hour_override, cooldown_after_limit_seconds_override, contact_messages_per_day_override,
+      primary_ai_provider_override, fallback_enabled_override, model_temperature_override, max_response_tokens_override, max_input_message_length_override,
+      gemini_model_override, groq_model_override, openai_model_override, anthropic_model_override,
+      embedding_model_override, embedding_provider_override, fallback_provider_order_override,
+      base_system_prompt_override, system_prompt_language_override,
+      classification_temperature_override, summarization_temperature_override, analysis_temperature_override,
+      classification_max_tokens_override, summarization_max_tokens_override, analysis_max_tokens_override,
+      max_retries_override, initial_retry_delay_ms_override, key_cooldown_ms_override,
+      max_history_messages_override, max_context_chars_override, max_messages_per_session_override,
+      max_history_chars_per_message_override, recent_messages_to_keep_override, chars_per_token_override,
+      max_relevant_older_messages_override, relevance_threshold_override,
+      summary_cache_ttl_ms_override, category_cache_ttl_ms_override, entity_cache_ttl_ms_override,
+      state_cache_ttl_ms_override, profile_cache_ttl_ms_override, problem_cache_ttl_ms_override,
+      intent_cache_ttl_ms_override, examples_cache_ttl_ms_override, business_hours_cache_ttl_ms_override,
+      enable_conversation_state_override, enable_multi_problem_detection_override, enable_problem_refinement_override,
+      enable_entity_extraction_override, enable_intent_classification_override, enable_few_shot_learning_override,
+      enable_smart_context_override, enable_duplicate_detection_override, enable_structured_output_override,
+      enable_services_override, enable_conversation_summary_override, enable_customer_profile_override,
+      enable_business_hours_context_override, enable_knowledge_base_override, enable_ticket_creation_override, enable_human_handoff_override,
+      enable_category_context_override, enable_service_context_override, enable_district_context_override, enable_product_context_override,
+      kb_match_count_override, kb_match_threshold_override,
+      duplicate_check_hours_back_override, duplicate_similarity_threshold_override, duplicate_block_threshold_override, duplicate_block_hours_override,
+      max_services_in_context_override, max_districts_in_context_override, max_product_categories_in_context_override, max_products_per_category_in_context_override, customer_profile_ticket_limit_override,
+      services_cache_ttl_ms_override, districts_cache_ttl_ms_override, products_cache_ttl_ms_override, multi_problem_cache_ttl_ms_override,
+      summary_max_chars_override, embedding_max_input_chars_override, multi_problem_confidence_threshold_override, min_messages_for_ticket_analysis_override,
+      allowed_channels_override, max_channels_override,
+      content_filter_level_override, auto_escalate_after_turns_override, escalate_on_negative_sentiment_override,
+      ai_enabled, suspended_until, suspension_reason,
+      created_by, updated_by
+    ) VALUES (
+      p_tenant_id,
+      (p_settings->>'messagesPerDay')::integer, (p_settings->>'messagesPerMonth')::integer, (p_settings->>'aiTokensPerMonth')::integer,
+      (p_settings->>'messagesPerMinute')::integer, (p_settings->>'messagesPerHour')::integer, (p_settings->>'cooldownAfterLimitSeconds')::integer, (p_settings->>'contactMessagesPerDay')::integer,
+      p_settings->>'primaryAiProvider', (p_settings->>'fallbackEnabled')::boolean, (p_settings->>'modelTemperature')::numeric, (p_settings->>'maxResponseTokens')::integer, (p_settings->>'maxInputMessageLength')::integer,
+      p_settings->>'geminiModel', p_settings->>'groqModel', p_settings->>'openaiModel', p_settings->>'anthropicModel',
+      p_settings->>'embeddingModel', p_settings->>'embeddingProvider',
+      CASE WHEN p_settings->'fallbackProviderOrder' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'fallbackProviderOrder')) ELSE NULL END,
+      p_settings->>'baseSystemPrompt', p_settings->>'systemPromptLanguage',
+      (p_settings->>'classificationTemperature')::numeric, (p_settings->>'summarizationTemperature')::numeric, (p_settings->>'analysisTemperature')::numeric,
+      (p_settings->>'classificationMaxTokens')::integer, (p_settings->>'summarizationMaxTokens')::integer, (p_settings->>'analysisMaxTokens')::integer,
+      (p_settings->>'maxRetries')::integer, (p_settings->>'initialRetryDelayMs')::integer, (p_settings->>'keyCooldownMs')::integer,
+      (p_settings->>'maxHistoryMessages')::integer, (p_settings->>'maxContextChars')::integer, (p_settings->>'maxMessagesPerSession')::integer,
+      (p_settings->>'maxHistoryCharsPerMessage')::integer, (p_settings->>'recentMessagesToKeep')::integer, (p_settings->>'charsPerToken')::integer,
+      (p_settings->>'maxRelevantOlderMessages')::integer, (p_settings->>'relevanceThreshold')::numeric,
+      (p_settings->>'summaryCacheTtlMs')::integer, (p_settings->>'categoryCacheTtlMs')::integer, (p_settings->>'entityCacheTtlMs')::integer,
+      (p_settings->>'stateCacheTtlMs')::integer, (p_settings->>'profileCacheTtlMs')::integer, (p_settings->>'problemCacheTtlMs')::integer,
+      (p_settings->>'intentCacheTtlMs')::integer, (p_settings->>'examplesCacheTtlMs')::integer, (p_settings->>'businessHoursCacheTtlMs')::integer,
+      (p_settings->>'enableConversationState')::boolean, (p_settings->>'enableMultiProblemDetection')::boolean, (p_settings->>'enableProblemRefinement')::boolean,
+      (p_settings->>'enableEntityExtraction')::boolean, (p_settings->>'enableIntentClassification')::boolean, (p_settings->>'enableFewShotLearning')::boolean,
+      (p_settings->>'enableSmartContext')::boolean, (p_settings->>'enableDuplicateDetection')::boolean, (p_settings->>'enableStructuredOutput')::boolean,
+      (p_settings->>'enableServices')::boolean, (p_settings->>'enableConversationSummary')::boolean, (p_settings->>'enableCustomerProfile')::boolean,
+      (p_settings->>'enableBusinessHoursContext')::boolean, (p_settings->>'enableKnowledgeBase')::boolean, (p_settings->>'enableTicketCreation')::boolean, (p_settings->>'enableHumanHandoff')::boolean,
+      (p_settings->>'enableCategoryContext')::boolean, (p_settings->>'enableServiceContext')::boolean, (p_settings->>'enableDistrictContext')::boolean, (p_settings->>'enableProductContext')::boolean,
+      (p_settings->>'kbMatchCount')::integer, (p_settings->>'kbMatchThreshold')::numeric,
+      (p_settings->>'duplicateCheckHoursBack')::integer, (p_settings->>'duplicateSimilarityThreshold')::numeric, (p_settings->>'duplicateBlockThreshold')::numeric, (p_settings->>'duplicateBlockHours')::integer,
+      (p_settings->>'maxServicesInContext')::integer, (p_settings->>'maxDistrictsInContext')::integer, (p_settings->>'maxProductCategoriesInContext')::integer, (p_settings->>'maxProductsPerCategoryInContext')::integer, (p_settings->>'customerProfileTicketLimit')::integer,
+      (p_settings->>'servicesCacheTtlMs')::integer, (p_settings->>'districtsCacheTtlMs')::integer, (p_settings->>'productsCacheTtlMs')::integer, (p_settings->>'multiProblemCacheTtlMs')::integer,
+      (p_settings->>'summaryMaxChars')::integer, (p_settings->>'embeddingMaxInputChars')::integer, (p_settings->>'multiProblemConfidenceThreshold')::numeric, (p_settings->>'minMessagesForTicketAnalysis')::integer,
+      CASE WHEN p_settings->'allowedChannels' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'allowedChannels')) ELSE NULL END,
+      (p_settings->>'maxChannels')::integer,
+      p_settings->>'contentFilterLevel', (p_settings->>'autoEscalateAfterTurns')::integer, (p_settings->>'escalateOnNegativeSentiment')::boolean,
+      COALESCE((p_settings->>'aiEnabled')::boolean, true), (p_settings->>'suspendedUntil')::timestamptz, p_settings->>'suspensionReason',
+      p_user_id, p_user_id
+    )
+    ON CONFLICT (tenant_id) DO UPDATE SET
+      messages_per_day_override = CASE WHEN p_settings ? 'messagesPerDay' THEN EXCLUDED.messages_per_day_override ELSE tenant_ai_limits.messages_per_day_override END,
+      messages_per_month_override = CASE WHEN p_settings ? 'messagesPerMonth' THEN EXCLUDED.messages_per_month_override ELSE tenant_ai_limits.messages_per_month_override END,
+      ai_tokens_per_month_override = CASE WHEN p_settings ? 'aiTokensPerMonth' THEN EXCLUDED.ai_tokens_per_month_override ELSE tenant_ai_limits.ai_tokens_per_month_override END,
+      messages_per_minute_override = CASE WHEN p_settings ? 'messagesPerMinute' THEN EXCLUDED.messages_per_minute_override ELSE tenant_ai_limits.messages_per_minute_override END,
+      messages_per_hour_override = CASE WHEN p_settings ? 'messagesPerHour' THEN EXCLUDED.messages_per_hour_override ELSE tenant_ai_limits.messages_per_hour_override END,
+      cooldown_after_limit_seconds_override = CASE WHEN p_settings ? 'cooldownAfterLimitSeconds' THEN EXCLUDED.cooldown_after_limit_seconds_override ELSE tenant_ai_limits.cooldown_after_limit_seconds_override END,
+      contact_messages_per_day_override = CASE WHEN p_settings ? 'contactMessagesPerDay' THEN EXCLUDED.contact_messages_per_day_override ELSE tenant_ai_limits.contact_messages_per_day_override END,
+      primary_ai_provider_override = CASE WHEN p_settings ? 'primaryAiProvider' THEN EXCLUDED.primary_ai_provider_override ELSE tenant_ai_limits.primary_ai_provider_override END,
+      fallback_enabled_override = CASE WHEN p_settings ? 'fallbackEnabled' THEN EXCLUDED.fallback_enabled_override ELSE tenant_ai_limits.fallback_enabled_override END,
+      model_temperature_override = CASE WHEN p_settings ? 'modelTemperature' THEN EXCLUDED.model_temperature_override ELSE tenant_ai_limits.model_temperature_override END,
+      max_response_tokens_override = CASE WHEN p_settings ? 'maxResponseTokens' THEN EXCLUDED.max_response_tokens_override ELSE tenant_ai_limits.max_response_tokens_override END,
+      max_input_message_length_override = CASE WHEN p_settings ? 'maxInputMessageLength' THEN EXCLUDED.max_input_message_length_override ELSE tenant_ai_limits.max_input_message_length_override END,
+      gemini_model_override = CASE WHEN p_settings ? 'geminiModel' THEN EXCLUDED.gemini_model_override ELSE tenant_ai_limits.gemini_model_override END,
+      groq_model_override = CASE WHEN p_settings ? 'groqModel' THEN EXCLUDED.groq_model_override ELSE tenant_ai_limits.groq_model_override END,
+      openai_model_override = CASE WHEN p_settings ? 'openaiModel' THEN EXCLUDED.openai_model_override ELSE tenant_ai_limits.openai_model_override END,
+      anthropic_model_override = CASE WHEN p_settings ? 'anthropicModel' THEN EXCLUDED.anthropic_model_override ELSE tenant_ai_limits.anthropic_model_override END,
+      embedding_model_override = CASE WHEN p_settings ? 'embeddingModel' THEN EXCLUDED.embedding_model_override ELSE tenant_ai_limits.embedding_model_override END,
+      embedding_provider_override = CASE WHEN p_settings ? 'embeddingProvider' THEN EXCLUDED.embedding_provider_override ELSE tenant_ai_limits.embedding_provider_override END,
+      fallback_provider_order_override = CASE WHEN p_settings ? 'fallbackProviderOrder' THEN EXCLUDED.fallback_provider_order_override ELSE tenant_ai_limits.fallback_provider_order_override END,
+      base_system_prompt_override = CASE WHEN p_settings ? 'baseSystemPrompt' THEN EXCLUDED.base_system_prompt_override ELSE tenant_ai_limits.base_system_prompt_override END,
+      system_prompt_language_override = CASE WHEN p_settings ? 'systemPromptLanguage' THEN EXCLUDED.system_prompt_language_override ELSE tenant_ai_limits.system_prompt_language_override END,
+      classification_temperature_override = CASE WHEN p_settings ? 'classificationTemperature' THEN EXCLUDED.classification_temperature_override ELSE tenant_ai_limits.classification_temperature_override END,
+      summarization_temperature_override = CASE WHEN p_settings ? 'summarizationTemperature' THEN EXCLUDED.summarization_temperature_override ELSE tenant_ai_limits.summarization_temperature_override END,
+      analysis_temperature_override = CASE WHEN p_settings ? 'analysisTemperature' THEN EXCLUDED.analysis_temperature_override ELSE tenant_ai_limits.analysis_temperature_override END,
+      classification_max_tokens_override = CASE WHEN p_settings ? 'classificationMaxTokens' THEN EXCLUDED.classification_max_tokens_override ELSE tenant_ai_limits.classification_max_tokens_override END,
+      summarization_max_tokens_override = CASE WHEN p_settings ? 'summarizationMaxTokens' THEN EXCLUDED.summarization_max_tokens_override ELSE tenant_ai_limits.summarization_max_tokens_override END,
+      analysis_max_tokens_override = CASE WHEN p_settings ? 'analysisMaxTokens' THEN EXCLUDED.analysis_max_tokens_override ELSE tenant_ai_limits.analysis_max_tokens_override END,
+      max_retries_override = CASE WHEN p_settings ? 'maxRetries' THEN EXCLUDED.max_retries_override ELSE tenant_ai_limits.max_retries_override END,
+      initial_retry_delay_ms_override = CASE WHEN p_settings ? 'initialRetryDelayMs' THEN EXCLUDED.initial_retry_delay_ms_override ELSE tenant_ai_limits.initial_retry_delay_ms_override END,
+      key_cooldown_ms_override = CASE WHEN p_settings ? 'keyCooldownMs' THEN EXCLUDED.key_cooldown_ms_override ELSE tenant_ai_limits.key_cooldown_ms_override END,
+      max_history_messages_override = CASE WHEN p_settings ? 'maxHistoryMessages' THEN EXCLUDED.max_history_messages_override ELSE tenant_ai_limits.max_history_messages_override END,
+      max_context_chars_override = CASE WHEN p_settings ? 'maxContextChars' THEN EXCLUDED.max_context_chars_override ELSE tenant_ai_limits.max_context_chars_override END,
+      max_messages_per_session_override = CASE WHEN p_settings ? 'maxMessagesPerSession' THEN EXCLUDED.max_messages_per_session_override ELSE tenant_ai_limits.max_messages_per_session_override END,
+      max_history_chars_per_message_override = CASE WHEN p_settings ? 'maxHistoryCharsPerMessage' THEN EXCLUDED.max_history_chars_per_message_override ELSE tenant_ai_limits.max_history_chars_per_message_override END,
+      recent_messages_to_keep_override = CASE WHEN p_settings ? 'recentMessagesToKeep' THEN EXCLUDED.recent_messages_to_keep_override ELSE tenant_ai_limits.recent_messages_to_keep_override END,
+      chars_per_token_override = CASE WHEN p_settings ? 'charsPerToken' THEN EXCLUDED.chars_per_token_override ELSE tenant_ai_limits.chars_per_token_override END,
+      max_relevant_older_messages_override = CASE WHEN p_settings ? 'maxRelevantOlderMessages' THEN EXCLUDED.max_relevant_older_messages_override ELSE tenant_ai_limits.max_relevant_older_messages_override END,
+      relevance_threshold_override = CASE WHEN p_settings ? 'relevanceThreshold' THEN EXCLUDED.relevance_threshold_override ELSE tenant_ai_limits.relevance_threshold_override END,
+      summary_cache_ttl_ms_override = CASE WHEN p_settings ? 'summaryCacheTtlMs' THEN EXCLUDED.summary_cache_ttl_ms_override ELSE tenant_ai_limits.summary_cache_ttl_ms_override END,
+      category_cache_ttl_ms_override = CASE WHEN p_settings ? 'categoryCacheTtlMs' THEN EXCLUDED.category_cache_ttl_ms_override ELSE tenant_ai_limits.category_cache_ttl_ms_override END,
+      entity_cache_ttl_ms_override = CASE WHEN p_settings ? 'entityCacheTtlMs' THEN EXCLUDED.entity_cache_ttl_ms_override ELSE tenant_ai_limits.entity_cache_ttl_ms_override END,
+      state_cache_ttl_ms_override = CASE WHEN p_settings ? 'stateCacheTtlMs' THEN EXCLUDED.state_cache_ttl_ms_override ELSE tenant_ai_limits.state_cache_ttl_ms_override END,
+      profile_cache_ttl_ms_override = CASE WHEN p_settings ? 'profileCacheTtlMs' THEN EXCLUDED.profile_cache_ttl_ms_override ELSE tenant_ai_limits.profile_cache_ttl_ms_override END,
+      problem_cache_ttl_ms_override = CASE WHEN p_settings ? 'problemCacheTtlMs' THEN EXCLUDED.problem_cache_ttl_ms_override ELSE tenant_ai_limits.problem_cache_ttl_ms_override END,
+      intent_cache_ttl_ms_override = CASE WHEN p_settings ? 'intentCacheTtlMs' THEN EXCLUDED.intent_cache_ttl_ms_override ELSE tenant_ai_limits.intent_cache_ttl_ms_override END,
+      examples_cache_ttl_ms_override = CASE WHEN p_settings ? 'examplesCacheTtlMs' THEN EXCLUDED.examples_cache_ttl_ms_override ELSE tenant_ai_limits.examples_cache_ttl_ms_override END,
+      business_hours_cache_ttl_ms_override = CASE WHEN p_settings ? 'businessHoursCacheTtlMs' THEN EXCLUDED.business_hours_cache_ttl_ms_override ELSE tenant_ai_limits.business_hours_cache_ttl_ms_override END,
+      enable_conversation_state_override = CASE WHEN p_settings ? 'enableConversationState' THEN EXCLUDED.enable_conversation_state_override ELSE tenant_ai_limits.enable_conversation_state_override END,
+      enable_multi_problem_detection_override = CASE WHEN p_settings ? 'enableMultiProblemDetection' THEN EXCLUDED.enable_multi_problem_detection_override ELSE tenant_ai_limits.enable_multi_problem_detection_override END,
+      enable_problem_refinement_override = CASE WHEN p_settings ? 'enableProblemRefinement' THEN EXCLUDED.enable_problem_refinement_override ELSE tenant_ai_limits.enable_problem_refinement_override END,
+      enable_entity_extraction_override = CASE WHEN p_settings ? 'enableEntityExtraction' THEN EXCLUDED.enable_entity_extraction_override ELSE tenant_ai_limits.enable_entity_extraction_override END,
+      enable_intent_classification_override = CASE WHEN p_settings ? 'enableIntentClassification' THEN EXCLUDED.enable_intent_classification_override ELSE tenant_ai_limits.enable_intent_classification_override END,
+      enable_few_shot_learning_override = CASE WHEN p_settings ? 'enableFewShotLearning' THEN EXCLUDED.enable_few_shot_learning_override ELSE tenant_ai_limits.enable_few_shot_learning_override END,
+      enable_smart_context_override = CASE WHEN p_settings ? 'enableSmartContext' THEN EXCLUDED.enable_smart_context_override ELSE tenant_ai_limits.enable_smart_context_override END,
+      enable_duplicate_detection_override = CASE WHEN p_settings ? 'enableDuplicateDetection' THEN EXCLUDED.enable_duplicate_detection_override ELSE tenant_ai_limits.enable_duplicate_detection_override END,
+      enable_structured_output_override = CASE WHEN p_settings ? 'enableStructuredOutput' THEN EXCLUDED.enable_structured_output_override ELSE tenant_ai_limits.enable_structured_output_override END,
+      enable_services_override = CASE WHEN p_settings ? 'enableServices' THEN EXCLUDED.enable_services_override ELSE tenant_ai_limits.enable_services_override END,
+      enable_conversation_summary_override = CASE WHEN p_settings ? 'enableConversationSummary' THEN EXCLUDED.enable_conversation_summary_override ELSE tenant_ai_limits.enable_conversation_summary_override END,
+      enable_customer_profile_override = CASE WHEN p_settings ? 'enableCustomerProfile' THEN EXCLUDED.enable_customer_profile_override ELSE tenant_ai_limits.enable_customer_profile_override END,
+      enable_business_hours_context_override = CASE WHEN p_settings ? 'enableBusinessHoursContext' THEN EXCLUDED.enable_business_hours_context_override ELSE tenant_ai_limits.enable_business_hours_context_override END,
+      enable_knowledge_base_override = CASE WHEN p_settings ? 'enableKnowledgeBase' THEN EXCLUDED.enable_knowledge_base_override ELSE tenant_ai_limits.enable_knowledge_base_override END,
+      enable_ticket_creation_override = CASE WHEN p_settings ? 'enableTicketCreation' THEN EXCLUDED.enable_ticket_creation_override ELSE tenant_ai_limits.enable_ticket_creation_override END,
+      enable_human_handoff_override = CASE WHEN p_settings ? 'enableHumanHandoff' THEN EXCLUDED.enable_human_handoff_override ELSE tenant_ai_limits.enable_human_handoff_override END,
+      enable_category_context_override = CASE WHEN p_settings ? 'enableCategoryContext' THEN EXCLUDED.enable_category_context_override ELSE tenant_ai_limits.enable_category_context_override END,
+      enable_service_context_override = CASE WHEN p_settings ? 'enableServiceContext' THEN EXCLUDED.enable_service_context_override ELSE tenant_ai_limits.enable_service_context_override END,
+      enable_district_context_override = CASE WHEN p_settings ? 'enableDistrictContext' THEN EXCLUDED.enable_district_context_override ELSE tenant_ai_limits.enable_district_context_override END,
+      enable_product_context_override = CASE WHEN p_settings ? 'enableProductContext' THEN EXCLUDED.enable_product_context_override ELSE tenant_ai_limits.enable_product_context_override END,
+      kb_match_count_override = CASE WHEN p_settings ? 'kbMatchCount' THEN EXCLUDED.kb_match_count_override ELSE tenant_ai_limits.kb_match_count_override END,
+      kb_match_threshold_override = CASE WHEN p_settings ? 'kbMatchThreshold' THEN EXCLUDED.kb_match_threshold_override ELSE tenant_ai_limits.kb_match_threshold_override END,
+      duplicate_check_hours_back_override = CASE WHEN p_settings ? 'duplicateCheckHoursBack' THEN EXCLUDED.duplicate_check_hours_back_override ELSE tenant_ai_limits.duplicate_check_hours_back_override END,
+      duplicate_similarity_threshold_override = CASE WHEN p_settings ? 'duplicateSimilarityThreshold' THEN EXCLUDED.duplicate_similarity_threshold_override ELSE tenant_ai_limits.duplicate_similarity_threshold_override END,
+      duplicate_block_threshold_override = CASE WHEN p_settings ? 'duplicateBlockThreshold' THEN EXCLUDED.duplicate_block_threshold_override ELSE tenant_ai_limits.duplicate_block_threshold_override END,
+      duplicate_block_hours_override = CASE WHEN p_settings ? 'duplicateBlockHours' THEN EXCLUDED.duplicate_block_hours_override ELSE tenant_ai_limits.duplicate_block_hours_override END,
+      max_services_in_context_override = CASE WHEN p_settings ? 'maxServicesInContext' THEN EXCLUDED.max_services_in_context_override ELSE tenant_ai_limits.max_services_in_context_override END,
+      max_districts_in_context_override = CASE WHEN p_settings ? 'maxDistrictsInContext' THEN EXCLUDED.max_districts_in_context_override ELSE tenant_ai_limits.max_districts_in_context_override END,
+      max_product_categories_in_context_override = CASE WHEN p_settings ? 'maxProductCategoriesInContext' THEN EXCLUDED.max_product_categories_in_context_override ELSE tenant_ai_limits.max_product_categories_in_context_override END,
+      max_products_per_category_in_context_override = CASE WHEN p_settings ? 'maxProductsPerCategoryInContext' THEN EXCLUDED.max_products_per_category_in_context_override ELSE tenant_ai_limits.max_products_per_category_in_context_override END,
+      customer_profile_ticket_limit_override = CASE WHEN p_settings ? 'customerProfileTicketLimit' THEN EXCLUDED.customer_profile_ticket_limit_override ELSE tenant_ai_limits.customer_profile_ticket_limit_override END,
+      services_cache_ttl_ms_override = CASE WHEN p_settings ? 'servicesCacheTtlMs' THEN EXCLUDED.services_cache_ttl_ms_override ELSE tenant_ai_limits.services_cache_ttl_ms_override END,
+      districts_cache_ttl_ms_override = CASE WHEN p_settings ? 'districtsCacheTtlMs' THEN EXCLUDED.districts_cache_ttl_ms_override ELSE tenant_ai_limits.districts_cache_ttl_ms_override END,
+      products_cache_ttl_ms_override = CASE WHEN p_settings ? 'productsCacheTtlMs' THEN EXCLUDED.products_cache_ttl_ms_override ELSE tenant_ai_limits.products_cache_ttl_ms_override END,
+      multi_problem_cache_ttl_ms_override = CASE WHEN p_settings ? 'multiProblemCacheTtlMs' THEN EXCLUDED.multi_problem_cache_ttl_ms_override ELSE tenant_ai_limits.multi_problem_cache_ttl_ms_override END,
+      summary_max_chars_override = CASE WHEN p_settings ? 'summaryMaxChars' THEN EXCLUDED.summary_max_chars_override ELSE tenant_ai_limits.summary_max_chars_override END,
+      embedding_max_input_chars_override = CASE WHEN p_settings ? 'embeddingMaxInputChars' THEN EXCLUDED.embedding_max_input_chars_override ELSE tenant_ai_limits.embedding_max_input_chars_override END,
+      multi_problem_confidence_threshold_override = CASE WHEN p_settings ? 'multiProblemConfidenceThreshold' THEN EXCLUDED.multi_problem_confidence_threshold_override ELSE tenant_ai_limits.multi_problem_confidence_threshold_override END,
+      min_messages_for_ticket_analysis_override = CASE WHEN p_settings ? 'minMessagesForTicketAnalysis' THEN EXCLUDED.min_messages_for_ticket_analysis_override ELSE tenant_ai_limits.min_messages_for_ticket_analysis_override END,
+      allowed_channels_override = CASE WHEN p_settings ? 'allowedChannels' THEN EXCLUDED.allowed_channels_override ELSE tenant_ai_limits.allowed_channels_override END,
+      max_channels_override = CASE WHEN p_settings ? 'maxChannels' THEN EXCLUDED.max_channels_override ELSE tenant_ai_limits.max_channels_override END,
+      content_filter_level_override = CASE WHEN p_settings ? 'contentFilterLevel' THEN EXCLUDED.content_filter_level_override ELSE tenant_ai_limits.content_filter_level_override END,
+      auto_escalate_after_turns_override = CASE WHEN p_settings ? 'autoEscalateAfterTurns' THEN EXCLUDED.auto_escalate_after_turns_override ELSE tenant_ai_limits.auto_escalate_after_turns_override END,
+      escalate_on_negative_sentiment_override = CASE WHEN p_settings ? 'escalateOnNegativeSentiment' THEN EXCLUDED.escalate_on_negative_sentiment_override ELSE tenant_ai_limits.escalate_on_negative_sentiment_override END,
+      ai_enabled = EXCLUDED.ai_enabled,
+      suspended_until = EXCLUDED.suspended_until,
+      suspension_reason = EXCLUDED.suspension_reason,
+      updated_by = p_user_id,
+      updated_at = now()
+    RETURNING id INTO v_result_id;
+
+    -- Count affected fields
+    v_affected_fields := (
+      SELECT count(*)
+      FROM jsonb_object_keys(p_settings)
+      WHERE key NOT LIKE '\_%'
+    );
+
+    RETURN jsonb_build_object(
+      'success', true,
+      'operation', 'batch_update',
+      'updatedFields', v_affected_fields,
+      'id', v_result_id,
+      'limits', public.get_tenant_ai_limits(p_tenant_id)
+    );
+  END IF;
+
+  -- ============================================================================
+  -- DEFAULT OPERATION: Standard Upsert (backward compatible)
+  -- ============================================================================
   INSERT INTO public.tenant_ai_limits (
     tenant_id,
-    -- Quotas
     messages_per_day_override, messages_per_month_override, ai_tokens_per_month_override,
-    -- Rate limits
     messages_per_minute_override, messages_per_hour_override, cooldown_after_limit_seconds_override, contact_messages_per_day_override,
-    -- Model settings
     primary_ai_provider_override, fallback_enabled_override, model_temperature_override, max_response_tokens_override, max_input_message_length_override,
-    -- Model names
     gemini_model_override, groq_model_override, openai_model_override, anthropic_model_override,
     embedding_model_override, embedding_provider_override, fallback_provider_order_override,
-    -- System prompt
     base_system_prompt_override, system_prompt_language_override,
-    -- Task temperatures
     classification_temperature_override, summarization_temperature_override, analysis_temperature_override,
-    -- Task max tokens
     classification_max_tokens_override, summarization_max_tokens_override, analysis_max_tokens_override,
-    -- Retry & Failover
     max_retries_override, initial_retry_delay_ms_override, key_cooldown_ms_override,
-    -- Context & History
     max_history_messages_override, max_context_chars_override, max_messages_per_session_override,
     max_history_chars_per_message_override, recent_messages_to_keep_override, chars_per_token_override,
-    -- Smart Context
     max_relevant_older_messages_override, relevance_threshold_override,
-    -- Cache TTLs (original 9)
     summary_cache_ttl_ms_override, category_cache_ttl_ms_override, entity_cache_ttl_ms_override,
     state_cache_ttl_ms_override, profile_cache_ttl_ms_override, problem_cache_ttl_ms_override,
     intent_cache_ttl_ms_override, examples_cache_ttl_ms_override, business_hours_cache_ttl_ms_override,
-    -- Feature toggles (16 original)
     enable_conversation_state_override, enable_multi_problem_detection_override, enable_problem_refinement_override,
     enable_entity_extraction_override, enable_intent_classification_override, enable_few_shot_learning_override,
     enable_smart_context_override, enable_duplicate_detection_override, enable_structured_output_override,
     enable_services_override, enable_conversation_summary_override, enable_customer_profile_override,
     enable_business_hours_context_override, enable_knowledge_base_override, enable_ticket_creation_override, enable_human_handoff_override,
-    -- Feature toggles (4 new context)
     enable_category_context_override, enable_service_context_override, enable_district_context_override, enable_product_context_override,
-    -- KB search
     kb_match_count_override, kb_match_threshold_override,
-    -- Duplicate detection
     duplicate_check_hours_back_override, duplicate_similarity_threshold_override, duplicate_block_threshold_override, duplicate_block_hours_override,
-    -- Context display limits
     max_services_in_context_override, max_districts_in_context_override, max_product_categories_in_context_override, max_products_per_category_in_context_override, customer_profile_ticket_limit_override,
-    -- Additional cache TTLs
     services_cache_ttl_ms_override, districts_cache_ttl_ms_override, products_cache_ttl_ms_override, multi_problem_cache_ttl_ms_override,
-    -- Other config
     summary_max_chars_override, embedding_max_input_chars_override, multi_problem_confidence_threshold_override, min_messages_for_ticket_analysis_override,
-    -- Channels
     allowed_channels_override, max_channels_override,
-    -- Safety
     content_filter_level_override, auto_escalate_after_turns_override, escalate_on_negative_sentiment_override,
-    -- Status
     ai_enabled, suspended_until, suspension_reason,
     created_by, updated_by
   ) VALUES (
     p_tenant_id,
-    -- Quotas
     (p_settings->>'messagesPerDay')::integer, (p_settings->>'messagesPerMonth')::integer, (p_settings->>'aiTokensPerMonth')::integer,
-    -- Rate limits
     (p_settings->>'messagesPerMinute')::integer, (p_settings->>'messagesPerHour')::integer, (p_settings->>'cooldownAfterLimitSeconds')::integer, (p_settings->>'contactMessagesPerDay')::integer,
-    -- Model settings
     p_settings->>'primaryAiProvider', (p_settings->>'fallbackEnabled')::boolean, (p_settings->>'modelTemperature')::numeric, (p_settings->>'maxResponseTokens')::integer, (p_settings->>'maxInputMessageLength')::integer,
-    -- Model names
     p_settings->>'geminiModel', p_settings->>'groqModel', p_settings->>'openaiModel', p_settings->>'anthropicModel',
     p_settings->>'embeddingModel', p_settings->>'embeddingProvider',
     CASE WHEN p_settings->'fallbackProviderOrder' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'fallbackProviderOrder')) ELSE NULL END,
-    -- System prompt
     p_settings->>'baseSystemPrompt', p_settings->>'systemPromptLanguage',
-    -- Task temperatures
     (p_settings->>'classificationTemperature')::numeric, (p_settings->>'summarizationTemperature')::numeric, (p_settings->>'analysisTemperature')::numeric,
-    -- Task max tokens
     (p_settings->>'classificationMaxTokens')::integer, (p_settings->>'summarizationMaxTokens')::integer, (p_settings->>'analysisMaxTokens')::integer,
-    -- Retry & Failover
     (p_settings->>'maxRetries')::integer, (p_settings->>'initialRetryDelayMs')::integer, (p_settings->>'keyCooldownMs')::integer,
-    -- Context & History
     (p_settings->>'maxHistoryMessages')::integer, (p_settings->>'maxContextChars')::integer, (p_settings->>'maxMessagesPerSession')::integer,
     (p_settings->>'maxHistoryCharsPerMessage')::integer, (p_settings->>'recentMessagesToKeep')::integer, (p_settings->>'charsPerToken')::integer,
-    -- Smart Context
     (p_settings->>'maxRelevantOlderMessages')::integer, (p_settings->>'relevanceThreshold')::numeric,
-    -- Cache TTLs (original 9)
     (p_settings->>'summaryCacheTtlMs')::integer, (p_settings->>'categoryCacheTtlMs')::integer, (p_settings->>'entityCacheTtlMs')::integer,
     (p_settings->>'stateCacheTtlMs')::integer, (p_settings->>'profileCacheTtlMs')::integer, (p_settings->>'problemCacheTtlMs')::integer,
     (p_settings->>'intentCacheTtlMs')::integer, (p_settings->>'examplesCacheTtlMs')::integer, (p_settings->>'businessHoursCacheTtlMs')::integer,
-    -- Feature toggles (16 original)
     (p_settings->>'enableConversationState')::boolean, (p_settings->>'enableMultiProblemDetection')::boolean, (p_settings->>'enableProblemRefinement')::boolean,
     (p_settings->>'enableEntityExtraction')::boolean, (p_settings->>'enableIntentClassification')::boolean, (p_settings->>'enableFewShotLearning')::boolean,
     (p_settings->>'enableSmartContext')::boolean, (p_settings->>'enableDuplicateDetection')::boolean, (p_settings->>'enableStructuredOutput')::boolean,
     (p_settings->>'enableServices')::boolean, (p_settings->>'enableConversationSummary')::boolean, (p_settings->>'enableCustomerProfile')::boolean,
     (p_settings->>'enableBusinessHoursContext')::boolean, (p_settings->>'enableKnowledgeBase')::boolean, (p_settings->>'enableTicketCreation')::boolean, (p_settings->>'enableHumanHandoff')::boolean,
-    -- Feature toggles (4 new context)
     (p_settings->>'enableCategoryContext')::boolean, (p_settings->>'enableServiceContext')::boolean, (p_settings->>'enableDistrictContext')::boolean, (p_settings->>'enableProductContext')::boolean,
-    -- KB search
     (p_settings->>'kbMatchCount')::integer, (p_settings->>'kbMatchThreshold')::numeric,
-    -- Duplicate detection
     (p_settings->>'duplicateCheckHoursBack')::integer, (p_settings->>'duplicateSimilarityThreshold')::numeric, (p_settings->>'duplicateBlockThreshold')::numeric, (p_settings->>'duplicateBlockHours')::integer,
-    -- Context display limits
     (p_settings->>'maxServicesInContext')::integer, (p_settings->>'maxDistrictsInContext')::integer, (p_settings->>'maxProductCategoriesInContext')::integer, (p_settings->>'maxProductsPerCategoryInContext')::integer, (p_settings->>'customerProfileTicketLimit')::integer,
-    -- Additional cache TTLs
     (p_settings->>'servicesCacheTtlMs')::integer, (p_settings->>'districtsCacheTtlMs')::integer, (p_settings->>'productsCacheTtlMs')::integer, (p_settings->>'multiProblemCacheTtlMs')::integer,
-    -- Other config
     (p_settings->>'summaryMaxChars')::integer, (p_settings->>'embeddingMaxInputChars')::integer, (p_settings->>'multiProblemConfidenceThreshold')::numeric, (p_settings->>'minMessagesForTicketAnalysis')::integer,
-    -- Channels
     CASE WHEN p_settings->'allowedChannels' IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(p_settings->'allowedChannels')) ELSE NULL END,
     (p_settings->>'maxChannels')::integer,
-    -- Safety
     p_settings->>'contentFilterLevel', (p_settings->>'autoEscalateAfterTurns')::integer, (p_settings->>'escalateOnNegativeSentiment')::boolean,
-    -- Status
     COALESCE((p_settings->>'aiEnabled')::boolean, true), (p_settings->>'suspendedUntil')::timestamptz, p_settings->>'suspensionReason',
     p_user_id, p_user_id
   )
   ON CONFLICT (tenant_id) DO UPDATE SET
-    -- COALESCE pattern: preserves existing value when field not in request (NULL from EXCLUDED)
-    -- Quotas
-    messages_per_day_override = COALESCE(EXCLUDED.messages_per_day_override, tenant_ai_limits.messages_per_day_override),
-    messages_per_month_override = COALESCE(EXCLUDED.messages_per_month_override, tenant_ai_limits.messages_per_month_override),
-    ai_tokens_per_month_override = COALESCE(EXCLUDED.ai_tokens_per_month_override, tenant_ai_limits.ai_tokens_per_month_override),
-    -- Rate limits
-    messages_per_minute_override = COALESCE(EXCLUDED.messages_per_minute_override, tenant_ai_limits.messages_per_minute_override),
-    messages_per_hour_override = COALESCE(EXCLUDED.messages_per_hour_override, tenant_ai_limits.messages_per_hour_override),
-    cooldown_after_limit_seconds_override = COALESCE(EXCLUDED.cooldown_after_limit_seconds_override, tenant_ai_limits.cooldown_after_limit_seconds_override),
-    contact_messages_per_day_override = COALESCE(EXCLUDED.contact_messages_per_day_override, tenant_ai_limits.contact_messages_per_day_override),
-    -- Model settings
-    primary_ai_provider_override = COALESCE(EXCLUDED.primary_ai_provider_override, tenant_ai_limits.primary_ai_provider_override),
-    fallback_enabled_override = COALESCE(EXCLUDED.fallback_enabled_override, tenant_ai_limits.fallback_enabled_override),
-    model_temperature_override = COALESCE(EXCLUDED.model_temperature_override, tenant_ai_limits.model_temperature_override),
-    max_response_tokens_override = COALESCE(EXCLUDED.max_response_tokens_override, tenant_ai_limits.max_response_tokens_override),
-    max_input_message_length_override = COALESCE(EXCLUDED.max_input_message_length_override, tenant_ai_limits.max_input_message_length_override),
-    -- Model names
-    gemini_model_override = COALESCE(EXCLUDED.gemini_model_override, tenant_ai_limits.gemini_model_override),
-    groq_model_override = COALESCE(EXCLUDED.groq_model_override, tenant_ai_limits.groq_model_override),
-    openai_model_override = COALESCE(EXCLUDED.openai_model_override, tenant_ai_limits.openai_model_override),
-    anthropic_model_override = COALESCE(EXCLUDED.anthropic_model_override, tenant_ai_limits.anthropic_model_override),
-    embedding_model_override = COALESCE(EXCLUDED.embedding_model_override, tenant_ai_limits.embedding_model_override),
-    embedding_provider_override = COALESCE(EXCLUDED.embedding_provider_override, tenant_ai_limits.embedding_provider_override),
-    fallback_provider_order_override = COALESCE(EXCLUDED.fallback_provider_order_override, tenant_ai_limits.fallback_provider_order_override),
-    -- System prompt
-    base_system_prompt_override = COALESCE(EXCLUDED.base_system_prompt_override, tenant_ai_limits.base_system_prompt_override),
-    system_prompt_language_override = COALESCE(EXCLUDED.system_prompt_language_override, tenant_ai_limits.system_prompt_language_override),
-    -- Task temperatures
-    classification_temperature_override = COALESCE(EXCLUDED.classification_temperature_override, tenant_ai_limits.classification_temperature_override),
-    summarization_temperature_override = COALESCE(EXCLUDED.summarization_temperature_override, tenant_ai_limits.summarization_temperature_override),
-    analysis_temperature_override = COALESCE(EXCLUDED.analysis_temperature_override, tenant_ai_limits.analysis_temperature_override),
-    -- Task max tokens
-    classification_max_tokens_override = COALESCE(EXCLUDED.classification_max_tokens_override, tenant_ai_limits.classification_max_tokens_override),
-    summarization_max_tokens_override = COALESCE(EXCLUDED.summarization_max_tokens_override, tenant_ai_limits.summarization_max_tokens_override),
-    analysis_max_tokens_override = COALESCE(EXCLUDED.analysis_max_tokens_override, tenant_ai_limits.analysis_max_tokens_override),
-    -- Retry & Failover
-    max_retries_override = COALESCE(EXCLUDED.max_retries_override, tenant_ai_limits.max_retries_override),
-    initial_retry_delay_ms_override = COALESCE(EXCLUDED.initial_retry_delay_ms_override, tenant_ai_limits.initial_retry_delay_ms_override),
-    key_cooldown_ms_override = COALESCE(EXCLUDED.key_cooldown_ms_override, tenant_ai_limits.key_cooldown_ms_override),
-    -- Context & History
-    max_history_messages_override = COALESCE(EXCLUDED.max_history_messages_override, tenant_ai_limits.max_history_messages_override),
-    max_context_chars_override = COALESCE(EXCLUDED.max_context_chars_override, tenant_ai_limits.max_context_chars_override),
-    max_messages_per_session_override = COALESCE(EXCLUDED.max_messages_per_session_override, tenant_ai_limits.max_messages_per_session_override),
-    max_history_chars_per_message_override = COALESCE(EXCLUDED.max_history_chars_per_message_override, tenant_ai_limits.max_history_chars_per_message_override),
-    recent_messages_to_keep_override = COALESCE(EXCLUDED.recent_messages_to_keep_override, tenant_ai_limits.recent_messages_to_keep_override),
-    chars_per_token_override = COALESCE(EXCLUDED.chars_per_token_override, tenant_ai_limits.chars_per_token_override),
-    -- Smart Context
-    max_relevant_older_messages_override = COALESCE(EXCLUDED.max_relevant_older_messages_override, tenant_ai_limits.max_relevant_older_messages_override),
-    relevance_threshold_override = COALESCE(EXCLUDED.relevance_threshold_override, tenant_ai_limits.relevance_threshold_override),
-    -- Cache TTLs (original 9)
-    summary_cache_ttl_ms_override = COALESCE(EXCLUDED.summary_cache_ttl_ms_override, tenant_ai_limits.summary_cache_ttl_ms_override),
-    category_cache_ttl_ms_override = COALESCE(EXCLUDED.category_cache_ttl_ms_override, tenant_ai_limits.category_cache_ttl_ms_override),
-    entity_cache_ttl_ms_override = COALESCE(EXCLUDED.entity_cache_ttl_ms_override, tenant_ai_limits.entity_cache_ttl_ms_override),
-    state_cache_ttl_ms_override = COALESCE(EXCLUDED.state_cache_ttl_ms_override, tenant_ai_limits.state_cache_ttl_ms_override),
-    profile_cache_ttl_ms_override = COALESCE(EXCLUDED.profile_cache_ttl_ms_override, tenant_ai_limits.profile_cache_ttl_ms_override),
-    problem_cache_ttl_ms_override = COALESCE(EXCLUDED.problem_cache_ttl_ms_override, tenant_ai_limits.problem_cache_ttl_ms_override),
-    intent_cache_ttl_ms_override = COALESCE(EXCLUDED.intent_cache_ttl_ms_override, tenant_ai_limits.intent_cache_ttl_ms_override),
-    examples_cache_ttl_ms_override = COALESCE(EXCLUDED.examples_cache_ttl_ms_override, tenant_ai_limits.examples_cache_ttl_ms_override),
-    business_hours_cache_ttl_ms_override = COALESCE(EXCLUDED.business_hours_cache_ttl_ms_override, tenant_ai_limits.business_hours_cache_ttl_ms_override),
-    -- Feature toggles (16 original)
-    enable_conversation_state_override = COALESCE(EXCLUDED.enable_conversation_state_override, tenant_ai_limits.enable_conversation_state_override),
-    enable_multi_problem_detection_override = COALESCE(EXCLUDED.enable_multi_problem_detection_override, tenant_ai_limits.enable_multi_problem_detection_override),
-    enable_problem_refinement_override = COALESCE(EXCLUDED.enable_problem_refinement_override, tenant_ai_limits.enable_problem_refinement_override),
-    enable_entity_extraction_override = COALESCE(EXCLUDED.enable_entity_extraction_override, tenant_ai_limits.enable_entity_extraction_override),
-    enable_intent_classification_override = COALESCE(EXCLUDED.enable_intent_classification_override, tenant_ai_limits.enable_intent_classification_override),
-    enable_few_shot_learning_override = COALESCE(EXCLUDED.enable_few_shot_learning_override, tenant_ai_limits.enable_few_shot_learning_override),
-    enable_smart_context_override = COALESCE(EXCLUDED.enable_smart_context_override, tenant_ai_limits.enable_smart_context_override),
-    enable_duplicate_detection_override = COALESCE(EXCLUDED.enable_duplicate_detection_override, tenant_ai_limits.enable_duplicate_detection_override),
-    enable_structured_output_override = COALESCE(EXCLUDED.enable_structured_output_override, tenant_ai_limits.enable_structured_output_override),
-    enable_services_override = COALESCE(EXCLUDED.enable_services_override, tenant_ai_limits.enable_services_override),
-    enable_conversation_summary_override = COALESCE(EXCLUDED.enable_conversation_summary_override, tenant_ai_limits.enable_conversation_summary_override),
-    enable_customer_profile_override = COALESCE(EXCLUDED.enable_customer_profile_override, tenant_ai_limits.enable_customer_profile_override),
-    enable_business_hours_context_override = COALESCE(EXCLUDED.enable_business_hours_context_override, tenant_ai_limits.enable_business_hours_context_override),
-    enable_knowledge_base_override = COALESCE(EXCLUDED.enable_knowledge_base_override, tenant_ai_limits.enable_knowledge_base_override),
-    enable_ticket_creation_override = COALESCE(EXCLUDED.enable_ticket_creation_override, tenant_ai_limits.enable_ticket_creation_override),
-    enable_human_handoff_override = COALESCE(EXCLUDED.enable_human_handoff_override, tenant_ai_limits.enable_human_handoff_override),
-    -- Feature toggles (4 new context)
-    enable_category_context_override = COALESCE(EXCLUDED.enable_category_context_override, tenant_ai_limits.enable_category_context_override),
-    enable_service_context_override = COALESCE(EXCLUDED.enable_service_context_override, tenant_ai_limits.enable_service_context_override),
-    enable_district_context_override = COALESCE(EXCLUDED.enable_district_context_override, tenant_ai_limits.enable_district_context_override),
-    enable_product_context_override = COALESCE(EXCLUDED.enable_product_context_override, tenant_ai_limits.enable_product_context_override),
-    -- KB search
-    kb_match_count_override = COALESCE(EXCLUDED.kb_match_count_override, tenant_ai_limits.kb_match_count_override),
-    kb_match_threshold_override = COALESCE(EXCLUDED.kb_match_threshold_override, tenant_ai_limits.kb_match_threshold_override),
-    -- Duplicate detection
-    duplicate_check_hours_back_override = COALESCE(EXCLUDED.duplicate_check_hours_back_override, tenant_ai_limits.duplicate_check_hours_back_override),
-    duplicate_similarity_threshold_override = COALESCE(EXCLUDED.duplicate_similarity_threshold_override, tenant_ai_limits.duplicate_similarity_threshold_override),
-    duplicate_block_threshold_override = COALESCE(EXCLUDED.duplicate_block_threshold_override, tenant_ai_limits.duplicate_block_threshold_override),
-    duplicate_block_hours_override = COALESCE(EXCLUDED.duplicate_block_hours_override, tenant_ai_limits.duplicate_block_hours_override),
-    -- Context display limits
-    max_services_in_context_override = COALESCE(EXCLUDED.max_services_in_context_override, tenant_ai_limits.max_services_in_context_override),
-    max_districts_in_context_override = COALESCE(EXCLUDED.max_districts_in_context_override, tenant_ai_limits.max_districts_in_context_override),
-    max_product_categories_in_context_override = COALESCE(EXCLUDED.max_product_categories_in_context_override, tenant_ai_limits.max_product_categories_in_context_override),
-    max_products_per_category_in_context_override = COALESCE(EXCLUDED.max_products_per_category_in_context_override, tenant_ai_limits.max_products_per_category_in_context_override),
-    customer_profile_ticket_limit_override = COALESCE(EXCLUDED.customer_profile_ticket_limit_override, tenant_ai_limits.customer_profile_ticket_limit_override),
-    -- Additional cache TTLs
-    services_cache_ttl_ms_override = COALESCE(EXCLUDED.services_cache_ttl_ms_override, tenant_ai_limits.services_cache_ttl_ms_override),
-    districts_cache_ttl_ms_override = COALESCE(EXCLUDED.districts_cache_ttl_ms_override, tenant_ai_limits.districts_cache_ttl_ms_override),
-    products_cache_ttl_ms_override = COALESCE(EXCLUDED.products_cache_ttl_ms_override, tenant_ai_limits.products_cache_ttl_ms_override),
-    multi_problem_cache_ttl_ms_override = COALESCE(EXCLUDED.multi_problem_cache_ttl_ms_override, tenant_ai_limits.multi_problem_cache_ttl_ms_override),
-    -- Other config
-    summary_max_chars_override = COALESCE(EXCLUDED.summary_max_chars_override, tenant_ai_limits.summary_max_chars_override),
-    embedding_max_input_chars_override = COALESCE(EXCLUDED.embedding_max_input_chars_override, tenant_ai_limits.embedding_max_input_chars_override),
-    multi_problem_confidence_threshold_override = COALESCE(EXCLUDED.multi_problem_confidence_threshold_override, tenant_ai_limits.multi_problem_confidence_threshold_override),
-    min_messages_for_ticket_analysis_override = COALESCE(EXCLUDED.min_messages_for_ticket_analysis_override, tenant_ai_limits.min_messages_for_ticket_analysis_override),
-    -- Channels
-    allowed_channels_override = COALESCE(EXCLUDED.allowed_channels_override, tenant_ai_limits.allowed_channels_override),
-    max_channels_override = COALESCE(EXCLUDED.max_channels_override, tenant_ai_limits.max_channels_override),
-    -- Safety
-    content_filter_level_override = COALESCE(EXCLUDED.content_filter_level_override, tenant_ai_limits.content_filter_level_override),
-    auto_escalate_after_turns_override = COALESCE(EXCLUDED.auto_escalate_after_turns_override, tenant_ai_limits.auto_escalate_after_turns_override),
-    escalate_on_negative_sentiment_override = COALESCE(EXCLUDED.escalate_on_negative_sentiment_override, tenant_ai_limits.escalate_on_negative_sentiment_override),
-    -- Status (these always overwrite - they are explicit actions, not optional fields)
+    messages_per_day_override = CASE WHEN p_settings ? 'messagesPerDay' THEN EXCLUDED.messages_per_day_override ELSE tenant_ai_limits.messages_per_day_override END,
+    messages_per_month_override = CASE WHEN p_settings ? 'messagesPerMonth' THEN EXCLUDED.messages_per_month_override ELSE tenant_ai_limits.messages_per_month_override END,
+    ai_tokens_per_month_override = CASE WHEN p_settings ? 'aiTokensPerMonth' THEN EXCLUDED.ai_tokens_per_month_override ELSE tenant_ai_limits.ai_tokens_per_month_override END,
+    messages_per_minute_override = CASE WHEN p_settings ? 'messagesPerMinute' THEN EXCLUDED.messages_per_minute_override ELSE tenant_ai_limits.messages_per_minute_override END,
+    messages_per_hour_override = CASE WHEN p_settings ? 'messagesPerHour' THEN EXCLUDED.messages_per_hour_override ELSE tenant_ai_limits.messages_per_hour_override END,
+    cooldown_after_limit_seconds_override = CASE WHEN p_settings ? 'cooldownAfterLimitSeconds' THEN EXCLUDED.cooldown_after_limit_seconds_override ELSE tenant_ai_limits.cooldown_after_limit_seconds_override END,
+    contact_messages_per_day_override = CASE WHEN p_settings ? 'contactMessagesPerDay' THEN EXCLUDED.contact_messages_per_day_override ELSE tenant_ai_limits.contact_messages_per_day_override END,
+    primary_ai_provider_override = CASE WHEN p_settings ? 'primaryAiProvider' THEN EXCLUDED.primary_ai_provider_override ELSE tenant_ai_limits.primary_ai_provider_override END,
+    fallback_enabled_override = CASE WHEN p_settings ? 'fallbackEnabled' THEN EXCLUDED.fallback_enabled_override ELSE tenant_ai_limits.fallback_enabled_override END,
+    model_temperature_override = CASE WHEN p_settings ? 'modelTemperature' THEN EXCLUDED.model_temperature_override ELSE tenant_ai_limits.model_temperature_override END,
+    max_response_tokens_override = CASE WHEN p_settings ? 'maxResponseTokens' THEN EXCLUDED.max_response_tokens_override ELSE tenant_ai_limits.max_response_tokens_override END,
+    max_input_message_length_override = CASE WHEN p_settings ? 'maxInputMessageLength' THEN EXCLUDED.max_input_message_length_override ELSE tenant_ai_limits.max_input_message_length_override END,
+    gemini_model_override = CASE WHEN p_settings ? 'geminiModel' THEN EXCLUDED.gemini_model_override ELSE tenant_ai_limits.gemini_model_override END,
+    groq_model_override = CASE WHEN p_settings ? 'groqModel' THEN EXCLUDED.groq_model_override ELSE tenant_ai_limits.groq_model_override END,
+    openai_model_override = CASE WHEN p_settings ? 'openaiModel' THEN EXCLUDED.openai_model_override ELSE tenant_ai_limits.openai_model_override END,
+    anthropic_model_override = CASE WHEN p_settings ? 'anthropicModel' THEN EXCLUDED.anthropic_model_override ELSE tenant_ai_limits.anthropic_model_override END,
+    embedding_model_override = CASE WHEN p_settings ? 'embeddingModel' THEN EXCLUDED.embedding_model_override ELSE tenant_ai_limits.embedding_model_override END,
+    embedding_provider_override = CASE WHEN p_settings ? 'embeddingProvider' THEN EXCLUDED.embedding_provider_override ELSE tenant_ai_limits.embedding_provider_override END,
+    fallback_provider_order_override = CASE WHEN p_settings ? 'fallbackProviderOrder' THEN EXCLUDED.fallback_provider_order_override ELSE tenant_ai_limits.fallback_provider_order_override END,
+    base_system_prompt_override = CASE WHEN p_settings ? 'baseSystemPrompt' THEN EXCLUDED.base_system_prompt_override ELSE tenant_ai_limits.base_system_prompt_override END,
+    system_prompt_language_override = CASE WHEN p_settings ? 'systemPromptLanguage' THEN EXCLUDED.system_prompt_language_override ELSE tenant_ai_limits.system_prompt_language_override END,
+    classification_temperature_override = CASE WHEN p_settings ? 'classificationTemperature' THEN EXCLUDED.classification_temperature_override ELSE tenant_ai_limits.classification_temperature_override END,
+    summarization_temperature_override = CASE WHEN p_settings ? 'summarizationTemperature' THEN EXCLUDED.summarization_temperature_override ELSE tenant_ai_limits.summarization_temperature_override END,
+    analysis_temperature_override = CASE WHEN p_settings ? 'analysisTemperature' THEN EXCLUDED.analysis_temperature_override ELSE tenant_ai_limits.analysis_temperature_override END,
+    classification_max_tokens_override = CASE WHEN p_settings ? 'classificationMaxTokens' THEN EXCLUDED.classification_max_tokens_override ELSE tenant_ai_limits.classification_max_tokens_override END,
+    summarization_max_tokens_override = CASE WHEN p_settings ? 'summarizationMaxTokens' THEN EXCLUDED.summarization_max_tokens_override ELSE tenant_ai_limits.summarization_max_tokens_override END,
+    analysis_max_tokens_override = CASE WHEN p_settings ? 'analysisMaxTokens' THEN EXCLUDED.analysis_max_tokens_override ELSE tenant_ai_limits.analysis_max_tokens_override END,
+    max_retries_override = CASE WHEN p_settings ? 'maxRetries' THEN EXCLUDED.max_retries_override ELSE tenant_ai_limits.max_retries_override END,
+    initial_retry_delay_ms_override = CASE WHEN p_settings ? 'initialRetryDelayMs' THEN EXCLUDED.initial_retry_delay_ms_override ELSE tenant_ai_limits.initial_retry_delay_ms_override END,
+    key_cooldown_ms_override = CASE WHEN p_settings ? 'keyCooldownMs' THEN EXCLUDED.key_cooldown_ms_override ELSE tenant_ai_limits.key_cooldown_ms_override END,
+    max_history_messages_override = CASE WHEN p_settings ? 'maxHistoryMessages' THEN EXCLUDED.max_history_messages_override ELSE tenant_ai_limits.max_history_messages_override END,
+    max_context_chars_override = CASE WHEN p_settings ? 'maxContextChars' THEN EXCLUDED.max_context_chars_override ELSE tenant_ai_limits.max_context_chars_override END,
+    max_messages_per_session_override = CASE WHEN p_settings ? 'maxMessagesPerSession' THEN EXCLUDED.max_messages_per_session_override ELSE tenant_ai_limits.max_messages_per_session_override END,
+    max_history_chars_per_message_override = CASE WHEN p_settings ? 'maxHistoryCharsPerMessage' THEN EXCLUDED.max_history_chars_per_message_override ELSE tenant_ai_limits.max_history_chars_per_message_override END,
+    recent_messages_to_keep_override = CASE WHEN p_settings ? 'recentMessagesToKeep' THEN EXCLUDED.recent_messages_to_keep_override ELSE tenant_ai_limits.recent_messages_to_keep_override END,
+    chars_per_token_override = CASE WHEN p_settings ? 'charsPerToken' THEN EXCLUDED.chars_per_token_override ELSE tenant_ai_limits.chars_per_token_override END,
+    max_relevant_older_messages_override = CASE WHEN p_settings ? 'maxRelevantOlderMessages' THEN EXCLUDED.max_relevant_older_messages_override ELSE tenant_ai_limits.max_relevant_older_messages_override END,
+    relevance_threshold_override = CASE WHEN p_settings ? 'relevanceThreshold' THEN EXCLUDED.relevance_threshold_override ELSE tenant_ai_limits.relevance_threshold_override END,
+    summary_cache_ttl_ms_override = CASE WHEN p_settings ? 'summaryCacheTtlMs' THEN EXCLUDED.summary_cache_ttl_ms_override ELSE tenant_ai_limits.summary_cache_ttl_ms_override END,
+    category_cache_ttl_ms_override = CASE WHEN p_settings ? 'categoryCacheTtlMs' THEN EXCLUDED.category_cache_ttl_ms_override ELSE tenant_ai_limits.category_cache_ttl_ms_override END,
+    entity_cache_ttl_ms_override = CASE WHEN p_settings ? 'entityCacheTtlMs' THEN EXCLUDED.entity_cache_ttl_ms_override ELSE tenant_ai_limits.entity_cache_ttl_ms_override END,
+    state_cache_ttl_ms_override = CASE WHEN p_settings ? 'stateCacheTtlMs' THEN EXCLUDED.state_cache_ttl_ms_override ELSE tenant_ai_limits.state_cache_ttl_ms_override END,
+    profile_cache_ttl_ms_override = CASE WHEN p_settings ? 'profileCacheTtlMs' THEN EXCLUDED.profile_cache_ttl_ms_override ELSE tenant_ai_limits.profile_cache_ttl_ms_override END,
+    problem_cache_ttl_ms_override = CASE WHEN p_settings ? 'problemCacheTtlMs' THEN EXCLUDED.problem_cache_ttl_ms_override ELSE tenant_ai_limits.problem_cache_ttl_ms_override END,
+    intent_cache_ttl_ms_override = CASE WHEN p_settings ? 'intentCacheTtlMs' THEN EXCLUDED.intent_cache_ttl_ms_override ELSE tenant_ai_limits.intent_cache_ttl_ms_override END,
+    examples_cache_ttl_ms_override = CASE WHEN p_settings ? 'examplesCacheTtlMs' THEN EXCLUDED.examples_cache_ttl_ms_override ELSE tenant_ai_limits.examples_cache_ttl_ms_override END,
+    business_hours_cache_ttl_ms_override = CASE WHEN p_settings ? 'businessHoursCacheTtlMs' THEN EXCLUDED.business_hours_cache_ttl_ms_override ELSE tenant_ai_limits.business_hours_cache_ttl_ms_override END,
+    enable_conversation_state_override = CASE WHEN p_settings ? 'enableConversationState' THEN EXCLUDED.enable_conversation_state_override ELSE tenant_ai_limits.enable_conversation_state_override END,
+    enable_multi_problem_detection_override = CASE WHEN p_settings ? 'enableMultiProblemDetection' THEN EXCLUDED.enable_multi_problem_detection_override ELSE tenant_ai_limits.enable_multi_problem_detection_override END,
+    enable_problem_refinement_override = CASE WHEN p_settings ? 'enableProblemRefinement' THEN EXCLUDED.enable_problem_refinement_override ELSE tenant_ai_limits.enable_problem_refinement_override END,
+    enable_entity_extraction_override = CASE WHEN p_settings ? 'enableEntityExtraction' THEN EXCLUDED.enable_entity_extraction_override ELSE tenant_ai_limits.enable_entity_extraction_override END,
+    enable_intent_classification_override = CASE WHEN p_settings ? 'enableIntentClassification' THEN EXCLUDED.enable_intent_classification_override ELSE tenant_ai_limits.enable_intent_classification_override END,
+    enable_few_shot_learning_override = CASE WHEN p_settings ? 'enableFewShotLearning' THEN EXCLUDED.enable_few_shot_learning_override ELSE tenant_ai_limits.enable_few_shot_learning_override END,
+    enable_smart_context_override = CASE WHEN p_settings ? 'enableSmartContext' THEN EXCLUDED.enable_smart_context_override ELSE tenant_ai_limits.enable_smart_context_override END,
+    enable_duplicate_detection_override = CASE WHEN p_settings ? 'enableDuplicateDetection' THEN EXCLUDED.enable_duplicate_detection_override ELSE tenant_ai_limits.enable_duplicate_detection_override END,
+    enable_structured_output_override = CASE WHEN p_settings ? 'enableStructuredOutput' THEN EXCLUDED.enable_structured_output_override ELSE tenant_ai_limits.enable_structured_output_override END,
+    enable_services_override = CASE WHEN p_settings ? 'enableServices' THEN EXCLUDED.enable_services_override ELSE tenant_ai_limits.enable_services_override END,
+    enable_conversation_summary_override = CASE WHEN p_settings ? 'enableConversationSummary' THEN EXCLUDED.enable_conversation_summary_override ELSE tenant_ai_limits.enable_conversation_summary_override END,
+    enable_customer_profile_override = CASE WHEN p_settings ? 'enableCustomerProfile' THEN EXCLUDED.enable_customer_profile_override ELSE tenant_ai_limits.enable_customer_profile_override END,
+    enable_business_hours_context_override = CASE WHEN p_settings ? 'enableBusinessHoursContext' THEN EXCLUDED.enable_business_hours_context_override ELSE tenant_ai_limits.enable_business_hours_context_override END,
+    enable_knowledge_base_override = CASE WHEN p_settings ? 'enableKnowledgeBase' THEN EXCLUDED.enable_knowledge_base_override ELSE tenant_ai_limits.enable_knowledge_base_override END,
+    enable_ticket_creation_override = CASE WHEN p_settings ? 'enableTicketCreation' THEN EXCLUDED.enable_ticket_creation_override ELSE tenant_ai_limits.enable_ticket_creation_override END,
+    enable_human_handoff_override = CASE WHEN p_settings ? 'enableHumanHandoff' THEN EXCLUDED.enable_human_handoff_override ELSE tenant_ai_limits.enable_human_handoff_override END,
+    enable_category_context_override = CASE WHEN p_settings ? 'enableCategoryContext' THEN EXCLUDED.enable_category_context_override ELSE tenant_ai_limits.enable_category_context_override END,
+    enable_service_context_override = CASE WHEN p_settings ? 'enableServiceContext' THEN EXCLUDED.enable_service_context_override ELSE tenant_ai_limits.enable_service_context_override END,
+    enable_district_context_override = CASE WHEN p_settings ? 'enableDistrictContext' THEN EXCLUDED.enable_district_context_override ELSE tenant_ai_limits.enable_district_context_override END,
+    enable_product_context_override = CASE WHEN p_settings ? 'enableProductContext' THEN EXCLUDED.enable_product_context_override ELSE tenant_ai_limits.enable_product_context_override END,
+    kb_match_count_override = CASE WHEN p_settings ? 'kbMatchCount' THEN EXCLUDED.kb_match_count_override ELSE tenant_ai_limits.kb_match_count_override END,
+    kb_match_threshold_override = CASE WHEN p_settings ? 'kbMatchThreshold' THEN EXCLUDED.kb_match_threshold_override ELSE tenant_ai_limits.kb_match_threshold_override END,
+    duplicate_check_hours_back_override = CASE WHEN p_settings ? 'duplicateCheckHoursBack' THEN EXCLUDED.duplicate_check_hours_back_override ELSE tenant_ai_limits.duplicate_check_hours_back_override END,
+    duplicate_similarity_threshold_override = CASE WHEN p_settings ? 'duplicateSimilarityThreshold' THEN EXCLUDED.duplicate_similarity_threshold_override ELSE tenant_ai_limits.duplicate_similarity_threshold_override END,
+    duplicate_block_threshold_override = CASE WHEN p_settings ? 'duplicateBlockThreshold' THEN EXCLUDED.duplicate_block_threshold_override ELSE tenant_ai_limits.duplicate_block_threshold_override END,
+    duplicate_block_hours_override = CASE WHEN p_settings ? 'duplicateBlockHours' THEN EXCLUDED.duplicate_block_hours_override ELSE tenant_ai_limits.duplicate_block_hours_override END,
+    max_services_in_context_override = CASE WHEN p_settings ? 'maxServicesInContext' THEN EXCLUDED.max_services_in_context_override ELSE tenant_ai_limits.max_services_in_context_override END,
+    max_districts_in_context_override = CASE WHEN p_settings ? 'maxDistrictsInContext' THEN EXCLUDED.max_districts_in_context_override ELSE tenant_ai_limits.max_districts_in_context_override END,
+    max_product_categories_in_context_override = CASE WHEN p_settings ? 'maxProductCategoriesInContext' THEN EXCLUDED.max_product_categories_in_context_override ELSE tenant_ai_limits.max_product_categories_in_context_override END,
+    max_products_per_category_in_context_override = CASE WHEN p_settings ? 'maxProductsPerCategoryInContext' THEN EXCLUDED.max_products_per_category_in_context_override ELSE tenant_ai_limits.max_products_per_category_in_context_override END,
+    customer_profile_ticket_limit_override = CASE WHEN p_settings ? 'customerProfileTicketLimit' THEN EXCLUDED.customer_profile_ticket_limit_override ELSE tenant_ai_limits.customer_profile_ticket_limit_override END,
+    services_cache_ttl_ms_override = CASE WHEN p_settings ? 'servicesCacheTtlMs' THEN EXCLUDED.services_cache_ttl_ms_override ELSE tenant_ai_limits.services_cache_ttl_ms_override END,
+    districts_cache_ttl_ms_override = CASE WHEN p_settings ? 'districtsCacheTtlMs' THEN EXCLUDED.districts_cache_ttl_ms_override ELSE tenant_ai_limits.districts_cache_ttl_ms_override END,
+    products_cache_ttl_ms_override = CASE WHEN p_settings ? 'productsCacheTtlMs' THEN EXCLUDED.products_cache_ttl_ms_override ELSE tenant_ai_limits.products_cache_ttl_ms_override END,
+    multi_problem_cache_ttl_ms_override = CASE WHEN p_settings ? 'multiProblemCacheTtlMs' THEN EXCLUDED.multi_problem_cache_ttl_ms_override ELSE tenant_ai_limits.multi_problem_cache_ttl_ms_override END,
+    summary_max_chars_override = CASE WHEN p_settings ? 'summaryMaxChars' THEN EXCLUDED.summary_max_chars_override ELSE tenant_ai_limits.summary_max_chars_override END,
+    embedding_max_input_chars_override = CASE WHEN p_settings ? 'embeddingMaxInputChars' THEN EXCLUDED.embedding_max_input_chars_override ELSE tenant_ai_limits.embedding_max_input_chars_override END,
+    multi_problem_confidence_threshold_override = CASE WHEN p_settings ? 'multiProblemConfidenceThreshold' THEN EXCLUDED.multi_problem_confidence_threshold_override ELSE tenant_ai_limits.multi_problem_confidence_threshold_override END,
+    min_messages_for_ticket_analysis_override = CASE WHEN p_settings ? 'minMessagesForTicketAnalysis' THEN EXCLUDED.min_messages_for_ticket_analysis_override ELSE tenant_ai_limits.min_messages_for_ticket_analysis_override END,
+    allowed_channels_override = CASE WHEN p_settings ? 'allowedChannels' THEN EXCLUDED.allowed_channels_override ELSE tenant_ai_limits.allowed_channels_override END,
+    max_channels_override = CASE WHEN p_settings ? 'maxChannels' THEN EXCLUDED.max_channels_override ELSE tenant_ai_limits.max_channels_override END,
+    content_filter_level_override = CASE WHEN p_settings ? 'contentFilterLevel' THEN EXCLUDED.content_filter_level_override ELSE tenant_ai_limits.content_filter_level_override END,
+    auto_escalate_after_turns_override = CASE WHEN p_settings ? 'autoEscalateAfterTurns' THEN EXCLUDED.auto_escalate_after_turns_override ELSE tenant_ai_limits.auto_escalate_after_turns_override END,
+    escalate_on_negative_sentiment_override = CASE WHEN p_settings ? 'escalateOnNegativeSentiment' THEN EXCLUDED.escalate_on_negative_sentiment_override ELSE tenant_ai_limits.escalate_on_negative_sentiment_override END,
     ai_enabled = EXCLUDED.ai_enabled,
     suspended_until = EXCLUDED.suspended_until,
     suspension_reason = EXCLUDED.suspension_reason,
     updated_by = p_user_id,
     updated_at = now()
   RETURNING id INTO v_result_id;
-  
+
   RETURN jsonb_build_object(
     'success', true,
+    'operation', 'upsert',
     'id', v_result_id,
     'limits', public.get_tenant_ai_limits(p_tenant_id)
   );
 END;
 $$;
 
-COMMENT ON FUNCTION public.upsert_tenant_ai_limits IS 'Create or update AI limits for a tenant (uses COALESCE to preserve existing values on partial updates)';
+COMMENT ON FUNCTION public.manage_tenant_ai_limits IS '
+Flexible tenant AI limits management supporting multiple operations:
+
+Operations (set via "_operation" field):
+- "upsert" (default): Partial update - only updates fields present in request, preserves others
+- "reset": Clear all overrides to NULL (use tier defaults). Options:
+  - "_resetType": "overrides_only" (default), "usage_only", "all"
+  - "_resetUsage": true/false - also reset usage counters
+- "clear_fields": Clear specific fields to NULL (use tier defaults for those only)
+  - Requires "_fields": ["fieldName1", "fieldName2", ...]
+- "batch_update": Explicit batch update mode
+
+Usage Examples:
+
+1. Simple partial update (default):
+SELECT manage_tenant_ai_limits(
+  ''tenant-uuid'',
+  ''{"messagesPerDay": 100, "aiEnabled": true}''::jsonb,
+  ''admin-uuid''
+);
+
+2. Full reset (clear all overrides, preserve usage):
+SELECT manage_tenant_ai_limits(
+  ''tenant-uuid'',
+  ''{"_operation": "reset", "_resetType": "overrides_only"}''::jsonb,
+  ''admin-uuid''
+);
+
+3. Reset with usage tracking:
+SELECT manage_tenant_ai_limits(
+  ''tenant-uuid'',
+  ''{"_operation": "reset", "_resetType": "all", "_resetUsage": true}''::jsonb,
+  ''admin-uuid''
+);
+
+4. Clear specific fields only:
+SELECT manage_tenant_ai_limits(
+  ''tenant-uuid'',
+  ''{"_operation": "clear_fields", "_fields": ["messagesPerDay", "messagesPerMonth"]}''::jsonb,
+  ''admin-uuid''
+);
+
+Note: All operations preserve usage tracking and historical stats unless explicitly requested otherwise.
+';
 
 -- ============================================================
 -- STEP 5c: Global Admin RPC Functions
@@ -2331,6 +2960,11 @@ AS $$
 DECLARE
   v_tier public.subscription_ai_limits%ROWTYPE;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Validate tier exists in subscription_tiers table (dynamic)
   IF NOT EXISTS (SELECT 1 FROM public.subscription_tiers WHERE tier = p_tier) THEN
     RETURN jsonb_build_object('success', false, 'error', 'Tier not found: ' || p_tier);
@@ -2531,6 +3165,11 @@ AS $$
 DECLARE
   v_channel public.ai_channel_defaults%ROWTYPE;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Validate channel type
   IF p_channel_type NOT IN ('web', 'whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok') THEN
     RETURN jsonb_build_object('success', false, 'error', 'Invalid channel type');
@@ -2589,6 +3228,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('error', 'Unauthorized: system admin access required');
+  END IF;
+
   RETURN (
     SELECT COALESCE(jsonb_agg(
       jsonb_build_object(
@@ -2646,9 +3290,14 @@ DECLARE
   v_existing_vault_id uuid;
   v_secret_name text;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Validate provider
-  IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding') THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Invalid provider');
+  IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Invalid provider. Embedding keys should be stored under the actual provider (gemini or openai).');
   END IF;
   
   -- Create key hint (last 4 chars)
@@ -2723,6 +3372,11 @@ DECLARE
   v_remaining integer;
   v_vault_id uuid;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Get vault_secret_id before deleting
   SELECT vault_secret_id INTO v_vault_id
   FROM public.tenant_ai_credentials
@@ -2770,6 +3424,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   UPDATE public.tenant_ai_credentials
   SET is_active = p_is_active, updated_at = now()
   WHERE id = p_credential_id AND tenant_id = p_tenant_id;
@@ -2826,7 +3485,7 @@ BEGIN
 
   -- Reset monthly token counters on new month
   UPDATE public.tenant_ai_credentials
-  SET tokens_used_this_month = 0
+  SET tokens_used_this_month = 0, last_reset_at = now()
   WHERE tenant_id = p_tenant_id
     AND provider = p_provider
     AND date_trunc('month', last_reset_at) < date_trunc('month', now())
@@ -2921,7 +3580,7 @@ BEGIN
 
   -- Reset monthly token counters on new month
   UPDATE public.global_ai_credentials
-  SET tokens_used_this_month = 0
+  SET tokens_used_this_month = 0, last_reset_at = now()
   WHERE provider = p_provider
     AND date_trunc('month', last_reset_at) < date_trunc('month', now())
     AND tokens_used_this_month > 0;
@@ -2982,6 +3641,34 @@ $$;
 
 COMMENT ON FUNCTION public.mark_global_credential_failed IS 'Mark global credential as failed with cooldown';
 
+-- Increment per-credential token usage (for monthly_token_limit enforcement)
+CREATE OR REPLACE FUNCTION public.increment_credential_token_usage(
+  p_credential_id uuid,
+  p_tokens integer,
+  p_is_global boolean DEFAULT false
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_tokens <= 0 THEN RETURN; END IF;
+
+  IF p_is_global THEN
+    UPDATE public.global_ai_credentials
+    SET tokens_used_this_month = tokens_used_this_month + p_tokens
+    WHERE id = p_credential_id;
+  ELSE
+    UPDATE public.tenant_ai_credentials
+    SET tokens_used_this_month = tokens_used_this_month + p_tokens
+    WHERE id = p_credential_id;
+  END IF;
+END;
+$$;
+
+COMMENT ON FUNCTION public.increment_credential_token_usage IS 'Increment per-credential token usage counter for monthly_token_limit enforcement';
+
 -- ============================================================
 -- Global AI Credentials Management (CRUD for admin UI)
 -- ============================================================
@@ -2995,6 +3682,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('error', 'Unauthorized: system admin access required');
+  END IF;
+
   RETURN (
     SELECT COALESCE(jsonb_agg(
       jsonb_build_object(
@@ -3049,9 +3741,14 @@ DECLARE
   v_existing_vault_id uuid;
   v_secret_name text;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Validate provider
-  IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic', 'embedding') THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Invalid provider');
+  IF p_provider NOT IN ('gemini', 'groq', 'openai', 'anthropic') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Invalid provider. Embedding keys should be stored under the actual provider (gemini or openai).');
   END IF;
 
   -- Create key hint (last 4 chars)
@@ -3115,6 +3812,11 @@ DECLARE
   v_remaining integer;
   v_vault_id uuid;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Get vault_secret_id before deleting
   SELECT vault_secret_id INTO v_vault_id
   FROM public.global_ai_credentials
@@ -3153,6 +3855,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   UPDATE public.global_ai_credentials
   SET is_active = p_is_active, updated_at = now()
   WHERE id = p_credential_id;
@@ -3220,6 +3927,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Unauthorized: system admin access required');
+  END IF;
+
   UPDATE public.global_ai_provider_settings SET
     is_enabled = COALESCE((p_settings->>'is_enabled')::BOOLEAN, is_enabled),
     is_default_fallback = COALESCE((p_settings->>'is_default_fallback')::BOOLEAN, is_default_fallback),
@@ -3355,6 +4067,11 @@ AS $$
 DECLARE
   v_result jsonb;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('error', 'Unauthorized: system admin access required');
+  END IF;
+
   SELECT jsonb_build_object(
     -- Tenant counts
     'totalTenants', (SELECT COUNT(*) FROM public.tenants WHERE status = 'active' AND deleted_at IS NULL),
@@ -3436,6 +4153,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('error', 'Unauthorized: system admin access required');
+  END IF;
+
   RETURN (
     SELECT COALESCE(jsonb_agg(warning ORDER BY severity DESC, usage_pct DESC), '[]'::jsonb)
     FROM (
@@ -3609,6 +4331,11 @@ DECLARE
   v_total integer;
   v_rows jsonb;
 BEGIN
+  -- Authorization: require system admin
+  IF NOT public.is_system_admin() THEN
+    RETURN jsonb_build_object('error', 'Unauthorized: system admin access required');
+  END IF;
+
   -- Count total matching rows
   SELECT COUNT(*) INTO v_total
   FROM public.tenants t
@@ -3720,6 +4447,33 @@ GRANT SELECT ON public.ai_channel_defaults TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tenant_ai_channel_settings TO authenticated;
 
 -- ============================================================
+-- STEP 7a: Authorization Helper Function
+-- ============================================================
+-- Used by admin RPCs to verify the caller is a system admin.
+-- Returns false when called via service_role (auth.uid() is NULL),
+-- so Edge Function RPCs must NOT use this check — they are
+-- restricted to service_role via GRANT instead.
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION public.is_system_admin()
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.system_admins
+    WHERE auth_user_id = auth.uid()
+      AND is_active = true
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.is_system_admin IS 'Check if the current authenticated user is an active system admin (auth_user_id = auth.uid())';
+
+-- ============================================================
 -- STEP 7b: Enable Row Level Security (Defense in Depth)
 -- ============================================================
 -- All access goes through SECURITY DEFINER RPCs (bypass RLS) or service_role key.
@@ -3740,37 +4494,37 @@ GRANT SELECT, INSERT, UPDATE ON public.tenant_ai_limits TO authenticated;
 -- Functions
 GRANT EXECUTE ON FUNCTION public.get_ai_channel_settings TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_tenant_ai_settings TO authenticated;
+
 GRANT EXECUTE ON FUNCTION public.upsert_tenant_ai_channel_settings TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_tenant_ai_limits TO authenticated;
-GRANT EXECUTE ON FUNCTION public.check_ai_quota TO authenticated;
-GRANT EXECUTE ON FUNCTION public.increment_ai_usage TO authenticated;
-GRANT EXECUTE ON FUNCTION public.upsert_tenant_ai_limits TO authenticated;
+GRANT EXECUTE ON FUNCTION public.manage_tenant_ai_limits TO authenticated;
+-- Edge Function-only RPCs: restrict to service_role (Edge Function uses SUPABASE_SERVICE_ROLE_KEY)
+-- These are NOT callable by authenticated browser clients — only by the ai-chat-rag Edge Function.
+GRANT EXECUTE ON FUNCTION public.check_ai_quota TO service_role;
+GRANT EXECUTE ON FUNCTION public.increment_ai_usage TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_tenant_api_key TO service_role;
+GRANT EXECUTE ON FUNCTION public.mark_credential_failed TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_global_api_key TO service_role;
+GRANT EXECUTE ON FUNCTION public.mark_global_credential_failed TO service_role;
+GRANT EXECUTE ON FUNCTION public.increment_credential_token_usage TO service_role;
 
--- Global admin functions (subscription tiers and channel defaults)
+-- Admin RPCs: granted to authenticated, but each function body checks is_system_admin()
 GRANT EXECUTE ON FUNCTION public.get_subscription_tiers TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_subscription_tier TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_channel_defaults TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_channel_default TO authenticated;
-
--- Credential management functions
 GRANT EXECUTE ON FUNCTION public.get_tenant_ai_credentials TO authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_tenant_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_tenant_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.toggle_tenant_ai_credential TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_tenant_api_key TO authenticated;
-GRANT EXECUTE ON FUNCTION public.mark_credential_failed TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_global_api_key TO authenticated;
-GRANT EXECUTE ON FUNCTION public.mark_global_credential_failed TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_global_ai_providers TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_global_ai_provider TO authenticated;
-
--- Global credential management functions
 GRANT EXECUTE ON FUNCTION public.get_global_ai_credentials TO authenticated;
 GRANT EXECUTE ON FUNCTION public.upsert_global_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_global_ai_credential TO authenticated;
 GRANT EXECUTE ON FUNCTION public.toggle_global_ai_credential TO authenticated;
 
--- Usage dashboard functions
+-- Usage dashboard functions (admin-only, checked via is_system_admin() in function body)
 GRANT EXECUTE ON FUNCTION public.get_ai_usage_dashboard_stats TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_ai_usage_warnings TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_ai_tenant_usage_list TO authenticated;
@@ -3801,7 +4555,6 @@ GRANT UPDATE ON public.global_ai_provider_settings TO authenticated;
 --   - get_tenant_ai_limits(tenant_id) - Get merged limits (tier + tenant)
 --   - check_ai_quota(tenant_id) - Check quotas (daily/monthly/tokens)
 --   - increment_ai_usage(...) - Track message/token usage
---   - upsert_tenant_ai_limits(...) - Update tenant limits (COALESCE pattern)
 --   - get_ai_channel_settings(tenant_id, channel) - Get channel settings
 --   - get_tenant_ai_settings(tenant_id) - Get all channel settings
 --   - upsert_tenant_ai_channel_settings(...) - Update channel settings
@@ -4304,8 +5057,8 @@ GRANT EXECUTE ON FUNCTION public.update_subscription_tier_metadata TO authentica
 -- ============================================================
 /*
 -- Functions
-DROP FUNCTION IF EXISTS public.upsert_tenant_ai_limits;
 DROP FUNCTION IF EXISTS public.increment_ai_usage;
+DROP FUNCTION IF EXISTS public.upsert_tenant_ai_limits;
 DROP FUNCTION IF EXISTS public.check_ai_quota;
 DROP FUNCTION IF EXISTS public.get_tenant_ai_limits;
 DROP FUNCTION IF EXISTS public.upsert_tenant_ai_channel_settings;

@@ -139,7 +139,8 @@ export function GlobalCredentialsTab() {
             const response = await fetch("/api/admin/ai-settings/global-credentials")
             if (!response.ok) throw new Error("Failed to fetch")
             const data = await response.json()
-            setCredentials(data.credentials || [])
+            const list = data.credentials
+            setCredentials(Array.isArray(list) ? list : [])
         } catch {
             toast({
                 title: "خطأ",
@@ -417,16 +418,16 @@ export function GlobalCredentialsTab() {
                                         )}
                                     </div>
                                     <div className="text-center p-2 bg-muted rounded">
-                                        <div className="font-bold">{credential.tokensUsedThisMonth.toLocaleString()}</div>
+                                        <div className="font-bold">{(credential.tokensUsedThisMonth ?? 0).toLocaleString()}</div>
                                         <div className="text-muted-foreground">توكن/شهر</div>
-                                        {credential.monthlyTokenLimit && (
+                                        {credential.monthlyTokenLimit != null && (
                                             <div className="text-muted-foreground">/ {credential.monthlyTokenLimit.toLocaleString()}</div>
                                         )}
                                     </div>
                                 </div>
 
                                 {/* Allowed Models */}
-                                {credential.allowedModels && credential.allowedModels.length > 0 && (
+                                {Array.isArray(credential.allowedModels) && credential.allowedModels.length > 0 && (
                                     <div className="flex flex-wrap gap-1">
                                         {credential.allowedModels.map((model) => (
                                             <Badge key={model} variant="outline" className="text-xs font-mono">

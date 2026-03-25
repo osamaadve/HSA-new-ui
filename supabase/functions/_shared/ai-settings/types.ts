@@ -87,6 +87,9 @@ export interface TenantAILimits {
   
   // Usage Tracking
   usage: TenantAIUsage
+  
+  // Override metadata (UI-only, indicates which fields are tenant overrides vs tier defaults)
+  _overrides?: Record<string, boolean>
 }
 
 export interface TenantAIUsage {

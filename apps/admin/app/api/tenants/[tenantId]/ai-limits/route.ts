@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
@@ -7,7 +6,7 @@ export const GET = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             // Get effective AI limits for tenant (merged tier + overrides)
             const { data, error } = await supabase.rpc("get_tenant_ai_limits", {
@@ -39,10 +38,10 @@ export const PUT = withPermissionCheck(
         try {
             const { tenantId } = await context.params
             const body = await request.json()
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
-            // Upsert AI limits for this tenant
-            const { data, error } = await supabase.rpc("upsert_tenant_ai_limits", {
+            // Manage AI limits for this tenant (supports upsert, reset, clear_fields)
+            const { data, error } = await supabase.rpc("manage_tenant_ai_limits", {
                 p_tenant_id: tenantId,
                 p_settings: body,
                 p_user_id: context.admin?.auth_user_id || null,
@@ -72,23 +71,27 @@ export const DELETE = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
-            // Delete tenant-specific limits (will fall back to tier defaults)
-            const { error } = await supabase
-                .from("tenant_ai_limits")
-                .delete()
-                .eq("tenant_id", tenantId)
+            // Reset tenant-specific limits to tier defaults (preserves usage tracking)
+            const { data, error } = await supabase.rpc("manage_tenant_ai_limits", {
+                p_tenant_id: tenantId,
+                p_settings: {
+                    _operation: "reset",
+                    _resetType: "overrides_only"  // preserves usage tracking
+                },
+                p_user_id: context.admin?.auth_user_id || null,
+            })
 
             if (error) {
-                console.error("Error deleting AI limits:", error)
+                console.error("Error resetting AI limits:", error)
                 return NextResponse.json(
                     { error: "Failed to reset AI limits" },
                     { status: 500 }
                 )
             }
 
-            return NextResponse.json({ success: true, message: "Reset to tier defaults" })
+            return NextResponse.json(data)
         } catch (error) {
             console.error("AI limits DELETE error:", error)
             return NextResponse.json(

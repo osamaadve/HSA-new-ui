@@ -30,7 +30,7 @@ export const GET = withPermissionCheck(
 
 export const PUT = withPermissionCheck(
     'ai_settings.edit_providers',
-    async (request: NextRequest) => {
+    async (request: NextRequest, context) => {
         try {
             const body = await request.json()
 
@@ -41,7 +41,7 @@ export const PUT = withPermissionCheck(
                 )
             }
 
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
             const { data, error } = await supabase.rpc("update_global_ai_provider", {
                 p_provider: body.provider,
