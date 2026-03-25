@@ -224,6 +224,8 @@ interface ConversationState {
   phase: ConversationPhase
   problemIdentified: boolean
   ticketOffered: boolean
+  ticketOfferPending: boolean  // True when AI has offered to create a ticket and waiting for confirmation
+  ticketOfferTimestamp: number // When the offer was made (for expiration)
   confirmationPending: boolean
   turnCount: number
 }
@@ -926,7 +928,8 @@ function detectConversationPhase(
   sessionId: string,
   messages: ChatMessage[],
   currentMessage: string,
-  assistantResponse?: string
+  assistantResponse?: string,
+  intentClassification?: IntentClassification  // NEW: Pass intent for smart confirmation detection
 ): ConversationState {
   const now = Date.now()
 
@@ -936,6 +939,8 @@ function detectConversationPhase(
     phase: 'greeting',
     problemIdentified: false,
     ticketOffered: false,
+    ticketOfferPending: false,
+    ticketOfferTimestamp: 0,
     confirmationPending: false,
     turnCount: 0
   }
@@ -975,17 +980,47 @@ function detectConversationPhase(
     'ايش عندك', 'وش عندك', 'شحالتك', 'اخبارك', 'أخبارك', 'كيف حالك', 'شلونك', 'عساك طيب', // casual check-in
   ]
 
-  // Ticket/solution offering indicators
+  // Ticket/solution offering indicators (AI offering to create ticket)
   const ticketOfferPatterns = [
-    'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم', 'أرغب في مساعدتك',
-    'create a ticket', 'open a ticket', 'support ticket', 'I can help'
+    'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم',
+    'create a ticket', 'open a ticket', 'support ticket',
+    'هل تود أن أنشئ', 'would you like me to create',
+    'أنشئ لك تذكرة', 'create a ticket for you'
   ]
 
-  // Confirmation indicators
+  // Check if AI is specifically offering to create a ticket (not just mentioning tickets)
+  const isTicketOffer = ticketOfferPatterns.some(p => lowerResponse.includes(p)) ||
+    (lowerResponse.includes('تذكرة') && lowerResponse.includes('؟')) ||  // Question about ticket
+    (lowerResponse.includes('ticket') && lowerResponse.includes('?'))
+
+  // SMART CONFIRMATION DETECTION: Use intent classification if available
+  // Only treat as ticket confirmation if:
+  // 1. Intent is CONFIRMATION with high confidence
+  // 2. There's a pending ticket offer (within last 5 minutes)
+  // 3. The sub_intent indicates ticket confirmation OR context suggests it
+  const isSmartTicketConfirmation = intentClassification &&
+    intentClassification.intent === 'CONFIRMATION' &&
+    intentClassification.confidence >= 0.75 &&
+    state.ticketOfferPending &&
+    (now - state.ticketOfferTimestamp) < 5 * 60 * 1000 &&  // 5 minute expiry
+    (
+      intentClassification.sub_intent?.includes('ticket') ||
+      intentClassification.reasoning.toLowerCase().includes('ticket') ||
+      intentClassification.reasoning.toLowerCase().includes('تذكرة') ||
+      // Fallback: if no explicit sub_intent but we have pending offer and confirmation intent
+      (!intentClassification.sub_intent && state.ticketOfferPending)
+    )
+
+  // Legacy confirmation patterns (fallback when intent classification not available)
   const confirmationPatterns = [
     'نعم', 'أجل', 'موافق', 'تمام', 'اكيد', 'بالتأكيد', 'أوافق',
     'yes', 'ok', 'okay', 'sure', 'confirm', 'please do', 'go ahead'
   ]
+
+  // Only treat generic confirmation as ticket confirmation if we have a pending offer
+  const hasGenericConfirmation = confirmationPatterns.some(p => lowerMessage.includes(p))
+  const isLegacyTicketConfirmation = hasGenericConfirmation && state.ticketOfferPending &&
+    (now - state.ticketOfferTimestamp) < 5 * 60 * 1000
 
   // Escalation indicators
   const escalationPatterns = [
@@ -1012,14 +1047,22 @@ function detectConversationPhase(
   // State transitions
   if (hasEscalation) {
     state.phase = 'escalation'
+    state.ticketOfferPending = false  // Cancel any pending offer
   } else if (hasResolution && (state.ticketOffered || state.phase === 'solution_offering')) {
     state.phase = 'resolution'
-  } else if (hasConfirmation && state.confirmationPending) {
+    state.ticketOfferPending = false
+  } else if ((isSmartTicketConfirmation || isLegacyTicketConfirmation) && state.confirmationPending) {
+    // SMART: Only move to resolution if this is a genuine ticket confirmation
     state.phase = 'resolution'
-  } else if (hasTicketOffer) {
+    state.ticketOfferPending = false  // Clear the pending offer
+    console.log(`P3-03: Ticket creation confirmed via ${isSmartTicketConfirmation ? 'intent classification' : 'legacy pattern'}`)
+  } else if (isTicketOffer) {
     state.phase = 'solution_offering'
     state.ticketOffered = true
+    state.ticketOfferPending = true  // Mark that we're waiting for confirmation
+    state.ticketOfferTimestamp = now
     state.confirmationPending = true
+    console.log(`P3-03: Ticket offer made, awaiting confirmation...`)
   } else if (hasQuestion && state.problemIdentified) {
     state.phase = 'info_gathering'
   } else if (hasGeneralInquiry) {
@@ -1040,12 +1083,18 @@ function detectConversationPhase(
     state.phase = 'general_inquiry'
   }
 
+  // Clear expired ticket offers (after 5 minutes)
+  if (state.ticketOfferPending && (now - state.ticketOfferTimestamp) > 5 * 60 * 1000) {
+    state.ticketOfferPending = false
+    console.log(`P3-03: Ticket offer expired (5min timeout)`)
+  }
+
   // Cache the state
   STATE_CACHE.set(sessionId, { state, timestamp: now })
 
   const phaseHint =
     state.phase === 'general_inquiry' ? ' (informational / catalog — not incident intake)' : ''
-  console.log(`P3-03: Conversation phase: ${state.phase}${phaseHint}, turn: ${state.turnCount}, problem: ${state.problemIdentified}`)
+  console.log(`P3-03: Conversation phase: ${state.phase}${phaseHint}, turn: ${state.turnCount}, problem: ${state.problemIdentified}, ticketPending: ${state.ticketOfferPending}`)
 
   return state
 }
@@ -1067,7 +1116,9 @@ function formatStateForPrompt(state: ConversationState): string {
 STATUS: ${phaseDescriptions[state.phase]}
 TURN: ${state.turnCount}
 PROBLEM IDENTIFIED: ${state.problemIdentified ? 'نعم' : 'لا'}
-TICKET OFFERED: ${state.ticketOffered ? 'نعم' : 'لا'}\n`
+TICKET OFFERED: ${state.ticketOffered ? 'نعم' : 'لا'}
+TICKET OFFER PENDING: ${state.ticketOfferPending ? 'نعم' : 'لا'}
+${state.ticketOfferPending ? `⚠️  WARNING: You have offered to create a ticket. Wait for customer confirmation before proceeding.` : ''}`
 }
 
 // P3-04: Fetch customer's recent tickets for profile context
@@ -2112,9 +2163,20 @@ INTENT CATEGORIES (choose one):
 - REQUEST: Requesting a specific action or service (maintenance, towels, food, etc.)
 - GREETING: Initial greeting, hello, hi, مرحبا, السلام عليكم
 - CONFIRMATION: Confirming a previous suggestion (yes, ok, نعم, موافق, تمام)
+  - IMPORTANT: Use sub_intent to specify what they're confirming:
+    - "ticket_confirmation" if confirming ticket creation offer
+    - "info_confirmation" if confirming information provided
+    - "solution_confirmation" if confirming a solution
 - ESCALATION: Requesting to speak with a human agent, manager, or supervisor
 - FOLLOW_UP: Following up on a previous issue or ticket
 - UNKNOWN: Cannot determine intent
+
+CONFIRMATION DETECTION RULES:
+When customer says "yes", "ok", "نعم", "تمام":
+1. Check the conversation history - what was the LAST thing you asked/offered?
+2. If you offered to create a ticket → sub_intent="ticket_confirmation"
+3. If you asked if information is correct → sub_intent="info_confirmation"
+4. If you suggested a solution → sub_intent="solution_confirmation"
 
 Return ONLY valid JSON (no markdown):
 {"intent":"...", "confidence":0.0-1.0, "reasoning":"brief reason", "sub_intent":"optional specific type"}`
@@ -3226,6 +3288,9 @@ async function analyzeForTicket(
     getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
     keyCooldownMs?: number;
     tenantId?: string;
+    // NEW: Confirmation context for smart ticket creation
+    hasValidConfirmation?: boolean;
+    ticketOfferPending?: boolean;
   }
 ): Promise<TicketSuggestion | null> {
   // Build the analysis prompt
@@ -3246,7 +3311,24 @@ async function analyzeForTicket(
     ? `\nEXTRACTED INFORMATION:\n${JSON.stringify(extractedEntities, null, 2)}\n`
     : ''
 
+  // NEW: Confirmation context for the analysis
+  const confirmationContext = options?.hasValidConfirmation
+    ? `\nCONFIRMATION STATUS: Customer has VALIDLY confirmed ticket creation (intent=CONFIRMATION with high confidence, ticket offer was pending).`
+    : options?.ticketOfferPending
+      ? `\nCONFIRMATION STATUS: Ticket offer is PENDING but customer confirmation was NOT clearly detected. Customer may have said "yes" to a different question. DO NOT create ticket unless problem is severe.`
+      : `\nCONFIRMATION STATUS: No ticket offer was made or confirmation received.`
+
   const analysisPrompt = `You are a support ticket analyzer for a multi-tenant ticketing system. Analyze the conversation and determine if a support ticket should be created.
+
+=== CONFIRMATION REQUIREMENTS ===
+${confirmationContext}
+
+CRITICAL RULE: Only recommend creating a ticket (should_create_ticket = true) if:
+1. The customer EXPLICITLY confirmed they want a ticket AND there was a pending offer, OR
+2. The customer directly requested ticket creation with clear intent, OR
+3. The problem is severe/urgent and customer needs immediate help
+
+If the customer just said "yes" or "ok" to a different question (like "Is your room 101?" or "Do you need anything else?"), DO NOT create a ticket.
 
 === AVAILABLE CATEGORIES ===
 ${JSON.stringify(categoryList, null, 2)}
@@ -3998,11 +4080,13 @@ serve(async (req: Request) => {
       entitiesContext = formatEntitiesForPrompt(extractedEntities)
     }
 
-    // P3-03: Detect conversation phase (controlled by toggle)
+    // P3-03: Detect conversation phase with smart intent-based confirmation
     let conversationState: ConversationState = {
       phase: 'greeting',
       problemIdentified: false,
       ticketOffered: false,
+      ticketOfferPending: false,
+      ticketOfferTimestamp: 0,
       confirmationPending: false,
       turnCount: 0
     }
@@ -4011,7 +4095,9 @@ serve(async (req: Request) => {
       conversationState = detectConversationPhase(
         currentSessionId!,
         conversationHistory,
-        sanitizedMessage
+        sanitizedMessage,
+        undefined, // assistantResponse not generated yet
+        features.intentClassification ? intentClassification : undefined  // Pass intent for smart confirmation
       )
       stateContext = formatStateForPrompt(conversationState)
     }
@@ -4919,46 +5005,66 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       currentSessionId!,
       conversationHistory,
       sanitizedMessage,
-      assistantMessage
+      assistantMessage,
+      features.intentClassification ? intentClassification : undefined  // Pass intent for smart confirmation
     )
 
     // 13. Analyze for ticket creation if enabled and categories available
     // P2-01: Skip analysis if no categories configured
     let ticketSuggestion: TicketSuggestion | null = null
 
-    // Check if AI is PREPARING a ticket in current response (the exact phrase we tell it to use)
-    const aiPreparingTicket =
+    // SMART TICKET CONFIRMATION CHECK:
+    // Only proceed with ticket creation if:
+    // 1. AI has offered to create a ticket (ticketOfferPending is true)
+    // 2. Customer intent is CONFIRMATION with high confidence (≥0.75)
+    // 3. The confirmation is specifically for the ticket offer (sub_intent or reasoning contains 'ticket')
+    // 4. The offer hasn't expired (within 5 minutes)
+    //
+    // This prevents false positives from generic "yes" confirmations to other questions
+
+    const hasValidTicketConfirmation = conversationState.ticketOfferPending &&
+      features.intentClassification &&
+      intentClassification.intent === 'CONFIRMATION' &&
+      intentClassification.confidence >= 0.75 &&
+      (
+        intentClassification.sub_intent?.includes('ticket') ||
+        intentClassification.reasoning.toLowerCase().includes('ticket') ||
+        intentClassification.reasoning.toLowerCase().includes('تذكرة') ||
+        // Fallback: no sub_intent but we have explicit ticket offer pending
+        (!intentClassification.sub_intent && conversationState.ticketOfferPending)
+      )
+
+    // Legacy fallback when intent classification is disabled
+    const legacyConfirmation = !features.intentClassification &&
+      conversationState.ticketOfferPending &&
+      ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure'].some(word =>
+        sanitizedMessage.toLowerCase().includes(word.toLowerCase())
+      )
+
+    // Check if AI is using the preparation phrase (from system prompt instruction)
+    const aiUsingPreparationPhrase =
       assistantMessage.includes('سأقوم بإعداد تذكرة') ||
       assistantMessage.includes('إعداد تذكرة الدعم') ||
-      assistantMessage.includes('يرجى الانتظار') ||
-      assistantMessage.includes('prepare the support ticket') ||
-      assistantMessage.includes('preparing ticket')
+      assistantMessage.includes('prepare the support ticket')
 
-    // Check if AI is offering ticket OR already preparing
-    const aiOfferingTicket =
-      assistantMessage.includes('تذكرة') ||
-      assistantMessage.includes('ticket')
+    // DEBUG: Log all ticket-related conditions
+    console.log(`Ticket analysis conditions:`, {
+      ticketOfferPending: conversationState.ticketOfferPending,
+      intent: intentClassification.intent,
+      confidence: intentClassification.confidence,
+      sub_intent: intentClassification.sub_intent,
+      hasValidConfirmation: hasValidTicketConfirmation,
+      legacyConfirmation: legacyConfirmation,
+      aiPreparing: aiUsingPreparationPhrase,
+      timeSinceOffer: conversationState.ticketOfferPending ?
+        Math.round((Date.now() - conversationState.ticketOfferTimestamp) / 1000) + 's' : 'N/A'
+    })
 
-    // Check if customer confirmed with yes-like words
-    const customerConfirmed = ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure', 'اوك', 'ايه', 'اه', 'نعم انشا', 'انشا تذكرة'].some(word =>
-      sanitizedMessage.toLowerCase().includes(word.toLowerCase())
-    )
-
-    // Check full history text for ticket mentions
-    const historyText = conversationHistory.map(h => h.parts?.[0]?.text || '').join(' ')
-    const ticketMentionedBefore = historyText.includes('تذكرة') || historyText.includes('ticket')
-
-    // ENHANCED: Trigger analysis if:
-    // 1. AI is preparing/offering ticket
-    // 2. OR customer confirmed and ticket was mentioned before
-    // 3. OR customer explicitly asked for ticket
-    const shouldAnalyzeForTicket = aiPreparingTicket || aiOfferingTicket || (customerConfirmed && ticketMentionedBefore)
+    // Gate: Only analyze for ticket if we have a valid confirmation OR AI is preparing
+    const shouldAnalyzeForTicket = hasValidTicketConfirmation || legacyConfirmation || aiUsingPreparationPhrase
 
     // P2-05: Check for similar tickets before suggesting new one
     let similarTickets: SimilarTicket[] = []
-
-    // Debug ticket analysis conditions
-    console.log(`Ticket analysis: aiPreparingTicket=${aiPreparingTicket}, aiOfferingTicket=${aiOfferingTicket}, customerConfirmed=${customerConfirmed}, ticketMentionedBefore=${ticketMentionedBefore}, shouldAnalyze=${shouldAnalyzeForTicket}`)
 
     // Gate: respect enableTicketCreation feature toggle and channel autoTicketCreation
     const ticketCreationAllowed = (aiConfig?.features.ticketCreation ?? true) && (ch?.autoTicketCreation ?? true)
@@ -4992,6 +5098,9 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
             getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
             keyCooldownMs: cfg?.keyCooldownMs,
             tenantId: tenant_id,
+            // NEW: Pass confirmation context for smart ticket creation
+            hasValidConfirmation: hasValidTicketConfirmation,
+            ticketOfferPending: conversationState.ticketOfferPending,
           }
         )
 
