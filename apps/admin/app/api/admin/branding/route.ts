@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
+export const dynamic = 'force-dynamic'
+
 /**
  * GET /api/admin/branding
  * 
  * Fetch platform branding configuration (singleton row).
  * Publicly readable — needed by login page, landing page, etc.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -86,8 +88,10 @@ export async function PUT(request: NextRequest) {
     // Check system_admin role
     const { data: adminUser, error: adminError } = await supabase
       .from('system_admins')
-      .select('id, role')
-      .eq('user_id', userId)
+      .select('id, admin_level')
+      .eq('auth_user_id', userId)
+      .eq('is_active', true)
+      .eq('status', 'active')
       .single()
 
     if (adminError || !adminUser) {
@@ -137,6 +141,11 @@ export async function PUT(request: NextRequest) {
         { status: 500 }
       )
     }
+
+    // Revalidate caches to ensure new data is fetched immediately
+    const { revalidatePath } = await import('next/cache')
+    revalidatePath('/api/admin/branding')
+    revalidatePath('/', 'layout') // Revalidate everything so the UI updates
 
     return NextResponse.json(data)
   } catch (error) {
