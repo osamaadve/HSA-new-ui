@@ -1,8 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { MoreHorizontal, Pencil, Ban, CheckCircle, Trash, Eye, Settings } from "lucide-react"
+import { MoreHorizontal, Ban, CheckCircle, Trash } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -30,14 +29,12 @@ interface TenantActionsProps {
 }
 
 export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
-    const router = useRouter()
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
     const { hasPermission } = useAdminPermissions()
 
     const canEdit = hasPermission('tenants.edit')
     const canDelete = hasPermission('tenants.delete')
-    const canManageSettings = hasPermission('tenants.manage_settings')
 
     const handleStatusChange = async (isActive: boolean) => {
         try {
@@ -58,7 +55,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 variant: "success",
             })
             onUpdate?.()
-        } catch (error) {
+        } catch {
             toast({
                 title: "خطأ",
                 description: "فشل تحديث حالة المستأجر",
@@ -110,58 +107,6 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
-                
-                {/* View Details - wrapped with manage_settings permission */}
-                {canManageSettings ? (
-                    <DropdownMenuItem onClick={() => router.push(`/tenants/${tenant.id}`)}>
-                        <Settings className="ml-2 h-4 w-4" />
-                        عرض الإعدادات
-                    </DropdownMenuItem>
-                ) : (
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div>
-                                    <DropdownMenuItem disabled className="opacity-50">
-                                        <Lock className="ml-2 h-3 w-3" />
-                                        <Settings className="ml-2 h-4 w-4" />
-                                        عرض الإعدادات
-                                    </DropdownMenuItem>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <span>لا تملك صلاحية الوصول لهذه الميزة</span>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                )}
-                
-                {/* Edit - wrapped with edit permission */}
-                {canEdit ? (
-                    <DropdownMenuItem onClick={() => router.push(`/tenants/${tenant.id}?edit=true`)}>
-                        <Pencil className="ml-2 h-4 w-4" />
-                        تعديل الإعدادات
-                    </DropdownMenuItem>
-                ) : (
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div>
-                                    <DropdownMenuItem disabled className="opacity-50">
-                                        <Lock className="ml-2 h-3 w-3" />
-                                        <Pencil className="ml-2 h-4 w-4" />
-                                        تعديل الإعدادات
-                                    </DropdownMenuItem>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <span>لا تملك صلاحية الوصول لهذه الميزة</span>
-                            </TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                )}
-                
-                <DropdownMenuSeparator />
                 
                 {/* Status Change - wrapped with edit permission */}
                 {tenant.status === "active" ? (

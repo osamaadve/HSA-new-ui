@@ -48,11 +48,12 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 DECLARE
-    v_config RECORD;
+    v_config JSONB;
     v_sections JSONB;
+    v_config_id UUID;
 BEGIN
-    -- Get the config for this tenant
-    SELECT * INTO v_config
+    -- Get the config ID for this tenant
+    SELECT id INTO v_config_id
     FROM public.landing_page_configs
     WHERE tenant_id = p_tenant_id;
 
@@ -64,49 +65,22 @@ BEGIN
         );
     END IF;
 
+    -- Use to_jsonb() to automatically capture ALL columns including:
+    -- theme_settings, header_settings, footer_settings, banner_settings
+    SELECT to_jsonb(c) INTO v_config
+    FROM public.landing_page_configs c
+    WHERE c.tenant_id = p_tenant_id;
+
     -- Get all sections ordered by display_order
     SELECT COALESCE(jsonb_agg(
-        jsonb_build_object(
-            'id', s.id,
-            'config_id', s.config_id,
-            'section_type', s.section_type,
-            'section_key', s.section_key,
-            'is_visible', s.is_visible,
-            'display_order', s.display_order,
-            'content', s.content,
-            'style_overrides', s.style_overrides,
-            'created_at', s.created_at,
-            'updated_at', s.updated_at
-        ) ORDER BY s.display_order
+        to_jsonb(s) ORDER BY s.display_order
     ), '[]'::jsonb) INTO v_sections
     FROM public.landing_page_sections s
-    WHERE s.config_id = v_config.id;
+    WHERE s.config_id = v_config_id;
 
     -- Return combined result
     RETURN jsonb_build_object(
-        'config', jsonb_build_object(
-            'id', v_config.id,
-            'tenant_id', v_config.tenant_id,
-            'logo_url', v_config.logo_url,
-            'logo_position', v_config.logo_position,
-            'color_primary', v_config.color_primary,
-            'color_secondary', v_config.color_secondary,
-            'color_accent', v_config.color_accent,
-            'color_background', v_config.color_background,
-            'font_family', v_config.font_family,
-            'page_title', v_config.page_title,
-            'meta_description', v_config.meta_description,
-            'meta_keywords', v_config.meta_keywords,
-            'cta_enabled', v_config.cta_enabled,
-            'cta_text', v_config.cta_text,
-            'cta_url', v_config.cta_url,
-            'cta_style', v_config.cta_style,
-            'cta_size', v_config.cta_size,
-            'status', v_config.status,
-            'published_at', v_config.published_at,
-            'created_at', v_config.created_at,
-            'updated_at', v_config.updated_at
-        ),
+        'config', v_config,
         'sections', v_sections
     );
 END;
@@ -124,8 +98,9 @@ SECURITY DEFINER
 AS $$
 DECLARE
     v_tenant RECORD;
-    v_config RECORD;
+    v_config JSONB;
     v_sections JSONB;
+    v_config_id UUID;
 BEGIN
     -- Step 1: Resolve subdomain → tenant
     SELECT id, name, subdomain INTO v_tenant
@@ -137,8 +112,8 @@ BEGIN
         RAISE EXCEPTION 'Tenant not found or inactive';
     END IF;
 
-    -- Step 2: Get published config only
-    SELECT * INTO v_config
+    -- Step 2: Get published config ID
+    SELECT id INTO v_config_id
     FROM public.landing_page_configs
     WHERE tenant_id = v_tenant.id
       AND status = 'published';
@@ -148,52 +123,25 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    -- Step 3: Get visible sections only
+    -- Step 3: Get config with ALL columns via to_jsonb() + tenant info
+    SELECT to_jsonb(c) || jsonb_build_object(
+        'tenant_name', v_tenant.name,
+        'tenant_subdomain', v_tenant.subdomain
+    ) INTO v_config
+    FROM public.landing_page_configs c
+    WHERE c.id = v_config_id;
+
+    -- Step 4: Get visible sections only
     SELECT COALESCE(jsonb_agg(
-        jsonb_build_object(
-            'id', s.id,
-            'config_id', s.config_id,
-            'section_type', s.section_type,
-            'section_key', s.section_key,
-            'is_visible', s.is_visible,
-            'display_order', s.display_order,
-            'content', s.content,
-            'style_overrides', s.style_overrides,
-            'created_at', s.created_at,
-            'updated_at', s.updated_at
-        ) ORDER BY s.display_order
+        to_jsonb(s) ORDER BY s.display_order
     ), '[]'::jsonb) INTO v_sections
     FROM public.landing_page_sections s
-    WHERE s.config_id = v_config.id
+    WHERE s.config_id = v_config_id
       AND s.is_visible = TRUE;
 
     -- Return combined result
     RETURN jsonb_build_object(
-        'config', jsonb_build_object(
-            'id', v_config.id,
-            'tenant_id', v_config.tenant_id,
-            'tenant_name', v_tenant.name,
-            'tenant_subdomain', v_tenant.subdomain,
-            'logo_url', v_config.logo_url,
-            'logo_position', v_config.logo_position,
-            'color_primary', v_config.color_primary,
-            'color_secondary', v_config.color_secondary,
-            'color_accent', v_config.color_accent,
-            'color_background', v_config.color_background,
-            'font_family', v_config.font_family,
-            'page_title', v_config.page_title,
-            'meta_description', v_config.meta_description,
-            'meta_keywords', v_config.meta_keywords,
-            'cta_enabled', v_config.cta_enabled,
-            'cta_text', v_config.cta_text,
-            'cta_url', v_config.cta_url,
-            'cta_style', v_config.cta_style,
-            'cta_size', v_config.cta_size,
-            'status', v_config.status,
-            'published_at', v_config.published_at,
-            'created_at', v_config.created_at,
-            'updated_at', v_config.updated_at
-        ),
+        'config', v_config,
         'sections', v_sections
     );
 END;
@@ -204,30 +152,59 @@ $$;
 -- 4.3  initialize_tenant_landing_page(p_tenant_id UUID) → UUID
 -- Create default draft landing page with 3 Arabic sections
 -- ─────────────────────────────────────────────────────
-CREATE OR REPLACE FUNCTION public.initialize_tenant_landing_page(p_tenant_id UUID)
-RETURNS UUID
+CREATE OR REPLACE FUNCTION public.get_published_landing_page(p_tenant_subdomain TEXT)
+RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 DECLARE
+    v_tenant RECORD;
+    v_config JSONB;
+    v_sections JSONB;
     v_config_id UUID;
 BEGIN
-    -- Insert config using DB column defaults for colors
-    INSERT INTO public.landing_page_configs (tenant_id, status)
-    VALUES (p_tenant_id, 'draft')
-    RETURNING id INTO v_config_id;
+    -- Step 1: Resolve subdomain → tenant
+    SELECT id, name, subdomain INTO v_tenant
+    FROM public.tenants
+    WHERE subdomain = p_tenant_subdomain
+      AND status = 'active';
 
-    -- Insert 3 default sections
-    INSERT INTO public.landing_page_sections (config_id, section_type, section_key, is_visible, display_order, content)
-    VALUES
-        (v_config_id, 'hero', 'hero_main', TRUE, 1,
-         '{"heading": "مرحباً بك", "subheading": "نقدم لك أفضل الخدمات"}'::jsonb),
-        (v_config_id, 'features', 'features_main', TRUE, 2,
-         '{"heading": "مميزاتنا", "items": []}'::jsonb),
-        (v_config_id, 'contact', 'contact_main', TRUE, 3,
-         '{"heading": "تواصل معنا"}'::jsonb);
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Tenant not found or inactive';
+    END IF;
 
-    RETURN v_config_id;
+    -- Step 2: Get published config ID
+    SELECT id INTO v_config_id
+    FROM public.landing_page_configs
+    WHERE tenant_id = v_tenant.id
+      AND status = 'published';
+
+    -- No published config → return NULL
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    -- Step 3: Get config with ALL columns via to_jsonb() + tenant info
+    SELECT to_jsonb(c) || jsonb_build_object(
+        'tenant_name', v_tenant.name,
+        'tenant_subdomain', v_tenant.subdomain
+    ) INTO v_config
+    FROM public.landing_page_configs c
+    WHERE c.id = v_config_id;
+
+    -- Step 4: Get visible sections only
+    SELECT COALESCE(jsonb_agg(
+        to_jsonb(s) ORDER BY s.display_order
+    ), '[]'::jsonb) INTO v_sections
+    FROM public.landing_page_sections s
+    WHERE s.config_id = v_config_id
+      AND s.is_visible = TRUE;
+
+    -- Return combined result
+    RETURN jsonb_build_object(
+        'config', v_config,
+        'sections', v_sections
+    );
 END;
 $$;
 
@@ -333,3 +310,17 @@ BEGIN
     END LOOP;
 END;
 $$;
+
+
+-- ─────────────────────────────────────────────────────
+-- Grant execute permissions
+-- ─────────────────────────────────────────────────────
+GRANT EXECUTE ON FUNCTION public.get_landing_page_config(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_landing_page_config(UUID) TO service_role;
+
+GRANT EXECUTE ON FUNCTION public.get_published_landing_page(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_published_landing_page(TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_published_landing_page(TEXT) TO anon;
+
+GRANT EXECUTE ON FUNCTION public.initialize_tenant_landing_page(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.initialize_tenant_landing_page(UUID) TO service_role;

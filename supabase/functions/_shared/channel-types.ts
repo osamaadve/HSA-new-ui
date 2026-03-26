@@ -223,14 +223,87 @@ export const CHANNEL_CONFIG: Record<ChannelType, ChannelCharacteristics> = {
 }
 
 // ============================================================
+// DB OVERRIDE SUPPORT
+// ============================================================
+
+/**
+ * Subset of DB ChannelSettings that can override platform defaults.
+ * All fields are optional — only provided fields override the defaults.
+ */
+export interface ChannelConfigOverrides {
+  maxMessageLength?: number
+  supportsRichText?: boolean
+  supportsMarkdown?: boolean
+  supportsMedia?: boolean
+  supportsButtons?: boolean
+  supportsQuickReplies?: boolean
+  preferredResponseStyle?: ResponseStyle
+  useEmojis?: boolean
+  emojiFrequency?: EmojiFrequency
+  sessionTimeoutMinutes?: number
+  category?: ChannelCategory
+  displayName?: string
+  displayNameAr?: string
+}
+
+/**
+ * Build overrides from DB ChannelSettings object (maps field names where they differ).
+ * Returns only fields that are explicitly set in the DB config.
+ */
+export function buildOverridesFromDB(dbSettings: {
+  maxMessageLength?: number
+  supportsRichText?: boolean
+  supportsMarkdown?: boolean
+  supportsMedia?: boolean
+  supportsButtons?: boolean
+  supportsQuickReplies?: boolean
+  responseStyle?: ResponseStyle
+  useEmojis?: boolean
+  emojiFrequency?: EmojiFrequency
+  sessionTimeoutMinutes?: number
+  category?: ChannelCategory
+  displayName?: string
+  displayNameAr?: string
+}): ChannelConfigOverrides {
+  const overrides: ChannelConfigOverrides = {}
+  if (dbSettings.maxMessageLength != null) overrides.maxMessageLength = dbSettings.maxMessageLength
+  if (dbSettings.supportsRichText != null) overrides.supportsRichText = dbSettings.supportsRichText
+  if (dbSettings.supportsMarkdown != null) overrides.supportsMarkdown = dbSettings.supportsMarkdown
+  if (dbSettings.supportsMedia != null) overrides.supportsMedia = dbSettings.supportsMedia
+  if (dbSettings.supportsButtons != null) overrides.supportsButtons = dbSettings.supportsButtons
+  if (dbSettings.supportsQuickReplies != null) overrides.supportsQuickReplies = dbSettings.supportsQuickReplies
+  if (dbSettings.responseStyle != null) overrides.preferredResponseStyle = dbSettings.responseStyle
+  if (dbSettings.useEmojis != null) overrides.useEmojis = dbSettings.useEmojis
+  if (dbSettings.emojiFrequency != null) overrides.emojiFrequency = dbSettings.emojiFrequency
+  if (dbSettings.sessionTimeoutMinutes != null) overrides.sessionTimeoutMinutes = dbSettings.sessionTimeoutMinutes
+  if (dbSettings.category != null) overrides.category = dbSettings.category
+  if (dbSettings.displayName != null) overrides.displayName = dbSettings.displayName
+  if (dbSettings.displayNameAr != null) overrides.displayNameAr = dbSettings.displayNameAr
+  return overrides
+}
+
+// ============================================================
 // HELPER FUNCTIONS
 // ============================================================
 
 /**
- * Get channel configuration by type
+ * Get channel configuration by type (platform defaults only)
  */
 export function getChannelConfig(channel: ChannelType): ChannelCharacteristics {
   return CHANNEL_CONFIG[channel] || CHANNEL_CONFIG.web
+}
+
+/**
+ * Get channel configuration with optional DB overrides merged on top of platform defaults.
+ * DB values take precedence over hardcoded CHANNEL_CONFIG defaults.
+ */
+export function getChannelConfigWithOverrides(
+  channel: ChannelType,
+  overrides?: ChannelConfigOverrides
+): ChannelCharacteristics {
+  const base = getChannelConfig(channel)
+  if (!overrides) return base
+  return { ...base, ...overrides }
 }
 
 /**

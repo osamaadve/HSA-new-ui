@@ -33,7 +33,7 @@ interface Ticket {
     updated_at: string
     unread_count?: number
     last_activity_at?: string
-    // NEW: Civil Services fields
+    // NEW: Services fields
     district?: {
         id: string
         name_ar: string

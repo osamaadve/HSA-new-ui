@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createSupabaseServerClient, createSupabaseAdminClient } from '@/lib/supabase'
-import { withSystemAdminContext } from '@/lib/api/with-schema-context'
+import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
@@ -22,9 +21,10 @@ interface TenantProvisioningResult {
 const createTenantSchema = z.object({
   name: z.string().min(2).max(100),
   subdomain: z.string().min(3).max(50).regex(/^[a-z0-9-]+$/),
-  plan: z.enum(['starter', 'professional', 'enterprise']),
+  plan: z.string().min(1).max(50),
   owner_email: z.string().email(),
   owner_name: z.string().min(2).max(100),
+  owner_password: z.string().min(6).max(100).optional(),
   company_size: z.string().optional(),
   industry: z.string().optional(),
   template_id: z.string().uuid().optional(),
@@ -96,7 +96,7 @@ export const GET = withPermissionCheck(
  */
 export const POST = withPermissionCheck(
   'tenants.create',
-  async (request, { admin, supabase }) => {
+  async (request, {supabase }) => {
     const startTime = Date.now()
     
     try {
@@ -138,14 +138,26 @@ export const POST = withPermissionCheck(
         ownerUserId = existingUser.id
       } else {
         // Create new auth user for tenant owner
-        const { data: newUser, error: createUserError } = await adminSupabase.auth.admin.createUser({
+        const createUserData: {
+          email: string
+          password?: string
+          user_metadata: { name: string; role: string }
+          email_confirm: true
+        } = {
           email: validatedData.owner_email,
           user_metadata: {
             name: validatedData.owner_name,
             role: 'support_manager'
           },
           email_confirm: true
-        })
+        }
+        
+        // Add password if provided
+        if (validatedData.owner_password) {
+          createUserData.password = validatedData.owner_password
+        }
+        
+        const { data: newUser, error: createUserError } = await adminSupabase.auth.admin.createUser(createUserData)
 
         if (createUserError || !newUser.user) {
           console.error('Error creating owner user:', createUserError)

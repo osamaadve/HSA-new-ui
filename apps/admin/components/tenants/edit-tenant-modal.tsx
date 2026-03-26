@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect} from "react"
 import { Save, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/modal"
 import { SelectField, SelectItem } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
-import { Tenant, UpdateTenantRequest, TenantStatus, SubscriptionTier } from "@/lib/types/tenant"
+import { Tenant, UpdateTenantRequest, TenantStatus } from "@/lib/types/tenant"
 
 interface EditTenantModalProps {
     tenant: Tenant | null
@@ -24,14 +24,34 @@ interface EditTenantModalProps {
     onSuccess: () => void
 }
 
+interface TierOption {
+    tier: string
+    displayName: string
+    displayNameAr: string
+    icon: string
+    color: string
+    sortOrder: number
+    isActive: boolean
+    isDefault: boolean
+}
+
 export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditTenantModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [tierOptions, setTierOptions] = useState<TierOption[]>([])
     const [formData, setFormData] = useState<UpdateTenantRequest>({
         name: "",
         status: "active",
-        subscription_tier: "professional",
+        subscription_tier: "",
     })
+
+    // Load dynamic tier list
+    useEffect(() => {
+        fetch('/api/admin/ai-settings/subscription-tiers/manage')
+            .then(res => res.ok ? res.json() : { tiers: [] })
+            .then(data => setTierOptions((data.tiers || []).filter((t: TierOption) => t.isActive)))
+            .catch(() => {})
+    }, [])
 
     useEffect(() => {
         if (tenant) {
@@ -64,7 +84,7 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
 
             onOpenChange(false)
             onSuccess()
-        } catch (error) {
+        } catch {
             toast({
                 title: "خطأ",
                 description: "فشل في تحديث المستأجر",
@@ -116,11 +136,12 @@ export function EditTenantModal({ tenant, open, onOpenChange, onSuccess }: EditT
                             label="مستوى الاشتراك"
                             value={formData.subscription_tier}
                             onValueChange={(value) =>
-                                setFormData({ ...formData, subscription_tier: value as SubscriptionTier })
+                                setFormData({ ...formData, subscription_tier: value })
                             }
                         >
-                            <SelectItem value="professional">احترافي</SelectItem>
-                            <SelectItem value="enterprise">مؤسسي</SelectItem>
+                            {tierOptions.map(t => (
+                                <SelectItem key={t.tier} value={t.tier}>{t.displayNameAr}</SelectItem>
+                            ))}
                         </SelectField>
                     </div>
 

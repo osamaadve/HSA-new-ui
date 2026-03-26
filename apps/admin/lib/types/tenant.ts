@@ -1,4 +1,4 @@
-export type SubscriptionTier = "starter" | "professional" | "enterprise"
+export type SubscriptionTier = string
 export type TenantStatus = "active" | "suspended" | "inactive"
 
 export interface TenantSettings {
@@ -104,6 +104,7 @@ export interface TenantTeam {
     manager_id?: string
     manager_name?: string
     manager_email?: string
+    has_manager?: boolean  // True if team has any managers in junction table
     settings: {
         distribution_method?: 'round_robin' | 'load_balanced' | 'manual'
         max_active_tickets_per_user?: number

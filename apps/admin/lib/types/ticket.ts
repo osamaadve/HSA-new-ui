@@ -65,7 +65,7 @@ export interface Ticket {
         name: string
     }
 
-    // District fields (Civil Services)
+    // District fields (Services)
     district_id?: string
     district_name?: string
     district?: {
@@ -74,7 +74,7 @@ export interface Ticket {
         code: string
     }
 
-    // Service Catalog fields (Civil Services)
+    // Service Catalog fields (Services)
     service_catalog_id?: string
     service_name?: string
     service?: {
@@ -139,8 +139,8 @@ export interface CreateTicketRequest {
     requester_id?: string  // Optional - defaults to current user
     assignee_id?: string
     team_id?: string
-    district_id?: string           // Civil Services district
-    service_catalog_id?: string    // Civil Services service
+    district_id?: string           //  Services district
+    service_catalog_id?: string    //  Services service
     source?: string
     tags?: string[]
     metadata?: Record<string, unknown>
@@ -154,8 +154,8 @@ export interface UpdateTicketRequest {
     category_id?: string
     assignee_id?: string
     team_id?: string
-    district_id?: string           // Civil Services district
-    service_catalog_id?: string    // Civil Services service
+    district_id?: string           // Services district
+    service_catalog_id?: string    // Services service
     tags?: string[]
     metadata?: Record<string, unknown>
 }

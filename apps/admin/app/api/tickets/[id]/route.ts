@@ -81,7 +81,7 @@ export const PATCH = withAuthenticatedContext(async (request, context, params) =
       const agentFields = [
         'title', 'description', 'status', 'priority_id', 'category_id', 
         'tags', 'metadata', 'assignee_id', 'team_id',
-        'district_id', 'service_catalog_id'  // NEW: Civil Services fields
+        'district_id', 'service_catalog_id'  // NEW: Services fields
       ]
       Object.keys(updates).forEach(key => {
         if (agentFields.includes(key)) {

@@ -106,11 +106,11 @@ export function SectionSelector({
                         <div className="space-y-2">
                             <div>
                                 <Label htmlFor="new-section-code" className="text-xs">
-                                    رمز القسم (2-20 حرف)
+                                    اسم القسم بالانجليزي (2-20 حرف)
                                 </Label>
                                 <Input
                                     id="new-section-code"
-                                    placeholder="رمز القسم"
+                                    placeholder="اسم القسم بالانجليزي"
                                     value={newCode}
                                     onChange={(e) => setNewCode(e.target.value.toUpperCase())}
                                     className={cn("h-8", newCode && !isValidCode && "border-destructive")}
@@ -118,17 +118,17 @@ export function SectionSelector({
                                 />
                                 {newCode && !isValidCode && (
                                     <p className="text-xs text-destructive mt-1">
-                                        يجب أن يكون بين 2-20 حرف
+                                        يجب أن يكون على الأقل 2 أحرف
                                     </p>
                                 )}
                             </div>
                             <div>
                                 <Label htmlFor="new-section-name" className="text-xs">
-                                    اسم القسم (2-100 حرف)
+                                    اسم القسم بالعربي (2-100 حرف)
                                 </Label>
                                 <Input
                                     id="new-section-name"
-                                    placeholder="اسم القسم"
+                                    placeholder="اسم القسم بالعربي"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
                                     className={cn("h-8", newName && !isValidName && "border-destructive")}
@@ -136,7 +136,7 @@ export function SectionSelector({
                                 />
                                 {newName && !isValidName && (
                                     <p className="text-xs text-destructive mt-1">
-                                        يجب أن يكون بين 2-100 حرف
+                                        يجب أن يكون على الأقل 2 أحرف
                                     </p>
                                 )}
                             </div>
@@ -170,11 +170,23 @@ export function SectionSelector({
                         <CommandList>
                             {sections.length === 0 ? (
                                 <div className="p-3 text-center text-sm text-muted-foreground">
-                                    لا توجد أقسام بعد. أضف قسمك الأول!
+                                    يجب إضافة قسم
                                 </div>
                             ) : (
+                                <CommandEmpty>لا توجد أقسام مطابقة</CommandEmpty>
+                            )}
+                            <CommandGroup>
+                                <CommandItem
+                                    onSelect={() => setIsAddingNew(true)}
+                                    className="text-primary"
+                                >
+                                    <Plus className="ml-2 h-4 w-4" />
+                                    إضافة قسم جديد
+                                </CommandItem>
+                            </CommandGroup>
+                            {sections.length > 0 && (
                                 <>
-                                    <CommandEmpty>لا توجد أقسام مطابقة</CommandEmpty>
+                                    <CommandSeparator />
                                     <CommandGroup heading="الأقسام الموجودة">
                                         {sections.map((section) => (
                                             <CommandItem
@@ -197,18 +209,8 @@ export function SectionSelector({
                                             </CommandItem>
                                         ))}
                                     </CommandGroup>
-                                    <CommandSeparator />
                                 </>
                             )}
-                            <CommandGroup>
-                                <CommandItem
-                                    onSelect={() => setIsAddingNew(true)}
-                                    className="text-primary"
-                                >
-                                    <Plus className="ml-2 h-4 w-4" />
-                                    إضافة قسم جديد
-                                </CommandItem>
-                            </CommandGroup>
                         </CommandList>
                     </Command>
                 )}

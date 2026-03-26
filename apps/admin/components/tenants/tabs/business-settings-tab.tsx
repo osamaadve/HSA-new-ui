@@ -4,9 +4,10 @@ import { useState, useEffect } from "react"
 import { useForm, type FieldPath } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Calendar as CalendarIcon, Trash2, Plus, Save } from "lucide-react"
+import { Calendar as CalendarIcon, Trash2, Plus, Save, X} from "lucide-react"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { format } from "date-fns"
+import { ar } from "date-fns/locale"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -292,13 +293,14 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="flex gap-4 items-end">
-                            <div className="grid gap-2">
+                        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-end">
+                            <div className="grid gap-2 flex-1">
                                 <FormLabel>اسم العطلة</FormLabel>
                                 <Input
-                                    placeholder="مثال: رأس السنة"
+                                    placeholder="مثال: عيد الاضحى "
                                     value={newHolidayName}
                                     onChange={(e) => setNewHolidayName(e.target.value)}
+                                    className="w-full sm:w-[200px]"
                                 />
                             </div>
                             <div className="grid gap-2">
@@ -306,27 +308,96 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 <Popover>
                                     <PopoverTrigger asChild>
                                         <Button
-                                            variant={"outline"}
+                                            variant={newHolidayDate ? "default" : "outline"}
                                             className={cn(
-                                                "w-[240px] justify-start text-left font-normal",
-                                                !newHolidayDate && "text-muted-foreground"
+                                                "w-[240px] justify-start text-left font-normal gap-2",
+                                                newHolidayDate && "bg-primary text-primary-foreground hover:bg-primary/90"
                                             )}
                                         >
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {newHolidayDate ? format(newHolidayDate, "PPP") : <span>اختر تاريخاً</span>}
+                                            <CalendarIcon className="h-4 w-4" />
+                                            {newHolidayDate ? (
+                                                <span className="font-medium">{format(newHolidayDate, "EEEE، d MMMM yyyy", { locale: ar })}</span>
+                                            ) : (
+                                                <span className="text-muted-foreground">اختر تاريخاً</span>
+                                            )}
+                                            {newHolidayDate && (
+                                                <X 
+                                                    className="h-4 w-4 mr-auto hover:bg-primary-foreground/20 rounded-full p-0.5" 
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        setNewHolidayDate(undefined)
+                                                    }}
+                                                />
+                                            )}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0" align="start">
+                                        <div className="p-3 border-b bg-muted/50">
+                                            <p className="text-sm font-medium text-center">
+                                                {newHolidayDate ? format(newHolidayDate, "MMMM yyyy", { locale: ar }) : "اختر تاريخاً"}
+                                            </p>
+                                        </div>
                                         <Calendar
                                             mode="single"
                                             selected={newHolidayDate}
-                                            onSelect={setNewHolidayDate}
-                                            initialFocus
+                                            onSelect={(date) => {
+                                                console.log("Date selected:", date)
+                                                setNewHolidayDate(date)
+                                            }}
+                                            disabled={(date) => {
+                                                // Get today's date at midnight
+                                                const today = new Date()
+                                                today.setHours(0, 0, 0, 0)
+                                                // Get the clicked date at midnight
+                                                const clickedDate = new Date(date)
+                                                clickedDate.setHours(0, 0, 0, 0)
+                                                // Disable only if clicked date is strictly before today
+                                                return clickedDate.getTime() < today.getTime()
+                                            }}
                                         />
+                                        <div className="p-2 border-t bg-muted/30 flex gap-2 justify-center">
+                                            <Button 
+                                                type="button" 
+                                                variant="ghost" 
+                                                size="sm"
+                                                onClick={() => setNewHolidayDate(new Date())}
+                                            >
+                                                اليوم
+                                            </Button>
+                                            <Button 
+                                                type="button" 
+                                                variant="ghost" 
+                                                size="sm"
+                                                onClick={() => {
+                                                    const tomorrow = new Date()
+                                                    tomorrow.setDate(tomorrow.getDate() + 1)
+                                                    setNewHolidayDate(tomorrow)
+                                                }}
+                                            >
+                                                غداً
+                                            </Button>
+                                            <Button 
+                                                type="button" 
+                                                variant="ghost" 
+                                                size="sm"
+                                                onClick={() => {
+                                                    const nextWeek = new Date()
+                                                    nextWeek.setDate(nextWeek.getDate() + 7)
+                                                    setNewHolidayDate(nextWeek)
+                                                }}
+                                            >
+                                                بعد أسبوع
+                                            </Button>
+                                        </div>
                                     </PopoverContent>
                                 </Popover>
                             </div>
-                            <Button type="button" onClick={addHoliday} disabled={!canEdit || !newHolidayDate || !newHolidayName}>
+                            <Button 
+                                type="button" 
+                                onClick={addHoliday} 
+                                disabled={!canEdit || !newHolidayDate || !newHolidayName}
+                                className="w-full sm:w-auto"
+                            >
                                 <Plus className="w-4 h-4 ml-2" /> إضافة
                             </Button>
                         </div>

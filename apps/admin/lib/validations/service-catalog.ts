@@ -65,7 +65,7 @@ const formArrayItemSchema = z.object({
 export const createServiceSchema = z.object({
     // Required fields
     section_code: z.string()
-        .min(2, { message: messages.minLength(2) })
+        .min(2, { message: "يجب اضافة او اختيار قسم من القائمة" })
         .max(20, { message: messages.maxLength(20) }),
     section_name_ar: z.string()
         .min(2, { message: messages.minLength(2) })
@@ -112,7 +112,7 @@ export const createServiceSchema = z.object({
 export const updateServiceSchema = z.object({
     // Text fields - optional for updates
     section_code: z.string()
-        .min(2, { message: messages.minLength(2) })
+        .min(2, { message: "يجب اضافة او اختيار قسم من القائمة" })
         .max(20, { message: messages.maxLength(20) })
         .optional(),
     section_name_ar: z.string()

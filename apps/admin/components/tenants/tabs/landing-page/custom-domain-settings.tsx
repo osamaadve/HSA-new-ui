@@ -186,7 +186,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                     نطاق مخصص
                 </CardTitle>
                 <CardDescription>
-                    اربط نطاقك الخاص بالصفحة المقصودة لتظهر بعنوان احترافي
+                    اربط نطاقك الخاص بالموقع الإلكتروني لتظهر بعنوان احترافي
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">

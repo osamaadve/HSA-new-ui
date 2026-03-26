@@ -14,7 +14,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { Clock, User2, Search } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { TicketStatusBadge, PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
@@ -46,7 +46,7 @@ interface QueueTicket {
     sla_deadline: string | null
     created_at: string
     wait_time_minutes: number
-    // NEW: Civil Services fields
+    // NEW: Services fields
     district?: {
         id: string
         name_ar: string
@@ -68,7 +68,7 @@ export default function AgentQueuePage() {
     const [claiming, setClaiming] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
     // NEW: District filter
-    const [selectedDistrict, setSelectedDistrict] = useState<string>('')
+    const [selectedDistrict] = useState<string>('')
     const [districts, setDistricts] = useState<{ id: string; name: string }[]>([])
 
     // NEW: Load districts for filter

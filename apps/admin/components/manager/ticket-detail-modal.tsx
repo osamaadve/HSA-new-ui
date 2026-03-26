@@ -110,7 +110,7 @@ interface TicketDetail {
     needs_manager_review?: boolean
     manager_review_reason?: string | null
 
-    // NEW: Civil Services fields
+    // NEW: Services fields
     district_id?: string | null
     district_name?: string | null
     district?: {
@@ -330,7 +330,7 @@ function normalizeTicket(data: Record<string, any>): TicketDetail {
         needs_manager_review: data.needs_manager_review || false,
         manager_review_reason: data.manager_review_reason,
 
-        // NEW: Civil Services fields
+        // NEW: Services fields
         district_id: data.district?.id || data.district_id,
         district_name: data.district?.name_ar || data.district_name,
         district: data.district,

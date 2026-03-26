@@ -10,7 +10,7 @@
 // Subscription Tier Types
 // =============================================================================
 
-export type SubscriptionTier = 'free' | 'basic' | 'pro' | 'enterprise'
+export type SubscriptionTier = string
 
 export type AIProvider = 'gemini' | 'groq'
 
@@ -63,7 +63,7 @@ export interface TenantAILimits {
   enableSmartContext: boolean
   enableDuplicateDetection: boolean
   enableStructuredOutput: boolean
-  enableCivilServices: boolean
+  enableServices: boolean
   enableConversationSummary: boolean
   enableCustomerProfile: boolean
   enableBusinessHoursContext: boolean
@@ -87,6 +87,9 @@ export interface TenantAILimits {
   
   // Usage Tracking
   usage: TenantAIUsage
+  
+  // Override metadata (UI-only, indicates which fields are tenant overrides vs tier defaults)
+  _overrides?: Record<string, boolean>
 }
 
 export interface TenantAIUsage {
@@ -189,7 +192,7 @@ export interface ContextFeatureToggles {
   enableSmartContext: boolean
   enableDuplicateDetection: boolean
   enableStructuredOutput: boolean
-  enableCivilServices: boolean
+  enableServices: boolean
   enableConversationSummary: boolean
   enableCustomerProfile: boolean
   enableBusinessHoursContext: boolean
@@ -210,7 +213,7 @@ export function toContextToggles(limits: TenantAILimits): ContextFeatureToggles 
     enableSmartContext: limits.enableSmartContext,
     enableDuplicateDetection: limits.enableDuplicateDetection,
     enableStructuredOutput: limits.enableStructuredOutput,
-    enableCivilServices: limits.enableCivilServices,
+    enableServices: limits.enableServices,
     enableConversationSummary: limits.enableConversationSummary,
     enableCustomerProfile: limits.enableCustomerProfile,
     enableBusinessHoursContext: limits.enableBusinessHoursContext,

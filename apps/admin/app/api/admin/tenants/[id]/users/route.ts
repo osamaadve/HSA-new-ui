@@ -237,7 +237,7 @@ export const POST = withPermissionCheck(
       team_id: validated.team_id || null,
       avatar_url: validated.avatar_url || null,
       is_active: validated.is_active,
-      district_id: validated.district_id || null  // NEW: Civil Services district
+      district_id: validated.district_id || null  // NEW: Services district
     }
     
     // Call the database function to create tenant user
@@ -275,6 +275,27 @@ export const POST = withPermissionCheck(
       )
     }
     
+    // NEW: If user was created with a team_id, also add to team_members junction table
+    if (data?.success && validated.team_id) {
+      const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
+        tenant_id_param: tenantId,
+        team_id_param: validated.team_id,
+        user_id_param: data.user?.id,
+        role_in_team_param: validated.role === 'support_manager' ? 'manager' : 
+                           validated.role === 'support_agent' ? 'agent' : 'member'
+      })
+
+      if (addError) {
+        console.error('❌ Error adding user to team_members junction table:', addError)
+        // Don't fail the request, just log the error
+      } else if (addResult?.success) {
+        console.log('✅ User added to team_members junction table:', {
+          user_id: data.user?.id,
+          team_id: validated.team_id
+        })
+      }
+    }
+
     console.log('✅ Created tenant user:', {
       userId: data.user?.id,
       email: validated.email,

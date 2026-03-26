@@ -59,7 +59,7 @@ export default function NewTicketPage() {
         category_id: '',
         priority_id: '',
         description: '',
-        service_catalog_id: '' as string | null, // Civil Services: Optional service selection
+        service_catalog_id: '' as string | null, // Services: Optional service selection
     })
 
     const [errors, setErrors] = useState<Record<string, string>>({})
@@ -543,7 +543,7 @@ export default function NewTicketPage() {
                     )}
                 </div>
 
-                {/* Service Selection - Civil Services Feature */}
+                {/* Service Selection - Services Feature */}
                 <CustomerServiceSelect
                     value={formData.service_catalog_id}
                     onValueChange={handleServiceChange}

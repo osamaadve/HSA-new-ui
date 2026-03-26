@@ -42,6 +42,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   loading?: boolean
   emptyState?: React.ReactNode
   caption?: string
+  onRowClick?: (row: T) => void
 }
 
 export function DataTable<T extends Record<string, unknown>>({
@@ -53,6 +54,7 @@ export function DataTable<T extends Record<string, unknown>>({
   loading,
   emptyState,
   caption,
+  onRowClick,
 }: DataTableProps<T>) {
   const getRowId =
     selection?.getRowId ??
@@ -166,7 +168,11 @@ export function DataTable<T extends Record<string, unknown>>({
                   return (
                     <tr
                       key={rowId}
-                      className="border-b border-border/70 transition hover:bg-muted/40"
+                      onClick={() => onRowClick?.(row)}
+                      className={cn(
+                        "border-b border-border/70 transition hover:bg-muted/40",
+                        onRowClick && "cursor-pointer"
+                      )}
                     >
                       {selection ? (
                         <td className="px-4 py-3">
@@ -221,7 +227,11 @@ export function DataTable<T extends Record<string, unknown>>({
               return (
                 <div
                   key={rowId}
-                  className="rounded-xl border border-border/60 p-4 shadow-sm"
+                  onClick={() => onRowClick?.(row)}
+                  className={cn(
+                    "rounded-xl border border-border/60 p-4 shadow-sm",
+                    onRowClick && "cursor-pointer active:bg-muted/40"
+                  )}
                   role="group"
                   aria-label={`Row ${rowIndex + 1}`}
                 >

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react"
 import { Tenant } from "@/lib/types/tenant"
+import { tenantChannelSettingsSchema } from "@/lib/validations/ai-settings"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 import { Button } from "@/components/ui/button"
 import {
@@ -69,11 +70,19 @@ interface ChannelAISettings {
     supportsButtons: boolean
     supportsQuickReplies: boolean
     sessionTimeoutMinutes: number
+    typingIndicatorEnabled: boolean
+    responseDelayMinMs: number
+    responseDelayMaxMs: number
+    languageDetectionEnabled: boolean
+    defaultLanguage: string
+    welcomeFlowEnabled: boolean
+    maxConsecutiveAiMessages: number
     defaultGreeting: string
     defaultGreetingAr: string
     features: Record<string, boolean>
-    // Tenant overrides
+    // Tenant overrides (merged by RPC)
     responseStyle?: string
+    language?: string
     customGreeting?: string
     customGreetingAr?: string
     customPromptAddition?: string
@@ -83,8 +92,6 @@ interface ChannelAISettings {
     autoTicketCreation?: boolean
     requireNameBeforeTicket?: boolean
     sendSatisfactionSurvey?: boolean
-    responseDelayMinMs?: number
-    responseDelayMaxMs?: number
     rateLimitOverride?: Record<string, number>
     aiEnabled?: boolean
     kbSearchEnabled?: boolean
@@ -167,7 +174,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
         const channel = channels.find(c => c.id === channelId)
         if (channel) {
             setSelectedChannel(channelId)
-            setEditSettings(channel.settings || {
+            setEditSettings(channel.settings ? { ...channel.settings } : {
                 channelType: channelId,
                 responseStyle: "adaptive",
                 emojiFrequency: channel.category === "social_media" ? "minimal" : "none",
@@ -219,6 +226,18 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
 
     const handleSaveSettings = async () => {
         if (!selectedChannel || !editSettings) return
+
+        // Validate with zod before sending
+        const validation = tenantChannelSettingsSchema.safeParse(editSettings)
+        if (!validation.success) {
+            const firstError = validation.error.errors[0]
+            toast({
+                title: "خطأ في التحقق",
+                description: `${firstError.path.join('.')}: ${firstError.message}`,
+                variant: "destructive",
+            })
+            return
+        }
 
         setSaving(true)
         try {
@@ -466,7 +485,11 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                         <Label>استخدام الإيموجي</Label>
                                         <Select
                                             value={editSettings.emojiFrequency || "minimal"}
-                                            onValueChange={(value) => setEditSettings({ ...editSettings, emojiFrequency: value })}
+                                            onValueChange={(value) => setEditSettings({
+                                                ...editSettings,
+                                                emojiFrequency: value,
+                                                useEmojis: value !== "none",
+                                            })}
                                         >
                                             <SelectTrigger>
                                                 <SelectValue />
@@ -480,6 +503,52 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                         </Select>
                                     </div>
 
+                                    <div className="grid gap-2">
+                                        <Label>أقصى طول رسالة (حرف)</Label>
+                                        <Input
+                                            type="number"
+                                            min={100}
+                                            max={10000}
+                                            placeholder={String(editSettings.maxMessageLength || 4096)}
+                                            value={editSettings.maxMessageLength ?? ""}
+                                            onChange={(e) => setEditSettings({
+                                                ...editSettings,
+                                                maxMessageLength: parseInt(e.target.value) || undefined
+                                            })}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            الافتراضي: {editSettings.maxMessageLength || 4096} حرف
+                                        </p>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label>أقصى رسائل AI متتالية</Label>
+                                        <Input
+                                            type="number"
+                                            min={1}
+                                            max={20}
+                                            placeholder={String(editSettings.maxConsecutiveAiMessages || 3)}
+                                            value={editSettings.maxConsecutiveAiMessages ?? ""}
+                                            onChange={(e) => setEditSettings({
+                                                ...editSettings,
+                                                maxConsecutiveAiMessages: parseInt(e.target.value) || undefined
+                                            })}
+                                        />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label>اللغة</Label>
+                                        <Select
+                                            value={editSettings.language || editSettings.defaultLanguage || "ar"}
+                                            onValueChange={(value) => setEditSettings({ ...editSettings, language: value })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="ar">العربية</SelectItem>
+                                                <SelectItem value="en">English</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
                                     <div className="grid gap-2">
                                         <Label>تأخير الرد الأدنى (مللي ثانية)</Label>
                                         <Input
@@ -614,6 +683,22 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
 
                                     <div className="flex items-center justify-between rounded-lg border p-4">
                                         <div className="space-y-0.5">
+                                            <Label>تدفق التذاكر</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                تمكين تدفق إنشاء ومتابعة التذاكر
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            checked={editSettings.ticketFlowEnabled ?? true}
+                                            onCheckedChange={(checked) => setEditSettings({
+                                                ...editSettings,
+                                                ticketFlowEnabled: checked
+                                            })}
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between rounded-lg border p-4">
+                                        <div className="space-y-0.5">
                                             <Label>البحث في قاعدة المعرفة</Label>
                                             <p className="text-xs text-muted-foreground">
                                                 تمكين البحث التلقائي في قاعدة المعرفة
@@ -642,6 +727,72 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                                 humanHandoffEnabled: checked
                                             })}
                                         />
+                                    </div>
+
+                                    <div className="flex items-center justify-between rounded-lg border p-4">
+                                        <div className="space-y-0.5">
+                                            <Label>مؤشر الكتابة</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                إظهار مؤشر &quot;يكتب...&quot; أثناء إعداد الرد
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            checked={editSettings.typingIndicatorEnabled ?? true}
+                                            onCheckedChange={(checked) => setEditSettings({
+                                                ...editSettings,
+                                                typingIndicatorEnabled: checked
+                                            })}
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between rounded-lg border p-4">
+                                        <div className="space-y-0.5">
+                                            <Label>تدفق الترحيب</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                إرسال رسالة ترحيب تلقائية للجلسات الجديدة
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            checked={editSettings.welcomeFlowEnabled ?? true}
+                                            onCheckedChange={(checked) => setEditSettings({
+                                                ...editSettings,
+                                                welcomeFlowEnabled: checked
+                                            })}
+                                        />
+                                    </div>
+
+                                    <div className="flex items-center justify-between rounded-lg border p-4">
+                                        <div className="space-y-0.5">
+                                            <Label>كشف اللغة</Label>
+                                            <p className="text-xs text-muted-foreground">
+                                                اكتشاف لغة العميل تلقائياً والرد بنفس اللغة
+                                            </p>
+                                        </div>
+                                        <Switch
+                                            checked={editSettings.languageDetectionEnabled ?? true}
+                                            onCheckedChange={(checked) => setEditSettings({
+                                                ...editSettings,
+                                                languageDetectionEnabled: checked
+                                            })}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-2 rounded-lg border p-4">
+                                        <Label>مهلة انتهاء الجلسة (دقائق)</Label>
+                                        <Input
+                                            type="number"
+                                            min={1}
+                                            max={1440}
+                                            placeholder={String(editSettings.sessionTimeoutMinutes || 30)}
+                                            value={editSettings.sessionTimeoutMinutes ?? ""}
+                                            onChange={(e) => setEditSettings({
+                                                ...editSettings,
+                                                sessionTimeoutMinutes: e.target.value ? parseInt(e.target.value) : undefined
+                                            })}
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            اتركه فارغًا لاستخدام الإعداد الافتراضي ({editSettings.sessionTimeoutMinutes || 30} دقيقة)
+                                        </p>
                                     </div>
                                 </div>
                             </TabsContent>
@@ -682,6 +833,60 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                         />
                                         <p className="text-xs text-muted-foreground">
                                             مواضيع لا يجب على AI مناقشتها (مفصولة بفاصلة)
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-2">
+                                        <Label>سمات الشخصية (JSON)</Label>
+                                        <Textarea
+                                            placeholder='{"formality": "casual", "humor": false, "empathy": "high"}'
+                                            value={editSettings.personalityTraits ? JSON.stringify(editSettings.personalityTraits, null, 2) : ""}
+                                            onChange={(e) => {
+                                                const val = e.target.value.trim()
+                                                if (!val) {
+                                                    setEditSettings({ ...editSettings, personalityTraits: undefined })
+                                                    return
+                                                }
+                                                try {
+                                                    const parsed = JSON.parse(val)
+                                                    setEditSettings({ ...editSettings, personalityTraits: parsed })
+                                                } catch {
+                                                    // Let user keep typing — only update state when valid JSON
+                                                }
+                                            }}
+                                            rows={3}
+                                            dir="ltr"
+                                            className="font-mono text-xs"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            تخصيص شخصية الذكاء الاصطناعي — مثال: formality, humor, empathy
+                                        </p>
+                                    </div>
+
+                                    <div className="grid gap-2">
+                                        <Label>تجاوز حد المعدل (JSON)</Label>
+                                        <Textarea
+                                            placeholder='{"messages_per_minute": 10, "messages_per_hour": 100}'
+                                            value={editSettings.rateLimitOverride ? JSON.stringify(editSettings.rateLimitOverride, null, 2) : ""}
+                                            onChange={(e) => {
+                                                const val = e.target.value.trim()
+                                                if (!val) {
+                                                    setEditSettings({ ...editSettings, rateLimitOverride: undefined })
+                                                    return
+                                                }
+                                                try {
+                                                    const parsed = JSON.parse(val)
+                                                    setEditSettings({ ...editSettings, rateLimitOverride: parsed })
+                                                } catch {
+                                                    // Let user keep typing
+                                                }
+                                            }}
+                                            rows={2}
+                                            dir="ltr"
+                                            className="font-mono text-xs"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            تجاوز حدود المعدل لهذه القناة فقط (اختياري)
                                         </p>
                                     </div>
 

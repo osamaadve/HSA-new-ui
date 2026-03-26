@@ -116,7 +116,7 @@ export default function CustomerProfilePage() {
                 title: 'تم الحفظ',
                 description: 'تم تحديث الملف الشخصي بنجاح',
             })
-        } catch (error) {
+        } catch {
             toast({
                 title: 'فشل الحفظ',
                 description: 'حدث خطأ أثناء الحفظ',
@@ -243,7 +243,7 @@ export default function CustomerProfilePage() {
                             />
                         </div>
 
-                        {/* District - Civil Services Feature */}
+                        {/* District - Services Feature */}
                         <div className="space-y-1.5">
                             <Label className="text-sm flex items-center gap-1">
                                 <MapPin className="h-3.5 w-3.5" />

@@ -660,7 +660,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                                             content: { ...editingSection.content, section_code: e.target.value }
                                                                         })
                                                                     }}
-                                                                    placeholder="مثال: traffic, civil_id"
+                                                                    placeholder="مثال: traffic, service_id"
                                                                 />
                                                             </div>
                                                         )}

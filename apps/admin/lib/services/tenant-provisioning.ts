@@ -10,7 +10,7 @@ import { z } from 'zod'
 export interface TenantProvisioningRequest {
   name: string
   subdomain: string
-  plan: 'starter' | 'professional' | 'enterprise'
+  plan: string
   owner_email: string
   owner_name: string
   company_size?: string
@@ -58,7 +58,7 @@ export interface TenantStatus {
 export const tenantProvisioningSchema = z.object({
   name: z.string().min(2).max(100),
   subdomain: z.string().min(3).max(50).regex(/^[a-z0-9-]+$/),
-  plan: z.enum(['starter', 'professional', 'enterprise']),
+  plan: z.string().min(1).max(50),
   owner_email: z.string().email(),
   owner_name: z.string().min(2).max(100),
   company_size: z.string().optional(),

@@ -199,7 +199,7 @@ function NotPublishedState() {
                     <span className="text-3xl">🚧</span>
                 </div>
                 <h1 className="text-2xl font-bold text-gray-800 mb-2">لم يتم نشر الصفحة بعد</h1>
-                <p className="text-gray-500">الصفحة المقصودة لم يتم نشرها بعد</p>
+                <p className="text-gray-500">الموقع الإلكتروني لم يتم نشرها بعد</p>
             </div>
         </div>
     )
