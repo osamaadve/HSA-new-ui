@@ -1331,8 +1331,8 @@ BEGIN
         FROM %I.team_members tm
         JOIN %I.users u ON tm.user_id = u.id
         WHERE tm.team_id = %L AND u.is_active = true
-    $q$, schema_name_var, schema_name_var);
-    EXECUTE query INTO member_count USING team_id_param;
+    $q$, schema_name_var, schema_name_var, team_id_param);
+    EXECUTE query INTO member_count;
 
     IF member_count > 0 AND NOT hard_delete THEN
         RETURN JSON_BUILD_OBJECT(

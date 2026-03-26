@@ -160,6 +160,23 @@ interface CacheTTLs {
   businessHours: number
 }
 
+// Safe defaults when no DB config is loaded yet (e.g. concurrent request before storeTenantTTLs runs)
+const DEFAULT_TTLS: CacheTTLs = {
+  summary: 300000,
+  category: 300000,
+  entity: 180000,
+  state: 300000,
+  profile: 600000,
+  problem: 300000,
+  multiProblem: 300000,
+  intent: 120000,
+  examples: 600000,
+  services: 300000,
+  districts: 600000,
+  products: 300000,
+  businessHours: 300000,
+}
+
 // Per-tenant TTL overrides — prevents race conditions between concurrent requests
 const TENANT_TTL_CACHE = new BoundedMap<string, CacheTTLs>(100)
 
@@ -182,11 +199,9 @@ function storeTenantTTLs(tenantId: string, cfg: import('./ai-settings-loader.ts'
   })
 }
 
-// Get effective TTL for a tenant — requires prior call to storeTenantTTLs()
+// Get effective TTL for a tenant — returns safe defaults if storeTenantTTLs() hasn't run yet
 function getEffectiveTTL(tenantId: string): CacheTTLs {
-  const ttls = TENANT_TTL_CACHE.get(tenantId)
-  if (!ttls) throw new Error(`No TTL cache for tenant ${tenantId} — storeTenantTTLs() must be called first`)
-  return ttls
+  return TENANT_TTL_CACHE.get(tenantId) ?? DEFAULT_TTLS
 }
 
 
@@ -1057,12 +1072,14 @@ function detectConversationPhase(
     state.ticketOfferPending = false  // Clear the pending offer
     console.log(`P3-03: Ticket creation confirmed via ${isSmartTicketConfirmation ? 'intent classification' : 'legacy pattern'}`)
   } else if (isTicketOffer) {
-    state.phase = 'solution_offering'
+    // H7 fix: Transition to 'confirmation' phase so the system prompt
+    // delivers "wait for customer confirmation" guidance
+    state.phase = 'confirmation'
     state.ticketOffered = true
     state.ticketOfferPending = true  // Mark that we're waiting for confirmation
     state.ticketOfferTimestamp = now
     state.confirmationPending = true
-    console.log(`P3-03: Ticket offer made, awaiting confirmation...`)
+    console.log(`P3-03: Ticket offer made, entering confirmation phase...`)
   } else if (hasQuestion && state.problemIdentified) {
     state.phase = 'info_gathering'
   } else if (hasGeneralInquiry) {
@@ -1365,13 +1382,22 @@ function getDayName(dayNum: number): string {
 function checkBusinessHours(settings: BusinessHoursSettings): BusinessHoursContext {
   const timezone = settings.timezone || 'UTC'
   
-  // Get current time in tenant timezone
+  // M3 fix: Use Intl.DateTimeFormat for reliable timezone conversion
+  // instead of toLocaleString re-parse antipattern (unreliable around DST)
   const now = new Date()
-  const localTime = new Date(now.toLocaleString('en-US', { timeZone: timezone }))
-  const currentDay = localTime.getDay()
-  const currentHour = localTime.getHours()
-  const currentMinute = localTime.getMinutes()
-  const currentDate = localTime.toISOString().split('T')[0]
+  const dtf = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', weekday: 'short',
+    hour12: false,
+  })
+  const parts = Object.fromEntries(dtf.formatToParts(now).map(p => [p.type, p.value]))
+  const currentDay = now.toLocaleDateString('en-US', { timeZone: timezone, weekday: 'short' })
+  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+  const currentDayNum = dayMap[currentDay] ?? 0
+  const currentHour = parseInt(parts.hour, 10)
+  const currentMinute = parseInt(parts.minute, 10)
+  const currentDate = `${parts.year}-${parts.month}-${parts.day}`
 
   // Check if today is a holiday
   const todayHoliday = settings.holidays?.find(h => h.date === currentDate)
@@ -1386,22 +1412,31 @@ function checkBusinessHours(settings: BusinessHoursSettings): BusinessHoursConte
   }
 
   // Check working hours for today
-  const dayName = getDayName(currentDay)
+  const dayName = getDayName(currentDayNum)
   const dayConfig = settings.working_hours?.[dayName]
 
+  // M4 fix: Helper to find the next working day by looping through the week
+  const dayLabels = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+  function findNextWorkingDay(fromDay: number): string {
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidateDay = (fromDay + offset) % 7
+      const candidateName = getDayName(candidateDay)
+      const candidateConfig = settings.working_hours?.[candidateName]
+      if (candidateConfig?.enabled) {
+        const label = offset === 1 ? 'غداً' : dayLabels[candidateDay]
+        return `نعود ${label} ${candidateConfig.start}`
+      }
+    }
+    return 'سنعود قريباً'
+  }
+
   if (!dayConfig || !dayConfig.enabled) {
-    // Not a working day
-    const nextDay = (currentDay + 1) % 7
-    const nextDayName = getDayName(nextDay)
-    const nextDayConfig = settings.working_hours?.[nextDayName]
-    
+    // Not a working day — find next working day
     return {
       isWithinBusinessHours: false,
       currentStatus: 'مغلق - عطلة أسبوعية',
       isHoliday: false,
-      nextAvailable: nextDayConfig?.enabled 
-        ? `نعود غداً ${nextDayConfig.start}`
-        : 'سنعود قريباً'
+      nextAvailable: findNextWorkingDay(currentDayNum)
     }
   }
 
@@ -1433,20 +1468,12 @@ function checkBusinessHours(settings: BusinessHoursSettings): BusinessHoursConte
     }
   }
 
-  // After hours - check next day
-  const tomorrow = new Date(localTime)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const tomorrowDay = tomorrow.getDay()
-  const tomorrowDayName = getDayName(tomorrowDay)
-  const tomorrowConfig = settings.working_hours?.[tomorrowDayName]
-
+  // After hours — find next working day
   return {
     isWithinBusinessHours: false,
-    currentStatus: tomorrowConfig?.enabled
-      ? `مغلق - نعود غداً ${tomorrowConfig.start}`
-      : 'مغلق - نعود قريباً',
+    currentStatus: `مغلق - ${findNextWorkingDay(currentDayNum)}`,
     isHoliday: false,
-    nextAvailable: tomorrowConfig?.enabled ? `غداً ${tomorrowConfig.start}` : undefined
+    nextAvailable: findNextWorkingDay(currentDayNum)
   }
 }
 
@@ -1535,7 +1562,15 @@ function refineProblemDetails(
 
     // Add clarification if it's a follow-up message
     if (conversationState.phase === 'info_gathering' || conversationState.phase === 'problem_discovery') {
-      if (!problem.clarifications.includes(currentMessage) && currentMessage.length < 500) {
+      // M5 fix: Use normalized substring check to prevent near-duplicate clarifications
+      const normalizedNew = currentMessage.toLowerCase().trim()
+      const isDuplicate = problem.clarifications.some(c => {
+        const normalizedExisting = c.toLowerCase().trim()
+        return normalizedExisting === normalizedNew ||
+          normalizedExisting.includes(normalizedNew) ||
+          normalizedNew.includes(normalizedExisting)
+      })
+      if (!isDuplicate && currentMessage.length < 500) {
         problem.clarifications.push(currentMessage)
       }
 
@@ -1712,11 +1747,13 @@ function analyzeForMultipleProblems(
 
   // Detect problems
   const detectedProblems: DetectedProblem[] = [...existingAnalysis.problems]
+  const matchedCategoryIds = new Set<string>()
 
   for (const category of problemCategories) {
     const matchedKeywords = category.keywords.filter(kw => lowerText.includes(kw))
 
     if (matchedKeywords.length > 0) {
+      matchedCategoryIds.add(category.id)
       // Check if this category already exists
       const existingProblem = detectedProblems.find(p => p.id === category.id)
 
@@ -1734,6 +1771,14 @@ function analyzeForMultipleProblems(
           confidence: Math.min(1, matchedKeywords.length * 0.3)
         })
       }
+    }
+  }
+
+  // M6 fix: Decay confidence for problems NOT mentioned in this message
+  // Prevents false positives in long conversations where tangential mentions accumulate
+  for (const problem of detectedProblems) {
+    if (!matchedCategoryIds.has(problem.id)) {
+      problem.confidence = Math.max(0, problem.confidence - 0.1)
     }
   }
 
@@ -1796,15 +1841,16 @@ ${problemList}
 // P7-01: Intent Classification Functions
 // ============================================================
 
-// Generate a simple hash for cache key
+// M7 fix: FNV-1a hash — better distribution than djb2 for short, similar strings
 function simpleHash(str: string): string {
-  let hash = 0
+  let h1 = 0x811c9dc5 // FNV offset basis
+  let h2 = 0x01000193 // second seed for reduced collisions
   for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i)
-    hash = ((hash << 5) - hash) + char
-    hash = hash & hash // Convert to 32bit integer
+    const c = str.charCodeAt(i)
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193)
+    h2 ^= c; h2 = Math.imul(h2, 0x5bd1e995)
   }
-  return hash.toString(36)
+  return ((h1 >>> 0).toString(36)) + ((h2 >>> 0).toString(36))
 }
 
 // P7-01: Local heuristic intent detection (zero-latency, no LLM call)
@@ -1812,12 +1858,21 @@ function detectIntentLocally(message: string): IntentClassification | null {
   const lower = message.toLowerCase().trim()
 
   // Greeting patterns (bilingual)
+  // L5 fix: Use word-boundary-aware matching for short patterns to prevent
+  // false positives (e.g. 'الو' matching inside 'الوثائق')
   const greetingPatterns = [
     'مرحبا', 'السلام عليكم', 'السلام', 'أهلا', 'هلا', 'صباح الخير', 'مساء الخير',
     'hello', 'hi', 'hey', 'good morning', 'good evening', 'good afternoon',
     'السلام عليكم ورحمة', 'اهلا', 'هلو', 'مرحب', 'الوو', 'الو', 'هالو', 'يا هلا', 'حياك',
   ]
-  if (lower.length < 80 && greetingPatterns.some(p => lower.includes(p))) {
+  const isGreeting = lower.length < 80 && greetingPatterns.some(p => {
+    if (p.length <= 3) {
+      // Short patterns: require exact match or word boundary (start/end/space)
+      return lower === p || lower.startsWith(p + ' ') || lower.endsWith(' ' + p)
+    }
+    return lower.includes(p)
+  })
+  if (isGreeting) {
     return { intent: 'GREETING', confidence: 0.95, reasoning: 'Heuristic: greeting pattern' }
   }
 
@@ -1870,6 +1925,10 @@ interface SubCallOptions {
   maxGlobalKeyAttempts?: number
   // Tenant-configured cooldown duration (default: 300000ms = 5 min)
   keyCooldownMs?: number
+  // Optional: AbortSignal to cancel in-flight fetch calls (e.g. on timeout)
+  signal?: AbortSignal
+  // H8: Callback to invalidate request-scoped key cache when a credential fails mid-request
+  onKeyFailed?: (provider: string, model?: string) => void
 }
 
 interface SubCallResult {
@@ -1883,6 +1942,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
     supabase: sb, tenantId, providerOrder, globalProviders, prompt,
     temperature, maxTokens, geminiModel, groqModel, openaiModel, anthropicModel,
     getCachedApiKey, purpose, maxGlobalKeyAttempts = 2, keyCooldownMs = 300000,
+    signal, onKeyFailed,
   } = opts
 
   // Filter out globally disabled providers and unavailable models
@@ -1938,6 +1998,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
                 generationConfig: { temperature, maxOutputTokens: maxTokens },
               }),
+              signal,
             })
             if (resp.ok) {
               const data = await resp.json()
@@ -1949,10 +2010,12 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
             } else {
               console.warn(`${purpose}: Gemini tenant key failed (${resp.status}), trying global`)
               if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+              onKeyFailed?.(providerName, model)
             }
           } catch (e) {
             console.warn(`${purpose}: Gemini tenant key error:`, e)
             if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+            onKeyFailed?.(providerName, model)
           }
         }
 
@@ -1965,7 +2028,9 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
               generationConfig: { temperature, maxOutputTokens: maxTokens },
             },
             { maxRetries: 1, initialDelayMs: 500 },
-            geminiBaseUrl
+            geminiBaseUrl,
+            keyCooldownMs,
+            signal
           )
           if (resp.ok) {
             const data = await resp.json()
@@ -2003,6 +2068,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
             return { text: result.text, provider: providerName, usage: result.usage }
           }
           if (tenantCredentialId) markCredentialFailed(sb, tenantCredentialId, keyCooldownMs).catch(() => {})
+          onKeyFailed?.(providerName, model)
         }
 
         // Global key rotation
@@ -2057,6 +2123,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
                 messages: [{ role: 'user', content: prompt }],
                 temperature,
               }),
+              signal,
             })
             if (resp.ok) {
               const data = await resp.json()
@@ -2071,6 +2138,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
                 const markFn = isGlobal ? markGlobalCredentialFailed : markCredentialFailed
                 markFn(sb, credentialId, keyCooldownMs).catch(() => {})
               }
+              onKeyFailed?.(providerName, model)
             }
           } catch (e) {
             console.warn(`${purpose}: Anthropic error:`, e)
@@ -2078,6 +2146,7 @@ async function callWithProviderFallback(opts: SubCallOptions): Promise<SubCallRe
               const markFn = isGlobal ? markGlobalCredentialFailed : markCredentialFailed
               markFn(sb, credentialId, keyCooldownMs).catch(() => {})
             }
+            onKeyFailed?.(providerName, model)
           }
         } else {
           skipNoResponseLog = true
@@ -2120,6 +2189,7 @@ async function classifyIntent(
     // Task 4.5: request-scoped key cache
     getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
     keyCooldownMs?: number;
+    onKeyFailed?: (provider: string, model?: string) => void;
   }
 ): Promise<IntentClassification> {
   const now = Date.now()
@@ -2196,12 +2266,17 @@ Return ONLY valid JSON (no markdown):
   }
 
   // Wrap LLM call with 5-second timeout to prevent 30s+ blocking
+  // C3 fix: Use AbortController to actually cancel in-flight fetches on timeout
   const INTENT_TIMEOUT_MS = 5000
+  const abortController = new AbortController()
+  let timedOut = false
   let intentTimeoutId: ReturnType<typeof setTimeout> | undefined
   const timeoutPromise = new Promise<IntentClassification>((resolve) => {
     intentTimeoutId = setTimeout(() => {
       intentTimeoutId = undefined
-      console.warn(`P7-01: Intent classification timed out after ${INTENT_TIMEOUT_MS}ms`)
+      timedOut = true
+      abortController.abort()
+      console.warn(`P7-01: Intent classification timed out after ${INTENT_TIMEOUT_MS}ms — fetch aborted`)
       resolve({ intent: 'UNKNOWN', confidence: 0, reasoning: 'Timeout', tokenUsage: 0 })
     }, INTENT_TIMEOUT_MS)
   })
@@ -2224,7 +2299,12 @@ Return ONLY valid JSON (no markdown):
         purpose: 'P7-01 Intent',
         maxGlobalKeyAttempts: 1,
         keyCooldownMs: options?.keyCooldownMs,
+        signal: abortController.signal,
+        onKeyFailed: options?.onKeyFailed,
       })
+
+      // Skip caching if timeout already won the race
+      if (timedOut) return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Completed after timeout', tokenUsage: 0 }
 
       if (!result.text) {
         return { intent: 'UNKNOWN', confidence: 0, reasoning: 'No response from provider', tokenUsage: 0 }
@@ -2239,10 +2319,13 @@ Return ONLY valid JSON (no markdown):
       const validIntents: CustomerIntent[] = ['FAQ', 'COMPLAINT', 'REQUEST', 'GREETING', 'CONFIRMATION', 'ESCALATION', 'FOLLOW_UP', 'UNKNOWN']
       if (!validIntents.includes(classification.intent)) classification.intent = 'UNKNOWN'
 
-      INTENT_CACHE.set(cacheKey, { classification, timestamp: now })
+      if (!timedOut) {
+        INTENT_CACHE.set(cacheKey, { classification, timestamp: now })
+      }
       console.log(`P7-01: Intent classified as ${classification.intent} (${Math.round(classification.confidence * 100)}%) via ${result.provider}`)
       return { ...classification, tokenUsage: result.usage?.total_tokens ?? 0 }
     } catch (error) {
+      if (timedOut) return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Aborted by timeout', tokenUsage: 0 }
       console.warn('P7-01: Intent classification error:', error)
       return { intent: 'UNKNOWN', confidence: 0, reasoning: 'Error during classification', tokenUsage: 0 }
     } finally {
@@ -2301,11 +2384,12 @@ async function summarizeConversation(
     fallbackEnabled?: boolean;
     getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
     keyCooldownMs?: number;
+    onKeyFailed?: (provider: string, model?: string) => void;
   }
 ): Promise<{ summary: string | null; recentMessages: ChatMessage[]; tokenUsage: number }> {
-  const _recentToKeep = options?.recentMessagesToKeep!
-  const _maxContextChars = options?.maxContextChars!
-  const _summaryMaxChars = options?.summaryMaxChars!
+  const _recentToKeep = options?.recentMessagesToKeep ?? 6
+  const _maxContextChars = options?.maxContextChars ?? 12000
+  const _summaryMaxChars = options?.summaryMaxChars ?? 1000
   const _sumTemp = options?.summarizationTemperature ?? 0.3
   const _sumMaxTokens = options?.summarizationMaxTokens ?? 200
   // Check cache first
@@ -2388,6 +2472,7 @@ SUMMARY:`
       getCachedApiKey: options?.getCachedApiKey,
       purpose: 'P2-08 Summarization',
       keyCooldownMs: options?.keyCooldownMs,
+      onKeyFailed: options?.onKeyFailed,
     })
 
     const summary = result.text?.trim() || null
@@ -2624,7 +2709,8 @@ async function fetchGeminiWithKeyRotation(
   body: object,
   retryOpts?: { maxRetries?: number; initialDelayMs?: number },
   baseUrl?: string, // DB-driven: from getProviderBaseUrl(globalProviders, 'gemini')
-  cooldownMs?: number // Tenant-configured cooldown (default: SQL default 300000ms)
+  cooldownMs?: number, // Tenant-configured cooldown (default: SQL default 300000ms)
+  signal?: AbortSignal // Optional: cancel in-flight fetches on timeout
 ): Promise<Response> {
   let lastError: Error | null = null
   const effectiveBaseUrl = baseUrl || 'https://generativelanguage.googleapis.com/v1beta'
@@ -2643,7 +2729,8 @@ async function fetchGeminiWithKeyRotation(
       const response = await fetchWithRetry(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal,
       }, retryOpts?.maxRetries, retryOpts?.initialDelayMs)
 
       // Check for API key specific errors
@@ -3287,6 +3374,7 @@ async function analyzeForTicket(
     fallbackEnabled?: boolean;
     getCachedApiKey?: (provider: string, model?: string) => Promise<import('./ai-settings-loader.ts').ApiKeyResult>;
     keyCooldownMs?: number;
+    onKeyFailed?: (provider: string, model?: string) => void;
     tenantId?: string;
     // NEW: Confirmation context for smart ticket creation
     hasValidConfirmation?: boolean;
@@ -3400,7 +3488,27 @@ IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket
     if (jsonMatch) {
       jsonStr = jsonMatch[1]
     }
-    return JSON.parse(jsonStr.trim()) as TicketSuggestion
+    const parsed = JSON.parse(jsonStr.trim())
+    // H5 fix: Validate required fields instead of blindly casting
+    if (typeof parsed.should_create_ticket !== 'boolean') {
+      console.warn('parseTicketSuggestion: invalid should_create_ticket, defaulting to false')
+      parsed.should_create_ticket = false
+    }
+    if (typeof parsed.confidence !== 'number' || parsed.confidence < 0 || parsed.confidence > 1) {
+      console.warn('parseTicketSuggestion: invalid confidence, defaulting to 0')
+      parsed.confidence = 0
+    }
+    if (parsed.should_create_ticket) {
+      if (!parsed.subject || typeof parsed.subject !== 'string') {
+        console.warn('parseTicketSuggestion: missing subject for ticket creation')
+        return null
+      }
+      if (!parsed.description || typeof parsed.description !== 'string') {
+        console.warn('parseTicketSuggestion: missing description for ticket creation')
+        return null
+      }
+    }
+    return parsed as TicketSuggestion
   }
 
   // Build provider order: primary first, then fallback chain from config
@@ -3433,6 +3541,7 @@ IMPORTANT: When the assistant response contains a QUESTION, should_create_ticket
       purpose: 'Ticket analysis',
       maxGlobalKeyAttempts: 2,
       keyCooldownMs: options?.keyCooldownMs,
+      onKeyFailed: options?.onKeyFailed,
     })
 
     if (result.text) {
@@ -3612,9 +3721,13 @@ serve(async (req: Request) => {
       const effectiveRpm = (ch?.rateLimitOverride as any)?.messagesPerMinute ?? cfg?.messagesPerMinute
       const effectiveRph = (ch?.rateLimitOverride as any)?.messagesPerHour ?? cfg?.messagesPerHour
 
+      // H3 fix: Normalize rate limit key to contact_id for social channels
+      // to prevent bypass from synthetic user_id values across sessions
+      const rateLimitIdentity = (isSocialChannel && context?.contact_id) ? context.contact_id : user_id
+
       // DB-backed per-minute/per-hour rate limiting (overrides hardcoded DoS layer)
       if (effectiveRpm && effectiveRpm > 0) {
-        const minuteKey = `rpm:${user_id}`
+        const minuteKey = `rpm:${rateLimitIdentity}`
         const minuteEntry = rateLimitMap.get(minuteKey)
         const now = Date.now()
         if (minuteEntry && now < minuteEntry.resetTime && minuteEntry.count >= effectiveRpm) {
@@ -3632,7 +3745,7 @@ serve(async (req: Request) => {
       }
 
       if (effectiveRph && effectiveRph > 0) {
-        const hourKey = `rph:${user_id}`
+        const hourKey = `rph:${rateLimitIdentity}`
         const hourEntry = rateLimitMap.get(hourKey)
         const now = Date.now()
         if (hourEntry && now < hourEntry.resetTime && hourEntry.count >= effectiveRph) {
@@ -3705,6 +3818,13 @@ serve(async (req: Request) => {
       }
       _requestKeyCache.set(cacheKey, result)
       return result
+    }
+    // H8: Invalidate request-scoped key cache when a credential fails mid-request
+    function invalidateCachedKey(provider: string, model?: string): void {
+      const cacheKey = `${provider}:${model || '*'}`
+      if (_requestKeyCache.delete(cacheKey)) {
+        console.log(`H8: Invalidated request key cache for ${cacheKey}`)
+      }
     }
 
     // Sanitize message (basic XSS prevention for storage)
@@ -3911,6 +4031,11 @@ serve(async (req: Request) => {
         : Promise.resolve([] as ChatExample[]),
     ])
 
+    // H4 fix: Check user message storage result for errors
+    if (_storeResult?.error) {
+      console.warn(`⚠️ User message storage failed: ${_storeResult.error.message} — conversation history may have a gap`)
+    }
+
     // Destructure results
     const tenant = tenantResult.data
     const { categories, fromCache } = categoriesResult
@@ -3970,6 +4095,9 @@ serve(async (req: Request) => {
     }
 
     // ===== MAX CONSECUTIVE AI MESSAGES CHECK =====
+    // M1 note: This MUST run before history is reversed to ASC order (below).
+    // `history` is still in DESC (newest-first) order here, so iterating from
+    // the start counts the most recent consecutive assistant messages.
     let consecutiveAiCount = 0
     if (ch?.maxConsecutiveAiMessages && history && history.length > 0) {
       for (const msg of history) {
@@ -4057,6 +4185,7 @@ serve(async (req: Request) => {
           fallbackEnabled: cfg?.fallbackEnabled,
           getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
           keyCooldownMs: cfg?.keyCooldownMs,
+          onKeyFailed: invalidateCachedKey,
         }
       )
       conversationSummary = summary
@@ -4080,7 +4209,46 @@ serve(async (req: Request) => {
       entitiesContext = formatEntitiesForPrompt(extractedEntities)
     }
 
-    // P3-03: Detect conversation phase with smart intent-based confirmation
+    // P7-01: Classify customer intent (controlled by toggle)
+    // MUST be declared BEFORE detectConversationPhase call which uses it
+    let intentClassification: IntentClassification = {
+      intent: 'UNKNOWN',
+      confidence: 0,
+      reasoning: 'Intent classification disabled'
+    }
+    let intentContext = ''
+    if (features.intentClassification) {
+      intentClassification = await classifyIntent(
+        supabase,
+        tenant_id,
+        currentSessionId!,
+        sanitizedMessage,
+        conversationHistory,
+        {
+          geminiModel: cfg?.geminiModel,
+          groqModel: cfg?.groqModel,
+          openaiModel: cfg?.openaiModel,
+          anthropicModel: cfg?.anthropicModel,
+          classificationTemperature: cfg?.classificationTemperature,
+          classificationMaxTokens: cfg?.classificationMaxTokens,
+          provider: cfg?.primaryAiProvider,
+          // DB-driven base URLs from global_ai_provider_settings
+          groqBaseUrl: getProviderBaseUrl(globalProviders, 'groq') ?? undefined,
+          geminiBaseUrl: getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
+          globalProviders,
+          // Task 4.11: provider-agnostic fallback
+          fallbackProviderOrder: cfg?.fallbackProviderOrder,
+          fallbackEnabled: cfg?.fallbackEnabled,
+          getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
+          keyCooldownMs: cfg?.keyCooldownMs,
+          onKeyFailed: invalidateCachedKey,
+        }
+      )
+      intentContext = formatIntentForPrompt(intentClassification)
+      subCallTokenUsage += intentClassification.tokenUsage ?? 0
+    }
+
+    // P3-03: Conversation state machine (controlled by toggle)
     let conversationState: ConversationState = {
       phase: 'greeting',
       problemIdentified: false,
@@ -4145,43 +4313,6 @@ serve(async (req: Request) => {
     }
 
     flow.lap('context-build', `smartCtx=${smartContextInfo ? 'yes' : 'no'} summary=${conversationSummary ? 'yes' : 'no'} entities=${Object.keys(extractedEntities).length} phase=${conversationState.phase}`)
-
-    // P7-01: Classify customer intent (controlled by toggle)
-    let intentClassification: IntentClassification = {
-      intent: 'UNKNOWN',
-      confidence: 0,
-      reasoning: 'Intent classification disabled'
-    }
-    let intentContext = ''
-    if (features.intentClassification) {
-      intentClassification = await classifyIntent(
-        supabase,
-        tenant_id,
-        currentSessionId!,
-        sanitizedMessage,
-        conversationHistory,
-        {
-          geminiModel: cfg?.geminiModel,
-          groqModel: cfg?.groqModel,
-          openaiModel: cfg?.openaiModel,
-          anthropicModel: cfg?.anthropicModel,
-          classificationTemperature: cfg?.classificationTemperature,
-          classificationMaxTokens: cfg?.classificationMaxTokens,
-          provider: cfg?.primaryAiProvider,
-          // DB-driven base URLs from global_ai_provider_settings
-          groqBaseUrl: getProviderBaseUrl(globalProviders, 'groq') ?? undefined,
-          geminiBaseUrl: getProviderBaseUrl(globalProviders, 'gemini') ?? undefined,
-          globalProviders,
-          // Task 4.11: provider-agnostic fallback
-          fallbackProviderOrder: cfg?.fallbackProviderOrder,
-          fallbackEnabled: cfg?.fallbackEnabled,
-          getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
-          keyCooldownMs: cfg?.keyCooldownMs,
-        }
-      )
-      intentContext = formatIntentForPrompt(intentClassification)
-      subCallTokenUsage += intentClassification.tokenUsage ?? 0
-    }
 
     // P7-02: Few-shot examples already fetched in parallel batch above
     let examplesContext = ''
@@ -4925,14 +5056,19 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
     }
 
     // ===== CONTENT FILTER =====
+    // H6 fix: Use non-global regexes for .test() to avoid stateful lastIndex bug,
+    // then create fresh global regexes for the .replace() pass.
     if (cfg?.contentFilterLevel && cfg.contentFilterLevel !== 'off') {
-      const filterPatterns = cfg.contentFilterLevel === 'strict'
-        ? [/\b(password|secret|api.?key|token|credential)\b/gi, /\b(hack|exploit|inject|bypass)\b/gi]
-        : [/\b(password|secret|api.?key)\b/gi]
-      const hasFilteredContent = filterPatterns.some(p => p.test(assistantMessage))
+      const testPatterns = cfg.contentFilterLevel === 'strict'
+        ? [/\b(password|secret|api.?key|token|credential)\b/i, /\b(hack|exploit|inject|bypass)\b/i]
+        : [/\b(password|secret|api.?key)\b/i]
+      const hasFilteredContent = testPatterns.some(p => p.test(assistantMessage))
       if (hasFilteredContent) {
         console.warn(`Content filter [${cfg.contentFilterLevel}]: Sensitive content detected in response, sanitizing`)
-        for (const pattern of filterPatterns) {
+        const replacePatterns = cfg.contentFilterLevel === 'strict'
+          ? [/\b(password|secret|api.?key|token|credential)\b/gi, /\b(hack|exploit|inject|bypass)\b/gi]
+          : [/\b(password|secret|api.?key)\b/gi]
+        for (const pattern of replacePatterns) {
           assistantMessage = assistantMessage.replace(pattern, '[filtered]')
         }
       }
@@ -4947,13 +5083,8 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       }
     }
 
-    // 10. Enforce channel maxMessageLength before formatting
-    if (ch?.maxMessageLength && assistantMessage.length > ch.maxMessageLength) {
-      console.log(`Channel maxMessageLength: truncating ${assistantMessage.length} → ${ch.maxMessageLength} chars`)
-      assistantMessage = assistantMessage.slice(0, ch.maxMessageLength - 3) + '...'
-    }
-
-    // Format response for channel constraints
+    // Format response for channel constraints (before truncation so formatter
+    // can strip markdown/add emojis without the result exceeding limits)
     let formattedResult: FormattedResponse | null = null
     let responseChunks: string[] | null = null
     try {
@@ -4978,6 +5109,12 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       }
     } catch (fmtErr) {
       console.warn('Response formatting failed, using raw:', fmtErr)
+    }
+
+    // M9 fix: Enforce channel maxMessageLength AFTER formatting
+    if (ch?.maxMessageLength && assistantMessage.length > ch.maxMessageLength) {
+      console.log(`Channel maxMessageLength: truncating ${assistantMessage.length} → ${ch.maxMessageLength} chars`)
+      assistantMessage = assistantMessage.slice(0, ch.maxMessageLength - 3) + '...'
     }
 
     // 10b. Build sources for storage
@@ -5022,7 +5159,12 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
     //
     // This prevents false positives from generic "yes" confirmations to other questions
 
-    const hasValidTicketConfirmation = conversationState.ticketOfferPending &&
+    // H1/H2 fix: Use updatedState (post-response) for ticket confirmation checks
+    // instead of stale conversationState (pre-response). updatedState reflects
+    // the current response and has the most accurate ticketOfferPending status.
+    const effectiveTicketState = features.conversationState ? updatedState : conversationState
+
+    const hasValidTicketConfirmation = effectiveTicketState.ticketOfferPending &&
       features.intentClassification &&
       intentClassification.intent === 'CONFIRMATION' &&
       intentClassification.confidence >= 0.75 &&
@@ -5031,17 +5173,19 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
         intentClassification.reasoning.toLowerCase().includes('ticket') ||
         intentClassification.reasoning.toLowerCase().includes('تذكرة') ||
         // Fallback: no sub_intent but we have explicit ticket offer pending
-        (!intentClassification.sub_intent && conversationState.ticketOfferPending)
+        (!intentClassification.sub_intent && effectiveTicketState.ticketOfferPending)
       )
 
     // Legacy fallback when intent classification is disabled
     const legacyConfirmation = !features.intentClassification &&
-      conversationState.ticketOfferPending &&
+      effectiveTicketState.ticketOfferPending &&
       ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure'].some(word =>
         sanitizedMessage.toLowerCase().includes(word.toLowerCase())
       )
 
     // Check if AI is using the preparation phrase (from system prompt instruction)
+    // H2 fix: aiUsingPreparationPhrase is sufficient on its own to trigger ticket analysis,
+    // regardless of conversation state machine status
     const aiUsingPreparationPhrase =
       assistantMessage.includes('سأقوم بإعداد تذكرة') ||
       assistantMessage.includes('إعداد تذكرة الدعم') ||
@@ -5049,15 +5193,15 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
 
     // DEBUG: Log all ticket-related conditions
     console.log(`Ticket analysis conditions:`, {
-      ticketOfferPending: conversationState.ticketOfferPending,
+      ticketOfferPending: effectiveTicketState.ticketOfferPending,
       intent: intentClassification.intent,
       confidence: intentClassification.confidence,
       sub_intent: intentClassification.sub_intent,
       hasValidConfirmation: hasValidTicketConfirmation,
       legacyConfirmation: legacyConfirmation,
       aiPreparing: aiUsingPreparationPhrase,
-      timeSinceOffer: conversationState.ticketOfferPending ?
-        Math.round((Date.now() - conversationState.ticketOfferTimestamp) / 1000) + 's' : 'N/A'
+      timeSinceOffer: effectiveTicketState.ticketOfferPending ?
+        Math.round((Date.now() - effectiveTicketState.ticketOfferTimestamp) / 1000) + 's' : 'N/A'
     })
 
     // Gate: Only analyze for ticket if we have a valid confirmation OR AI is preparing
@@ -5097,6 +5241,7 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
             fallbackEnabled: cfg?.fallbackEnabled,
             getCachedApiKey: cfg?.useOwnApiKeys ? getCachedApiKey : undefined,
             keyCooldownMs: cfg?.keyCooldownMs,
+            onKeyFailed: invalidateCachedKey,
             tenantId: tenant_id,
             // NEW: Pass confirmation context for smart ticket creation
             hasValidConfirmation: hasValidTicketConfirmation,
@@ -5224,6 +5369,8 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
           })),
           suggestion: multiProblemAnalysis.suggestion
         } : null,
+        // L6 fix: Include conversation phase so clients can display it
+        conversation_phase: features.conversationState ? updatedState.phase : null,
         // P7-01: Include intent classification
         intent_classification: features.intentClassification ? {
           intent: intentClassification.intent,

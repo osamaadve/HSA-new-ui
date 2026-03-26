@@ -754,8 +754,10 @@ export async function checkQuota(
     })
     
     if (error) {
-      console.error('Failed to check quota:', error.message)
-      return { canSend: false, reason: 'Quota check failed' }
+      // M10 fix: Fail-open on transient DB errors to preserve availability
+      // Quota enforcement still works on subsequent successful checks
+      console.warn(`⚠️ Quota check DB error (fail-open): ${error.message}`)
+      return { canSend: true, reason: 'Quota check unavailable — allowing request' }
     }
     
     return {
