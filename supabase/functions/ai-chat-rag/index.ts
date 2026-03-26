@@ -393,6 +393,7 @@ type CustomerIntent =
   | 'CONFIRMATION'  // Confirming previous suggestion
   | 'ESCALATION'    // Requesting human agent
   | 'FOLLOW_UP'     // Following up on previous issue
+  | 'DECLINE'       // Declining/refusing an offer
   | 'UNKNOWN'       // Cannot determine intent
 
 interface IntentClassification {
@@ -1240,18 +1241,48 @@ function detectConversationPhase(
   }
   const currentPhaseRank = PHASE_ORDER[state.phase]
 
-  // ── Signal detection (using shared PATTERNS constant) ──
-  const hasGreeting = PATTERNS.greeting.some(p => lowerMessage.includes(p))
-  const hasProblem = PATTERNS.problem.some(p => lowerMessage.includes(p))
+  // ── Signal detection: INTENT-FIRST, keywords as fallback ──
+  // When intent classification is available with sufficient confidence, use it
+  // as the primary signal. Fall back to keyword patterns when intent is disabled,
+  // returns UNKNOWN, or has low confidence.
+  const intentAvailable = intentClassification && intentClassification.intent !== 'UNKNOWN' && intentClassification.confidence >= 0.6
+
+  const hasGreeting = intentAvailable
+    ? intentClassification!.intent === 'GREETING'
+    : PATTERNS.greeting.some(p => lowerMessage.includes(p))
+
+  const hasProblem = intentAvailable
+    ? (intentClassification!.intent === 'COMPLAINT' || intentClassification!.intent === 'REQUEST')
+    : PATTERNS.problem.some(p => lowerMessage.includes(p))
+
+  // hasQuestion stays keyword-based — scans assistant response, not customer intent
   const hasQuestion = PATTERNS.question.some(p => lowerResponse.includes(p))
-  const hasGeneralInquiry = PATTERNS.generalInquiry.some(p => lowerMessage.includes(p))
-  const hasEscalation = PATTERNS.escalation.some(p => lowerMessage.includes(p))
+
+  const hasGeneralInquiry = intentAvailable
+    ? intentClassification!.intent === 'FAQ'
+    : PATTERNS.generalInquiry.some(p => lowerMessage.includes(p))
+
+  const hasEscalation = intentAvailable
+    ? intentClassification!.intent === 'ESCALATION'
+    : PATTERNS.escalation.some(p => lowerMessage.includes(p))
+
+  // hasResolution stays keyword-based — detects thank-you/solved signals, not a classified intent
   const hasResolution = PATTERNS.resolution.some(p => lowerMessage.includes(p))
-  const hasConfirmation = PATTERNS.confirmation.some(p => lowerMessage.includes(p))
-  const hasDecline = PATTERNS.decline.some(p => {
-    if (p.length <= 3) return lowerMessage === p || lowerMessage.startsWith(p + ' ') || lowerMessage.endsWith(' ' + p)
-    return lowerMessage.includes(p)
-  })
+
+  const hasConfirmation = intentAvailable
+    ? intentClassification!.intent === 'CONFIRMATION'
+    : PATTERNS.confirmation.some(p => lowerMessage.includes(p))
+
+  const hasDecline = intentAvailable
+    ? intentClassification!.intent === 'DECLINE'
+    : PATTERNS.decline.some(p => {
+        if (p.length <= 3) return lowerMessage === p || lowerMessage.startsWith(p + ' ') || lowerMessage.endsWith(' ' + p)
+        return lowerMessage.includes(p)
+      })
+
+  if (intentAvailable) {
+    console.log(`P3-03: Signal detection via INTENT (${intentClassification!.intent}, ${Math.round(intentClassification!.confidence * 100)}%)`)
+  }
 
   const isTicketOffer = PATTERNS.ticketOffer.some(p => lowerResponse.includes(p)) ||
     (lowerResponse.includes('تذكرة') && lowerResponse.includes('؟')) ||
@@ -1269,6 +1300,12 @@ function detectConversationPhase(
       intentClassification.reasoning.toLowerCase().includes('تذكرة') ||
       (!intentClassification.sub_intent && state.ticketOfferPending)
     )
+
+  // SMART DECLINE DETECTION: Use intent classification if available
+  const isSmartTicketDecline = intentClassification &&
+    intentClassification.intent === 'DECLINE' &&
+    intentClassification.confidence >= 0.75 &&
+    state.ticketOfferPending
 
   const hasGenericConfirmation = hasConfirmation
   const isLegacyTicketConfirmation = hasGenericConfirmation && state.ticketOfferPending &&
@@ -1299,14 +1336,14 @@ function detectConversationPhase(
     state.ticketOfferPending = false
     console.log(`P3-03: Ticket creation confirmed via ${isSmartTicketConfirmation ? 'intent classification' : 'legacy pattern'}`)
   }
-  // Priority 3: Ticket decline (when a ticket offer is pending)
-  else if (hasDecline && state.ticketOfferPending) {
+  // Priority 3: Ticket decline (when a ticket offer is pending) — intent-first
+  else if (isSmartTicketDecline || (hasDecline && state.ticketOfferPending)) {
     state.declinedTicket = true
     state.ticketOfferPending = false
     state.confirmationPending = false
     // After decline, ask if there's anything else — stay at solution_offering level
     advanceTo('solution_offering', true)
-    console.log(`P3-03: Customer declined ticket offer`)
+    console.log(`P3-03: Customer declined ticket offer via ${isSmartTicketDecline ? 'intent classification' : 'keyword pattern'}`)
   }
   // Priority 4: AI just offered a ticket in its response → enter confirmation
   else if (isTicketOffer) {
@@ -2290,6 +2327,26 @@ function detectIntentLocally(message: string): IntentClassification | null {
     return { intent: 'ESCALATION', confidence: 0.90, reasoning: 'Heuristic: escalation pattern' }
   }
 
+  // Decline patterns — shared PATTERNS + intent-specific extras
+  const declinePats = [...PATTERNS.decline, 'مش محتاج', 'مب', 'خلاص لا']
+  if (lower.length < 60 && declinePats.some(p => {
+    if (p.length <= 3) return lower === p || lower.startsWith(p + ' ') || lower.endsWith(' ' + p)
+    return lower.includes(p)
+  })) {
+    return { intent: 'DECLINE', confidence: 0.90, reasoning: 'Heuristic: decline pattern' }
+  }
+
+  // Complaint/problem patterns — shared PATTERNS
+  if (PATTERNS.problem.some(p => lower.includes(p))) {
+    return { intent: 'COMPLAINT', confidence: 0.75, reasoning: 'Heuristic: complaint/problem pattern' }
+  }
+
+  // Request / General inquiry patterns — shared PATTERNS
+  const requestPats = [...PATTERNS.generalInquiry, ...PATTERNS.question]
+  if (requestPats.some(p => lower.includes(p))) {
+    return { intent: 'REQUEST', confidence: 0.70, reasoning: 'Heuristic: request/inquiry pattern' }
+  }
+
   // No heuristic match — needs LLM
   return null
 }
@@ -2635,6 +2692,7 @@ INTENT CATEGORIES (choose one):
     - "solution_confirmation" if confirming a solution
 - ESCALATION: Requesting to speak with a human agent, manager, or supervisor
 - FOLLOW_UP: Following up on a previous issue or ticket
+- DECLINE: Declining or refusing a suggestion/offer (no, لا, مابي, ما أبي, لا شكرا, cancel, never mind, etc.)
 - UNKNOWN: Cannot determine intent
 
 CONFIRMATION DETECTION RULES:
@@ -2712,7 +2770,7 @@ Return ONLY valid JSON (no markdown):
       if (jsonMatch) jsonStr = jsonMatch[1]
       const classification = JSON.parse(jsonStr.trim()) as IntentClassification
 
-      const validIntents: CustomerIntent[] = ['FAQ', 'COMPLAINT', 'REQUEST', 'GREETING', 'CONFIRMATION', 'ESCALATION', 'FOLLOW_UP', 'UNKNOWN']
+      const validIntents: CustomerIntent[] = ['FAQ', 'COMPLAINT', 'REQUEST', 'GREETING', 'CONFIRMATION', 'ESCALATION', 'FOLLOW_UP', 'DECLINE', 'UNKNOWN']
       if (!validIntents.includes(classification.intent)) classification.intent = 'UNKNOWN'
 
       if (!timedOut) {
@@ -2749,6 +2807,7 @@ function formatIntentForPrompt(intent: IntentClassification): string {
     'CONFIRMATION': 'العميل يؤكد شيئاً. ارجع للسياق لفهم ما يوافق عليه.',
     'ESCALATION': 'العميل يريد التحدث لموظف. أبلغه أنه سيتم التواصل معه قريباً.',
     'FOLLOW_UP': 'العميل يتابع موضوعاً سابقاً. ارجع للسياق والتذاكر السابقة.',
+    'DECLINE': 'العميل يرفض عرضاً. اقبل بلطف واسأل إذا هناك شيء آخر يمكنك المساعدة فيه.',
     'UNKNOWN': 'لم يتضح نوع الطلب. اطلب توضيحاً بلطف.',
   }
 
@@ -4840,6 +4899,7 @@ ${businessHoursContext}
 === CHAIN OF THOUGHT - THINK BEFORE RESPONDING ===
 Before writing your response, silently analyze:
 1. UNDERSTAND: What is the customer's core problem or need?
+1b. INTENT: What is the classified customer intent? Use it to guide your response approach (e.g., COMPLAINT → empathy first, FAQ → answer from KB, DECLINE → accept gracefully).
 2. VERIFY: Is the information I'm about to share IN THE CONTEXT ABOVE? (If not, don't say it!)
 3. HISTORY: What did we discuss before? Am I asking for info already provided?
 4. ACTION: What's the best next step? (answer from KB, ask for clarification, suggest ticket)
