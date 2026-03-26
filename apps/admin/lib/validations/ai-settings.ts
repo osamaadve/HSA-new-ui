@@ -24,6 +24,18 @@ const nullablePositiveInt = z.unknown()
             .nullable()
     )
 
+/** Nullable positive int with explicit upper bound — prevents DB integer overflow (max 2,147,483,647) */
+const nullablePositiveIntMax = (maxVal: number) =>
+    z.unknown()
+        .transform((v) => (v === "" || v === undefined || v === null ? null : Number(v)))
+        .pipe(
+            z.number({ invalid_type_error: msg.invalidNumber })
+                .int(msg.positiveInt)
+                .positive(msg.positiveInt)
+                .max(maxVal, msg.max(maxVal))
+                .nullable()
+        )
+
 /** Coerce to number, validate as positive int (required) */
 const requiredPositiveInt = z.unknown()
     .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
@@ -33,6 +45,18 @@ const requiredPositiveInt = z.unknown()
             .positive(msg.positiveInt)
             .optional()
     )
+
+/** Coerce to number, validate as positive int with an explicit upper bound (required) */
+const requiredPositiveIntMax = (maxVal: number) =>
+    z.unknown()
+        .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
+        .pipe(
+            z.number({ required_error: msg.required, invalid_type_error: msg.invalidNumber })
+                .int(msg.positiveInt)
+                .positive(msg.positiveInt)
+                .max(maxVal, msg.max(maxVal))
+                .optional()
+        )
 
 /** Coerce to number, validate as float between min and max */
 const floatBetween = (min: number, max: number) =>
@@ -380,10 +404,10 @@ export type CredentialEditFormValues = z.infer<typeof credentialEditSchema>
 // ============================================================
 
 export const tenantAiLimitsSchema = z.object({
-    // Quotas
-    messagesPerDay: nullablePositiveInt,
-    messagesPerMonth: nullablePositiveInt,
-    aiTokensPerMonth: nullablePositiveInt,
+    // Quotas — capped at DB integer max (2,147,483,647) to prevent overflow
+    messagesPerDay: nullablePositiveIntMax(2147483647),
+    messagesPerMonth: nullablePositiveIntMax(2147483647),
+    aiTokensPerMonth: nullablePositiveIntMax(2147483647),
     // Rate limits
     messagesPerMinute: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
@@ -394,14 +418,14 @@ export const tenantAiLimitsSchema = z.object({
     cooldownAfterLimitSeconds: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
         .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int().min(0, msg.min(0)).optional()),
-    contactMessagesPerDay: nullablePositiveInt,
+    contactMessagesPerDay: nullablePositiveIntMax(2147483647),
     // Model settings
     primaryAiProvider: z.enum(["groq", "gemini", "openai", "anthropic"]).optional(),
     fallbackEnabled: z.boolean().optional(),
     modelTemperature: floatBetween(0, 2).optional(),
     maxResponseTokens: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
-        .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int(msg.positiveInt).min(128, msg.min(128)).max(8192, msg.max(8192)).optional()),
+        .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int(msg.positiveInt).min(128, msg.min(128)).max(16384, msg.max(16384)).optional()),
     maxInputMessageLength: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
         .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int(msg.positiveInt).min(100, msg.min(100)).max(100000, msg.max(100000)).optional()),
@@ -421,69 +445,69 @@ export const tenantAiLimitsSchema = z.object({
     summarizationTemperature: floatBetween(0, 2),
     analysisTemperature: floatBetween(0, 2),
     // Task max tokens
-    classificationMaxTokens: requiredPositiveInt,
-    summarizationMaxTokens: requiredPositiveInt,
-    analysisMaxTokens: requiredPositiveInt,
+    classificationMaxTokens: requiredPositiveIntMax(16384),
+    summarizationMaxTokens: requiredPositiveIntMax(16384),
+    analysisMaxTokens: requiredPositiveIntMax(16384),
     // Retry & Failover
     maxRetries: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
         .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int().min(0, msg.min(0)).max(10, msg.max(10)).optional()),
-    initialRetryDelayMs: requiredPositiveInt,
-    keyCooldownMs: requiredPositiveInt,
+    initialRetryDelayMs: requiredPositiveIntMax(30000),
+    keyCooldownMs: requiredPositiveIntMax(3600000),
     // Context & History
-    maxHistoryMessages: requiredPositiveInt,
-    maxContextChars: requiredPositiveInt,
-    maxMessagesPerSession: requiredPositiveInt,
-    maxHistoryCharsPerMessage: requiredPositiveInt,
-    recentMessagesToKeep: requiredPositiveInt,
-    charsPerToken: requiredPositiveInt,
+    maxHistoryMessages: requiredPositiveIntMax(500),
+    maxContextChars: requiredPositiveIntMax(500000),
+    maxMessagesPerSession: requiredPositiveIntMax(1000),
+    maxHistoryCharsPerMessage: requiredPositiveIntMax(50000),
+    recentMessagesToKeep: requiredPositiveIntMax(100),
+    charsPerToken: requiredPositiveIntMax(10),
     // Smart Context
     maxRelevantOlderMessages: z.unknown()
         .transform((v) => (v === "" || v === undefined || v === null ? undefined : Number(v)))
-        .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int().min(0, msg.min(0)).optional()),
+        .pipe(z.number({ invalid_type_error: msg.invalidNumber }).int().min(0, msg.min(0)).max(50, msg.max(50)).optional()),
     relevanceThreshold: nullableFloatBetween(0, 1),
-    // Cache TTLs (ms)
-    summaryCacheTtlMs: requiredPositiveInt,
-    categoryCacheTtlMs: requiredPositiveInt,
-    entityCacheTtlMs: requiredPositiveInt,
-    stateCacheTtlMs: requiredPositiveInt,
-    profileCacheTtlMs: requiredPositiveInt,
-    problemCacheTtlMs: requiredPositiveInt,
-    intentCacheTtlMs: requiredPositiveInt,
-    examplesCacheTtlMs: requiredPositiveInt,
-    businessHoursCacheTtlMs: requiredPositiveInt,
-    servicesCacheTtlMs: requiredPositiveInt,
-    districtsCacheTtlMs: requiredPositiveInt,
-    productsCacheTtlMs: requiredPositiveInt,
-    multiProblemCacheTtlMs: requiredPositiveInt,
+    // Cache TTLs (ms) — max 86400000 = 24 hours (DB integer max = 2,147,483,647)
+    summaryCacheTtlMs: requiredPositiveIntMax(86400000),
+    categoryCacheTtlMs: requiredPositiveIntMax(86400000),
+    entityCacheTtlMs: requiredPositiveIntMax(86400000),
+    stateCacheTtlMs: requiredPositiveIntMax(86400000),
+    profileCacheTtlMs: requiredPositiveIntMax(86400000),
+    problemCacheTtlMs: requiredPositiveIntMax(86400000),
+    intentCacheTtlMs: requiredPositiveIntMax(86400000),
+    examplesCacheTtlMs: requiredPositiveIntMax(86400000),
+    businessHoursCacheTtlMs: requiredPositiveIntMax(86400000),
+    servicesCacheTtlMs: requiredPositiveIntMax(86400000),
+    districtsCacheTtlMs: requiredPositiveIntMax(86400000),
+    productsCacheTtlMs: requiredPositiveIntMax(86400000),
+    multiProblemCacheTtlMs: requiredPositiveIntMax(86400000),
     // KB search
-    kbMatchCount: requiredPositiveInt,
+    kbMatchCount: requiredPositiveIntMax(50),
     kbMatchThreshold: nullableFloatBetween(0, 1),
     // Duplicate detection
-    duplicateCheckHoursBack: requiredPositiveInt,
+    duplicateCheckHoursBack: requiredPositiveIntMax(720),
     duplicateSimilarityThreshold: nullableFloatBetween(0, 1),
     duplicateBlockThreshold: nullableFloatBetween(0, 1),
-    duplicateBlockHours: requiredPositiveInt,
+    duplicateBlockHours: requiredPositiveIntMax(720),
     // Context display limits
-    maxServicesInContext: requiredPositiveInt,
-    maxDistrictsInContext: requiredPositiveInt,
-    maxProductCategoriesInContext: requiredPositiveInt,
-    maxProductsPerCategoryInContext: requiredPositiveInt,
-    customerProfileTicketLimit: requiredPositiveInt,
+    maxServicesInContext: requiredPositiveIntMax(200),
+    maxDistrictsInContext: requiredPositiveIntMax(500),
+    maxProductCategoriesInContext: requiredPositiveIntMax(200),
+    maxProductsPerCategoryInContext: requiredPositiveIntMax(100),
+    customerProfileTicketLimit: requiredPositiveIntMax(100),
     // Other config
-    summaryMaxChars: requiredPositiveInt,
-    embeddingMaxInputChars: requiredPositiveInt,
+    summaryMaxChars: requiredPositiveIntMax(10000),
+    embeddingMaxInputChars: requiredPositiveIntMax(10000),
     multiProblemConfidenceThreshold: nullableFloatBetween(0, 1),
-    minMessagesForTicketAnalysis: requiredPositiveInt,
+    minMessagesForTicketAnalysis: requiredPositiveIntMax(50),
     // Safety
     contentFilterLevel: z.enum(["off", "standard", "strict"]).optional(),
-    autoEscalateAfterTurns: nullablePositiveInt,
+    autoEscalateAfterTurns: nullablePositiveIntMax(500),
     escalateOnNegativeSentiment: z.boolean().optional(),
     aiEnabled: z.boolean().optional(),
     useOwnApiKeys: z.boolean().optional(),
     // Channels
     allowedChannels: z.array(z.string()).nullable().optional(),
-    maxChannels: requiredPositiveInt,
+    maxChannels: requiredPositiveIntMax(20),
     // Features (all 20)
     enableKnowledgeBase: z.boolean().optional(),
     enableTicketCreation: z.boolean().optional(),

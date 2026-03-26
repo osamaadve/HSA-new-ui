@@ -71,14 +71,17 @@ export const DELETE = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId } = await context.params
+            const body = await request.json().catch(() => ({}))
             const supabase = context.supabase
 
-            // Reset tenant-specific limits to tier defaults (preserves usage tracking)
+            // Reset tenant-specific limits to tier defaults
+            // Respects _resetType and _resetUsage from the request body
             const { data, error } = await supabase.rpc("manage_tenant_ai_limits", {
                 p_tenant_id: tenantId,
                 p_settings: {
                     _operation: "reset",
-                    _resetType: "overrides_only"  // preserves usage tracking
+                    _resetType: body._resetType || "overrides_only",
+                    _resetUsage: body._resetUsage || false,
                 },
                 p_user_id: context.admin?.auth_user_id || null,
             })

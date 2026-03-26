@@ -243,9 +243,76 @@ interface ConversationState {
   ticketOfferTimestamp: number // When the offer was made (for expiration)
   confirmationPending: boolean
   turnCount: number
+  // Strict flow tracking
+  infoGatheringTurns: number   // How many turns spent in info_gathering — forces advance to solution_offering
+  problemDiscoveryTurns: number // How many turns spent in problem_discovery — forces advance to info_gathering
+  declinedTicket: boolean       // Customer explicitly declined the ticket offer
 }
 
 const STATE_CACHE = new BoundedMap<string, { state: ConversationState; timestamp: number }>(500)
+
+// ══════════════════════════════════════════════════════════════
+// P3-03: SHARED PATTERN CONSTANTS — single source of truth
+// Used by: cold-start reconstruction, hot-path detection, legacy fallback
+// ══════════════════════════════════════════════════════════════
+const PATTERNS = {
+  greeting: [
+    'مرحبا', 'السلام', 'صباح', 'مساء', 'أهلا', 'هلا', 'يا هلا', 'هاي', 'الو', 'سلام',
+    'hello', 'hi', 'hey', 'good morning', 'good evening',
+  ],
+  problem: [
+    'مشكلة', 'لا يعمل', 'معطل', 'خراب', 'عطل', 'أحتاج', 'ساعدني', 'فقدت', 'ضاع',
+    'خطأ', 'فشل', 'توقف', 'بطيء', 'ما يشتغل', 'ما اشتغل', 'يرجى المساعدة',
+    'problem', 'issue', 'broken', 'not working', 'need help', 'lost', 'missing',
+    'doesn\'t work', 'can\'t', 'unable', 'error', 'fail', 'crash', 'slow', 'stuck',
+  ],
+  question: [
+    'ما هو', 'ما هي', 'أي ', 'هل يمكنك', 'من فضلك', 'أخبرني',
+    'what is', 'which', 'can you', 'please tell', 'could you',
+  ],
+  generalInquiry: [
+    'خدمات', 'خدماتكم', 'خدماتك', 'عندكم خدمات', 'ايش خدمات', 'ايش خدماتكم', 'وش خدمات', 'شنو خدمات',
+    'تقدموا', 'تقدمون', 'وش تقدم', 'ايش تقدم', 'شنو تقدم', 'شنو عندكم', 'وش عندكم', 'ايش عندكم',
+    'ابغى اعرف', 'أبغى أعرف', 'ابغي اعرف', 'أبي أعرف', 'ابي اعرف', 'أود أعرف', 'اعرف عن', 'أعرف عن',
+    'معلومات عن', 'اسعار', 'أسعار', 'السعر', 'كم السعر', 'قائمة الأسعار', 'بكم', 'هل عندكم', 'اقدر',
+    'price', 'pricing', 'rates',
+    'what services', 'your services', 'offer', 'what do you', 'menu', 'catalog',
+    'ايش عندك', 'وش عندك', 'شحالتك', 'اخبارك', 'أخبارك', 'كيف حالك', 'شلونك', 'عساك طيب',
+  ],
+  ticketOffer: [
+    'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم',
+    'create a ticket', 'open a ticket', 'support ticket',
+    'هل تود أن أنشئ', 'would you like me to create',
+    'أنشئ لك تذكرة', 'create a ticket for you',
+    'سأقوم بإعداد تذكرة', 'إعداد تذكرة الدعم',
+  ],
+  confirmation: [
+    'نعم', 'أجل', 'موافق', 'تمام', 'اكيد', 'بالتأكيد', 'أوافق', 'ايوة', 'أيوا', 'اي',
+    'اه', 'طيب', 'ماشي', 'تفضل', 'خلاص', 'اوكي', 'يلا', 'ابي', 'أبي',
+    'سوي', 'المناسب', 'تبغاه',
+    'yes', 'ok', 'okay', 'sure', 'confirm', 'please do', 'go ahead',
+    'yep', 'yeah', 'absolutely', 'do it', 'proceed',
+  ],
+  decline: [
+    'لا', 'ما أبي', 'ما ابي', 'ماابي', 'مابي', 'مو', 'ما أبغى', 'لا شكرا', 'ما يحتاج', 'مب', 'مش محتاج',
+    'خلاص لا', 'بعدين', 'مو الحين', 'لا أحتاج',
+    'no', 'nope', 'no thanks', 'don\'t', 'not now', 'cancel', 'never mind', 'forget it',
+    'not really', 'maybe later', 'skip',
+  ],
+  escalation: [
+    'موظف', 'بشري', 'إنسان', 'مدير', 'مسؤول', 'تصعيد', 'شخص حقيقي', 'كلم شخص', 'ابي اكلم احد',
+    'human', 'agent', 'person', 'manager', 'supervisor', 'speak to someone',
+    'real person', 'talk to someone', 'representative', 'live agent', 'escalate',
+  ],
+  resolution: [
+    'شكرا', 'مشكور', 'تم', 'حل', 'انتهى', 'الحمد لله', 'ممتاز', 'رائع', 'كفو',
+    'الله يعطيك العافية', 'يعطيك العافية', 'جزاك الله خير',
+    'thank', 'thanks', 'solved', 'resolved', 'done', 'great', 'perfect', 'awesome', 'that worked', 'fixed',
+  ],
+  nameAsk: [
+    'ما هو اسمك', 'اسمك الكريم', 'معرفة اسمك', 'what is your name',
+  ],
+} as const
 
 // P3-04: Customer profile context
 interface CustomerTicket {
@@ -890,10 +957,12 @@ async function extractEntities(
     }
   }
 
-  // Customer name patterns
+  // Customer name patterns (explicit prefix)
   const namePatterns = [
     /(?:اسمي|أنا|my name is|i am|i'm)\s+([^\d\n،,]{2,30})/i,
     /(?:الاسم|name)[:\s]+([^\d\n،,]{2,30})/i,
+    // BUG A: Also match when AI confirms the name back ("اسمك عمار")
+    /(?:اسمك|اسمه|اسمها)\s+([^\d\n،,.؟?]{2,30})/i,
   ]
   for (const pattern of namePatterns) {
     const match = currentMessage.match(pattern)
@@ -905,6 +974,63 @@ async function extractEntities(
       if (name.length >= 2) {
         quickExtract.customer_name = name
         break
+      }
+    }
+  }
+
+  // BUG A fix: Contextual name extraction from conversation history.
+  // When ENTITY_CACHE is empty (cold start), scan the conversation for
+  // the pattern: AI asked for name → user replied with a short text.
+  // This handles bare name replies like "عمار" (no prefix like "اسمي").
+  if (!quickExtract.customer_name && conversationText) {
+    // 1. Scan history for explicit name patterns (e.g. "اسمي عمار" said earlier)
+    for (const pattern of namePatterns) {
+      const match = conversationText.match(pattern)
+      if (match) {
+        const name = match[1].replace(/(?:هو|هي|is|are)/gi, '').trim()
+        if (name.length >= 2) {
+          quickExtract.customer_name = name
+          console.log(`BUG-A: Recovered name "${name}" from history (explicit pattern)`)
+          break
+        }
+      }
+    }
+  }
+
+  if (!quickExtract.customer_name) {
+    // 2. Contextual: AI asked for name in a recent line, user replied next.
+    // conversationText is newline-joined history (ASC order)
+    const lines = conversationText.split('\n').filter(l => l.trim())
+    for (let i = lines.length - 1; i >= Math.max(0, lines.length - 10); i--) {
+      const line = lines[i].toLowerCase()
+      if (PATTERNS.nameAsk.some(p => line.includes(p))) {
+        // The NEXT line (user reply) should be the name
+        const nextLine = lines[i + 1]?.trim()
+        if (nextLine && nextLine.length >= 2 && nextLine.length <= 50 && !/^\d+$/.test(nextLine)) {
+          // Exclude lines that look like follow-up questions or confirmations, not names
+          const nonNamePats = ['ايوة', 'نعم', 'لا', 'كيف', 'متى', 'وين', 'هل', 'ما ', 'yes', 'no', 'ok']
+          if (!nonNamePats.some(p => nextLine.toLowerCase().startsWith(p))) {
+            quickExtract.customer_name = nextLine
+            console.log(`BUG-A: Recovered name "${nextLine}" from history (contextual: after name question)`)
+            break
+          }
+        }
+      }
+    }
+  }
+
+  if (!quickExtract.customer_name) {
+    // 3. Current message is a bare name reply: AI just asked for name, user is responding now
+    const lines = conversationText.split('\n').filter(l => l.trim())
+    const lastLine = lines[lines.length - 1]?.toLowerCase() || ''
+    if (PATTERNS.nameAsk.some(p => lastLine.includes(p))) {
+      const trimmed = currentMessage.trim()
+      if (trimmed.length >= 2 && trimmed.length <= 50 && !/^\d+$/.test(trimmed)) {
+        const nonNamePats = ['ايوة', 'نعم', 'لا', 'كيف', 'متى', 'وين', 'هل', 'ما ', 'yes', 'no', 'ok']
+        if (!nonNamePats.some(p => trimmed.toLowerCase().startsWith(p))) {
+          quickExtract.customer_name = trimmed
+          console.log(`BUG-A: Contextual name from current message: "${trimmed}" (AI just asked for name)`)
+        }
       }
     }
   }
@@ -957,7 +1083,140 @@ function detectConversationPhase(
     ticketOfferPending: false,
     ticketOfferTimestamp: 0,
     confirmationPending: false,
-    turnCount: 0
+    turnCount: 0,
+    infoGatheringTurns: 0,
+    problemDiscoveryTurns: 0,
+    declinedTicket: false
+  }
+
+  // BUG1 fix: Reconstruct critical state from history on cold start.
+  // Edge functions boot fresh isolates, wiping STATE_CACHE between requests.
+  // Without this, ticketOfferPending is always false on a new isolate and
+  // the confirmation flow never fires.
+  //
+  // BUG B fix: Only scan the LAST 8 messages (not entire history) and track
+  // offer resolution. If user confirmed after the offer, clear pending.
+  if (!cached && messages.length > 0) {
+    // Use shared PATTERNS constant — single source of truth for all pattern matching
+
+    // Scan ALL messages for problem/escalation/resolution/general-inquiry indicators
+    let userTurnsSinceProblem = 0
+    let problemFound = false
+    let lastEscalation = false
+    let lastResolution = false
+    let hasGeneralInquiryHistory = false
+    for (const msg of messages) {
+      const text = (msg.parts?.[0]?.text || msg.content || '').toLowerCase()
+      const isAssistant = msg.role === 'model' || msg.role === 'assistant'
+      if (!isAssistant) {
+        if (PATTERNS.problem.some(p => text.includes(p))) {
+          state.problemIdentified = true
+          problemFound = true
+          userTurnsSinceProblem = 0
+          lastEscalation = false
+          lastResolution = false
+        }
+        if (PATTERNS.escalation.some(p => text.includes(p))) {
+          lastEscalation = true
+        }
+        if (PATTERNS.generalInquiry.some(p => text.includes(p))) {
+          hasGeneralInquiryHistory = true
+        }
+      }
+      if (isAssistant) {
+        if (PATTERNS.resolution.some(p => text.includes(p)) && problemFound) {
+          lastResolution = true
+        }
+      }
+      if (problemFound && !isAssistant) {
+        userTurnsSinceProblem++
+      }
+    }
+
+    // Reconstruct approximate phase from turn counts since problem
+    if (problemFound) {
+      if (userTurnsSinceProblem <= 1) {
+        state.phase = 'problem_discovery'
+        state.problemDiscoveryTurns = userTurnsSinceProblem
+      } else if (userTurnsSinceProblem <= 4) {
+        state.phase = 'info_gathering'
+        state.problemDiscoveryTurns = 2
+        state.infoGatheringTurns = Math.min(userTurnsSinceProblem - 1, 3)
+      } else {
+        state.phase = 'solution_offering'
+        state.problemDiscoveryTurns = 2
+        state.infoGatheringTurns = 3
+      }
+    } else if (hasGeneralInquiryHistory) {
+      // No problem found but customer asked about services/info → general_inquiry
+      state.phase = 'general_inquiry'
+    }
+
+    // Override with terminal states if detected at the END of history
+    if (lastEscalation && !problemFound) {
+      state.phase = 'escalation'
+      console.log('P3-03: Cold start — reconstructed escalation phase from history')
+    }
+    if (lastResolution) {
+      state.phase = 'resolution'
+      console.log('P3-03: Cold start — reconstructed resolution phase from history')
+    }
+
+    // Walk RECENT messages (last 8) to reconstruct ticket offer state.
+    // Walking in order: if we find offer → pending=true; if user confirms
+    // after → pending might stay true (confirmation was processed); if AI
+    // then asked for name → the offer was handled, pending should clear.
+    const recentMsgs = messages.slice(-8)
+    for (const msg of recentMsgs) {
+      const text = (msg.parts?.[0]?.text || msg.content || '').toLowerCase()
+      const isAssistant = msg.role === 'model' || msg.role === 'assistant'
+
+      if (isAssistant) {
+        const hasOffer = PATTERNS.ticketOffer.some(p => text.includes(p)) ||
+          (text.includes('تذكرة') && text.includes('؟')) ||
+          (text.includes('ticket') && text.includes('?'))
+        if (hasOffer) {
+          state.ticketOffered = true
+          state.ticketOfferPending = true
+          state.ticketOfferTimestamp = now - 60_000
+          state.confirmationPending = true
+          state.phase = 'confirmation'
+        }
+        // If AI asked for name after an offer, the confirmation was already
+        // processed but ticket was blocked for missing name — clear pending
+        // so we don't re-trigger the confirmation flow, just collect name.
+        if (state.ticketOfferPending && PATTERNS.nameAsk.some(p => text.includes(p))) {
+          state.ticketOfferPending = false
+          state.confirmationPending = false
+          state.phase = 'info_gathering'
+          console.log('P3-03: Cold start — offer resolved into name collection phase')
+        }
+      } else {
+        // Detect if user declined a ticket offer
+        if (state.ticketOfferPending && PATTERNS.decline.some(p => {
+          if (p.length <= 3) return text === p || text.startsWith(p + ' ') || text.endsWith(' ' + p)
+          return text.includes(p)
+        })) {
+          state.declinedTicket = true
+          state.ticketOfferPending = false
+          state.confirmationPending = false
+          state.phase = 'solution_offering'
+          console.log('P3-03: Cold start — reconstructed ticket decline from history')
+        }
+        // Detect if user confirmed a ticket offer
+        if (state.ticketOfferPending && PATTERNS.confirmation.some(p => text.includes(p))) {
+          state.ticketOfferPending = false
+          state.confirmationPending = false
+          state.phase = 'resolution'
+          console.log('P3-03: Cold start — reconstructed ticket confirmation from history')
+        }
+      }
+    }
+
+    if (state.ticketOfferPending) {
+      console.log('P3-03: Cold start — reconstructed ticketOfferPending=true from history')
+    }
+    console.log(`P3-03: Cold start — reconstructed phase=${state.phase}, problemDiscoveryTurns=${state.problemDiscoveryTurns}, infoGatheringTurns=${state.infoGatheringTurns}`)
   }
 
   // Update turn count
@@ -966,143 +1225,195 @@ function detectConversationPhase(
   const lowerMessage = currentMessage.toLowerCase()
   const lowerResponse = (assistantResponse || '').toLowerCase()
 
-  // Greeting indicators
-  const greetingPatterns = [
-    'مرحبا', 'السلام', 'صباح', 'مساء', 'أهلا', 'هلا',
-    'hello', 'hi', 'hey', 'good morning', 'good evening'
-  ]
+  // ── PHASE ORDER for forward-only progression ──
+  // Once the conversation advances to a later phase it should NOT regress,
+  // except for explicit overrides (escalation, new problem after resolution).
+  const PHASE_ORDER: Record<ConversationPhase, number> = {
+    greeting: 0,
+    general_inquiry: 1,
+    problem_discovery: 2,
+    info_gathering: 3,
+    solution_offering: 4,
+    confirmation: 5,
+    resolution: 6,
+    escalation: 7, // always allowed
+  }
+  const currentPhaseRank = PHASE_ORDER[state.phase]
 
-  // Problem indicators
-  const problemPatterns = [
-    'مشكلة', 'لا يعمل', 'معطل', 'خراب', 'عطل', 'أحتاج', 'ساعدني', 'فقدت', 'ضاع',
-    'problem', 'issue', 'broken', 'not working', 'need help', 'lost', 'missing',
-    'doesn\'t work', 'can\'t', 'unable'
-  ]
+  // ── Signal detection (using shared PATTERNS constant) ──
+  const hasGreeting = PATTERNS.greeting.some(p => lowerMessage.includes(p))
+  const hasProblem = PATTERNS.problem.some(p => lowerMessage.includes(p))
+  const hasQuestion = PATTERNS.question.some(p => lowerResponse.includes(p))
+  const hasGeneralInquiry = PATTERNS.generalInquiry.some(p => lowerMessage.includes(p))
+  const hasEscalation = PATTERNS.escalation.some(p => lowerMessage.includes(p))
+  const hasResolution = PATTERNS.resolution.some(p => lowerMessage.includes(p))
+  const hasConfirmation = PATTERNS.confirmation.some(p => lowerMessage.includes(p))
+  const hasDecline = PATTERNS.decline.some(p => {
+    if (p.length <= 3) return lowerMessage === p || lowerMessage.startsWith(p + ' ') || lowerMessage.endsWith(' ' + p)
+    return lowerMessage.includes(p)
+  })
 
-  // Question indicators (AI gathering info)
-  const questionPatterns = [
-    'ما هو', 'ما هي', 'أي ', 'هل يمكنك', 'من فضلك', 'أخبرني',
-    'what is', 'which', 'can you', 'please tell', 'could you'
-  ]
-
-  // Informational / catalog questions (user) — not greetings, not incidents
-  const generalInquiryPatterns = [
-    'خدمات', 'خدماتكم', 'خدماتك', 'عندكم خدمات', 'ايش خدمات', 'ايش خدماتكم', 'وش خدمات', 'شنو خدمات',
-    'تقدموا', 'تقدمون', 'وش تقدم', 'ايش تقدم', 'شنو تقدم', 'شنو عندكم', 'وش عندكم', 'ايش عندكم',
-    'ابغى اعرف', 'أبغى أعرف', 'ابغي اعرف', 'أبي أعرف', 'ابي اعرف', 'أود أعرف', 'اعرف عن', 'أعرف عن',
-    'معلومات عن', 'اسعار', 'أسعار', 'السعر', 'كم السعر', 'قائمة الأسعار', 'price', 'pricing', 'rates',
-    'what services', 'your services', 'offer', 'what do you', 'menu', 'catalog',
-    'ايش عندك', 'وش عندك', 'شحالتك', 'اخبارك', 'أخبارك', 'كيف حالك', 'شلونك', 'عساك طيب', // casual check-in
-  ]
-
-  // Ticket/solution offering indicators (AI offering to create ticket)
-  const ticketOfferPatterns = [
-    'إنشاء تذكرة', 'فتح تذكرة', 'تذكرة دعم',
-    'create a ticket', 'open a ticket', 'support ticket',
-    'هل تود أن أنشئ', 'would you like me to create',
-    'أنشئ لك تذكرة', 'create a ticket for you'
-  ]
-
-  // Check if AI is specifically offering to create a ticket (not just mentioning tickets)
-  const isTicketOffer = ticketOfferPatterns.some(p => lowerResponse.includes(p)) ||
-    (lowerResponse.includes('تذكرة') && lowerResponse.includes('؟')) ||  // Question about ticket
+  const isTicketOffer = PATTERNS.ticketOffer.some(p => lowerResponse.includes(p)) ||
+    (lowerResponse.includes('تذكرة') && lowerResponse.includes('؟')) ||
     (lowerResponse.includes('ticket') && lowerResponse.includes('?'))
 
   // SMART CONFIRMATION DETECTION: Use intent classification if available
-  // Only treat as ticket confirmation if:
-  // 1. Intent is CONFIRMATION with high confidence
-  // 2. There's a pending ticket offer (within last 5 minutes)
-  // 3. The sub_intent indicates ticket confirmation OR context suggests it
   const isSmartTicketConfirmation = intentClassification &&
     intentClassification.intent === 'CONFIRMATION' &&
     intentClassification.confidence >= 0.75 &&
     state.ticketOfferPending &&
-    (now - state.ticketOfferTimestamp) < 5 * 60 * 1000 &&  // 5 minute expiry
+    (now - state.ticketOfferTimestamp) < 5 * 60 * 1000 &&
     (
       intentClassification.sub_intent?.includes('ticket') ||
       intentClassification.reasoning.toLowerCase().includes('ticket') ||
       intentClassification.reasoning.toLowerCase().includes('تذكرة') ||
-      // Fallback: if no explicit sub_intent but we have pending offer and confirmation intent
       (!intentClassification.sub_intent && state.ticketOfferPending)
     )
 
-  // Legacy confirmation patterns (fallback when intent classification not available)
-  const confirmationPatterns = [
-    'نعم', 'أجل', 'موافق', 'تمام', 'اكيد', 'بالتأكيد', 'أوافق',
-    'yes', 'ok', 'okay', 'sure', 'confirm', 'please do', 'go ahead'
-  ]
-
-  // Only treat generic confirmation as ticket confirmation if we have a pending offer
-  const hasGenericConfirmation = confirmationPatterns.some(p => lowerMessage.includes(p))
+  const hasGenericConfirmation = hasConfirmation
   const isLegacyTicketConfirmation = hasGenericConfirmation && state.ticketOfferPending &&
     (now - state.ticketOfferTimestamp) < 5 * 60 * 1000
 
-  // Escalation indicators
-  const escalationPatterns = [
-    'موظف', 'بشري', 'إنسان', 'مدير', 'مسؤول',
-    'human', 'agent', 'person', 'manager', 'supervisor', 'speak to someone'
-  ]
+  // Mark problem identified whenever detected (sticky flag)
+  if (hasProblem) state.problemIdentified = true
 
-  // Resolution indicators
-  const resolutionPatterns = [
-    'شكرا', 'مشكور', 'تم', 'حل', 'انتهى',
-    'thank', 'thanks', 'solved', 'resolved', 'done', 'great'
-  ]
+  // ══════════════════════════════════════════════════
+  // STRICT PHASE TRANSITIONS — forward-only with auto-advance
+  // ══════════════════════════════════════════════════
 
-  // Determine phase based on patterns
-  const hasGreeting = greetingPatterns.some(p => lowerMessage.includes(p))
-  const hasProblem = problemPatterns.some(p => lowerMessage.includes(p))
-  const hasQuestion = questionPatterns.some(p => lowerResponse.includes(p))
-  const hasTicketOffer = ticketOfferPatterns.some(p => lowerResponse.includes(p))
-  const hasConfirmation = confirmationPatterns.some(p => lowerMessage.includes(p))
-  const hasEscalation = escalationPatterns.some(p => lowerMessage.includes(p))
-  const hasResolution = resolutionPatterns.some(p => lowerMessage.includes(p))
-  const hasGeneralInquiry = generalInquiryPatterns.some(p => lowerMessage.includes(p))
+  // Helper: only advance if target phase is >= current phase (no regression)
+  const advanceTo = (target: ConversationPhase, force = false) => {
+    if (force || PHASE_ORDER[target] >= currentPhaseRank) {
+      state.phase = target
+    }
+  }
 
-  // State transitions
+  // Priority 1: Escalation — always allowed regardless of current phase
   if (hasEscalation) {
     state.phase = 'escalation'
-    state.ticketOfferPending = false  // Cancel any pending offer
-  } else if (hasResolution && (state.ticketOffered || state.phase === 'solution_offering')) {
+    state.ticketOfferPending = false
+  }
+  // Priority 2: Ticket confirmation (when a ticket offer is pending)
+  else if ((isSmartTicketConfirmation || isLegacyTicketConfirmation) && state.confirmationPending) {
     state.phase = 'resolution'
     state.ticketOfferPending = false
-  } else if ((isSmartTicketConfirmation || isLegacyTicketConfirmation) && state.confirmationPending) {
-    // SMART: Only move to resolution if this is a genuine ticket confirmation
-    state.phase = 'resolution'
-    state.ticketOfferPending = false  // Clear the pending offer
     console.log(`P3-03: Ticket creation confirmed via ${isSmartTicketConfirmation ? 'intent classification' : 'legacy pattern'}`)
-  } else if (isTicketOffer) {
-    // H7 fix: Transition to 'confirmation' phase so the system prompt
-    // delivers "wait for customer confirmation" guidance
+  }
+  // Priority 3: Ticket decline (when a ticket offer is pending)
+  else if (hasDecline && state.ticketOfferPending) {
+    state.declinedTicket = true
+    state.ticketOfferPending = false
+    state.confirmationPending = false
+    // After decline, ask if there's anything else — stay at solution_offering level
+    advanceTo('solution_offering', true)
+    console.log(`P3-03: Customer declined ticket offer`)
+  }
+  // Priority 4: AI just offered a ticket in its response → enter confirmation
+  else if (isTicketOffer) {
     state.phase = 'confirmation'
     state.ticketOffered = true
-    state.ticketOfferPending = true  // Mark that we're waiting for confirmation
+    state.ticketOfferPending = true
     state.ticketOfferTimestamp = now
     state.confirmationPending = true
     console.log(`P3-03: Ticket offer made, entering confirmation phase...`)
-  } else if (hasQuestion && state.problemIdentified) {
-    state.phase = 'info_gathering'
-  } else if (hasGeneralInquiry) {
-    // Prefer catalog/FAQ over generic greeting when user asks about offerings
-    state.phase = 'general_inquiry'
-  } else if (hasProblem) {
-    state.phase = 'problem_discovery'
-    state.problemIdentified = true
-  } else if (hasGreeting && state.turnCount <= 2) {
-    state.phase = 'greeting'
-  } else if (state.problemIdentified) {
-    // Default to info_gathering if problem was identified but no clear phase
-    state.phase = hasQuestion ? 'info_gathering' : 'problem_discovery'
+  }
+  // Priority 5: Resolution signals (only if we're already past problem discovery)
+  else if (hasResolution && currentPhaseRank >= PHASE_ORDER['solution_offering']) {
+    state.phase = 'resolution'
+    state.ticketOfferPending = false
+  }
+  // Priority 6: Normal forward progression
+  else {
+    switch (state.phase) {
+      case 'greeting':
+        if (hasProblem) {
+          state.phase = 'problem_discovery'
+        } else if (hasGeneralInquiry) {
+          state.phase = 'general_inquiry'
+        } else if (state.turnCount > 2 && !hasGreeting) {
+          // Only auto-advance to general_inquiry if customer isn't just exchanging pleasantries
+          state.phase = 'general_inquiry'
+        }
+        break
+
+      case 'general_inquiry':
+        if (hasProblem) {
+          state.phase = 'problem_discovery'
+          // Reset ticket flags for the new problem flow
+          state.ticketOffered = false
+          state.declinedTicket = false
+          state.problemDiscoveryTurns = 0
+          state.infoGatheringTurns = 0
+        }
+        // general_inquiry stays until a problem surfaces — no auto-advance needed
+        break
+
+      case 'problem_discovery':
+        state.problemDiscoveryTurns++
+        // Auto-advance: after 2 turns in problem_discovery, move to info_gathering
+        if (state.problemDiscoveryTurns >= 2 || hasQuestion) {
+          state.phase = 'info_gathering'
+          state.infoGatheringTurns = 0
+        }
+        break
+
+      case 'info_gathering':
+        state.infoGatheringTurns++
+        // Auto-advance: after 3 turns of info gathering, force solution_offering
+        // This prevents the AI from endlessly asking clarifying questions
+        if (state.infoGatheringTurns >= 3) {
+          state.phase = 'solution_offering'
+          console.log(`P3-03: Auto-advanced to solution_offering after ${state.infoGatheringTurns} info-gathering turns`)
+        }
+        break
+
+      case 'solution_offering':
+        // Stays here until AI generates a ticket offer (caught by Priority 4 above)
+        break
+
+      case 'confirmation':
+        // Stays here until confirm/decline (caught by Priority 2/3 above)
+        // If customer sends a new message that is neither confirm nor decline,
+        // and ticket offer has expired, move to solution_offering (not info_gathering)
+        // so the AI re-summarizes and re-offers the ticket instead of regressing
+        if (!hasConfirmation && !hasDecline && !state.ticketOfferPending) {
+          advanceTo('solution_offering', true)
+          console.log('P3-03: Confirmation expired with unrelated message — returning to solution_offering')
+        }
+        break
+
+      case 'resolution':
+        // If customer raises a NEW problem after resolution, restart from problem_discovery
+        if (hasProblem) {
+          state.phase = 'problem_discovery'
+          state.problemIdentified = true
+          state.ticketOffered = false
+          state.declinedTicket = false
+          state.problemDiscoveryTurns = 0
+          state.infoGatheringTurns = 0
+          console.log(`P3-03: New problem after resolution — restarting flow`)
+        }
+        break
+
+      case 'escalation':
+        // Terminal phase — no further transitions unless resolved
+        break
+    }
   }
 
-  // Long threads often leave phase stuck on greeting; exit once past the first exchanges
-  if (state.phase === 'greeting' && state.turnCount > 2 && !hasGreeting) {
-    state.phase = 'general_inquiry'
+  // Catch-all: if problem was identified and we're still in greeting/general_inquiry, push forward
+  if (state.problemIdentified && PHASE_ORDER[state.phase] < PHASE_ORDER['problem_discovery']) {
+    state.phase = 'problem_discovery'
   }
 
   // Clear expired ticket offers (after 5 minutes)
   if (state.ticketOfferPending && (now - state.ticketOfferTimestamp) > 5 * 60 * 1000) {
     state.ticketOfferPending = false
+    state.confirmationPending = false
+    // Expired offer → move to solution_offering so AI re-offers or wraps up
+    if (state.phase === 'confirmation') {
+      state.phase = 'solution_offering'
+    }
     console.log(`P3-03: Ticket offer expired (5min timeout)`)
   }
 
@@ -1116,26 +1427,120 @@ function detectConversationPhase(
   return state
 }
 
-// P3-03: Format state for system prompt
+// P3-03: Format state for system prompt — strict per-phase instructions
 function formatStateForPrompt(state: ConversationState): string {
-  const phaseDescriptions: Record<ConversationPhase, string> = {
-    greeting: 'العميل في مرحلة الترحيب - قم بالترحيب واسأل كيف يمكنك المساعدة',
-    general_inquiry: 'العميل يطرح سؤالاً معلوماتياً (خدمات، عروض، أسئلة عامة) — أجب من كتالوج الخدمات/السياق دون افتراض وجود عطل',
-    problem_discovery: 'العميل يشرح مشكلته - استمع بعناية واطلب التفاصيل',
-    info_gathering: 'جاري جمع المعلومات - اطرح أسئلة توضيحية محددة',
-    solution_offering: 'تقديم الحل - اقترح إنشاء تذكرة دعم مع التفاصيل',
-    confirmation: 'انتظار تأكيد العميل - انتظر موافقة العميل',
-    resolution: 'تم الحل - اشكر العميل واسأل إذا يحتاج مساعدة أخرى',
-    escalation: 'طلب تصعيد - أبلغ العميل أنه سيتم تحويله لموظف'
+  // Each phase has STRICT rules the AI must follow to drive the conversation
+  // toward a final decision (create ticket / resolve / escalate).
+  const phaseInstructions: Record<ConversationPhase, string> = {
+    greeting: `[PHASE: GREETING — Turn ${state.turnCount}]
+YOU MUST:
+- Greet the customer briefly and warmly.
+- Ask ONE clear question: "كيف يمكنني مساعدتك اليوم؟" / "How can I help you today?"
+YOU MUST NOT:
+- Ask multiple questions at once.
+- Provide service information before the customer asks.
+NEXT PHASE: Wait for customer's response. If they describe a problem → move to problem_discovery. If they ask about services/info → move to general_inquiry.`,
+
+    general_inquiry: `[PHASE: GENERAL INQUIRY — Turn ${state.turnCount}]
+The customer is asking an informational question (services, prices, FAQ).
+YOU MUST:
+- Answer ONLY from the knowledge base, services catalog, or products catalog provided.
+- If the answer is not in your context, say so and offer to create a ticket.
+- Keep answers concise and relevant.
+YOU MUST NOT:
+- Assume the customer has a problem or needs a ticket.
+- Invent information not in the context.
+NEXT PHASE: If customer describes a problem → advance to problem_discovery. Otherwise stay here.`,
+
+    problem_discovery: `[PHASE: PROBLEM DISCOVERY — Turn ${state.turnCount}, discovery turn ${state.problemDiscoveryTurns}]
+The customer has mentioned a problem or issue.
+YOU MUST:
+- Acknowledge their problem with empathy (ONE sentence).
+- Ask for the single most critical missing detail (what exactly is wrong, where, when).
+- Ask ONLY ONE question per response.
+YOU MUST NOT:
+- Offer solutions yet — you need more information first.
+- Ask for name/contact info yet — focus on understanding the problem.
+- Ask multiple questions in one message.
+NEXT PHASE: After this response, you will move to info_gathering automatically.`,
+
+    info_gathering: `[PHASE: INFO GATHERING — Turn ${state.turnCount}, gathering turn ${state.infoGatheringTurns}/3]
+You are collecting details to build a complete picture of the issue.
+YOU MUST:
+- Ask ONE specific clarifying question per response (e.g., name, room number, timing, contact).
+- Reference what you already know — do NOT re-ask information already provided.
+- Prioritize: (1) problem details, (2) customer name, (3) contact info.
+YOU MUST NOT:
+- Ask more than ONE question per response.
+- Repeat questions about information already provided in the conversation or extracted entities.
+- Offer a ticket yet — gather info first.
+${state.infoGatheringTurns >= 2 ? `⚠️ IMPORTANT: This is your LAST info-gathering turn. After this, you MUST move to solution_offering and propose a ticket.` : `REMAINING: ${3 - state.infoGatheringTurns} gathering turns left before you must offer a solution.`}
+NEXT PHASE: After 3 turns (or sooner if you have enough info), advance to solution_offering.`,
+
+    solution_offering: `[PHASE: SOLUTION OFFERING — Turn ${state.turnCount}]
+You now have enough information. It is time to offer a resolution.
+YOU MUST:
+- Summarize what you understand about the customer's problem in 1-2 sentences.
+- Offer to create a support ticket: "هل تود أن أنشئ لك تذكرة دعم ليتواصل معك فريقنا؟"
+- This is the ONLY acceptable action — do NOT pretend to solve it yourself.
+YOU MUST NOT:
+- Ask more clarifying questions — you have enough info.
+- Skip the ticket offer — you MUST explicitly ask.
+- Say the problem is solved unless you answered from the knowledge base.
+${state.declinedTicket ? `NOTE: Customer previously declined a ticket. Ask if there is anything else you can help with, or if they changed their mind about the ticket.` : ''}
+NEXT PHASE: Wait for customer confirmation (yes/no) → confirmation phase.`,
+
+    confirmation: `[PHASE: CONFIRMATION — Turn ${state.turnCount}]
+You have offered to create a ticket. WAIT for the customer's response.
+YOU MUST:
+- If customer says YES/confirms (نعم/ايوة/تمام/موافق/اي/اه/طيب/ماشي/يلا/yes/ok/sure/yeah): Respond ONLY with "سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..." then STOP.
+- If customer says NO/declines (لا/مو/مابي/لا شكرا/بعدين/no/nope/cancel): Accept gracefully, ask if there is anything else you can help with.
+- If customer provides more info instead of confirming: Incorporate it and re-offer the ticket.
+YOU MUST NOT:
+- Say the ticket was created — the SYSTEM creates it.
+- Ask additional questions — the time for questions is over.
+- Ignore the customer's confirmation — always act on it immediately.
+- Interpret a confirmation about something else as a ticket confirmation — only ticket-related yes/no counts.
+⚠️ TICKET OFFER IS PENDING — Do NOT proceed with ticket creation until customer explicitly confirms.`,
+
+    resolution: `[PHASE: RESOLUTION — Turn ${state.turnCount}]
+The issue has been resolved or a ticket is being created.
+YOU MUST:
+- Thank the customer.
+- Ask ONE time: "هل تحتاج مساعدة في شيء آخر؟" / "Is there anything else I can help with?"
+YOU MUST NOT:
+- Re-open the same issue.
+- Offer another ticket for the same problem.
+NEXT PHASE: If customer has a new problem → restart from problem_discovery. Otherwise, close gracefully.`,
+
+    escalation: `[PHASE: ESCALATION — Turn ${state.turnCount}]
+The customer requested to speak with a human agent.
+YOU MUST:
+- Acknowledge their request immediately.
+- Inform them: "سيتم تحويلك لأحد ممثلي خدمة العملاء في أقرب وقت."
+- Offer to create a ticket to document the issue for the human agent.
+YOU MUST NOT:
+- Try to solve the problem yourself — they explicitly asked for a human.
+- Delay the escalation by asking more questions.`,
   }
 
-  return `\nCONVERSATION PHASE: ${state.phase}
-STATUS: ${phaseDescriptions[state.phase]}
-TURN: ${state.turnCount}
-PROBLEM IDENTIFIED: ${state.problemIdentified ? 'نعم' : 'لا'}
-TICKET OFFERED: ${state.ticketOffered ? 'نعم' : 'لا'}
-TICKET OFFER PENDING: ${state.ticketOfferPending ? 'نعم' : 'لا'}
-${state.ticketOfferPending ? `⚠️  WARNING: You have offered to create a ticket. Wait for customer confirmation before proceeding.` : ''}`
+  let prompt = `\n=== CONVERSATION STATE MACHINE (STRICT FLOW) ===
+${phaseInstructions[state.phase]}
+
+FLOW STATUS:
+- Current Phase: ${state.phase}
+- Turn: ${state.turnCount}
+- Problem Identified: ${state.problemIdentified ? 'YES' : 'NO'}
+- Ticket Offered: ${state.ticketOffered ? 'YES' : 'NO'}
+- Ticket Pending Confirmation: ${state.ticketOfferPending ? 'YES — WAITING' : 'NO'}
+- Customer Declined Ticket: ${state.declinedTicket ? 'YES' : 'NO'}`
+
+  if (state.ticketOfferPending) {
+    prompt += `\n⚠️ CRITICAL: A ticket offer is PENDING. Your ONLY job is to wait for YES or NO. Do NOT ask new questions.`
+  }
+
+  prompt += `\n`
+  return prompt
 }
 
 // P3-04: Fetch customer's recent tickets for profile context
@@ -1522,11 +1927,8 @@ function refineProblemDetails(
 
   const lowerMessage = currentMessage.toLowerCase()
 
-  // Problem indicators for initial detection
-  const problemKeywords = [
-    'مشكلة', 'لا يعمل', 'معطل', 'خراب', 'عطل', 'فقدت', 'ضاع', 'مكسور', 'تالف',
-    'problem', 'issue', 'broken', 'not working', 'lost', 'missing', 'damaged'
-  ]
+  // Problem indicators for initial detection — uses shared PATTERNS + domain-specific extras
+  const problemKeywords = [...PATTERNS.problem, 'مكسور', 'تالف', 'damaged']
 
   // Severity indicators
   const urgentKeywords = ['عاجل', 'طوارئ', 'خطير', 'فوري', 'urgent', 'emergency', 'critical', 'asap']
@@ -1679,9 +2081,13 @@ function detectMultipleProblems(
     return updatedAnalysis
   }
 
-  // Combine all messages for analysis
+  // BUG4 fix: Only scan USER messages for problem detection.
+  // Assistant responses mention service keywords (e.g. 'الرسوم', 'اتصال') that
+  // would otherwise trigger false positive problem categories.
   const allText = [
-    ...conversationHistory.map(h => h.parts?.[0]?.text || ''),
+    ...conversationHistory
+      .filter(h => h.role === 'user')
+      .map(h => h.parts?.[0]?.text || ''),
     currentMessage
   ].join(' ')
 
@@ -1857,15 +2263,11 @@ function simpleHash(str: string): string {
 function detectIntentLocally(message: string): IntentClassification | null {
   const lower = message.toLowerCase().trim()
 
-  // Greeting patterns (bilingual)
+  // Greeting patterns (bilingual) — shared PATTERNS + intent-specific extras
   // L5 fix: Use word-boundary-aware matching for short patterns to prevent
   // false positives (e.g. 'الو' matching inside 'الوثائق')
-  const greetingPatterns = [
-    'مرحبا', 'السلام عليكم', 'السلام', 'أهلا', 'هلا', 'صباح الخير', 'مساء الخير',
-    'hello', 'hi', 'hey', 'good morning', 'good evening', 'good afternoon',
-    'السلام عليكم ورحمة', 'اهلا', 'هلو', 'مرحب', 'الوو', 'الو', 'هالو', 'يا هلا', 'حياك',
-  ]
-  const isGreeting = lower.length < 80 && greetingPatterns.some(p => {
+  const greetingPats = [...PATTERNS.greeting, 'السلام عليكم', 'صباح الخير', 'مساء الخير', 'good afternoon', 'اهلا', 'هلو', 'مرحب', 'الوو', 'هالو', 'حياك']
+  const isGreeting = lower.length < 80 && greetingPats.some(p => {
     if (p.length <= 3) {
       // Short patterns: require exact match or word boundary (start/end/space)
       return lower === p || lower.startsWith(p + ' ') || lower.endsWith(' ' + p)
@@ -1876,21 +2278,15 @@ function detectIntentLocally(message: string): IntentClassification | null {
     return { intent: 'GREETING', confidence: 0.95, reasoning: 'Heuristic: greeting pattern' }
   }
 
-  // Confirmation patterns
-  const confirmPatterns = [
-    'نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'اوكي', 'اوك', 'ايه', 'اه', 'صحيح', 'بالتأكيد', 'طيب',
-    'yes', 'ok', 'okay', 'sure', 'confirm', 'go ahead', 'please do', 'yep', 'yeah',
-  ]
-  if (lower.length < 40 && confirmPatterns.some(p => lower === p || lower.startsWith(p + ' ') || lower.startsWith(p + '،'))) {
+  // Confirmation patterns — shared PATTERNS + intent-specific extras
+  const confirmPats = [...PATTERNS.confirmation, 'اوك', 'ايه', 'صحيح']
+  if (lower.length < 40 && confirmPats.some(p => lower === p || lower.startsWith(p + ' ') || lower.startsWith(p + '،'))) {
     return { intent: 'CONFIRMATION', confidence: 0.90, reasoning: 'Heuristic: confirmation pattern' }
   }
 
-  // Escalation patterns
-  const escalationPatterns = [
-    'موظف', 'بشري', 'إنسان', 'مدير', 'مسؤول', 'أبي أكلم',
-    'human', 'agent', 'person', 'manager', 'supervisor', 'speak to someone', 'real person',
-  ]
-  if (escalationPatterns.some(p => lower.includes(p))) {
+  // Escalation patterns — shared PATTERNS + intent-specific extras
+  const escalationPats = [...PATTERNS.escalation, 'أبي أكلم']
+  if (escalationPats.some(p => lower.includes(p))) {
     return { intent: 'ESCALATION', confidence: 0.90, reasoning: 'Heuristic: escalation pattern' }
   }
 
@@ -3578,6 +3974,8 @@ serve(async (req: Request) => {
 
     // Resolve effective channel: top-level > context.channel > default 'web'
     const effectiveChannel = requestChannel || context?.channel || 'web'
+    const socialChannels = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']
+    const isSocialChannel = socialChannels.includes(effectiveChannel)
 
     // ===== FLOW TRACING: Initialize request tracer =====
     const flow = new FlowTracer(tenant_id || '??', effectiveChannel)
@@ -3847,8 +4245,6 @@ serve(async (req: Request) => {
     // sessions via their own DB RPCs (create_whatsapp_session, etc.) which handle
     // timeout, template reopening, and contact linking. We TRUST their session_id.
     // Web channel uses ai-chat-rag's own session validation.
-    const socialChannels = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']
-    const isSocialChannel = socialChannels.includes(effectiveChannel)
     let currentSessionId = session_id
     let sessionValid = false
 
@@ -4194,7 +4590,11 @@ serve(async (req: Request) => {
     }
 
     // P3-02: Extract entities from conversation (controlled by toggle)
-    const conversationText = conversationHistory
+    // BUG A fix: Use rawHistory (full, unfiltered) for entity extraction,
+    // not the smart-context-filtered conversationHistory. Short messages
+    // like bare name replies ("عمار") get low relevance scores and may
+    // be pruned by smart context, losing the name forever.
+    const conversationText = rawHistory
       .map(h => h.parts?.[0]?.text || '')
       .join('\n')
     let extractedEntities: ExtractedEntities = {}
@@ -4256,7 +4656,10 @@ serve(async (req: Request) => {
       ticketOfferPending: false,
       ticketOfferTimestamp: 0,
       confirmationPending: false,
-      turnCount: 0
+      turnCount: 0,
+      infoGatheringTurns: 0,
+      problemDiscoveryTurns: 0,
+      declinedTicket: false
     }
     let stateContext = ''
     if (features.conversationState) {
@@ -4575,58 +4978,49 @@ When a customer mentions a specific product:
 - If not found, apologize and offer to help find alternatives or create a support ticket
 - Always mention current price and availability
 ` : ''}
+=== CONVERSATION FLOW RULES (PHASE-DRIVEN) ===
+Your conversation MUST follow a strict linear flow. The CONVERSATION STATE MACHINE above tells you exactly which phase you are in and what to do. Follow it precisely.
+
+FLOW: greeting → general_inquiry OR problem_discovery → info_gathering → solution_offering → confirmation → resolution
+
+📋 KEY RULES:
+1. NEVER go backwards — if you've reached info_gathering, do NOT return to greeting behavior.
+2. Ask ONLY ONE question per response — never bombard the customer with multiple questions.
+3. Do NOT re-ask information the customer already provided (check EXTRACTED CUSTOMER INFORMATION and conversation history).
+4. Progress FORWARD — after gathering enough info (max 3 turns), you MUST offer a ticket.
+5. When offering a ticket, you MUST ask explicitly: "هل تود أن أنشئ لك تذكرة دعم ليتواصل معك فريقنا؟"
+
 === CONFIRMATION HANDLING ===
-When customer says confirmation words like:
-- Arabic: "نعم", "أجل", "موافق", "تمام", "طيب", "اوكي", "صحيح", "ايوة", "اي"
-- English: "yes", "ok", "sure", "correct", "proceed", "confirm"
-→ ALWAYS refer back to the previous messages to understand WHAT they are confirming
-→ Never ask "what do you mean?" - the context tells you what they're agreeing to
+When customer says confirmation words (نعم/ايوة/أيوا/اي/تمام/موافق/اه/طيب/ماشي/تفضل/خلاص/يلا/yes/ok/okay/sure/yeah/yep/go ahead):
+→ ALWAYS refer back to the previous messages to understand WHAT they are confirming.
+→ Never ask "what do you mean?" — the context tells you what they're agreeing to.
+→ If a ticket offer is pending and they confirm: respond ONLY with the preparation phrase below, then STOP.
+When customer says decline words (لا/مو/مابي/ما أبي/لا شكرا/بعدين/مو الحين/no/nope/cancel/not now/never mind):
+→ Accept gracefully and ask if there is anything else you can help with.
+→ Do NOT re-offer the ticket immediately — respect their decision.
 
-=== TICKET CREATION FLOW ===
-This is your PRIMARY purpose - to create tickets for human agents to handle!
+=== TICKET CREATION — CRITICAL ===
+When customer confirms they want a ticket:
+1. Say ONLY: "سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..."
+   OR: "Let me prepare the support ticket. Please wait..."
+2. STOP THERE. Do NOT continue writing. The SYSTEM handles the rest.
 
-1. When customer describes a problem you cannot solve directly:
-   - Gather essential info: name, contact, problem description
-   - Summarize: "I understand you need [X]. Let me create a support ticket so our team can help you."
-   - Offer to create ticket: "هل تود أن أنشئ لك تذكرة دعم ليتواصل معك فريقنا؟"
+⛔ FORBIDDEN PHRASES (never say these):
+- "تم إنشاء التذكرة" / "Ticket created"
+- "تم إرسال التذكرة" / "Ticket sent"
+- "التذكرة جاهزة" / "Ticket is ready"
+- "سيتواصل معك فريقنا" (only after system confirms)
+- Any message implying the ticket already exists
 
-2. Information needed for ticket:
-   - Customer name (if provided)
-   - Contact info (phone/email if provided)
-   - Clear problem description
-   - Any relevant details (dates, reference numbers, etc.)
-
-3. After gathering info, ALWAYS offer to create a ticket - don't pretend to solve it yourself!
-
-=== TICKET CREATION FLOW - VERY IMPORTANT ===
-When customer confirms they want a ticket (says نعم/ايوة/yes/اي/ok):
-1. Say ONLY this phrase: "سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..."
-   OR in English: "Let me prepare the support ticket. Please wait..."
-2. STOP THERE. Do NOT continue writing.
-3. The SYSTEM will automatically show a ticket preview card.
-4. The customer must click "Confirm" on that card to create the ticket.
-
-⛔ FORBIDDEN - NEVER say these phrases:
-- "تم إنشاء التذكرة" (Ticket was created)
-- "تم إرسال التذكرة" (Ticket was sent)
-- "سأقوم بإرسال التذكرة" (I will send the ticket)
-- "التذكرة جاهزة" (Ticket is ready)
-- "سيتواصل معك فريقنا" (Our team will contact you) - ONLY after system confirms
-- "Ticket created" or "Ticket sent"
-- Any message saying the ticket exists before the system shows preview
-
-✅ CORRECT response when user confirms ticket:
-"سأقوم بإعداد تذكرة الدعم الآن. يرجى الانتظار..."
-(Then STOP - the system handles the rest)
-
-=== CRITICAL - DO NOT ===
+=== CRITICAL — DO NOT ===
 - Do NOT pretend to access systems you cannot access
-- Do NOT say "I found your booking" or "I sent the receipt" - you cannot do this
+- Do NOT say "I found your booking" or "I sent the receipt"
 - Do NOT hallucinate or invent problems the customer didn't mention
 - Do NOT confuse phone numbers (7+ digits) with location/unit numbers (1-4 digits)
 - Do NOT ask for information the customer already provided (check context above)
 - Do NOT keep asking for the same info (name, phone) if already provided earlier
 - Do NOT write anything after "سأقوم بإعداد تذكرة الدعم" when creating ticket
+- Do NOT loop in info_gathering — after 3 turns, you MUST offer a ticket
 ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.structuredOutput ? getStructuredOutputPrompt() : ''}`
 
     if (smartContextInfo) {
@@ -5125,17 +5519,9 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
     })) || []
 
     // 11. User message already stored at start (for realtime display)
-    // Now store only the assistant response
-
-    // 12. Store assistant response
-    await supabase.rpc('store_chat_message', {
-      p_tenant_id: tenant_id,
-      p_session_id: currentSessionId,
-      p_role: 'assistant',
-      p_content: assistantMessage,
-      p_sources: sources.length > 0 ? sources : null,
-      p_channel: effectiveChannel,
-    })
+    // Assistant response storage is deferred to AFTER all post-processing
+    // (ticket analysis, require_name_before_ticket, auto-escalation, etc.)
+    // so the persisted message matches what the user actually receives.
 
     // P3-03: Update state with assistant response
     const updatedState = detectConversationPhase(
@@ -5177,10 +5563,11 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
       )
 
     // Legacy fallback when intent classification is disabled
+    // Uses shared PATTERNS.confirmation for consistency with state machine
     const legacyConfirmation = !features.intentClassification &&
       effectiveTicketState.ticketOfferPending &&
-      ['نعم', 'ايوة', 'اي', 'تمام', 'موافق', 'yes', 'ok', 'sure'].some(word =>
-        sanitizedMessage.toLowerCase().includes(word.toLowerCase())
+      PATTERNS.confirmation.some(word =>
+        sanitizedMessage.toLowerCase().includes(word)
       )
 
     // Check if AI is using the preparation phrase (from system prompt instruction)
@@ -5259,6 +5646,21 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
             console.log('require_name_before_ticket: blocking ticket — no customer name found')
             ticketSuggestion.should_create_ticket = false
             ticketSuggestion.reasoning = 'Customer name is required before creating a ticket. Please ask for their name first.'
+            // BUG2 fix: Replace the AI's misleading "preparing ticket" response
+            // with a request for the customer's name, so the user isn't left waiting
+            const preparationPhrases = [
+              'سأقوم بإعداد تذكرة',
+              'إعداد تذكرة الدعم',
+              'يرجى الانتظار',
+              'prepare the support ticket',
+            ]
+            if (preparationPhrases.some(p => assistantMessage.includes(p))) {
+              console.log('BUG2 fix: Replacing misleading preparation response with name request')
+              // IMPORTANT: This text must NOT contain ticket offer patterns
+              // ('إنشاء تذكرة', 'تذكرة دعم', 'تذكرة' + '؟') or the history
+              // reconstruction will treat it as a new offer → infinite loop
+              assistantMessage = `لمتابعة طلبك، أحتاج إلى معرفة اسمك الكريم أولاً. ما هو اسمك من فضلك`
+            }
           }
         }
 
@@ -5338,6 +5740,16 @@ ${aiConfig ? buildChannelPromptAddition(aiConfig.channel) : ''}${features.struct
           .catch(err => console.error('Credential token tracking failed:', err))
       }
     }
+
+    // 12. Store assistant response (AFTER all post-processing so DB matches what user sees)
+    await supabase.rpc('store_chat_message', {
+      p_tenant_id: tenant_id,
+      p_session_id: currentSessionId,
+      p_role: 'assistant',
+      p_content: assistantMessage,
+      p_sources: sources.length > 0 ? sources : null,
+      p_channel: effectiveChannel,
+    })
 
     // Flow tracing: final summary
     flow.set('ticket', ticketSuggestion?.should_create_ticket ? 'yes' : 'no')

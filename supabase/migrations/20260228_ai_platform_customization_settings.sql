@@ -2523,9 +2523,9 @@ BEGIN
       content_filter_level_override = CASE WHEN p_settings ? 'contentFilterLevel' THEN EXCLUDED.content_filter_level_override ELSE tenant_ai_limits.content_filter_level_override END,
       auto_escalate_after_turns_override = CASE WHEN p_settings ? 'autoEscalateAfterTurns' THEN EXCLUDED.auto_escalate_after_turns_override ELSE tenant_ai_limits.auto_escalate_after_turns_override END,
       escalate_on_negative_sentiment_override = CASE WHEN p_settings ? 'escalateOnNegativeSentiment' THEN EXCLUDED.escalate_on_negative_sentiment_override ELSE tenant_ai_limits.escalate_on_negative_sentiment_override END,
-      ai_enabled = EXCLUDED.ai_enabled,
-      suspended_until = EXCLUDED.suspended_until,
-      suspension_reason = EXCLUDED.suspension_reason,
+      ai_enabled = CASE WHEN p_settings ? 'aiEnabled' THEN EXCLUDED.ai_enabled ELSE tenant_ai_limits.ai_enabled END,
+      suspended_until = CASE WHEN p_settings ? 'suspendedUntil' THEN EXCLUDED.suspended_until ELSE tenant_ai_limits.suspended_until END,
+      suspension_reason = CASE WHEN p_settings ? 'suspensionReason' THEN EXCLUDED.suspension_reason ELSE tenant_ai_limits.suspension_reason END,
       updated_by = p_user_id,
       updated_at = now()
     RETURNING id INTO v_result_id;
@@ -2708,9 +2708,9 @@ BEGIN
     content_filter_level_override = CASE WHEN p_settings ? 'contentFilterLevel' THEN EXCLUDED.content_filter_level_override ELSE tenant_ai_limits.content_filter_level_override END,
     auto_escalate_after_turns_override = CASE WHEN p_settings ? 'autoEscalateAfterTurns' THEN EXCLUDED.auto_escalate_after_turns_override ELSE tenant_ai_limits.auto_escalate_after_turns_override END,
     escalate_on_negative_sentiment_override = CASE WHEN p_settings ? 'escalateOnNegativeSentiment' THEN EXCLUDED.escalate_on_negative_sentiment_override ELSE tenant_ai_limits.escalate_on_negative_sentiment_override END,
-    ai_enabled = EXCLUDED.ai_enabled,
-    suspended_until = EXCLUDED.suspended_until,
-    suspension_reason = EXCLUDED.suspension_reason,
+    ai_enabled = CASE WHEN p_settings ? 'aiEnabled' THEN EXCLUDED.ai_enabled ELSE tenant_ai_limits.ai_enabled END,
+    suspended_until = CASE WHEN p_settings ? 'suspendedUntil' THEN EXCLUDED.suspended_until ELSE tenant_ai_limits.suspended_until END,
+    suspension_reason = CASE WHEN p_settings ? 'suspensionReason' THEN EXCLUDED.suspension_reason ELSE tenant_ai_limits.suspension_reason END,
     updated_by = p_user_id,
     updated_at = now()
   RETURNING id INTO v_result_id;

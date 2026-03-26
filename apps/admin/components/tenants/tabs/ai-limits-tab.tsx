@@ -282,6 +282,65 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
             .catch(() => {})
     }, [limits?.subscriptionTier])
 
+    // Cross-field consistency validation against merged effective values
+    const validateCrossFieldConsistency = (eff: Record<string, unknown>): string[] => {
+        const errors: string[] = []
+        const n = (v: unknown) => (v !== null && v !== undefined ? Number(v) : null)
+
+        const daily = n(eff.messagesPerDay)
+        const monthly = n(eff.messagesPerMonth)
+        const perMin = n(eff.messagesPerMinute)
+        const perHour = n(eff.messagesPerHour)
+        const recentKeep = n(eff.recentMessagesToKeep)
+        const maxHistory = n(eff.maxHistoryMessages)
+        const olderMsgs = n(eff.maxRelevantOlderMessages)
+        const simThreshold = n(eff.duplicateSimilarityThreshold)
+        const blockThreshold = n(eff.duplicateBlockThreshold)
+        const classTokens = n(eff.classificationMaxTokens)
+        const sumTokens = n(eff.summarizationMaxTokens)
+        const analysisTokens = n(eff.analysisMaxTokens)
+        const maxRespTokens = n(eff.maxResponseTokens)
+        const summaryChars = n(eff.summaryMaxChars)
+        const maxCtxChars = n(eff.maxContextChars)
+        const histCharsPerMsg = n(eff.maxHistoryCharsPerMessage)
+        const contactDaily = n(eff.contactMessagesPerDay)
+
+        if (daily !== null && monthly !== null && daily > monthly)
+            errors.push("الحد اليومي للرسائل لا يمكن أن يتجاوز الحد الشهري")
+
+        if (perMin !== null && perHour !== null && perMin > perHour)
+            errors.push("الحد في الدقيقة لا يمكن أن يتجاوز الحد في الساعة")
+
+        if (daily !== null && contactDaily !== null && contactDaily > daily)
+            errors.push("الحد اليومي لرسائل جهة الاتصال لا يمكن أن يتجاوز الحد اليومي الإجمالي")
+
+        if (recentKeep !== null && maxHistory !== null && recentKeep > maxHistory)
+            errors.push("عدد الرسائل الحديثة المحفوظة لا يمكن أن يتجاوز الحد الأقصى لرسائل التاريخ")
+
+        if (olderMsgs !== null && maxHistory !== null && olderMsgs > maxHistory)
+            errors.push("عدد الرسائل القديمة المرتبطة لا يمكن أن يتجاوز الحد الأقصى لرسائل التاريخ")
+
+        if (simThreshold !== null && blockThreshold !== null && simThreshold > blockThreshold)
+            errors.push("عتبة التشابه يجب أن تكون أقل من أو تساوي عتبة الحظر")
+
+        if (classTokens !== null && maxRespTokens !== null && classTokens > maxRespTokens)
+            errors.push("توكنات التصنيف لا يمكن أن تتجاوز الحد الأقصى لتوكنات الرد")
+
+        if (sumTokens !== null && maxRespTokens !== null && sumTokens > maxRespTokens)
+            errors.push("توكنات التلخيص لا يمكن أن تتجاوز الحد الأقصى لتوكنات الرد")
+
+        if (analysisTokens !== null && maxRespTokens !== null && analysisTokens > maxRespTokens)
+            errors.push("توكنات التحليل لا يمكن أن تتجاوز الحد الأقصى لتوكنات الرد")
+
+        if (summaryChars !== null && maxCtxChars !== null && summaryChars > maxCtxChars)
+            errors.push("الحد الأقصى لأحرف الملخص لا يمكن أن يتجاوز أقصى أحرف السياق")
+
+        if (histCharsPerMsg !== null && maxCtxChars !== null && histCharsPerMsg > maxCtxChars)
+            errors.push("الحد الأقصى لأحرف الرسالة في التاريخ لا يمكن أن يتجاوز أقصى أحرف السياق")
+
+        return errors
+    }
+
     const handleSave = async () => {
         // Extract only dirty (changed) fields to send as overrides
         const allValues = form.getValues()
@@ -291,13 +350,25 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
         }
         if (Object.keys(dirtyData).length === 0) return
 
-        // Validate dirty fields
+        // Validate individual field constraints
         const validation = tenantAiLimitsSchema.safeParse(dirtyData)
         if (!validation.success) {
             const firstError = validation.error.errors[0]
             toast({
                 title: "خطأ في التحقق",
                 description: `${firstError.path.join('.')}: ${firstError.message}`,
+                variant: "destructive",
+            })
+            return
+        }
+
+        // Validate cross-field consistency against merged effective values (dirty + server)
+        const effectiveValues = { ...(limits as unknown as Record<string, unknown>), ...dirtyData }
+        const consistencyErrors = validateCrossFieldConsistency(effectiveValues)
+        if (consistencyErrors.length > 0) {
+            toast({
+                title: "قيم غير متسقة",
+                description: consistencyErrors.join(" | "),
                 variant: "destructive",
             })
             return

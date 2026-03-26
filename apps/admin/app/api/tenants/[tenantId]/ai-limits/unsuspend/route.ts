@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSupabaseAdminClient } from "@/lib/supabase"
 import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const POST = withPermissionCheck(
@@ -7,15 +6,17 @@ export const POST = withPermissionCheck(
     async (request: NextRequest, context) => {
         try {
             const { tenantId } = await context.params
-            const supabase = createSupabaseAdminClient()
+            const supabase = context.supabase
 
-            const { error } = await supabase
-                .from("tenant_ai_limits")
-                .update({
-                    suspended_until: null,
-                    suspension_reason: null,
-                })
-                .eq("tenant_id", tenantId)
+            // Use RPC to clear suspension (upsert ensures row exists)
+            const { data, error } = await supabase.rpc("manage_tenant_ai_limits", {
+                p_tenant_id: tenantId,
+                p_settings: {
+                    suspendedUntil: null,
+                    suspensionReason: null,
+                },
+                p_user_id: context.admin?.auth_user_id || null,
+            })
 
             if (error) {
                 console.error("Error unsuspending AI:", error)
@@ -28,6 +29,7 @@ export const POST = withPermissionCheck(
             return NextResponse.json({
                 success: true,
                 message: "AI unsuspended successfully",
+                limits: data?.limits,
             })
         } catch (error) {
             console.error("AI unsuspend error:", error)
