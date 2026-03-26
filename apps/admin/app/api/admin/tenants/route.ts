@@ -24,6 +24,7 @@ const createTenantSchema = z.object({
   plan: z.string().min(1).max(50),
   owner_email: z.string().email(),
   owner_name: z.string().min(2).max(100),
+  owner_password: z.string().min(6).max(100).optional(),
   company_size: z.string().optional(),
   industry: z.string().optional(),
   template_id: z.string().uuid().optional(),
@@ -137,14 +138,26 @@ export const POST = withPermissionCheck(
         ownerUserId = existingUser.id
       } else {
         // Create new auth user for tenant owner
-        const { data: newUser, error: createUserError } = await adminSupabase.auth.admin.createUser({
+        const createUserData: {
+          email: string
+          password?: string
+          user_metadata: { name: string; role: string }
+          email_confirm: true
+        } = {
           email: validatedData.owner_email,
           user_metadata: {
             name: validatedData.owner_name,
             role: 'support_manager'
           },
           email_confirm: true
-        })
+        }
+        
+        // Add password if provided
+        if (validatedData.owner_password) {
+          createUserData.password = validatedData.owner_password
+        }
+        
+        const { data: newUser, error: createUserError } = await adminSupabase.auth.admin.createUser(createUserData)
 
         if (createUserError || !newUser.user) {
           console.error('Error creating owner user:', createUserError)

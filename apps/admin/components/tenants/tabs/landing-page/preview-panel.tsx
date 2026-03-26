@@ -191,7 +191,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                             src={previewUrl}
                             className="w-full h-full border-0"
                             onLoad={handleIframeLoad}
-                            title="معاينة الصفحة المقصودة"
+                            title="معاينة الموقع الإلكتروني"
                         />
                     </div>
                 </div>

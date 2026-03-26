@@ -10,7 +10,7 @@ interface RouteParams {
 
 /**
  * GET /api/admin/tenants/[id]/teams/[teamId]/members
- * Returns team members with their real stats from database
+ * Returns team members from junction table with their real stats from database
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
@@ -35,21 +35,18 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             )
         }
 
-        // Use admin client to call RPC
         const adminSupabase = createSupabaseAdminClient()
 
-        // Get all users from tenant
-        const { data, error } = await adminSupabase.rpc('admin_get_tenant_users', {
+        // NEW: Use admin_get_team_members RPC to fetch from junction table
+        const { data, error } = await adminSupabase.rpc('admin_get_team_members', {
             tenant_id_param: tenantId,
+            team_id_param: teamId,
             limit_param: 200,
-            offset_param: 0,
-            search_param: null,
-            role_filter: null,
-            status_filter: null,
+            offset_param: 0
         })
 
         if (error) {
-            console.error('Error fetching tenant users:', error)
+            console.error('Error fetching team members:', error)
             return NextResponse.json(
                 { error: 'Failed to fetch team members', details: error.message },
                 { status: 500 }
@@ -58,18 +55,14 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
         if (!data || !data.success) {
             return NextResponse.json(
-                { error: data?.error || 'Failed to fetch users' },
+                { error: data?.error || 'Failed to fetch team members' },
                 { status: 404 }
             )
         }
 
-        // Filter users by team_id
-        const allUsers = data.users || []
-        const teamMembers = allUsers.filter((user: { team_id: string | null }) => user.team_id === teamId)
-
         // Fetch real stats for each team member
         const membersWithStats = await Promise.all(
-            teamMembers.map(async (member: { id: string; team_id: string | null; full_name?: string; email?: string; avatar_url?: string; role?: string; status?: string; district_id?: string; district_name?: string; is_active?: boolean }) => {
+            (data.members || []).map(async (member: { id: string; full_name?: string; email?: string; avatar_url?: string; role?: string; is_active?: boolean; role_in_team?: string; is_primary_manager?: boolean; district_id?: string }) => {
                 try {
                     // Get agent dashboard stats for real ticket counts
                     const { data: statsData, error: statsError } = await adminSupabase.rpc(
@@ -80,13 +73,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                         }
                     )
 
-                    // Parse stats - the function returns JSON with ticket counts
+                    // Parse stats
                     let assignedCount = 0
                     let resolvedCount = 0
                     let avgResponseMinutes = 0
 
                     if (!statsError && statsData) {
-                        // Stats from get_agent_dashboard_stats
                         assignedCount = statsData.assigned_tickets || 0
                         resolvedCount = (statsData.resolved_today || 0) + (statsData.resolved_this_week || 0)
                         avgResponseMinutes = statsData.avg_response_time_minutes || 0
@@ -98,9 +90,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                         assigned_tickets_count: assignedCount,
                         resolved_tickets_count: resolvedCount,
                         avg_response_minutes: avgResponseMinutes,
-                        // NEW: District info from admin_get_tenant_users
                         district_id: member.district_id || null,
-                        district_name: member.district_name || null,
                         // Status is not tracked in database currently
                         status: member.is_active ? 'offline' : 'offline'
                     }
@@ -112,9 +102,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                         assigned_tickets_count: 0,
                         resolved_tickets_count: 0,
                         avg_response_minutes: 0,
-                        // NEW: District info
                         district_id: member.district_id || null,
-                        district_name: member.district_name || null,
                         status: 'offline'
                     }
                 }
@@ -138,16 +126,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
 /**
  * POST /api/admin/tenants/[id]/teams/[teamId]/members
- * Add users to a team by updating their team_id
- * Body: { user_ids: string[] }
+ * Add users to a team using junction table
+ * Body: { 
+ *   user_ids: string[], 
+ *   role_in_team?: 'manager' | 'agent',
+ *   is_primary_manager?: boolean  // Only applies if role_in_team is 'manager'
+ * }
  * 
- * Validation: Only ONE manager allowed per team
+ * Supports multiple managers per team via junction table
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
     try {
         const { id: tenantId, teamId } = await params
         const body = await request.json()
-        const { user_ids } = body
+        const { user_ids, role_in_team = 'agent', is_primary_manager = false } = body
 
         if (!Array.isArray(user_ids) || user_ids.length === 0) {
             return NextResponse.json(
@@ -177,61 +169,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         }
 
         const adminSupabase = createSupabaseAdminClient()
-
-        // Get users being added to check their roles
-        const { data: usersData } = await adminSupabase.rpc('admin_get_tenant_users', {
-            tenant_id_param: tenantId,
-            limit_param: 200,
-            offset_param: 0,
-            search_param: null,
-            role_filter: null,
-            status_filter: null,
-        })
-
-        const allUsers = usersData?.users || []
-        type UserRecord = { id: string; team_id: string | null; role: string; is_active: boolean; full_name?: string; email?: string }
-        const usersToAdd = allUsers.filter((u: UserRecord) => user_ids.includes(u.id))
-        const managersToAdd = usersToAdd.filter((u: UserRecord) => u.role === 'support_manager' && u.is_active)
-
-        // If adding a manager, check if team already has one
-        if (managersToAdd.length > 0) {
-            const teamMembers = allUsers.filter((u: UserRecord) => u.team_id === teamId)
-            const existingManager = teamMembers.find((u: UserRecord) =>
-                u.role === 'support_manager' &&
-                u.is_active &&
-                !user_ids.includes(u.id)
-            )
-
-            if (existingManager) {
-                return NextResponse.json(
-                    {
-                        error: `هذا الفريق لديه مدير بالفعل (${existingManager.full_name || existingManager.email})`,
-                        hint: 'يمكنك إلغاء تفعيل المدير الحالي أولاً أو اختيار فريق آخر'
-                    },
-                    { status: 400 }
-                )
-            }
-
-            // Also check if adding multiple managers at once
-            if (managersToAdd.length > 1) {
-                return NextResponse.json(
-                    {
-                        error: 'لا يمكن إضافة أكثر من مدير واحد للفريق',
-                        hint: 'يرجى اختيار مدير واحد فقط'
-                    },
-                    { status: 400 }
-                )
-            }
-        }
-
         const results = []
 
-        // Update each user's team_id using the existing admin_update_tenant_user function
+        // NEW: Use admin_add_team_member RPC for each user
         for (const userId of user_ids) {
-            const { data, error } = await adminSupabase.rpc('admin_update_tenant_user', {
+            const { data, error } = await adminSupabase.rpc('admin_add_team_member', {
                 tenant_id_param: tenantId,
+                team_id_param: teamId,
                 user_id_param: userId,
-                user_data: { team_id: teamId }
+                role_in_team_param: role_in_team,
+                is_primary_manager_param: is_primary_manager
             })
 
             if (error) {
@@ -240,38 +187,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             } else if (!data?.success) {
                 results.push({ userId, success: false, error: data?.error })
             } else {
-                results.push({ userId, success: true })
-            }
-        }
-
-        // If a manager was successfully added, also set them as teams.manager_id
-        if (managersToAdd.length === 1) {
-            const managerUserId = managersToAdd[0].id
-            const managerResult = results.find(r => r.userId === managerUserId && r.success)
-
-            if (managerResult) {
-                // Update team's manager_id to this manager
-                const { error: teamUpdateError } = await adminSupabase.rpc('admin_update_tenant_team', {
-                    tenant_id_param: tenantId,
-                    team_id_param: teamId,
-                    team_data: { manager_id: managerUserId }
+                results.push({ 
+                    userId, 
+                    success: true,
+                    role_in_team: data?.role_in_team,
+                    is_primary_manager: data?.is_primary_manager,
+                    warning: data?.warning,
+                    replaced_primary_manager: data?.replaced_primary_manager
                 })
-
-                if (teamUpdateError) {
-                    console.error('Failed to update team manager_id:', teamUpdateError)
-                    // Don't fail the request, the user was added to team
-                } else {
-                    console.log(`✅ Set manager_id for team ${teamId} to ${managerUserId}`)
-                }
             }
         }
 
         const successCount = results.filter(r => r.success).length
 
+        const warnings = results.filter(r => r.warning).map(r => r.warning)
+
         return NextResponse.json({
             success: true,
             added_count: successCount,
             message: `${successCount} member(s) added to team`,
+            warnings: warnings.length > 0 ? warnings : undefined,
             results
         })
 
@@ -285,13 +220,107 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 }
 
 /**
+ * PATCH /api/admin/tenants/[id]/teams/[teamId]/members
+ * Update a member's role in the team
+ * Body: { 
+ *   user_id: string,
+ *   role_in_team: 'manager' | 'agent',
+ *   is_primary_manager?: boolean  // Only applies if role_in_team is 'manager'
+ * }
+ */
+export async function PATCH(request: NextRequest, { params }: RouteParams) {
+    try {
+        const { id: tenantId, teamId } = await params
+        const body = await request.json()
+        const { user_id, role_in_team, is_primary_manager = false } = body
+
+        if (!user_id) {
+            return NextResponse.json(
+                { error: 'user_id is required' },
+                { status: 400 }
+            )
+        }
+
+        if (!role_in_team || !['manager', 'agent'].includes(role_in_team)) {
+            return NextResponse.json(
+                { error: 'role_in_team must be manager or agent' },
+                { status: 400 }
+            )
+        }
+
+        const supabase = createSupabaseRouteHandlerClient()
+
+        // Check authentication
+        const { data: { session }, error: authError } = await supabase.auth.getSession()
+        if (authError || !session) {
+            return NextResponse.json(
+                { error: 'Unauthorized' },
+                { status: 401 }
+            )
+        }
+
+        // Verify user has admin access
+        const userRole = session.user.user_metadata?.role || session.user.app_metadata?.role
+        if (!['system_admin', 'support_manager'].includes(userRole)) {
+            return NextResponse.json(
+                { error: 'Forbidden: Insufficient permissions' },
+                { status: 403 }
+            )
+        }
+
+        const adminSupabase = createSupabaseAdminClient()
+
+        // NEW: Use admin_update_team_member RPC
+        const { data, error } = await adminSupabase.rpc('admin_update_team_member', {
+            tenant_id_param: tenantId,
+            team_id_param: teamId,
+            user_id_param: user_id,
+            role_in_team_param: role_in_team,
+            is_primary_manager_param: is_primary_manager && role_in_team === 'manager'
+        })
+
+        if (error) {
+            console.error('Error updating team member:', error)
+            return NextResponse.json(
+                { error: error.message || 'Failed to update team member' },
+                { status: 500 }
+            )
+        }
+
+        if (!data?.success) {
+            console.error('RPC returned error:', data)
+            return NextResponse.json(
+                { error: data?.error || 'Failed to update team member', details: data },
+                { status: 400 }
+            )
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: 'Member role updated',
+            role_in_team: data?.role_in_team,
+            is_primary_manager: data?.is_primary_manager,
+            warning: data?.warning,
+            replaced_primary_manager: data?.replaced_primary_manager
+        })
+
+    } catch (error) {
+        console.error('Unexpected error:', error)
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+}
+
+/**
  * DELETE /api/admin/tenants/[id]/teams/[teamId]/members
- * Remove a user from a team by setting team_id to null
+ * Remove a user from a team using junction table
  * Body: { user_id: string }
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
     try {
-        const { id: tenantId } = await params
+        const { id: tenantId, teamId } = await params
         const body = await request.json()
         const { user_id } = body
 
@@ -324,11 +353,11 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
         const adminSupabase = createSupabaseAdminClient()
 
-        // Remove user from team by setting team_id to null
-        const { data, error } = await adminSupabase.rpc('admin_update_tenant_user', {
+        // NEW: Use admin_remove_team_member RPC
+        const { data, error } = await adminSupabase.rpc('admin_remove_team_member', {
             tenant_id_param: tenantId,
-            user_id_param: user_id,
-            user_data: { team_id: null }
+            team_id_param: teamId,
+            user_id_param: user_id
         })
 
         if (error) {
@@ -348,7 +377,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
         return NextResponse.json({
             success: true,
-            message: 'Member removed from team'
+            message: 'Member removed from team',
+            was_primary_manager: data?.was_primary_manager
         })
 
     } catch (error) {

@@ -32,9 +32,6 @@ interface TenantsContentProps {
   initialTenants: Tenant[]
 }
 
-// Test tenant subdomains to filter out from the list and stats
-const TEST_TENANT_SUBDOMAINS = ['ather', 'example', 'taiz', 'binameen', 'nojomarwa',"athr","betacompany","test123123"]
-
 interface TierMeta {
   tier: string
   displayName: string
@@ -54,11 +51,6 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants)
   const [tierList, setTierList] = useState<TierMeta[]>([])
 
-  // Filter out test tenants from the list
-  const filteredTenants = useMemo(() => 
-    tenants.filter(t => !TEST_TENANT_SUBDOMAINS.includes(t.subdomain)),
-    [tenants]
-  )
   const [loading, setLoading] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
 
@@ -83,6 +75,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
     subdomain: '',
     owner_email: '',
     owner_name: '',
+    owner_password: '',
     subscription_tier: 'basic',
     company_size: '',
     industry: '',
@@ -120,6 +113,12 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
       minLength: 2,
       maxLength: 100,
       label: 'اسم المالك',
+    },
+    owner_password: {
+      required: false,
+      minLength: 6,
+      maxLength: 100,
+      label: 'كلمة مرور المالك',
     },
   }
 
@@ -212,6 +211,11 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
     }
   }, [query, statusFilter, planFilter])
 
+  // Trigger fetch when filters or search query changes
+  useEffect(() => {
+    fetchTenants()
+  }, [query, statusFilter, planFilter, fetchTenants])
+
   const handleSearch = useCallback(() => {
     fetchTenants()
   }, [fetchTenants])
@@ -283,7 +287,8 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
         subdomain: '',
         owner_email: '',
         owner_name: '',
-        subscription_tier: 'basic',
+        owner_password: '',
+        subscription_tier: 'pro',
         company_size: '',
         industry: '',
         template_id: undefined,
@@ -306,21 +311,21 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const stats = useMemo(() => [
     {
       title: 'إجمالي المستأجرين',
-      value: filteredTenants.length.toString(),
-      delta: `${filteredTenants.filter(t => t.status === 'active').length} نشط`,
+      value: tenants.length.toString(),
+      delta: `${tenants.filter(t => t.status === 'active').length} نشط`,
     },
     {
       title: 'إجمالي المستخدمين',
-      value: filteredTenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
+      value: tenants.reduce((sum, t) => sum + (t.user_count || 0), 0).toString(),
       delta: 'عبر جميع المستأجرين',
     },
     // Dynamic tier stats from DB
     ...tierList.map(tier => ({
       title: tier.displayNameAr,
-      value: filteredTenants.filter(t => t.subscription_tier === tier.tier).length.toString(),
+      value: tenants.filter(t => t.subscription_tier === tier.tier).length.toString(),
       delta: tier.displayName,
     })),
-  ], [filteredTenants, tierList])
+  ], [tenants, tierList])
 
   return (
     <>
@@ -376,7 +381,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                 <SelectField
                   label=""
                   value={statusFilter}
-                  onValueChange={(v) => { setStatusFilter(v); setTimeout(fetchTenants, 100) }}
+                  onValueChange={setStatusFilter}
                   placeholder="Status"
                   className="w-[130px]"
                 >
@@ -390,7 +395,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                 <SelectField
                   label=""
                   value={planFilter}
-                  onValueChange={(v) => { setPlanFilter(v); setTimeout(fetchTenants, 100) }}
+                  onValueChange={setPlanFilter}
                   placeholder="Plan"
                   className="w-[130px]"
                 >
@@ -426,7 +431,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             </div>
           ) : (
-            <TenantsTable data={filteredTenants} onUpdate={fetchTenants} tierList={tierList} />
+            <TenantsTable data={tenants} onUpdate={fetchTenants} tierList={tierList} />
           )}
         </section>
       </div>
@@ -520,6 +525,29 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               </div>
             </div>
 
+            {/* Password field - optional */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1">
+                <Input
+                  label="كلمة مرور المالك (اختياري)"
+                  type="password"
+                  placeholder="6 أحرف على الأقل"
+                  value={createFormData.owner_password}
+                  onChange={(e) =>
+                    setCreateFormData({ ...createFormData, owner_password: e.target.value })
+                  }
+                  onBlur={() => handleFieldBlur('owner_password')}
+                  className={touched.owner_password && formErrors.owner_password ? 'border-destructive focus:ring-destructive' : ''}
+                />
+                {touched.owner_password && formErrors.owner_password && (
+                  <p className="text-xs text-destructive">{formErrors.owner_password}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  إذا لم تدخل كلمة مرور، سيتم إرسال رابط إعادة تعيين كلمة المرور للبريد الإلكتروني
+                </p>
+              </div>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-3">
               <SelectField
                 label="فئة الاشتراك"
@@ -543,7 +571,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               />
 
               <Input
-                label="الصناعة (اختياري)"
+                label="المجال (اختياري)"
                 placeholder="التكنولوجيا"
                 value={createFormData.industry}
                 onChange={(e) =>
@@ -572,6 +600,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   subdomain: '',
                   owner_email: '',
                   owner_name: '',
+                  owner_password: '',
                   subscription_tier: 'pro',
                   company_size: '',
                   industry: '',

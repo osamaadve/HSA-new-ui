@@ -38,7 +38,7 @@ const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
     search: z.string().nullish(),
-    status: z.coerce.boolean().nullish(),
+    status: z.enum(['true', 'false']).nullish(),
 })
 
 /**
@@ -82,7 +82,7 @@ export const GET = withPermissionCheck(
             limit_param: queryParams.limit,
             offset_param: queryParams.offset,
             search_param: queryParams.search || null,
-            status_filter: queryParams.status ?? null,
+            status_filter: queryParams.status === 'true' ? true : queryParams.status === 'false' ? false : null,
         })
         
         if (error) {

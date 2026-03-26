@@ -243,7 +243,7 @@ export function ExportImport({ configId, tenantId, onImport }: ExportImportProps
                     <DialogHeader>
                         <DialogTitle>نسخ الصفحة</DialogTitle>
                         <DialogDescription>
-                            إنشاء نسخة جديدة من الصفحة المقصودة الحالية
+                            إنشاء نسخة جديدة من الموقع الإلكتروني الحالية
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">

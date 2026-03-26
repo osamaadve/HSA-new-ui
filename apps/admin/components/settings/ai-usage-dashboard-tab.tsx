@@ -57,6 +57,7 @@ import {
     Activity,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
+import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -199,6 +200,7 @@ interface TierMeta {
 
 export function AIUsageDashboardTab() {
     const { toast } = useToast()
+    const { hasPermission } = useAdminPermissions()
     const [loadingStats, setLoadingStats] = useState(true)
     const [loadingWarnings, setLoadingWarnings] = useState(true)
     const [loadingTenants, setLoadingTenants] = useState(true)
@@ -207,6 +209,12 @@ export function AIUsageDashboardTab() {
     const [tenants, setTenants] = useState<TenantUsage[]>([])
     const [tenantTotal, setTenantTotal] = useState(0)
     const [tierList, setTierList] = useState<TierMeta[]>([])
+
+    // Permission checks for quick links
+    const canViewAiSettings = hasPermission('tenant_settings.ai_settings_view') || hasPermission('tenant_settings.ai_settings_edit')
+    const canViewAiLimits = hasPermission('tenant_settings.ai_limits_view') || hasPermission('tenant_settings.ai_limits_edit')
+    const canViewAiCredentials = hasPermission('tenant_settings.ai_credentials_view') || hasPermission('tenant_settings.ai_credentials_edit')
+    const canViewTenant = hasPermission('tenants.view') || hasPermission('tenants.edit')
 
     // Filters & sorting
     const [search, setSearch] = useState("")
@@ -502,12 +510,16 @@ export function AIUsageDashboardTab() {
                                             <AlertCircle className="h-4 w-4 text-blue-500 shrink-0" />
                                         )}
                                         <div>
-                                            <Link
-                                                href={`/tenants/${w.tenantId}`}
-                                                className="font-medium hover:underline"
-                                            >
-                                                {w.tenantName}
-                                            </Link>
+                                            {canViewTenant ? (
+                                                <Link
+                                                    href={`/tenants/${w.tenantId}`}
+                                                    className="font-medium hover:underline"
+                                                >
+                                                    {w.tenantName}
+                                                </Link>
+                                            ) : (
+                                                <span className="font-medium">{w.tenantName}</span>
+                                            )}
                                             <span className="text-xs text-muted-foreground mr-2">
                                                 ({WARNING_TYPE_LABELS[w.warningType] || w.warningType})
                                             </span>
@@ -533,11 +545,15 @@ export function AIUsageDashboardTab() {
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <Link href={`/tenants/${w.tenantId}`}>
-                                                        <ExternalLink className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                                                    </Link>
+                                                    {canViewTenant ? (
+                                                        <Link href={`/tenants/${w.tenantId}`}>
+                                                            <ExternalLink className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                                                        </Link>
+                                                    ) : (
+                                                        <ExternalLink className="h-3 w-3 text-muted-foreground opacity-50" />
+                                                    )}
                                                 </TooltipTrigger>
-                                                <TooltipContent>فتح إعدادات المستأجر</TooltipContent>
+                                                {canViewTenant && <TooltipContent>فتح إعدادات المستأجر</TooltipContent>}
                                             </Tooltip>
                                         </TooltipProvider>
                                     </div>
@@ -648,9 +664,13 @@ export function AIUsageDashboardTab() {
                                                 {/* Tenant name */}
                                                 <TableCell>
                                                     <div>
-                                                        <Link href={`/tenants/${t.tenantId}`} className="font-medium hover:underline">
-                                                            {t.tenantName}
-                                                        </Link>
+                                                        {canViewTenant ? (
+                                                            <Link href={`/tenants/${t.tenantId}`} className="font-medium hover:underline">
+                                                                {t.tenantName}
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="font-medium">{t.tenantName}</span>
+                                                        )}
                                                         <div className="text-xs text-muted-foreground">{t.subdomain}</div>
                                                     </div>
                                                 </TableCell>
@@ -724,42 +744,51 @@ export function AIUsageDashboardTab() {
                                                 {/* Actions */}
                                                 <TableCell className="text-center">
                                                     <div className="flex items-center justify-center gap-1">
-                                                        <TooltipProvider>
-                                                            <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                    <Link href={`/tenants/${t.tenantId}?tab=ai-settings`}>
-                                                                        <Button variant="ghost" size="icon" className="h-7 w-7">
-                                                                            <Settings2 className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                    </Link>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>إعدادات AI</TooltipContent>
-                                                            </Tooltip>
-                                                        </TooltipProvider>
-                                                        <TooltipProvider>
-                                                            <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                    <Link href={`/tenants/${t.tenantId}?tab=ai-limits`}>
-                                                                        <Button variant="ghost" size="icon" className="h-7 w-7">
-                                                                            <Shield className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                    </Link>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>حدود AI</TooltipContent>
-                                                            </Tooltip>
-                                                        </TooltipProvider>
-                                                        <TooltipProvider>
-                                                            <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                    <Link href={`/tenants/${t.tenantId}?tab=ai-credentials`}>
-                                                                        <Button variant="ghost" size="icon" className="h-7 w-7">
-                                                                            <Key className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                    </Link>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>مفاتيح API</TooltipContent>
-                                                            </Tooltip>
-                                                        </TooltipProvider>
+                                                        {canViewAiSettings && (
+                                                            <TooltipProvider>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Link href={`/tenants/${t.tenantId}?tab=ai-settings`}>
+                                                                            <Button variant="ghost" size="icon" className="h-7 w-7">
+                                                                                <Settings2 className="h-3.5 w-3.5" />
+                                                                            </Button>
+                                                                        </Link>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>إعدادات AI</TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        )}
+                                                        {canViewAiLimits && (
+                                                            <TooltipProvider>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Link href={`/tenants/${t.tenantId}?tab=ai-limits`}>
+                                                                            <Button variant="ghost" size="icon" className="h-7 w-7">
+                                                                                <Shield className="h-3.5 w-3.5" />
+                                                                            </Button>
+                                                                        </Link>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>حدود AI</TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        )}
+                                                        {canViewAiCredentials && (
+                                                            <TooltipProvider>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <Link href={`/tenants/${t.tenantId}?tab=ai-credentials`}>
+                                                                            <Button variant="ghost" size="icon" className="h-7 w-7">
+                                                                                <Key className="h-3.5 w-3.5" />
+                                                                            </Button>
+                                                                        </Link>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>مفاتيح API</TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        )}
+                                                        {!canViewAiSettings && !canViewAiLimits && !canViewAiCredentials && (
+                                                            <span className="text-xs text-muted-foreground">-</span>
+                                                        )}
                                                     </div>
                                                 </TableCell>
                                             </TableRow>

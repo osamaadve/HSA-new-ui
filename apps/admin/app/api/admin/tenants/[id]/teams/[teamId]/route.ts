@@ -94,6 +94,24 @@ export const PATCH = withSystemAdminContext(async (request: NextRequest, context
 
         const supabase = createSupabaseAdminClient()
 
+        // If manager_id is being changed, add new manager to team_members first
+        if (validated.manager_id) {
+            const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
+                tenant_id_param: tenantId,
+                team_id_param: teamId,
+                user_id_param: validated.manager_id,
+                role_in_team_param: 'manager',
+                is_primary_manager_param: true  // Manager set via team update is primary
+            })
+
+            if (addError) {
+                console.error('❌ Error adding manager to team_members:', addError)
+                // Continue with team update even if this fails - the RPC will handle validation
+            } else if (addResult?.success) {
+                console.log('✅ Manager added to team_members:', { manager_id: validated.manager_id })
+            }
+        }
+
         const { data, error } = await supabase.rpc('admin_update_tenant_team', {
             tenant_id_param: tenantId,
             team_id_param: teamId,

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Plus, MoreHorizontal, Users, Ticket, X, ChevronLeft, Folder, User, Loader2, Clock, CheckCircle } from "lucide-react"
+import { Plus, MoreHorizontal, Users, Ticket, X, ChevronLeft, Folder, Loader2, Clock, CheckCircle, Edit3, UserMinus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -18,6 +18,7 @@ import { Tenant, TenantTeam } from "@/lib/types/tenant"
 import { CreateTeamModal } from "../create-team-modal"
 import { EditTeamModal } from "../edit-team-modal"
 import { AddTeamMembersModal } from "../add-team-members-modal"
+import { UpdateMemberRoleModal } from "../update-member-role-modal"
 import { Input } from "@/components/ui/input"
 import {
     Select,
@@ -43,6 +44,8 @@ interface TeamMember {
     resolved_tickets_count?: number
     avg_response_minutes?: number
     status?: 'online' | 'offline' | 'busy'
+    is_primary_manager?: boolean
+    role_in_team?: string
 }
 
 interface TeamManagementTabProps {
@@ -61,6 +64,9 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     const [addMembersModalOpen, setAddMembersModalOpen] = useState(false)
     const [selectedTeam, setSelectedTeam] = useState<TenantTeam | null>(null)
     const [teamForMembers, setTeamForMembers] = useState<TenantTeam | null>(null)
+    const [updateRoleModalOpen, setUpdateRoleModalOpen] = useState(false)
+    const [memberForRoleUpdate, setMemberForRoleUpdate] = useState<TeamMember | null>(null)
+    const [teamForRoleUpdate, setTeamForRoleUpdate] = useState<string | null>(null)
 
     // Tree state
     const [expandedTeams, setExpandedTeams] = useState<Set<string>>(new Set())
@@ -109,8 +115,8 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
     }
 
     // Lazy load members for a team
-    const loadTeamMembers = async (teamId: string) => {
-        if (teamMembers[teamId]) return // Already loaded
+    const loadTeamMembers = async (teamId: string, forceRefresh = false) => {
+        if (!forceRefresh && teamMembers[teamId]) return // Already loaded
 
         setLoadingMembers(prev => new Set(prev).add(teamId))
         try {
@@ -225,19 +231,41 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                 description: "تمت إزالة العضو من الفريق"
             })
 
-            // Update local state
-            setTeamMembers(prev => ({
-                ...prev,
-                [teamId]: (prev[teamId] || []).filter(m => m.id !== memberId)
-            }))
+            // Clear cache and reload members for this team
+            setTeamMembers(prev => {
+                const next = { ...prev }
+                delete next[teamId]
+                return next
+            })
+            await loadTeamMembers(teamId, true)
             fetchTeams() // Refresh team counts
-        } catch (error) {
+        } catch {
             toast({
                 title: "خطأ",
                 description: "فشل إزالة العضو",
                 variant: "destructive"
             })
         }
+    }
+
+    const handleUpdateRole = (teamId: string, member: TeamMember) => {
+        setTeamForRoleUpdate(teamId)
+        setMemberForRoleUpdate(member)
+        setUpdateRoleModalOpen(true)
+    }
+
+    const handleRoleUpdateSuccess = async () => {
+        // Capture IDs before clearing modal state
+        const teamId = teamForRoleUpdate
+        if (teamId) {
+            setTeamMembers(prev => {
+                const next = { ...prev }
+                delete next[teamId]
+                return next
+            })
+            await loadTeamMembers(teamId, true)
+        }
+        fetchTeams()
     }
 
     const getInitials = (name: string) => {
@@ -262,9 +290,18 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
 
     const getRoleLabel = (role: string) => {
         switch (role) {
-            case 'support_manager': return 'مدير'
-            case 'support_agent': return 'وكيل'
+            case 'support_manager': return 'مدير النظام'
+            case 'support_agent': return 'وكيل دعم'
             case 'customer': return 'عميل'
+            default: return role
+        }
+    }
+
+    const getTeamRoleLabel = (role: string) => {
+        switch (role) {
+            case 'manager': return 'مدير الفريق'
+            case 'agent': return 'وكيل الفريق'
+            case 'member': return 'عضو الفريق'
             default: return role
         }
     }
@@ -295,14 +332,14 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                     />
                 </div>
                 <Select value={statusFilter} onValueChange={(value) => {
-                    setStatusFilter(value)
+                    setStatusFilter(value === "all" ? "" : value)
                     setPage(1)
                 }}>
                     <SelectTrigger className="w-[180px]">
                         <SelectValue placeholder="تصفية بالحالة" />
                     </SelectTrigger>
                     <SelectContent>
-                        <SelectItem value=" ">جميع الحالات</SelectItem>
+                        <SelectItem value="all">جميع الحالات</SelectItem>
                         <SelectItem value="true">نشط</SelectItem>
                         <SelectItem value="false">غير نشط</SelectItem>
                     </SelectContent>
@@ -363,18 +400,18 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
 
                                         <div className={cn(
                                             "p-2 rounded-lg shrink-0",
-                                            team.manager_id ? "bg-primary/10" : "bg-amber-500/20"
+                                            team.has_manager ? "bg-primary/10" : "bg-amber-500/20"
                                         )}>
                                             <Folder className={cn(
                                                 "h-4 w-4",
-                                                team.manager_id ? "text-primary" : "text-amber-600"
+                                                team.has_manager ? "text-primary" : "text-amber-600"
                                             )} />
                                         </div>
 
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
                                                 <span className="font-medium truncate">{team.name}</span>
-                                                {!team.manager_id && (
+                                                {!team.has_manager && (
                                                     <Badge variant="outline" className="text-amber-600 border-amber-400 bg-amber-50 text-xs">
                                                         بدون مدير
                                                     </Badge>
@@ -489,6 +526,24 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                         غير نشط
                                                                     </Badge>
                                                                 )}
+                                                                {member.is_primary_manager && (
+                                                                    <Badge variant="default" className="text-xs bg-amber-500 hover:bg-amber-600">
+                                                                        مدير رئيسي للفريق
+                                                                    </Badge>
+                                                                )}
+                                                                {member.role_in_team && (
+                                                                    <Badge 
+                                                                        variant="outline" 
+                                                                        className={cn(
+                                                                            "text-xs",
+                                                                            member.role_in_team === 'manager' && "border-amber-400 text-amber-600",
+                                                                            member.role_in_team === 'agent' && "border-blue-400 text-blue-600",
+                                                                            member.role_in_team === 'member' && "border-gray-400 text-gray-600"
+                                                                        )}
+                                                                    >
+                                                                        {getTeamRoleLabel(member.role_in_team)}
+                                                                    </Badge>
+                                                                )}
                                                             </div>
                                                             <p className="text-xs text-muted-foreground truncate">
                                                                 {member.email}
@@ -535,9 +590,16 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuSeparator />
                                                                 <DropdownMenuItem
+                                                                    onClick={() => handleUpdateRole(team.id, member)}
+                                                                >
+                                                                    <Edit3 className="h-4 w-4 ml-2" />
+                                                                    تحديث الدور
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
                                                                     className="text-red-600"
                                                                     onClick={() => handleRemoveMember(team.id, member.id)}
                                                                 >
+                                                                    <UserMinus className="h-4 w-4 ml-2" />
                                                                     إزالة من الفريق
                                                                 </DropdownMenuItem>
                                                             </DropdownMenuContent>
@@ -605,18 +667,36 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                         setAddMembersModalOpen(open)
                         if (!open) setTeamForMembers(null)
                     }}
-                    onSuccess={() => {
-                        // Refresh members for this team
-                        if (teamForMembers) {
+                    onSuccess={async () => {
+                        // Capture team ID before modal closes
+                        const teamId = teamForMembers?.id
+                        if (teamId) {
                             setTeamMembers(prev => {
                                 const next = { ...prev }
-                                delete next[teamForMembers.id]
+                                delete next[teamId]
                                 return next
                             })
-                            loadTeamMembers(teamForMembers.id)
+                            await loadTeamMembers(teamId, true)
                         }
                         fetchTeams()
                     }}
+                />
+            )}
+
+            {memberForRoleUpdate && teamForRoleUpdate && (
+                <UpdateMemberRoleModal
+                    tenant={tenant}
+                    teamId={teamForRoleUpdate}
+                    member={memberForRoleUpdate}
+                    open={updateRoleModalOpen}
+                    onOpenChange={(open) => {
+                        setUpdateRoleModalOpen(open)
+                        if (!open) {
+                            setMemberForRoleUpdate(null)
+                            setTeamForRoleUpdate(null)
+                        }
+                    }}
+                    onSuccess={handleRoleUpdateSuccess}
                 />
             )}
         </div>

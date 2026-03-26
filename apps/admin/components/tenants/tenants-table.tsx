@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 import { Badge } from "@/components/ui/badge"
 import { DataTable, TableColumn } from "@/components/ui/table"
@@ -36,6 +37,12 @@ interface TenantsTableProps {
 }
 
 export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProps) {
+    const router = useRouter()
+    
+    const handleRowClick = (tenant: Tenant) => {
+        router.push(`/tenants/${tenant.id}`)
+    }
+    
     const columns: TableColumn<Tenant>[] = [
         {
             key: "name",
@@ -91,6 +98,7 @@ export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProp
         <DataTable
             columns={columns}
             data={data}
+            onRowClick={handleRowClick}
             pagination={{
                 page: 1,
                 limit: data.length,

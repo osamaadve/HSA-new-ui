@@ -276,7 +276,7 @@ export function EditServiceModal({
                                         name="agency_name_ar"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>الجهة المسؤولة</FormLabel>
+                                                <FormLabel>الجهة المسؤولة (اختياري)</FormLabel>
                                                 <FormControl>
                                                     <Input {...field} value={field.value || ""} />
                                                 </FormControl>

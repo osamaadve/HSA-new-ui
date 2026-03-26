@@ -111,7 +111,7 @@ export function LandingPageTab({ tenant }: Props) {
             console.error('Error fetching landing page:', error)
             toast({
                 title: "خطأ",
-                description: "فشل في تحميل إعدادات الصفحة المقصودة",
+                description: "فشل في تحميل إعدادات الموقع الإلكتروني",
                 variant: "destructive"
             })
         } finally {
@@ -129,14 +129,14 @@ export function LandingPageTab({ tenant }: Props) {
 
             toast({
                 title: "نجاح",
-                description: "تم إنشاء الصفحة المقصودة بنجاح"
+                description: "تم إنشاء الموقع الإلكتروني بنجاح"
             })
             await fetchLandingPage()
         } catch (error) {
             console.error('Error initializing landing page:', error)
             toast({
                 title: "خطأ",
-                description: "فشل في إنشاء الصفحة المقصودة",
+                description: "فشل في إنشاء الموقع الإلكتروني",
                 variant: "destructive"
             })
         }
@@ -288,7 +288,7 @@ export function LandingPageTab({ tenant }: Props) {
             {/* Header */}
             <div className="flex justify-between items-center">
                 <div>
-                    <h2 className="text-2xl font-bold">الصفحة المقصودة</h2>
+                    <h2 className="text-2xl font-bold">الموقع الإلكتروني</h2>
                     <p className="text-sm text-muted-foreground mt-1">
                         قم بتخصيص المظهر والمحتوى للصفحة المقصودة الخاصة بـ {tenant.name}
                     </p>

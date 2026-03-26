@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { History, Save, RotateCcw, Trash2, Clock, Loader2, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -233,7 +233,7 @@ export function VersionHistory({
                             <DialogHeader>
                                 <DialogTitle>سجل النسخ</DialogTitle>
                                 <DialogDescription>
-                                    عرض واستعادة النسخ السابقة من الصفحة المقصودة
+                                    عرض واستعادة النسخ السابقة من الموقع الإلكتروني
                                 </DialogDescription>
                             </DialogHeader>
                             
@@ -351,7 +351,7 @@ export function VersionHistory({
                     <AlertDialogHeader>
                         <AlertDialogTitle>استعادة النسخة</AlertDialogTitle>
                         <AlertDialogDescription>
-                            هل أنت متأكد من استعادة "{selectedVersion?.name}"؟
+                            هل أنت متأكد من استعادة &quot;{selectedVersion?.name}&quot;؟
                             سيتم استبدال الإعدادات الحالية بإعدادات هذه النسخة.
                         </AlertDialogDescription>
                     </AlertDialogHeader>

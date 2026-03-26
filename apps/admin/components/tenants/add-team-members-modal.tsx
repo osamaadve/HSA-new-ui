@@ -1,12 +1,21 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Loader2, UserPlus, X, Check } from "lucide-react"
+import { Search, Loader2, UserPlus, Check, Crown, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 import {
     Dialog,
     DialogContent,
@@ -15,6 +24,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useToast } from "@/components/ui/use-toast"
 import { Tenant, TenantTeam, TenantUser } from "@/lib/types/tenant"
 
@@ -38,6 +48,8 @@ export function AddTeamMembersModal({
     const [users, setUsers] = useState<TenantUser[]>([])
     const [loading, setLoading] = useState(true)
     const [adding, setAdding] = useState(false)
+    const [roleInTeam, setRoleInTeam] = useState<'member' | 'agent' | 'manager'>('member')
+    const [isPrimaryManager, setIsPrimaryManager] = useState(false)
     const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
 
     useEffect(() => {
@@ -45,6 +57,8 @@ export function AddTeamMembersModal({
             fetchAvailableUsers()
             setSelectedUsers(new Set())
             setSearch("")
+            setRoleInTeam('member')
+            setIsPrimaryManager(false)
         }
     }, [open])
 
@@ -60,14 +74,23 @@ export function AddTeamMembersModal({
 
             const data = await response.json()
             if (data.success) {
-                // Filter to only show agents/managers not in this team
+                // Also fetch current team members to exclude them
+                const membersResponse = await fetch(
+                    `/api/admin/tenants/${tenant.id}/teams/${team.id}/members`
+                )
+                const membersData = await membersResponse.json()
+                const memberIds = new Set(
+                    (membersData.members || []).map((m: { id: string }) => m.id)
+                )
+
+                // Filter to only show agents/managers not already in this team
                 const available = (data.users || []).filter(
-                    (user: { id: string; full_name?: string; email: string; role?: string; team_id?: string }) =>
+                    (user: { id: string; full_name?: string; email: string; role?: string }) =>
                         ['support_agent', 'support_manager'].includes(user.role || '') &&
-                        (!user.team_id || user.team_id !== team.id)
-                ).map((user: { id: string; full_name?: string; email: string; role?: string; team_id?: string }) => ({
+                        !memberIds.has(user.id)
+                ).map((user: { id: string; full_name?: string; email: string; role?: string }) => ({
                     ...user,
-                    name: user.full_name || user.email // Map full_name to name
+                    name: user.full_name || user.email
                 }))
                 setUsers(available)
             } else {
@@ -96,7 +119,11 @@ export function AddTeamMembersModal({
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user_ids: Array.from(selectedUsers) })
+                    body: JSON.stringify({
+                        user_ids: Array.from(selectedUsers),
+                        role_in_team: roleInTeam,
+                        is_primary_manager: isPrimaryManager && roleInTeam === 'manager'
+                    })
                 }
             )
 
@@ -109,7 +136,7 @@ export function AddTeamMembersModal({
 
             onSuccess()
             onOpenChange(false)
-        } catch (error) {
+        } catch  {
             toast({
                 title: "خطأ",
                 description: "فشل في إضافة الأعضاء",
@@ -136,11 +163,18 @@ export function AddTeamMembersModal({
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     }
 
-    // Filter users by search
-    const filteredUsers = users.filter(user =>
-        user.name.toLowerCase().includes(search.toLowerCase()) ||
-        user.email.toLowerCase().includes(search.toLowerCase())
-    )
+    // Filter users based on search and role selection
+    const filteredUsers = users.filter(user => {
+        const matchesSearch = user.name.toLowerCase().includes(search.toLowerCase()) ||
+            user.email.toLowerCase().includes(search.toLowerCase())
+        
+        // If role is manager, only show support_manager users
+        if (roleInTeam === 'manager') {
+            return matchesSearch && user.role === 'support_manager'
+        }
+        
+        return matchesSearch
+    })
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -161,6 +195,85 @@ export function AddTeamMembersModal({
                         onChange={(e) => setSearch(e.target.value)}
                         className="pr-10"
                     />
+                </div>
+
+                {/* Role Selection & Primary Manager Toggle */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="role-select">دور العضو في الفريق</Label>
+                        <Select
+                            value={roleInTeam}
+                            onValueChange={(value: 'member' | 'agent' | 'manager') => {
+                                setRoleInTeam(value)
+                                // Reset primary manager if not manager
+                                if (value !== 'manager') {
+                                    setIsPrimaryManager(false)
+                                }
+                            }}
+                        >
+                            <SelectTrigger id="role-select">
+                                <SelectValue placeholder="اختر الدور" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="agent">وكيل الفريق</SelectItem>
+                                <SelectItem value="manager">مدير الفريق</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    {roleInTeam === 'manager' && (
+                        <Alert variant="default" className="col-span-2 py-2 bg-amber-50 border-amber-200">
+                            <AlertTriangle className="h-4 w-4 text-amber-500" />
+                            <AlertDescription className="text-xs text-amber-700">
+                                فقط مستخدمي "مدير دعم" يمكنهم أن يكونوا مديرين للفريق.
+                                سيتم عرض مستخدمي "وكيل دعم" فقط عند اختيار دور آخر.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {roleInTeam === 'manager' && (
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="primary-manager" className="flex items-center gap-2">
+                                    <Crown className="h-4 w-4 text-amber-500" />
+                                    مدير رئيسي للفريق
+                                    {selectedUsers.size > 1 && (
+                                        <Badge variant="secondary" className="text-[10px] mr-1">معطل</Badge>
+                                    )}
+                                </Label>
+                                <Switch
+                                    id="primary-manager"
+                                    checked={isPrimaryManager}
+                                    onCheckedChange={setIsPrimaryManager}
+                                    disabled={selectedUsers.size > 1}
+                                />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                {selectedUsers.size > 1 
+                                    ? 'لإضافة مدير رئيسي، يرجى تحديد عضو واحد فقط'
+                                    : isPrimaryManager
+                                        ? 'سيتم تعيين هذا العضو كمدير رئيسي للفريق'
+                                        : 'سيتم إضافة العضو كمدير بدون صلاحيات رئيسية'
+                                }
+                            </p>
+                            {isPrimaryManager && selectedUsers.size === 1 && (
+                                <Alert variant="destructive" className="mt-2 py-2">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertDescription className="text-xs">
+                                        إذا كان هناك مدير رئيسي حالياً، سيتم تحويله إلى مدير عادي واستبداله بالمدير الجديد
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                            {selectedUsers.size > 1 && roleInTeam === 'manager' && (
+                                <Alert className="mt-2 py-2 bg-blue-50 border-blue-200">
+                                    <AlertTriangle className="h-4 w-4 text-blue-500" />
+                                    <AlertDescription className="text-xs text-blue-700">
+                                        سيتم إضافة {selectedUsers.size} أعضاء كمديرين عاديين (بدون صلاحيات رئيسية)
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Users List - Grid Layout */}
@@ -206,8 +319,31 @@ export function AddTeamMembersModal({
                                         </div>
                                         <div className="flex items-center gap-2 mt-0.5">
                                             <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 capitalize opacity-70">
-                                                {user.role === 'support_manager' ? 'مدير' : 'وكيل'}
+                                                {user.role === 'support_manager' ? 'مدير دعم' : 'وكيل دعم'}
                                             </Badge>
+                                            {selectedUsers.has(user.id) && (
+                                                <Badge 
+                                                    variant="default" 
+                                                    className={`text-[10px] px-1 py-0 h-4 ${
+                                                        roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
+                                                            ? 'bg-amber-500' 
+                                                            : roleInTeam === 'manager' 
+                                                                ? 'bg-amber-300' 
+                                                                : roleInTeam === 'agent' 
+                                                                    ? 'bg-blue-500' 
+                                                                    : 'bg-gray-500'
+                                                    }`}
+                                                >
+                                                    {roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
+                                                        ? 'مدير رئيسي للفريق' 
+                                                        : roleInTeam === 'manager' 
+                                                            ? 'مدير الفريق' 
+                                                            : roleInTeam === 'agent' 
+                                                                ? 'وكيل الفريق' 
+                                                                : 'عضو الفريق'
+                                                    }
+                                                </Badge>
+                                            )}
                                             <p className="text-xs text-muted-foreground truncate" title={user.email}>
                                                 {user.email}
                                             </p>

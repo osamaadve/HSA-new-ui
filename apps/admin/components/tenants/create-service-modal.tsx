@@ -267,7 +267,7 @@ export function CreateServiceModal({
                                         name="agency_name_ar"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>الجهة المسؤولة</FormLabel>
+                                                <FormLabel>الجهة المسؤولة (اختياري)</FormLabel>
                                                 <FormControl>
                                                     <Input placeholder="أدخل اسم الجهة المسؤولة" {...field} value={field.value || ""} />
                                                 </FormControl>

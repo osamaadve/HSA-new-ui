@@ -145,6 +145,57 @@ export const PATCH = withPermissionCheck(
             user_data: userDataWithoutPassword
         })
 
+        // NEW: If team_id was updated, sync with team_members junction table
+        if (data?.success && validated.team_id !== undefined) {
+            // Get current team_id to check if it changed
+            const { data: currentUser } = await supabase.rpc('admin_get_tenant_user_by_id', {
+                tenant_id_param: tenantId,
+                user_id_param: userId
+            })
+            
+            const oldTeamId = currentUser?.user?.team_id
+            const newTeamId = validated.team_id
+
+            // If team changed, update junction table
+            if (newTeamId && newTeamId !== oldTeamId) {
+                // Add to new team
+                const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
+                    tenant_id_param: tenantId,
+                    team_id_param: newTeamId,
+                    user_id_param: userId,
+                    role_in_team_param: validated.role === 'support_manager' ? 'manager' : 
+                                       validated.role === 'support_agent' ? 'agent' : 'member'
+                })
+
+                if (addError) {
+                    console.error('❌ Error adding user to new team in junction table:', addError)
+                } else if (addResult?.success) {
+                    console.log('✅ User added to new team in junction table:', { 
+                        user_id: userId, 
+                        team_id: newTeamId 
+                    })
+                }
+            }
+
+            // If removed from old team, handle removal from junction table
+            if (oldTeamId && (!newTeamId || newTeamId !== oldTeamId)) {
+                const { data: removeResult, error: removeError } = await supabase.rpc('admin_remove_team_member', {
+                    tenant_id_param: tenantId,
+                    team_id_param: oldTeamId,
+                    user_id_param: userId
+                })
+
+                if (removeError) {
+                    console.error('❌ Error removing user from old team in junction table:', removeError)
+                } else if (removeResult?.success) {
+                    console.log('✅ User removed from old team in junction table:', { 
+                        user_id: userId, 
+                        team_id: oldTeamId 
+                    })
+                }
+            }
+        }
+
         if (error) {
             console.error('❌ Error updating tenant user:', error)
             return NextResponse.json(

@@ -615,7 +615,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
             </div>
 
             {/* Inner Tabs */}
-            <Tabs defaultValue="state" className="w-full">
+            <Tabs defaultValue="usage" className="w-full">
                 <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="state" className="flex items-center gap-2">
                         <Eye className="h-4 w-4" />
@@ -787,6 +787,19 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
 
                 {/* ====== TAB 2: USAGE & WARNINGS ====== */}
                 <TabsContent value="usage" className="space-y-4 mt-4">
+                    {/* Refresh Button */}
+                    <div className="flex justify-end">
+                        <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={fetchLimits} 
+                            disabled={loading}
+                        >
+                            {loading ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <RotateCcw className="h-4 w-4 ml-2" />}
+                            تحديث
+                        </Button>
+                    </div>
+
                     {/* Warning Banners */}
                     {healthStatus === 'quota_critical' && (
                         <Card className="border-red-300 bg-red-50 dark:bg-red-950/20">
