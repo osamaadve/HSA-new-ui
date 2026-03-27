@@ -160,6 +160,11 @@ function normalizeBranding(raw: Record<string, unknown>): PlatformBranding {
     font_heading: (raw.font_heading as string) || defaults.font_heading,
     font_body: (raw.font_body as string) || defaults.font_body,
 
+    // Language & Direction
+    default_language: ((raw.default_language as string) || defaults.default_language) as 'ar' | 'en',
+    default_direction: ((raw.default_direction as string) || defaults.default_direction) as 'ltr' | 'rtl',
+    auto_detect_direction: typeof raw.auto_detect_direction === 'boolean' ? raw.auto_detect_direction : defaults.auto_detect_direction,
+
     // Landing page content — parse JSONB if needed
     landing_hero_badge: (raw.landing_hero_badge as string) ?? defaults.landing_hero_badge,
     landing_hero_heading: (raw.landing_hero_heading as string) ?? defaults.landing_hero_heading,

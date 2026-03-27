@@ -116,29 +116,64 @@ export function AdminShell({ children }: AdminShellProps) {
     })
   }, [hasPermission, isLoading])
 
+  const flexClass = branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
+  const finalClassName = `flex min-h-screen bg-background text-foreground ${flexClass}`
+
   return (
-    <div className="flex min-h-screen flex-row-reverse bg-background text-foreground">
-      <AppSidebar
-        items={visibleNavigationItems}
-        activeHref={pathname}
-        isCollapsed={isSidebarCollapsed}
-        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-      />
-      <div className="flex flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
-          <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
-          <div className="text-right">
-            <p className="text-sm font-semibold">{branding.platform_name}</p>
-            <p className="text-xs text-muted-foreground">{branding.tagline}</p>
+    <div className={finalClassName}>
+      {branding.default_direction === 'rtl' ? (
+        // RTL: Main content first, sidebar second (reversed by flex-row-reverse)
+        <>
+          <div className="flex flex-1 flex-col">
+            <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden ${
+              branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
+            }`}>
+              <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
+              <div className={branding.default_direction === 'rtl' ? 'text-right' : 'text-left'}>
+                <p className="text-sm font-semibold">{branding.platform_name}</p>
+                <p className="text-xs text-muted-foreground">{branding.tagline}</p>
+              </div>
+            </div>
+            <AppHeader
+              title={metadata.title}
+              description={metadata.description}
+              breadcrumbs={metadata.breadcrumbs}
+            />
+            <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
           </div>
-        </div>
-        <AppHeader
-          title={metadata.title}
-          description={metadata.description}
-          breadcrumbs={metadata.breadcrumbs}
-        />
-        <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
-      </div>
+          <AppSidebar
+            items={visibleNavigationItems}
+            activeHref={pathname}
+            isCollapsed={isSidebarCollapsed}
+            onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          />
+        </>
+      ) : (
+        // LTR: Sidebar first, main content second (normal order)
+        <>
+          <AppSidebar
+            items={visibleNavigationItems}
+            activeHref={pathname}
+            isCollapsed={isSidebarCollapsed}
+            onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          />
+          <div className="flex flex-1 flex-col">
+            <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
+              <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
+              <div className="text-left">
+                <p className="text-sm font-semibold">{branding.platform_name}</p>
+                <p className="text-xs text-muted-foreground">{branding.tagline}</p>
+              </div>
+            </div>
+            <AppHeader
+              title={metadata.title}
+              description={metadata.description}
+              breadcrumbs={metadata.breadcrumbs}
+            />
+            <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+          </div>
+        </>
+      )}
     </div>
   )
 }

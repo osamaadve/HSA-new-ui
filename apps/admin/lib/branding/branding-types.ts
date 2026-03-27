@@ -72,6 +72,11 @@ export interface PlatformBranding {
   font_heading: string
   font_body: string
 
+  // Language & Direction
+  default_language: 'ar' | 'en'
+  default_direction: 'ltr' | 'rtl'
+  auto_detect_direction: boolean
+
   // System Landing Page Content
   landing_hero_badge: string | null
   landing_hero_heading: string | null
@@ -147,6 +152,11 @@ export const PLATFORM_BRANDING_DEFAULTS: Omit<PlatformBranding, 'id' | 'created_
   // Typography
   font_heading: 'Readex Pro',
   font_body: 'Readex Pro',
+
+  // Language & Direction
+  default_language: 'ar' as const,
+  default_direction: 'rtl' as const,
+  auto_detect_direction: true,
 
   // System Landing Page Content
   landing_hero_badge: 'مدعوم بتقنية RAG والذكاء الاصطناعي',

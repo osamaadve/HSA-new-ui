@@ -18,7 +18,7 @@ module.exports = {
 		},
 		fontFamily: {
 			sans: [
-				'var(--font-readex)',
+				'var(--brand-font-body)',
 				'-apple-system',
 				'BlinkMacSystemFont',
 				'"Segoe UI"',
@@ -29,6 +29,12 @@ module.exports = {
 				'"Apple Color Emoji"',
 				'"Segoe UI Emoji"',
 				'"Segoe UI Symbol"'
+			],
+			heading: [
+				'var(--brand-font-heading)',
+				'ui-sans-serif',
+				'system-ui',
+				'sans-serif'
 			],
 			mono: [
 				'ui-monospace',
@@ -176,7 +182,7 @@ module.exports = {
 			},
 			fontFamily: {
 				sans: [
-					'var(--font-readex)',
+					'var(--brand-font-body)',
 					'-apple-system',
 					'BlinkMacSystemFont',
 					'"Segoe UI"',
@@ -187,6 +193,12 @@ module.exports = {
 					'"Apple Color Emoji"',
 					'"Segoe UI Emoji"',
 					'"Segoe UI Symbol"'
+				],
+				heading: [
+					'var(--brand-font-heading)',
+					'ui-sans-serif',
+					'system-ui',
+					'sans-serif'
 				],
 				mono: [
 					'ui-monospace',

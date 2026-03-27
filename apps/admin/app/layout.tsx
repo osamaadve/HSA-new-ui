@@ -56,8 +56,13 @@ export default function RootLayout({
   // SECURITY FIX: Removed metadata mutation - favicon handled via <link> tag below
   // Dynamic title is set via document.title in client components if needed
 
+  // Determine language and direction from branding defaults
+  // These will be overridden by BrandingCssInjector on client side
+  const defaultLang = 'ar' // Arabic by default based on platform
+  const defaultDir = 'rtl' // RTL by default based on platform
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={defaultLang} dir={defaultDir} suppressHydrationWarning>
       <head>
         {/* Prevent flash of light mode - MUST run before any rendering */}
         <script
@@ -65,6 +70,7 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
+                  // Theme initialization
                   var theme = localStorage.getItem('theme') || 'system';
                   var isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                   if (isDark) {
@@ -72,8 +78,41 @@ export default function RootLayout({
                   } else {
                     document.documentElement.classList.remove('dark');
                   }
+                  
+                  // RTL/LTR initialization - prevent flash
+                  var savedLang = localStorage.getItem('preferred-language') || 'ar';
+                  var savedDir = localStorage.getItem('preferred-direction') || 'rtl';
+                  var browserLang = navigator.language || 'en';
+                  
+                  // Auto-detect if Arabic browser
+                  if (browserLang.startsWith('ar') && !localStorage.getItem('preferred-direction')) {
+                    savedDir = 'rtl';
+                    savedLang = 'ar';
+                  }
+                  
+                  // Set initial direction and language on documentElement (always available)
+                  document.documentElement.dir = savedDir;
+                  document.documentElement.lang = savedLang;
+                  
+                  // Set body direction when body is available
+                  if (document.body) {
+                    document.body.dir = savedDir;
+                  } else {
+                    // Wait for DOM to be ready
+                    document.addEventListener('DOMContentLoaded', function() {
+                      if (document.body) {
+                        document.body.dir = savedDir;
+                      }
+                    });
+                  }
                 } catch (e) {
-                  console.error('Theme initialization error:', e);
+                  console.error('Theme/RTL initialization error:', e);
+                  // Fallback to RTL for Arabic platform
+                  document.documentElement.dir = 'rtl';
+                  document.documentElement.lang = 'ar';
+                  if (document.body) {
+                    document.body.dir = 'rtl';
+                  }
                 }
               })();
             `,

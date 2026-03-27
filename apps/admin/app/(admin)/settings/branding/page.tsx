@@ -138,7 +138,7 @@ export default function BrandingSettingsPage() {
       )}
 
       <Tabs defaultValue="identity" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="identity" className="flex items-center gap-2">
             <Globe className="h-4 w-4" />
             الهوية
@@ -150,6 +150,10 @@ export default function BrandingSettingsPage() {
           <TabsTrigger value="typography" className="flex items-center gap-2">
             <Type className="h-4 w-4" />
             الخطوط
+          </TabsTrigger>
+          <TabsTrigger value="language" className="flex items-center gap-2">
+            <Globe className="h-4 w-4" />
+            اللغة
           </TabsTrigger>
           <TabsTrigger value="logos" className="flex items-center gap-2">
             <Image className="h-4 w-4" />
@@ -582,6 +586,61 @@ export default function BrandingSettingsPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ═══════ Language Tab ═══════ */}
+        <TabsContent value="language" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>إعدادات اللغة والاتجاه</CardTitle>
+              <CardDescription>تحكم في اتجاه النصوص واللغة الافتراضية للمنصة</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>اللغة الافتراضية</Label>
+                  <select
+                    value={formData.default_language || 'ar'}
+                    onChange={e => updateField('default_language', e.target.value as 'ar' | 'en')}
+                    className="w-full p-2 border rounded-md bg-background"
+                  >
+                    <option value="ar">العربية</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label>اتجاه النصوص</Label>
+                  <select
+                    value={formData.default_direction || 'rtl'}
+                    onChange={e => updateField('default_direction', e.target.value as 'ltr' | 'rtl')}
+                    className="w-full p-2 border rounded-md bg-background"
+                  >
+                    <option value="rtl">من اليمين إلى اليسار (RTL)</option>
+                    <option value="ltr">من اليسار إلى اليمين (LTR)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <Label>الكشف التلقائي عن الاتجاه</Label>
+                  <p className="text-xs text-muted-foreground">تحديد اتجاه النص تلقائياً بناءً على لغة المتصفح</p>
+                </div>
+                <Switch
+                  checked={formData.auto_detect_direction ?? true}
+                  onCheckedChange={checked => updateField('auto_detect_direction', checked)}
+                />
+              </div>
+              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-2">معلومات:</h4>
+                <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+                  <li>• العربية تستخدم اتجاه RTL (من اليمين لليسار)</li>
+                  <li>• الإنجليزية تستخدم اتجاه LTR (من اليسار لليمين)</li>
+                  <li>• يمكن تفعيل الكشف التلقائي لتحديد الاتجاه بناءً على لغة المتصفح</li>
+                  <li>• التغييرات تطبق فوراً على جميع صفحات المنصة</li>
+                </ul>
               </div>
             </CardContent>
           </Card>

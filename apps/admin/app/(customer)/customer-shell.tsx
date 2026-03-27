@@ -7,7 +7,6 @@ import { customerNavigation } from '@/lib/navigation'
 import { ChatWidget } from '@/components/chat/chat-widget'
 import { useBranding } from '@/lib/branding/branding-context'
 import { UserMenu } from '@/components/auth/user-menu'
-import { ThemeToggle } from '@/components/ui/theme-toggle'
 
 interface CustomerShellProps {
   children: React.ReactNode
@@ -23,43 +22,80 @@ export function CustomerShell({ children }: CustomerShellProps) {
 
   return (
     <>
-      <div className="flex min-h-screen flex-row-reverse bg-background text-foreground">
-        <AppSidebar
-          items={navigation}
-          activeHref={pathname}
-          isCollapsed={isSidebarCollapsed}
-          onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-        />
-        <div className="flex flex-1 flex-col">
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
-            <MobileSidebar items={navigation} activeHref={pathname} />
-            <div className="text-right">
-              <p className="text-sm font-semibold">{branding.platform_name}</p>
-              <p className="text-xs text-muted-foreground">{branding.tagline}</p>
-            </div>
-          </div>
-          
-          {/* Customer header bar */}
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 lg:px-6">
-            <div>
-              <h1 className="text-lg font-semibold">مركز المساعدة</h1>
-              <p className="text-sm text-muted-foreground">تتبع طلبات الدعم الخاصة بك</p>
-            </div>
-            <div className="flex items-center gap-3">
-              {/* Theme Toggle */}
-              <ThemeToggle />
+      <div className={`flex min-h-screen bg-background text-foreground ${
+        branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
+      }`}>
+        {branding.default_direction === 'rtl' ? (
+          // RTL: Main content first, sidebar second (reversed by flex-row-reverse)
+          <>
+            <div className="flex flex-1 flex-col">
+              <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden ${
+                branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
+              }`}>
+                <MobileSidebar items={navigation} activeHref={pathname} />
+                <div className={branding.default_direction === 'rtl' ? 'text-right' : 'text-left'}>
+                  <p className="text-sm font-semibold">{branding.platform_name}</p>
+                  <p className="text-xs text-muted-foreground">{branding.tagline}</p>
+                </div>
+              </div>
+              
+              {/* Customer header bar */}
+              <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 lg:px-6">
+                <div className="flex items-center gap-3">
+                  <h1 className="text-xl font-semibold text-foreground">بوابة العملاء</h1>
+                </div>
+                <div className="flex items-center gap-4">
+                  <UserMenu />
+                </div>
+              </div>
 
-              {/* User Menu with Logout */}
-              <UserMenu />
+              <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
             </div>
-          </div>
+            <AppSidebar
+              items={navigation}
+              activeHref={pathname}
+              isCollapsed={isSidebarCollapsed}
+              onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            />
+          </>
+        ) : (
+          // LTR: Sidebar first, main content second (normal order)
+          <>
+            <AppSidebar
+              items={navigation}
+              activeHref={pathname}
+              isCollapsed={isSidebarCollapsed}
+              onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            />
+            <div className="flex flex-1 flex-col">
+              <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
+                <MobileSidebar items={navigation} activeHref={pathname} />
+                <div className="text-left">
+                  <p className="text-sm font-semibold">{branding.platform_name}</p>
+                  <p className="text-xs text-muted-foreground">{branding.tagline}</p>
+                </div>
+              </div>
+              
+              {/* Customer header bar */}
+              <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 lg:px-6">
+                <div className="flex items-center gap-3">
+                  <h1 className="text-xl font-semibold text-foreground">بوابة العملاء</h1>
+                </div>
+                <div className="flex items-center gap-4">
+                  <UserMenu />
+                </div>
+              </div>
 
-          <main className="flex-1 px-4 py-6 lg:px-8">
-            {children}
-          </main>
-        </div>
+              <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+            </div>
+          </>
+        )}
       </div>
-      <ChatWidget position="bottom-right" />
+      
+      {/* Chat Widget */}
+      <div className={branding.default_direction === 'rtl' ? 'fixed bottom-6 left-6' : 'fixed bottom-6 right-6'}>
+        <ChatWidget />
+      </div>
     </>
   )
 }
