@@ -8,9 +8,11 @@ import {
   Search,
   X,
   Save,
+  SearchX,
 } from 'lucide-react'
 
 import { StatCard } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -50,24 +52,59 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [tenants, setTenants] = useState<Tenant[]>(initialTenants)
   const [tierList, setTierList] = useState<TierMeta[]>([])
+  const [tierLoadingError, setTierLoadingError] = useState(false)
 
   const [loading, setLoading] = useState(false)
+  const [initialLoading, setInitialLoading] = useState(!initialTenants.length)
   const [isCreating, setIsCreating] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
 
   // Load dynamic tier list
   useEffect(() => {
-    fetch('/api/admin/ai-settings/subscription-tiers/manage')
-      .then(res => res.ok ? res.json() : { tiers: [] })
-      .then(data => {
-        const tiers = (data.tiers || []).filter((t: TierMeta) => t.isActive)
-        setTierList(tiers)
-        // Set default tier for create form
-        const defaultTier = tiers.find((t: TierMeta) => t.isDefault) || tiers[0]
-        if (defaultTier) {
-          setCreateFormData(prev => ({ ...prev, subscription_tier: defaultTier.tier }))
-        }
-      })
-      .catch(() => {})
+    const loadTiers = () => {
+      setTierLoadingError(false)
+      fetch('/api/admin/ai-settings/subscription-tiers/manage')
+        .then(res => {
+          if (res.status === 403) {
+            setTierLoadingError(true)
+            toast({
+              title: 'خطأ في الصلاحيات',
+              description: 'ليس لديك صلاحية لعرض قائمة الاشتراكات. يرجى التواصل مع مدير النظام.',
+              variant: 'destructive',
+            })
+            return { tiers: [] }
+          }
+          if (!res.ok) {
+            setTierLoadingError(true)
+            toast({
+              title: 'خطأ في تحميل الاشتراكات',
+              description: 'فشل في تحميل قائمة الاشتراكات. يرجى المحاولة مرة أخرى.',
+              variant: 'destructive',
+            })
+            return { tiers: [] }
+          }
+          return res.json()
+        })
+        .then(data => {
+          const tiers = (data.tiers || []).filter((t: TierMeta) => t.isActive)
+          setTierList(tiers)
+          // Set default tier for create form
+          const defaultTier = tiers.find((t: TierMeta) => t.isDefault) || tiers[0]
+          if (defaultTier) {
+            setCreateFormData(prev => ({ ...prev, subscription_tier: defaultTier.tier }))
+          }
+        })
+        .catch(() => {
+          setTierLoadingError(true)
+          toast({
+            title: 'خطأ في الاتصال',
+            description: 'فشل في الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت.',
+            variant: 'destructive',
+          })
+        })
+    }
+
+    loadTiers()
   }, [])
 
   const [createFormData, setCreateFormData] = useState({
@@ -189,6 +226,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const fetchTenants = useCallback(async () => {
     try {
       setLoading(true)
+      setFetchError(false)
       const params = new URLSearchParams()
       params.append('_t', Date.now().toString())
       if (query) params.append('search', query)
@@ -201,6 +239,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
       setTenants(data.tenants || [])
     } catch (error) {
       console.error('Error fetching tenants:', error)
+      setFetchError(true)
       toast({
         title: 'خطأ',
         description: 'فشل في تحميل المستأجرين',
@@ -208,6 +247,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
       })
     } finally {
       setLoading(false)
+      setInitialLoading(false)
     }
   }, [query, statusFilter, planFilter])
 
@@ -355,16 +395,32 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
 
         {/* Statistics Cards */}
         <section className="grid gap-4 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <StatCard
-              key={stat.title}
-              title={stat.title}
-              value={stat.value}
-              description={stat.delta}
-              icon={<Building2 className="h-5 w-5" />}
-              color="blue"
-            />
-          ))}
+          {initialLoading ? (
+            // Skeleton stat cards
+            [1, 2, 3, 4].map(i => (
+              <Card key={i}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <div className="h-4 w-24 bg-muted animate-pulse rounded" />
+                  <div className="h-5 w-5 bg-muted animate-pulse rounded" />
+                </CardHeader>
+                <CardContent>
+                  <div className="h-7 w-12 bg-muted animate-pulse rounded mb-1" />
+                  <div className="h-3 w-20 bg-muted animate-pulse rounded" />
+                </CardContent>
+              </Card>
+            ))
+          ) : (
+            stats.map((stat) => (
+              <StatCard
+                key={stat.title}
+                title={stat.title}
+                value={stat.value}
+                description={stat.delta}
+                icon={<Building2 className="h-5 w-5" />}
+                color="blue"
+              />
+            ))
+          )}
         </section>
 
         {/* Tenants Table */}
@@ -426,12 +482,83 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             </div>
           </div>
 
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          {initialLoading || (loading && tenants.length === 0) ? (
+            // Table skeleton
+            <div className="space-y-3">
+              {/* Table header skeleton */}
+              <div className="flex gap-4 px-4 py-3 border-b">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className="h-4 bg-muted animate-pulse rounded flex-1" />
+                ))}
+              </div>
+              {/* Table rows skeleton */}
+              {[1, 2, 3, 4, 5].map(row => (
+                <div key={row} className="flex gap-4 px-4 py-4 border-b border-border/50" style={{ animationDelay: `${row * 50}ms` }}>
+                  <div className="h-5 bg-muted animate-pulse rounded flex-[2]" />
+                  <div className="h-5 bg-muted animate-pulse rounded flex-[2]" />
+                  <div className="h-5 bg-muted animate-pulse rounded flex-1" />
+                  <div className="h-5 bg-muted animate-pulse rounded flex-1" />
+                  <div className="h-5 bg-muted animate-pulse rounded w-20" />
+                </div>
+              ))}
+            </div>
+          ) : fetchError ? (
+            // Error state
+            <div className="flex flex-col items-center justify-center py-16 space-y-3">
+              <div className="p-3 rounded-full bg-destructive/10">
+                <X className="h-8 w-8 text-destructive" />
+              </div>
+              <div className="text-center space-y-1">
+                <p className="font-medium">فشل في تحميل المستأجرين</p>
+                <p className="text-sm text-muted-foreground">حدث خطأ أثناء تحميل البيانات. يرجى المحاولة مرة أخرى.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={fetchTenants}>
+                <RefreshCw className="h-4 w-4 ml-1" />
+                إعادة المحاولة
+              </Button>
+            </div>
+          ) : tenants.length === 0 ? (
+            // Empty state
+            <div className="flex flex-col items-center justify-center py-16 space-y-3">
+              <div className="p-3 rounded-full bg-muted">
+                <SearchX className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <div className="text-center space-y-1">
+                <p className="font-medium">
+                  {query || statusFilter !== 'all' || planFilter !== 'all'
+                    ? 'لا توجد نتائج مطابقة'
+                    : 'لا يوجد مستأجرين بعد'
+                  }
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {query || statusFilter !== 'all' || planFilter !== 'all'
+                    ? 'جرب تغيير معايير البحث أو التصفية'
+                    : 'قم بإنشاء مستأجر جديد للبدء'
+                  }
+                </p>
+              </div>
+              {(query || statusFilter !== 'all' || planFilter !== 'all') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setQuery(''); setStatusFilter('all'); setPlanFilter('all') }}
+                >
+                  <X className="h-4 w-4 ml-1" />
+                  مسح الفلاتر
+                </Button>
+              )}
             </div>
           ) : (
-            <TenantsTable data={tenants} onUpdate={fetchTenants} tierList={tierList} />
+            <>
+              {/* Loading overlay for subsequent fetches */}
+              {loading && (
+                <div className="flex items-center justify-center py-2">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  <span className="text-xs text-muted-foreground mr-2">جاري التحديث...</span>
+                </div>
+              )}
+              <TenantsTable data={tenants} onUpdate={fetchTenants} tierList={tierList} />
+            </>
           )}
         </section>
       </div>
@@ -549,17 +676,80 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
-              <SelectField
-                label="فئة الاشتراك"
-                value={createFormData.subscription_tier}
-                onValueChange={(value) =>
-                  setCreateFormData({ ...createFormData, subscription_tier: value })
-                }
-              >
-                {tierList.map(t => (
-                  <SelectItem key={t.tier} value={t.tier}>{t.displayNameAr}</SelectItem>
-                ))}
-              </SelectField>
+              {tierLoadingError ? (
+                <div className="md:col-span-3">
+                  <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+                    <p className="text-sm text-destructive mb-2">فشل في تحميل فئات الاشتراك</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setTierLoadingError(false)
+                        fetch('/api/admin/ai-settings/subscription-tiers/manage')
+                          .then(res => {
+                            if (res.status === 403) {
+                              setTierLoadingError(true)
+                              toast({
+                                title: 'خطأ في الصلاحيات',
+                                description: 'ليس لديك صلاحية لعرض قائمة الاشتراكات. يرجى التواصل مع مدير النظام.',
+                                variant: 'destructive',
+                              })
+                              return { tiers: [] }
+                            }
+                            if (!res.ok) {
+                              setTierLoadingError(true)
+                              toast({
+                                title: 'خطأ في تحميل الاشتراكات',
+                                description: 'فشل في تحميل قائمة الاشتراكات. يرجى المحاولة مرة أخرى.',
+                                variant: 'destructive',
+                              })
+                              return { tiers: [] }
+                            }
+                            return res.json()
+                          })
+                          .then(data => {
+                            const tiers = (data.tiers || []).filter((t: TierMeta) => t.isActive)
+                            setTierList(tiers)
+                            const defaultTier = tiers.find((t: TierMeta) => t.isDefault) || tiers[0]
+                            if (defaultTier) {
+                              setCreateFormData(prev => ({ ...prev, subscription_tier: defaultTier.tier }))
+                            }
+                          })
+                          .catch(() => {
+                            setTierLoadingError(true)
+                            toast({
+                              title: 'خطأ في الاتصال',
+                              description: 'فشل في الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت.',
+                              variant: 'destructive',
+                            })
+                          })
+                      }}
+                    >
+                      <RefreshCw className="h-4 w-4 ml-1" />
+                      إعادة المحاولة
+                    </Button>
+                  </div>
+                </div>
+              ) : tierList.length === 0 ? (
+                <div className="md:col-span-3">
+                  <div className="rounded-lg border border-dashed p-4 text-center">
+                    <p className="text-sm text-muted-foreground">جاري تحميل فئات الاشتراك...</p>
+                  </div>
+                </div>
+              ) : (
+                <SelectField
+                  label="فئة الاشتراك"
+                  value={createFormData.subscription_tier}
+                  onValueChange={(value) =>
+                    setCreateFormData({ ...createFormData, subscription_tier: value })
+                  }
+                >
+                  {tierList.map(t => (
+                    <SelectItem key={t.tier} value={t.tier}>{t.displayNameAr}</SelectItem>
+                  ))}
+                </SelectField>
+              )}
 
               <Input
                 label="حجم الشركة (اختياري)"

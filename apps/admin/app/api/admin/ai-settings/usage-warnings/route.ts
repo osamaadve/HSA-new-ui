@@ -3,13 +3,14 @@ import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async (request: NextRequest, { supabase }) => {
+    async (request: NextRequest, { admin, supabase }) => {
         try {
             const { searchParams } = new URL(request.url)
             const threshold = parseInt(searchParams.get("threshold") || "80", 10)
 
             const { data, error } = await supabase.rpc("get_ai_usage_warnings", {
                 p_threshold_pct: Math.max(1, Math.min(100, threshold)),
+                p_tenant_ids: admin.assigned_tenant_ids,
             })
 
             if (error) {

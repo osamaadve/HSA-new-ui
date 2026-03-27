@@ -54,7 +54,8 @@ export const GET = withPermissionCheck(
         search_param: search || null,
         status_param: status || null,
         plan_param: plan || null,
-        requesting_user_id: admin.auth_user_id
+        requesting_user_id: admin.auth_user_id,
+        admin_tenant_ids: admin.assigned_tenant_ids
       })
 
       if (error) {
@@ -96,7 +97,7 @@ export const GET = withPermissionCheck(
  */
 export const POST = withPermissionCheck(
   'tenants.create',
-  async (request, {supabase }) => {
+  async (request, { admin, supabase }) => {
     const startTime = Date.now()
     
     try {
@@ -199,6 +200,21 @@ export const POST = withPermissionCheck(
           },
           { status: 500 }
         )
+      }
+
+      // Auto-assign tenant to creating admin (non-super admins only)
+      // Super admins leave tenants unassigned for manual distribution
+      if (admin.admin_level !== 'super_admin' && result.tenant?.id) {
+        try {
+          await supabase.rpc('assign_tenants_to_admin', {
+            admin_id_param: admin.id,
+            tenant_ids_param: [result.tenant.id],
+            assigned_by_param: admin.id,
+          })
+        } catch (assignError) {
+          // Don't fail tenant creation if auto-assign fails — log and continue
+          console.error('Auto-assign tenant to admin failed:', assignError)
+        }
       }
 
       const endTime = Date.now()

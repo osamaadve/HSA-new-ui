@@ -76,7 +76,19 @@ export function AdminPermissionsProvider({ children }: AdminPermissionsProviderP
         setCurrentAdmin(null)
         setError(new Error(fetchError.message))
       } else {
-        setCurrentAdmin(data as SystemAdmin)
+        const adminData = data as SystemAdmin
+
+        // Fetch assigned tenant IDs for tenant scoping
+        try {
+          const { data: tenantIds } = await supabase.rpc('get_admin_assigned_tenant_ids', {
+            admin_id_param: adminData.id
+          })
+          adminData.assigned_tenant_ids = tenantIds ?? []
+        } catch {
+          // If RPC doesn't exist yet (migration not applied), default to undefined
+        }
+
+        setCurrentAdmin(adminData)
         setLastFetched(Date.now())
         setError(null)
       }

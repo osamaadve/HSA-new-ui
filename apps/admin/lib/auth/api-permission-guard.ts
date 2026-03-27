@@ -20,6 +20,7 @@ export interface AdminContextData {
   admin_level: string
   permissions: AdminPermissions
   can_access_all_data: boolean
+  assigned_tenant_ids: string[] | null  // null = super admin (all tenants), [] = no tenants, [...] = specific tenants
 }
 
 export interface PermissionContext {
@@ -109,6 +110,18 @@ export function withPermissionCheck(
       // Cast to proper type
       const admin = adminData as AdminContextData
 
+      // Fetch assigned tenant IDs for tenant scoping
+      // Super admins get null (see all tenants), others get their assigned list
+      try {
+        const { data: tenantIds } = await supabase.rpc('get_admin_assigned_tenant_ids', {
+          admin_id_param: admin.id
+        })
+        admin.assigned_tenant_ids = tenantIds
+      } catch {
+        // If RPC doesn't exist yet (migration not applied), default to null (no filtering)
+        admin.assigned_tenant_ids = null
+      }
+
       // Check permissions
       const permissions = Array.isArray(permission) ? permission : [permission]
       const requireAll = options?.requireAll ?? false
@@ -151,6 +164,16 @@ export function withPermissionCheck(
             { status: 403 }
           )
         }
+      }
+
+      // Auto-detect tenant-scoped routes and enforce tenant access
+      // Matches: /api/admin/tenants/{uuid}/... 
+      const tenantRouteMatch = req.nextUrl.pathname.match(
+        /\/api\/admin\/tenants\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+      )
+      if (tenantRouteMatch) {
+        const tenantAccessDenied = assertTenantAccess(admin, tenantRouteMatch[1])
+        if (tenantAccessDenied) return tenantAccessDenied
       }
 
       // Call the actual handler with context
@@ -222,8 +245,25 @@ export async function checkAdminPermission(
 }
 
 /**
- * Log admin activity helper
+ * Assert that an admin has access to a specific tenant.
+ * Returns null if access is granted, or a 403 NextResponse if denied.
+ * Super admins (assigned_tenant_ids === null) always have access.
  */
+export function assertTenantAccess(
+  admin: AdminContextData,
+  tenantId: string
+): NextResponse | null {
+  // null means super admin — full access
+  if (admin.assigned_tenant_ids === null) return null
+  // Check if tenant is in the admin's assigned list
+  if (admin.assigned_tenant_ids.includes(tenantId)) return null
+  // Access denied
+  return NextResponse.json(
+    { success: false, message: 'Access denied to this tenant', code: 'TENANT_ACCESS_DENIED' },
+    { status: 403 }
+  )
+}
+
 export async function logAdminActivity(
   supabase: SupabaseClient,
   adminId: string,

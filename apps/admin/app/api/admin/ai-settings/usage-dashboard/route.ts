@@ -3,9 +3,11 @@ import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async (_req, { supabase }) => {
+    async (_req, { admin, supabase }) => {
         try {
-            const { data, error } = await supabase.rpc("get_ai_usage_dashboard_stats")
+            const { data, error } = await supabase.rpc("get_ai_usage_dashboard_stats", {
+                p_tenant_ids: admin.assigned_tenant_ids
+            })
 
             if (error) {
                 console.error("Error fetching AI usage dashboard stats:", error)

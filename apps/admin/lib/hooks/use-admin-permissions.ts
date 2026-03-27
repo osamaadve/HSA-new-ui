@@ -35,6 +35,10 @@ export interface UseAdminPermissionsReturn {
   isLoading: boolean
   /** Whether the current user is a system admin */
   isSystemAdmin: boolean
+  /** Assigned tenant IDs (null = super admin / all access, [] = none, [...] = specific) */
+  assignedTenantIds: string[] | null
+  /** Check if admin has access to a specific tenant */
+  hasTenantAccess: (tenantId: string) => boolean
   /** Refresh permissions from database */
   refreshPermissions: () => Promise<void>
 }
@@ -140,6 +144,19 @@ export function useAdminPermissions(): UseAdminPermissionsReturn {
     return !!currentAdmin && currentAdmin.is_active
   }, [currentAdmin])
 
+  const assignedTenantIds = useMemo(() => {
+    if (!currentAdmin) return null
+    // Super admins see all tenants
+    if (currentAdmin.admin_level === 'super_admin') return null
+    return currentAdmin.assigned_tenant_ids ?? []
+  }, [currentAdmin])
+
+  const hasTenantAccess = useCallback((tenantId: string): boolean => {
+    // null means super admin — full access
+    if (assignedTenantIds === null) return true
+    return assignedTenantIds.includes(tenantId)
+  }, [assignedTenantIds])
+
   return {
     hasPermission,
     hasAnyPermission,
@@ -151,6 +168,8 @@ export function useAdminPermissions(): UseAdminPermissionsReturn {
     currentAdmin,
     isLoading,
     isSystemAdmin,
+    assignedTenantIds,
+    hasTenantAccess,
     refreshPermissions,
   }
 }

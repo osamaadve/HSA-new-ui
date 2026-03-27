@@ -10,6 +10,7 @@ import {
     Database,
     ArrowLeft,
     Shield,
+    SearchX,
 } from "lucide-react"
 import { format } from "date-fns"
 import { LucideIcon } from "lucide-react"
@@ -83,6 +84,20 @@ export default function TenantDetailPage() {
         try {
             setLoading(true)
             const response = await fetch(`/api/admin/tenants/${params.id}`)
+            
+            if (response.status === 403) {
+                const data = await response.json()
+                if (data.code === 'TENANT_ACCESS_DENIED') {
+                    toast({
+                        title: "غير مصرح",
+                        description: "ليس لديك صلاحية للوصول إلى هذا المستأجر",
+                        variant: "destructive",
+                    })
+                    router.push("/tenants")
+                    return
+                }
+            }
+            
             if (!response.ok) throw new Error("Failed to fetch tenant")
             const data = await response.json()
             setTenant(data.tenant)
@@ -96,7 +111,7 @@ export default function TenantDetailPage() {
         } finally {
             setLoading(false)
         }
-    }, [params.id, toast])
+    }, [params.id, toast, router])
 
     useEffect(() => {
         if (params.id) {
@@ -136,20 +151,69 @@ export default function TenantDetailPage() {
         router.replace(`/tenants/${params.id}?${newSearchParams.toString()}`, { scroll: false })
     }, [searchParams, router, params.id])
 
-    if (loading) {
+    if (loading || permissionsLoading) {
         return (
-            <div className="flex h-[50vh] items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            <div className="space-y-6 animate-in fade-in duration-300">
+                {/* Header skeleton */}
+                <div className="mb-6">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-2">
+                            <div className="h-8 w-64 bg-muted animate-pulse rounded-lg" />
+                            <div className="h-4 w-48 bg-muted animate-pulse rounded" />
+                        </div>
+                        <div className="flex gap-2">
+                            <div className="h-9 w-24 bg-muted animate-pulse rounded-md" />
+                            <div className="h-9 w-24 bg-muted animate-pulse rounded-md" />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Stats cards skeleton */}
+                <div className="grid gap-4 md:grid-cols-3">
+                    {[1, 2, 3].map(i => (
+                        <Card key={i}>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <div className="h-4 w-20 bg-muted animate-pulse rounded" />
+                                <div className="h-4 w-4 bg-muted animate-pulse rounded" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="h-7 w-16 bg-muted animate-pulse rounded" />
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+
+                {/* Main layout skeleton (sidebar + content) */}
+                <div className="flex flex-row-reverse gap-6 min-h-[400px]">
+                    {/* Sidebar skeleton */}
+                    <div className="hidden md:flex flex-col gap-1.5 w-56 flex-shrink-0 rounded-lg border p-3">
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+                            <div key={i} className="h-9 bg-muted animate-pulse rounded-md" style={{ animationDelay: `${i * 75}ms` }} />
+                        ))}
+                    </div>
+                    {/* Content skeleton */}
+                    <div className="flex-1 min-w-0 space-y-4">
+                        <div className="h-10 w-56 bg-muted animate-pulse rounded-lg" />
+                        <div className="h-40 bg-muted animate-pulse rounded-lg" />
+                        <div className="h-40 bg-muted animate-pulse rounded-lg" />
+                    </div>
+                </div>
             </div>
         )
     }
 
     if (!tenant) {
         return (
-            <div className="flex flex-col items-center justify-center py-12">
-                <h2 className="text-xl font-semibold">المستأجر غير موجود</h2>
-                <Button variant="link" onClick={() => router.push("/tenants")}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
+            <div className="flex flex-col items-center justify-center py-20 space-y-4">
+                <div className="p-4 rounded-full bg-muted">
+                    <SearchX className="h-10 w-10 text-muted-foreground" />
+                </div>
+                <div className="text-center space-y-1">
+                    <h2 className="text-xl font-semibold">المستأجر غير موجود</h2>
+                    <p className="text-sm text-muted-foreground">لم يتم العثور على المستأجر المطلوب أو تم حذفه</p>
+                </div>
+                <Button variant="outline" onClick={() => router.push("/tenants")}>
+                    <ArrowLeft className="ml-2 h-4 w-4" />
                     العودة للمستأجرين
                 </Button>
             </div>

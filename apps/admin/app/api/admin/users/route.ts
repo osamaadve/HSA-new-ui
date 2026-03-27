@@ -7,7 +7,7 @@
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
+import { withPermissionCheck, assertTenantAccess } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // =====================================================
@@ -77,7 +77,8 @@ export const GET = withPermissionCheck(
       const { data: result, error } = await supabase.rpc('list_global_users', {
         p_requesting_user_id: admin.auth_user_id,
         p_filters: filters,
-        p_pagination: pagination
+        p_pagination: pagination,
+        p_tenant_ids: admin.assigned_tenant_ids
       })
 
       if (error) {
@@ -171,8 +172,12 @@ export const POST = withPermissionCheck(
         )
       }
 
-      // If tenant_id provided, verify it exists
+      // If tenant_id provided, verify it exists and admin has access
       if (validatedData.tenant_id) {
+        // Tenant scoping: verify admin can create users in this tenant
+        const accessDenied = assertTenantAccess(admin, validatedData.tenant_id)
+        if (accessDenied) return accessDenied
+
         const { data: tenant } = await supabase
           .from('tenants')
           .select('id')

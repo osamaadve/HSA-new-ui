@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { MoreHorizontal, Pencil, Trash, Ban, CheckCircle, History, Eye } from "lucide-react"
+import { MoreHorizontal, Pencil, Trash, Ban, CheckCircle, History, Eye, Building2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 
@@ -183,6 +183,27 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                     {value as string}
                 </Badge>
             ),
+        },
+        {
+            key: "assigned_tenant_count",
+            label: "المستأجرين",
+            render: (value, row) => {
+                if (row.admin_level === 'super_admin') {
+                    return (
+                        <Badge variant="outline" className="gap-1">
+                            <Building2 className="h-3 w-3" />
+                            الكل
+                        </Badge>
+                    )
+                }
+                const count = (value as number) ?? 0
+                return (
+                    <Badge variant={count > 0 ? "default" : "secondary"} className="gap-1">
+                        <Building2 className="h-3 w-3" />
+                        {count}
+                    </Badge>
+                )
+            },
         },
         {
             key: "last_login",

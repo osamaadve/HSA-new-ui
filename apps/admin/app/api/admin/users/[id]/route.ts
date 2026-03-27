@@ -7,7 +7,7 @@
 
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
-import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
+import { withPermissionCheck, assertTenantAccess } from '@/lib/auth/api-permission-guard'
 import { z } from 'zod'
 
 // =====================================================
@@ -69,6 +69,12 @@ export const GET = withPermissionCheck(
           { error: 'User not found' },
           { status: 404 }
         )
+      }
+
+      // Tenant scoping: verify admin has access to user's tenant
+      if (userMapping.tenant_id) {
+        const accessDenied = assertTenantAccess(admin, userMapping.tenant_id)
+        if (accessDenied) return accessDenied
       }
 
       // Get auth user details
@@ -145,7 +151,7 @@ export const PATCH = withPermissionCheck(
       // Get current user data
       const { data: currentMapping, error: fetchError } = await supabase
         .from('user_tenant_mapping')
-        .select('user_id')
+        .select('user_id, tenant_id')
         .eq('id', userId)
         .single()
 
@@ -154,6 +160,12 @@ export const PATCH = withPermissionCheck(
           { error: 'User not found' },
           { status: 404 }
         )
+      }
+
+      // Tenant scoping: verify admin has access to user's tenant
+      if (currentMapping.tenant_id) {
+        const accessDenied = assertTenantAccess(admin, currentMapping.tenant_id)
+        if (accessDenied) return accessDenied
       }
 
       // Prevent self-modification of critical fields
@@ -274,6 +286,17 @@ export const DELETE = withPermissionCheck(
       }
 
       const supabase = createSupabaseAdminClient()
+
+      // Tenant scoping: get user's tenant and verify access
+      const { data: userCheck } = await supabase
+        .from('user_tenant_mapping')
+        .select('tenant_id')
+        .eq('id', userId)
+        .single()
+      if (userCheck?.tenant_id) {
+        const accessDenied = assertTenantAccess(admin, userCheck.tenant_id)
+        if (accessDenied) return accessDenied
+      }
 
       // Use database function to delete user (includes all safety checks)
       const { error: deleteError } = await supabase.rpc('delete_global_user', {

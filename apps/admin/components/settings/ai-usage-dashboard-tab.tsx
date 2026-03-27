@@ -211,7 +211,7 @@ export function AIUsageDashboardTab() {
     const [tierList, setTierList] = useState<TierMeta[]>([])
 
     // Permission checks for quick links
-    const canViewAiSettings = hasPermission('tenant_settings.ai_settings_view') || hasPermission('tenant_settings.ai_settings_edit')
+    const canViewAiSettings = hasPermission('tenant_settings.ai_channels_view') || hasPermission('tenant_settings.ai_channels_edit')
     const canViewAiLimits = hasPermission('tenant_settings.ai_limits_view') || hasPermission('tenant_settings.ai_limits_edit')
     const canViewAiCredentials = hasPermission('tenant_settings.ai_credentials_view') || hasPermission('tenant_settings.ai_credentials_edit')
     const canViewTenant = hasPermission('tenants.view') || hasPermission('tenants.edit')
@@ -758,7 +758,7 @@ export function AIUsageDashboardTab() {
                                                                 </Tooltip>
                                                             </TooltipProvider>
                                                         )}
-                                                        {canViewAiLimits && (
+                                                                                                                {canViewAiLimits && (
                                                             <TooltipProvider>
                                                                 <Tooltip>
                                                                     <TooltipTrigger asChild>

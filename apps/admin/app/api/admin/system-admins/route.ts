@@ -38,10 +38,34 @@ export const GET = withPermissionCheck(
         return errorResponse(error, 500)
       }
 
+      // Enrich admins with assigned tenant count
+      let enrichedAdmins = admins || []
+      try {
+        const adminIds = enrichedAdmins.map((a: { id: string }) => a.id)
+        if (adminIds.length > 0) {
+          const { data: counts } = await supabase
+            .from('system_admin_tenant_assignments')
+            .select('admin_id')
+
+          if (counts) {
+            const countMap: Record<string, number> = {}
+            for (const row of counts) {
+              countMap[row.admin_id] = (countMap[row.admin_id] || 0) + 1
+            }
+            enrichedAdmins = enrichedAdmins.map((a: { id: string; admin_level: string }) => ({
+              ...a,
+              assigned_tenant_count: a.admin_level === 'super_admin' ? null : (countMap[a.id] || 0),
+            }))
+          }
+        }
+      } catch {
+        // If table doesn't exist yet (migration not applied), skip enrichment
+      }
+
       return NextResponse.json({
         success: true,
-        data: admins,
-        count: admins?.length || 0
+        data: enrichedAdmins,
+        count: enrichedAdmins?.length || 0
       })
 
     } catch (error) {

@@ -20,6 +20,7 @@ import {
     AlertTriangle,
     Lock,
     Save,
+    Building2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,7 @@ import {
 import { SystemAdmin } from "@/lib/types/system-admin"
 import { AdminPermissionsEditor } from "./admin-permissions-editor"
 import { AdminActivityLog } from "./admin-activity-log"
+import { AdminTenantAssignments } from "./admin-tenant-assignments"
 import { useAdminPermissions } from "@/lib/hooks/use-admin-permissions"
 
 interface AdminDetailsPanelProps {
@@ -293,7 +295,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-5">
                     <TabsTrigger value="overview" className="gap-2">
                         <User className="h-4 w-4" />
                         نظرة عامة
@@ -305,6 +307,10 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                     <TabsTrigger value="security" className="gap-2">
                         <Key className="h-4 w-4" />
                         الأمان
+                    </TabsTrigger>
+                    <TabsTrigger value="tenants" className="gap-2">
+                        <Building2 className="h-4 w-4" />
+                        المستأجرين
                     </TabsTrigger>
                     <TabsTrigger value="activity" className="gap-2">
                         <History className="h-4 w-4" />
@@ -631,6 +637,15 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                             </div>
                         </CardContent>
                     </Card>
+                </TabsContent>
+
+                {/* Tenant Assignments Tab */}
+                <TabsContent value="tenants" className="mt-4">
+                    <AdminTenantAssignments
+                        adminId={admin.id}
+                        adminLevel={admin.admin_level}
+                        onRefresh={onRefresh}
+                    />
                 </TabsContent>
 
                 {/* Activity Tab */}

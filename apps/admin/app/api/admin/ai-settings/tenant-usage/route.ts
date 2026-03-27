@@ -3,7 +3,7 @@ import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async (request: NextRequest, { supabase }) => {
+    async (request: NextRequest, { admin, supabase }) => {
         try {
             const { searchParams } = new URL(request.url)
 
@@ -49,6 +49,7 @@ export const GET = withPermissionCheck(
                 p_search: search,
                 p_limit: limit,
                 p_offset: offset,
+                p_tenant_ids: admin.assigned_tenant_ids,
             })
 
             if (error) {

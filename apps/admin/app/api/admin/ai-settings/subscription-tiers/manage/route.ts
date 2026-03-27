@@ -5,11 +5,16 @@ import { withPermissionCheck } from "@/lib/auth/api-permission-guard"
 // GET: List all tier metadata (for dropdowns, management UI)
 export const GET = withPermissionCheck(
     'ai_settings.view',
-    async () => {
+    async (req, { admin }) => {
         try {
             const supabase = createSupabaseAdminClient()
 
-            const { data, error } = await supabase.rpc("get_subscription_tier_list")
+            // Get admin's assigned tenant IDs for scoping
+            const tenantIds = admin.assigned_tenant_ids
+
+            const { data, error } = await supabase.rpc("get_subscription_tier_list", {
+                p_tenant_ids: tenantIds
+            })
 
             if (error) {
                 console.error("Error fetching subscription tier list:", error)
