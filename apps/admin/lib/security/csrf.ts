@@ -126,6 +126,14 @@ export function getAllowedOrigins(): string[] {
     `https://${domain}`,
     `http://${domain}`,
   ]
+
+  // ✅ PLATFORM CUSTOM DOMAIN: Add platform-level custom domain if configured
+  // e.g. NEXT_PUBLIC_PLATFORM_DOMAIN=www.enovasupra.com
+  const platformCustomDomain = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN
+  if (platformCustomDomain) {
+    origins.push(`https://${platformCustomDomain}`)
+    origins.push(`http://${platformCustomDomain}`)
+  }
   
   // Add common development ports
   if (isDevelopment) {
