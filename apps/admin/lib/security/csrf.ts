@@ -189,6 +189,26 @@ export async function validateCSRFForAPIRoute(request: Request): Promise<{
   const isVercelOrigin = origin ? isVercelDeploymentOrigin(origin) : false
   
   if (origin && !isVercelOrigin && !verifyOrigin(origin, allowedOrigins)) {
+    // Check if it's a verified custom domain before failing
+    try {
+      const { cookies } = await import('next/headers')
+      const { createRouteHandlerClient } = await import('@supabase/auth-helpers-nextjs')
+      const supabase = createRouteHandlerClient({ cookies })
+      
+      const originHost = new URL(origin).hostname
+      
+      const { data, error } = await supabase.rpc('resolve_custom_domain', {
+        p_domain: originHost
+      })
+      
+      if (!error && data && data.length > 0 && data[0].domain_verified) {
+        // It's a valid verified custom domain!
+        return { valid: true }
+      }
+    } catch (dbError) {
+      console.error('Error verifying custom domain for CSRF:', dbError)
+    }
+
     if (process.env.NODE_ENV === 'development') {
       console.error('CSRF origin validation failed')
       console.error('Request origin:', origin)
