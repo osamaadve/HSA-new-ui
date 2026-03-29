@@ -44,10 +44,10 @@ const EVENT_CONFIG: Record<string, { label: string; icon: JSX.Element; descripti
 }
 
 const CHANNEL_CONFIG: Record<string, { label: string; icon: JSX.Element; color: string }> = {
-  email: { label: 'البريد', icon: <Mail className="h-4 w-4" />, color: 'text-blue-500' },
-  in_app: { label: 'داخل التطبيق', icon: <Bell className="h-4 w-4" />, color: 'text-purple-500' },
-  push: { label: 'إشعارات فورية', icon: <Smartphone className="h-4 w-4" />, color: 'text-green-500' },
-  sms: { label: 'SMS', icon: <MessageSquare className="h-4 w-4" />, color: 'text-orange-500' },
+  email: { label: 'البريد', icon: <Mail className="h-4 w-4" />, color: 'text-primary' },
+  in_app: { label: 'داخل التطبيق', icon: <Bell className="h-4 w-4" />, color: 'text-primary' },
+  push: { label: 'إشعارات فورية', icon: <Smartphone className="h-4 w-4" />, color: 'text-success' },
+  sms: { label: 'SMS', icon: <MessageSquare className="h-4 w-4" />, color: 'text-primary' },
 }
 
 const CHANNELS = ['email', 'in_app', 'push', 'sms'] as const
@@ -152,7 +152,7 @@ export function NotificationPreferencesForm() {
   return (
     <Card className="border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
       {/* Header with gradient accent */}
-      <div className="h-1 bg-gradient-to-r from-primary via-purple-500 to-pink-500" />
+      <div className="h-1 bg-gradient-to-r from-primary via-primary/50 to-primary/20" />
       
       <CardHeader className="pb-4">
         <div className="flex items-center gap-3">

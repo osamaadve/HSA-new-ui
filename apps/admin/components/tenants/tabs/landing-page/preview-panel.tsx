@@ -116,7 +116,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                     {/* Status Badge */}
                     <span className={cn(
                         "px-2 py-1 rounded text-xs font-medium",
-                        isPublished ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
+                        isPublished ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
                     )}>
                         {isPublished ? 'منشورة' : 'مسودة'}
                     </span>

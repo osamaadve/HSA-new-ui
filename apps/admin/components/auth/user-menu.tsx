@@ -178,7 +178,7 @@ export function UserMenu() {
           <DropdownMenuSeparator />
 
           <DropdownMenuItem 
-            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-red-50 dark:hover:bg-red-900/10 text-red-600 dark:text-red-400 rounded-md"
+            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-destructive/10 dark:hover:bg-destructive/30 text-destructive dark:text-destructive rounded-md"
             onClick={handleSignOut}
             disabled={isLoading}
           >

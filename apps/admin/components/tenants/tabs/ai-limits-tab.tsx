@@ -213,16 +213,16 @@ interface TenantAILimits {
 }
 
 const TIER_COLOR_MAP: Record<string, string> = {
-    gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    blue: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    purple: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    green: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-    pink: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-    teal: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    orange: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+    gray: "bg-muted text-muted-foreground",
+    blue: "bg-primary/10 text-primary",
+    purple: "bg-accent/10 text-accent",
+    amber: "bg-warning/10 text-warning",
+    green: "bg-success/10 text-success",
+    red: "bg-destructive/10 text-destructive",
+    indigo: "bg-primary/10 text-primary",
+    pink: "bg-accent/10 text-accent",
+    teal: "bg-secondary/10 text-secondary",
+    orange: "bg-warning/10 text-warning",
 }
 
 export function AILimitsTab({ tenant }: AILimitsTabProps) {
@@ -628,11 +628,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
     const healthStatus = isSuspended ? 'suspended' : !limits.aiEnabled ? 'disabled' : dailyLevel === 'danger' || monthlyLevel === 'danger' || tokenLevel === 'danger' ? 'quota_critical' : dailyLevel === 'warning' || monthlyLevel === 'warning' || tokenLevel === 'warning' ? 'quota_warning' : 'healthy'
 
     const healthColor: Record<string, string> = {
-        healthy: 'text-green-600 bg-green-50 border-green-200',
-        quota_warning: 'text-amber-600 bg-amber-50 border-amber-200',
-        quota_critical: 'text-red-600 bg-red-50 border-red-200',
-        disabled: 'text-gray-600 bg-gray-50 border-gray-200',
-        suspended: 'text-red-600 bg-red-50 border-red-200',
+        healthy: 'text-success bg-success/10 border-success/20',
+        quota_warning: 'text-warning bg-warning/10 border-warning/20',
+        quota_critical: 'text-destructive bg-destructive/10 border-destructive/20',
+        disabled: 'text-muted-foreground bg-muted border-border',
+        suspended: 'text-destructive bg-destructive/10 border-destructive/20',
     }
 
     const healthLabel: Record<string, string> = {
@@ -648,8 +648,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600">
-                        <Zap className="h-6 w-6 text-white" />
+                    <div
+                        className="p-2 rounded-lg"
+                        style={{ background: 'linear-gradient(135deg, var(--brand-gradient-from, hsl(270 95% 60%)), var(--brand-gradient-to, hsl(280 85% 50%)))' }}
+                    >
+                        <Zap className="h-6 w-6 text-primary-foreground" />
                     </div>
                     <div>
                         <h2 className="text-lg font-semibold">إدارة الذكاء الاصطناعي</h2>
@@ -696,7 +699,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         <Activity className="h-4 w-4" />
                         الاستخدام والتنبيهات
                         {(dailyLevel === 'danger' || monthlyLevel === 'danger' || tokenLevel === 'danger') && (
-                            <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                            <span className="h-2 w-2 rounded-full bg-destructive animate-pulse" />
                         )}
                     </TabsTrigger>
                     <TabsTrigger value="limits" className="flex items-center gap-2">
@@ -709,20 +712,20 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                 <TabsContent value="state" className="space-y-4 mt-4">
                     {/* Quick Status Cards */}
                     <div className="grid gap-4 md:grid-cols-4">
-                        <Card className={`border ${isSuspended ? 'border-red-300 bg-red-50/50' : limits.aiEnabled ? 'border-green-200 bg-green-50/50' : 'border-gray-200 bg-gray-50/50'}`}>
+                        <Card className={`border ${isSuspended ? 'border-destructive/30 bg-destructive/5' : limits.aiEnabled ? 'border-success/20 bg-success/5' : 'border-border bg-muted/30'}`}>
                             <CardContent className="pt-4 pb-3">
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-medium">حالة AI</span>
                                     {isSuspended ? (
                                         <Badge variant="destructive">معلق</Badge>
                                     ) : limits.aiEnabled ? (
-                                        <Badge className="bg-green-600">نشط</Badge>
+                                        <Badge className="bg-success">نشط</Badge>
                                     ) : (
                                         <Badge variant="secondary">معطل</Badge>
                                     )}
                                 </div>
                                 {isSuspended && limits.suspendedUntil && (
-                                    <p className="text-xs text-red-600 mt-1">حتى {new Date(limits.suspendedUntil).toLocaleDateString("ar-SA")}</p>
+                                    <p className="text-xs text-destructive mt-1">حتى {new Date(limits.suspendedUntil).toLocaleDateString("ar-SA")}</p>
                                 )}
                             </CardContent>
                         </Card>
@@ -844,7 +847,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 ].map(({ key, label, icon }) => {
                                     const enabled = (limits as unknown as Record<string, boolean>)[key] === true
                                     return (
-                                        <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs ${enabled ? 'bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400' : 'bg-gray-50 text-gray-400 dark:bg-gray-900/30'}`}>
+                                        <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs ${enabled ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>
                                             <span>{icon}</span>
                                             <span className="truncate">{label}</span>
                                             {enabled ? <CheckCircle className="h-3 w-3 mr-auto shrink-0" /> : <Hash className="h-3 w-3 mr-auto shrink-0 opacity-30" />}
@@ -873,12 +876,12 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
 
                     {/* Warning Banners */}
                     {healthStatus === 'quota_critical' && (
-                        <Card className="border-red-300 bg-red-50 dark:bg-red-950/20">
+                        <Card className="border-destructive/30 bg-destructive/10">
                             <CardContent className="pt-4 pb-3 flex items-center gap-3">
-                                <AlertCircle className="h-5 w-5 text-red-600 shrink-0" />
+                                <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
                                 <div>
-                                    <p className="font-medium text-red-700">تنبيه حرج — الحصة على وشك النفاد</p>
-                                    <p className="text-sm text-red-600">
+                                    <p className="font-medium text-destructive">تنبيه حرج — الحصة على وشك النفاد</p>
+                                    <p className="text-sm text-destructive/80">
                                         {dailyLevel === 'danger' && `الرسائل اليومية: ${limits.usage.messagesToday}/${limits.messagesPerDay}. `}
                                         {monthlyLevel === 'danger' && `الرسائل الشهرية: ${limits.usage.messagesThisMonth}/${limits.messagesPerMonth}. `}
                                         {tokenLevel === 'danger' && `التوكنات: ${limits.usage.tokensThisMonth.toLocaleString()}/${limits.aiTokensPerMonth?.toLocaleString()}.`}
@@ -888,12 +891,12 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         </Card>
                     )}
                     {healthStatus === 'quota_warning' && (
-                        <Card className="border-amber-300 bg-amber-50 dark:bg-amber-950/20">
+                        <Card className="border-warning/30 bg-warning/10">
                             <CardContent className="pt-4 pb-3 flex items-center gap-3">
-                                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                                <AlertTriangle className="h-5 w-5 text-warning shrink-0" />
                                 <div>
-                                    <p className="font-medium text-amber-700">تحذير — اقتراب من حدود الحصة</p>
-                                    <p className="text-sm text-amber-600">
+                                    <p className="font-medium text-warning">تحذير — اقتراب من حدود الحصة</p>
+                                    <p className="text-sm text-warning/80">
                                         {dailyLevel === 'warning' && `الرسائل اليومية عند ${dailyUsagePercent.toFixed(0)}%. `}
                                         {monthlyLevel === 'warning' && `الرسائل الشهرية عند ${monthlyUsagePercent.toFixed(0)}%. `}
                                     </p>
@@ -1064,10 +1067,10 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
 
             {/* Suspend Controls */}
             {canEdit && (
-                <Card className="border-orange-200 bg-orange-50/50 dark:bg-orange-950/20">
+                <Card className="border-warning/30 bg-warning/10">
                     <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center gap-2">
-                            <Ban className="h-5 w-5 text-orange-600" />
+                            <Ban className="h-5 w-5 text-warning" />
                             التحكم في التعليق
                         </CardTitle>
                         <CardDescription>تعليق أو إلغاء تعليق الذكاء الاصطناعي للمستأجر</CardDescription>
@@ -1076,9 +1079,9 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         {limits.suspendedUntil && new Date(limits.suspendedUntil) > new Date() ? (
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <Ban className="h-5 w-5 text-red-500" />
+                                    <Ban className="h-5 w-5 text-destructive" />
                                     <div>
-                                        <p className="font-medium text-red-600">AI معلق</p>
+                                        <p className="font-medium text-destructive">AI معلق</p>
                                         <p className="text-sm text-muted-foreground">
                                             حتى: {format(new Date(limits.suspendedUntil), 'PPP', { locale: ar })}
                                         </p>
@@ -1095,12 +1098,12 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         ) : (
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    <CheckCircle className="h-5 w-5 text-green-500" />
-                                    <p className="font-medium text-green-600">AI نشط</p>
+                                    <CheckCircle className="h-5 w-5 text-success" />
+                                    <p className="font-medium text-success">AI نشط</p>
                                 </div>
                                 <AlertDialog open={showSuspendDialog} onOpenChange={setShowSuspendDialog}>
                                     <AlertDialogTrigger asChild>
-                                        <Button variant="outline" className="border-orange-300 text-orange-600 hover:bg-orange-100">
+                                        <Button variant="outline" className="border-warning text-warning hover:bg-warning/10">
                                             <Ban className="h-4 w-4 ml-2" />
                                             تعليق AI
                                         </Button>
@@ -1147,7 +1150,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                             <AlertDialogAction 
                                                 onClick={handleSuspend} 
                                                 disabled={!suspendDate || saving}
-                                                className="bg-orange-600 hover:bg-orange-700"
+                                                className="bg-warning hover:bg-warning"
                                             >
                                                 {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
                                                 تعليق
@@ -1218,7 +1221,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        className="h-6 text-xs text-warning hover:text-warning"
                                         onClick={() => handleClearField("messagesPerDay")}
                                         disabled={saving}
                                     >
@@ -1234,10 +1237,10 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("messagesPerDay") ?? ""}
                                 onChange={(e) => updateField("messagesPerDay", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
-                                className={limits?._overrides?.messagesPerDay ? "border-amber-300 bg-amber-50/30" : ""}
+                                className={limits?._overrides?.messagesPerDay ? "border-warning/30 bg-warning/10" : ""}
                             />
                             {limits?._overrides?.messagesPerDay && (
-                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
                             )}
                         </div>
                         <div className="grid gap-2">
@@ -1247,7 +1250,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        className="h-6 text-xs text-warning hover:text-warning"
                                         onClick={() => handleClearField("messagesPerMonth")}
                                         disabled={saving}
                                     >
@@ -1263,10 +1266,10 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("messagesPerMonth") ?? ""}
                                 onChange={(e) => updateField("messagesPerMonth", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
-                                className={limits?._overrides?.messagesPerMonth ? "border-amber-300 bg-amber-50/30" : ""}
+                                className={limits?._overrides?.messagesPerMonth ? "border-warning/30 bg-warning/10" : ""}
                             />
                             {limits?._overrides?.messagesPerMonth && (
-                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
                             )}
                         </div>
                         <div className="grid gap-2">
@@ -1276,7 +1279,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-6 text-xs text-amber-600 hover:text-amber-700"
+                                        className="h-6 text-xs text-warning hover:text-warning"
                                         onClick={() => handleClearField("aiTokensPerMonth")}
                                         disabled={saving}
                                     >
@@ -1292,10 +1295,10 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={watch("aiTokensPerMonth") ?? ""}
                                 onChange={(e) => updateField("aiTokensPerMonth", e.target.value ? parseInt(e.target.value) : null)}
                                 disabled={!canEdit}
-                                className={limits?._overrides?.aiTokensPerMonth ? "border-amber-300 bg-amber-50/30" : ""}
+                                className={limits?._overrides?.aiTokensPerMonth ? "border-warning/30 bg-warning/10" : ""}
                             />
                             {limits?._overrides?.aiTokensPerMonth && (
-                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
                             )}
                         </div>
                         <div className="grid gap-2">
@@ -1305,7 +1308,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        className="h-5 text-xs text-warning hover:text-warning px-1"
                                         onClick={() => handleClearField("messagesPerMinute")}
                                         disabled={saving}
                                     >
@@ -1320,10 +1323,10 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("messagesPerMinute")}
                                 onChange={(e) => updateField("messagesPerMinute", parseInt(e.target.value))}
                                 disabled={!canEdit}
-                                className={limits?._overrides?.messagesPerMinute ? "border-amber-300 bg-amber-50/30" : ""}
+                                className={limits?._overrides?.messagesPerMinute ? "border-warning/30 bg-warning/10" : ""}
                             />
                             {limits?._overrides?.messagesPerMinute && (
-                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
                             )}
                         </div>
                         <div className="grid gap-2">
@@ -1333,7 +1336,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-5 text-xs text-amber-600 hover:text-amber-700 px-1"
+                                        className="h-5 text-xs text-warning hover:text-warning px-1"
                                         onClick={() => handleClearField("messagesPerHour")}
                                         disabled={saving}
                                     >
@@ -1348,16 +1351,843 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 value={getValue("messagesPerHour")}
                                 onChange={(e) => updateField("messagesPerHour", parseInt(e.target.value))}
                                 disabled={!canEdit}
-                                className={limits?._overrides?.messagesPerHour ? "border-amber-300 bg-amber-50/30" : ""}
+                                className={limits?._overrides?.messagesPerHour ? "border-warning/30 bg-warning/10" : ""}
                             />
                             {limits?._overrides?.messagesPerHour && (
-                                <p className="text-xs text-amber-600">تجاوز للباقة</p>
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
                             )}
                         </div>
                     </CardContent>
                 </Card>
 
-     
+                {/* Model Settings */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <Settings2 className="h-5 w-5" />
+                            إعدادات النموذج
+                        </CardTitle>
+                        <CardDescription>تخصيص سلوك نموذج الذكاء الاصطناعي</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label>مزود AI الأساسي</Label>
+                                {limits?._overrides?.primaryAiProvider && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-warning hover:text-warning"
+                                        onClick={() => handleClearField("primaryAiProvider")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
+                            <Select
+                                value={getValue("primaryAiProvider")}
+                                onValueChange={(v) => updateField("primaryAiProvider", v)}
+                                disabled={!canEdit}
+                            >
+                                <SelectTrigger className={limits?._overrides?.primaryAiProvider ? "border-warning/30 bg-warning/10" : ""}>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="groq">Groq (Llama 3.3)</SelectItem>
+                                    <SelectItem value="gemini">Google Gemini</SelectItem>
+                                    <SelectItem value="openai">OpenAI (GPT-4o)</SelectItem>
+                                    <SelectItem value="anthropic">Anthropic (Claude)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            {limits?._overrides?.primaryAiProvider && (
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
+                            )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <Label>تفعيل المزود الاحتياطي</Label>
+                                    {limits?._overrides?.fallbackEnabled && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-warning hover:text-warning px-1"
+                                            onClick={() => handleClearField("fallbackEnabled")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    استخدام مزود بديل عند الفشل
+                                </p>
+                            </div>
+                            <Switch
+                                checked={getValue("fallbackEnabled")}
+                                onCheckedChange={(v) => updateField("fallbackEnabled", v)}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.fallbackEnabled ? "data-[state=checked]:bg-warning" : ""}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label>درجة الحرارة ({getValue("modelTemperature")})</Label>
+                                {limits?._overrides?.modelTemperature && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                        onClick={() => handleClearField("modelTemperature")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
+                            <Input
+                                type="range"
+                                min={0}
+                                max={2}
+                                step={0.1}
+                                value={getValue("modelTemperature")}
+                                onChange={(e) => updateField("modelTemperature", parseFloat(e.target.value))}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.modelTemperature ? "accent-amber-500" : ""}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                0 = حتمي، 2 = إبداعي
+                            </p>
+                            {limits?._overrides?.modelTemperature && (
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
+                            )}
+                        </div>
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label>الحد الأقصى لرموز الرد</Label>
+                                {limits?._overrides?.maxResponseTokens && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                        onClick={() => handleClearField("maxResponseTokens")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
+                            <Input
+                                type="number"
+                                min={128}
+                                max={8192}
+                                value={getValue("maxResponseTokens")}
+                                onChange={(e) => updateField("maxResponseTokens", parseInt(e.target.value))}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.maxResponseTokens ? "border-warning/30 bg-warning/10" : ""}
+                            />
+                            {limits?._overrides?.maxResponseTokens && (
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Safety */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <Shield className="h-5 w-5" />
+                            الأمان والتصعيد
+                        </CardTitle>
+                        <CardDescription>إعدادات الأمان والتصعيد التلقائي</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label>مستوى تصفية المحتوى</Label>
+                                {limits?._overrides?.contentFilterLevel && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 text-xs text-warning hover:text-warning"
+                                        onClick={() => handleClearField("contentFilterLevel")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        إعادة للباقة
+                                    </Button>
+                                )}
+                            </div>
+                            <Select
+                                value={getValue("contentFilterLevel")}
+                                onValueChange={(v) => updateField("contentFilterLevel", v)}
+                                disabled={!canEdit}
+                            >
+                                <SelectTrigger className={limits?._overrides?.contentFilterLevel ? "border-warning/30 bg-warning/10" : ""}>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="off">إيقاف</SelectItem>
+                                    <SelectItem value="standard">قياسي</SelectItem>
+                                    <SelectItem value="strict">صارم</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            {limits?._overrides?.contentFilterLevel && (
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
+                            )}
+                        </div>
+                        <div className="grid gap-2">
+                            <div className="flex items-center justify-between">
+                                <Label>التصعيد التلقائي بعد (دورات)</Label>
+                                {limits?._overrides?.autoEscalateAfterTurns && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                        onClick={() => handleClearField("autoEscalateAfterTurns")}
+                                        disabled={saving}
+                                    >
+                                        <RotateCcw className="h-3 w-3" />
+                                    </Button>
+                                )}
+                            </div>
+                            <Input
+                                type="number"
+                                min={1}
+                                max={50}
+                                placeholder="غير مفعل"
+                                value={getValue("autoEscalateAfterTurns") ?? ""}
+                                onChange={(e) => updateField("autoEscalateAfterTurns", e.target.value ? parseInt(e.target.value) : null)}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.autoEscalateAfterTurns ? "border-warning/30 bg-warning/10" : ""}
+                            />
+                            {limits?._overrides?.autoEscalateAfterTurns && (
+                                <p className="text-xs text-warning">تجاوز للباقة</p>
+                            )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <Label>التصعيد عند المشاعر السلبية</Label>
+                                    {limits?._overrides?.escalateOnNegativeSentiment && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-warning hover:text-warning px-1"
+                                            onClick={() => handleClearField("escalateOnNegativeSentiment")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    تصعيد تلقائي عند اكتشاف غضب
+                                </p>
+                            </div>
+                            <Switch
+                                checked={getValue("escalateOnNegativeSentiment")}
+                                onCheckedChange={(v) => updateField("escalateOnNegativeSentiment", v)}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.escalateOnNegativeSentiment ? "data-[state=checked]:bg-warning" : ""}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <Label>تفعيل الذكاء الاصطناعي</Label>
+                                    {limits?._overrides?.aiEnabled && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-warning hover:text-warning px-1"
+                                            onClick={() => handleClearField("aiEnabled")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    تشغيل/إيقاف AI للمستأجر
+                                </p>
+                            </div>
+                            <Switch
+                                checked={getValue("aiEnabled")}
+                                onCheckedChange={(v) => updateField("aiEnabled", v)}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.aiEnabled ? "data-[state=checked]:bg-warning" : ""}
+                            />
+                        </div>
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                    <Label>استخدام مفاتيح API خاصة</Label>
+                                    {limits?._overrides?.useOwnApiKeys && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-5 text-xs text-warning hover:text-warning px-1"
+                                            onClick={() => handleClearField("useOwnApiKeys")}
+                                            disabled={saving}
+                                        >
+                                            <RotateCcw className="h-3 w-3" />
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    استخدام مفاتيح المستأجر بدلاً من مفاتيح المنصة
+                                </p>
+                            </div>
+                            <Switch
+                                checked={getValue("useOwnApiKeys")}
+                                onCheckedChange={(v) => updateField("useOwnApiKeys", v)}
+                                disabled={!canEdit}
+                                className={limits?._overrides?.useOwnApiKeys ? "data-[state=checked]:bg-warning" : ""}
+                            />
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Features */}
+                <Card className="md:col-span-2">
+                    <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <Brain className="h-5 w-5" />
+                            الميزات المتقدمة
+                        </CardTitle>
+                        <CardDescription>تفعيل/إيقاف ميزات الذكاء الاصطناعي (20 ميزة)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid gap-x-8 gap-y-1 md:grid-cols-2">
+                            <p className="text-xs font-medium text-muted-foreground col-span-full mb-2">الأساسيات</p>
+                            {[
+                                { key: "enableKnowledgeBase", label: "قاعدة المعرفة" },
+                                { key: "enableTicketCreation", label: "إنشاء التذاكر" },
+                                { key: "enableHumanHandoff", label: "التحويل للبشر" },
+                                { key: "enableDuplicateDetection", label: "كشف التكرار" },
+                            ].map(({ key, label }) => (
+                                <div key={key} className="flex items-center justify-between py-1">
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Switch
+                                        checked={getValue(key as keyof TenantAILimits) as boolean}
+                                        onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
+                                        disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-warning" : ""}
+                                    />
+                                </div>
+                            ))}
+
+                            <p className="text-xs font-medium text-muted-foreground col-span-full mb-2 mt-4">المعالجة الذكية</p>
+                            {[
+                                { key: "enableEntityExtraction", label: "استخراج الكيانات" },
+                                { key: "enableConversationState", label: "حالة المحادثة" },
+                                { key: "enableProblemRefinement", label: "تحسين المشكلة" },
+                                { key: "enableConversationSummary", label: "ملخص المحادثة" },
+                                { key: "enableMultiProblemDetection", label: "كشف مشاكل متعددة" },
+                                { key: "enableCustomerProfile", label: "ملف العميل" },
+                            ].map(({ key, label }) => (
+                                <div key={key} className="flex items-center justify-between py-1">
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Switch
+                                        checked={getValue(key as keyof TenantAILimits) as boolean}
+                                        onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
+                                        disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-warning" : ""}
+                                    />
+                                </div>
+                            ))}
+
+                            <p className="text-xs font-medium text-muted-foreground col-span-full mb-2 mt-4">السياق</p>
+                            {[
+                                { key: "enableSmartContext", label: "السياق الذكي" },
+                                { key: "enableCategoryContext", label: "سياق الفئات" },
+                                { key: "enableServiceContext", label: "سياق الخدمات" },
+                                { key: "enableProductContext", label: "سياق المنتجات" },
+                                { key: "enableDistrictContext", label: "سياق المناطق" },
+                                { key: "enableBusinessHoursContext", label: "ساعات العمل" },
+                            ].map(({ key, label }) => (
+                                <div key={key} className="flex items-center justify-between py-1">
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Switch
+                                        checked={getValue(key as keyof TenantAILimits) as boolean}
+                                        onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
+                                        disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-warning" : ""}
+                                    />
+                                </div>
+                            ))}
+
+                            <p className="text-xs font-medium text-muted-foreground col-span-full mb-2 mt-4">متقدم</p>
+                            {[
+                                { key: "enableIntentClassification", label: "تصنيف النية" },
+                                { key: "enableFewShotLearning", label: "التعلم Few-Shot" },
+                                { key: "enableStructuredOutput", label: "مخرجات منظمة" },
+                                { key: "enableServices", label: "الخدمات" },
+                            ].map(({ key, label }) => (
+                                <div key={key} className="flex items-center justify-between py-1">
+                                    <div className="flex items-center gap-2">
+                                        <Label className="font-normal">{label}</Label>
+                                        {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                onClick={() => handleClearField(key)}
+                                                disabled={saving}
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Switch
+                                        checked={getValue(key as keyof TenantAILimits) as boolean}
+                                        onCheckedChange={(v) => updateField(key as keyof TenantAILimits, v as never)}
+                                        disabled={!canEdit}
+                                        className={limits?._overrides?.[key as keyof OverrideStatus] ? "data-[state=checked]:bg-warning" : ""}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+                {/* Advanced Overrides - Collapsible Sections */}
+                {canEdit && (
+                    <Card className="md:col-span-2">
+                        <CardHeader>
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <Settings2 className="h-5 w-5" />
+                                إعدادات متقدمة (تجاوز الباقة)
+                            </CardTitle>
+                            <CardDescription>تخصيص إعدادات إضافية لهذا المستأجر — اتركها فارغة لاستخدام القيم الافتراضية للباقة</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {/* Model Names */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    أسماء النماذج
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-2">
+                                    {[
+                                        { key: "geminiModel", label: "نموذج Gemini", ph: "gemini-2.0-flash" },
+                                        { key: "groqModel", label: "نموذج Groq", ph: "llama-3.3-70b-versatile" },
+                                        { key: "openaiModel", label: "نموذج OpenAI", ph: "gpt-4o-mini" },
+                                        { key: "anthropicModel", label: "نموذج Anthropic", ph: "claude-3-haiku-20240307" },
+                                        { key: "embeddingModel", label: "نموذج Embedding", ph: "embedding-001" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value || undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                    <div className="grid gap-1">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">مزود Embedding</Label>
+                                            {limits?._overrides?.embeddingProvider && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                    onClick={() => handleClearField("embeddingProvider")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <Select
+                                            value={getValue("embeddingProvider" as keyof TenantAILimits) as string || ""}
+                                            onValueChange={(v) => updateField("embeddingProvider" as keyof TenantAILimits, v as never)}
+                                        >
+                                            <SelectTrigger className={limits?._overrides?.embeddingProvider ? "border-warning/30 bg-warning/10" : ""}><SelectValue placeholder="الافتراضي" /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="gemini">Gemini</SelectItem>
+                                                <SelectItem value="openai">OpenAI</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                            </details>
+
+                            {/* Task Temperatures & Tokens */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    درجات الحرارة والتوكنات حسب المهمة
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "classificationTemperature", label: "حرارة التصنيف", ph: "0.1" },
+                                        { key: "summarizationTemperature", label: "حرارة التلخيص", ph: "0.3" },
+                                        { key: "analysisTemperature", label: "حرارة التحليل", ph: "0.2" },
+                                        { key: "classificationMaxTokens", label: "توكنات التصنيف", ph: "100" },
+                                        { key: "summarizationMaxTokens", label: "توكنات التلخيص", ph: "200" },
+                                        { key: "analysisMaxTokens", label: "توكنات التحليل", ph: "1000" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number"
+                                                step={key.includes("Temperature") ? 0.05 : 1}
+                                                min={0}
+                                                placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? Number(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+
+                            {/* Retry & Failover */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    إعادة المحاولة والتبديل
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "maxRetries", label: "أقصى محاولات", ph: "3" },
+                                        { key: "initialRetryDelayMs", label: "تأخير المحاولة (مللي ثانية)", ph: "1000" },
+                                        { key: "keyCooldownMs", label: "تبريد المفتاح (مللي ثانية)", ph: "300000" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+
+                            {/* Context & History */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    السياق والتاريخ
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "maxHistoryMessages", label: "أقصى رسائل تاريخية", ph: "20" },
+                                        { key: "maxContextChars", label: "أقصى أحرف السياق", ph: "32000" },
+                                        { key: "maxMessagesPerSession", label: "أقصى رسائل/جلسة", ph: "100" },
+                                        { key: "maxHistoryCharsPerMessage", label: "أحرف/رسالة", ph: "1500" },
+                                        { key: "recentMessagesToKeep", label: "رسائل حديثة", ph: "6" },
+                                        { key: "charsPerToken", label: "أحرف/توكن", ph: "4" },
+                                        { key: "maxRelevantOlderMessages", label: "رسائل قديمة مرتبطة", ph: "4" },
+                                        { key: "maxInputMessageLength", label: "أقصى طول الرسالة", ph: "5000" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                    <div className="grid gap-1">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">عتبة الملاءمة (0-1)</Label>
+                                            {limits?._overrides?.relevanceThreshold && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                    onClick={() => handleClearField("relevanceThreshold")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <Input
+                                            type="number" min={0} max={1} step={0.05} placeholder="0.3"
+                                            value={(form.getValues() as Record<string, unknown>)["relevanceThreshold"] as string ?? ""}
+                                            onChange={(e) => updateField("relevanceThreshold" as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                            className={limits?._overrides?.relevanceThreshold ? "border-warning/30 bg-warning/10" : ""}
+                                        />
+                                    </div>
+                                </div>
+                            </details>
+
+                            {/* KB Search & Duplicate Detection */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    البحث في قاعدة المعرفة وكشف التكرار
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "kbMatchCount", label: "نتائج البحث", ph: "5" },
+                                        { key: "duplicateCheckHoursBack", label: "ساعات الفحص", ph: "24" },
+                                        { key: "duplicateBlockHours", label: "ساعات الحظر", ph: "2" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                    {[
+                                        { key: "kbMatchThreshold", label: "عتبة المطابقة", ph: "0.7" },
+                                        { key: "duplicateSimilarityThreshold", label: "عتبة التشابه", ph: "0.4" },
+                                        { key: "duplicateBlockThreshold", label: "عتبة الحظر", ph: "0.6" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label} (0-1)</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} max={1} step={0.05} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+
+                            {/* Context Display Limits */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    حدود عرض السياق
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "maxServicesInContext", label: "خدمات في السياق", ph: "15" },
+                                        { key: "maxDistrictsInContext", label: "مناطق في السياق", ph: "20" },
+                                        { key: "maxProductCategoriesInContext", label: "فئات منتجات", ph: "10" },
+                                        { key: "maxProductsPerCategoryInContext", label: "منتجات/فئة", ph: "8" },
+                                        { key: "customerProfileTicketLimit", label: "تذاكر الملف الشخصي", ph: "5" },
+                                        { key: "summaryMaxChars", label: "أقصى أحرف الملخص", ph: "500" },
+                                        { key: "embeddingMaxInputChars", label: "أقصى أحرف Embedding", ph: "2000" },
+                                        { key: "minMessagesForTicketAnalysis", label: "رسائل قبل تحليل التذكرة", ph: "3" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                    <div className="grid gap-1">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">عتبة ثقة المشاكل (0-1)</Label>
+                                            {limits?._overrides?.multiProblemConfidenceThreshold && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                    onClick={() => handleClearField("multiProblemConfidenceThreshold")}
+                                                    disabled={saving}
+                                                >
+                                                    <RotateCcw className="h-3 w-3" />
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <Input
+                                            type="number" min={0} max={1} step={0.05} placeholder="0.3"
+                                            value={(form.getValues() as Record<string, unknown>)["multiProblemConfidenceThreshold"] as string ?? ""}
+                                            onChange={(e) => updateField("multiProblemConfidenceThreshold" as keyof TenantAILimits, (e.target.value ? parseFloat(e.target.value) : undefined) as never)}
+                                            className={limits?._overrides?.multiProblemConfidenceThreshold ? "border-warning/30 bg-warning/10" : ""}
+                                        />
+                                    </div>
+                                </div>
+                            </details>
+
+                            {/* Rate Limits & Channels */}
+                            <details className="group">
+                                <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                                    <span className="group-open:rotate-90 transition-transform">▶</span>
+                                    حدود المعدل والقنوات
+                                </summary>
+                                <div className="grid gap-3 mt-3 md:grid-cols-3">
+                                    {[
+                                        { key: "cooldownAfterLimitSeconds", label: "فترة التهدئة (ثواني)", ph: "60" },
+                                        { key: "contactMessagesPerDay", label: "رسائل/جهة اتصال/يوم", ph: "30" },
+                                        { key: "maxChannels", label: "أقصى عدد قنوات", ph: "2" },
+                                    ].map(({ key, label, ph }) => (
+                                        <div key={key} className="grid gap-1">
+                                            <div className="flex items-center justify-between">
+                                                <Label className="text-xs">{label}</Label>
+                                                {limits?._overrides?.[key as keyof OverrideStatus] && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-5 text-xs text-warning hover:text-warning px-1"
+                                                        onClick={() => handleClearField(key)}
+                                                        disabled={saving}
+                                                    >
+                                                        <RotateCcw className="h-3 w-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="number" min={0} placeholder={ph}
+                                                value={(form.getValues() as Record<string, unknown>)[key] as string ?? ""}
+                                                onChange={(e) => updateField(key as keyof TenantAILimits, (e.target.value ? parseInt(e.target.value) : undefined) as never)}
+                                                className={limits?._overrides?.[key as keyof OverrideStatus] ? "border-warning/30 bg-warning/10" : ""}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            </details>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
                 </TabsContent>
             </Tabs>
@@ -1394,12 +2224,12 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 onChange={() => setResetWithUsage(true)}
                                 className="h-4 w-4"
                             />
-                            <Label htmlFor="reset-all" className="cursor-pointer text-red-600">
+                            <Label htmlFor="reset-all" className="cursor-pointer text-destructive">
                                 إعادة الحدود والعدادات (إعادة ضبط كاملة)
                             </Label>
                         </div>
                         {resetWithUsage && (
-                            <p className="text-xs text-red-500 bg-red-50 p-2 rounded">
+                            <p className="text-xs text-destructive bg-destructive/10 p-2 rounded">
                                 تحذير: سيتم إعادة ضبط عدادات اليوم والشهر والإحصائيات التاريخية!
                             </p>
                         )}
@@ -1408,7 +2238,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         <AlertDialogCancel onClick={() => setShowResetDialog(false)}>إلغاء</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={() => handleReset(resetWithUsage)}
-                            className={resetWithUsage ? "bg-red-600 hover:bg-red-700" : ""}
+                            className={resetWithUsage ? "bg-destructive hover:bg-destructive/90" : ""}
                         >
                             {saving ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : null}
                             إعادة الضبط

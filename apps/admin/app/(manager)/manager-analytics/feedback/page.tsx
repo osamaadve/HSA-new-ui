@@ -70,10 +70,10 @@ export default function FeedbackAnalyticsPage() {
   }
 
   const satisfactionColor = (stats?.satisfaction_rate ?? 0) >= 70 
-    ? "text-green-500" 
+    ? "text-success" 
     : (stats?.satisfaction_rate ?? 0) >= 50 
-      ? "text-yellow-500" 
-      : "text-red-500"
+      ? "text-warning" 
+      : "text-destructive"
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -126,10 +126,10 @@ export default function FeedbackAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">تقييمات إيجابية</CardTitle>
-            <ThumbsUp className="h-4 w-4 text-green-500" />
+            <ThumbsUp className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-500">
+            <div className="text-2xl font-bold text-success">
               {stats?.positive ?? 0}
             </div>
             <p className="text-xs text-muted-foreground">👍 إعجاب</p>
@@ -139,10 +139,10 @@ export default function FeedbackAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">تقييمات سلبية</CardTitle>
-            <ThumbsDown className="h-4 w-4 text-red-500" />
+            <ThumbsDown className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-500">
+            <div className="text-2xl font-bold text-destructive">
               {stats?.negative ?? 0}
             </div>
             <p className="text-xs text-muted-foreground">👎 عدم إعجاب</p>
@@ -165,7 +165,7 @@ export default function FeedbackAnalyticsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <ThumbsDown className="h-4 w-4 text-red-500" />
+            <ThumbsDown className="h-4 w-4 text-destructive" />
             ردود تحتاج تحسين
           </CardTitle>
           <CardDescription>
@@ -178,7 +178,7 @@ export default function FeedbackAnalyticsPage() {
               {negativeResponses.map((response, i) => (
                 <div 
                   key={response.message_id} 
-                  className="p-3 rounded-lg border border-red-200 bg-red-50/50 dark:bg-red-950/20"
+                  className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 dark:bg-destructive/30"
                 >
                   <p className="text-sm">{response.content?.slice(0, 300)}...</p>
                   <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">

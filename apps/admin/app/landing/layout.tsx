@@ -48,8 +48,8 @@ body {
 .dark .text-gray-500 { color: rgb(107 114 128) !important; }
 .dark .text-gray-700 { color: rgb(55 65 81) !important; }
 .dark .text-gray-800 { color: rgb(31 41 55) !important; }
-.dark .text-blue-600 { color: rgb(37 99 235) !important; }
-.dark .text-yellow-500 { color: rgb(234 179 8) !important; }
+.dark .text-primary { color: rgb(37 99 235) !important; }
+.dark .text-warning { color: rgb(234 179 8) !important; }
 .dark .bg-white { background-color: #ffffff !important; }
 .dark .border-gray-200 { border-color: rgb(229 231 235) !important; }
 .dark .bg-black\\/60 { background-color: rgb(0 0 0 / 0.6) !important; }

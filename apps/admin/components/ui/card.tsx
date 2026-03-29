@@ -85,12 +85,14 @@ export const StatCard = ({
   trend,
   color = "blue",
 }: StatCardProps) => {
-  const colorMap: Record<NonNullable<StatCardProps["color"]>, string> = {
-    blue: "text-primary-600",
-    green: "text-success-600",
-    orange: "text-warning-600",
-    violet: "text-violet-600",
+  const colorMap: Record<NonNullable<StatCardProps["color"]>, { text: string; bg: string }> = {
+    blue: { text: "text-primary", bg: "bg-primary/10" },
+    green: { text: "text-success", bg: "bg-success/10" },
+    orange: { text: "text-warning", bg: "bg-warning/10" },
+    violet: { text: "text-accent", bg: "bg-accent/10" },
   }
+
+  const colors = colorMap[color]
 
   return (
     <Card padding="lg" hover className="space-y-3">
@@ -100,7 +102,7 @@ export const StatCard = ({
           <p className="text-3xl font-semibold">{value}</p>
         </div>
         {icon ? (
-          <div className="rounded-full bg-primary-50 p-3 text-primary-600">{icon}</div>
+          <div className={cn("rounded-full p-3", colors.bg, colors.text)}>{icon}</div>
         ) : null}
       </div>
       <div className="flex items-center gap-2">
@@ -108,7 +110,7 @@ export const StatCard = ({
           <span
             className={cn(
               "text-sm font-semibold",
-              trend.isPositive ? "text-success-600" : "text-error-600",
+              trend.isPositive ? "text-success" : "text-destructive",
             )}
           >
             {trend.isPositive ? "+" : "-"}
@@ -120,7 +122,7 @@ export const StatCard = ({
         ) : null}
       </div>
       <div className={cn("h-1 rounded-full bg-muted")}>
-        <span className={cn("block h-1 rounded-full", colorMap[color])} />
+        <span className={cn("block h-1 rounded-full", colors.text)} />
       </div>
     </Card>
   )

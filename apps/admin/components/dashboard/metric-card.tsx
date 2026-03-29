@@ -40,7 +40,7 @@ export function MetricCard({
                         <div className="text-2xl font-bold">{value}</div>
                         {trend && (
                             <div
-                                className={`flex items-center text-xs mt-1 ${trend.isPositive ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"
+                                className={`flex items-center text-xs mt-1 ${trend.isPositive ? "text-success dark:text-success" : "text-destructive dark:text-destructive"
                                     }`}
                             >
                                 {trend.direction === "up" ? (

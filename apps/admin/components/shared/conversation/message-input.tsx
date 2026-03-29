@@ -207,7 +207,7 @@ export function MessageInput({
                 className={cn(
                     "relative flex flex-col border rounded-xl transition-all",
                     isDragging && "border-primary border-dashed bg-primary/5",
-                    isInternal && "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700"
+                    isInternal && "bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning"
                 )}
             >
                 {/* Drag overlay */}
@@ -222,7 +222,7 @@ export function MessageInput({
 
                 {/* Internal Note Indicator */}
                 {isInternal && (
-                    <div className="flex items-center gap-1.5 px-3 pt-2 text-xs text-amber-700 dark:text-amber-400">
+                    <div className="flex items-center gap-1.5 px-3 pt-2 text-xs text-warning dark:text-warning">
                         <Lock className="h-3 w-3" />
                         <span>ملاحظة داخلية - لن تظهر للعميل</span>
                     </div>
@@ -238,7 +238,7 @@ export function MessageInput({
                     disabled={disabled || isSubmitting}
                     className={cn(
                         "min-h-[60px] max-h-[150px] resize-none border-0 focus-visible:ring-0 bg-transparent px-3 py-2",
-                        isInternal && "placeholder:text-amber-600/60"
+                        isInternal && "placeholder:text-warning/60"
                     )}
                 />
 
@@ -328,7 +328,7 @@ export function MessageInput({
                                 size="sm"
                                 className={cn(
                                     "h-8 px-2 gap-1",
-                                    isInternal && "bg-amber-500 hover:bg-amber-600 text-white"
+                                    isInternal && "bg-warning hover:bg-warning text-white"
                                 )}
                                 onClick={() => setIsInternal(!isInternal)}
                             >

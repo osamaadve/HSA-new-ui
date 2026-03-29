@@ -336,10 +336,10 @@ export function CreateCategoryModal({
                                 />
 
                                 {/* Declarative Impact Preview */}
-                                <Alert className="col-span-1 md:col-span-2 bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
-                                    <AlertTriangle className="h-4 w-4 text-blue-600" />
-                                    <AlertTitle className="text-blue-800 dark:text-blue-200">قواعد الأتمتة</AlertTitle>
-                                    <AlertDescription className="text-blue-700 dark:text-blue-300 text-sm">
+                                <Alert className="col-span-1 md:col-span-2 bg-primary/10 border-primary/30 dark:bg-primary/30 dark:border-primary">
+                                    <AlertTriangle className="h-4 w-4 text-primary" />
+                                    <AlertTitle className="text-primary dark:text-primary">قواعد الأتمتة</AlertTitle>
+                                    <AlertDescription className="text-primary dark:text-primary text-sm">
                                         عندما يختار العميل هذه الفئة الفرعية:
                                         <ul className="list-disc list-inside mt-1 space-y-1">
                                             <li>سيتم <strong>تعيين الأولوية تلقائيًا</strong> بناءً على اختيارك أدناه</li>
@@ -382,7 +382,7 @@ export function CreateCategoryModal({
                                                                             ({priority.response_time_hours}س SLA)
                                                                         </span>
                                                                     ) : (
-                                                                        <span className="flex items-center gap-1 text-xs text-amber-600">
+                                                                        <span className="flex items-center gap-1 text-xs text-warning">
                                                                             <AlertTriangle className="h-3 w-3" />
                                                                             <span>لا يوجد SLA</span>
                                                                         </span>
@@ -397,11 +397,11 @@ export function CreateCategoryModal({
                                                     <div className="mt-2 p-2 rounded-md bg-muted text-xs">
                                                         <strong>التأثير:</strong> سيكون للتذاكر{' '}
                                                         {selectedPriority.response_time_hours ? (
-                                                            <span className="text-green-600 font-medium">
+                                                            <span className="text-success font-medium">
                                                                 {selectedPriority.response_time_hours} ساعات استجابة SLA
                                                             </span>
                                                         ) : (
-                                                            <span className="text-amber-600 font-medium">
+                                                            <span className="text-warning font-medium">
                                                                 بدون موعد نهائي لاتفاقية مستوى الخدمة (قم بالتكوين في إعدادات الأولوية)
                                                             </span>
                                                         )}
@@ -446,7 +446,7 @@ export function CreateCategoryModal({
                                                 {selectedTeam && (
                                                     <div className="mt-2 p-2 rounded-md bg-muted text-xs">
                                                         <strong>التأثير:</strong> سيتم{' '}
-                                                        <span className="text-green-600 font-medium">
+                                                        <span className="text-success font-medium">
                                                             توجيه التذاكر تلقائيًا إلى {selectedTeam.name}
                                                         </span>
                                                         {' '}وتعيينها عبر {selectedTeam.distribution_type || 'round_robin'}

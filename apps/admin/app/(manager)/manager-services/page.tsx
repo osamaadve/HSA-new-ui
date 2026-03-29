@@ -215,7 +215,7 @@ export default function ManagerServicesPage() {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium max-w-[250px] truncate">
                         {row.original.service_name_ar}

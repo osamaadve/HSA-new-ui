@@ -293,7 +293,7 @@ export default function TicketsPage() {
                 return (
                 <>
                   {error && (
-                    <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700">
+                    <div className="p-4 bg-destructive/10 border-l-4 border-destructive text-destructive">
                       فشل التحديثات المباشرة: {error}
                     </div>
                   )}
@@ -311,7 +311,7 @@ export default function TicketsPage() {
                       {liveTickets.map((ticket) => (
                         <div
                           key={ticket.id}
-                          className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-blue-50 dark:bg-blue-950' : ''
+                          className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-primary/10 dark:bg-primary/30' : ''
                             }`}
                         >
                           <div className="flex items-start space-x-4">

@@ -79,13 +79,13 @@ export function SLAExtensionList({
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'pending':
-                return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">قيد الانتظار</Badge>
+                return <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">قيد الانتظار</Badge>
             case 'approved':
-                return <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">موافق عليه</Badge>
+                return <Badge variant="outline" className="bg-success/10 text-success border-success/20">موافق عليه</Badge>
             case 'rejected':
-                return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">مرفوض</Badge>
+                return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">مرفوض</Badge>
             case 'cancelled':
-                return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">ملغي</Badge>
+                return <Badge variant="outline" className="bg-muted text-muted-foreground border-border">ملغي</Badge>
             default:
                 return <Badge variant="outline">{status}</Badge>
         }
@@ -94,13 +94,13 @@ export function SLAExtensionList({
     const getStatusIcon = (status: string) => {
         switch (status) {
             case 'pending':
-                return <AlertCircle className="h-4 w-4 text-amber-500" />
+                return <AlertCircle className="h-4 w-4 text-warning" />
             case 'approved':
-                return <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                return <CheckCircle2 className="h-4 w-4 text-success" />
             case 'rejected':
-                return <XCircle className="h-4 w-4 text-red-500" />
+                return <XCircle className="h-4 w-4 text-destructive" />
             case 'cancelled':
-                return <XCircle className="h-4 w-4 text-gray-400" />
+                return <XCircle className="h-4 w-4 text-muted-foreground" />
             default:
                 return <Clock className="h-4 w-4" />
         }
@@ -161,7 +161,7 @@ export function SLAExtensionList({
                                 className={cn(
                                     "flex items-start gap-3 p-3 border rounded-lg transition-colors",
                                     request.status === 'pending' 
-                                        ? "cursor-pointer hover:bg-muted/50 border-amber-200 bg-amber-50/30" 
+                                        ? "cursor-pointer hover:bg-muted/50 border-warning/30 bg-warning/10" 
                                         : "bg-muted/20"
                                 )}
                                 onClick={() => handleRequestClick(request)}

@@ -94,16 +94,16 @@ const COLOR_OPTIONS = [
 ]
 
 const COLOR_MAP: Record<string, string> = {
-    gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    blue: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    purple: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    green: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-    pink: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-    teal: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    orange: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+    gray: "bg-muted text-muted-foreground",
+    blue: "bg-primary/10 text-primary",
+    purple: "bg-secondary/10 text-secondary",
+    amber: "bg-accent/10 text-accent-foreground",
+    green: "bg-success/10 text-success",
+    red: "bg-destructive/10 text-destructive",
+    indigo: "bg-primary/20 text-primary",
+    pink: "bg-secondary/20 text-secondary",
+    teal: "bg-accent/20 text-accent-foreground",
+    orange: "bg-destructive/20 text-destructive",
 }
 
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -333,7 +333,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        className="h-7 w-7 text-destructive hover:text-destructive/90 hover:bg-destructive/10"
                                         onClick={() => openDelete(tier)}
                                         disabled={tier.isDefault}
                                     >
@@ -586,7 +586,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                         <AlertDialogCancel>إلغاء</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleDelete}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             disabled={saving || (selectedTier?.tenantCount ? selectedTier.tenantCount > 0 && !migrateTo : false)}
                         >
                             {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}

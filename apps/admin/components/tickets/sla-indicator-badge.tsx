@@ -25,7 +25,7 @@ export function SLAIndicatorBadge({
             <Badge 
                 variant="secondary" 
                 className={cn(
-                    "gap-1 text-xs bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+                    "gap-1 text-xs bg-primary/10 text-primary",
                     className
                 )}
             >
@@ -39,7 +39,7 @@ export function SLAIndicatorBadge({
         <Badge 
             variant="secondary" 
             className={cn(
-                "gap-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+                "gap-1.5 bg-primary/10 text-primary",
                 className
             )}
         >

@@ -225,7 +225,7 @@ export function EscalationSettingsPanel({
                                     <p className="text-sm text-muted-foreground">
                                         لا توجد فرق متاحة للتصعيد
                                     </p>
-                                    <p className="text-xs text-amber-600 mt-1">
+                                    <p className="text-xs text-warning mt-1">
                                         يجب على المسؤول إضافة مسارات التصعيد في مصفوفة التصعيد أولاً
                                     </p>
                                 </div>

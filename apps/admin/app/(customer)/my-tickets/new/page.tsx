@@ -580,20 +580,20 @@ export default function NewTicketPage() {
                 {/* Simple SLA Estimate with Delay Notice */}
                 {ticketSettings?.show_sla_preview && selectedPriority && formData.category_id && (
                     <Card className={`border ${getSlaImpact()?.hasImpact 
-                        ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800' 
+                        ? 'bg-warning/10 dark:bg-warning/30 border-warning/30 dark:border-warning' 
                         : 'bg-muted/30 border-muted'}`}>
                         <CardContent className="p-3">
                             <div className="flex items-center gap-3">
                                 <Clock className={`h-5 w-5 flex-shrink-0 ${
                                     getSlaImpact()?.hasImpact 
-                                        ? 'text-amber-600 dark:text-amber-400' 
+                                        ? 'text-warning dark:text-warning' 
                                         : 'text-muted-foreground'
                                 }`} />
                                 <div className="flex-1">
                                     {/* Main estimate */}
                                     <p className={`text-sm font-medium ${
                                         getSlaImpact()?.hasImpact 
-                                            ? 'text-amber-900 dark:text-amber-100' 
+                                            ? 'text-warning dark:text-warning' 
                                             : 'text-foreground'
                                     }`}>
                                         ⏱️ استجابة خلال {selectedPriority.response_time_hours} ساعة • حل خلال {selectedPriority.resolution_time_hours} ساعة عمل
@@ -601,7 +601,7 @@ export default function NewTicketPage() {
                                     
                                     {/* Smart delay message - only shows if there's an impact */}
                                     {getSlaImpact()?.hasImpact && getSlaImpact()?.message && (
-                                        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                                        <p className="text-xs text-warning dark:text-warning mt-1">
                                             ⚠️ {getSlaImpact()?.message}
                                         </p>
                                     )}

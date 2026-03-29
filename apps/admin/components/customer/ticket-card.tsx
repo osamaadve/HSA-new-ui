@@ -78,7 +78,7 @@ export function TicketCard({ ticket }: TicketCardProps) {
                 'cursor-pointer transition-all duration-200 hover:shadow-lg',
                 'border-r-4',
                 ticket.unread_count && ticket.unread_count > 0
-                    ? 'border-r-blue-500 bg-blue-500/5 dark:bg-blue-500/10'
+                    ? 'border-r-blue-500 bg-primary/5 dark:bg-primary/10'
                     : 'border-r-transparent hover:border-r-border'
             )}
             style={{

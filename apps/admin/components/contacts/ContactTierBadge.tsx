@@ -27,7 +27,7 @@ const TIER_CONFIG: Record<ContactTier, {
     label: 'معتمد',
     icon: Shield,
     variant: 'outline',
-    className: 'text-blue-700 border-blue-300',
+    className: 'text-primary border-primary/30',
   },
   authenticated: {
     label: 'مستخدم',

@@ -39,12 +39,12 @@ interface StatusHistoryTimelineProps {
 }
 
 const statusConfig: Record<string, { label: string, color: string, icon: React.ElementType }> = {
-    open: { label: 'مفتوحة', color: 'text-blue-500', icon: Circle },
-    in_progress: { label: 'قيد المعالجة', color: 'text-amber-500', icon: Clock },
-    pending: { label: 'معلقة', color: 'text-orange-500', icon: Clock },
-    solved: { label: 'محلولة', color: 'text-purple-500', icon: CheckCircle2 },
-    resolved: { label: 'محلولة', color: 'text-purple-500', icon: CheckCircle2 },
-    closed: { label: 'مغلقة', color: 'text-emerald-500', icon: Shield },
+    open: { label: 'مفتوحة', color: 'text-primary', icon: Circle },
+    in_progress: { label: 'قيد المعالجة', color: 'text-warning', icon: Clock },
+    pending: { label: 'معلقة', color: 'text-warning', icon: Clock },
+    solved: { label: 'محلولة', color: 'text-success', icon: CheckCircle2 },
+    resolved: { label: 'محلولة', color: 'text-success', icon: CheckCircle2 },
+    closed: { label: 'مغلقة', color: 'text-muted-foreground', icon: Shield },
 }
 
 export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTimelineProps) {
@@ -94,7 +94,7 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
             <div className="absolute top-2 bottom-2 right-[9px] w-px bg-border" />
 
             {history.map((entry, index) => {
-                const config = statusConfig[entry.to_status] || { label: entry.to_status, color: 'text-gray-500', icon: Circle }
+                const config = statusConfig[entry.to_status] || { label: entry.to_status, color: 'text-muted-foreground', icon: Circle }
                 const Icon = config.icon
                 const isLast = index === history.length - 1
 
@@ -136,8 +136,8 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
 
                             {/* Additional Context based on transition */}
                             {entry.solution_summary && (
-                                <div className="mt-2 text-sm bg-muted/30 p-2 rounded border-r-2 border-purple-500">
-                                    <p className="text-xs font-semibold text-purple-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-muted/30 p-2 rounded border-r-2 border-secondary">
+                                    <p className="text-xs font-semibold text-secondary-foreground mb-1 flex items-center gap-1">
                                         <FileText className="h-3 w-3" /> ملخص الحل:
                                     </p>
                                     <p className="text-foreground/90">{entry.solution_summary}</p>
@@ -145,8 +145,8 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                             )}
 
                             {entry.reason && (
-                                <div className="mt-2 text-sm bg-orange-50 dark:bg-orange-950/20 p-2 rounded border-r-2 border-orange-500">
-                                    <p className="text-xs font-semibold text-orange-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-warning/10 dark:bg-warning/30 p-2 rounded border-r-2 border-warning">
+                                    <p className="text-xs font-semibold text-warning mb-1 flex items-center gap-1">
                                         <AlertCircle className="h-3 w-3" /> ملاحظات / سبب:
                                     </p>
                                     <p className="text-foreground/90">{entry.reason}</p>
@@ -154,16 +154,16 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                             )}
 
                             {entry.client_evaluation === 'accepted' && (
-                                <div className="mt-2 text-sm bg-green-50 dark:bg-green-950/20 p-2 rounded border-r-2 border-green-500">
-                                    <p className="text-xs font-semibold text-green-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-success/5 dark:bg-success/10 p-2 rounded border-r-2 border-success">
+                                    <p className="text-xs font-semibold text-success mb-1 flex items-center gap-1">
                                         <ThumbsUp className="h-3 w-3" /> تقييم العميل: تم القبول
                                     </p>
                                 </div>
                             )}
 
                             {entry.client_evaluation === 'rejected' && (
-                                <div className="mt-2 text-sm bg-red-50 dark:bg-red-950/20 p-2 rounded border-r-2 border-red-500">
-                                    <p className="text-xs font-semibold text-red-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-destructive/5 dark:bg-destructive/10 p-2 rounded border-r-2 border-destructive">
+                                    <p className="text-xs font-semibold text-destructive mb-1 flex items-center gap-1">
                                         <ThumbsDown className="h-3 w-3" /> تقييم العميل: تم الرفض
                                     </p>
                                     {/* Usually reason is included in reason field above, but distinct evaluation notes could go here */}

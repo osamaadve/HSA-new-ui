@@ -29,7 +29,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
   if (!showUserList) {
     return (
       <div className={`flex items-center space-x-2 ${className}`}>
-        <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+        <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-success' : 'bg-destructive'}`} />
         <span className="text-sm text-muted-foreground">
           {onlineUsers} online
         </span>
@@ -45,7 +45,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
       {/* Connection Status */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+          <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-success' : 'bg-destructive'}`} />
           <span className="text-sm font-medium">
             {onlineUsers} {onlineUsers === 1 ? 'user' : 'users'} online
           </span>
@@ -63,7 +63,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
       {users.length > 0 && (
         <div className="space-y-2">
           {displayUsers.map((user) => (
-            <div key={user.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800">
+            <div key={user.id} className="flex items-center space-x-3 p-2 rounded-md hover:bg-muted/50">
               <div className="relative">
                 {user.avatar_url ? (
                   <img
@@ -76,11 +76,11 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
                     {(user.name || 'U').charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-white" />
+                <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-success border-2 border-white" />
               </div>
               
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                <p className="text-sm font-medium text-foreground truncate">
                   {user.name || 'Unknown User'}
                 </p>
                 <div className="flex items-center space-x-2">
@@ -89,7 +89,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
                       {user.role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                     </Badge>
                   )}
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     Active {formatRelativeTime(user.online_at)}
                   </span>
                 </div>
@@ -148,7 +148,7 @@ export function UserOnlineStatus({ userId, showLastSeen = false, className }: Us
 
   return (
     <div className={`flex items-center space-x-2 ${className}`}>
-      <div className={`h-2 w-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-gray-400'}`} />
+      <div className={`h-2 w-2 rounded-full ${isOnline ? 'bg-success' : 'bg-muted-foreground'}`} />
       <span className="text-xs text-muted-foreground">
         {isOnline ? 'Online' : showLastSeen && lastSeen ? `Last seen ${lastSeen}` : 'Offline'}
       </span>

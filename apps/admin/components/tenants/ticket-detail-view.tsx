@@ -114,10 +114,10 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
 
     const getStatusColor = (status: string) => {
         const colors = {
-            open: "bg-blue-500",
-            in_progress: "bg-yellow-500",
-            pending: "bg-orange-500",
-            resolved: "bg-green-500",
+            open: "bg-primary",
+            in_progress: "bg-warning",
+            pending: "bg-warning",
+            resolved: "bg-success",
             closed: "bg-gray-500",
         }
         return colors[status as keyof typeof colors] || "bg-gray-500"
@@ -176,7 +176,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     <Button variant="outline" size="icon">
                         <Edit className="h-4 w-4" />
                     </Button>
-                    <Button variant="outline" size="icon" className="text-red-600">
+                    <Button variant="outline" size="icon" className="text-destructive">
                         <Trash2 className="h-4 w-4" />
                     </Button>
                 </div>
@@ -212,7 +212,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <div
                                                 key={message.id}
                                                 className={`flex gap-4 p-4 rounded-lg ${message.is_internal
-                                                    ? "bg-yellow-50 border border-yellow-200"
+                                                    ? "bg-warning/10 border border-warning/30"
                                                     : "bg-muted"
                                                     }`}
                                             >

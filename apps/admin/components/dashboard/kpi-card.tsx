@@ -26,28 +26,28 @@ interface KPICardProps {
 
 const variantColors = {
     info: {
-        bg: 'bg-gradient-to-br from-blue-500/10 to-transparent',
-        border: 'border-blue-200/50',
-        text: 'text-blue-600',
-        iconBg: 'bg-blue-100 dark:bg-blue-900/30'
+        bg: 'bg-gradient-to-br from-primary/10 to-transparent',
+        border: 'border-primary/20',
+        text: 'text-primary',
+        iconBg: 'bg-primary/10'
     },
     success: {
-        bg: 'bg-gradient-to-br from-emerald-500/10 to-transparent',
-        border: 'border-emerald-200/50',
-        text: 'text-emerald-600',
-        iconBg: 'bg-emerald-100 dark:bg-emerald-900/30'
+        bg: 'bg-gradient-to-br from-success/10 to-transparent',
+        border: 'border-success/20',
+        text: 'text-success',
+        iconBg: 'bg-success/10'
     },
     warning: {
-        bg: 'bg-gradient-to-br from-amber-500/10 to-transparent',
-        border: 'border-amber-200/50',
-        text: 'text-amber-600',
-        iconBg: 'bg-amber-100 dark:bg-amber-900/30'
+        bg: 'bg-gradient-to-br from-warning/10 to-transparent',
+        border: 'border-warning/20',
+        text: 'text-warning',
+        iconBg: 'bg-warning/10'
     },
     danger: {
-        bg: 'bg-gradient-to-br from-rose-500/10 to-transparent',
-        border: 'border-rose-200/50',
-        text: 'text-rose-600',
-        iconBg: 'bg-rose-100 dark:bg-rose-900/30'
+        bg: 'bg-gradient-to-br from-destructive/10 to-transparent',
+        border: 'border-destructive/20',
+        text: 'text-destructive',
+        iconBg: 'bg-destructive/10'
     }
 }
 
@@ -84,7 +84,7 @@ export const KPICard = memo(function KPICard({
                                 <div className="mt-2 flex items-center gap-2">
                                     <span className={cn(
                                         'inline-flex items-center text-xs font-medium',
-                                        isPositiveTrend ? 'text-emerald-600' : 'text-rose-600'
+                                        isPositiveTrend ? 'text-success' : 'text-destructive'
                                     )}>
                                         {isPositiveTrend ? (
                                             <TrendingUp className="ml-1 h-3 w-3" />

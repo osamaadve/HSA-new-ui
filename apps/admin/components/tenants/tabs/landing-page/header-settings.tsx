@@ -88,7 +88,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateHeader('style', style.value as HeaderSettingsType['style'])}
                                         className={cn(
                                             "p-4 rounded-lg border-2 transition-all text-right",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{style.label}</div>
@@ -112,7 +112,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateHeader('layout', layout.value)}
                                         className={cn(
                                             "p-4 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="text-lg mb-1 font-mono">{layout.preview}</div>
@@ -136,7 +136,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateHeader('height', h.value)}
                                         className={cn(
                                             "p-3 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{h.label}</div>
@@ -274,9 +274,9 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div className="flex items-center gap-3">
                             <div className="flex items-center gap-1">
-                                <Sun className="h-4 w-4 text-yellow-500" />
+                                <Sun className="h-4 w-4 text-warning" />
                                 <span>/</span>
-                                <Moon className="h-4 w-4 text-blue-500" />
+                                <Moon className="h-4 w-4 text-primary" />
                             </div>
                             <div className="space-y-0.5">
                                 <Label className="text-base">زر تبديل الوضع</Label>
@@ -294,7 +294,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                     {/* Language Selector */}
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div className="flex items-center gap-3">
-                            <Globe className="h-5 w-5 text-green-500" />
+                            <Globe className="h-5 w-5 text-success" />
                             <div className="space-y-0.5">
                                 <Label className="text-base">محدد اللغة</Label>
                                 <p className="text-sm text-muted-foreground">

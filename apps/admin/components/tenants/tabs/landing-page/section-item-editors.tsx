@@ -142,7 +142,7 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -224,7 +224,7 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -301,7 +301,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -338,7 +338,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
                                             <Star
                                                 className={`h-5 w-5 ${
                                                     star <= (item.rating || 0)
-                                                        ? 'fill-yellow-400 text-yellow-400'
+                                                        ? 'fill-warning text-warning'
                                                         : 'text-gray-300'
                                                 }`}
                                             />
@@ -406,7 +406,7 @@ export function FaqItemsEditor({ items = [], onChange }: FaqItemsEditorProps) {
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -478,7 +478,7 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -599,7 +599,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                         type="button"
                                         size="icon"
                                         variant="ghost"
-                                        className="h-6 w-6 text-red-500"
+                                        className="h-6 w-6 text-destructive"
                                         onClick={() => removeItem(index)}
                                     >
                                         <Trash2 className="h-3 w-3" />
@@ -666,7 +666,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                             type="button"
                                             size="icon"
                                             variant="ghost"
-                                            className="h-8 w-8 text-red-500 flex-shrink-0"
+                                            className="h-8 w-8 text-destructive flex-shrink-0"
                                             onClick={() => removeFeature(index, fIndex)}
                                         >
                                             <Trash2 className="h-3 w-3" />

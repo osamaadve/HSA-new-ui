@@ -222,9 +222,9 @@ export function AddTeamMembersModal({
                     </div>
 
                     {roleInTeam === 'manager' && (
-                        <Alert variant="default" className="col-span-2 py-2 bg-amber-50 border-amber-200">
-                            <AlertTriangle className="h-4 w-4 text-amber-500" />
-                            <AlertDescription className="text-xs text-amber-700">
+                        <Alert variant="default" className="col-span-2 py-2 bg-warning/10 border-warning/30">
+                            <AlertTriangle className="h-4 w-4 text-warning" />
+                            <AlertDescription className="text-xs text-warning">
                                 فقط مستخدمي "مدير دعم" يمكنهم أن يكونوا مديرين للفريق.
                                 سيتم عرض مستخدمي "وكيل دعم" فقط عند اختيار دور آخر.
                             </AlertDescription>
@@ -235,7 +235,7 @@ export function AddTeamMembersModal({
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="primary-manager" className="flex items-center gap-2">
-                                    <Crown className="h-4 w-4 text-amber-500" />
+                                    <Crown className="h-4 w-4 text-warning" />
                                     مدير رئيسي للفريق
                                     {selectedUsers.size > 1 && (
                                         <Badge variant="secondary" className="text-[10px] mr-1">معطل</Badge>
@@ -265,9 +265,9 @@ export function AddTeamMembersModal({
                                 </Alert>
                             )}
                             {selectedUsers.size > 1 && roleInTeam === 'manager' && (
-                                <Alert className="mt-2 py-2 bg-blue-50 border-blue-200">
-                                    <AlertTriangle className="h-4 w-4 text-blue-500" />
-                                    <AlertDescription className="text-xs text-blue-700">
+                                <Alert className="mt-2 py-2 bg-primary/10 border-primary/30">
+                                    <AlertTriangle className="h-4 w-4 text-primary" />
+                                    <AlertDescription className="text-xs text-primary">
                                         سيتم إضافة {selectedUsers.size} أعضاء كمديرين عاديين (بدون صلاحيات رئيسية)
                                     </AlertDescription>
                                 </Alert>
@@ -326,11 +326,11 @@ export function AddTeamMembersModal({
                                                     variant="default" 
                                                     className={`text-[10px] px-1 py-0 h-4 ${
                                                         roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
-                                                            ? 'bg-amber-500' 
+                                                            ? 'bg-warning' 
                                                             : roleInTeam === 'manager' 
-                                                                ? 'bg-amber-300' 
+                                                                ? 'bg-warning/10' 
                                                                 : roleInTeam === 'agent' 
-                                                                    ? 'bg-blue-500' 
+                                                                    ? 'bg-primary' 
                                                                     : 'bg-gray-500'
                                                     }`}
                                                 >

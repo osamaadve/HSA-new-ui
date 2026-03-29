@@ -14,10 +14,10 @@ interface UserAvatarProps {
 }
 
 const roleColors: Record<string, string> = {
-  system_admin: 'bg-red-100 text-red-700',
-  support_manager: 'bg-purple-100 text-purple-700',
-  support_agent: 'bg-blue-100 text-blue-700',
-  customer: 'bg-gray-100 text-gray-700',
+  system_admin: 'bg-destructive/10 text-destructive',
+  support_manager: 'bg-secondary/20 text-secondary-foreground',
+  support_agent: 'bg-primary/10 text-primary',
+  customer: 'bg-muted text-muted-foreground',
 }
 
 const sizeClasses = {
@@ -57,7 +57,7 @@ export function UserAvatar({
           size === 'sm' && "h-2 w-2",
           size === 'default' && "h-2.5 w-2.5",
           size === 'lg' && "h-3 w-3",
-          isOnline ? "bg-green-500" : "bg-gray-400"
+          isOnline ? "bg-success" : "bg-muted-foreground"
         )} />
       )}
     </div>

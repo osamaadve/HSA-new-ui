@@ -48,30 +48,30 @@ const platformConfig: Record<string, {
 }> = {
   whatsapp: {
     icon: Phone,
-    color: 'text-green-600',
-    bgColor: 'bg-green-50 dark:bg-green-950/30',
-    barColor: 'bg-green-500',
+    color: 'text-success',
+    bgColor: 'bg-success/10 dark:bg-success/30',
+    barColor: 'bg-success',
     label: 'واتساب',
   },
   messenger: {
     icon: MessageCircle,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50 dark:bg-blue-950/30',
-    barColor: 'bg-blue-500',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    barColor: 'bg-primary',
     label: 'ماسنجر',
   },
   instagram: {
     icon: Instagram,
-    color: 'text-pink-600',
-    bgColor: 'bg-pink-50 dark:bg-pink-950/30',
-    barColor: 'bg-pink-500',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    barColor: 'bg-primary',
     label: 'انستغرام',
   },
   telegram: {
     icon: Send,
-    color: 'text-sky-600',
-    bgColor: 'bg-sky-50 dark:bg-sky-950/30',
-    barColor: 'bg-sky-500',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    barColor: 'bg-primary',
     label: 'تليجرام',
   },
   tiktok: {
@@ -183,58 +183,58 @@ export default function AIConversationAnalyticsPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+        <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/30">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">إجمالي المحادثات</p>
-                <p className="text-3xl font-bold text-blue-600 mt-1">
+                <p className="text-3xl font-bold text-primary mt-1">
                   {analytics?.total_conversations || 0}
                 </p>
               </div>
-              <MessageSquare className="h-10 w-10 text-blue-500/40" />
+              <MessageSquare className="h-10 w-10 text-primary/40" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
+        <Card className="bg-gradient-to-br from-success/10 to-transparent border-success/30">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">إجمالي الرسائل</p>
-                <p className="text-3xl font-bold text-emerald-600 mt-1">
+                <p className="text-3xl font-bold text-success mt-1">
                   {analytics?.total_messages || 0}
                 </p>
               </div>
-              <Activity className="h-10 w-10 text-emerald-500/40" />
+              <Activity className="h-10 w-10 text-success/40" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+        <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/30">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">جلسات نشطة الآن</p>
-                <p className="text-3xl font-bold text-amber-600 mt-1">
+                <p className="text-3xl font-bold text-warning mt-1">
                   {analytics?.active_sessions || 0}
                 </p>
               </div>
-              <Users className="h-10 w-10 text-amber-500/40" />
+              <Users className="h-10 w-10 text-warning/40" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-200/50">
+        <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/30">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">متوسط الرسائل/جلسة</p>
-                <p className="text-3xl font-bold text-purple-600 mt-1">
+                <p className="text-3xl font-bold text-primary mt-1">
                   {analytics?.avg_messages_per_session || 0}
                 </p>
               </div>
-              <TrendingUp className="h-10 w-10 text-purple-500/40" />
+              <TrendingUp className="h-10 w-10 text-primary/40" />
             </div>
           </CardContent>
         </Card>

@@ -63,10 +63,10 @@ interface Template {
 // =====================================================
 
 const platformIcons: Record<string, { icon: typeof Phone; label: string; color: string }> = {
-  whatsapp: { icon: Phone, label: 'واتساب', color: 'text-green-600' },
-  messenger: { icon: MessageCircle, label: 'ماسنجر', color: 'text-blue-600' },
-  instagram: { icon: Instagram, label: 'انستغرام', color: 'text-pink-600' },
-  telegram: { icon: Send, label: 'تليجرام', color: 'text-sky-600' },
+  whatsapp: { icon: Phone, label: 'واتساب', color: 'text-success' },
+  messenger: { icon: MessageCircle, label: 'ماسنجر', color: 'text-primary' },
+  instagram: { icon: Instagram, label: 'انستغرام', color: 'text-primary' },
+  telegram: { icon: Send, label: 'تليجرام', color: 'text-primary' },
   tiktok: { icon: Music2, label: 'تيك توك', color: 'text-gray-700' },
 }
 
@@ -80,12 +80,12 @@ const categoryIconMap: Record<string, typeof Hand> = {
 }
 
 const categoryColorMap: Record<string, string> = {
-  blue: 'bg-blue-100 text-blue-700 border-blue-200',
-  amber: 'bg-amber-100 text-amber-700 border-amber-200',
-  sky: 'bg-sky-100 text-sky-700 border-sky-200',
-  red: 'bg-red-100 text-red-700 border-red-200',
-  green: 'bg-green-100 text-green-700 border-green-200',
-  purple: 'bg-purple-100 text-purple-700 border-purple-200',
+  blue: 'bg-primary/10 text-primary border-primary/30',
+  amber: 'bg-warning/10 text-warning border-warning/30',
+  sky: 'bg-primary/10 text-primary border-primary/30',
+  red: 'bg-destructive/10 text-destructive border-destructive/30',
+  green: 'bg-success/10 text-success border-success/30',
+  purple: 'bg-primary/10 text-primary border-primary/30',
 }
 
 const ALL_PLATFORMS = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']

@@ -34,17 +34,17 @@ export function AboutSection() {
                 <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
                     {[
                         {
-                            icon: <Layers className="h-10 w-10 text-blue-500" />,
+                            icon: <Layers className="h-10 w-10 text-primary" />,
                             title: "نظرة شاملة",
                             desc: "لوحة تحكم موحدة تجلب الوضوح للفوضى، وتوفر رؤية 360 درجة لكل عملية."
                         },
                         {
-                            icon: <Zap className="h-10 w-10 text-yellow-500" />,
+                            icon: <Zap className="h-10 w-10 text-warning" />,
                             title: "سرعة البرق",
                             desc: "مبني للسرعة. من إنشاء التذكرة إلى حلها، تم تحسين كل تفاعل لزيادة الأداء."
                         },
                         {
-                            icon: <Heart className="h-10 w-10 text-red-500" />,
+                            icon: <Heart className="h-10 w-10 text-destructive" />,
                             title: "العميل أولاً",
                             desc: "تم تصميم كل ميزة بهدف واحد: إبهار عملائك وحل مشاكلهم بشكل أسرع."
                         }

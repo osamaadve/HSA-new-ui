@@ -200,13 +200,13 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
 
     const getStatusColor = (status: string) => {
         const colors = {
-            open: "bg-blue-500",
-            in_progress: "bg-yellow-500",
-            pending: "bg-orange-500",
-            resolved: "bg-green-500",
-            closed: "bg-gray-500",
+            open: "bg-primary",
+            in_progress: "bg-warning",
+            pending: "bg-warning",
+            resolved: "bg-success",
+            closed: "bg-muted-foreground",
         }
-        return colors[status as keyof typeof colors] || "bg-gray-500"
+        return colors[status as keyof typeof colors] || "bg-muted-foreground"
     }
 
     const getSourceIcon = (source: string) => {
@@ -356,7 +356,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                                 <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                        className="text-red-600"
+                                        className="text-destructive"
                                         onClick={() => handleDelete(ticket.id)}
                                     >
                                         Close Ticket

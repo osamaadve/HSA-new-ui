@@ -273,7 +273,7 @@ export function EditTeamModal({
                                                 type="button"
                                                 variant="outline"
                                                 size="icon"
-                                                className="shrink-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                                className="shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
                                                 onClick={() => field.onChange("")}
                                                 title="إزالة المدير"
                                             >

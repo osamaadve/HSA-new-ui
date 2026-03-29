@@ -620,7 +620,7 @@ export default function AgentTicketHandlerPage() {
                                         <div className="flex items-center gap-2">
                                             <span className={`px-2 py-1 rounded-md text-sm font-medium ${ticket.status === 'closed'
                                                 ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                                : 'bg-success/10 text-success dark:bg-success/30 dark:text-success'
                                                 }`}>
                                                 {ticket.status === 'closed' ? 'مغلقة' : 'محلولة'}
                                             </span>
@@ -827,7 +827,7 @@ export default function AgentTicketHandlerPage() {
                             {/* Assignment Actions */}
                             {!ticket.assignee && (
                                 <Button
-                                    className="w-full justify-start bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    className="w-full justify-start bg-success hover:bg-success text-white"
                                     onClick={handleClaim}
                                     disabled={loadingAssignment}
                                 >
@@ -855,7 +855,7 @@ export default function AgentTicketHandlerPage() {
                             {/* Mark as Solved Button - Only show for in_progress tickets assigned to current user */}
                             {ticket.status === 'in_progress' && isAssignedToMe && (
                                 <Button
-                                    className="w-full justify-start bg-purple-600 hover:bg-purple-700 text-white"
+                                    className="w-full justify-start bg-primary hover:bg-primary text-white"
                                     onClick={() => setShowSolvedModal(true)}
                                 >
                                     <Sparkles className="ml-2 h-4 w-4" />

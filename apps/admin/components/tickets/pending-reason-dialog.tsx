@@ -62,7 +62,7 @@ export function PendingReasonDialog({
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <Clock className="h-5 w-5 text-amber-500" />
+                        <Clock className="h-5 w-5 text-warning" />
                         تعليق التذكرة
                     </DialogTitle>
                     <DialogDescription>
@@ -76,7 +76,7 @@ export function PendingReasonDialog({
                 <div className="space-y-4 py-4">
                     <div className="space-y-2">
                         <Label htmlFor="reason">
-                            سبب التعليق <span className="text-red-500">*</span>
+                            سبب التعليق <span className="text-destructive">*</span>
                         </Label>
                         <Textarea
                             id="reason"
@@ -95,17 +95,17 @@ export function PendingReasonDialog({
                     </div>
 
                     {error && (
-                        <div className="flex items-center gap-2 text-sm text-red-500 bg-red-50 dark:bg-red-950/20 p-2 rounded-md">
+                        <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 p-2 rounded-md">
                             <AlertCircle className="h-4 w-4" />
                             {error}
                         </div>
                     )}
 
-                    <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-md p-3 text-sm">
-                        <p className="text-amber-700 dark:text-amber-300">
+                    <div className="bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-md p-3 text-sm">
+                        <p className="text-warning dark:text-warning">
                             <strong>ملاحظة:</strong> عند تعليق التذكرة، سيتم إشعار المدير الذي يمكنه:
                         </p>
-                        <ul className="list-disc list-inside mt-1 text-amber-600 dark:text-amber-400 text-xs">
+                        <ul className="list-disc list-inside mt-1 text-warning dark:text-warning text-xs">
                             <li>رفض الطلب وإعادة التذكرة للمعالجة</li>
                             <li>إعادة إسناد التذكرة لموظف آخر</li>
                         </ul>
@@ -125,7 +125,7 @@ export function PendingReasonDialog({
                         type="submit"
                         onClick={handleSubmit}
                         disabled={loading || reason.trim().length < 10}
-                        className="bg-amber-500 hover:bg-amber-600"
+                        className="bg-warning hover:bg-warning"
                     >
                         {loading ? 'جاري التعليق...' : 'تأكيد التعليق'}
                     </Button>

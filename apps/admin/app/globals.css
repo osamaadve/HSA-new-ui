@@ -44,11 +44,12 @@
 
   .layout-shell {
     min-height: 100vh;
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
+    background-color: var(--background);
+    color: var(--foreground);
   }
   :root {
     /* Enova Light Theme — Primary: #7038BE (purple), Secondary: #42C4BE (teal) */
+    /* Note: --background and --foreground are dynamically set by BrandingCssInjector */
     --background: 0 0% 100%;
     --foreground: 0 0% 20%;
     --card: 0 0% 100%;
@@ -57,14 +58,51 @@
     --popover-foreground: 0 0% 20%;
     --primary: 267 55% 48%;
     --primary-foreground: 0 0% 100%;
+    /* Primary color scale defaults - overridden by BrandingCssInjector */
+    --primary-50: 267 55% 95%;
+    --primary-100: 267 55% 90%;
+    --primary-200: 267 55% 85%;
+    --primary-300: 267 55% 75%;
+    --primary-400: 267 55% 65%;
+    --primary-500: 267 55% 48%;
+    --primary-600: 267 55% 40%;
+    --primary-700: 267 55% 35%;
+    --primary-800: 267 55% 30%;
+    --primary-900: 267 60% 25%;
     --secondary: 177 50% 51%;
     --secondary-foreground: 0 0% 100%;
+    /* Secondary color scale defaults */
+    --secondary-50: 177 50% 95%;
+    --secondary-100: 177 50% 90%;
+    --secondary-200: 177 50% 85%;
+    --secondary-300: 177 50% 75%;
+    --secondary-400: 177 50% 65%;
+    --secondary-500: 177 50% 51%;
+    --secondary-600: 177 50% 40%;
+    --secondary-700: 177 50% 35%;
+    --secondary-800: 177 50% 30%;
+    --secondary-900: 177 50% 25%;
     --muted: 0 0% 96%;
     --muted-foreground: 0 0% 46%;
     --accent: 235 62% 57%;
     --accent-foreground: 0 0% 100%;
+    /* Accent color scale defaults */
+    --accent-50: 235 62% 95%;
+    --accent-100: 235 62% 90%;
+    --accent-200: 235 62% 85%;
+    --accent-300: 235 62% 75%;
+    --accent-400: 235 62% 65%;
+    --accent-500: 235 62% 57%;
+    --accent-600: 235 62% 40%;
+    --accent-700: 235 62% 35%;
+    --accent-800: 235 62% 30%;
+    --accent-900: 235 62% 25%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
+    --success: 145 63% 42%;
+    --success-foreground: 0 0% 100%;
+    --warning: 30 100% 48%;
+    --warning-foreground: 0 0% 100%;
     --border: 0 0% 88%;
     --input: 0 0% 88%;
     --ring: 267 55% 48%;
@@ -75,67 +113,9 @@
     --chart-5: 0 72% 51%;
     --radius: 0.5rem;
 
-    /* Enova brand tokens */
-    --brand-primary: #7038BE;
-    --brand-primary-hover: #5F2DA5;
-    --brand-primary-light: #E2D6F5;
-    --brand-secondary: #42C4BE;
-    --brand-secondary-hover: #38ABA6;
-    --brand-secondary-light: #D6F5F4;
-    --brand-accent: #4F5BD5;
-    --brand-accent-hover: #3F49BB;
-    --brand-success: #2E7D32;
-    --brand-error: #D32F2F;
-    --brand-warning: #F57C00;
-    --brand-info: #0288D1;
-    --brand-shadow: 0 4px 20px rgba(112, 56, 190, 0.1);
-    --brand-shadow-hover: 0 6px 24px rgba(112, 56, 190, 0.15);
-    --brand-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    /* Legacy Enova brand tokens removed to strictly enforce semantic system */
   }
-  .dark {
-    /* Enova Dark Theme */
-    --background: 0 0% 7%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 12%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 270 58% 57%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 177 55% 59%;
-    --secondary-foreground: 0 0% 7%;
-    --muted: 0 0% 16%;
-    --muted-foreground: 0 0% 54%;
-    --accent: 235 68% 63%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 4 90% 58%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 270 58% 57%;
-    --chart-1: 270 58% 57%;
-    --chart-2: 177 55% 59%;
-    --chart-3: 235 68% 63%;
-    --chart-4: 33 100% 50%;
-    --chart-5: 4 90% 58%;
-
-    /* Enova dark brand tokens */
-    --brand-primary: #8649DA;
-    --brand-primary-hover: #975CED;
-    --brand-primary-light: #2C1D40;
-    --brand-secondary: #4DDED8;
-    --brand-secondary-hover: #5EEBE5;
-    --brand-secondary-light: #1D3534;
-    --brand-accent: #5667E8;
-    --brand-accent-hover: #6776F1;
-    --brand-success: #4CAF50;
-    --brand-error: #F44336;
-    --brand-warning: #FF9800;
-    --brand-info: #03A9F4;
-    --brand-shadow: 0 4px 20px rgba(134, 73, 218, 0.25);
-    --brand-shadow-hover: 0 6px 24px rgba(134, 73, 218, 0.35);
-    --brand-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
-  }
+  /* Note: Dark theme colors are dynamically injected by BrandingCssInjector */
 }
 
 /* RTL Support */
@@ -251,43 +231,43 @@
 }
 
 .status-badge.open {
-  background-color: rgb(219 234 254);
-  color: rgb(30 64 175);
+  background-color: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
 }
 
 .dark .status-badge.open {
-  background-color: rgb(30 58 138);
-  color: rgb(191 219 254);
+  background-color: hsl(var(--primary) / 0.2);
+  color: hsl(var(--primary));
 }
 
 .status-badge.in-progress {
-  background-color: rgb(254 249 195);
-  color: rgb(133 77 14);
+  background-color: hsl(var(--warning) / 0.1);
+  color: hsl(var(--warning));
 }
 
 .dark .status-badge.in-progress {
-  background-color: rgb(113 63 18);
-  color: rgb(254 240 138);
+  background-color: hsl(var(--warning) / 0.2);
+  color: hsl(var(--warning));
 }
 
 .status-badge.resolved {
-  background-color: rgb(220 252 231);
-  color: rgb(22 101 52);
+  background-color: hsl(var(--success) / 0.1);
+  color: hsl(var(--success));
 }
 
 .dark .status-badge.resolved {
-  background-color: rgb(20 83 45);
-  color: rgb(187 247 208);
+  background-color: hsl(var(--success) / 0.2);
+  color: hsl(var(--success));
 }
 
 .status-badge.closed {
-  background-color: rgb(243 244 246);
-  color: rgb(31 41 55);
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
 }
 
 .dark .status-badge.closed {
-  background-color: rgb(17 24 39);
-  color: rgb(229 231 235);
+  background-color: hsl(var(--muted) / 0.5);
+  color: hsl(var(--foreground));
 }
 
 /* Priority badges */
@@ -305,43 +285,43 @@
 }
 
 .priority-badge.critical {
-  background-color: rgb(254 226 226);
-  color: rgb(153 27 27);
+  background-color: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
 }
 
 .dark .priority-badge.critical {
-  background-color: rgb(127 29 29);
-  color: rgb(254 202 202);
+  background-color: hsl(var(--destructive) / 0.2);
+  color: hsl(var(--destructive));
 }
 
 .priority-badge.high {
-  background-color: rgb(254 237 213);
-  color: rgb(154 52 18);
+  background-color: hsl(var(--destructive) / 0.05);
+  color: hsl(var(--destructive));
 }
 
 .dark .priority-badge.high {
-  background-color: rgb(124 45 18);
-  color: rgb(254 215 170);
+  background-color: hsl(var(--destructive) / 0.15);
+  color: hsl(var(--destructive));
 }
 
 .priority-badge.medium {
-  background-color: rgb(254 249 195);
-  color: rgb(133 77 14);
+  background-color: hsl(var(--warning) / 0.1);
+  color: hsl(var(--warning));
 }
 
 .dark .priority-badge.medium {
-  background-color: rgb(113 63 18);
-  color: rgb(254 240 138);
+  background-color: hsl(var(--warning) / 0.2);
+  color: hsl(var(--warning));
 }
 
 .priority-badge.low {
-  background-color: rgb(220 252 231);
-  color: rgb(22 101 52);
+  background-color: hsl(var(--success) / 0.1);
+  color: hsl(var(--success));
 }
 
 .dark .priority-badge.low {
-  background-color: rgb(20 83 45);
-  color: rgb(187 247 208);
+  background-color: hsl(var(--success) / 0.2);
+  color: hsl(var(--success));
 }
 
 /* Card hover effects */
@@ -379,40 +359,40 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: rgb(17 24 39);
+  color: hsl(var(--foreground));
 }
 
 .dark .form-label {
-  color: rgb(243 244 246);
+  color: hsl(var(--foreground));
 }
 
 .form-input {
   display: block;
   width: 100%;
   border-radius: 0.375rem;
-  border-color: rgb(209 213 219);
+  border-color: hsl(var(--border));
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
 .form-input:focus {
-  border-color: hsl(var(--primary));
-  --tw-ring-color: hsl(var(--primary));
+  border-color: hsl(var(--ring));
+  --tw-ring-color: hsl(var(--ring));
 }
 
 .dark .form-input {
-  border-color: rgb(75 85 99);
-  background-color: rgb(55 65 81);
-  color: white;
+  border-color: hsl(var(--border));
+  background-color: hsl(var(--card));
+  color: hsl(var(--card-foreground));
 }
 
 .form-error {
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(220 38 38);
+  color: hsl(var(--destructive));
 }
 
 .dark .form-error {
-  color: rgb(248 113 113);
+  color: hsl(var(--destructive));
 }
 
 /* Table styles */
@@ -427,11 +407,11 @@
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: rgb(107 114 128);
+  color: hsl(var(--muted-foreground));
 }
 
 .dark .table-header {
-  color: rgb(156 163 175);
+  color: hsl(var(--muted-foreground));
 }
 
 .table-cell {
@@ -442,11 +422,11 @@
   white-space: nowrap;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(17 24 39);
+  color: hsl(var(--foreground));
 }
 
 .dark .table-cell {
-  color: rgb(243 244 246);
+  color: hsl(var(--foreground));
 }
 
 /* Animation utilities */
@@ -526,7 +506,7 @@
 
 /* Glassmorphism */
 .glass {
-  background: hsl(var(--background) / 0.7);
+  background: var(--background);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }

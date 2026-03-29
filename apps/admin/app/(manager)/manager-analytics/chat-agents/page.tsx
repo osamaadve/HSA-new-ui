@@ -110,10 +110,10 @@ export default function ChatAgentsAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">طلبات مقبولة</CardTitle>
-            <UserCheck className="h-4 w-4 text-green-500" />
+            <UserCheck className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-500">{totalAccepted}</div>
+            <div className="text-2xl font-bold text-success">{totalAccepted}</div>
             <p className="text-xs text-muted-foreground">طلب تم استقباله</p>
           </CardContent>
         </Card>
@@ -121,10 +121,10 @@ export default function ChatAgentsAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">طلبات مرفوضة</CardTitle>
-            <UserX className="h-4 w-4 text-red-500" />
+            <UserX className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-500">{totalDeclined}</div>
+            <div className="text-2xl font-bold text-destructive">{totalDeclined}</div>
             <p className="text-xs text-muted-foreground">طلب تم رفضه</p>
           </CardContent>
         </Card>
@@ -170,11 +170,11 @@ export default function ChatAgentsAnalyticsPage() {
                   </div>
 
                   <div className="flex items-center gap-4 text-sm">
-                    <div className="flex items-center gap-1 text-green-600">
+                    <div className="flex items-center gap-1 text-success">
                       <UserCheck className="h-4 w-4" />
                       <span>{agent.handoffs_accepted}</span>
                     </div>
-                    <div className="flex items-center gap-1 text-red-500">
+                    <div className="flex items-center gap-1 text-destructive">
                       <UserX className="h-4 w-4" />
                       <span>{agent.handoffs_declined}</span>
                     </div>

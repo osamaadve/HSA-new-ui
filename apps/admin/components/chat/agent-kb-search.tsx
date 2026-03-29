@@ -168,7 +168,7 @@ export function AgentKbSearch({ className, onInsertToReply }: AgentKbSearchProps
             <Button variant="outline" size="sm" onClick={handleCopy} className="flex-1">
               {copied ? (
                 <>
-                  <Check className="mr-1 h-3 w-3 text-green-500" />
+                  <Check className="mr-1 h-3 w-3 text-success" />
                   Copied
                 </>
               ) : (

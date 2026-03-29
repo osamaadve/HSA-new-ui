@@ -51,7 +51,7 @@ export function LandingLoginForm() {
             dir="rtl"
         >
             <div className="mb-6 text-center">
-                <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 font-sans">
+                <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary font-sans">
                     مرحباً بعودتك
                 </h3>
                 <p className="text-sm text-muted-foreground mt-2 font-sans">
@@ -83,7 +83,7 @@ export function LandingLoginForm() {
 
                 <Button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-primary to-purple-600 hover:opacity-90 transition-opacity font-sans"
+                    className="w-full bg-gradient-to-r from-primary to-primary hover:opacity-90 transition-opacity font-sans"
                     loading={loading}
                 >
                     {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}

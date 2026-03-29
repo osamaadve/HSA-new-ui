@@ -37,10 +37,10 @@ export function SLABadge({ deadline, isBreached = false, size = 'default' }: SLA
       variant="outline"
       className={cn(
         "gap-1",
-        (isBreached || timeRemaining < 0) && "bg-red-100 text-red-700 border-red-200",
-        isCritical && "bg-orange-100 text-orange-700 border-orange-200",
-        isWarning && "bg-yellow-50 text-yellow-600 border-yellow-200",
-        isOk && "bg-green-50 text-green-600 border-green-200",
+        (isBreached || timeRemaining < 0) && "bg-destructive/10 text-destructive border-destructive/20",
+        isCritical && "bg-warning/10 text-warning border-warning/20 dark:text-warning",
+        isWarning && "bg-warning/5 text-warning border-warning/10 dark:text-warning",
+        isOk && "bg-success/10 text-success border-success/20",
         size === 'sm' && "text-xs px-1.5 py-0"
       )}
     >

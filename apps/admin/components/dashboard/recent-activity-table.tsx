@@ -17,10 +17,10 @@ interface RecentActivityTableProps {
 }
 
 const activityIcons = {
-    user_created: { icon: UserPlus, color: "text-blue-500" },
-    ticket_created: { icon: TicketIcon, color: "text-orange-500" },
-    tenant_activated: { icon: Building2, color: "text-green-500" },
-    user_login: { icon: LogIn, color: "text-purple-500" },
+    user_created: { icon: UserPlus, color: "text-primary" },
+    ticket_created: { icon: TicketIcon, color: "text-warning" },
+    tenant_activated: { icon: Building2, color: "text-success" },
+    user_login: { icon: LogIn, color: "text-primary" },
 }
 
 export function RecentActivityTable({ events, loading = false }: RecentActivityTableProps) {

@@ -15,37 +15,37 @@ const features = [
     {
         title: "الذكاء الاصطناعي وتقنية RAG",
         description: "مدعوم بخوارزميات RAG المتقدمة للتعلم من بياناتك وتقديم استجابات دقيقة وسياقية تلقائيًا.",
-        icon: <Bot className="h-8 w-8 text-blue-500" />,
+        icon: <Bot className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-2",
     },
     {
         title: "أولويات ديناميكية",
         description: "مصفوفة أولويات وتصنيف قابلة للتخصيص بالكامل لتتناسب مع منطق عملك.",
-        icon: <Settings className="h-8 w-8 text-purple-500" />,
+        icon: <Settings className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "إدارة SLA",
         description: "مراقبة دقيقة للجودة مع تتبع آلي لاتفاقيات مستوى الخدمة، وإشعارات بالمخالفات.",
-        icon: <Clock className="h-8 w-8 text-pink-500" />,
+        icon: <Clock className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "التوجيه الذكي",
         description: "توجيه ذكي للتذاكر بناءً على مهارات الوكيل، وتوافره، وعبء العمل الحالي.",
-        icon: <GitBranch className="h-8 w-8 text-green-500" />,
+        icon: <GitBranch className="h-8 w-8 text-success" />,
         colSpan: "lg:col-span-2",
     },
     {
         title: "تحليلات تفصيلية",
         description: "شفافية شاملة مع تقارير لحظية عن أداء الفريق والعمليات.",
-        icon: <BarChart3 className="h-8 w-8 text-orange-500" />,
+        icon: <BarChart3 className="h-8 w-8 text-warning" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "إدارة التصعيد",
         description: "إعدادات تصعيد قابلة للتخصيص لضمان عدم ترك أي تذكرة دون حل.",
-        icon: <ShieldCheck className="h-8 w-8 text-cyan-500" />,
+        icon: <ShieldCheck className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-2",
     },
 ]

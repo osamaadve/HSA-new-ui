@@ -376,7 +376,7 @@ export default function CustomerTicketDetailPage() {
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="w-full sm:w-auto h-7 border-amber-500 dark:border-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 text-xs text-amber-900 dark:text-amber-200"
+                                        className="w-full sm:w-auto h-7 border-warning dark:border-warning/30 bg-warning/10 dark:bg-warning/30 hover:bg-warning/10 dark:hover:bg-warning/30 text-xs text-warning dark:text-warning"
                                         disabled={reopening}
                                         onClick={async () => {
                                             try {
@@ -448,7 +448,7 @@ export default function CustomerTicketDetailPage() {
                 <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border shadow-lg z-50">
                     <div className="max-w-7xl mx-auto px-4 py-2.5">
                         {needsEvaluation ? (
-                            <div className="flex items-center justify-center gap-2 py-2 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 rounded px-3">
+                            <div className="flex items-center justify-center gap-2 py-2 text-warning dark:text-warning bg-warning/10 dark:bg-warning/30 rounded px-3">
                                 <AlertTriangle className="h-4 w-4" />
                                 <p className="text-sm font-medium">
                                     يرجى تقييم الحل أولاً قبل إرسال رسائل جديدة

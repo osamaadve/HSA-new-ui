@@ -91,7 +91,7 @@ export function ProductCard({
                         </div>
                     </div>
                     {product.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500 flex-shrink-0" />
+                        <Star className="h-4 w-4 text-warning fill-warning flex-shrink-0" />
                     )}
                 </div>
             </div>
@@ -119,7 +119,7 @@ export function ProductCard({
                             <ShoppingCart className="h-8 w-8 text-muted-foreground" />
                         )}
                         {hasDiscount && (
-                            <Badge className="absolute top-1 right-1 bg-red-500 text-xs">
+                            <Badge className="absolute top-1 right-1 bg-destructive text-xs">
                                 -{discountPercentage}%
                             </Badge>
                         )}
@@ -133,7 +133,7 @@ export function ProductCard({
                                 </Badge>
                             )}
                             {product.is_featured && (
-                                <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                                <Star className="h-4 w-4 text-warning fill-warning" />
                             )}
                         </div>
                         <h3 className="font-semibold mt-2 text-right">
@@ -184,7 +184,7 @@ export function ProductCard({
                                         <Heart
                                             className={cn(
                                                 "h-4 w-4",
-                                                isFavorite && "fill-red-500 text-red-500"
+                                                isFavorite && "fill-destructive text-destructive"
                                             )}
                                         />
                                     </Button>
@@ -228,13 +228,13 @@ export function ProductCard({
                 {/* Badges */}
                 <div className="absolute top-2 right-2 flex flex-col gap-1">
                     {product.is_featured && (
-                        <Badge className="bg-amber-500">
+                        <Badge className="bg-warning">
                             <Star className="h-3 w-3 ml-1 fill-white" />
                             مميز
                         </Badge>
                     )}
                     {hasDiscount && (
-                        <Badge className="bg-red-500">
+                        <Badge className="bg-destructive">
                             -{discountPercentage}%
                         </Badge>
                     )}
@@ -253,7 +253,7 @@ export function ProductCard({
                         <Heart
                             className={cn(
                                 "h-4 w-4",
-                                isFavorite && "fill-red-500 text-red-500"
+                                isFavorite && "fill-destructive text-destructive"
                             )}
                         />
                     </Button>

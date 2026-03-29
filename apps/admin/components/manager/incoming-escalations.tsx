@@ -32,9 +32,9 @@ interface IncomingEscalationsProps {
 }
 
 const slaStatusConfig = {
-    ok: { color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', label: 'ضمن SLA' },
-    warning: { color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', label: 'تحذير' },
-    breached: { color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300', label: 'خرق SLA' },
+    ok: { color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success', label: 'ضمن SLA' },
+    warning: { color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', label: 'تحذير' },
+    breached: { color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive', label: 'خرق SLA' },
 }
 
 export function IncomingEscalations({
@@ -93,7 +93,7 @@ export function IncomingEscalations({
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <div>
                     <CardTitle className="flex items-center gap-2">
-                        <ArrowUpRight className="h-5 w-5 text-orange-500" />
+                        <ArrowUpRight className="h-5 w-5 text-warning" />
                         التذاكر المصعدة الواردة
                     </CardTitle>
                     <CardDescription>
@@ -116,10 +116,10 @@ export function IncomingEscalations({
                     </div>
                 ) : escalations.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-8 text-center">
-                        <div className="rounded-full bg-emerald-100 p-3 mb-3 dark:bg-emerald-900/30">
-                            <ArrowUpRight className="h-6 w-6 text-emerald-600" />
+                        <div className="rounded-full bg-success/10 p-3 mb-3 dark:bg-success/30">
+                            <ArrowUpRight className="h-6 w-6 text-success" />
                         </div>
-                        <p className="font-medium text-emerald-600">لا توجد تذاكر مصعدة</p>
+                        <p className="font-medium text-success">لا توجد تذاكر مصعدة</p>
                         <p className="text-sm text-muted-foreground">
                             لم يتم تصعيد أي تذاكر إلى فريقك مؤخراً
                         </p>
@@ -138,8 +138,8 @@ export function IncomingEscalations({
                                     {/* Status Indicator */}
                                     <div className={cn(
                                         "w-1 h-full min-h-[60px] rounded-full",
-                                        escalation.sla_status === 'breached' ? 'bg-rose-500' :
-                                        escalation.sla_status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500'
+                                        escalation.sla_status === 'breached' ? 'bg-destructive' :
+                                        escalation.sla_status === 'warning' ? 'bg-warning' : 'bg-success'
                                     )} />
 
                                     {/* Content */}
@@ -185,7 +185,7 @@ export function IncomingEscalations({
                                                 </AvatarFallback>
                                             </Avatar>
                                         ) : (
-                                            <Badge variant="outline" className="border-orange-300 text-orange-600 text-xs">
+                                            <Badge variant="outline" className="border-warning/30 text-warning text-xs">
                                                 غير مسند
                                             </Badge>
                                         )}

@@ -23,28 +23,28 @@ interface AlertCardProps {
 
 const typeConfig = {
     sla: {
-        bg: 'bg-gradient-to-r from-rose-50 to-rose-100/50 dark:from-rose-900/20 dark:to-rose-900/10',
-        border: 'border-rose-200 dark:border-rose-800',
-        iconBg: 'bg-rose-100 dark:bg-rose-900/50',
+        bg: 'bg-gradient-to-r from-destructive/10 to-destructive/5',
+        border: 'border-destructive/20',
+        iconBg: 'bg-destructive/10',
         icon: AlertTriangle,
-        iconColor: 'text-rose-600',
-        countColor: 'text-rose-600'
+        iconColor: 'text-destructive',
+        countColor: 'text-destructive'
     },
     escalation: {
-        bg: 'bg-gradient-to-r from-orange-50 to-orange-100/50 dark:from-orange-900/20 dark:to-orange-900/10',
-        border: 'border-orange-200 dark:border-orange-800',
-        iconBg: 'bg-orange-100 dark:bg-orange-900/50',
+        bg: 'bg-gradient-to-r from-warning/10 to-warning/5',
+        border: 'border-warning/20',
+        iconBg: 'bg-warning/10',
         icon: TrendingUp,
-        iconColor: 'text-orange-600',
-        countColor: 'text-orange-600'
+        iconColor: 'text-warning',
+        countColor: 'text-warning'
     },
     warning: {
-        bg: 'bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-900/10',
-        border: 'border-amber-200 dark:border-amber-800',
-        iconBg: 'bg-amber-100 dark:bg-amber-900/50',
+        bg: 'bg-gradient-to-r from-warning/10 to-warning/5',
+        border: 'border-warning/20',
+        iconBg: 'bg-warning/10',
         icon: Clock,
-        iconColor: 'text-amber-600',
-        countColor: 'text-amber-600'
+        iconColor: 'text-warning',
+        countColor: 'text-warning'
     }
 }
 

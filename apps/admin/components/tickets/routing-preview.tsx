@@ -33,27 +33,27 @@ interface RoutingResult {
 const methodLabels: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   district_match: { 
     label: 'مطابقة المنطقة', 
-    color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+    color: 'bg-primary/10 text-primary',
     icon: <MapPin className="h-3 w-3" />
   },
   service_match: { 
     label: 'مطابقة الخدمة', 
-    color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+    color: 'bg-success/10 text-success',
     icon: <Zap className="h-3 w-3" />
   },
   category_default: { 
     label: 'الفريق الافتراضي', 
-    color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    color: 'bg-warning/10 text-warning dark:text-warning',
     icon: <Users className="h-3 w-3" />
   },
   round_robin: { 
     label: 'توزيع متساوي', 
-    color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+    color: 'bg-secondary text-secondary-foreground',
     icon: <User className="h-3 w-3" />
   },
   manual: { 
     label: 'يدوي', 
-    color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    color: 'bg-muted text-muted-foreground',
     icon: <User className="h-3 w-3" />
   },
 }
@@ -128,7 +128,7 @@ export function RoutingPreview({
   // Error state
   if (error) {
     return (
-      <div className={cn("flex items-center gap-2 text-sm text-amber-600 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200", className)}>
+      <div className={cn("flex items-center gap-2 text-sm text-warning p-3 rounded-lg bg-warning/10 dark:bg-warning/30 border border-warning/30", className)}>
         <AlertCircle className="h-4 w-4" />
         <span>{error}</span>
       </div>
@@ -144,7 +144,7 @@ export function RoutingPreview({
     <div className={cn("p-3 rounded-lg bg-muted/30 border space-y-2", className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-medium">
-          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <CheckCircle2 className="h-4 w-4 text-success" />
           <span>معاينة التوجيه التلقائي</span>
         </div>
         <Badge className={cn("text-xs gap-1", method.color)}>

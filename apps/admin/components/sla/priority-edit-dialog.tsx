@@ -170,7 +170,7 @@ export function PriorityEditDialog({
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="response" className="flex items-center gap-2">
-                                <MessageCircle className="h-4 w-4 text-blue-500" />
+                                <MessageCircle className="h-4 w-4 text-primary" />
                                 مهلة الاستجابة (ساعات)
                             </Label>
                             <Input
@@ -190,7 +190,7 @@ export function PriorityEditDialog({
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="resolution" className="flex items-center gap-2">
-                                <Timer className="h-4 w-4 text-green-500" />
+                                <Timer className="h-4 w-4 text-success" />
                                 مهلة الحل (ساعات)
                             </Label>
                             <Input
@@ -233,12 +233,12 @@ export function PriorityEditDialog({
                         <h4 className="text-sm font-medium mb-3">معاينة SLA</h4>
                         <div className="grid grid-cols-2 gap-4 text-sm">
                             <div className="flex items-center gap-2">
-                                <MessageCircle className="h-4 w-4 text-blue-500" />
+                                <MessageCircle className="h-4 w-4 text-primary" />
                                 <span className="text-muted-foreground">الاستجابة:</span>
                                 <span className="font-medium">{formData.response_time_hours} ساعة</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Timer className="h-4 w-4 text-green-500" />
+                                <Timer className="h-4 w-4 text-success" />
                                 <span className="text-muted-foreground">الحل:</span>
                                 <span className="font-medium">{formData.resolution_time_hours} ساعة</span>
                             </div>

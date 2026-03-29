@@ -177,8 +177,8 @@ export default function ResetPasswordPage() {
           {/* Success Message */}
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success/10 mb-4">
+                <svg className="h-6 w-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
@@ -243,8 +243,8 @@ export default function ResetPasswordPage() {
 
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
-                <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-destructive/10 mb-4">
+                <svg className="h-6 w-6 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
@@ -344,20 +344,20 @@ export default function ResetPasswordPage() {
                     متطلبات كلمة المرور:
                   </div>
                   <div className="space-y-1 text-xs">
-                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-success' : 'text-gray-400'}`}>
+                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>8 أحرف على الأقل</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-success' : 'text-gray-400'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>حرف كبير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-success' : 'text-gray-400'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>حرف صغير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-success' : 'text-gray-400'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>رقم واحد</span>
                     </div>
                   </div>

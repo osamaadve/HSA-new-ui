@@ -196,7 +196,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => update('headingSize', size.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{size.label}</div>
@@ -249,7 +249,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('variant', layout.value)}
                                     className={cn(
                                         "p-3 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{layout.label}</div>
@@ -267,7 +267,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('variant', layout.value)}
                                     className={cn(
                                         "p-3 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{layout.label}</div>
@@ -290,7 +290,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('height', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -312,7 +312,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('contentWidth', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -374,7 +374,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateBackground('type', type.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {type.label}

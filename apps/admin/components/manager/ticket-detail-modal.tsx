@@ -157,11 +157,11 @@ interface TicketDetailModalProps {
 // Status Config
 // =====================================================
 const statusConfig: Record<string, { label: string; color: string }> = {
-    open: { label: 'مفتوحة', color: 'bg-blue-500' },
-    in_progress: { label: 'قيد المعالجة', color: 'bg-amber-500' },
-    pending: { label: 'معلقة', color: 'bg-orange-500' },
-    resolved: { label: 'محلولة', color: 'bg-emerald-500' },
-    closed: { label: 'مغلقة', color: 'bg-slate-500' },
+    open: { label: 'مفتوحة', color: 'bg-primary' },
+    in_progress: { label: 'قيد المعالجة', color: 'bg-warning' },
+    pending: { label: 'معلقة', color: 'bg-warning' },
+    resolved: { label: 'محلولة', color: 'bg-success' },
+    closed: { label: 'مغلقة', color: 'bg-muted-foreground' },
 }
 
 // =====================================================
@@ -178,7 +178,7 @@ function getSlaStatus(
     isOutsideHours?: boolean
 } {
     if (!deadline) return { status: 'none', label: 'غير محدد', color: 'text-muted-foreground' }
-    if (isCompleted) return { status: 'completed', label: 'مكتمل', color: 'text-emerald-500' }
+    if (isCompleted) return { status: 'completed', label: 'مكتمل', color: 'text-success' }
 
     // Use business hours calculation if available
     if (businessHours) {
@@ -187,19 +187,19 @@ function getSlaStatus(
         
         // If outside hours and time remaining, show paused
         if (result.isOutsideHours && hoursRemaining > 0) {
-            return { status: 'paused', label: 'متوقف (خارج ساعات العمل)', color: 'text-blue-500', isOutsideHours: true }
+            return { status: 'paused', label: 'متوقف (خارج ساعات العمل)', color: 'text-primary', isOutsideHours: true }
         }
         
         if (hoursRemaining < 0) {
-            return { status: 'breached', label: 'تجاوز', color: 'text-red-500' }
+            return { status: 'breached', label: 'تجاوز', color: 'text-destructive' }
         }
         if (hoursRemaining <= 2) {
-            return { status: 'critical', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-red-500' }
+            return { status: 'critical', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-destructive' }
         }
         if (hoursRemaining <= 8) {
-            return { status: 'warning', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-amber-500' }
+            return { status: 'warning', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-warning' }
         }
-        return { status: 'ok', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-emerald-500' }
+        return { status: 'ok', label: `${hoursRemaining.toFixed(0)}س عمل متبقية`, color: 'text-success' }
     }
 
     // Fallback to simple calculation
@@ -208,15 +208,15 @@ function getSlaStatus(
     const hoursRemaining = differenceInHours(deadlineDate, now)
 
     if (isPast(deadlineDate)) {
-        return { status: 'breached', label: 'تجاوز', color: 'text-red-500' }
+        return { status: 'breached', label: 'تجاوز', color: 'text-destructive' }
     }
     if (hoursRemaining <= 2) {
-        return { status: 'critical', label: `${hoursRemaining}س متبقية`, color: 'text-red-500' }
+        return { status: 'critical', label: `${hoursRemaining}س متبقية`, color: 'text-destructive' }
     }
     if (hoursRemaining <= 8) {
-        return { status: 'warning', label: `${hoursRemaining}س متبقية`, color: 'text-amber-500' }
+        return { status: 'warning', label: `${hoursRemaining}س متبقية`, color: 'text-warning' }
     }
-    return { status: 'ok', label: `${hoursRemaining}س متبقية`, color: 'text-emerald-500' }
+    return { status: 'ok', label: `${hoursRemaining}س متبقية`, color: 'text-success' }
 }
 
 
@@ -247,10 +247,10 @@ function getSlaPercentage(
         const percentage = Math.round((usedTime / totalTime) * 100)
 
         // Color based on percentage used
-        let color = 'text-emerald-500 bg-emerald-500'
-        if (percentage > 100) color = 'text-red-500 bg-red-500'
-        else if (percentage > 80) color = 'text-amber-500 bg-amber-500'
-        else if (percentage > 60) color = 'text-yellow-500 bg-yellow-500'
+        let color = 'text-success bg-success'
+        if (percentage > 100) color = 'text-destructive bg-destructive'
+        else if (percentage > 80) color = 'text-warning bg-warning'
+        else if (percentage > 60) color = 'text-warning bg-warning'
 
         return { percentage, color, label: `${percentage}% من الوقت المخصص` }
     }
@@ -260,10 +260,10 @@ function getSlaPercentage(
     const usedTime = now.getTime() - created.getTime()
     const percentage = Math.round((usedTime / totalTime) * 100)
 
-    let color = 'text-emerald-500 bg-emerald-500'
-    if (percentage > 100) color = 'text-red-500 bg-red-500'
-    else if (percentage > 80) color = 'text-amber-500 bg-amber-500'
-    else if (percentage > 60) color = 'text-yellow-500 bg-yellow-500'
+    let color = 'text-success bg-success'
+    if (percentage > 100) color = 'text-destructive bg-destructive'
+    else if (percentage > 80) color = 'text-warning bg-warning'
+    else if (percentage > 60) color = 'text-warning bg-warning'
 
     return { percentage: Math.min(percentage, 100), color, label: `${percentage}% مستخدم` }
 }
@@ -501,11 +501,11 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
 
                                         {/* Escalation Alert */}
                                         {ticket.is_escalated && (
-                                            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30">
+                                            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30">
                                                 <div className="flex items-start gap-2">
-                                                    <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                                                    <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
                                                     <div>
-                                                        <h4 className="font-medium text-red-600 dark:text-red-400 text-sm">
+                                                        <h4 className="font-medium text-destructive dark:text-destructive text-sm">
                                                             تذكرة مصعّدة ({ticket.escalation_count || 1} مرة)
                                                         </h4>
                                                         {ticket.escalation_reason && (
@@ -522,7 +522,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                         <div className="grid grid-cols-2 gap-4">
                                             {/* Requester - Clickable to customer profile */}
                                             <div
-                                                className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors group"
+                                                className="p-3 rounded-lg bg-primary/5 dark:bg-primary/10 border border-primary/20 cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/15 transition-colors group"
                                                 onClick={() => {
                                                     const searchTerm = ticket.requester_email || ticket.requester_name || ''
                                                     router.push(`/manager-customers?search=${encodeURIComponent(searchTerm)}`)
@@ -531,15 +531,15 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                             >
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="flex items-center gap-2">
-                                                        <User className="h-4 w-4 text-blue-600" />
-                                                        <span className="text-xs font-medium text-blue-600">مقدم الطلب</span>
+                                                        <User className="h-4 w-4 text-primary" />
+                                                        <span className="text-xs font-medium text-primary">مقدم الطلب</span>
                                                         {isSocialSource && ticket.source && (
                                                             <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
                                                                 {ticket.source}
                                                             </Badge>
                                                         )}
                                                     </div>
-                                                    <ExternalLink className="h-3 w-3 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    <ExternalLink className="h-3 w-3 text-primary/50 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                 </div>
                                                 <p className="font-semibold text-sm">
                                                     {ticket.requester_name && ticket.requester_name !== ticket.requester_email
@@ -549,7 +549,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 {ticket.requester_name && ticket.requester_email && ticket.requester_name !== ticket.requester_email && (
                                                     <p className="text-xs text-muted-foreground mt-1">{ticket.requester_email}</p>
                                                 )}
-                                                <p className="text-[10px] text-blue-500 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <p className="text-[10px] text-primary/70 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     عرض ملف العميل ←
                                                 </p>
                                             </div>
@@ -557,8 +557,8 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                             {/* Assignee - Clickable to agent tickets */}
                                             <div
                                                 className={cn(
-                                                    "p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800",
-                                                    ticket.assignee_id && "cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-colors group"
+                                                    "p-3 rounded-lg bg-success/5 dark:bg-success/10 border border-success/20",
+                                                    ticket.assignee_id && "cursor-pointer hover:bg-success/10 dark:hover:bg-success/15 transition-colors group"
                                                 )}
                                                 onClick={() => {
                                                     if (ticket.assignee_id) {
@@ -569,11 +569,11 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                             >
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="flex items-center gap-2">
-                                                        <Users className="h-4 w-4 text-emerald-600" />
-                                                        <span className="text-xs font-medium text-emerald-600">المكلف</span>
+                                                        <Users className="h-4 w-4 text-success" />
+                                                        <span className="text-xs font-medium text-success">المكلف</span>
                                                     </div>
                                                     {ticket.assignee_id && (
-                                                        <ExternalLink className="h-3 w-3 text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                        <ExternalLink className="h-3 w-3 text-success/50 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                     )}
                                                 </div>
                                                 {ticket.assignee_id ? (
@@ -587,9 +587,9 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                             <p className="text-xs text-muted-foreground mt-1">{ticket.assignee_email}</p>
                                                         )}
                                                         {ticket.team_name && (
-                                                            <p className="text-xs text-emerald-600 mt-1">فريق: {ticket.team_name}</p>
+                                                            <p className="text-xs text-success mt-1">فريق: {ticket.team_name}</p>
                                                         )}
-                                                        <p className="text-[10px] text-emerald-500 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <p className="text-[10px] text-success/70 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                             عرض تذاكر الموظف ←
                                                         </p>
                                                     </>
@@ -612,8 +612,8 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                     <div className="flex items-center gap-2">
                                                         {ticket.first_response_at ? (
                                                             <>
-                                                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                                                <span className="text-emerald-600 font-medium">تم</span>
+                                                                <CheckCircle2 className="h-4 w-4 text-success" />
+                                                                <span className="text-success font-medium">تم</span>
                                                             </>
                                                         ) : (
                                                             <span className={cn("font-medium", responseSla.color)}>
@@ -643,7 +643,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                         الموعد: {formatDateTime(ticket.response_due_at)}
                                                     </p>
                                                     {ticket.first_response_at && (
-                                                        <p className="text-xs text-emerald-600 mt-0.5">
+                                                        <p className="text-xs text-success mt-0.5">
                                                             تم في: {formatDateTime(ticket.first_response_at)}
                                                         </p>
                                                     )}
@@ -655,8 +655,8 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                     <div className="flex items-center gap-2">
                                                         {ticket.resolved_at ? (
                                                             <>
-                                                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                                                <span className="text-emerald-600 font-medium">تم</span>
+                                                                <CheckCircle2 className="h-4 w-4 text-success" />
+                                                                <span className="text-success font-medium">تم</span>
                                                             </>
                                                         ) : (
                                                             <span className={cn("font-medium", resolutionSla.color)}>
@@ -686,7 +686,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                         الموعد: {formatDateTime(ticket.resolution_due_at)}
                                                     </p>
                                                     {ticket.resolved_at && (
-                                                        <p className="text-xs text-emerald-600 mt-0.5">
+                                                        <p className="text-xs text-success mt-0.5">
                                                             تم في: {formatDateTime(ticket.resolved_at)}
                                                         </p>
                                                     )}
@@ -721,9 +721,9 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                             {/* NEW: District display */}
                                             {(ticket.district_name || ticket.district?.name_ar) && (
                                                 <div className="flex items-center gap-2">
-                                                    <Tag className="h-4 w-4 text-blue-500" />
+                                                    <Tag className="h-4 w-4 text-primary" />
                                                     <span className="text-muted-foreground">المنطقة:</span>
-                                                    <Badge variant="outline" className="bg-blue-50 dark:bg-blue-900/20 border-blue-300">
+                                                    <Badge variant="outline" className="bg-primary/5 dark:bg-primary/10 border-primary/30">
                                                         {ticket.district?.name_ar || ticket.district_name}
                                                     </Badge>
                                                 </div>
@@ -731,9 +731,9 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                             {/* NEW: Service display */}
                                             {(ticket.service_name || ticket.service?.service_name_ar) && (
                                                 <div className="flex items-center gap-2">
-                                                    <Tag className="h-4 w-4 text-emerald-500" />
+                                                    <Tag className="h-4 w-4 text-success" />
                                                     <span className="text-muted-foreground">الخدمة:</span>
-                                                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 border-emerald-300">
+                                                    <Badge variant="outline" className="bg-success/5 dark:bg-success/10 border-success/30">
                                                         {ticket.service?.service_name_ar || ticket.service_name}
                                                     </Badge>
                                                 </div>
@@ -764,7 +764,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 <Separator />
                                                 <div>
                                                     <div className="flex items-center gap-2 mb-3">
-                                                        <History className="h-4 w-4 text-orange-500" />
+                                                        <History className="h-4 w-4 text-warning" />
                                                         <h3 className="font-semibold text-sm">سجل التصعيدات</h3>
                                                         <Badge variant="outline" className="text-xs">
                                                             {escalationHistory.length}
@@ -784,10 +784,10 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                             {escalationHistory.map((item, index) => (
                                                                 <div
                                                                     key={item.id || index}
-                                                                    className="p-3 rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800"
+                                                                    className="p-3 rounded-lg bg-warning/5 dark:bg-warning/10 border border-warning/20"
                                                                 >
                                                                     <div className="flex items-center gap-2 text-sm">
-                                                                        <ArrowUpRight className="h-4 w-4 text-orange-600" />
+                                                                        <ArrowUpRight className="h-4 w-4 text-warning dark:text-warning" />
                                                                         <span className="text-muted-foreground">من</span>
                                                                         <span className="font-medium">{item.from_team_name}</span>
                                                                         <span className="text-muted-foreground">→</span>
@@ -839,7 +839,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 {/* AI Social Chat Link - for tickets from social platforms */}
                                                 {isSocialSource && (
                                                     <div
-                                                        className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 cursor-pointer hover:bg-violet-100 dark:hover:bg-violet-900/30 transition-colors"
+                                                        className="p-3 rounded-lg bg-primary/10 dark:bg-primary/30 border border-primary/30 dark:border-primary cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/30 transition-colors"
                                                         onClick={() => {
                                                             if (ticket.chat_session_id) {
                                                                 // Direct link to the specific conversation that created this ticket
@@ -854,15 +854,15 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                     >
                                                         <div className="flex items-center justify-between">
                                                             <div className="flex items-center gap-2">
-                                                                <Bot className="h-4 w-4 text-violet-600" />
-                                                                <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                                                                <Bot className="h-4 w-4 text-primary" />
+                                                                <span className="text-sm font-medium text-primary dark:text-primary">
                                                                     {ticket.chat_session_id ? 'محادثة المساعد الذكي' : 'محادثات العميل'}
                                                                 </span>
-                                                                <Badge variant="outline" className="text-xs bg-violet-100 dark:bg-violet-900/40 border-violet-300">
+                                                                <Badge variant="outline" className="text-xs bg-primary/10 dark:bg-primary/30 border-primary/30">
                                                                     {ticket.source === 'whatsapp' ? 'واتساب' : ticket.source === 'messenger' ? 'ماسنجر' : ticket.source === 'instagram' ? 'انستغرام' : ticket.source === 'telegram' ? 'تليجرام' : ticket.source === 'tiktok' ? 'تيك توك' : ticket.source}
                                                                 </Badge>
                                                             </div>
-                                                            <ExternalLink className="h-4 w-4 text-violet-500" />
+                                                            <ExternalLink className="h-4 w-4 text-primary" />
                                                         </div>
                                                         <p className="text-xs text-muted-foreground mt-1">
                                                             {ticket.chat_session_id
@@ -875,7 +875,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
 
                                                 {/* Internal Conversations Link - for all tickets */}
                                                 <div
-                                                    className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors"
+                                                    className="p-3 rounded-lg bg-primary/10 dark:bg-primary/30 border border-primary/30 dark:border-primary cursor-pointer hover:bg-primary/10 dark:hover:bg-primary/30 transition-colors"
                                                     onClick={() => {
                                                         router.push('/manager-tickets?tab=conversations')
                                                         onClose()
@@ -883,12 +883,12 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 >
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
-                                                            <MessageSquare className="h-4 w-4 text-blue-600" />
-                                                            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                                                            <MessageSquare className="h-4 w-4 text-primary" />
+                                                            <span className="text-sm font-medium text-primary dark:text-primary">
                                                                 المحادثات الداخلية
                                                             </span>
                                                         </div>
-                                                        <ExternalLink className="h-4 w-4 text-blue-500" />
+                                                        <ExternalLink className="h-4 w-4 text-primary" />
                                                     </div>
                                                     <p className="text-xs text-muted-foreground mt-1">
                                                         عرض رسائل التذكرة والملاحظات الداخلية

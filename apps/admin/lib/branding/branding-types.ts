@@ -60,13 +60,91 @@ export interface PlatformBranding {
   logo_icon_url: string | null
   favicon_url: string | null
 
-  // Colors
+  // Colors (Light Mode)
   color_primary: string
   color_primary_foreground: string
   color_secondary: string
   color_accent: string
   color_gradient_from: string | null
   color_gradient_to: string | null
+
+  // Colors (Dark Mode) - Optional, falls back to light mode if not set
+  color_primary_dark: string | null
+  color_primary_dark_foreground: string | null
+  color_secondary_dark: string | null
+  color_accent_dark: string | null
+  color_gradient_from_dark: string | null
+  color_gradient_to_dark: string | null
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - BACKGROUND LAYER (App Canvas)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode backgrounds
+  bg_light: string
+  bg_light_subtle: string
+  bg_light_muted: string
+  
+  // Dark mode backgrounds
+  bg_dark: string
+  bg_dark_subtle: string
+  bg_dark_muted: string
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - SURFACE LAYER (Cards, Panels, Tables)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode surfaces
+  surface_light: string
+  surface_light_variant: string
+  surface_light_elevated: string
+  
+  // Dark mode surfaces
+  surface_dark: string
+  surface_dark_variant: string
+  surface_dark_elevated: string
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - COMPONENT LAYER (Interactive Elements)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode component backgrounds
+  component_bg_light: string
+  component_bg_light_muted: string
+  component_bg_light_subtle: string
+  
+  // Dark mode component backgrounds
+  component_bg_dark: string
+  component_bg_dark_muted: string
+  component_bg_dark_subtle: string
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - BORDERS & DIVIDERS
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode borders
+  border_light: string
+  border_light_subtle: string
+  divider_light: string
+  
+  // Dark mode borders
+  border_dark: string
+  border_dark_subtle: string
+  divider_dark: string
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - TEXT COLORS (Foreground)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode text (on dark backgrounds - typically for dark theme)
+  text_light: string
+  text_light_muted: string
+  text_light_subtle: string
+  
+  // Dark mode text (on light backgrounds - typically for light theme)
+  text_dark: string
+  text_dark_muted: string
+  text_dark_subtle: string
 
   // Typography
   font_heading: string
@@ -141,13 +219,91 @@ export const PLATFORM_BRANDING_DEFAULTS: Omit<PlatformBranding, 'id' | 'created_
   logo_icon_url: null,
   favicon_url: null,
 
-  // Colors
+  // Colors (Light Mode)
   color_primary: '#7038BE',
   color_primary_foreground: '#FFFFFF',
   color_secondary: '#42C4BE',
   color_accent: '#4F5BD5',
   color_gradient_from: '#7038BE',
   color_gradient_to: '#42C4BE',
+
+  // Colors (Dark Mode) - Defaults to light mode colors
+  color_primary_dark: null,  // Falls back to color_primary
+  color_primary_dark_foreground: '#FFFFFF',
+  color_secondary_dark: null,  // Falls back to color_secondary
+  color_accent_dark: null,  // Falls back to color_accent
+  color_gradient_from_dark: null,  // Falls back to color_gradient_from
+  color_gradient_to_dark: null,  // Falls back to color_gradient_to
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - BACKGROUND LAYER (App Canvas)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode backgrounds
+  bg_light: '#FAFAFA',
+  bg_light_subtle: '#F5F5F5',
+  bg_light_muted: '#E5E5E5',
+  
+  // Dark mode backgrounds
+  bg_dark: '#0A0A0A',
+  bg_dark_subtle: '#141414',
+  bg_dark_muted: '#1F1F1F',
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - SURFACE LAYER (Cards, Panels, Tables)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode surfaces
+  surface_light: '#FFFFFF',
+  surface_light_variant: '#FAFAFA',
+  surface_light_elevated: '#FFFFFF',
+  
+  // Dark mode surfaces
+  surface_dark: '#1A1A1A',
+  surface_dark_variant: '#262626',
+  surface_dark_elevated: '#2E2E2E',
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - COMPONENT LAYER (Interactive Elements)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode component backgrounds
+  component_bg_light: '#FFFFFF',
+  component_bg_light_muted: '#F5F5F5',
+  component_bg_light_subtle: '#EBEBEB',
+  
+  // Dark mode component backgrounds
+  component_bg_dark: '#1C1C1C',
+  component_bg_dark_muted: '#2A2A2A',
+  component_bg_dark_subtle: '#404040',
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - BORDERS & DIVIDERS
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode borders
+  border_light: '#E5E5E5',
+  border_light_subtle: '#F0F0F0',
+  divider_light: '#E5E5E5',
+  
+  // Dark mode borders
+  border_dark: '#2E2E2E',
+  border_dark_subtle: '#1F1F1F',
+  divider_dark: '#2E2E2E',
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DESIGN SYSTEM - TEXT COLORS (Foreground)
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  // Light mode text (on dark backgrounds - typically for dark theme)
+  text_light: '#FFFFFF',
+  text_light_muted: 'rgba(255, 255, 255, 0.7)',
+  text_light_subtle: 'rgba(255, 255, 255, 0.5)',
+  
+  // Dark mode text (on light backgrounds - typically for light theme)
+  text_dark: '#0A0A0A',
+  text_dark_muted: 'rgba(10, 10, 10, 0.7)',
+  text_dark_subtle: 'rgba(10, 10, 10, 0.5)',
 
   // Typography
   font_heading: 'Readex Pro',

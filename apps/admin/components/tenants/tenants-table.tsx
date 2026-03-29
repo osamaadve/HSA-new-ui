@@ -18,16 +18,16 @@ interface TierMeta {
 }
 
 const COLOR_MAP: Record<string, string> = {
-    gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    blue: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    purple: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    green: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-    pink: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-    teal: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    orange: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+    gray: "bg-muted text-muted-foreground",
+    blue: "bg-primary/10 text-primary",
+    purple: "bg-accent/10 text-accent",
+    amber: "bg-warning/10 text-warning",
+    green: "bg-success/10 text-success",
+    red: "bg-destructive/10 text-destructive",
+    indigo: "bg-primary/10 text-primary",
+    pink: "bg-accent/10 text-accent",
+    teal: "bg-secondary/10 text-secondary",
+    orange: "bg-warning/10 text-warning",
 }
 
 interface TenantsTableProps {

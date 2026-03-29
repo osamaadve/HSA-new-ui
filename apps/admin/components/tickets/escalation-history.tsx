@@ -173,7 +173,7 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                     {/* Timeline dot */}
                                     <div className={cn(
                                         "absolute right-0 w-6 h-6 rounded-full flex items-center justify-center",
-                                        "bg-orange-100 text-orange-600 dark:bg-orange-900/30",
+                                        "bg-warning/10 text-warning dark:bg-warning/30",
                                         "border-2 border-background"
                                     )}>
                                         <span className="text-xs font-bold">{entry.escalation_number}</span>
@@ -185,7 +185,7 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                             <div className="flex items-start justify-between cursor-pointer hover:bg-muted/50 p-2 rounded-lg -m-2">
                                                 <div className="flex-1">
                                                     <div className="flex items-center gap-2 mb-1">
-                                                        <ArrowUpRight className="h-4 w-4 text-orange-500" />
+                                                        <ArrowUpRight className="h-4 w-4 text-warning" />
                                                         <span className="font-medium">
                                                             {entry.from_team}
                                                         </span>

@@ -17,8 +17,8 @@ export function HeroSection() {
 
             {/* Background Gradients/Blobs */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/10 rounded-full blur-[120px] animate-pulse" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-blue-500/10 rounded-full blur-[120px] animate-pulse delay-1000" />
+                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
+                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse delay-1000" />
             </div>
 
             <SectionContainer className="grid lg:grid-cols-2 gap-12 items-center py-12 lg:py-20 w-full">
@@ -66,7 +66,7 @@ export function HeroSection() {
                     <FadeIn delay={0.5} className="pt-8 flex flex-wrap gap-x-8 gap-y-4 justify-center lg:justify-start text-sm text-muted-foreground font-sans">
                         {(branding.landing_trust_badges.length > 0 ? branding.landing_trust_badges : ['ذكاء اصطناعي 100%', 'تحليلات لحظية', 'جاهزية 99.9%']).map((item) => (
                             <div key={item} className="flex items-center gap-2">
-                                <CheckCircle className="h-4 w-4 text-green-500" />
+                                <CheckCircle className="h-4 w-4 text-success" />
                                 {item}
                             </div>
                         ))}
@@ -82,7 +82,7 @@ export function HeroSection() {
                             rotate: [0, 5, 0]
                         }}
                         transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                        className="absolute -top-12 -right-12 w-24 h-24 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl opacity-20 blur-2xl"
+                        className="absolute -top-12 -right-12 w-24 h-24 bg-gradient-to-br from-warning/10 to-warning rounded-2xl opacity-20 blur-2xl"
                     />
                     <motion.div
                         animate={{
@@ -90,7 +90,7 @@ export function HeroSection() {
                             rotate: [0, -5, 0]
                         }}
                         transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                        className="absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-full opacity-20 blur-2xl"
+                        className="absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-br from-primary/10 to-primary rounded-full opacity-20 blur-2xl"
                     />
 
                     <LandingLoginForm />

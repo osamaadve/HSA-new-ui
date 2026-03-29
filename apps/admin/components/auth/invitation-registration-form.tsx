@@ -156,8 +156,8 @@ export default function InvitationRegistrationForm() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div>
-          <div className="mx-auto h-12 w-12 flex items-center justify-center rounded-full bg-blue-100">
-            <CheckCircle className="h-6 w-6 text-blue-600" />
+          <div className="mx-auto h-12 w-12 flex items-center justify-center rounded-full bg-primary/10">
+            <CheckCircle className="h-6 w-6 text-primary" />
           </div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             Complete Your Registration
@@ -176,7 +176,7 @@ export default function InvitationRegistrationForm() {
                 <span>Validating invitation...</span>
               </div>
             ) : invitationDetails?.valid ? (
-              <div className="flex items-center space-x-2 text-green-600">
+              <div className="flex items-center space-x-2 text-success">
                 <CheckCircle className="h-4 w-4" />
                 <div>
                   <span className="font-medium">Valid invitation</span>
@@ -186,7 +186,7 @@ export default function InvitationRegistrationForm() {
                 </div>
               </div>
             ) : validationError ? (
-              <div className="flex items-center space-x-2 text-red-600">
+              <div className="flex items-center space-x-2 text-destructive">
                 <XCircle className="h-4 w-4" />
                 <span>{validationError}</span>
               </div>
@@ -205,10 +205,10 @@ export default function InvitationRegistrationForm() {
                 {...register('invitationCode')}
                 type="text"
                 placeholder="Invitation Code"
-                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
               />
               {errors.invitationCode && (
-                <p className="mt-1 text-sm text-red-600">{errors.invitationCode.message}</p>
+                <p className="mt-1 text-sm text-destructive">{errors.invitationCode.message}</p>
               )}
             </div>
 
@@ -222,10 +222,10 @@ export default function InvitationRegistrationForm() {
                 type="email"
                 autoComplete="email"
                 placeholder="Email address"
-                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
               />
               {errors.email && (
-                <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
+                <p className="mt-1 text-sm text-destructive">{errors.email.message}</p>
               )}
             </div>
 
@@ -239,10 +239,10 @@ export default function InvitationRegistrationForm() {
                 type="text"
                 autoComplete="name"
                 placeholder="Full Name"
-                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                className="relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
               />
               {errors.name && (
-                <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
+                <p className="mt-1 text-sm text-destructive">{errors.name.message}</p>
               )}
             </div>
 
@@ -256,7 +256,7 @@ export default function InvitationRegistrationForm() {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 placeholder="Password"
-                className="relative block w-full px-3 py-2 pr-10 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                className="relative block w-full px-3 py-2 pr-10 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
               />
               <button
                 type="button"
@@ -270,7 +270,7 @@ export default function InvitationRegistrationForm() {
                 )}
               </button>
               {errors.password && (
-                <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
+                <p className="mt-1 text-sm text-destructive">{errors.password.message}</p>
               )}
             </div>
 
@@ -284,7 +284,7 @@ export default function InvitationRegistrationForm() {
                 type={showConfirmPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 placeholder="Confirm Password"
-                className="relative block w-full px-3 py-2 pr-10 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                className="relative block w-full px-3 py-2 pr-10 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-primary focus:border-primary focus:z-10 sm:text-sm"
               />
               <button
                 type="button"
@@ -298,7 +298,7 @@ export default function InvitationRegistrationForm() {
                 )}
               </button>
               {errors.confirmPassword && (
-                <p className="mt-1 text-sm text-red-600">{errors.confirmPassword.message}</p>
+                <p className="mt-1 text-sm text-destructive">{errors.confirmPassword.message}</p>
               )}
             </div>
           </div>
@@ -307,7 +307,7 @@ export default function InvitationRegistrationForm() {
             <button
               type="submit"
               disabled={!isValid || !invitationDetails?.valid || isRegistering}
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-primary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isRegistering ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />

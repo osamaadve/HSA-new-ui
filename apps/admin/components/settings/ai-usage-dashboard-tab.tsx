@@ -127,18 +127,18 @@ interface TenantUsage {
 
 // ─── Constants ───────────────────────────────────────────────
 
-// Dynamic color resolver (maps DB color name to Tailwind classes)
+// Dynamic color resolver (maps DB color name to Tailwind classes using branding color scale)
 const COLOR_MAP: Record<string, string> = {
-    gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    blue: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    purple: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    green: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-    pink: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-    teal: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    orange: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+    gray: "bg-muted text-muted-foreground",
+    blue: "bg-primary/10 text-primary",
+    purple: "bg-accent/10 text-accent",
+    amber: "bg-warning/10 text-warning",
+    green: "bg-success/10 text-success",
+    red: "bg-destructive/10 text-destructive",
+    indigo: "bg-primary/10 text-primary",
+    pink: "bg-accent/10 text-accent",
+    teal: "bg-secondary/10 text-secondary",
+    orange: "bg-warning/10 text-warning",
 }
 
 function getTierColor(colorName: string): string {
@@ -172,17 +172,17 @@ function formatNumber(n: number | undefined | null): string {
 }
 
 function usagePctColor(pct: number): string {
-    if (pct >= 100) return "text-red-600 dark:text-red-400"
-    if (pct >= 80) return "text-orange-600 dark:text-orange-400"
-    if (pct >= 50) return "text-yellow-600 dark:text-yellow-400"
-    return "text-green-600 dark:text-green-400"
+    if (pct >= 100) return "text-destructive"
+    if (pct >= 80) return "text-warning"
+    if (pct >= 50) return "text-warning/80"
+    return "text-success"
 }
 
 function progressColor(pct: number): string {
-    if (pct >= 100) return "[&>div]:bg-red-500"
-    if (pct >= 80) return "[&>div]:bg-orange-500"
-    if (pct >= 50) return "[&>div]:bg-yellow-500"
-    return "[&>div]:bg-green-500"
+    if (pct >= 100) return "[&>div]:bg-destructive"
+    if (pct >= 80) return "[&>div]:bg-warning"
+    if (pct >= 50) return "[&>div]:bg-warning/80"
+    return "[&>div]:bg-success"
 }
 
 interface TierMeta {
@@ -327,8 +327,11 @@ export function AIUsageDashboardTab() {
             {/* Refresh */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600">
-                        <Activity className="h-6 w-6 text-white" />
+                    <div
+                        className="p-2 rounded-lg"
+                        style={{ background: 'linear-gradient(135deg, var(--brand-gradient-from, hsl(160 84% 39%)), var(--brand-gradient-to, hsl(168 76% 36%)))' }}
+                    >
+                        <Activity className="h-6 w-6 text-primary-foreground" />
                     </div>
                     <div>
                         <h2 className="text-lg font-semibold">مراقبة استخدام الذكاء الاصطناعي</h2>
@@ -389,7 +392,7 @@ export function AIUsageDashboardTab() {
                                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                                     <span>{formatNumber(stats.globalKeyRequestsToday)} طلب اليوم</span>
                                     {stats.globalKeysInCooldown > 0 && (
-                                        <span className="text-orange-600">{stats.globalKeysInCooldown} في تهدئة</span>
+                                        <span className="text-warning">{stats.globalKeysInCooldown} في تهدئة</span>
                                     )}
                                 </div>
                             </CardContent>
@@ -489,9 +492,9 @@ export function AIUsageDashboardTab() {
 
             {/* ─── Warnings Panel ─── */}
             {warnings.length > 0 && (
-                <Card className="border-orange-200 dark:border-orange-800">
+                <Card className="border-warning">
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-medium flex items-center gap-2 text-orange-700 dark:text-orange-400">
+                        <CardTitle className="text-sm font-medium flex items-center gap-2 text-warning">
                             <AlertTriangle className="h-4 w-4" />
                             تنبيهات الاستخدام ({warnings.length})
                         </CardTitle>
@@ -503,11 +506,11 @@ export function AIUsageDashboardTab() {
                                 <div key={`${w.tenantId}-${w.warningType}-${i}`} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 text-sm">
                                     <div className="flex items-center gap-3">
                                         {w.severity === "critical" ? (
-                                            <XCircle className="h-4 w-4 text-red-500 shrink-0" />
+                                            <XCircle className="h-4 w-4 text-destructive shrink-0" />
                                         ) : w.severity === "warning" ? (
-                                            <AlertCircle className="h-4 w-4 text-orange-500 shrink-0" />
+                                            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
                                         ) : (
-                                            <AlertCircle className="h-4 w-4 text-blue-500 shrink-0" />
+                                            <AlertCircle className="h-4 w-4 text-primary shrink-0" />
                                         )}
                                         <div>
                                             {canViewTenant ? (
@@ -686,24 +689,24 @@ export function AIUsageDashboardTab() {
                                                         {t.suspendedUntil && new Date(t.suspendedUntil) > new Date() ? (
                                                             <TooltipProvider>
                                                                 <Tooltip>
-                                                                    <TooltipTrigger><Ban className="h-4 w-4 text-red-500" /></TooltipTrigger>
+                                                                    <TooltipTrigger><Ban className="h-4 w-4 text-destructive" /></TooltipTrigger>
                                                                     <TooltipContent>{t.suspensionReason || "معلّق"}</TooltipContent>
                                                                 </Tooltip>
                                                             </TooltipProvider>
                                                         ) : !t.aiEnabled ? (
                                                             <TooltipProvider>
                                                                 <Tooltip>
-                                                                    <TooltipTrigger><XCircle className="h-4 w-4 text-gray-400" /></TooltipTrigger>
+                                                                    <TooltipTrigger><XCircle className="h-4 w-4 text-muted-foreground" /></TooltipTrigger>
                                                                     <TooltipContent>AI معطل</TooltipContent>
                                                                 </Tooltip>
                                                             </TooltipProvider>
                                                         ) : (
-                                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                            <CheckCircle2 className="h-4 w-4 text-success" />
                                                         )}
                                                         {t.useOwnKeys && (
                                                             <TooltipProvider>
                                                                 <Tooltip>
-                                                                    <TooltipTrigger><Key className="h-3 w-3 text-amber-500" /></TooltipTrigger>
+                                                                    <TooltipTrigger><Key className="h-3 w-3 text-warning" /></TooltipTrigger>
                                                                     <TooltipContent>{t.ownKeyCount} مفاتيح خاصة</TooltipContent>
                                                                 </Tooltip>
                                                             </TooltipProvider>

@@ -177,8 +177,8 @@ export const dragDropStyles = {
     container: 'relative',
     item: 'cursor-grab active:cursor-grabbing transition-all duration-200',
     dragging: 'opacity-50 scale-95 shadow-lg z-50',
-    dragOver: 'ring-2 ring-blue-500 ring-offset-2 bg-blue-50',
-    dropIndicator: 'absolute left-0 right-0 h-1 bg-blue-500 rounded-full',
+    dragOver: 'ring-2 ring-primary ring-offset-2 bg-primary/10',
+    dropIndicator: 'absolute left-0 right-0 h-1 bg-primary rounded-full',
     dropIndicatorTop: 'top-0 -translate-y-1/2',
     dropIndicatorBottom: 'bottom-0 translate-y-1/2',
 }

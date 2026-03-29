@@ -32,7 +32,7 @@ export function NotificationBell() {
                 {unreadCount > 0 && (
                     <span className={`absolute -top-0.5 -right-0.5 flex items-center justify-center
                         min-w-[18px] h-[18px] px-1 rounded-full
-                        bg-gradient-to-br from-red-500 to-red-600
+                        bg-destructive
                         text-[10px] font-bold text-white
                         shadow-lg shadow-red-500/30
                         border-2 border-background

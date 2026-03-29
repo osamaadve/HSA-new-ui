@@ -107,7 +107,7 @@ export function RequestManagerReviewButton({
                 disabled 
                 className={className}
             >
-                <UserCheck className="ml-2 h-4 w-4 text-amber-500" />
+                <UserCheck className="ml-2 h-4 w-4 text-warning" />
                 طلب مراجعة معلق
             </Button>
         )

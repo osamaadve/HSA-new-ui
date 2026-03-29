@@ -141,13 +141,13 @@ export function ProductDetail({
                             </Badge>
                         )}
                         {product.is_featured && (
-                            <Badge className="bg-amber-500">
+                            <Badge className="bg-warning">
                                 <Star className="h-3 w-3 ml-1 fill-white" />
                                 مميز
                             </Badge>
                         )}
                         {hasDiscount && (
-                            <Badge className="bg-red-500">
+                            <Badge className="bg-destructive">
                                 خصم {discountPercentage}%
                             </Badge>
                         )}
@@ -169,7 +169,7 @@ export function ProductDetail({
                             <Heart
                                 className={cn(
                                     "h-4 w-4",
-                                    isFavorite && "fill-red-500 text-red-500"
+                                    isFavorite && "fill-destructive text-destructive"
                                 )}
                             />
                         </Button>
@@ -272,15 +272,15 @@ export function ProductDetail({
                         <div className="flex items-center gap-2 mb-4">
                             {product.stock_quantity && product.stock_quantity > 0 ? (
                                 <>
-                                    <Check className="h-4 w-4 text-green-500" />
-                                    <span className="text-green-600">
+                                    <Check className="h-4 w-4 text-success" />
+                                    <span className="text-success">
                                         متوفر ({product.stock_quantity} قطعة)
                                     </span>
                                 </>
                             ) : (
                                 <>
-                                    <X className="h-4 w-4 text-red-500" />
-                                    <span className="text-red-600">غير متوفر</span>
+                                    <X className="h-4 w-4 text-destructive" />
+                                    <span className="text-destructive">غير متوفر</span>
                                 </>
                             )}
                         </div>

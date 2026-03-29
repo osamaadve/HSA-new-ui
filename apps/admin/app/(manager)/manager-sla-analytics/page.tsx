@@ -179,9 +179,9 @@ export default function SLAAnalyticsPage() {
     }
 
     const getComplianceColor = (rate: number) => {
-        if (rate >= 90) return 'text-emerald-600'
-        if (rate >= 70) return 'text-amber-600'
-        return 'text-red-600'
+        if (rate >= 90) return 'text-success'
+        if (rate >= 70) return 'text-warning'
+        return 'text-destructive'
     }
 
     if (loading) {
@@ -240,8 +240,8 @@ export default function SLAAnalyticsPage() {
                                     <p className="text-sm text-muted-foreground">إجمالي التذاكر</p>
                                     <p className="text-3xl font-bold">{stats.total_tickets}</p>
                                 </div>
-                                <div className="h-12 w-12 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
-                                    <BarChart3 className="h-6 w-6 text-blue-600" />
+                                <div className="h-12 w-12 rounded-full bg-primary/10 dark:bg-primary/30 flex items-center justify-center">
+                                    <BarChart3 className="h-6 w-6 text-primary" />
                                 </div>
                             </div>
                         </CardContent>
@@ -257,14 +257,14 @@ export default function SLAAnalyticsPage() {
                                         {stats.response_sla.compliance_rate}%
                                     </p>
                                 </div>
-                                <div className="h-12 w-12 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
-                                    <MessageCircle className="h-6 w-6 text-blue-600" />
+                                <div className="h-12 w-12 rounded-full bg-primary/10 dark:bg-primary/30 flex items-center justify-center">
+                                    <MessageCircle className="h-6 w-6 text-primary" />
                                 </div>
                             </div>
                             <Progress value={stats.response_sla.compliance_rate} className="h-2" />
                             <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                                <span className="text-emerald-600">{stats.response_sla.met} ملتزم</span>
-                                <span className="text-red-600">{stats.response_sla.breached} متجاوز</span>
+                                <span className="text-success">{stats.response_sla.met} ملتزم</span>
+                                <span className="text-destructive">{stats.response_sla.breached} متجاوز</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -279,14 +279,14 @@ export default function SLAAnalyticsPage() {
                                         {stats.resolution_sla.compliance_rate}%
                                     </p>
                                 </div>
-                                <div className="h-12 w-12 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
-                                    <Timer className="h-6 w-6 text-green-600" />
+                                <div className="h-12 w-12 rounded-full bg-success/10 dark:bg-success/30 flex items-center justify-center">
+                                    <Timer className="h-6 w-6 text-success" />
                                 </div>
                             </div>
                             <Progress value={stats.resolution_sla.compliance_rate} className="h-2" />
                             <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                                <span className="text-emerald-600">{stats.resolution_sla.met} ملتزم</span>
-                                <span className="text-red-600">{stats.resolution_sla.breached} متجاوز</span>
+                                <span className="text-success">{stats.resolution_sla.met} ملتزم</span>
+                                <span className="text-destructive">{stats.resolution_sla.breached} متجاوز</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -298,14 +298,14 @@ export default function SLAAnalyticsPage() {
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm flex items-center gap-1">
-                                        <MessageCircle className="h-3 w-3 text-blue-500" />
+                                        <MessageCircle className="h-3 w-3 text-primary" />
                                         الاستجابة
                                     </span>
                                     <span className="font-medium">{formatTime(stats.avg_response_time_minutes)}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm flex items-center gap-1">
-                                        <Timer className="h-3 w-3 text-green-500" />
+                                        <Timer className="h-3 w-3 text-success" />
                                         الحل
                                     </span>
                                     <span className="font-medium">{formatTime(stats.avg_resolution_time_minutes)}</span>
@@ -375,7 +375,7 @@ export default function SLAAnalyticsPage() {
                                                 <div>
                                                     <div className="flex items-center justify-between text-sm mb-1">
                                                         <span className="flex items-center gap-1">
-                                                            <MessageCircle className="h-3 w-3 text-blue-500" />
+                                                            <MessageCircle className="h-3 w-3 text-primary" />
                                                             الاستجابة
                                                         </span>
                                                         <span className={getComplianceColor(responseRate)}>{responseRate}%</span>
@@ -389,7 +389,7 @@ export default function SLAAnalyticsPage() {
                                                 <div>
                                                     <div className="flex items-center justify-between text-sm mb-1">
                                                         <span className="flex items-center gap-1">
-                                                            <Timer className="h-3 w-3 text-green-500" />
+                                                            <Timer className="h-3 w-3 text-success" />
                                                             الحل
                                                         </span>
                                                         <span className={getComplianceColor(resolutionRate)}>{resolutionRate}%</span>
@@ -460,7 +460,7 @@ export default function SLAAnalyticsPage() {
                                                 <div>
                                                     <div className="flex items-center justify-between text-sm mb-1">
                                                         <span className="flex items-center gap-1">
-                                                            <MessageCircle className="h-3 w-3 text-blue-500" />
+                                                            <MessageCircle className="h-3 w-3 text-primary" />
                                                             الاستجابة
                                                         </span>
                                                         <span className={getComplianceColor(responseRate)}>{responseRate}%</span>
@@ -470,7 +470,7 @@ export default function SLAAnalyticsPage() {
                                                 <div>
                                                     <div className="flex items-center justify-between text-sm mb-1">
                                                         <span className="flex items-center gap-1">
-                                                            <Timer className="h-3 w-3 text-green-500" />
+                                                            <Timer className="h-3 w-3 text-success" />
                                                             الحل
                                                         </span>
                                                         <span className={getComplianceColor(resolutionRate)}>{resolutionRate}%</span>
@@ -508,16 +508,16 @@ export default function SLAAnalyticsPage() {
                                     </div>
                                     
                                     <div className="grid grid-cols-2 gap-3">
-                                        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-lg">
-                                            <div className="text-emerald-600 text-sm">موافق عليها</div>
+                                        <div className="p-3 bg-success/10 dark:bg-success/30 rounded-lg">
+                                            <div className="text-success text-sm">موافق عليها</div>
                                             <div className="font-bold text-xl">{extensionStats.by_status.approved}</div>
                                         </div>
-                                        <div className="p-3 bg-red-50 dark:bg-red-950/20 rounded-lg">
-                                            <div className="text-red-600 text-sm">مرفوضة</div>
+                                        <div className="p-3 bg-destructive/10 dark:bg-destructive/30 rounded-lg">
+                                            <div className="text-destructive text-sm">مرفوضة</div>
                                             <div className="font-bold text-xl">{extensionStats.by_status.rejected}</div>
                                         </div>
-                                        <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
-                                            <div className="text-amber-600 text-sm">معلقة</div>
+                                        <div className="p-3 bg-warning/10 dark:bg-warning/30 rounded-lg">
+                                            <div className="text-warning text-sm">معلقة</div>
                                             <div className="font-bold text-xl">{extensionStats.by_status.pending}</div>
                                         </div>
                                         <div className="p-3 bg-gray-50 dark:bg-gray-950/20 rounded-lg">
@@ -558,11 +558,11 @@ export default function SLAAnalyticsPage() {
                                         <div className="text-sm text-muted-foreground mb-3">حسب النوع</div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="flex items-center gap-2">
-                                                <MessageCircle className="h-4 w-4 text-blue-500" />
+                                                <MessageCircle className="h-4 w-4 text-primary" />
                                                 <span>الاستجابة: {extensionStats.by_type.response}</span>
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                <Timer className="h-4 w-4 text-green-500" />
+                                                <Timer className="h-4 w-4 text-success" />
                                                 <span>الحل: {extensionStats.by_type.resolution}</span>
                                             </div>
                                         </div>

@@ -175,7 +175,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         {...form.register("full_name")}
                                     />
                                     {form.formState.errors.full_name && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.full_name.message}
                                         </p>
                                     )}
@@ -213,7 +213,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         </SelectContent>
                                     </Select>
                                     {form.formState.errors.admin_level && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.admin_level.message}
                                         </p>
                                     )}
@@ -238,7 +238,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         </SelectContent>
                                     </Select>
                                     {form.formState.errors.status && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.status.message}
                                         </p>
                                     )}

@@ -25,7 +25,7 @@ export function LandingFooter() {
                                 alt={branding.platform_name}
                                 className="h-10 w-auto hidden dark:block"
                             />
-                            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-600 font-sans">
+                            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary font-sans">
                                 {branding.platform_name}
                             </span>
                         </Link>

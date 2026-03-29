@@ -190,10 +190,10 @@ export default function AgentTicketsPage() {
                                 selectedStatuses={selectedStatuses}
                                 onStatusChange={setSelectedStatuses}
                                 statusOptions={[
-                                    { value: 'open', label: 'مفتوحة', color: 'bg-blue-500' },
-                                    { value: 'in_progress', label: 'قيد المعالجة', color: 'bg-amber-500' },
-                                    { value: 'pending', label: 'معلقة', color: 'bg-orange-500' },
-                                    { value: 'resolved', label: 'محلولة', color: 'bg-emerald-500' },
+                                    { value: 'open', label: 'مفتوحة', color: 'bg-primary' },
+                                    { value: 'in_progress', label: 'قيد المعالجة', color: 'bg-warning' },
+                                    { value: 'pending', label: 'معلقة', color: 'bg-warning' },
+                                    { value: 'resolved', label: 'محلولة', color: 'bg-success' },
                                     { value: 'closed', label: 'مغلقة', color: 'bg-slate-500' },
                                 ]}
                                 selectedPriorities={selectedPriorities}

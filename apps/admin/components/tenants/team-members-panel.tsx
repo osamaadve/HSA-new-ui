@@ -163,9 +163,9 @@ export function TeamMembersPanel({
 
     const getStatusColor = (status?: string) => {
         switch (status) {
-            case 'online': return 'bg-green-500'
-            case 'busy': return 'bg-yellow-500'
-            default: return 'bg-gray-400'
+            case 'online': return 'bg-success'
+            case 'busy': return 'bg-warning'
+            default: return 'bg-muted-foreground'
         }
     }
 
@@ -335,7 +335,7 @@ export function TeamMembersPanel({
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
-                                                    className="text-red-600"
+                                                    className="text-destructive"
                                                     onClick={() => handleRemoveMember(member.id)}
                                                 >
                                                     إزالة من الفريق

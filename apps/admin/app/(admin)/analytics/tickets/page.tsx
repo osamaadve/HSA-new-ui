@@ -215,7 +215,7 @@ export default function TicketsAnalyticsPage() {
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Avg Response Time</CardDescription>
-                        <CardTitle className="text-3xl text-blue-600">
+                        <CardTitle className="text-3xl text-primary">
                             {data?.avg_response_time_hours?.toFixed(1) || 0}h
                         </CardTitle>
                     </CardHeader>
@@ -223,7 +223,7 @@ export default function TicketsAnalyticsPage() {
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Avg Resolution Time</CardDescription>
-                        <CardTitle className="text-3xl text-green-600">
+                        <CardTitle className="text-3xl text-success">
                             {data?.avg_resolution_time_hours?.toFixed(1) || 0}h
                         </CardTitle>
                     </CardHeader>
@@ -231,7 +231,7 @@ export default function TicketsAnalyticsPage() {
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>SLA Compliance</CardDescription>
-                        <CardTitle className="text-3xl text-purple-600">
+                        <CardTitle className="text-3xl text-primary">
                             {data?.sla_compliance_rate?.toFixed(1) || 0}%
                         </CardTitle>
                     </CardHeader>

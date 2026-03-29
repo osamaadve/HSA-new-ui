@@ -488,14 +488,14 @@ export default function TenantDetailPage() {
 
             {/* Limited Access Message */}
             {showLimitedAccessMessage && (
-                <div className="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <div className="mb-4 p-4 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-lg">
                     <div className="flex items-start gap-3">
-                        <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                        <Shield className="h-5 w-5 text-warning dark:text-warning flex-shrink-0 mt-0.5" />
                         <div>
-                            <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                            <p className="text-sm font-medium text-warning dark:text-warning">
                                 صلاحيات محدودة
                             </p>
-                            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                            <p className="text-sm text-warning dark:text-warning mt-1">
                                 لديك وصول محدود لإعدادات المستأجر. للوصول إلى المزيد من الإعدادات، يرجى التواصل مع مسؤول النظام.
                             </p>
                         </div>

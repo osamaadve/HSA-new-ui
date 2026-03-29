@@ -44,16 +44,16 @@ interface UnassignedTenant {
 }
 
 const PLAN_COLORS: Record<string, string> = {
-    free: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    starter: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    professional: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    enterprise: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+    free: "bg-muted text-muted-foreground",
+    starter: "bg-primary/10 text-primary",
+    professional: "bg-secondary text-secondary-foreground",
+    enterprise: "bg-warning/10 text-warning dark:text-warning",
 }
 
 const STATUS_COLORS: Record<string, string> = {
-    active: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    suspended: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    archived: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+    active: "bg-success/10 text-success",
+    suspended: "bg-destructive/10 text-destructive",
+    archived: "bg-muted text-muted-foreground",
 }
 
 export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: AdminTenantAssignmentsProps) {
@@ -213,7 +213,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                    <Badge className="bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning">
                         وصول كامل لجميع المستأجرين
                     </Badge>
                 </CardContent>

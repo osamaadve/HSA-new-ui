@@ -280,18 +280,18 @@ const ICON_MAP: Record<string, React.ReactNode> = {
     shield: <Shield className="h-5 w-5" />,
 }
 
-// Dynamic tier color resolver (maps DB color name to Tailwind classes)
+// Dynamic tier color resolver (maps DB color name to Tailwind classes using branding color scale)
 const COLOR_MAP: Record<string, string> = {
-    gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    blue: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    purple: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-    green: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    indigo: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
-    pink: "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200",
-    teal: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    orange: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+    gray: "bg-muted text-muted-foreground",
+    blue: "bg-primary/10 text-primary",
+    purple: "bg-accent/10 text-accent",
+    amber: "bg-warning/10 text-warning",
+    green: "bg-success/10 text-success",
+    red: "bg-destructive/10 text-destructive",
+    indigo: "bg-primary/10 text-primary",
+    pink: "bg-accent/10 text-accent",
+    teal: "bg-secondary/10 text-secondary",
+    orange: "bg-warning/10 text-warning",
 }
 
 function getTierIcon(iconName: string): React.ReactNode {
@@ -304,11 +304,11 @@ function getTierColor(colorName: string): string {
 
 const CHANNEL_ICONS: Record<string, React.ReactNode> = {
     web: <Globe className="h-5 w-5" />,
-    whatsapp: <MessageSquare className="h-5 w-5 text-green-500" />,
-    messenger: <MessageSquare className="h-5 w-5 text-blue-500" />,
-    instagram: <MessageSquare className="h-5 w-5 text-pink-500" />,
-    telegram: <MessageSquare className="h-5 w-5 text-sky-500" />,
-    tiktok: <MessageSquare className="h-5 w-5 text-black dark:text-white" />,
+    whatsapp: <MessageSquare className="h-5 w-5 text-success" />,
+    messenger: <MessageSquare className="h-5 w-5 text-primary" />,
+    instagram: <MessageSquare className="h-5 w-5 text-accent" />,
+    telegram: <MessageSquare className="h-5 w-5 text-secondary" />,
+    tiktok: <MessageSquare className="h-5 w-5 text-foreground" />,
 }
 
 export default function AISettingsPage() {
@@ -485,8 +485,11 @@ export default function AISettingsPage() {
     return (
         <div className="container mx-auto py-6 space-y-6">
             <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600">
-                    <Zap className="h-6 w-6 text-white" />
+                <div
+                    className="p-2 rounded-lg"
+                    style={{ background: 'linear-gradient(135deg, var(--brand-gradient-from, hsl(270 95% 60%)), var(--brand-gradient-to, hsl(280 85% 50%)))' }}
+                >
+                    <Zap className="h-6 w-6 text-primary-foreground" />
                 </div>
                 <div>
                     <h1 className="text-2xl font-bold">إعدادات الذكاء الاصطناعي</h1>
@@ -672,7 +675,7 @@ export default function AISettingsPage() {
                                                 </CardTitle>
                                                 <div className="flex items-center gap-2">
                                                     {provider.isEnabled ? (
-                                                        <Badge className="bg-green-100 text-green-800">
+                                                        <Badge className="bg-success/10 text-success">
                                                             <CheckCircle2 className="h-3 w-3 mr-1" />
                                                             مفعل
                                                         </Badge>

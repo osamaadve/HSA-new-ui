@@ -202,7 +202,7 @@ function ProductCard({
                         )}
                     </div>
                     {isOutOfStock && (
-                        <span className="text-xs text-red-500">غير متوفر</span>
+                        <span className="text-xs text-destructive">غير متوفر</span>
                     )}
                 </div>
             </div>
@@ -244,7 +244,7 @@ function ProductCard({
                         </span>
                     )}
                     {hasDiscount && (
-                        <span className="px-2 py-1 rounded text-xs text-white bg-red-500">
+                        <span className="px-2 py-1 rounded text-xs text-white bg-destructive">
                             خصم {discountPercent}%
                         </span>
                     )}
@@ -291,7 +291,7 @@ function ProductCard({
 
                 {/* Info badge — no action buttons since no cart/detail system exists (§12.5) */}
                 {isOutOfStock && (
-                    <p className="text-sm text-red-500 font-medium">غير متوفر حالياً</p>
+                    <p className="text-sm text-destructive font-medium">غير متوفر حالياً</p>
                 )}
             </div>
         </div>

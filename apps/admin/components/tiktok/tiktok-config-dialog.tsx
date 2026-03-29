@@ -273,19 +273,19 @@ export function TikTokConfigDialog({
                             <div className="flex items-center gap-2">
                                 <span className="text-sm">حالة الاتصال:</span>
                                 {connectionStatus === "connected" && (
-                                    <Badge variant="outline" className="text-green-600 border-green-600">
+                                    <Badge variant="outline" className="text-success border-success">
                                         <CheckCircle className="h-3 w-3 ml-1" />
                                         متصل
                                     </Badge>
                                 )}
                                 {connectionStatus === "error" && (
-                                    <Badge variant="outline" className="text-red-600 border-red-600">
+                                    <Badge variant="outline" className="text-destructive border-destructive">
                                         <XCircle className="h-3 w-3 ml-1" />
                                         غير متصل
                                     </Badge>
                                 )}
                                 {connectionStatus === "unknown" && (
-                                    <Badge variant="outline" className="text-gray-500">
+                                    <Badge variant="outline" className="text-muted-foreground">
                                         غير معروف
                                     </Badge>
                                 )}
@@ -363,7 +363,7 @@ export function TikTokConfigDialog({
                             {/* Access Token Status */}
                             {config.config.access_token && (
                                 <Alert>
-                                    <CheckCircle className="h-4 w-4 text-green-600" />
+                                    <CheckCircle className="h-4 w-4 text-success" />
                                     <AlertDescription>
                                         تم ربط الحساب بنجاح
                                         {config.config.token_expires_at && (

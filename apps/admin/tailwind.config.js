@@ -55,20 +55,30 @@ module.exports = {
 				background: 'hsl(var(--background))',
 				foreground: 'hsl(var(--foreground))',
 				primary: {
-					'50': '#f3eefa',
-					'100': '#e2d6f5',
-					'200': '#c5adeb',
-					'300': '#a884e0',
-					'400': '#8b5bd6',
-					'500': '#7038BE',
-					'600': '#5F2DA5',
-					'700': '#4e238c',
-					'800': '#3d1a73',
-					'900': '#2c115a',
+					'50': 'hsl(var(--primary-50))',
+					'100': 'hsl(var(--primary-100))',
+					'200': 'hsl(var(--primary-200))',
+					'300': 'hsl(var(--primary-300))',
+					'400': 'hsl(var(--primary-400))',
+					'500': 'hsl(var(--primary-500))',
+					'600': 'hsl(var(--primary-600))',
+					'700': 'hsl(var(--primary-700))',
+					'800': 'hsl(var(--primary-800))',
+					'900': 'hsl(var(--primary-900))',
 					DEFAULT: 'hsl(var(--primary))',
 					foreground: 'hsl(var(--primary-foreground))'
 				},
 				secondary: {
+					'50': 'hsl(var(--secondary-50))',
+					'100': 'hsl(var(--secondary-100))',
+					'200': 'hsl(var(--secondary-200))',
+					'300': 'hsl(var(--secondary-300))',
+					'400': 'hsl(var(--secondary-400))',
+					'500': 'hsl(var(--secondary-500))',
+					'600': 'hsl(var(--secondary-600))',
+					'700': 'hsl(var(--secondary-700))',
+					'800': 'hsl(var(--secondary-800))',
+					'900': 'hsl(var(--secondary-900))',
 					DEFAULT: 'hsl(var(--secondary))',
 					foreground: 'hsl(var(--secondary-foreground))'
 				},
@@ -81,6 +91,16 @@ module.exports = {
 					foreground: 'hsl(var(--muted-foreground))'
 				},
 				accent: {
+					'50': 'hsl(var(--accent-50))',
+					'100': 'hsl(var(--accent-100))',
+					'200': 'hsl(var(--accent-200))',
+					'300': 'hsl(var(--accent-300))',
+					'400': 'hsl(var(--accent-400))',
+					'500': 'hsl(var(--accent-500))',
+					'600': 'hsl(var(--accent-600))',
+					'700': 'hsl(var(--accent-700))',
+					'800': 'hsl(var(--accent-800))',
+					'900': 'hsl(var(--accent-900))',
 					DEFAULT: 'hsl(var(--accent))',
 					foreground: 'hsl(var(--accent-foreground))'
 				},
@@ -93,28 +113,16 @@ module.exports = {
 					foreground: 'hsl(var(--card-foreground))'
 				},
 				success: {
-					'50': '#ecfdf5',
-					'100': '#d1fae5',
-					'500': '#10b981',
-					'600': '#059669',
-					'700': '#047857',
-					DEFAULT: '#10b981'
+					DEFAULT: 'hsl(var(--success))',
+					foreground: 'hsl(var(--success-foreground))'
 				},
 				warning: {
-					'50': '#fffbeb',
-					'100': '#fef3c7',
-					'500': '#f59e0b',
-					'600': '#d97706',
-					'700': '#b45309',
-					DEFAULT: '#f59e0b'
+					DEFAULT: 'hsl(var(--warning))',
+					foreground: 'hsl(var(--warning-foreground))'
 				},
 				error: {
-					'50': '#fef2f2',
-					'100': '#fee2e2',
-					'500': '#ef4444',
-					'600': '#dc2626',
-					'700': '#b91c1c',
-					DEFAULT: '#ef4444'
+					DEFAULT: 'hsl(var(--destructive))',
+					foreground: 'hsl(var(--destructive-foreground))'
 				},
 				chart: {
 					'1': 'hsl(var(--chart-1))',

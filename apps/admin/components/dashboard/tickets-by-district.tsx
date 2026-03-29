@@ -129,7 +129,7 @@ export function TicketsByDistrict({
                                         {district.total_count} تذكرة
                                     </span>
                                     {district.open_count > 0 && (
-                                        <span className="text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+                                        <span className="text-warning dark:text-warning flex items-center gap-0.5">
                                             <AlertCircle className="h-3 w-3" />
                                             {district.open_count} مفتوحة
                                         </span>
@@ -143,7 +143,7 @@ export function TicketsByDistrict({
                                 />
                                 {district.open_count > 0 && (
                                     <div 
-                                        className="absolute inset-y-0 right-0 bg-amber-500 transition-all"
+                                        className="absolute inset-y-0 right-0 bg-warning transition-all"
                                         style={{ width: `${(district.open_count / maxTotal) * 100}%` }}
                                     />
                                 )}

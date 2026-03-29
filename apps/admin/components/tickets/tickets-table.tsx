@@ -74,7 +74,7 @@ export function TicketsTable({ tickets, onUpdate }: TicketsTableProps) {
                             <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger>
-                                        <AlertCircle className="h-4 w-4 text-red-500" />
+                                        <AlertCircle className="h-4 w-4 text-destructive" />
                                     </TooltipTrigger>
                                     <TooltipContent>
                                         <p>SLA Breached</p>

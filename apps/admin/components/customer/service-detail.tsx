@@ -113,7 +113,7 @@ export function ServiceDetail({
                     <div className="flex items-center gap-2 mb-2">
                         <Badge variant="outline">{service.section_name_ar}</Badge>
                         {service.is_featured && (
-                            <Badge className="bg-amber-500">
+                            <Badge className="bg-warning">
                                 <Star className="h-3 w-3 ml-1 fill-white" />
                                 مميز
                             </Badge>
@@ -134,7 +134,7 @@ export function ServiceDetail({
                             <Heart
                                 className={cn(
                                     "h-4 w-4",
-                                    isFavorite && "fill-red-500 text-red-500"
+                                    isFavorite && "fill-destructive text-destructive"
                                 )}
                             />
                         </Button>
@@ -263,7 +263,7 @@ export function ServiceDetail({
                         <ul className="space-y-2">
                             {service.conditions.map((condition, index) => (
                                 <li key={index} className="flex items-start gap-2">
-                                    <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
+                                    <CheckCircle2 className="h-5 w-5 text-success mt-0.5 flex-shrink-0" />
                                     <span>{condition}</span>
                                 </li>
                             ))}

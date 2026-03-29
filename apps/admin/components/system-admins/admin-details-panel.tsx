@@ -429,7 +429,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-lg flex items-center gap-2">
-                                    <Shield className="h-5 w-5 text-amber-600" />
+                                    <Shield className="h-5 w-5 text-warning" />
                                     الصلاحيات
                                 </CardTitle>
                                 <CardDescription>
@@ -437,13 +437,13 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                                    <Lock className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                                <div className="flex items-center gap-3 p-4 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-lg">
+                                    <Lock className="h-5 w-5 text-warning dark:text-warning flex-shrink-0" />
                                     <div>
-                                        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                                        <p className="text-sm font-medium text-warning dark:text-warning">
                                             تعديل الصلاحيات الخاصة غير مسموح
                                         </p>
-                                        <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                                        <p className="text-sm text-warning dark:text-warning mt-1">
                                             لأسباب أمنية، لا يمكنك تعديل صلاحياتك الخاصة. يرجى التواصل مع مسؤول نظام آخر لتعديل صلاحياتك.
                                         </p>
                                     </div>
@@ -498,12 +498,12 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     {permissionsModified ? (
                                         <>
-                                            <AlertTriangle className="h-4 w-4 text-amber-500" />
+                                            <AlertTriangle className="h-4 w-4 text-warning" />
                                             <span>لديك تغييرات غير محفوظة</span>
                                         </>
                                     ) : (
                                         <>
-                                            <CheckCircle className="h-4 w-4 text-green-500" />
+                                            <CheckCircle className="h-4 w-4 text-success" />
                                             <span>جميع التغييرات محفوظة</span>
                                         </>
                                     )}
@@ -570,8 +570,8 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                         <CardContent className="space-y-4">
                             <div className="flex items-center justify-between p-4 border rounded-lg">
                                 <div className="flex items-center gap-3">
-                                    <div className={`p-2 rounded-full ${admin.mfa_enabled ? 'bg-green-100 dark:bg-green-900' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                                        <Shield className={`h-5 w-5 ${admin.mfa_enabled ? 'text-green-600' : 'text-gray-500'}`} />
+                                    <div className={`p-2 rounded-full ${admin.mfa_enabled ? 'bg-success/10' : 'bg-muted'}`}>
+                                        <Shield className={`h-5 w-5 ${admin.mfa_enabled ? 'text-success' : 'text-muted-foreground'}`} />
                                     </div>
                                     <div>
                                         <p className="font-medium">حالة المصادقة الثنائية</p>
@@ -587,10 +587,10 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                 />
                             </div>
                             {admin.mfa_enabled && (
-                                <div className="flex items-center justify-between p-4 border rounded-lg border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800">
+                                <div className="flex items-center justify-between p-4 border rounded-lg border-warning/30 bg-warning/10 dark:bg-warning/30 dark:border-warning">
                                     <div>
-                                        <p className="font-medium text-amber-800 dark:text-amber-200">إعادة تعيين MFA</p>
-                                        <p className="text-sm text-amber-700 dark:text-amber-300">
+                                        <p className="font-medium text-warning dark:text-warning">إعادة تعيين MFA</p>
+                                        <p className="text-sm text-warning dark:text-warning">
                                             سيحتاج المستخدم لإعداد MFA مرة أخرى
                                         </p>
                                     </div>

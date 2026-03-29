@@ -86,10 +86,10 @@ const platformConfig: Record<string, {
   borderColor: string
   label: string
 }> = {
-  whatsapp: { icon: Phone, color: 'text-green-600', bgColor: 'bg-green-50 dark:bg-green-950/30', borderColor: 'border-green-200 dark:border-green-800', label: 'واتساب' },
-  messenger: { icon: MessageCircle, color: 'text-blue-600', bgColor: 'bg-blue-50 dark:bg-blue-950/30', borderColor: 'border-blue-200 dark:border-blue-800', label: 'ماسنجر' },
-  instagram: { icon: Instagram, color: 'text-pink-600', bgColor: 'bg-pink-50 dark:bg-pink-950/30', borderColor: 'border-pink-200 dark:border-pink-800', label: 'انستغرام' },
-  telegram: { icon: Send, color: 'text-sky-600', bgColor: 'bg-sky-50 dark:bg-sky-950/30', borderColor: 'border-sky-200 dark:border-sky-800', label: 'تليجرام' },
+  whatsapp: { icon: Phone, color: 'text-success', bgColor: 'bg-success/10 dark:bg-success/30', borderColor: 'border-success/30 dark:border-success', label: 'واتساب' },
+  messenger: { icon: MessageCircle, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'ماسنجر' },
+  instagram: { icon: Instagram, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'انستغرام' },
+  telegram: { icon: Send, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'تليجرام' },
   tiktok: { icon: Music2, color: 'text-gray-900 dark:text-gray-100', bgColor: 'bg-gray-50 dark:bg-gray-950/30', borderColor: 'border-gray-200 dark:border-gray-700', label: 'تيك توك' },
 }
 
@@ -113,7 +113,7 @@ function PlatformBadge({ channel }: { channel: string }) {
 
 function DeliveryStatusIcon({ status }: { status: string | null }) {
   switch (status) {
-    case 'read': return <CheckCheck className="h-3.5 w-3.5 text-blue-500" />
+    case 'read': return <CheckCheck className="h-3.5 w-3.5 text-primary" />
     case 'delivered': return <CheckCheck className="h-3.5 w-3.5 text-muted-foreground" />
     case 'sent': return <Check className="h-3.5 w-3.5 text-muted-foreground" />
     case 'failed': return <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
@@ -316,7 +316,7 @@ export default function AgentAIConversationsPage() {
           {/* Real-time connection indicator */}
           <div className={cn(
             'flex items-center gap-1.5 text-xs px-2 py-1 rounded-full',
-            isConnected ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+            isConnected ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
           )}>
             {isConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
             {isConnected ? 'مباشر' : 'غير متصل'}
@@ -416,7 +416,7 @@ export default function AgentAIConversationsPage() {
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
                         <h3 className="font-semibold truncate">{conv.contact_name || conv.contact_username || conv.platform_identifier || 'مجهول'}</h3>
-                        {conv.auth_status === 'authenticated' && <Shield className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                        {conv.auth_status === 'authenticated' && <Shield className="h-3.5 w-3.5 text-success shrink-0" />}
                       </div>
                       <span className="text-xs text-muted-foreground shrink-0 mr-2">{formatTime(conv.last_message_at)}</span>
                     </div>
@@ -431,7 +431,7 @@ export default function AgentAIConversationsPage() {
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><MessageSquare className="h-3 w-3" />{conv.session_message_count}</span>
                       {conv.is_active ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] px-1.5">نشطة</Badge>
+                        <Badge variant="outline" className="bg-success/10 text-success border-success/30 text-[10px] px-1.5">نشطة</Badge>
                       ) : (
                         <Badge variant="outline" className="text-[10px] px-1.5">منتهية</Badge>
                       )}
@@ -480,7 +480,7 @@ export default function AgentAIConversationsPage() {
                   <div>
                     <DialogTitle className="text-lg flex items-center gap-2">
                       {selectedConversation.contact_name || selectedConversation.platform_identifier || 'مجهول'}
-                      {selectedConversation.auth_status === 'authenticated' && <Shield className="h-4 w-4 text-emerald-500" />}
+                      {selectedConversation.auth_status === 'authenticated' && <Shield className="h-4 w-4 text-success" />}
                     </DialogTitle>
                     <div className="flex items-center gap-2 mt-0.5">
                       <PlatformBadge channel={selectedConversation.channel} />
@@ -507,8 +507,8 @@ export default function AgentAIConversationsPage() {
                       if (isSystem || isInternal) {
                         return (
                           <div key={msg.id} className="flex justify-center">
-                            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 rounded-lg px-4 py-2 max-w-md text-center">
-                              <p className="text-xs font-medium text-amber-600 mb-0.5">ملاحظة داخلية</p>
+                            <div className="bg-warning/10 dark:bg-warning/30 border border-warning/30 rounded-lg px-4 py-2 max-w-md text-center">
+                              <p className="text-xs font-medium text-warning mb-0.5">ملاحظة داخلية</p>
                               <p className="text-sm">{msg.content}</p>
                             </div>
                           </div>

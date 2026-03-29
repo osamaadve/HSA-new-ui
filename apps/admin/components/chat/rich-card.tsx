@@ -81,8 +81,8 @@ export function RichCard({ card, onAction, className, compact = false }: RichCar
                                     key={i}
                                     className={cn(
                                         "text-xs",
-                                        badge === "مميز" && "bg-amber-500",
-                                        badge.includes("خصم") && "bg-red-500",
+                                        badge === "مميز" && "bg-warning",
+                                        badge.includes("خصم") && "bg-destructive",
                                         badge === "نفذ" && "bg-gray-500"
                                     )}
                                 >

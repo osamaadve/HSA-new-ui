@@ -25,15 +25,15 @@ const iconMap: Record<string, React.ReactNode> = {
 
 // Industry color mapping
 const industryColors: Record<string, string> = {
-  general: 'bg-slate-100 text-slate-700',
-  healthcare: 'bg-red-50 text-red-700',
-  hospitality: 'bg-amber-50 text-amber-700',
-  technology: 'bg-blue-50 text-blue-700',
-  education: 'bg-indigo-50 text-indigo-700',
-  retail: 'bg-pink-50 text-pink-700',
-  finance: 'bg-emerald-50 text-emerald-700',
-  manufacturing: 'bg-orange-50 text-orange-700',
-  realestate: 'bg-cyan-50 text-cyan-700',
+  general: 'bg-muted text-muted-foreground',
+  healthcare: 'bg-destructive/10 text-destructive',
+  hospitality: 'bg-primary/10 text-primary',
+  technology: 'bg-primary/20 text-primary',
+  education: 'bg-primary/10 text-primary',
+  retail: 'bg-primary/10 text-primary',
+  finance: 'bg-success/10 text-success',
+  manufacturing: 'bg-muted text-muted-foreground',
+  realestate: 'bg-primary/10 text-primary',
 }
 
 export function TemplatePreview({ templateId, className }: TemplatePreviewProps) {
@@ -42,24 +42,24 @@ export function TemplatePreview({ templateId, className }: TemplatePreviewProps)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    const fetchPreview = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        const response = await fetch(`/api/admin/templates/${templateId}/preview`)
+        if (!response.ok) throw new Error('Failed to fetch preview')
+        const data = await response.json()
+        if (!data.success) throw new Error(data.error || 'Preview not available')
+        setPreview(data)
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to load preview')
+      } finally {
+        setLoading(false)
+      }
+    }
+
     fetchPreview()
   }, [templateId])
-
-  const fetchPreview = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const response = await fetch(`/api/admin/templates/${templateId}/preview`)
-      if (!response.ok) throw new Error('Failed to fetch preview')
-      const data = await response.json()
-      if (!data.success) throw new Error(data.error || 'Preview not available')
-      setPreview(data)
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load preview')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   if (loading) {
     return (

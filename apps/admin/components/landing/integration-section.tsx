@@ -12,14 +12,14 @@ export function IntegrationSection() {
     return (
         <div className="relative overflow-hidden bg-background py-20" dir="rtl">
             {/* Background decoration */}
-            <div className="absolute top-1/2 left-0 w-full h-[500px] -translate-y-1/2 bg-gradient-to-r from-green-500/5 to-emerald-500/5 -skew-y-6 transform" />
+            <div className="absolute top-1/2 left-0 w-full h-[500px] -translate-y-1/2 bg-gradient-to-r from-success/5 to-success/5 -skew-y-6 transform" />
 
             <SectionContainer id="integration" className="py-0">
                 <div className="lg:grid lg:grid-cols-2 lg:gap-16 items-center">
 
                     <FadeIn direction="right" className="mb-12 lg:mb-0 text-right">
                         <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6 font-sans">
-                            تواصل عبر <span className="text-green-500">واتساب</span> <br />
+                            تواصل عبر <span className="text-success">واتساب</span> <br />
                             <GradientText>بشكل فوري</GradientText>
                         </h2>
                         <p className="text-lg text-muted-foreground mb-8 leading-relaxed font-sans">
@@ -36,15 +36,15 @@ export function IntegrationSection() {
                                 'تحديثات الحالة لحظياً'
                             ].map((item, i) => (
                                 <div key={i} className="flex items-center gap-3">
-                                    <div className="flex-shrink-0 w-6 h-6 rounded-full bg-green-500/10 flex items-center justify-center">
-                                        <Zap className="w-3 h-3 text-green-600" />
+                                    <div className="flex-shrink-0 w-6 h-6 rounded-full bg-success/10 flex items-center justify-center">
+                                        <Zap className="w-3 h-3 text-success" />
                                     </div>
                                     <span className="font-medium">{item}</span>
                                 </div>
                             ))}
                         </div>
 
-                        <Button className="rounded-full bg-green-600 hover:bg-green-700 text-white px-8 font-sans">
+                        <Button className="rounded-full bg-success hover:bg-success text-white px-8 font-sans">
                             <MessageCircle className="ml-2 h-4 w-4" />
                             شاهد التكامل للعمل
                         </Button>
@@ -106,12 +106,12 @@ export function IntegrationSection() {
                                 className="absolute bottom-20 -right-12 bg-card p-4 rounded-xl shadow-xl border border-border text-right"
                             >
                                 <div className="flex items-center gap-3 flex-row-reverse">
-                                    <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center">
-                                        <Zap className="h-5 w-5 text-yellow-600" />
+                                    <div className="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center">
+                                        <Zap className="h-5 w-5 text-warning" />
                                     </div>
                                     <div>
                                         <p className="text-xs font-semibold font-sans">وقت الاستجابة</p>
-                                        <p className="text-lg font-bold text-green-500 font-sans" dir="ltr">{"< 1min"}</p>
+                                        <p className="text-lg font-bold text-success font-sans" dir="ltr">{"< 1min"}</p>
                                     </div>
                                 </div>
                             </motion.div>

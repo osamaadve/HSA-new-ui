@@ -81,8 +81,8 @@ interface Message {
 
 // Status configuration
 const statusConfig = {
-    active: { label: 'نشطة', color: 'bg-emerald-500', textColor: 'text-emerald-600', bgLight: 'bg-emerald-50' },
-    pending: { label: 'معلقة', color: 'bg-amber-500', textColor: 'text-amber-600', bgLight: 'bg-amber-50' },
+    active: { label: 'نشطة', color: 'bg-success', textColor: 'text-success', bgLight: 'bg-success/10' },
+    pending: { label: 'معلقة', color: 'bg-warning', textColor: 'text-warning', bgLight: 'bg-warning/10' },
     resolved: { label: 'محلولة', color: 'bg-slate-400', textColor: 'text-slate-600', bgLight: 'bg-slate-50' },
 }
 
@@ -435,50 +435,50 @@ export default function ConversationMonitoringPage() {
 
             {/* Quick Stats */}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/30">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">إجمالي المحادثات</p>
-                                <p className="text-2xl font-bold text-blue-600">{stats.total}</p>
+                                <p className="text-2xl font-bold text-primary">{stats.total}</p>
                             </div>
-                            <MessageCircle className="h-8 w-8 text-blue-500/50" />
+                            <MessageCircle className="h-8 w-8 text-primary/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
+                <Card className="bg-gradient-to-br from-success/10 to-transparent border-success/30">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">نشطة الآن</p>
-                                <p className="text-2xl font-bold text-emerald-600">{stats.active}</p>
+                                <p className="text-2xl font-bold text-success">{stats.active}</p>
                             </div>
-                            <MessageSquare className="h-8 w-8 text-emerald-500/50" />
+                            <MessageSquare className="h-8 w-8 text-success/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/30">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">معلقة</p>
-                                <p className="text-2xl font-bold text-amber-600">{stats.pending}</p>
+                                <p className="text-2xl font-bold text-warning">{stats.pending}</p>
                             </div>
-                            <Clock className="h-8 w-8 text-amber-500/50" />
+                            <Clock className="h-8 w-8 text-warning/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-rose-500/10 to-transparent border-rose-200/50">
+                <Card className="bg-gradient-to-br from-destructive/10 to-transparent border-destructive/30">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">غير مقروءة</p>
-                                <p className="text-2xl font-bold text-rose-600">{stats.unread}</p>
+                                <p className="text-2xl font-bold text-destructive">{stats.unread}</p>
                             </div>
                             <div className="relative">
-                                <MessageSquare className="h-8 w-8 text-rose-500/50" />
+                                <MessageSquare className="h-8 w-8 text-destructive/50" />
                                 {stats.unread > 0 && (
-                                    <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-rose-500 animate-pulse" />
+                                    <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-destructive animate-pulse" />
                                 )}
                             </div>
                         </div>
@@ -755,9 +755,9 @@ export default function ConversationMonitoringPage() {
                                                         className="flex items-center gap-3 my-4"
                                                     >
                                                         <div className="flex-1 border-t border-muted" />
-                                                        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-blue-100 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
-                                                            <Tag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                                                            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                                                        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 dark:bg-primary/30 border border-primary/30 dark:border-primary">
+                                                            <Tag className="h-4 w-4 text-primary dark:text-primary" />
+                                                            <span className="text-sm font-medium text-primary dark:text-primary">
                                                                 {message.content}
                                                             </span>
                                                         </div>
@@ -795,13 +795,13 @@ export default function ConversationMonitoringPage() {
                                                         <div className={cn(
                                                             'rounded-2xl p-4',
                                                             message.is_internal
-                                                                ? 'bg-amber-100 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700'
+                                                                ? 'bg-warning/10 dark:bg-warning/30 border-2 border-warning/30 dark:border-warning'
                                                                 : message.sender.role === 'customer'
                                                                     ? 'bg-white dark:bg-card shadow-sm'
                                                                     : 'bg-primary text-primary-foreground'
                                                         )}>
                                                             {message.is_internal && (
-                                                                <div className="flex items-center gap-1 mb-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
+                                                                <div className="flex items-center gap-1 mb-2 text-xs text-warning dark:text-warning font-medium">
                                                                     <Lock className="h-3 w-3" />
                                                                     <span>ملاحظة داخلية - لا يراها العميل</span>
                                                                 </div>
@@ -826,10 +826,10 @@ export default function ConversationMonitoringPage() {
                             </div>
 
                             {/* Internal Note Input */}
-                            <div className="p-4 border-t bg-amber-50/80 dark:bg-amber-900/20 shrink-0">
+                            <div className="p-4 border-t bg-warning/10 dark:bg-warning/30 shrink-0">
                                 <div className="flex items-center gap-2 mb-3">
-                                    <Lock className="h-4 w-4 text-amber-600" />
-                                    <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                                    <Lock className="h-4 w-4 text-warning" />
+                                    <span className="text-sm font-medium text-warning dark:text-warning">
                                         إضافة ملاحظة داخلية (لا يراها العميل)
                                     </span>
                                 </div>

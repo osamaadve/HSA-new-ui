@@ -789,7 +789,7 @@ export default function ManagerSLASettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <AlertTriangle className="h-5 w-5 text-amber-500" />
+                                <AlertTriangle className="h-5 w-5 text-warning" />
                                 عتبات التصعيد
                             </CardTitle>
                             <CardDescription>
@@ -827,7 +827,7 @@ export default function ManagerSLASettingsPage() {
                                                     عرض تحذير عند استهلاك هذه النسبة من الوقت
                                                 </p>
                                             </div>
-                                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                                            <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">
                                                 {escalationSettings.auto_escalation_thresholds.warning_percent}%
                                             </Badge>
                                         </div>
@@ -841,7 +841,7 @@ export default function ManagerSLASettingsPage() {
                                         />
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                                             <div
-                                                className="h-full bg-amber-500 transition-all"
+                                                className="h-full bg-warning transition-all"
                                                 style={{ width: `${escalationSettings.auto_escalation_thresholds.warning_percent}%` }}
                                             />
                                         </div>
@@ -858,7 +858,7 @@ export default function ManagerSLASettingsPage() {
                                                     عرض تنبيه حرج عند استهلاك هذه النسبة
                                                 </p>
                                             </div>
-                                            <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                                            <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">
                                                 {escalationSettings.auto_escalation_thresholds.critical_percent}%
                                             </Badge>
                                         </div>
@@ -872,7 +872,7 @@ export default function ManagerSLASettingsPage() {
                                         />
                                         <div className="h-2 bg-muted rounded-full overflow-hidden">
                                             <div
-                                                className="h-full bg-orange-500 transition-all"
+                                                className="h-full bg-warning transition-all"
                                                 style={{ width: `${escalationSettings.auto_escalation_thresholds.critical_percent}%` }}
                                             />
                                         </div>
@@ -896,7 +896,7 @@ export default function ManagerSLASettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <Building2 className="h-5 w-5 text-blue-500" />
+                                <Building2 className="h-5 w-5 text-primary" />
                                 ساعات العمل
                             </CardTitle>
                             <CardDescription>
@@ -1097,7 +1097,7 @@ export default function ManagerSLASettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <Timer className="h-5 w-5 text-purple-500" />
+                                <Timer className="h-5 w-5 text-primary" />
                                 إعدادات SLA حسب الأولوية
                             </CardTitle>
                             <CardDescription>
@@ -1132,13 +1132,13 @@ export default function ManagerSLASettingsPage() {
                                         <div className="flex items-center gap-6 text-sm">
                                             <div className="text-center">
                                                 <div className="text-muted-foreground">الاستجابة</div>
-                                                <div className="font-medium text-blue-600">
+                                                <div className="font-medium text-primary">
                                                     {priority.response_time_hours} ساعة
                                                 </div>
                                             </div>
                                             <div className="text-center">
                                                 <div className="text-muted-foreground">الحل</div>
-                                                <div className="font-medium text-green-600">
+                                                <div className="font-medium text-success">
                                                     {priority.resolution_time_hours} ساعة
                                                 </div>
                                             </div>
@@ -1163,7 +1163,7 @@ export default function ManagerSLASettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <Users className="h-5 w-5 text-blue-500" />
+                                <Users className="h-5 w-5 text-primary" />
                                 إعدادات SLA للفرق
                             </CardTitle>
                             <CardDescription>
@@ -1496,8 +1496,8 @@ export default function ManagerSLASettingsPage() {
                         <Card>
                             <CardContent className="p-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="p-2 rounded-full bg-amber-100">
-                                        <AlertCircle className="h-5 w-5 text-amber-600" />
+                                    <div className="p-2 rounded-full bg-warning/10">
+                                        <AlertCircle className="h-5 w-5 text-warning" />
                                     </div>
                                     <div>
                                         <p className="text-2xl font-bold">{extPendingCount}</p>
@@ -1509,8 +1509,8 @@ export default function ManagerSLASettingsPage() {
                         <Card>
                             <CardContent className="p-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="p-2 rounded-full bg-emerald-100">
-                                        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                                    <div className="p-2 rounded-full bg-success/10">
+                                        <CheckCircle2 className="h-5 w-5 text-success" />
                                     </div>
                                     <div>
                                         <p className="text-2xl font-bold">{extApprovedCount}</p>
@@ -1522,8 +1522,8 @@ export default function ManagerSLASettingsPage() {
                         <Card>
                             <CardContent className="p-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="p-2 rounded-full bg-red-100">
-                                        <XCircle className="h-5 w-5 text-red-600" />
+                                    <div className="p-2 rounded-full bg-destructive/10">
+                                        <XCircle className="h-5 w-5 text-destructive" />
                                     </div>
                                     <div>
                                         <p className="text-2xl font-bold">{extRejectedCount}</p>
@@ -1540,7 +1540,7 @@ export default function ManagerSLASettingsPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <CardTitle className="flex items-center gap-2">
-                                        <Clock className="h-5 w-5 text-amber-500" />
+                                        <Clock className="h-5 w-5 text-warning" />
                                         طلبات تمديد SLA
                                     </CardTitle>
                                     <CardDescription>مراجعة والموافقة على طلبات التمديد من الموظفين</CardDescription>
@@ -1575,24 +1575,24 @@ export default function ManagerSLASettingsPage() {
                                             className={cn(
                                                 "flex items-start gap-4 p-4 border rounded-lg transition-colors",
                                                 request.status === 'pending'
-                                                    ? "cursor-pointer hover:bg-amber-50/50 border-amber-200 bg-amber-50/30"
+                                                    ? "cursor-pointer hover:bg-warning/10 border-warning/30 bg-warning/10"
                                                     : "bg-muted/20"
                                             )}
                                             onClick={() => handleRequestClick(request)}
                                         >
                                             <div className="mt-1">
-                                                {request.status === 'pending' && <AlertCircle className="h-5 w-5 text-amber-500" />}
-                                                {request.status === 'approved' && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
-                                                {request.status === 'rejected' && <XCircle className="h-5 w-5 text-red-500" />}
+                                                {request.status === 'pending' && <AlertCircle className="h-5 w-5 text-warning" />}
+                                                {request.status === 'approved' && <CheckCircle2 className="h-5 w-5 text-success" />}
+                                                {request.status === 'rejected' && <XCircle className="h-5 w-5 text-destructive" />}
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-3 mb-2 flex-wrap">
                                                     <span className="font-medium">التذكرة #{(request as unknown as Record<string, string>).ticket_number || request.ticket_id.slice(0, 8)}</span>
                                                     <Badge variant="secondary">{request.extension_type === 'response' ? 'تمديد الرد' : 'تمديد الحل'}</Badge>
                                                     <span className="text-sm font-medium text-primary">+{request.extension_hours} ساعة</span>
-                                                    {request.status === 'pending' && <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">قيد الانتظار</Badge>}
-                                                    {request.status === 'approved' && <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">موافق عليه</Badge>}
-                                                    {request.status === 'rejected' && <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">مرفوض</Badge>}
+                                                    {request.status === 'pending' && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">قيد الانتظار</Badge>}
+                                                    {request.status === 'approved' && <Badge variant="outline" className="bg-success/10 text-success border-success/30">موافق عليه</Badge>}
+                                                    {request.status === 'rejected' && <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">مرفوض</Badge>}
                                                 </div>
                                                 <p className="text-sm text-muted-foreground mb-2"><strong>السبب:</strong> {request.reason}</p>
                                                 <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">

@@ -385,8 +385,8 @@ export function LandingPageTab({ tenant }: Props) {
                 <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">الحالة:</span>
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${data.config.status === 'published'
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-yellow-100 text-yellow-700'
+                        ? 'bg-success/10 text-success'
+                        : 'bg-warning/10 text-warning dark:text-warning'
                         }`}>
                         {data.config.status === 'published' ? 'منشورة' : 'مسودة'}
                     </span>

@@ -175,7 +175,7 @@ function ErrorState({ message }: { message: string }) {
             style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' }}
         >
             <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
-                <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">⚠️</span>
                 </div>
                 <h1 className="text-2xl font-bold text-gray-800 mb-2">الصفحة غير متوفرة</h1>
@@ -195,7 +195,7 @@ function NotPublishedState() {
             style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' }}
         >
             <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
-                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">🚧</span>
                 </div>
                 <h1 className="text-2xl font-bold text-gray-800 mb-2">لم يتم نشر الصفحة بعد</h1>

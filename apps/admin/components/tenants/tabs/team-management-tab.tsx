@@ -274,9 +274,9 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
 
     const getStatusColor = (status?: string) => {
         switch (status) {
-            case 'online': return 'bg-green-500'
-            case 'busy': return 'bg-yellow-500'
-            default: return 'bg-gray-400'
+            case 'online': return 'bg-success'
+            case 'busy': return 'bg-warning'
+            default: return 'bg-muted-foreground'
         }
     }
 
@@ -400,11 +400,11 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
 
                                         <div className={cn(
                                             "p-2 rounded-lg shrink-0",
-                                            team.has_manager ? "bg-primary/10" : "bg-amber-500/20"
+                                            team.has_manager ? "bg-primary/10" : "bg-warning/20"
                                         )}>
                                             <Folder className={cn(
                                                 "h-4 w-4",
-                                                team.has_manager ? "text-primary" : "text-amber-600"
+                                                team.has_manager ? "text-primary" : "text-warning"
                                             )} />
                                         </div>
 
@@ -412,7 +412,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                             <div className="flex items-center gap-2">
                                                 <span className="font-medium truncate">{team.name}</span>
                                                 {!team.has_manager && (
-                                                    <Badge variant="outline" className="text-amber-600 border-amber-400 bg-amber-50 text-xs">
+                                                    <Badge variant="outline" className="text-warning border-warning/30 bg-warning/10 text-xs">
                                                         بدون مدير
                                                     </Badge>
                                                 )}
@@ -467,7 +467,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                     <>
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
-                                                            className="text-red-600"
+                                                            className="text-destructive"
                                                             onClick={() => handleDeleteTeam(team.id)}
                                                         >
                                                             حذف الفريق
@@ -527,7 +527,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                     </Badge>
                                                                 )}
                                                                 {member.is_primary_manager && (
-                                                                    <Badge variant="default" className="text-xs bg-amber-500 hover:bg-amber-600">
+                                                                    <Badge variant="default" className="text-xs bg-warning hover:bg-warning">
                                                                         مدير رئيسي للفريق
                                                                     </Badge>
                                                                 )}
@@ -536,9 +536,9 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                         variant="outline" 
                                                                         className={cn(
                                                                             "text-xs",
-                                                                            member.role_in_team === 'manager' && "border-amber-400 text-amber-600",
-                                                                            member.role_in_team === 'agent' && "border-blue-400 text-blue-600",
-                                                                            member.role_in_team === 'member' && "border-gray-400 text-gray-600"
+                                                                            member.role_in_team === 'manager' && "border-warning/30 text-warning",
+                                                                            member.role_in_team === 'agent' && "border-primary text-primary",
+                                                                            member.role_in_team === 'member' && "border-border text-muted-foreground"
                                                                         )}
                                                                     >
                                                                         {getTeamRoleLabel(member.role_in_team)}
@@ -596,7 +596,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                     تحديث الدور
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuItem
-                                                                    className="text-red-600"
+                                                                    className="text-destructive"
                                                                     onClick={() => handleRemoveMember(team.id, member.id)}
                                                                 >
                                                                     <UserMinus className="h-4 w-4 ml-2" />

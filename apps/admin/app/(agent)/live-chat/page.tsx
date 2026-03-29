@@ -152,7 +152,7 @@ export default function LiveChatPage() {
                 <div className="absolute top-0 left-0 w-1 h-full bg-destructive" />
               )}
               {handoff.priority === "high" && (
-                <div className="absolute top-0 left-0 w-1 h-full bg-orange-500" />
+                <div className="absolute top-0 left-0 w-1 h-full bg-warning" />
               )}
 
               <CardHeader className="pb-2">

@@ -247,7 +247,7 @@ export default function InstagramSettingsPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Instagram className="h-6 w-6 text-pink-600" />
+                        <Instagram className="h-6 w-6 text-primary" />
                         إعدادات إنستغرام
                     </h1>
                     <p className="text-muted-foreground">
@@ -258,7 +258,7 @@ export default function InstagramSettingsPage() {
                 <div className="flex items-center gap-2">
                     <Badge
                         variant={config.is_enabled ? "default" : "secondary"}
-                        className={`gap-1 ${config.is_enabled ? "bg-gradient-to-r from-purple-500 to-pink-500" : ""}`}
+                        className={`gap-1 ${config.is_enabled ? "bg-gradient-to-r from-primary to-primary" : ""}`}
                     >
                         {config.is_enabled ? (
                             <><CheckCircle className="h-3 w-3" /> مفعّل</>
@@ -434,7 +434,7 @@ export default function InstagramSettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <Heart className="h-5 w-5 text-pink-500" />
+                                <Heart className="h-5 w-5 text-primary" />
                                 ميزات إنستغرام الخاصة
                             </CardTitle>
                             <CardDescription>
@@ -504,7 +504,7 @@ export default function InstagramSettingsPage() {
                             {/* Story Mentions */}
                             <div className="space-y-4 p-4 border rounded-lg">
                                 <div className="flex items-center gap-2">
-                                    <Image className="h-5 w-5 text-purple-500" />
+                                    <Image className="h-5 w-5 text-primary" />
                                     <Label className="text-base font-medium">رد ذكر القصة</Label>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
@@ -816,7 +816,7 @@ export default function InstagramSettingsPage() {
                                                     href="https://developers.facebook.com"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-pink-600 hover:underline inline-flex items-center gap-1"
+                                                    className="text-primary hover:underline inline-flex items-center gap-1"
                                                 >
                                                     Meta Developer Console
                                                     <ExternalLink className="h-3 w-3" />
@@ -853,8 +853,8 @@ export default function InstagramSettingsPage() {
 
                             {/* Status */}
                             {config.config.instagram_business_account_id && (
-                                <div className="flex items-center gap-3 p-4 border rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
-                                    <CheckCircle className="h-6 w-6 text-pink-500" />
+                                <div className="flex items-center gap-3 p-4 border rounded-lg bg-gradient-to-r from-primary/10 to-primary/10 dark:from-primary/20 dark:to-primary/20">
+                                    <CheckCircle className="h-6 w-6 text-primary" />
                                     <div>
                                         <p className="font-medium">الحساب مربوط</p>
                                         <p className="text-sm text-muted-foreground" dir="ltr">

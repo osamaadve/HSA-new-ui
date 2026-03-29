@@ -4,27 +4,27 @@ import { cn } from '@/lib/utils'
 const statusConfig = {
   open: {
     label: 'مفتوحة',
-    className: 'bg-blue-100 text-blue-700 hover:bg-blue-100',
+    className: 'bg-primary/10 text-primary hover:bg-primary/10',
   },
   in_progress: {
     label: 'قيد المعالجة',
-    className: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100',
+    className: 'bg-warning/10 text-warning hover:bg-warning/10 dark:text-warning',
   },
   pending: {
     label: 'معلقة',
-    className: 'bg-orange-100 text-orange-700 hover:bg-orange-100',
+    className: 'bg-warning/10 text-warning hover:bg-warning/10 dark:text-warning',
   },
   solved: {
     label: 'محلولة',
-    className: 'bg-purple-100 text-purple-700 hover:bg-purple-100',
+    className: 'bg-secondary/20 text-secondary-foreground hover:bg-secondary/20',
   },
   resolved: {  // Backward compatibility - same as solved
     label: 'محلولة',
-    className: 'bg-purple-100 text-purple-700 hover:bg-purple-100',
+    className: 'bg-secondary/20 text-secondary-foreground hover:bg-secondary/20',
   },
   closed: {
     label: 'مغلقة',
-    className: 'bg-gray-100 text-gray-600 hover:bg-gray-100',
+    className: 'bg-muted text-muted-foreground hover:bg-muted',
   },
 }
 

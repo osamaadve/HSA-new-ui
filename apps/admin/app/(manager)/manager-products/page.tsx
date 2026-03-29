@@ -241,7 +241,7 @@ export default function ManagerProductsPage() {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium max-w-[200px] truncate">
                         {row.original.name_ar}
@@ -359,7 +359,7 @@ export default function ManagerProductsPage() {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium">{row.original.name_ar}</span>
                 </div>

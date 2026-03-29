@@ -68,13 +68,13 @@ export function SLAExtensionTimeline({ ticketId, className }: SLAExtensionTimeli
     const getStatusIcon = (status: string) => {
         switch (status) {
             case 'approved':
-                return <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                return <CheckCircle2 className="h-4 w-4 text-success" />
             case 'rejected':
-                return <XCircle className="h-4 w-4 text-red-500" />
+                return <XCircle className="h-4 w-4 text-destructive" />
             case 'pending':
-                return <AlertCircle className="h-4 w-4 text-amber-500" />
+                return <AlertCircle className="h-4 w-4 text-warning" />
             case 'cancelled':
-                return <XCircle className="h-4 w-4 text-gray-400" />
+                return <XCircle className="h-4 w-4 text-muted-foreground" />
             default:
                 return <Clock className="h-4 w-4" />
         }
@@ -92,10 +92,10 @@ export function SLAExtensionTimeline({ ticketId, className }: SLAExtensionTimeli
 
     const getStatusColor = (status: string) => {
         switch (status) {
-            case 'approved': return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            case 'rejected': return 'bg-red-50 text-red-700 border-red-200'
-            case 'pending': return 'bg-amber-50 text-amber-700 border-amber-200'
-            case 'cancelled': return 'bg-gray-50 text-gray-700 border-gray-200'
+            case 'approved': return 'bg-success/10 text-success border-success/20'
+            case 'rejected': return 'bg-destructive/10 text-destructive border-destructive/20'
+            case 'pending': return 'bg-warning/10 text-warning border-warning/30'
+            case 'cancelled': return 'bg-muted text-muted-foreground border-border'
             default: return ''
         }
     }
@@ -140,10 +140,10 @@ export function SLAExtensionTimeline({ ticketId, className }: SLAExtensionTimeli
                             <div className="absolute -right-[13px] top-1">
                                 <div className={cn(
                                     "w-6 h-6 rounded-full border-2 border-background flex items-center justify-center",
-                                    request.status === 'approved' && "bg-emerald-500",
-                                    request.status === 'rejected' && "bg-red-500",
-                                    request.status === 'pending' && "bg-amber-500",
-                                    request.status === 'cancelled' && "bg-gray-400"
+                                    request.status === 'approved' && "bg-success",
+                                    request.status === 'rejected' && "bg-destructive",
+                                    request.status === 'pending' && "bg-warning",
+                                    request.status === 'cancelled' && "bg-muted-foreground"
                                 )}>
                                     {getStatusIcon(request.status)}
                                 </div>

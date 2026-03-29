@@ -140,7 +140,7 @@ export function ChatMessage({
                               onClick={() => copyToClipboard(codeString)}
                             >
                               {copiedCode === codeString ? (
-                                <Check className="h-3 w-3 text-green-500" />
+                                <Check className="h-3 w-3 text-success" />
                               ) : (
                                 <Copy className="h-3 w-3" />
                               )}
@@ -268,12 +268,12 @@ export function ChatMessage({
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
                   {feedback === "positive" ? (
                     <>
-                      <ThumbsUp className="h-3 w-3 text-green-500" />
+                      <ThumbsUp className="h-3 w-3 text-success" />
                       شكراً!
                     </>
                   ) : (
                     <>
-                      <ThumbsDown className="h-3 w-3 text-red-500" />
+                      <ThumbsDown className="h-3 w-3 text-destructive" />
                       تم
                     </>
                   )}
@@ -283,7 +283,7 @@ export function ChatMessage({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 hover:text-green-500"
+                    className="h-6 w-6 hover:text-success"
                     onClick={() => onFeedback(id, "positive")}
                     title="مفيد"
                   >
@@ -292,7 +292,7 @@ export function ChatMessage({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 hover:text-red-500"
+                    className="h-6 w-6 hover:text-destructive"
                     onClick={() => onFeedback(id, "negative")}
                     title="غير مفيد"
                   >
@@ -313,7 +313,7 @@ export function ChatMessage({
               title="نسخ الرسالة"
             >
               {copiedMessage ? (
-                <Check className="h-3 w-3 text-green-500" />
+                <Check className="h-3 w-3 text-success" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -331,7 +331,7 @@ export function ChatMessage({
               )}
               {status === "sent" && (
                 <>
-                  <Check className="h-2.5 w-2.5 text-green-500" />
+                  <Check className="h-2.5 w-2.5 text-success" />
                   <span>تم</span>
                 </>
               )}

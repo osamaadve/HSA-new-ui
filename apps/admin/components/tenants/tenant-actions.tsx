@@ -163,7 +163,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 
                 {/* Delete - wrapped with delete permission */}
                 {canDelete ? (
-                    <DropdownMenuItem className="text-red-600" onClick={handleDelete} disabled={loading}>
+                    <DropdownMenuItem className="text-destructive" onClick={handleDelete} disabled={loading}>
                         <Trash className="ml-2 h-4 w-4" />
                         حذف
                     </DropdownMenuItem>
@@ -172,7 +172,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <div>
-                                    <DropdownMenuItem disabled className="opacity-50 text-red-400">
+                                    <DropdownMenuItem disabled className="opacity-50 text-destructive">
                                         <Lock className="ml-2 h-3 w-3" />
                                         <Trash className="ml-2 h-4 w-4" />
                                         حذف

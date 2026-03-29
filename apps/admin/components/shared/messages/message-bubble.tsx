@@ -50,7 +50,7 @@ export function MessageBubble({
         <Avatar className="h-8 w-8 shrink-0">
           <AvatarImage src={message.sender.avatar_url} />
           <AvatarFallback className={cn(
-            isCustomer ? "bg-blue-100 text-blue-700" : "bg-primary/10 text-primary"
+            isCustomer ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
           )}>
             {message.sender.name.charAt(0).toUpperCase()}
           </AvatarFallback>
@@ -70,7 +70,7 @@ export function MessageBubble({
           )}>
             <span className="font-medium">{message.sender.name}</span>
             {isInternal && (
-              <Badge variant="outline" className="text-xs py-0 gap-1 bg-yellow-50 border-yellow-200 text-yellow-700">
+              <Badge variant="outline" className="text-xs py-0 gap-1 bg-warning/10 border-warning/20 text-warning dark:text-warning">
                 <Lock className="h-2.5 w-2.5" />
                 داخلي
               </Badge>
@@ -86,10 +86,10 @@ export function MessageBubble({
         {/* Bubble */}
         <div className={cn(
           "rounded-2xl px-4 py-2.5",
-          isInternal && "bg-yellow-50 border border-yellow-200",
+          isInternal && "bg-warning/5 border border-warning/20",
           !isInternal && isOwnMessage && "bg-primary text-primary-foreground",
           !isInternal && !isOwnMessage && isCustomer && "bg-muted",
-          !isInternal && !isOwnMessage && !isCustomer && "bg-blue-50 border border-blue-100"
+          !isInternal && !isOwnMessage && !isCustomer && "bg-primary/5 border border-primary/10"
         )}>
           <p className="text-sm whitespace-pre-wrap">{message.content}</p>
         </div>

@@ -22,10 +22,10 @@ const platformConfig: Record<string, {
   color: string
   label: string
 }> = {
-  whatsapp: { icon: Phone, color: 'text-green-600', label: 'واتساب' },
-  messenger: { icon: MessageCircle, color: 'text-blue-600', label: 'ماسنجر' },
-  instagram: { icon: Instagram, color: 'text-pink-600', label: 'انستغرام' },
-  telegram: { icon: Send, color: 'text-sky-600', label: 'تليجرام' },
+  whatsapp: { icon: Phone, color: 'text-success', label: 'واتساب' },
+  messenger: { icon: MessageCircle, color: 'text-primary', label: 'ماسنجر' },
+  instagram: { icon: Instagram, color: 'text-primary', label: 'انستغرام' },
+  telegram: { icon: Send, color: 'text-primary', label: 'تليجرام' },
   tiktok: { icon: Music2, color: 'text-gray-600', label: 'تيك توك' },
 }
 

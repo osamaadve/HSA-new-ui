@@ -118,7 +118,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateFooter('style', style.value)}
                                         className={cn(
                                             "p-4 rounded-lg border-2 transition-all text-right",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{style.label}</div>

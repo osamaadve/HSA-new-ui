@@ -177,7 +177,7 @@ export default function ManagerAnalyticsPage() {
         return (
             <span className={cn(
                 'inline-flex items-center text-xs font-medium',
-                isPositive ? 'text-emerald-600' : 'text-rose-600'
+                isPositive ? 'text-success' : 'text-destructive'
             )}>
                 {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                 <span className="mr-1">{Math.abs(value)}%</span>
@@ -249,16 +249,16 @@ export default function ManagerAnalyticsPage() {
             {/* KPI Cards */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <MotionDiv variants={itemVariants}>
-                    <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                    <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/30">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-xs text-muted-foreground">إجمالي التذاكر</p>
-                                    <p className="mt-1 text-2xl font-bold text-blue-600">{data.kpis?.total_tickets ?? 0}</p>
+                                    <p className="mt-1 text-2xl font-bold text-primary">{data.kpis?.total_tickets ?? 0}</p>
                                     <TrendIndicator value={data.kpis?.total_tickets_change ?? 0} />
                                 </div>
-                                <div className="rounded-xl bg-blue-100 p-3 dark:bg-blue-900/30">
-                                    <BarChart3 className="h-4 w-4 text-blue-600" />
+                                <div className="rounded-xl bg-primary/10 p-3 dark:bg-primary/30">
+                                    <BarChart3 className="h-4 w-4 text-primary" />
                                 </div>
                             </div>
                         </CardContent>
@@ -266,16 +266,16 @@ export default function ManagerAnalyticsPage() {
                 </MotionDiv>
 
                 <MotionDiv variants={itemVariants}>
-                    <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                    <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/30">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-xs text-muted-foreground">متوسط وقت الاستجابة</p>
-                                    <p className="mt-1 text-2xl font-bold text-amber-600">{data.kpis?.avg_response_time ?? '-'}</p>
+                                    <p className="mt-1 text-2xl font-bold text-warning">{data.kpis?.avg_response_time ?? '-'}</p>
                                     <TrendIndicator value={-(data.kpis?.response_time_change ?? 0)} />
                                 </div>
-                                <div className="rounded-xl bg-amber-100 p-3 dark:bg-amber-900/30">
-                                    <Clock className="h-4 w-4 text-amber-600" />
+                                <div className="rounded-xl bg-warning/10 p-3 dark:bg-warning/30">
+                                    <Clock className="h-4 w-4 text-warning" />
                                 </div>
                             </div>
                         </CardContent>
@@ -283,16 +283,16 @@ export default function ManagerAnalyticsPage() {
                 </MotionDiv>
 
                 <MotionDiv variants={itemVariants}>
-                    <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
+                    <Card className="bg-gradient-to-br from-success/10 to-transparent border-success/30">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-xs text-muted-foreground">الحل من أول اتصال</p>
-                                    <p className="mt-1 text-2xl font-bold text-emerald-600">{data.kpis?.first_contact_resolution ?? 0}%</p>
+                                    <p className="mt-1 text-2xl font-bold text-success">{data.kpis?.first_contact_resolution ?? 0}%</p>
                                     <TrendIndicator value={data.kpis?.fcr_change ?? 0} />
                                 </div>
-                                <div className="rounded-xl bg-emerald-100 p-3 dark:bg-emerald-900/30">
-                                    <Target className="h-4 w-4 text-emerald-600" />
+                                <div className="rounded-xl bg-success/10 p-3 dark:bg-success/30">
+                                    <Target className="h-4 w-4 text-success" />
                                 </div>
                             </div>
                         </CardContent>
@@ -300,16 +300,16 @@ export default function ManagerAnalyticsPage() {
                 </MotionDiv>
 
                 <MotionDiv variants={itemVariants}>
-                    <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-200/50">
+                    <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/30">
                         <CardContent className="p-4">
                             <div className="flex items-start justify-between">
                                 <div>
                                     <p className="text-xs text-muted-foreground">رضا العملاء</p>
-                                    <p className="mt-1 text-2xl font-bold text-purple-600">{data.kpis?.csat_score ?? 0}</p>
+                                    <p className="mt-1 text-2xl font-bold text-primary">{data.kpis?.csat_score ?? 0}</p>
                                     <TrendIndicator value={data.kpis?.csat_change ?? 0} />
                                 </div>
-                                <div className="rounded-xl bg-purple-100 p-3 dark:bg-purple-900/30">
-                                    <CheckCircle2 className="h-4 w-4 text-purple-600" />
+                                <div className="rounded-xl bg-primary/10 p-3 dark:bg-primary/30">
+                                    <CheckCircle2 className="h-4 w-4 text-primary" />
                                 </div>
                             </div>
                         </CardContent>
@@ -398,17 +398,17 @@ export default function ManagerAnalyticsPage() {
                                 {/* SLA Stats */}
                                 <div className="space-y-4">
                                     <div className="flex items-center gap-3">
-                                        <div className="h-3 w-3 rounded-full bg-emerald-500" />
+                                        <div className="h-3 w-3 rounded-full bg-success" />
                                         <div>
                                             <p className="text-sm text-muted-foreground">ملتزم</p>
-                                            <p className="text-xl font-bold text-emerald-600">{data.sla_compliance?.met ?? 0}</p>
+                                            <p className="text-xl font-bold text-success">{data.sla_compliance?.met ?? 0}</p>
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-3">
-                                        <div className="h-3 w-3 rounded-full bg-rose-500" />
+                                        <div className="h-3 w-3 rounded-full bg-destructive" />
                                         <div>
                                             <p className="text-sm text-muted-foreground">خروقات</p>
-                                            <p className="text-xl font-bold text-rose-600">{data.sla_compliance?.breached ?? 0}</p>
+                                            <p className="text-xl font-bold text-destructive">{data.sla_compliance?.breached ?? 0}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -519,16 +519,16 @@ export default function ManagerAnalyticsPage() {
                                         <TableCell>{member.avg_response_time}</TableCell>
                                         <TableCell>
                                             <span className={cn(
-                                                member.csat_score >= 4.5 ? 'text-emerald-600' :
-                                                member.csat_score >= 4 ? 'text-amber-600' : 'text-rose-600'
+                                                member.csat_score >= 4.5 ? 'text-success' :
+                                                member.csat_score >= 4 ? 'text-warning' : 'text-destructive'
                                             )}>
                                                 {member.csat_score.toFixed(1)}
                                             </span>
                                         </TableCell>
                                         <TableCell>
                                             <span className={cn(
-                                                member.fcr_rate >= 80 ? 'text-emerald-600' :
-                                                member.fcr_rate >= 60 ? 'text-amber-600' : 'text-rose-600'
+                                                member.fcr_rate >= 80 ? 'text-success' :
+                                                member.fcr_rate >= 60 ? 'text-warning' : 'text-destructive'
                                             )}>
                                                 {member.fcr_rate}%
                                             </span>

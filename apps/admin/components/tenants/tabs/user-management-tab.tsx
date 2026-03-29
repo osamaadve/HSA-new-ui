@@ -147,9 +147,9 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             cell: ({ row }) => {
                 const role = row.original.role
                 const icon = {
-                    system_admin: <ShieldAlert className="mr-1 h-3 w-3 text-red-500" />,
-                    support_manager: <ShieldCheck className="mr-1 h-3 w-3 text-blue-500" />,
-                    support_agent: <Shield className="mr-1 h-3 w-3 text-green-500" />,
+                    system_admin: <ShieldAlert className="mr-1 h-3 w-3 text-destructive" />,
+                    support_manager: <ShieldCheck className="mr-1 h-3 w-3 text-primary" />,
+                    support_agent: <Shield className="mr-1 h-3 w-3 text-success" />,
                     customer: <User className="mr-1 h-3 w-3 text-gray-500" />,
                 }[role]
 
@@ -213,7 +213,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             <DropdownMenuItem onClick={() => handleEdit(user)}>تعديل التفاصيل</DropdownMenuItem>
                             {canDeleteUsers && (
                                 <DropdownMenuItem
-                                    className="text-red-600"
+                                    className="text-destructive"
                                     onClick={() => handleDeactivate(user.id)}
                                 >
                                     إلغاء التفعيل

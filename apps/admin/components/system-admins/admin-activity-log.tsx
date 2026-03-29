@@ -263,9 +263,9 @@ export function AdminActivityLog({
                             >
                                 <div className="mt-0.5">
                                     {activity.success ? (
-                                        <CheckCircle className="h-5 w-5 text-green-500" />
+                                        <CheckCircle className="h-5 w-5 text-success" />
                                     ) : (
-                                        <XCircle className="h-5 w-5 text-red-500" />
+                                        <XCircle className="h-5 w-5 text-destructive" />
                                     )}
                                 </div>
                                 <div className="flex-1 min-w-0">
@@ -285,7 +285,7 @@ export function AdminActivityLog({
                                         )}
                                     </div>
                                     {activity.error_message && (
-                                        <p className="text-sm text-red-500 mt-1">
+                                        <p className="text-sm text-destructive mt-1">
                                             {activity.error_message}
                                         </p>
                                     )}

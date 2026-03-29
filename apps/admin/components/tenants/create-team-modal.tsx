@@ -184,13 +184,13 @@ export function CreateTeamModal({
 
                 {/* Warning if no managers exist */}
                 {!managersLoading && managers.length === 0 && (
-                    <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
-                        <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 dark:border-warning dark:bg-warning/30">
+                        <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
                         <div className="flex-1">
-                            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                            <p className="text-sm font-medium text-warning dark:text-warning">
                                 لا يوجد مديري فرق متاحين
                             </p>
-                            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                            <p className="text-sm text-warning dark:text-warning mt-1">
                                 يجب إنشاء مدير فريق قبل إنشاء الفريق.
                             </p>
                             {onCreateManager && (

@@ -122,8 +122,8 @@ export function AdminProtectedPage({
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-6 max-w-md text-center">
-          <div className="p-4 bg-amber-100 dark:bg-amber-900/30 rounded-full">
-            <Shield className="h-12 w-12 text-amber-600 dark:text-amber-400" />
+          <div className="p-4 bg-warning/10 dark:bg-warning/30 rounded-full">
+            <Shield className="h-12 w-12 text-warning dark:text-warning" />
           </div>
           <div>
             <h2 className="text-xl font-semibold mb-2">صلاحية غير متوفرة</h2>

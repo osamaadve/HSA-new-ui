@@ -490,7 +490,7 @@ export default function BroadcastDetailPage() {
                     )}
 
                     {realtimeConnected && (
-                        <div className="flex items-center gap-1 text-[10px] text-emerald-600">
+                        <div className="flex items-center gap-1 text-[10px] text-success">
                             <Wifi className="h-3 w-3" />
                             مباشر
                         </div>
@@ -517,8 +517,8 @@ export default function BroadcastDetailPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-green-500/10">
-                                <Send className="h-5 w-5 text-green-500" />
+                            <div className="p-2 rounded-lg bg-success/10">
+                                <Send className="h-5 w-5 text-success" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{broadcast.sent_count.toLocaleString()}</p>
@@ -531,8 +531,8 @@ export default function BroadcastDetailPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-blue-500/10">
-                                <Mail className="h-5 w-5 text-blue-500" />
+                            <div className="p-2 rounded-lg bg-primary/10">
+                                <Mail className="h-5 w-5 text-primary" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{broadcast.delivered_count.toLocaleString()}</p>
@@ -545,8 +545,8 @@ export default function BroadcastDetailPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-amber-500/10">
-                                <SkipForward className="h-5 w-5 text-amber-500" />
+                            <div className="p-2 rounded-lg bg-warning/10">
+                                <SkipForward className="h-5 w-5 text-warning" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{broadcast.skipped_count.toLocaleString()}</p>
@@ -559,8 +559,8 @@ export default function BroadcastDetailPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-red-500/10">
-                                <AlertCircle className="h-5 w-5 text-red-500" />
+                            <div className="p-2 rounded-lg bg-destructive/10">
+                                <AlertCircle className="h-5 w-5 text-destructive" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{broadcast.failed_count.toLocaleString()}</p>
@@ -718,7 +718,7 @@ export default function BroadcastDetailPage() {
                                                                 : "destructive"
                                                             }
                                                             className={`text-xs ${
-                                                                status === "skipped" ? "border-amber-300 text-amber-700 bg-amber-50" : ""
+                                                                status === "skipped" ? "border-warning/30 text-warning bg-warning/10" : ""
                                                             }`}
                                                         >
                                                             {CHANNEL_LABELS[channel] || channel}
@@ -743,9 +743,9 @@ export default function BroadcastDetailPage() {
                                                     return (
                                                         <div className="max-w-xs space-y-1">
                                                             <div className="flex items-start gap-1.5">
-                                                                {parsed.icon === 'window' && <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />}
-                                                                {parsed.icon === 'platform' && <Info className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />}
-                                                                {parsed.icon === 'error' && <AlertCircle className="h-3.5 w-3.5 text-red-500 shrink-0 mt-0.5" />}
+                                                                {parsed.icon === 'window' && <AlertTriangle className="h-3.5 w-3.5 text-warning shrink-0 mt-0.5" />}
+                                                                {parsed.icon === 'platform' && <Info className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />}
+                                                                {parsed.icon === 'error' && <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />}
                                                                 <span className="text-xs font-medium">{parsed.cause}</span>
                                                             </div>
                                                             <p className="text-[10px] text-muted-foreground flex items-center gap-1">

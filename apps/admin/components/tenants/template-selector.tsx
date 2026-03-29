@@ -27,14 +27,14 @@ const iconMap: Record<string, React.ReactNode> = {
 // Industry color mapping
 const industryColors: Record<string, string> = {
   general: 'bg-slate-100 text-slate-700 border-slate-200',
-  healthcare: 'bg-red-50 text-red-700 border-red-200',
-  hospitality: 'bg-amber-50 text-amber-700 border-amber-200',
-  technology: 'bg-blue-50 text-blue-700 border-blue-200',
-  education: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  retail: 'bg-pink-50 text-pink-700 border-pink-200',
-  finance: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  manufacturing: 'bg-orange-50 text-orange-700 border-orange-200',
-  realestate: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  healthcare: 'bg-destructive/10 text-destructive border-destructive/30',
+  hospitality: 'bg-warning/10 text-warning border-warning/30',
+  technology: 'bg-primary/10 text-primary border-primary/30',
+  education: 'bg-primary/10 text-primary border-primary/30',
+  retail: 'bg-primary/10 text-primary border-primary/30',
+  finance: 'bg-success/10 text-success border-success/30',
+  manufacturing: 'bg-warning/10 text-warning border-warning/30',
+  realestate: 'bg-primary/10 text-primary border-primary/30',
 }
 
 // Industry names mapping

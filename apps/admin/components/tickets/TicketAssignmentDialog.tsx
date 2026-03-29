@@ -96,8 +96,8 @@ export function TicketAssignmentDialog({
     const getLoadColor = (current: number, max: number) => {
         const usage = (current / max) * 100
         if (usage >= 90) return 'text-destructive'
-        if (usage >= 70) return 'text-amber-500'
-        return 'text-emerald-500'
+        if (usage >= 70) return 'text-warning'
+        return 'text-success'
     }
 
     return (

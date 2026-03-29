@@ -391,7 +391,7 @@ export default function UsersPage() {
               return (
               <>
                 {error && (
-                  <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700">
+                  <div className="p-4 bg-destructive/10 border-l-4 border-destructive text-destructive">
                     فشل التحديثات المباشرة: {error}
                   </div>
                 )}
@@ -404,7 +404,7 @@ export default function UsersPage() {
                     {liveUsers.map((u) => (
                       <div
                         key={u.id}
-                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedUsers.has(u.id) ? 'bg-blue-50 dark:bg-blue-950' : ''}`}
+                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedUsers.has(u.id) ? 'bg-primary/10 dark:bg-primary/30' : ''}`}
                       >
                         <div className="flex items-center space-x-4">
                           <input

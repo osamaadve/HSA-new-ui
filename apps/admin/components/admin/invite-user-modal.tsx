@@ -207,7 +207,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                           ))}
                         </Select>
                         {formData.role === 'support_agent' && (
-                          <p className="mt-1 text-xs text-amber-600">
+                          <p className="mt-1 text-xs text-warning">
                             يجب تعيين الوكيل إلى فريق
                           </p>
                         )}
@@ -252,8 +252,8 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
             <Card className="border-0 shadow-none">
               <CardContent className="pt-6">
                 <div className="text-center">
-                  <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                    <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success/10 mb-4">
+                    <svg className="h-6 w-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
@@ -309,15 +309,15 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                         </div>
                       </div>
 
-                      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                      <div className="bg-primary/10 dark:bg-primary/30 border border-primary/30 dark:border-primary rounded-lg p-3">
                         <div className="flex">
                           <div className="flex-shrink-0">
-                            <svg className="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                            <svg className="h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 20 20">
                               <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                             </svg>
                           </div>
                           <div className="ml-3">
-                            <p className="text-sm text-blue-800 dark:text-blue-200">
+                            <p className="text-sm text-primary dark:text-primary">
                               The invited user will receive an email with instructions to create their account.
                               The invitation will expire in 7 days.
                             </p>

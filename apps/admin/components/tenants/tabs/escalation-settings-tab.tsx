@@ -658,7 +658,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
             <Dialog open={confirmDisableOpen} onOpenChange={setConfirmDisableOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-amber-600">
+                        <DialogTitle className="flex items-center gap-2 text-warning">
                             <AlertTriangle className="h-5 w-5" />
                             تأكيد تعطيل نظام التصعيد
                         </DialogTitle>

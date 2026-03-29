@@ -238,13 +238,13 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                 {SECTION_TYPE_LABELS[section.section_type]} - {section.section_key}
                                             </CardTitle>
                                             {section.content?.data_source === 'catalog' && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-700 flex items-center gap-1">
+                                                <span className="px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary flex items-center gap-1">
                                                     <Database className="h-3 w-3" />
                                                     ديناميكي
                                                 </span>
                                             )}
                                             {section.content?.auto_channels && (
-                                                <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">
+                                                <span className="px-2 py-0.5 rounded-full text-xs bg-success/10 text-success">
                                                     مراسلة تلقائية
                                                 </span>
                                             )}
@@ -303,7 +303,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                             onClick={() => handleDeleteSection(section.id)}
                                             title="حذف"
                                         >
-                                            <Trash2 className="h-4 w-4 text-red-500" />
+                                            <Trash2 className="h-4 w-4 text-destructive" />
                                         </Button>
                                     </div>
                                 </CardHeader>

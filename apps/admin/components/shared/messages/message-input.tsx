@@ -95,7 +95,7 @@ export function MessageInput({
       {/* Input Area */}
       <div className={cn(
         "flex gap-2 items-end border rounded-lg p-2",
-        isInternal && "bg-yellow-50 border-yellow-200"
+        isInternal && "bg-warning/5 border-warning/20"
       )}>
         <Textarea
           value={content}
@@ -118,7 +118,7 @@ export function MessageInput({
               size="sm"
               onClick={() => setIsInternal(!isInternal)}
               className={cn(
-                isInternal && "bg-yellow-100 text-yellow-700 hover:bg-yellow-200"
+                isInternal && "bg-warning/10 text-warning hover:bg-warning/20 dark:text-warning"
               )}
               title="ملاحظة داخلية"
             >
@@ -160,7 +160,7 @@ export function MessageInput({
 
       {/* Internal Note Hint */}
       {isInternal && (
-        <p className="text-xs text-yellow-700 flex items-center gap-1">
+        <p className="text-xs text-warning dark:text-warning flex items-center gap-1">
           <Lock className="h-3 w-3" />
           هذه الملاحظة داخلية ولن تظهر للعميل
         </p>

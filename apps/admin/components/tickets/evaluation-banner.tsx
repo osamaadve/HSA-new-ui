@@ -114,16 +114,16 @@ export function EvaluationBanner({
         <>
             {/* Main Evaluation Banner */}
             {!showAcceptModal && !showRejectModal && (
-                <Card className="border-2 border-purple-200 dark:border-purple-900 bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-950/20 dark:to-blue-950/20">
+                <Card className="border-2 border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
+                        <CardTitle className="flex items-center gap-2 text-primary">
                             ✨ تم حل التذكرة - يرجى التقييم
                         </CardTitle>
                         <CardDescription className="text-base text-muted-foreground">
                             {solutionSummary && (
-                                <div className="mt-2 p-3 bg-white dark:bg-background rounded-md border border-purple-100 dark:border-purple-900">
+                                <div className="mt-2 p-3 bg-background rounded-md border border-primary/10">
                                     <p className="font-semibold mb-1 text-foreground">الحل المقدم:</p>
-                                    <p className="text-gray-700 dark:text-gray-300">{solutionSummary}</p>
+                                    <p className="text-muted-foreground">{solutionSummary}</p>
                                 </div>
                             )}
                         </CardDescription>
@@ -133,7 +133,7 @@ export function EvaluationBanner({
                         <div className="flex gap-4 flex-col sm:flex-row">
                             <Button
                                 onClick={() => setShowAcceptModal(true)}
-                                className="flex-1 h-12 bg-green-600 hover:bg-green-700 text-white dark:bg-green-700 dark:hover:bg-green-600"
+                                className="flex-1 h-12 bg-success hover:bg-success/90 text-success-foreground"
                                 size="lg"
                             >
                                 <CheckCircle className="mr-2 h-5 w-5" />
@@ -155,9 +155,9 @@ export function EvaluationBanner({
 
             {/* Accept Modal */}
             {showAcceptModal && (
-                <Card className="border-2 border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/20">
+                <Card className="border-2 border-success/20 bg-success/5">
                     <CardHeader>
-                        <CardTitle className="text-green-700 dark:text-green-300">
+                        <CardTitle className="text-success">
                             ✅ شكراً لتقييمك!
                         </CardTitle>
                         <CardDescription className="text-muted-foreground">
@@ -180,8 +180,8 @@ export function EvaluationBanner({
                                     >
                                         <Star
                                             className={`h-8 w-8 ${star <= rating
-                                                ? 'fill-yellow-400 text-yellow-400'
-                                                : 'text-gray-300 dark:text-gray-600'
+                                                ? 'fill-warning text-warning'
+                                                : 'text-muted-foreground/40'
                                                 }`}
                                         />
                                     </button>
@@ -207,7 +207,7 @@ export function EvaluationBanner({
                         <Button
                             onClick={handleAccept}
                             disabled={loading}
-                            className="bg-green-600 hover:bg-green-700 text-white dark:bg-green-700 dark:hover:bg-green-600"
+                            className="bg-success hover:bg-success/90 text-success-foreground"
                         >
                             {loading ? "جارٍ الإرسال..." : "إرسال التقييم"}
                         </Button>
@@ -224,9 +224,9 @@ export function EvaluationBanner({
 
             {/* Reject Modal */}
             {showRejectModal && (
-                <Card className="border-2 border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20">
+                <Card className="border-2 border-destructive/20 bg-destructive/5">
                     <CardHeader>
-                        <CardTitle className="text-red-700 dark:text-red-300">
+                        <CardTitle className="text-destructive">
                             ❌ نعتذر - سنعمل على حل المشكلة
                         </CardTitle>
                         <CardDescription className="text-muted-foreground">
@@ -242,7 +242,7 @@ export function EvaluationBanner({
                             className="resize-none"
                             required
                         />
-                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-2">
+                        <p className="text-xs text-muted-foreground mt-2">
                             * حقل مطلوب - يجب كتابة 20 حرف على الأقل ({rejectionReason.length}/20)
                         </p>
                     </CardContent>

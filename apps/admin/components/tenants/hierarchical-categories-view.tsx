@@ -125,7 +125,7 @@ export function HierarchicalCategoriesView({
                             </div>
 
                             {/* Folder Icon */}
-                            <Folder className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                            <Folder className="h-5 w-5 text-primary dark:text-primary flex-shrink-0" />
 
                             {/* Name & Description */}
                             <div className="flex-1 min-w-0">
@@ -178,7 +178,7 @@ export function HierarchicalCategoriesView({
                                         تعديل الفئة
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                        className="text-red-600"
+                                        className="text-destructive"
                                         onClick={(e) => {
                                             e.stopPropagation()
                                             onDelete(rootCategory.id)
@@ -203,7 +203,7 @@ export function HierarchicalCategoriesView({
                                     >
                                         {/* Indent + Icon */}
                                         <div className="w-8 flex-shrink-0" />
-                                        <FolderTree className="h-4 w-4 text-purple-600 dark:text-purple-400 flex-shrink-0" />
+                                        <FolderTree className="h-4 w-4 text-primary dark:text-primary flex-shrink-0" />
 
                                         {/* Name */}
                                         <div className="flex-1 min-w-0">
@@ -232,13 +232,13 @@ export function HierarchicalCategoriesView({
                                         {(subCategory.sla_response_hours || subCategory.sla_resolution_hours) ? (
                                             <div className="flex items-center gap-2 flex-shrink-0">
                                                 {subCategory.sla_response_hours && (
-                                                    <div className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400">
+                                                    <div className="flex items-center gap-1 text-xs text-primary dark:text-primary">
                                                         <Clock className="h-3 w-3" />
                                                         <span>{subCategory.sla_response_hours}س استجابة</span>
                                                     </div>
                                                 )}
                                                 {subCategory.sla_resolution_hours && (
-                                                    <div className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                                                    <div className="flex items-center gap-1 text-xs text-success dark:text-success">
                                                         <Clock className="h-3 w-3" />
                                                         <span>{subCategory.sla_resolution_hours}س حل</span>
                                                     </div>
@@ -287,7 +287,7 @@ export function HierarchicalCategoriesView({
                                                     تعديل الفئة الفرعية
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem
-                                                    className="text-red-600"
+                                                    className="text-destructive"
                                                     onClick={() => onDelete(subCategory.id)}
                                                 >
                                                     حذف الفئة الفرعية

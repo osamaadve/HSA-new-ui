@@ -184,7 +184,7 @@ test.describe('Landing Page', () => {
                     await submitButton.click()
                     
                     // Should show validation errors
-                    const errorMessages = contactSection.locator('.text-red-500, [role="alert"]')
+                    const errorMessages = contactSection.locator('.text-destructive, [role="alert"]')
                     await expect(errorMessages.first()).toBeVisible()
                 }
             }

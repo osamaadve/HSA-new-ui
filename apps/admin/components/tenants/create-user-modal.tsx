@@ -426,7 +426,7 @@ export function CreateUserModal({
                                                         />
                                                     </FormControl>
                                                     {isAgentRole && (
-                                                        <FormDescription className="text-amber-600">
+                                                        <FormDescription className="text-warning">
                                                             يجب تعيين الوكيل إلى فريق
                                                         </FormDescription>
                                                     )}
@@ -624,7 +624,7 @@ export function CreateUserModal({
                                                         />
                                                     </FormControl>
                                                     {isAgentRole && (
-                                                        <FormDescription className="text-amber-600">
+                                                        <FormDescription className="text-warning">
                                                             يجب تعيين الوكيل إلى فريق
                                                         </FormDescription>
                                                     )}

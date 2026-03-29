@@ -153,7 +153,7 @@ export default function AgentsAnalyticsPage() {
     }
 
     const getRankBadge = (index: number) => {
-        if (index === 0) return <Badge className="bg-yellow-500 text-black"><Trophy className="h-3 w-3 mr-1" />Top Performer</Badge>
+        if (index === 0) return <Badge className="bg-warning text-black"><Trophy className="h-3 w-3 mr-1" />Top Performer</Badge>
         if (index < 3) return <Badge variant="secondary">Top 3</Badge>
         return null
     }
@@ -203,19 +203,19 @@ export default function AgentsAnalyticsPage() {
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Avg Tickets Resolved</CardDescription>
-                        <CardTitle className="text-3xl text-green-600">{teamAvg.tickets_resolved}</CardTitle>
+                        <CardTitle className="text-3xl text-success">{teamAvg.tickets_resolved}</CardTitle>
                     </CardHeader>
                 </Card>
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Avg Response Time</CardDescription>
-                        <CardTitle className="text-3xl text-blue-600">{teamAvg.avg_response_minutes}m</CardTitle>
+                        <CardTitle className="text-3xl text-primary">{teamAvg.avg_response_minutes}m</CardTitle>
                     </CardHeader>
                 </Card>
                 <Card>
                     <CardHeader className="pb-2">
                         <CardDescription>Team SLA Compliance</CardDescription>
-                        <CardTitle className="text-3xl text-purple-600">{teamAvg.sla_compliance}%</CardTitle>
+                        <CardTitle className="text-3xl text-primary">{teamAvg.sla_compliance}%</CardTitle>
                     </CardHeader>
                 </Card>
             </div>
@@ -302,7 +302,7 @@ export default function AgentsAnalyticsPage() {
 
                                     <div className="flex items-center gap-8">
                                         <div className="text-center">
-                                            <div className="flex items-center gap-1 text-green-600">
+                                            <div className="flex items-center gap-1 text-success">
                                                 <CheckCircle className="h-4 w-4" />
                                                 <span className="font-semibold">{agent.tickets_resolved}</span>
                                             </div>
@@ -310,7 +310,7 @@ export default function AgentsAnalyticsPage() {
                                         </div>
 
                                         <div className="text-center">
-                                            <div className="flex items-center gap-1 text-blue-600">
+                                            <div className="flex items-center gap-1 text-primary">
                                                 <Clock className="h-4 w-4" />
                                                 <span className="font-semibold">{agent.avg_response_minutes}m</span>
                                             </div>
@@ -318,7 +318,7 @@ export default function AgentsAnalyticsPage() {
                                         </div>
 
                                         <div className="text-center">
-                                            <div className={`flex items-center gap-1 ${agent.sla_compliance_percentage >= 95 ? 'text-green-600' : agent.sla_compliance_percentage >= 90 ? 'text-yellow-600' : 'text-red-600'}`}>
+                                            <div className={`flex items-center gap-1 ${agent.sla_compliance_percentage >= 95 ? 'text-success' : agent.sla_compliance_percentage >= 90 ? 'text-warning' : 'text-destructive'}`}>
                                                 {agent.sla_compliance_percentage >= 90 ? <CheckCircle className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
                                                 <span className="font-semibold">{agent.sla_compliance_percentage.toFixed(1)}%</span>
                                             </div>

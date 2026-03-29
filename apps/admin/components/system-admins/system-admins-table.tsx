@@ -292,7 +292,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                         {/* Delete action with permission check */}
                         {canDelete ? (
                             <DropdownMenuItem
-                                className="text-red-600"
+                                className="text-destructive"
                                 onClick={() => setDeleteId(admin.id)}
                             >
                                 <Trash className="ml-2 h-4 w-4" />

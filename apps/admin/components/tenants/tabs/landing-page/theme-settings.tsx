@@ -184,7 +184,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('typography.headingFont', font.value)}
                                         className={cn(
                                             "relative p-3 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary ring-2 ring-primary/20" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-border/80"
                                         )}
                                         style={{ fontFamily: font.value }}
                                     >
@@ -214,7 +214,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('typography.headingWeight', weight.value)}
                                         className={cn(
                                             "p-2 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <span style={{ fontWeight: weight.value }}>{weight.label}</span>
@@ -237,7 +237,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('typography.baseFontSize', size.value)}
                                         className={cn(
                                             "p-3 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{size.label}</div>
@@ -261,7 +261,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('typography.lineHeight', lh.value)}
                                         className={cn(
                                             "p-3 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{lh.label}</div>
@@ -381,7 +381,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('spacing.sectionPadding', padding.value)}
                                         className={cn(
                                             "p-3 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{padding.label}</div>
@@ -404,7 +404,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('spacing.containerWidth', width.value)}
                                         className={cn(
                                             "p-2 rounded-lg border-2 transition-all text-center",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <span className="text-sm">{width.label}</span>
@@ -440,7 +440,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         className={cn(
                                             "p-3 transition-all text-center border-2",
                                             radius.preview,
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <span className="text-sm">{radius.label}</span>
@@ -464,7 +464,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         className={cn(
                                             "p-3 rounded-lg border-2 transition-all text-center",
                                             shadow.shadow,
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <span className="text-sm">{shadow.label}</span>
@@ -487,7 +487,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => updateTheme('style.cardStyle', style.value)}
                                         className={cn(
                                             "p-4 rounded-lg border-2 transition-all text-right",
-                                            isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
                                         <div className="font-medium">{style.label}</div>
@@ -568,7 +568,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                                 onClick={() => updateTheme('animations.speed', speed.value)}
                                                 className={cn(
                                                     "p-3 rounded-lg border-2 transition-all text-center",
-                                                    isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                                    isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                                 )}
                                             >
                                                 <div className="font-medium">{speed.label}</div>
@@ -592,7 +592,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                                 onClick={() => updateTheme('animations.type', anim.value)}
                                                 className={cn(
                                                     "p-4 rounded-lg border-2 transition-all text-right",
-                                                    isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                                    isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                                 )}
                                             >
                                                 <div className="font-medium">{anim.label}</div>
@@ -623,7 +623,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                             onClick={() => updateTheme('mode', 'light')}
                             className={cn(
                                 "p-4 rounded-lg border-2 transition-all flex flex-col items-center gap-2",
-                                themeSettings.mode === 'light' ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                themeSettings.mode === 'light' ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                             )}
                         >
                             <Sun className="h-6 w-6" />
@@ -634,7 +634,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                             onClick={() => updateTheme('mode', 'dark')}
                             className={cn(
                                 "p-4 rounded-lg border-2 transition-all flex flex-col items-center gap-2",
-                                themeSettings.mode === 'dark' ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                themeSettings.mode === 'dark' ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                             )}
                         >
                             <Moon className="h-6 w-6" />
@@ -645,7 +645,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                             onClick={() => updateTheme('mode', 'auto')}
                             className={cn(
                                 "p-4 rounded-lg border-2 transition-all flex flex-col items-center gap-2",
-                                themeSettings.mode === 'auto' ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                themeSettings.mode === 'auto' ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                             )}
                         >
                             <Monitor className="h-6 w-6" />

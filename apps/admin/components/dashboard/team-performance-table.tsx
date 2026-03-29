@@ -34,8 +34,8 @@ interface TeamPerformanceTableProps {
 }
 
 const statusConfig = {
-    online: { label: 'متصل', color: 'bg-emerald-500' },
-    busy: { label: 'مشغول', color: 'bg-amber-500' },
+    online: { label: 'متصل', color: 'bg-success' },
+    busy: { label: 'مشغول', color: 'bg-warning' },
     offline: { label: 'غير متصل', color: 'bg-slate-400' }
 }
 

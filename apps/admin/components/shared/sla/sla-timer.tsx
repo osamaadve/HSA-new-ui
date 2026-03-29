@@ -96,11 +96,11 @@ export function SLATimer({
   const status = getStatus()
 
   const statusStyles: Record<SLAStatus, string> = {
-    breached: 'bg-red-100 text-red-700 border-red-200',
-    critical: 'bg-red-50 text-red-600 border-red-200',
-    warning: 'bg-orange-50 text-orange-600 border-orange-200',
-    ok: 'bg-green-50 text-green-600 border-green-200',
-    paused: 'bg-blue-50 text-blue-600 border-blue-200',
+    breached: 'bg-destructive/10 text-destructive border-destructive/20',
+    critical: 'bg-destructive/5 text-destructive/80 border-destructive/20',
+    warning: 'bg-warning/10 text-warning border-warning/20 dark:text-warning',
+    ok: 'bg-success/10 text-success border-success/20',
+    paused: 'bg-primary/5 text-primary border-primary/20',
   }
 
   const StatusIcon = () => {
@@ -116,11 +116,11 @@ export function SLATimer({
     return (
       <span className={cn(
         "inline-flex items-center gap-1 text-xs font-medium",
-        status === 'breached' && "text-red-600",
-        status === 'critical' && "text-red-500",
-        status === 'warning' && "text-orange-500",
-        status === 'ok' && "text-green-600",
-        status === 'paused' && "text-blue-600"
+        status === 'breached' && "text-destructive",
+        status === 'critical' && "text-destructive/80",
+        status === 'warning' && "text-warning dark:text-warning",
+        status === 'ok' && "text-success",
+        status === 'paused' && "text-primary"
       )}>
         {status === 'paused' ? <Pause className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
         <span>

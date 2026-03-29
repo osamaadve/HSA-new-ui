@@ -68,13 +68,13 @@ export default function MessagingWindowIndicator({
   if (channel === 'telegram') {
     if (compact) {
       return (
-        <span className={cn('inline-flex items-center gap-1 text-[10px] text-emerald-600', className)} title="تليجرام — بدون قيود">
+        <span className={cn('inline-flex items-center gap-1 text-[10px] text-success', className)} title="تليجرام — بدون قيود">
           <Infinity className="h-3 w-3" />
         </span>
       )
     }
     return (
-      <div className={cn('flex items-center gap-2 text-xs text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2.5 py-1.5 rounded-md', className)}>
+      <div className={cn('flex items-center gap-2 text-xs text-success bg-success/10 dark:bg-success/30 px-2.5 py-1.5 rounded-md', className)}>
         <Infinity className="h-3.5 w-3.5" />
         <span>تليجرام — بدون قيود على الرسائل</span>
       </div>
@@ -97,18 +97,18 @@ export default function MessagingWindowIndicator({
   // accurate remaining minutes (e.g., conversation list). Trust windowOpen in that case.
   const isExpiring = windowOpen && liveMinutes > 0 && liveMinutes < 120 // < 2 hours
   const statusColor = !windowOpen
-    ? 'text-red-600 bg-red-50 dark:bg-red-950/30 border-red-200'
+    ? 'text-destructive bg-destructive/10 dark:bg-destructive/30 border-destructive/30'
     : isExpiring
-      ? 'text-amber-600 bg-amber-50 dark:bg-amber-950/30 border-amber-200'
-      : 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200'
+      ? 'text-warning bg-warning/10 dark:bg-warning/30 border-warning/30'
+      : 'text-success bg-success/10 dark:bg-success/30 border-success/30'
 
-  const barColor = !windowOpen ? 'bg-red-500' : isExpiring ? 'bg-amber-500' : 'bg-emerald-500'
+  const barColor = !windowOpen ? 'bg-destructive' : isExpiring ? 'bg-warning' : 'bg-success'
 
   // Compact mode: just a dot
   if (compact) {
     return (
       <span
-        className={cn('inline-block h-2 w-2 rounded-full', !windowOpen ? 'bg-red-500' : isExpiring ? 'bg-amber-500' : 'bg-emerald-500', className)}
+        className={cn('inline-block h-2 w-2 rounded-full', !windowOpen ? 'bg-destructive' : isExpiring ? 'bg-warning' : 'bg-success', className)}
         title={windowOpen ? `نافذة مفتوحة — ${timeStr} متبقي` : 'نافذة منتهية — يتطلب قالب مدفوع'}
       />
     )

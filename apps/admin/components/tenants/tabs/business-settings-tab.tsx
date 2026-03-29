@@ -168,9 +168,9 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 {/* Declarative Impact Alert */}
-                <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950 dark:border-blue-800 mb-6">
-                    <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">كيف تؤثر إعدادات العمل على التذاكر</h4>
-                    <ul className="list-disc list-inside text-sm text-blue-700 dark:text-blue-300 space-y-1">
+                <div className="p-4 rounded-lg bg-primary/10 border border-primary/30 dark:bg-primary/30 dark:border-primary mb-6">
+                    <h4 className="font-semibold text-primary dark:text-primary mb-2">كيف تؤثر إعدادات العمل على التذاكر</h4>
+                    <ul className="list-disc list-inside text-sm text-primary dark:text-primary space-y-1">
                         <li><strong>مواعيد SLA النهائية:</strong> يتم احتسابها باستخدام ساعات العمل فقط (يتم استبعاد الوقت خارج العمل)</li>
                         <li><strong>العطلات:</strong> يتم تخطيها تلقائياً في حسابات SLA</li>
                         <li><strong>التصعيد التلقائي:</strong> التكوين في علامة تبويب إعدادات التصعيد</li>

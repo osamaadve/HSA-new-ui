@@ -348,7 +348,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                 تعديل الأولوية
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                className="text-red-600"
+                                className="text-destructive"
                                 onClick={() => handleDeletePriority(priority.id)}
                             >
                                 حذف الأولوية

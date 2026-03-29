@@ -192,7 +192,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
                     href={child.href}
                     className={cn(
                       "block text-sm text-muted-foreground transition hover:text-foreground",
-                      activeHref === child.href && "font-semibold text-primary-600",
+                      activeHref === child.href && "font-semibold text-primary",
                     )}
                   >
                     {child.label}
@@ -212,7 +212,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
           disabled={isLoggingOut}
           className={cn(
             "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-            "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+            "text-destructive hover:bg-destructive/10",
             isCollapsed && "justify-center",
             isLoggingOut && "opacity-50 cursor-not-allowed"
           )}
@@ -323,7 +323,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
             disabled={isLoggingOut}
             className={cn(
               "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-              "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+              "text-destructive hover:bg-destructive/10",
               isLoggingOut && "opacity-50 cursor-not-allowed"
             )}
           >

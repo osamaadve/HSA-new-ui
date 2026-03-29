@@ -84,10 +84,10 @@ interface AnalyticsData {
 }
 
 const CHANNEL_LABELS: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
-    whatsapp: { label: "واتساب", icon: <MessageSquare className="h-4 w-4" />, color: "bg-green-500" },
-    messenger: { label: "ماسنجر", icon: <MessageSquare className="h-4 w-4" />, color: "bg-blue-500" },
-    instagram: { label: "انستجرام", icon: <MessageSquare className="h-4 w-4" />, color: "bg-pink-500" },
-    telegram: { label: "تليجرام", icon: <Send className="h-4 w-4" />, color: "bg-sky-500" },
+    whatsapp: { label: "واتساب", icon: <MessageSquare className="h-4 w-4" />, color: "bg-success" },
+    messenger: { label: "ماسنجر", icon: <MessageSquare className="h-4 w-4" />, color: "bg-primary" },
+    instagram: { label: "انستجرام", icon: <MessageSquare className="h-4 w-4" />, color: "bg-primary" },
+    telegram: { label: "تليجرام", icon: <Send className="h-4 w-4" />, color: "bg-primary" },
     email: { label: "بريد إلكتروني", icon: <Mail className="h-4 w-4" />, color: "bg-gray-500" },
 }
 
@@ -212,8 +212,8 @@ export default function BroadcastAnalyticsPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-blue-500/10">
-                                <Send className="h-5 w-5 text-blue-500" />
+                            <div className="p-2 rounded-lg bg-primary/10">
+                                <Send className="h-5 w-5 text-primary" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{overview.total_sent.toLocaleString()}</p>
@@ -226,8 +226,8 @@ export default function BroadcastAnalyticsPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-green-500/10">
-                                <CheckCircle className="h-5 w-5 text-green-500" />
+                            <div className="p-2 rounded-lg bg-success/10">
+                                <CheckCircle className="h-5 w-5 text-success" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{overview.delivery_rate}%</p>
@@ -240,8 +240,8 @@ export default function BroadcastAnalyticsPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-red-500/10">
-                                <XCircle className="h-5 w-5 text-red-500" />
+                            <div className="p-2 rounded-lg bg-destructive/10">
+                                <XCircle className="h-5 w-5 text-destructive" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{overview.failure_rate}%</p>
@@ -267,7 +267,7 @@ export default function BroadcastAnalyticsPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="text-center">
-                            <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
+                            <CheckCircle className="h-8 w-8 mx-auto mb-2 text-success" />
                             <p className="text-3xl font-bold">{overview.total_delivered.toLocaleString()}</p>
                             <p className="text-sm text-muted-foreground">تم التسليم</p>
                         </div>
@@ -277,7 +277,7 @@ export default function BroadcastAnalyticsPage() {
                 <Card>
                     <CardContent className="pt-6">
                         <div className="text-center">
-                            <Eye className="h-8 w-8 mx-auto mb-2 text-blue-500" />
+                            <Eye className="h-8 w-8 mx-auto mb-2 text-primary" />
                             <p className="text-3xl font-bold">{overview.total_read.toLocaleString()}</p>
                             <p className="text-sm text-muted-foreground">تمت القراءة ({overview.read_rate}%)</p>
                         </div>
@@ -435,18 +435,18 @@ export default function BroadcastAnalyticsPage() {
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
-                                                <CheckCircle className="h-4 w-4 text-green-500" />
+                                                <CheckCircle className="h-4 w-4 text-success" />
                                                 {broadcast.delivered_count.toLocaleString()}
                                             </div>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
                                                 {broadcast.delivery_rate >= 90 ? (
-                                                    <TrendingUp className="h-4 w-4 text-green-500" />
+                                                    <TrendingUp className="h-4 w-4 text-success" />
                                                 ) : broadcast.delivery_rate >= 70 ? (
-                                                    <TrendingUp className="h-4 w-4 text-yellow-500" />
+                                                    <TrendingUp className="h-4 w-4 text-warning" />
                                                 ) : (
-                                                    <TrendingDown className="h-4 w-4 text-red-500" />
+                                                    <TrendingDown className="h-4 w-4 text-destructive" />
                                                 )}
                                                 <span className="font-medium">{broadcast.delivery_rate}%</span>
                                             </div>

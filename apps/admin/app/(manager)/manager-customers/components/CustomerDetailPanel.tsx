@@ -307,12 +307,12 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                     <p className="font-bold text-base">{detailData.templateStats.total_messages}</p>
                     <p className="text-muted-foreground">إجمالي</p>
                   </div>
-                  <div className="p-2 rounded bg-green-50 dark:bg-green-950/30 text-center">
-                    <p className="font-bold text-base text-green-600">{detailData.templateStats.delivered_count}</p>
+                  <div className="p-2 rounded bg-success/10 dark:bg-success/30 text-center">
+                    <p className="font-bold text-base text-success">{detailData.templateStats.delivered_count}</p>
                     <p className="text-muted-foreground">مُسلّم</p>
                   </div>
-                  <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 text-center">
-                    <p className="font-bold text-base text-amber-600">{detailData.templateStats.marketing_messages}</p>
+                  <div className="p-2 rounded bg-warning/10 dark:bg-warning/30 text-center">
+                    <p className="font-bold text-base text-warning">{detailData.templateStats.marketing_messages}</p>
                     <p className="text-muted-foreground">تسويقي</p>
                   </div>
                 </div>
@@ -352,12 +352,12 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   القوائم
                 </h3>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between p-2 rounded bg-blue-50 dark:bg-blue-950/20 text-sm">
+                  <div className="flex items-center justify-between p-2 rounded bg-primary/10 dark:bg-primary/30 text-sm">
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                       <span>{customer.recognized_list_name}</span>
                     </div>
-                    <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-300">معتمد</Badge>
+                    <Badge variant="outline" className="text-[10px] text-primary border-primary/30">معتمد</Badge>
                   </div>
                 </div>
               </div>

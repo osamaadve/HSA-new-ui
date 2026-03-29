@@ -92,11 +92,11 @@ const PROVIDER_LABELS: Record<string, string> = {
 }
 
 const PROVIDER_COLORS: Record<string, string> = {
-    gemini: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    groq: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-    openai: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    anthropic: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    embedding: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+    gemini: "bg-primary/10 text-primary",
+    groq: "bg-warning/10 text-warning",
+    openai: "bg-success/10 text-success",
+    anthropic: "bg-accent/10 text-accent",
+    embedding: "bg-muted text-muted-foreground",
 }
 
 export function GlobalCredentialsTab() {
@@ -310,8 +310,11 @@ export function GlobalCredentialsTab() {
                 <CardHeader>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600">
-                                <Key className="h-6 w-6 text-white" />
+                            <div
+                                className="p-2 rounded-lg"
+                                style={{ background: 'linear-gradient(135deg, var(--brand-gradient-from, hsl(38 92% 50%)), var(--brand-gradient-to, hsl(25 95% 53%)))' }}
+                            >
+                                <Key className="h-6 w-6 text-primary-foreground" />
                             </div>
                             <div>
                                 <CardTitle>مفاتيح API العامة للمنصة</CardTitle>
@@ -378,25 +381,25 @@ export function GlobalCredentialsTab() {
                                 <div className="flex items-center gap-2 text-sm">
                                     {credential.cooldownUntil && new Date(credential.cooldownUntil) > new Date() ? (
                                         <>
-                                            <AlertCircle className="h-4 w-4 text-orange-500" />
-                                            <span className="text-orange-600">في فترة تهدئة</span>
+                                            <AlertCircle className="h-4 w-4 text-warning" />
+                                            <span className="text-warning">في فترة تهدئة</span>
                                         </>
                                     ) : credential.failureCount > 0 ? (
                                         <>
-                                            <XCircle className="h-4 w-4 text-red-500" />
-                                            <span className="text-red-600">
+                                            <XCircle className="h-4 w-4 text-destructive" />
+                                            <span className="text-destructive">
                                                 {credential.failureCount} أخطاء
                                             </span>
                                         </>
                                     ) : credential.lastUsedAt ? (
                                         <>
-                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                            <span className="text-green-600">يعمل</span>
+                                            <CheckCircle2 className="h-4 w-4 text-success" />
+                                            <span className="text-success">يعمل</span>
                                         </>
                                     ) : (
                                         <>
-                                            <AlertCircle className="h-4 w-4 text-yellow-500" />
-                                            <span className="text-yellow-600">لم يُستخدم بعد</span>
+                                            <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                                            <span className="text-muted-foreground">لم يُستخدم بعد</span>
                                         </>
                                     )}
                                 </div>
@@ -450,7 +453,7 @@ export function GlobalCredentialsTab() {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                         onClick={() => {
                                             setSelectedCredential(credential)
                                             setDeleteDialogOpen(true)
@@ -649,7 +652,7 @@ export function GlobalCredentialsTab() {
                         <AlertDialogCancel>إلغاء</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleDeleteCredential}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
                             {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
                             حذف

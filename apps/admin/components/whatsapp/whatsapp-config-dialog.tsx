@@ -280,7 +280,7 @@ export function WhatsAppConfigDialog({
                                 {loading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : sessionStatus?.isConnected ? (
-                                    <Badge variant="default" className="bg-green-500">
+                                    <Badge variant="default" className="bg-success">
                                         <CheckCircle2 className="h-3 w-3 ml-1" />
                                         متصل
                                     </Badge>
@@ -307,8 +307,8 @@ export function WhatsAppConfigDialog({
                         </div>
 
                         {sessionStatus?.isConnected && sessionStatus.phoneNumber && (
-                            <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
-                                <p className="text-sm text-green-700 dark:text-green-300">
+                            <div className="p-3 bg-success/5 dark:bg-success/10 rounded-lg border border-success/20">
+                                <p className="text-sm text-success">
                                     <span className="font-medium">الرقم المتصل:</span>{" "}
                                     <span dir="ltr">{sessionStatus.phoneNumber}</span>
                                 </p>
@@ -317,14 +317,14 @@ export function WhatsAppConfigDialog({
 
                         {/* Meta Cloud Status */}
                         {sessionStatus?.providerType === 'meta_cloud' && (
-                            <div className="p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                            <div className="p-4 bg-success/5 dark:bg-success/10 rounded-lg border border-success/20">
                                 <div className="flex items-start gap-3">
-                                    <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400 mt-0.5" />
+                                    <CheckCircle className="h-5 w-5 text-success mt-0.5" />
                                     <div className="space-y-1">
-                                        <p className="text-sm font-medium text-green-900 dark:text-green-100">
+                                        <p className="text-sm font-medium text-success">
                                             Meta Cloud API متصل دائماً
                                         </p>
-                                        <p className="text-xs text-green-700 dark:text-green-300">
+                                        <p className="text-xs text-success/80">
                                             لا حاجة لمسح QR. تأكد من صحة بيانات الاعتماد في الإعدادات.
                                         </p>
                                     </div>

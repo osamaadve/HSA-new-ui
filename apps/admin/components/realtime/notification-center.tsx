@@ -61,27 +61,27 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
   const getPriorityStyles = (priority: string) => {
     const styles: Record<string, { bg: string; text: string; border: string; glow: string }> = {
       low: { 
-        bg: 'bg-green-500/10', 
-        text: 'text-green-600 dark:text-green-400', 
-        border: 'border-green-500/20',
+        bg: 'bg-success/10', 
+        text: 'text-success', 
+        border: 'border-success/20',
         glow: ''
       },
       medium: { 
-        bg: 'bg-yellow-500/10', 
-        text: 'text-yellow-600 dark:text-yellow-400', 
-        border: 'border-yellow-500/20',
+        bg: 'bg-warning/10', 
+        text: 'text-warning dark:text-warning', 
+        border: 'border-warning/20',
         glow: ''
       },
       high: { 
-        bg: 'bg-orange-500/10', 
-        text: 'text-orange-600 dark:text-orange-400', 
-        border: 'border-orange-500/20',
+        bg: 'bg-warning/10', 
+        text: 'text-warning dark:text-warning', 
+        border: 'border-warning/20',
         glow: 'shadow-orange-500/20'
       },
       urgent: { 
-        bg: 'bg-red-500/10', 
-        text: 'text-red-600 dark:text-red-400', 
-        border: 'border-red-500/20',
+        bg: 'bg-destructive/10', 
+        text: 'text-destructive', 
+        border: 'border-destructive/20',
         glow: 'shadow-red-500/30 shadow-lg'
       }
     }

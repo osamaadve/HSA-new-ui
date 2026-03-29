@@ -644,7 +644,7 @@ export default function TeamsPage() {
                 <div className="border rounded-lg p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-orange-500" />
+                      <Calendar className="h-4 w-4 text-warning" />
                       <Label>عطلات الفريق الإضافية</Label>
                     </div>
                     <Badge variant="outline">{createForm.holidays.length} عطلة</Badge>

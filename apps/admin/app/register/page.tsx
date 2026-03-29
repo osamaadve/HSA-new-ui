@@ -202,8 +202,8 @@ export default function RegisterPage() {
 
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
-                <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-destructive/10 mb-4">
+                <svg className="h-6 w-6 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
@@ -271,22 +271,22 @@ export default function RegisterPage() {
 
         {/* Invitation Info */}
         {invitationInfo.tenant && (
-          <Card className="border-green-500/30 bg-green-500/10 shadow-lg shadow-green-500/10">
+          <Card className="border-success/30 bg-success/10 shadow-lg shadow-green-500/10">
             <CardContent className="pt-4">
               <div className="flex items-center gap-3">
                 <div className="flex-shrink-0">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-500/20">
-                    <svg className="h-5 w-5 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-success/20">
+                    <svg className="h-5 w-5 text-success dark:text-success" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
                   </div>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-green-700 dark:text-green-300">
+                  <p className="text-sm font-semibold text-success dark:text-success">
                     Valid invitation for {invitationInfo.tenant.name}
                   </p>
                   {invitationInfo.role && (
-                    <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                    <p className="text-xs text-success dark:text-success mt-1">
                       Role: <Badge variant="secondary" className="ml-1">{invitationInfo.role}</Badge>
                     </p>
                   )}
@@ -354,20 +354,20 @@ export default function RegisterPage() {
                     Password Requirements:
                   </div>
                   <div className="space-y-1">
-                    <div className={`flex items-center gap-2 text-xs ${password.length >= 8 ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center gap-2 text-xs ${password.length >= 8 ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>At least 8 characters</span>
                     </div>
-                    <div className={`flex items-center gap-2 text-xs ${/[A-Z]/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center gap-2 text-xs ${/[A-Z]/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>One uppercase letter</span>
                     </div>
-                    <div className={`flex items-center gap-2 text-xs ${/[a-z]/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/[a-z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center gap-2 text-xs ${/[a-z]/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>One lowercase letter</span>
                     </div>
-                    <div className={`flex items-center gap-2 text-xs ${/\d/.test(password) ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/\d/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center gap-2 text-xs ${/\d/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-1.5 h-1.5 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
                       <span>One number</span>
                     </div>
                   </div>
