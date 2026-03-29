@@ -142,7 +142,7 @@ export function SlaAlertsWidget({
                                 onClick={onViewBreached}
                             >
                                 عرض التذاكر المتأخرة
-                                <ChevronRight className="h-4 w-4 mr-2" />
+                                <ChevronRight className="h-4 w-4 me-2" />
                             </Button>
                         )}
                     </>

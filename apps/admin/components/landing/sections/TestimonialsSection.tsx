@@ -33,12 +33,12 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                         {items.map((item, index) => (
                             <article
                                 key={index}
-                                className={`lp-card p-8 text-right relative lp-animate ${getAnimationDelay(index)}`}
+                                className={`lp-card p-8 text-end relative lp-animate ${getAnimationDelay(index)}`}
                                 aria-label={`شهادة من ${item.name}`}
                             >
                                 {/* Quote mark */}
                                 <div
-                                    className="absolute top-4 left-4 text-5xl font-serif leading-none lp-gradient-text"
+                                    className="absolute top-4 start-4 text-5xl font-serif leading-none lp-gradient-text"
                                     style={{
                                         backgroundImage: `linear-gradient(135deg, ${primary}40, ${secondary}40)`,
                                     }}
@@ -78,7 +78,7 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                     <div>
                                         <div className="font-bold text-foreground">{item.name}</div>
                                         {item.role && (
-                                            <div className="text-sm text-gray-400">{item.role}</div>
+                                            <div className="text-sm text-muted-foreground">{item.role}</div>
                                         )}
                                     </div>
                                 </div>

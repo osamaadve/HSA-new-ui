@@ -97,13 +97,13 @@ export function ContactTierManager(props: ContactTierManagerProps) {
         {currentTier === 'anonymous' && (
           <Button size="sm" variant="outline" onClick={handleRecognize} disabled={isLoading}>
             {isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowUp className="h-3 w-3" />}
-            <span className="mr-1">اعتماد</span>
+            <span className="me-1">اعتماد</span>
           </Button>
         )}
         {currentTier === 'recognized' && (
           <Button size="sm" variant="ghost" onClick={() => setConfirmUnrecognize(true)} disabled={isLoading}>
             {isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowDown className="h-3 w-3" />}
-            <span className="mr-1">إلغاء الاعتماد</span>
+            <span className="me-1">إلغاء الاعتماد</span>
           </Button>
         )}
 
@@ -119,7 +119,7 @@ export function ContactTierManager(props: ContactTierManagerProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>إلغاء</AlertDialogCancel>
               <AlertDialogAction onClick={handleUnrecognize} disabled={isLoading}>
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : null}
+                {isLoading ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : null}
                 تأكيد
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -212,7 +212,7 @@ export function ContactTierManager(props: ContactTierManagerProps) {
         {currentTier === 'anonymous' && (
           <>
             <Button size="sm" onClick={handleRecognize} disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <UserCheck className="h-4 w-4 ml-2" />}
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : <UserCheck className="h-4 w-4 ms-2" />}
               اعتماد العميل
             </Button>
           </>
@@ -241,7 +241,7 @@ export function ContactTierManager(props: ContactTierManagerProps) {
           <AlertDialogFooter>
             <AlertDialogCancel>إلغاء</AlertDialogCancel>
             <AlertDialogAction onClick={handleUnrecognize} disabled={isLoading}>
-              {isLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : null}
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : null}
               تأكيد الإلغاء
             </AlertDialogAction>
           </AlertDialogFooter>

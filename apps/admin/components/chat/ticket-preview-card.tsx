@@ -272,7 +272,7 @@ export function TicketPreviewCard({
           <Badge variant={wasReanalyzed ? "default" : "secondary"} className="gap-1">
             <Tag className="h-3 w-3" />
             {currentCategory.category_name} → {currentCategory.subcategory_name}
-            {wasReanalyzed && <span className="mr-1 text-[10px]">(محدّث)</span>}
+            {wasReanalyzed && <span className="me-1 text-[10px]">(محدّث)</span>}
           </Badge>
           {currentCategory.priority_name && (
             <Badge variant="outline" className="gap-1">

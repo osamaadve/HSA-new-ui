@@ -159,7 +159,7 @@ export function DataTable<T extends Record<string, unknown>>({
               ? Array.from({ length: 5 }).map((_, index) => (
                   <tr key={`skeleton-${index}`} className="border-b border-border/70">
                     <td colSpan={columns.length + (selection ? 1 : 0)} className="px-4 py-6">
-                      <div className="h-4 w-3/4 skeleton rounded" />
+                      <div className="h-4 w-3/4 skeleton" />
                     </td>
                   </tr>
                 ))
@@ -220,7 +220,7 @@ export function DataTable<T extends Record<string, unknown>>({
       <div className="space-y-3 p-4 lg:hidden">
         {loading
           ? Array.from({ length: 3 }).map((_, index) => (
-              <div key={`mobile-skeleton-${index}`} className="h-24 skeleton rounded-xl" />
+              <div key={`mobile-skeleton-${index}`} className="h-24 skeleton" />
             ))
           : data.map((row, rowIndex) => {
               const rowId = getRowId(row, rowIndex)

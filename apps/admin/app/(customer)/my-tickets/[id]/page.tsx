@@ -396,7 +396,7 @@ export default function CustomerTicketDetailPage() {
                                             }
                                         }}
                                     >
-                                        {reopening ? <RefreshCw className="ml-1 h-3 w-3 animate-spin" /> : <RefreshCw className="ml-1 h-3 w-3" />}
+                                        {reopening ? <RefreshCw className="ms-1 h-3 w-3 animate-spin" /> : <RefreshCw className="ms-1 h-3 w-3" />}
                                         إعادة فتح التذكرة - المشكلة قائمة
                                     </Button>
                                 </div>
@@ -445,7 +445,7 @@ export default function CustomerTicketDetailPage() {
 
             {/* Floating Reply - BLOCKED when evaluation needed */}
             {ticket.status !== 'closed' && (
-                <div className="fixed bottom-0 left-0 right-0 bg-background border-t border-border shadow-card-soft z-50">
+                <div className="fixed bottom-0 start-0 end-0 bg-background border-t border-border shadow-card-soft z-50">
                     <div className="max-w-7xl mx-auto px-4 py-2.5">
                         {needsEvaluation ? (
                             <div className="flex items-center justify-center gap-2 py-2 text-warning dark:text-warning bg-warning/10 dark:bg-warning/30 rounded px-3">
@@ -473,7 +473,7 @@ export default function CustomerTicketDetailPage() {
                                 <Button type="submit" disabled={sending || !replyContent.trim()} size="sm" className="h-9">
                                     {sending ? 'إرسال...' : (
                                         <>
-                                            <Send className="ml-1 h-3 w-3" />
+                                            <Send className="ms-1 h-3 w-3" />
                                             إرسال
                                         </>
                                     )}
@@ -485,7 +485,7 @@ export default function CustomerTicketDetailPage() {
             )}
 
             {ticket.status === 'closed' && (
-                <div className="fixed bottom-0 left-0 right-0 bg-muted border-t border-border z-50">
+                <div className="fixed bottom-0 start-0 end-0 bg-muted border-t border-border z-50">
                     <div className="max-w-7xl mx-auto px-4 py-2 text-center text-xs text-muted-foreground">
                         التذكرة مغلقة
                     </div>

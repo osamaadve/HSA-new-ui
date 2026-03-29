@@ -685,7 +685,7 @@ export default function NewTicketPage() {
                             'جارٍ الإرسال...'
                         ) : (
                             <>
-                                <Send className="ml-1 h-3.5 w-3.5" />
+                                <Send className="ms-1 h-3.5 w-3.5" />
                                 إرسال الطلب
                             </>
                         )}

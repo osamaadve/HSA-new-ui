@@ -98,7 +98,7 @@ export default function AIAlertsBadge({
       {count > 0 && (
         <Badge
           variant="destructive"
-          className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] px-1 text-[10px] flex items-center justify-center"
+          className="absolute -top-1.5 -end-1.5 h-4 min-w-[16px] px-1 text-[10px] flex items-center justify-center"
         >
           {count > 99 ? '99+' : count}
         </Badge>

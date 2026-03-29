@@ -121,7 +121,7 @@ export function AdvancedFilters({
                     <Filter className="h-4 w-4" />
                     فلاتر متقدمة
                     {activeFilterCount > 0 && (
-                        <Badge variant="secondary" className="mr-1 px-1.5 py-0 h-5 min-w-[20px]">
+                        <Badge variant="secondary" className="me-1 px-1.5 py-0 h-5 min-w-[20px]">
                             {activeFilterCount}
                         </Badge>
                     )}
@@ -135,7 +135,7 @@ export function AdvancedFilters({
                         onClick={onClearAll}
                         className="text-muted-foreground hover:text-foreground"
                     >
-                        <X className="h-4 w-4 ml-1" />
+                        <X className="h-4 w-4 ms-1" />
                         مسح الكل
                     </Button>
                 )}
@@ -150,7 +150,7 @@ export function AdvancedFilters({
                             <Badge
                                 key={status}
                                 variant="secondary"
-                                className="gap-1 pr-1"
+                                className="gap-1 pe-1"
                             >
                                 <span className={cn('h-2 w-2 rounded-full', option.color)} />
                                 {option.label}
@@ -168,7 +168,7 @@ export function AdvancedFilters({
                             <Badge
                                 key={priority}
                                 variant="secondary"
-                                className="gap-1 pr-1"
+                                className="gap-1 pe-1"
                             >
                                 <span className={cn('h-2 w-2 rounded-full', option.color)} />
                                 {option.label}
@@ -181,7 +181,7 @@ export function AdvancedFilters({
                     })}
 
                     {hasAssignee && (
-                        <Badge variant="secondary" className="gap-1 pr-1">
+                        <Badge variant="secondary" className="gap-1 pe-1">
                             <User className="h-3 w-3" />
                             {selectedAgentName}
                             <X
@@ -228,7 +228,7 @@ export function AdvancedFilters({
                                                     >
                                                         <div
                                                             className={cn(
-                                                                'ml-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                                                                'ms-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
                                                                 selectedStatuses.includes(option.value)
                                                                     ? 'bg-primary text-primary-foreground'
                                                                     : 'opacity-50 [&_svg]:invisible'
@@ -244,7 +244,7 @@ export function AdvancedFilters({
                                                                 <path d="M5 13l4 4L19 7" />
                                                             </svg>
                                                         </div>
-                                                        <span className={cn('h-2 w-2 rounded-full ml-2', option.color)} />
+                                                        <span className={cn('h-2 w-2 rounded-full ms-2', option.color)} />
                                                         <span>{option.label}</span>
                                                     </CommandItem>
                                                 ))}
@@ -299,7 +299,7 @@ export function AdvancedFilters({
                                                     >
                                                         <div
                                                             className={cn(
-                                                                'ml-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                                                                'ms-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
                                                                 selectedPriorities.includes(option.value)
                                                                     ? 'bg-primary text-primary-foreground'
                                                                     : 'opacity-50 [&_svg]:invisible'
@@ -315,7 +315,7 @@ export function AdvancedFilters({
                                                                 <path d="M5 13l4 4L19 7" />
                                                             </svg>
                                                         </div>
-                                                        <span className={cn('h-2 w-2 rounded-full ml-2', option.color)} />
+                                                        <span className={cn('h-2 w-2 rounded-full ms-2', option.color)} />
                                                         <span>{option.label}</span>
                                                     </CommandItem>
                                                 ))}
@@ -369,7 +369,7 @@ export function AdvancedFilters({
                                                     >
                                                         <div
                                                             className={cn(
-                                                                'ml-2 flex h-4 w-4 items-center justify-center rounded-full border',
+                                                                'ms-2 flex h-4 w-4 items-center justify-center rounded-full border',
                                                                 !selectedAgent
                                                                     ? 'bg-primary border-primary'
                                                                     : 'border-input'
@@ -389,7 +389,7 @@ export function AdvancedFilters({
                                                         >
                                                             <div
                                                                 className={cn(
-                                                                    'ml-2 flex h-4 w-4 items-center justify-center rounded-full border',
+                                                                    'ms-2 flex h-4 w-4 items-center justify-center rounded-full border',
                                                                     selectedAgent === agent.id
                                                                         ? 'bg-primary border-primary'
                                                                         : 'border-input'
@@ -399,7 +399,7 @@ export function AdvancedFilters({
                                                                     <div className="h-2 w-2 rounded-full bg-card text-card-foreground" />
                                                                 )}
                                                             </div>
-                                                            <User className="h-4 w-4 ml-2 text-muted-foreground" />
+                                                            <User className="h-4 w-4 ms-2 text-muted-foreground" />
                                                             <div className="flex flex-col">
                                                                 <span>{agent.name}</span>
                                                                 {agent.email && (

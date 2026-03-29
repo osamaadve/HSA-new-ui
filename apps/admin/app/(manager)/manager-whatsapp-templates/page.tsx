@@ -305,12 +305,12 @@ export default function WhatsAppTemplatesPage() {
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="بحث بالاسم أو المحتوى..."
-            className="pr-9"
+            className="pe-9"
           />
         </div>
         <Select value={statusFilter} onValueChange={v => setStatusFilter(v as FilterStatus)}>
@@ -628,7 +628,7 @@ function TemplateDetailDialog({ template, open, onOpenChange, usageStats, loadin
                   <Badge key={i} variant="secondary" className="text-xs font-mono">
                     {`{{${i + 1}}}`}
                     {template.example_values?.[i] && (
-                      <span className="mr-1 text-muted-foreground">
+                      <span className="me-1 text-muted-foreground">
                         = {template.example_values[i]}
                       </span>
                     )}

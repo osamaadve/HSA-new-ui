@@ -281,17 +281,17 @@ export function WhatsAppConfigDialog({
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : sessionStatus?.isConnected ? (
                                     <Badge variant="default" className="bg-success">
-                                        <CheckCircle2 className="h-3 w-3 ml-1" />
+                                        <CheckCircle2 className="h-3 w-3 ms-1" />
                                         متصل
                                     </Badge>
                                 ) : sessionStatus?.needsQrScan ? (
                                     <Badge variant="secondary">
-                                        <QrCode className="h-3 w-3 ml-1" />
+                                        <QrCode className="h-3 w-3 ms-1" />
                                         في انتظار المسح
                                     </Badge>
                                 ) : (
                                     <Badge variant="destructive">
-                                        <XCircle className="h-3 w-3 ml-1" />
+                                        <XCircle className="h-3 w-3 ms-1" />
                                         غير متصل
                                     </Badge>
                                 )}
@@ -368,7 +368,7 @@ export function WhatsAppConfigDialog({
                                     </div>
                                 )}
                                 <Button variant="outline" size="sm" onClick={fetchQrCode} disabled={qrLoading}>
-                                    <RefreshCw className={`h-4 w-4 ml-2 ${qrLoading ? "animate-spin" : ""}`} />
+                                    <RefreshCw className={`h-4 w-4 ms-2 ${qrLoading ? "animate-spin" : ""}`} />
                                     تحديث الرمز
                                 </Button>
                             </div>
@@ -527,7 +527,7 @@ export function WhatsAppConfigDialog({
                                 </div>
 
                                 <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                     حفظ الإعدادات
                                 </Button>
                             </div>

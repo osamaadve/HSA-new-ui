@@ -125,7 +125,7 @@ export function AgentLeaderboard({ agents, topPerformers, className }: AgentLead
                                 </div>
 
                                 {/* Stats */}
-                                <div className="text-left">
+                                <div className="text-start">
                                     <div className={cn(
                                         "text-lg font-bold",
                                         index === 0 ? "text-warning dark:text-warning" : "text-foreground"

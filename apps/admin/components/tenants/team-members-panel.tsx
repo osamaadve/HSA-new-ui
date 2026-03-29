@@ -180,7 +180,7 @@ export function TeamMembersPanel({
             />
 
             {/* Panel */}
-            <div className="fixed right-0 top-0 h-full w-full max-w-lg bg-background border-l shadow-xl z-50 flex flex-col">
+            <div className="fixed end-0 top-0 h-full w-full max-w-lg bg-background border-s shadow-elevated z-50 flex flex-col">
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b">
                     <div className="flex items-center gap-3">
@@ -219,12 +219,12 @@ export function TeamMembersPanel({
                                 size="sm"
                                 onClick={handleBulkRemove}
                             >
-                                <UserMinus className="h-4 w-4 ml-1" />
+                                <UserMinus className="h-4 w-4 ms-1" />
                                 إزالة
                             </Button>
                         )}
                         <Button size="sm" onClick={() => setAddModalOpen(true)}>
-                            <Plus className="h-4 w-4 ml-1" />
+                            <Plus className="h-4 w-4 ms-1" />
                             إضافة أعضاء
                         </Button>
                     </div>
@@ -244,7 +244,7 @@ export function TeamMembersPanel({
                                 لا يوجد أعضاء في هذا الفريق حتى الآن.
                             </p>
                             <Button onClick={() => setAddModalOpen(true)}>
-                                <Plus className="h-4 w-4 ml-2" />
+                                <Plus className="h-4 w-4 ms-2" />
                                 إضافة أعضاء
                             </Button>
                         </div>
@@ -272,7 +272,7 @@ export function TeamMembersPanel({
                                                 </AvatarFallback>
                                             </Avatar>
                                             <span
-                                                className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-background ${getStatusColor(member.status)}`}
+                                                className={`absolute bottom-0 end-0 h-3 w-3 rounded-full border-2 border-background ${getStatusColor(member.status)}`}
                                             />
                                         </div>
 

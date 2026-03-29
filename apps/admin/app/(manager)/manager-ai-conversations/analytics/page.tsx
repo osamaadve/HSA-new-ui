@@ -76,9 +76,9 @@ const platformConfig: Record<string, {
   },
   tiktok: {
     icon: Music2,
-    color: 'text-foreground dark:text-gray-100',
+    color: 'text-foreground dark:text-muted-foreground/50',
     bgColor: 'bg-background /30',
-    barColor: 'bg-gray-700',
+    barColor: 'bg-foreground/70',
     label: 'تيك توك',
   },
 }
@@ -150,12 +150,12 @@ export default function AIConversationAnalyticsPage() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             </Link>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+            <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
               <BarChart3 className="h-8 w-8 text-primary" />
               تحليلات محادثات الذكاء الاصطناعي
             </h1>
           </div>
-          <p className="text-muted-foreground mt-1 mr-12">
+          <p className="text-muted-foreground mt-1 me-12">
             نظرة شاملة على أداء المساعد الذكي عبر جميع المنصات
           </p>
         </div>
@@ -188,7 +188,7 @@ export default function AIConversationAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">إجمالي المحادثات</p>
-                <p className="text-3xl font-bold text-primary mt-1">
+                <p className="text-3xl font-heading font-bold text-primary mt-1">
                   {analytics?.total_conversations || 0}
                 </p>
               </div>
@@ -202,7 +202,7 @@ export default function AIConversationAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">إجمالي الرسائل</p>
-                <p className="text-3xl font-bold text-success mt-1">
+                <p className="text-3xl font-heading font-bold text-success mt-1">
                   {analytics?.total_messages || 0}
                 </p>
               </div>
@@ -216,7 +216,7 @@ export default function AIConversationAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">جلسات نشطة الآن</p>
-                <p className="text-3xl font-bold text-warning mt-1">
+                <p className="text-3xl font-heading font-bold text-warning mt-1">
                   {analytics?.active_sessions || 0}
                 </p>
               </div>
@@ -230,7 +230,7 @@ export default function AIConversationAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">متوسط الرسائل/جلسة</p>
-                <p className="text-3xl font-bold text-primary mt-1">
+                <p className="text-3xl font-heading font-bold text-primary mt-1">
                   {analytics?.avg_messages_per_session || 0}
                 </p>
               </div>

@@ -312,7 +312,7 @@ export default function ManagerProductsPage() {
                             setSelectedProduct(row.original)
                             setEditProductModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -323,7 +323,7 @@ export default function ManagerProductsPage() {
                                 setDeleteProductDialogOpen(true)
                             }}
                         >
-                            <Trash2 className="ml-2 h-4 w-4" />
+                            <Trash2 className="ms-2 h-4 w-4" />
                             حذف
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -402,7 +402,7 @@ export default function ManagerProductsPage() {
                             setSelectedCategory(row.original)
                             setEditCategoryModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -413,7 +413,7 @@ export default function ManagerProductsPage() {
                                 setDeleteCategoryDialogOpen(true)
                             }}
                         >
-                            <Trash2 className="ml-2 h-4 w-4" />
+                            <Trash2 className="ms-2 h-4 w-4" />
                             حذف
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -462,7 +462,7 @@ export default function ManagerProductsPage() {
                                 />
                                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                                     <SelectTrigger className="w-[200px]">
-                                        <Filter className="h-4 w-4 ml-2" />
+                                        <Filter className="h-4 w-4 ms-2" />
                                         <SelectValue placeholder="الفئة" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -476,7 +476,7 @@ export default function ManagerProductsPage() {
                                 </Select>
                                 <div className="flex-1" />
                                 <Button onClick={() => setCreateProductModalOpen(true)}>
-                                    <Plus className="ml-2 h-4 w-4" />
+                                    <Plus className="ms-2 h-4 w-4" />
                                     إضافة منتج
                                 </Button>
                             </div>
@@ -492,7 +492,7 @@ export default function ManagerProductsPage() {
                             <div className="flex items-center gap-4">
                                 <div className="flex-1" />
                                 <Button onClick={() => setCreateCategoryModalOpen(true)}>
-                                    <Plus className="ml-2 h-4 w-4" />
+                                    <Plus className="ms-2 h-4 w-4" />
                                     إضافة فئة
                                 </Button>
                             </div>

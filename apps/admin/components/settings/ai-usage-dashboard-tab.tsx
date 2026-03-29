@@ -339,7 +339,7 @@ export function AIUsageDashboardTab() {
                     </div>
                 </div>
                 <Button variant="outline" onClick={refreshAll} disabled={loadingStats}>
-                    <RefreshCw className={`h-4 w-4 ml-2 ${loadingStats ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`h-4 w-4 ms-2 ${loadingStats ? "animate-spin" : ""}`} />
                     تحديث
                 </Button>
             </div>
@@ -523,7 +523,7 @@ export function AIUsageDashboardTab() {
                                             ) : (
                                                 <span className="font-medium">{w.tenantName}</span>
                                             )}
-                                            <span className="text-xs text-muted-foreground mr-2">
+                                            <span className="text-xs text-muted-foreground me-2">
                                                 ({WARNING_TYPE_LABELS[w.warningType] || w.warningType})
                                             </span>
                                         </div>
@@ -579,12 +579,12 @@ export function AIUsageDashboardTab() {
                     {/* Filters */}
                     <div className="flex flex-wrap items-center gap-3 pt-3">
                         <div className="relative flex-1 min-w-[200px] max-w-sm">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث بالاسم أو النطاق الفرعي..."
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setPage(0) }}
-                                className="pr-9"
+                                className="pe-9"
                             />
                         </div>
                         <Select value={filterTier} onValueChange={(v) => { setFilterTier(v); setPage(0) }}>
@@ -627,7 +627,7 @@ export function AIUsageDashboardTab() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="text-right min-w-[180px]">
+                                            <TableHead className="text-end min-w-[180px]">
                                                 <button className="flex items-center gap-1" onClick={() => handleSort("name")}>
                                                     المستأجر <SortIcon field="name" />
                                                 </button>
@@ -732,7 +732,7 @@ export function AIUsageDashboardTab() {
                                                             <TooltipTrigger>
                                                                 <span className="font-mono text-xs">{formatNumber(t.totalMessagesAllTime)}</span>
                                                             </TooltipTrigger>
-                                                            <TooltipContent side="right" className="text-right">
+                                                            <TooltipContent side="right" className="text-end">
                                                                 <div className="space-y-1">
                                                                     <div>رسائل: {formatNumber(t.totalMessagesAllTime)}</div>
                                                                     <div>توكنات: {formatNumber(t.totalTokensAllTime)}</div>

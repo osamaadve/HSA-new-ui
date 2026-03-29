@@ -222,7 +222,7 @@ export default function ManagerTeamPage() {
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">إدارة الفريق</h1>
+                    <h1 className="text-3xl font-heading font-bold tracking-tight">إدارة الفريق</h1>
                     <p className="text-muted-foreground">
                         {members.length} عضو • {stats.online} متصل • {stats.totalResolved} تذكرة محلولة اليوم
                     </p>
@@ -303,12 +303,12 @@ export default function ManagerTeamPage() {
                 <CardContent className="p-4">
                     <div className="flex flex-wrap items-center gap-4">
                         <div className="relative flex-1 min-w-[200px]">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث عن عضو..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                                className="pe-10"
                             />
                         </div>
 
@@ -358,7 +358,7 @@ export default function ManagerTeamPage() {
                                         key={key}
                                         onClick={() => setSelectedStatus(key)}
                                     >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', config.color)} />
+                                        <span className={cn('me-2 h-2 w-2 rounded-full', config.color)} />
                                         {config.label}
                                     </DropdownMenuItem>
                                 ))}
@@ -384,7 +384,7 @@ export default function ManagerTeamPage() {
                                         key={key}
                                         onClick={() => setSelectedWorkload(key)}
                                     >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', level.color)} />
+                                        <span className={cn('me-2 h-2 w-2 rounded-full', level.color)} />
                                         {level.label}
                                     </DropdownMenuItem>
                                 ))}
@@ -452,7 +452,7 @@ export default function ManagerTeamPage() {
                                             <CardContent className="p-5">
                                                 {/* Status indicator */}
                                                 <div className={cn(
-                                                    'absolute left-0 top-0 h-full w-1',
+                                                    'absolute start-0 top-0 h-full w-1',
                                                     statusCfg.color
                                                 )} />
 
@@ -467,7 +467,7 @@ export default function ManagerTeamPage() {
                                                                 </AvatarFallback>
                                                             </Avatar>
                                                             <span className={cn(
-                                                                'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
+                                                                'absolute -bottom-0.5 -end-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
                                                                 statusCfg.color
                                                             )}>
                                                                 <StatusIcon className="h-2.5 w-2.5 text-primary-foreground" />
@@ -491,15 +491,15 @@ export default function ManagerTeamPage() {
                                                             <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem onClick={() => setSelectedMember(member)}>
-                                                                <Users2 className="ml-2 h-4 w-4" />
+                                                                <Users2 className="ms-2 h-4 w-4" />
                                                                 عرض التفاصيل
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem>
-                                                                <Mail className="ml-2 h-4 w-4" />
+                                                                <Mail className="ms-2 h-4 w-4" />
                                                                 إرسال رسالة
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem>
-                                                                <Phone className="ml-2 h-4 w-4" />
+                                                                <Phone className="ms-2 h-4 w-4" />
                                                                 اتصال
                                                             </DropdownMenuItem>
                                                         </DropdownMenuContent>

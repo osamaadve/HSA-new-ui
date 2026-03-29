@@ -344,7 +344,7 @@ export default function BroadcastsPage() {
                 </div>
 
                 <Button onClick={() => router.push("/manager-broadcasts/new")}>
-                    <Plus className="h-4 w-4 ml-2" />
+                    <Plus className="h-4 w-4 ms-2" />
                     حملة جديدة
                 </Button>
             </div>
@@ -354,12 +354,12 @@ export default function BroadcastsPage() {
                 <CardContent className="pt-6">
                     <div className="flex flex-col sm:flex-row gap-4">
                         <div className="relative flex-1">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث في الحملات..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                                className="pe-10"
                             />
                         </div>
 
@@ -493,20 +493,20 @@ export default function BroadcastsPage() {
                                                         <DropdownMenuItem
                                                             onClick={() => router.push(`/manager-broadcasts/${broadcast.id}`)}
                                                         >
-                                                            <Eye className="h-4 w-4 ml-2" />
+                                                            <Eye className="h-4 w-4 ms-2" />
                                                             عرض التفاصيل
                                                         </DropdownMenuItem>
 
                                                         {(broadcast.status === "draft" || broadcast.status === "scheduled" || broadcast.status === "paused") && (
                                                             <DropdownMenuItem onClick={() => confirmAndStart(broadcast.id, broadcast.name)}>
-                                                                <Play className="h-4 w-4 ml-2" />
+                                                                <Play className="h-4 w-4 ms-2" />
                                                                 بدء الإرسال
                                                             </DropdownMenuItem>
                                                         )}
 
                                                         {broadcast.status === "sending" && (
                                                             <DropdownMenuItem onClick={() => handlePause(broadcast.id)}>
-                                                                <Pause className="h-4 w-4 ml-2" />
+                                                                <Pause className="h-4 w-4 ms-2" />
                                                                 إيقاف مؤقت
                                                             </DropdownMenuItem>
                                                         )}
@@ -516,7 +516,7 @@ export default function BroadcastsPage() {
                                                                 onClick={() => confirmAndCancel(broadcast.id, broadcast.name)}
                                                                 className="text-destructive"
                                                             >
-                                                                <XCircle className="h-4 w-4 ml-2" />
+                                                                <XCircle className="h-4 w-4 ms-2" />
                                                                 إلغاء
                                                             </DropdownMenuItem>
                                                         )}
@@ -526,7 +526,7 @@ export default function BroadcastsPage() {
                                                                 onClick={() => confirmAndDelete(broadcast.id, broadcast.name)}
                                                                 className="text-destructive"
                                                             >
-                                                                <Trash2 className="h-4 w-4 ml-2" />
+                                                                <Trash2 className="h-4 w-4 ms-2" />
                                                                 حذف
                                                             </DropdownMenuItem>
                                                         )}
@@ -544,7 +544,7 @@ export default function BroadcastsPage() {
 
             {/* Realtime connection indicator */}
             {realtimeConnected && (
-                <div className="fixed bottom-4 left-4 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 border border-success/30 text-success text-[10px] shadow-sm">
+                <div className="fixed bottom-4 start-4 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 border border-success/30 text-success text-[10px] shadow-sm">
                     <Wifi className="h-3 w-3" />
                     مباشر
                 </div>

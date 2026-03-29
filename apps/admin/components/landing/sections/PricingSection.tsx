@@ -90,12 +90,12 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                     {/* Price */}
                                     <div className="mb-6">
                                         <span
-                                            className="text-4xl font-extrabold lp-heading-gradient"
+                                            className="text-4xl font-heading font-extrabold lp-heading-gradient"
                                         >
                                             {item.price}
                                         </span>
                                         {item.period && (
-                                            <span className="text-gray-400 text-sm mr-1">
+                                            <span className="text-muted-foreground text-sm me-1">
                                                 {' '}
                                                 / {item.period}
                                             </span>
@@ -104,7 +104,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
 
                                     {/* Features */}
                                     {item.features && (
-                                        <ul className="space-y-3 text-right mb-8">
+                                        <ul className="space-y-3 text-end mb-8">
                                             {item.features.map((feature, fIndex) => (
                                                 <li
                                                     key={fIndex}

@@ -314,7 +314,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
             <div className="flex justify-between items-center">
                 <h3 className="text-lg font-medium">الفرق ({total})</h3>
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إنشاء فريق
                 </Button>
             </div>
@@ -346,7 +346,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="ml-2 h-4 w-4" />
+                        <X className="ms-2 h-4 w-4" />
                         مسح الفلاتر
                     </Button>
                 )}
@@ -366,7 +366,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                             لم يتم إنشاء أي فرق بعد
                         </p>
                         <Button onClick={() => setCreateModalOpen(true)}>
-                            <Plus className="ml-2 h-4 w-4" />
+                            <Plus className="ms-2 h-4 w-4" />
                             إنشاء فريق
                         </Button>
                     </div>
@@ -457,7 +457,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem onClick={() => handleAddMembers(team)}>
-                                                    <Users className="ml-2 h-4 w-4" />
+                                                    <Users className="ms-2 h-4 w-4" />
                                                     إضافة أعضاء
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => handleEdit(team)}>
@@ -487,7 +487,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                     <Button
                                                         variant="link"
                                                         size="sm"
-                                                        className="mr-2"
+                                                        className="me-2"
                                                         onClick={() => handleAddMembers(team)}
                                                     >
                                                         إضافة أعضاء
@@ -497,7 +497,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                 members.map((member) => (
                                                     <div
                                                         key={member.id}
-                                                        className="flex items-center gap-3 py-3 px-4 pr-16 hover:bg-muted/50 transition-colors border-t border-border/50"
+                                                        className="flex items-center gap-3 py-3 px-4 pe-16 hover:bg-muted/50 transition-colors border-t border-border/50"
                                                     >
                                                         <div className="relative shrink-0">
                                                             <Avatar className="h-8 w-8">
@@ -510,7 +510,7 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                             </Avatar>
                                                             <span
                                                                 className={cn(
-                                                                    "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background",
+                                                                    "absolute bottom-0 end-0 h-2.5 w-2.5 rounded-full border-2 border-background",
                                                                     getStatusColor(member.status)
                                                                 )}
                                                             />
@@ -592,14 +592,14 @@ export function TeamManagementTab({ tenant }: TeamManagementTabProps) {
                                                                 <DropdownMenuItem
                                                                     onClick={() => handleUpdateRole(team.id, member)}
                                                                 >
-                                                                    <Edit3 className="h-4 w-4 ml-2" />
+                                                                    <Edit3 className="h-4 w-4 ms-2" />
                                                                     تحديث الدور
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuItem
                                                                     className="text-destructive"
                                                                     onClick={() => handleRemoveMember(team.id, member.id)}
                                                                 >
-                                                                    <UserMinus className="h-4 w-4 ml-2" />
+                                                                    <UserMinus className="h-4 w-4 ms-2" />
                                                                     إزالة من الفريق
                                                                 </DropdownMenuItem>
                                                             </DropdownMenuContent>

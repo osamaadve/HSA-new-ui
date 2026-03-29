@@ -32,12 +32,12 @@ export default function AgentError({
         )}
         <div className="flex justify-center gap-3">
           <Button onClick={reset} variant="default">
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="me-2 h-4 w-4" />
             إعادة المحاولة
           </Button>
           <Button variant="outline" asChild>
             <a href="/agent-dashboard">
-              <Home className="mr-2 h-4 w-4" />
+              <Home className="me-2 h-4 w-4" />
               العودة للرئيسية
             </a>
           </Button>

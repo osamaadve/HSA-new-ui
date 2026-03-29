@@ -14,7 +14,7 @@ export function AboutSection() {
                     <span className="text-sm font-semibold text-primary uppercase tracking-wider font-sans">
                         عن المنصة
                     </span>
-                    <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl font-sans">
+                    <h2 className="mt-3 text-3xl font-heading font-bold tracking-tight sm:text-4xl lg:text-5xl font-sans">
                         {branding.landing_about_heading || 'أكثر من مجرد تذاكر.'} <br />
                         <span className="text-muted-foreground">{branding.landing_about_subheading || 'إنها عناية ذكية.'}</span>
                     </h2>

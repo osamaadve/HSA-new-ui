@@ -40,7 +40,7 @@ export const AppShell = ({
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden">
           <MobileSidebar items={navigation} activeHref={activeHref} />
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-sm font-semibold">{branding.platform_name}</p>
             <p className="text-xs text-muted-foreground">{branding.tagline}</p>
           </div>

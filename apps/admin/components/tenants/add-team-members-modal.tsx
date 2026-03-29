@@ -188,12 +188,12 @@ export function AddTeamMembersModal({
 
                 {/* Search */}
                 <div className="relative mb-4">
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder="البحث بالاسم أو البريد..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="pr-10"
+                        className="pe-10"
                     />
                 </div>
 
@@ -238,7 +238,7 @@ export function AddTeamMembersModal({
                                     <Crown className="h-4 w-4 text-warning" />
                                     مدير رئيسي للفريق
                                     {selectedUsers.size > 1 && (
-                                        <Badge variant="secondary" className="text-[10px] mr-1">معطل</Badge>
+                                        <Badge variant="secondary" className="text-[10px] me-1">معطل</Badge>
                                     )}
                                 </Label>
                                 <Switch
@@ -331,7 +331,7 @@ export function AddTeamMembersModal({
                                                                 ? 'bg-warning/10' 
                                                                 : roleInTeam === 'agent' 
                                                                     ? 'bg-primary' 
-                                                                    : 'bg-gray-500'
+                                                                    : 'bg-muted-foreground/40'
                                                     }`}
                                                 >
                                                     {roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
@@ -389,12 +389,12 @@ export function AddTeamMembersModal({
                     >
                         {adding ? (
                             <>
-                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                 جاري الإضافة...
                             </>
                         ) : (
                             <>
-                                <UserPlus className="h-4 w-4 ml-2" />
+                                <UserPlus className="h-4 w-4 ms-2" />
                                 إضافة {selectedUsers.size > 0 ? `(${selectedUsers.size})` : ''}
                             </>
                         )}

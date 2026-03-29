@@ -112,7 +112,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 {tenant.status === "active" ? (
                     canEdit ? (
                         <DropdownMenuItem onClick={() => handleStatusChange(false)} disabled={loading}>
-                            <Ban className="ml-2 h-4 w-4" />
+                            <Ban className="ms-2 h-4 w-4" />
                             تعليق
                         </DropdownMenuItem>
                     ) : (
@@ -121,8 +121,8 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                                 <TooltipTrigger asChild>
                                     <div>
                                         <DropdownMenuItem disabled className="opacity-50">
-                                            <Lock className="ml-2 h-3 w-3" />
-                                            <Ban className="ml-2 h-4 w-4" />
+                                            <Lock className="ms-2 h-3 w-3" />
+                                            <Ban className="ms-2 h-4 w-4" />
                                             تعليق
                                         </DropdownMenuItem>
                                     </div>
@@ -136,7 +136,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 ) : (
                     canEdit ? (
                         <DropdownMenuItem onClick={() => handleStatusChange(true)} disabled={loading}>
-                            <CheckCircle className="ml-2 h-4 w-4" />
+                            <CheckCircle className="ms-2 h-4 w-4" />
                             تفعيل
                         </DropdownMenuItem>
                     ) : (
@@ -145,8 +145,8 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                                 <TooltipTrigger asChild>
                                     <div>
                                         <DropdownMenuItem disabled className="opacity-50">
-                                            <Lock className="ml-2 h-3 w-3" />
-                                            <CheckCircle className="ml-2 h-4 w-4" />
+                                            <Lock className="ms-2 h-3 w-3" />
+                                            <CheckCircle className="ms-2 h-4 w-4" />
                                             تفعيل
                                         </DropdownMenuItem>
                                     </div>
@@ -164,7 +164,7 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                 {/* Delete - wrapped with delete permission */}
                 {canDelete ? (
                     <DropdownMenuItem className="text-destructive" onClick={handleDelete} disabled={loading}>
-                        <Trash className="ml-2 h-4 w-4" />
+                        <Trash className="ms-2 h-4 w-4" />
                         حذف
                     </DropdownMenuItem>
                 ) : (
@@ -173,8 +173,8 @@ export function TenantActions({ tenant, onUpdate }: TenantActionsProps) {
                             <TooltipTrigger asChild>
                                 <div>
                                     <DropdownMenuItem disabled className="opacity-50 text-destructive">
-                                        <Lock className="ml-2 h-3 w-3" />
-                                        <Trash className="ml-2 h-4 w-4" />
+                                        <Lock className="ms-2 h-3 w-3" />
+                                        <Trash className="ms-2 h-4 w-4" />
                                         حذف
                                     </DropdownMenuItem>
                                 </div>

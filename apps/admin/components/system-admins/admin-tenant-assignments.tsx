@@ -249,7 +249,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             </Button>
                             {canManageAssignments && (
                                 <Button size="sm" onClick={() => setShowAssignModal(true)}>
-                                    <Plus className="h-4 w-4 ml-1" />
+                                    <Plus className="h-4 w-4 ms-1" />
                                     تعيين مستأجرين
                                 </Button>
                             )}
@@ -267,7 +267,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                                     className="mt-3"
                                     onClick={() => setShowAssignModal(true)}
                                 >
-                                    <Plus className="h-4 w-4 ml-1" />
+                                    <Plus className="h-4 w-4 ms-1" />
                                     تعيين مستأجرين الآن
                                 </Button>
                             )}
@@ -339,12 +339,12 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
 
                     <div className="px-6 pb-2">
                         <div className="relative">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث عن مستأجر..."
                                 value={tenantSearch}
                                 onChange={(e) => setTenantSearch(e.target.value)}
-                                className="pr-9"
+                                className="pe-9"
                             />
                         </div>
                     </div>
@@ -389,9 +389,9 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             disabled={selectedTenantIds.length === 0 || assignLoading}
                         >
                             {assignLoading ? (
-                                <Loader2 className="h-4 w-4 animate-spin ml-1" />
+                                <Loader2 className="h-4 w-4 animate-spin ms-1" />
                             ) : (
-                                <Plus className="h-4 w-4 ml-1" />
+                                <Plus className="h-4 w-4 ms-1" />
                             )}
                             تعيين ({selectedTenantIds.length})
                         </Button>

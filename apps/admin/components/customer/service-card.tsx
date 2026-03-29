@@ -59,10 +59,10 @@ export function ServiceCard({
                         )}
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h3 className="font-medium text-sm truncate text-right">
+                        <h3 className="font-medium text-sm truncate text-end">
                             {service.service_name_ar}
                         </h3>
-                        <p className="text-xs text-muted-foreground text-right">
+                        <p className="text-xs text-muted-foreground text-end">
                             {service.section_name_ar}
                         </p>
                     </div>
@@ -103,11 +103,11 @@ export function ServiceCard({
                                 <Star className="h-4 w-4 text-warning fill-warning" />
                             )}
                         </div>
-                        <h3 className="font-semibold mt-2 text-right">
+                        <h3 className="font-semibold mt-2 text-end">
                             {service.service_name_ar}
                         </h3>
                         {service.description_ar && (
-                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2 text-right">
+                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2 text-end">
                                 {service.description_ar}
                             </p>
                         )}
@@ -128,7 +128,7 @@ export function ServiceCard({
                             </div>
                             <div className="flex gap-2">
                                 <Button size="sm" onClick={() => onView?.(service)}>
-                                    <Eye className="h-4 w-4 ml-1" />
+                                    <Eye className="h-4 w-4 ms-1" />
                                     عرض
                                 </Button>
                                 {onFavorite && (
@@ -175,8 +175,8 @@ export function ServiceCard({
                     </div>
                 )}
                 {service.is_featured && (
-                    <Badge className="absolute top-2 right-2 bg-warning">
-                        <Star className="h-3 w-3 ml-1 fill-white" />
+                    <Badge className="absolute top-2 end-2 bg-warning">
+                        <Star className="h-3 w-3 ms-1 fill-white" />
                         مميز
                     </Badge>
                 )}
@@ -184,7 +184,7 @@ export function ServiceCard({
                     <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-2 left-2 bg-card text-card-foreground/80 hover:bg-card text-card-foreground h-8 w-8"
+                        className="absolute top-2 start-2 bg-card text-card-foreground/80 hover:bg-card text-card-foreground h-8 w-8"
                         onClick={(e) => {
                             e.stopPropagation()
                             onFavorite(service)
@@ -204,7 +204,7 @@ export function ServiceCard({
             <Badge variant="outline" className="mb-2 text-xs">
                 {service.section_name_ar}
             </Badge>
-            <h3 className="font-semibold text-right line-clamp-2 min-h-[3rem]">
+            <h3 className="font-semibold text-end line-clamp-2 min-h-[3rem]">
                 {service.service_name_ar}
             </h3>
 
@@ -228,7 +228,7 @@ export function ServiceCard({
 
             {/* Actions */}
             <Button className="w-full mt-3" onClick={() => onView?.(service)}>
-                <Eye className="h-4 w-4 ml-2" />
+                <Eye className="h-4 w-4 ms-2" />
                 عرض التفاصيل
             </Button>
         </div>

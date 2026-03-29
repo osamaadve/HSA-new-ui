@@ -135,7 +135,7 @@ export function BulkActionsToolbar({
                         onClick={() => setConfirmAction('activate')}
                         disabled={loading}
                     >
-                        <CheckCircle className="ml-2 h-4 w-4 text-success" />
+                        <CheckCircle className="ms-2 h-4 w-4 text-success" />
                         تفعيل
                     </Button>
                     <Button
@@ -144,7 +144,7 @@ export function BulkActionsToolbar({
                         onClick={() => setConfirmAction('suspend')}
                         disabled={loading}
                     >
-                        <Ban className="ml-2 h-4 w-4 text-warning" />
+                        <Ban className="ms-2 h-4 w-4 text-warning" />
                         تعليق
                     </Button>
                     <Button
@@ -154,7 +154,7 @@ export function BulkActionsToolbar({
                         disabled={loading}
                         className="text-destructive hover:text-destructive"
                     >
-                        <Trash2 className="ml-2 h-4 w-4" />
+                        <Trash2 className="ms-2 h-4 w-4" />
                         حذف
                     </Button>
                 </div>
@@ -185,7 +185,7 @@ export function BulkActionsToolbar({
                             onClick={() => confirmAction && handleBulkAction(confirmAction)}
                             disabled={loading}
                         >
-                            {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             {confirmContent?.buttonText}
                         </Button>
                     </ModalFooter>

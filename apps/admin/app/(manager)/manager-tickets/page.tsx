@@ -387,7 +387,7 @@ function ManagerTicketsPageContent() {
         >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">إدارة التذاكر</h1>
+                    <h1 className="text-3xl font-heading font-bold tracking-tight">إدارة التذاكر</h1>
                     <p className="text-muted-foreground">
                         لوحة التحكم وإدارة تذاكر الدعم الفني
                     </p>
@@ -552,12 +552,12 @@ function ManagerTicketsPageContent() {
                             <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
                                 {/* Search */}
                                 <div className="relative flex-1">
-                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         placeholder="بحث في التذاكر..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="pr-10"
+                                        className="pe-10"
                                     />
                                 </div>
 
@@ -584,7 +584,7 @@ function ManagerTicketsPageContent() {
                                                 }
                                                 return labels[p.name.toLowerCase()] || p.name
                                             })(),
-                                            color: p.color || 'bg-slate-500'
+                                            color: p.color || 'bg-muted-foreground/40'
                                         }))}
                                         selectedAgent={selectedAgent}
                                         onAgentChange={setSelectedAgent}
@@ -625,12 +625,12 @@ function ManagerTicketsPageContent() {
                         <CardContent className="p-4">
                             <div className="flex flex-wrap items-center gap-4">
                                 <div className="relative flex-1 min-w-[250px]">
-                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         placeholder="بحث بالموضوع أو اسم العميل أو رقم التذكرة..."
                                         value={convSearchQuery}
                                         onChange={(e) => setConvSearchQuery(e.target.value)}
-                                        className="pr-10"
+                                        className="pe-10"
                                     />
                                 </div>
                                 <div className="flex gap-2">
@@ -687,7 +687,7 @@ function ManagerTicketsPageContent() {
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between mb-0.5">
                                                     <h3 className="font-semibold text-sm truncate">{conv.customer.name}</h3>
-                                                    <span className="text-[10px] text-muted-foreground shrink-0 mr-2">
+                                                    <span className="text-[10px] text-muted-foreground shrink-0 me-2">
                                                         {formatTime(conv.last_message_at)}
                                                     </span>
                                                 </div>
@@ -707,7 +707,7 @@ function ManagerTicketsPageContent() {
                                         <div className="flex items-center justify-between pt-2.5 border-t border-border/60">
                                             <div className="flex items-center gap-2">
                                                 <Badge variant="outline" className={cn('text-xs', convStatusConfig[conv.status]?.bgLight)}>
-                                                    <span className={cn('mr-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
+                                                    <span className={cn('me-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
                                                     {convStatusConfig[conv.status]?.label}
                                                 </Badge>
                                                 <Badge variant="secondary" className="text-xs">

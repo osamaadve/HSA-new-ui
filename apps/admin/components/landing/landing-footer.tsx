@@ -11,7 +11,7 @@ export function LandingFooter() {
     return (
         <footer className="bg-background border-t border-border/50 pt-16 pb-8" dir="rtl">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 text-right">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 text-end">
 
                     <div className="col-span-1 md:col-span-2">
                         <Link href="/" className="inline-flex items-center gap-3 mb-4">
@@ -62,7 +62,7 @@ export function LandingFooter() {
                 </div>
 
                 <div className="border-t border-border/50 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-                    <p className="text-sm text-muted-foreground text-center md:text-left font-sans">
+                    <p className="text-sm text-muted-foreground text-center md:text-start font-sans">
                         {branding.copyright_text || `© ${currentYear} ${branding.platform_name}. جميع الحقوق محفوظة.`}
                     </p>
                     <div className="flex space-x-6 space-x-reverse text-sm text-muted-foreground font-sans">

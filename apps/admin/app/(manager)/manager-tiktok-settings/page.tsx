@@ -354,9 +354,9 @@ export default function TikTokSettingsPage() {
 
                     <Button onClick={handleSave} disabled={saving}>
                         {saving ? (
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            <Loader2 className="h-4 w-4 animate-spin me-2" />
                         ) : (
-                            <Save className="h-4 w-4 mr-2" />
+                            <Save className="h-4 w-4 me-2" />
                         )}
                         حفظ
                     </Button>
@@ -506,7 +506,7 @@ export default function TikTokSettingsPage() {
                                     className="w-full"
                                     onClick={handleStartOAuth}
                                 >
-                                    <ExternalLink className="h-4 w-4 ml-2" />
+                                    <ExternalLink className="h-4 w-4 ms-2" />
                                     ربط حساب TikTok
                                 </Button>
                             )}
@@ -533,9 +533,9 @@ export default function TikTokSettingsPage() {
                                 disabled={testing || !config.config.access_token}
                             >
                                 {testing ? (
-                                    <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                    <Loader2 className="h-4 w-4 animate-spin ms-2" />
                                 ) : (
-                                    <CheckCircle className="h-4 w-4 ml-2" />
+                                    <CheckCircle className="h-4 w-4 ms-2" />
                                 )}
                                 اختبار الاتصال
                             </Button>

@@ -39,7 +39,7 @@ export function PerformanceMonitorDisplay() {
     return (
       <button
         onClick={() => setIsVisible(true)}
-        className="fixed bottom-4 right-4 bg-blue-600 text-primary-foreground px-3 py-2 rounded-lg shadow-card-soft text-xs font-mono hover:bg-blue-700 z-50"
+        className="fixed bottom-4 end-4 bg-blue-600 text-primary-foreground px-3 py-2 rounded-lg shadow-card-soft text-xs font-mono hover:bg-blue-700 z-50"
         title="Show Performance Metrics"
       >
         📊 Perf
@@ -48,12 +48,12 @@ export function PerformanceMonitorDisplay() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 bg-gray-900 text-primary-foreground p-4 rounded-lg shadow-xl max-w-md z-50 font-mono text-xs">
+    <div className="fixed bottom-4 end-4 bg-foreground text-primary-foreground p-4 rounded-lg shadow-elevated max-w-md z-50 font-mono text-xs">
       <div className="flex justify-between items-center mb-3">
         <h3 className="font-bold text-sm">Performance Monitor</h3>
         <button
           onClick={() => setIsVisible(false)}
-          className="text-gray-400 hover:text-primary-foreground"
+          className="text-muted-foreground hover:text-primary-foreground"
         >
           ✕
         </button>
@@ -63,11 +63,11 @@ export function PerformanceMonitorDisplay() {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <div className="text-gray-400">Total Navigations</div>
+              <div className="text-muted-foreground">Total Navigations</div>
               <div className="text-lg font-bold">{summary.totalNavigations}</div>
             </div>
             <div>
-              <div className="text-gray-400">Avg Time</div>
+              <div className="text-muted-foreground">Avg Time</div>
               <div className={`text-lg font-bold ${summary.averageTime < 500 ? 'text-green-400' : 'text-yellow-400'}`}>
                 {summary.averageTime.toFixed(0)}ms
               </div>
@@ -76,47 +76,47 @@ export function PerformanceMonitorDisplay() {
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <div className="text-gray-400">P95 Time</div>
+              <div className="text-muted-foreground">P95 Time</div>
               <div className={`text-lg font-bold ${summary.p95Time < 500 ? 'text-green-400' : 'text-red-400'}`}>
                 {summary.p95Time.toFixed(0)}ms
               </div>
             </div>
             <div>
-              <div className="text-gray-400">Slow (&gt;500ms)</div>
+              <div className="text-muted-foreground">Slow (&gt;500ms)</div>
               <div className="text-lg font-bold text-red-400">{summary.slowNavigations}</div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <div className="text-gray-400">Cache Hit Rate</div>
+              <div className="text-muted-foreground">Cache Hit Rate</div>
               <div className={`text-lg font-bold ${summary.cacheHitRate > 50 ? 'text-green-400' : 'text-yellow-400'}`}>
                 {summary.cacheHitRate.toFixed(1)}%
               </div>
             </div>
             <div>
-              <div className="text-gray-400">Errors</div>
+              <div className="text-muted-foreground">Errors</div>
               <div className={`text-lg font-bold ${summary.totalErrors === 0 ? 'text-green-400' : 'text-red-400'}`}>
                 {summary.totalErrors}
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-gray-700">
-            <div className="text-gray-400 mb-1">Performance Target</div>
+          <div className="pt-2 border-t border-foreground/70">
+            <div className="text-muted-foreground mb-1">Performance Target</div>
             <div className="flex items-center gap-2">
-              <div className="flex-1 bg-gray-700 rounded-full h-2">
+              <div className="flex-1 bg-foreground/70 rounded-full h-2">
                 <div
                   className={`h-2 rounded-full ${summary.p95Time < 500 ? 'bg-green-400' : 'bg-red-400'}`}
                   style={{ width: `${Math.min((summary.p95Time / 500) * 100, 100)}%` }}
                 />
               </div>
-              <span className="text-gray-400">500ms</span>
+              <span className="text-muted-foreground">500ms</span>
             </div>
           </div>
         </div>
       ) : (
-        <div className="text-gray-400 text-center py-4">
+        <div className="text-muted-foreground text-center py-4">
           No navigation data yet
         </div>
       )}

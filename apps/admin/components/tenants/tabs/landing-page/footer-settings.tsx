@@ -117,7 +117,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
                                         type="button"
                                         onClick={() => updateFooter('style', style.value)}
                                         className={cn(
-                                            "p-4 rounded-lg border-2 transition-all text-right",
+                                            "p-4 rounded-lg border-2 transition-all text-end",
                                             isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
@@ -254,7 +254,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
                                     </Button>
                                 </div>
 
-                                <div className="space-y-2 mr-4">
+                                <div className="space-y-2 me-4">
                                     {(column.links || []).map((link, linkIndex) => (
                                         <div key={linkIndex} className="flex items-center gap-2">
                                             <Input
@@ -288,7 +288,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
                                         onClick={() => addLinkToColumn(colIndex)}
                                         disabled={(column.links || []).length >= 10}
                                     >
-                                        <Plus className="h-4 w-4 ml-1" />
+                                        <Plus className="h-4 w-4 ms-1" />
                                         إضافة رابط
                                     </Button>
                                 </div>
@@ -297,7 +297,7 @@ export function FooterSettingsSection({ form, onUpdate }: Props) {
 
                         {(footerSettings.columns || []).length < 4 && (
                             <Button type="button" variant="outline" onClick={addColumn} className="w-full">
-                                <Plus className="h-4 w-4 ml-1" />
+                                <Plus className="h-4 w-4 ms-1" />
                                 إضافة عمود جديد
                             </Button>
                         )}

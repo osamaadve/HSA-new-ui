@@ -239,7 +239,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                     ) : (
                                         <RefreshCw className="h-4 w-4" />
                                     )}
-                                    <span className="mr-1">تحقق</span>
+                                    <span className="me-1">تحقق</span>
                                 </Button>
 
                                 {status.verified && (
@@ -249,7 +249,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                         asChild
                                     >
                                         <a href={`https://${status.domain}`} target="_blank" rel="noopener noreferrer">
-                                            <ExternalLink className="h-4 w-4 ml-1" />
+                                            <ExternalLink className="h-4 w-4 ms-1" />
                                             زيارة
                                         </a>
                                     </Button>
@@ -300,7 +300,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                             onClick={() => copyToClipboard(status.dns_instructions!.cname_record.value, 'قيمة CNAME')}
                                             className="h-7 text-xs"
                                         >
-                                            <Copy className="h-3 w-3 ml-1" /> نسخ
+                                            <Copy className="h-3 w-3 ms-1" /> نسخ
                                         </Button>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 text-sm font-mono" dir="ltr">
@@ -329,7 +329,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                             onClick={() => copyToClipboard(status.dns_instructions!.txt_record.value, 'قيمة TXT')}
                                             className="h-7 text-xs"
                                         >
-                                            <Copy className="h-3 w-3 ml-1" /> نسخ
+                                            <Copy className="h-3 w-3 ms-1" /> نسخ
                                         </Button>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 text-sm font-mono" dir="ltr">

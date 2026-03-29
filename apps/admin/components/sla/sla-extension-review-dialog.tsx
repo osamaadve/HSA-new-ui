@@ -233,16 +233,16 @@ export function SLAExtensionReviewDialog({
                         onClick={handleReject}
                         disabled={submitting}
                     >
-                        {submitting && action === 'reject' && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <XCircle className="ml-2 h-4 w-4" />
+                        {submitting && action === 'reject' && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <XCircle className="ms-2 h-4 w-4" />
                         رفض
                     </Button>
                     <Button
                         onClick={handleApprove}
                         disabled={submitting}
                     >
-                        {submitting && action === 'approve' && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <CheckCircle2 className="ml-2 h-4 w-4" />
+                        {submitting && action === 'approve' && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <CheckCircle2 className="ms-2 h-4 w-4" />
                         موافقة
                     </Button>
                 </DialogFooter>

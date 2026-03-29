@@ -97,7 +97,7 @@ export function TicketsByDistrict({
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                     <MapPin className="h-4 w-4" />
                     التذاكر حسب المنطقة
-                    <span className="text-xs text-muted-foreground font-normal mr-auto">
+                    <span className="text-xs text-muted-foreground font-normal me-auto">
                         آخر 30 يوم
                     </span>
                 </CardTitle>
@@ -114,10 +114,10 @@ export function TicketsByDistrict({
                             key={district.district_id}
                             onClick={() => onDistrictClick?.(district.district_id)}
                             className={cn(
-                                "w-full text-right transition-colors rounded-lg p-2 -mx-2",
+                                "w-full text-end transition-colors rounded-lg p-2 -mx-2",
                                 onDistrictClick && "hover:bg-muted/50 cursor-pointer",
                                 // NEW: Highlight active district
-                                activeDistrictId === district.district_id && "bg-primary/10 border-l-4 border-primary"
+                                activeDistrictId === district.district_id && "bg-primary/10 border-s-4 border-primary"
                             )}
                         >
                             <div className="flex items-center justify-between mb-1">
@@ -138,12 +138,12 @@ export function TicketsByDistrict({
                             </div>
                             <div className="relative h-2 bg-muted rounded-full overflow-hidden">
                                 <div 
-                                    className="absolute inset-y-0 right-0 bg-primary/20 transition-all"
+                                    className="absolute inset-y-0 end-0 bg-primary/20 transition-all"
                                     style={{ width: `${percentage}%` }}
                                 />
                                 {district.open_count > 0 && (
                                     <div 
-                                        className="absolute inset-y-0 right-0 bg-warning transition-all"
+                                        className="absolute inset-y-0 end-0 bg-warning transition-all"
                                         style={{ width: `${(district.open_count / maxTotal) * 100}%` }}
                                     />
                                 )}

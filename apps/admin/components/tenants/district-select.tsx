@@ -81,7 +81,7 @@ export function DistrictSelect({
                     <SelectItem key={district.id} value={district.id}>
                         {district.name_ar}
                         {district.name_en && (
-                            <span className="text-muted-foreground mr-2">
+                            <span className="text-muted-foreground me-2">
                                 ({district.name_en})
                             </span>
                         )}

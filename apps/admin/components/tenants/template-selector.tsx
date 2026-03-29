@@ -91,7 +91,7 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
     return (
       <div className={cn("flex items-center justify-center py-8", className)}>
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-sm text-muted-foreground">جاري تحميل القوالب...</span>
+        <span className="ms-2 text-sm text-muted-foreground">جاري تحميل القوالب...</span>
       </div>
     )
   }
@@ -133,7 +133,7 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
                 type="button"
                 onClick={() => onChange(template.id)}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all hover:shadow-sm",
+                  "relative flex items-center gap-3 rounded-lg border-2 p-3 text-start transition-all hover:shadow-sm",
                   isSelected
                     ? "border-primary bg-primary/5"
                     : "border-border/50 hover:border-primary/50"
@@ -141,7 +141,7 @@ export function TemplateSelector({ value, onChange, className }: TemplateSelecto
               >
                 {/* Selection indicator */}
                 {isSelected && (
-                  <div className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <div className="absolute end-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Check className="h-2.5 w-2.5" />
                   </div>
                 )}

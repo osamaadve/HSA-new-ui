@@ -228,7 +228,7 @@ export function InstagramConversationPanel({
         if (message.metadata?.isStoryMention) {
             return (
                 <Badge variant="outline" className="text-xs bg-gradient-to-r from-primary/10 to-primary/10 dark:from-primary/20 dark:to-primary/20">
-                    <Image className="h-3 w-3 mr-1" />
+                    <Image className="h-3 w-3 me-1" />
                     ذكر في قصة
                 </Badge>
             )
@@ -236,7 +236,7 @@ export function InstagramConversationPanel({
         if (message.metadata?.isStoryReply) {
             return (
                 <Badge variant="outline" className="text-xs">
-                    <MessageSquare className="h-3 w-3 mr-1" />
+                    <MessageSquare className="h-3 w-3 me-1" />
                     رد على قصة
                 </Badge>
             )
@@ -259,7 +259,7 @@ export function InstagramConversationPanel({
     return (
         <div className="flex h-[calc(100vh-200px)] border rounded-lg overflow-hidden">
             {/* Contacts List */}
-            <div className="w-80 border-l bg-muted/30">
+            <div className="w-80 border-s bg-muted/30">
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
                         <Instagram className="h-4 w-4 text-primary" />
@@ -355,7 +355,7 @@ export function InstagramConversationPanel({
                                     size="sm"
                                     onClick={() => onCreateTicket?.(selectedContact, "")}
                                 >
-                                    <Ticket className="h-4 w-4 mr-1" />
+                                    <Ticket className="h-4 w-4 me-1" />
                                     إنشاء تذكرة
                                 </Button>
                                 <Button

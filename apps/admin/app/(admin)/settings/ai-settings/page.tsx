@@ -547,7 +547,7 @@ export default function AISettingsPage() {
                                             <div className="flex items-center justify-between">
                                                 <Badge className={getTierColor(tier.color || 'blue')}>
                                                     {getTierIcon(tier.icon || 'star')}
-                                                    <span className="mr-1">{tier.displayNameAr || tier.displayName || tier.tier}</span>
+                                                    <span className="me-1">{tier.displayNameAr || tier.displayName || tier.tier}</span>
                                                 </Badge>
                                             </div>
                                         </CardHeader>
@@ -676,12 +676,12 @@ export default function AISettingsPage() {
                                                 <div className="flex items-center gap-2">
                                                     {provider.isEnabled ? (
                                                         <Badge className="bg-success/10 text-success">
-                                                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                                                            <CheckCircle2 className="h-3 w-3 me-1" />
                                                             مفعل
                                                         </Badge>
                                                     ) : (
                                                         <Badge variant="secondary">
-                                                            <XCircle className="h-3 w-3 mr-1" />
+                                                            <XCircle className="h-3 w-3 me-1" />
                                                             معطل
                                                         </Badge>
                                                     )}
@@ -1649,9 +1649,9 @@ export default function AISettingsPage() {
                                     disabled={saving || Object.keys(editTier).length === 0}
                                 >
                                     {saving ? (
-                                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                     ) : (
-                                        <Save className="h-4 w-4 ml-2" />
+                                        <Save className="h-4 w-4 ms-2" />
                                     )}
                                     حفظ التغييرات
                                 </Button>
@@ -1896,9 +1896,9 @@ export default function AISettingsPage() {
                                     disabled={saving || Object.keys(editChannel).length === 0}
                                 >
                                     {saving ? (
-                                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                     ) : (
-                                        <Save className="h-4 w-4 ml-2" />
+                                        <Save className="h-4 w-4 ms-2" />
                                     )}
                                     حفظ التغييرات
                                 </Button>
@@ -2109,9 +2109,9 @@ export default function AISettingsPage() {
                                     </Button>
                                     <Button type="submit" disabled={saving}>
                                         {saving ? (
-                                            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                         ) : (
-                                            <Save className="h-4 w-4 ml-2" />
+                                            <Save className="h-4 w-4 ms-2" />
                                         )}
                                         حفظ التغييرات
                                     </Button>

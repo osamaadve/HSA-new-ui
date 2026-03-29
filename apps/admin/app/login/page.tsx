@@ -173,7 +173,7 @@ export default function LoginPage() {
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
 
-      <Card className="relative w-full max-w-md border-border/80 shadow-2xl shadow-primary/5">
+      <Card className="relative w-full max-w-md border-border/80 shadow-elevated shadow-primary/5">
         <CardHeader className="space-y-3 text-center">
           {/* Logo */}
           {/* Logo */}
@@ -183,7 +183,7 @@ export default function LoginPage() {
               <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
               <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
-            <div className="flex flex-col items-start dark:items-start text-right">
+            <div className="flex flex-col items-start dark:items-start text-end">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                 {branding.platform_name}
               </h1>
@@ -339,7 +339,7 @@ export default function LoginPage() {
       </Card>
 
       {/* Footer */}
-      <div className="absolute bottom-4 left-0 right-0 text-center">
+      <div className="absolute bottom-4 start-0 end-0 text-center">
         <p className="text-xs text-muted-foreground">
           {branding.powered_by_text}
         </p>

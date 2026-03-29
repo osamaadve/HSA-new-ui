@@ -154,7 +154,7 @@ export function SLAExtensionList({
                 </div>
 
                 <ScrollArea className="h-[400px]">
-                    <div className="space-y-2 pl-1">
+                    <div className="space-y-2 ps-1">
                         {requests.map((request) => (
                             <div
                                 key={request.id}

@@ -113,20 +113,20 @@ export function AgentKbSearch({ className, onInsertToReply }: AgentKbSearchProps
       {/* Search Input */}
       <div className="flex gap-2 py-3">
         <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search knowledge base..."
-            className="pl-8 pr-8"
+            className="ps-8 pe-8"
             disabled={loading}
           />
           {query && (
             <button
               onClick={handleClear}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+              className="absolute end-2.5 top-2.5 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -168,19 +168,19 @@ export function AgentKbSearch({ className, onInsertToReply }: AgentKbSearchProps
             <Button variant="outline" size="sm" onClick={handleCopy} className="flex-1">
               {copied ? (
                 <>
-                  <Check className="mr-1 h-3 w-3 text-success" />
+                  <Check className="me-1 h-3 w-3 text-success" />
                   Copied
                 </>
               ) : (
                 <>
-                  <Copy className="mr-1 h-3 w-3" />
+                  <Copy className="me-1 h-3 w-3" />
                   Copy
                 </>
               )}
             </Button>
             {onInsertToReply && (
               <Button variant="default" size="sm" onClick={handleInsert} className="flex-1">
-                <ClipboardPaste className="mr-1 h-3 w-3" />
+                <ClipboardPaste className="me-1 h-3 w-3" />
                 Insert
               </Button>
             )}

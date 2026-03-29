@@ -57,7 +57,7 @@ export function FeaturesSection() {
         <SectionContainer id="features" className="bg-background/50" >
             <div className="text-center max-w-3xl mx-auto mb-16" dir="rtl">
                 <FadeIn>
-                    <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4 font-sans">
+                    <h2 className="text-3xl font-heading font-bold tracking-tight sm:text-4xl mb-4 font-sans">
                         {branding.landing_features_heading || 'صُمم لتحقيق'} <GradientText>{'التميز التشغيلي'}</GradientText>
                     </h2>
                     <p className="text-lg text-muted-foreground font-sans">
@@ -71,7 +71,7 @@ export function FeaturesSection() {
                     <FadeIn
                         key={index}
                         delay={index * 0.1}
-                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card border border-border/50 p-8 shadow-sm transition-shadow hover:shadow-card-soft text-right`}
+                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card border border-border/50 p-8 shadow-sm transition-shadow hover:shadow-card-soft text-end`}
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 

@@ -120,12 +120,12 @@ export default function BrandingSettingsPage() {
         <div className="flex items-center gap-3">
           {canEdit && (
             <Button variant="outline" onClick={handleReset} disabled={saving}>
-              <RotateCcw className="h-4 w-4 ml-2" />
+              <RotateCcw className="h-4 w-4 ms-2" />
               إعادة تعيين
             </Button>
           )}
           <Button onClick={handleSave} disabled={saving || !hasChanges || !canEdit}>
-            {saving ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Save className="h-4 w-4 ml-2" />}
+            {saving ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Save className="h-4 w-4 ms-2" />}
             حفظ التغييرات
           </Button>
         </div>
@@ -342,12 +342,12 @@ export default function BrandingSettingsPage() {
                       key={preset.name}
                       type="button"
                       onClick={() => applyColorPreset(preset)}
-                      className={`relative p-4 rounded-lg border-2 transition-all text-right hover:scale-105 ${
+                      className={`relative p-4 rounded-lg border-2 transition-all text-end hover:scale-105 ${
                         isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/50'
                       }`}
                     >
                       {isSelected && (
-                        <div className="absolute top-2 left-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
+                        <div className="absolute top-2 start-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
                           <Check className="h-3 w-3 text-primary-foreground" />
                         </div>
                       )}

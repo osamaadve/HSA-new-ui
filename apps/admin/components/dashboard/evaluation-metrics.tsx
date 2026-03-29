@@ -70,14 +70,14 @@ export function EvaluationMetrics() {
                 {/* Acceptance Rate / Main Stat */}
                 <div className="flex items-end justify-between">
                     <div>
-                        <div className="text-3xl font-bold tracking-tight">
+                        <div className="text-3xl font-heading font-bold tracking-tight">
                             {metrics.acceptance_rate}%
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">معدل قبول الحلول</p>
                     </div>
 
                     {/* Rating Stars - Visual representation */}
-                    <div className="text-right">
+                    <div className="text-end">
                         <div className="flex items-center gap-0.5 mb-1">
                             {[1, 2, 3, 4, 5].map((star) => (
                                 <Star

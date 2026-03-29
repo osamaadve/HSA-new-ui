@@ -405,26 +405,26 @@ export function ContactListsTab() {
       <div className="flex items-center justify-between">
         <div className="flex-1 max-w-sm">
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="بحث في القوائم..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
         </div>
 
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => router.push('/manager-contact-lists/import')}>
-            <Upload className="h-4 w-4 ml-2" />
+            <Upload className="h-4 w-4 ms-2" />
             استيراد CSV
           </Button>
 
           <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button>
-                <Plus className="h-4 w-4 ml-2" />
+                <Plus className="h-4 w-4 ms-2" />
                 قائمة جديدة
               </Button>
             </DialogTrigger>
@@ -462,7 +462,7 @@ export function ContactListsTab() {
                   إلغاء
                 </Button>
                 <Button onClick={handleCreate} disabled={creating || !newListName.trim()}>
-                  {creating && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+                  {creating && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
                   إنشاء
                 </Button>
               </DialogFooter>
@@ -555,18 +555,18 @@ export function ContactListsTab() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => openMembersPanel(list)}>
-                            <Eye className="h-4 w-4 ml-2" />
+                            <Eye className="h-4 w-4 ms-2" />
                             عرض الأعضاء
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openMembersPanel(list)}>
-                            <UserPlus className="h-4 w-4 ml-2" />
+                            <UserPlus className="h-4 w-4 ms-2" />
                             إضافة أعضاء
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => handleDelete(list.id)}
                             className="text-destructive"
                           >
-                            <Trash2 className="h-4 w-4 ml-2" />
+                            <Trash2 className="h-4 w-4 ms-2" />
                             حذف
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -613,20 +613,20 @@ export function ContactListsTab() {
             <div className="flex items-center gap-2">
               <div className="flex-1">
                 <div className="relative">
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="بحث في الأعضاء..."
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}
-                    className="pr-10"
+                    className="pe-10"
                   />
                 </div>
               </div>
 
               {selectedMembers.size > 0 && (
                 <Button variant="destructive" size="sm" onClick={() => setConfirmDeleteOpen(true)} disabled={deletingMembers}>
-                  {deletingMembers && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
-                  <Trash2 className="h-4 w-4 ml-1" />
+                  {deletingMembers && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
+                  <Trash2 className="h-4 w-4 ms-1" />
                   حذف ({selectedMembers.size})
                 </Button>
               )}
@@ -650,7 +650,7 @@ export function ContactListsTab() {
               <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>
                 <DialogTrigger asChild>
                   <Button size="sm">
-                    <UserPlus className="h-4 w-4 ml-1" />
+                    <UserPlus className="h-4 w-4 ms-1" />
                     إضافة
                   </Button>
                 </DialogTrigger>
@@ -696,7 +696,7 @@ export function ContactListsTab() {
                       onClick={handleAddMember}
                       disabled={addingMember || (!newMemberPhone && !newMemberEmail)}
                     >
-                      {addingMember && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+                      {addingMember && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
                       إضافة
                     </Button>
                   </DialogFooter>

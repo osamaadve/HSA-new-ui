@@ -508,7 +508,7 @@ export function CreateUserModal({
                                         إلغاء
                                     </Button>
                                     <Button type="submit" disabled={loading}>
-                                        {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                        {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                         إنشاء المستخدم
                                     </Button>
                                 </DialogFooter>
@@ -668,7 +668,7 @@ export function CreateUserModal({
                                         إلغاء
                                     </Button>
                                     <Button type="submit" disabled={loading}>
-                                        {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                        {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                         تعيين المستخدم
                                     </Button>
                                 </DialogFooter>

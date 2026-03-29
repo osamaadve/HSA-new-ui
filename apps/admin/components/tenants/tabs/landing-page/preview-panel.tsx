@@ -69,7 +69,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
             {/* Toolbar */}
             <div className="flex items-center justify-between px-4 py-2 bg-card text-card-foreground border-b">
                 <div className="flex items-center gap-1">
-                    <span className="text-sm font-medium text-muted-foreground ml-3">المعاينة</span>
+                    <span className="text-sm font-medium text-muted-foreground ms-3">المعاينة</span>
                     
                     {/* Device Toggle */}
                     <div className="flex items-center bg-muted rounded-lg p-1">
@@ -160,7 +160,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                     className={cn(
                         "bg-card text-card-foreground rounded-lg shadow-card-soft overflow-hidden transition-all duration-300",
                         device === 'desktop' && "w-full h-full",
-                        device !== 'desktop' && "border-8 border-gray-800 rounded-3xl"
+                        device !== 'desktop' && "border-8 border-foreground/80 rounded-3xl"
                     )}
                     style={{
                         width: device !== 'desktop' ? DEVICE_SIZES[device].width : '100%',
@@ -170,7 +170,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                 >
                     {/* Device Notch for Mobile */}
                     {device === 'mobile' && (
-                        <div className="h-6 bg-gray-800 flex items-center justify-center">
+                        <div className="h-6 bg-foreground/80 flex items-center justify-center">
                             <div className="w-20 h-4 bg-black rounded-full" />
                         </div>
                     )}

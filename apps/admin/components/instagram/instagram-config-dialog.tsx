@@ -197,12 +197,12 @@ export function InstagramConfigDialog({
                                     <span className="text-sm font-medium">حالة التكامل:</span>
                                     {config.is_enabled && config.config.instagram_business_account_id ? (
                                         <Badge variant="default" className="bg-gradient-to-r from-primary to-primary">
-                                            <CheckCircle className="h-3 w-3 ml-1" />
+                                            <CheckCircle className="h-3 w-3 ms-1" />
                                             مكون
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             غير مكون
                                         </Badge>
                                     )}
@@ -306,7 +306,7 @@ export function InstagramConfigDialog({
                                 </div>
 
                                 <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                     حفظ الإعدادات
                                 </Button>
                             </div>
@@ -395,7 +395,7 @@ export function InstagramConfigDialog({
                             </Alert>
 
                             <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                 حفظ الإعدادات
                             </Button>
                         </div>

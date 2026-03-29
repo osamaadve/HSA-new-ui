@@ -164,7 +164,7 @@ export function CatalogSearch({
     return (
         <div ref={containerRef} className={cn("relative", className)}>
             <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     ref={inputRef}
                     type="text"
@@ -173,14 +173,14 @@ export function CatalogSearch({
                     onFocus={() => setIsOpen(true)}
                     onKeyDown={handleKeyDown}
                     placeholder={placeholder}
-                    className="pr-9 pl-9"
+                    className="pe-9 ps-9"
                     autoFocus={autoFocus}
                 />
                 {query && (
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                        className="absolute start-1 top-1/2 -translate-y-1/2 h-7 w-7"
                         onClick={() => {
                             setQuery("")
                             inputRef.current?.focus()
@@ -206,7 +206,7 @@ export function CatalogSearch({
                                     <button
                                         key={`${item.type}-${item.id}`}
                                         className={cn(
-                                            "w-full p-3 flex items-center gap-3 hover:bg-accent text-right transition-colors",
+                                            "w-full p-3 flex items-center gap-3 hover:bg-accent text-end transition-colors",
                                             selectedIndex === index && "bg-accent"
                                         )}
                                         onClick={() => handleSelect(item)}
@@ -273,7 +273,7 @@ export function CatalogSearch({
                                         <button
                                             key={term}
                                             className={cn(
-                                                "w-full px-3 py-2 text-right hover:bg-accent rounded-md transition-colors flex items-center gap-2",
+                                                "w-full px-3 py-2 text-end hover:bg-accent rounded-md transition-colors flex items-center gap-2",
                                                 selectedIndex === index && "bg-accent"
                                             )}
                                             onClick={() => handleRecentClick(term)}

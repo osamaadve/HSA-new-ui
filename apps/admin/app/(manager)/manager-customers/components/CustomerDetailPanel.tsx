@@ -326,7 +326,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                             {msg.message_type === 'broadcast' ? `بث: ${msg.broadcast_name || '—'}` : 'إرسال يدوي'}
                           </p>
                         </div>
-                        <div className="text-left mr-2 shrink-0">
+                        <div className="text-start me-2 shrink-0">
                           <Badge
                             variant={msg.status === 'delivered' || msg.status === 'read' ? 'default' : msg.status === 'sent' ? 'secondary' : 'destructive'}
                             className="text-[10px]"
@@ -386,7 +386,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                       </div>
                       <Badge
                         variant={t.status === 'resolved' || t.status === 'closed' ? 'default' : t.status === 'open' ? 'destructive' : 'secondary'}
-                        className="text-[10px] mr-2"
+                        className="text-[10px] me-2"
                       >
                         {t.status === 'open' ? 'مفتوحة' : t.status === 'resolved' ? 'محلولة' : t.status === 'closed' ? 'مغلقة' : t.status}
                       </Badge>
@@ -443,25 +443,25 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
             <div className="grid grid-cols-2 gap-2">
               {customer.tier === 'anonymous' && customer.contact_id && customer.platform !== 'portal' && onRecognizeClick && (
                 <Button size="sm" variant="outline" onClick={onRecognizeClick} className="justify-start">
-                  <ShieldCheck className="h-4 w-4 ml-2" />
+                  <ShieldCheck className="h-4 w-4 ms-2" />
                   اعتماد العميل
                 </Button>
               )}
               {customer.tier === 'recognized' && customer.contact_id && onUnrecognizeClick && (
                 <Button size="sm" variant="outline" onClick={onUnrecognizeClick} className="justify-start">
-                  <ShieldAlert className="h-4 w-4 ml-2" />
+                  <ShieldAlert className="h-4 w-4 ms-2" />
                   إلغاء الاعتماد
                 </Button>
               )}
               {!customer.user_id && customer.tier !== 'authenticated' && onConvertClick && (
                 <Button size="sm" variant="outline" onClick={onConvertClick} className="justify-start">
-                  <UserPlus className="h-4 w-4 ml-2" />
+                  <UserPlus className="h-4 w-4 ms-2" />
                   تحويل لمستخدم
                 </Button>
               )}
               {onAddToListClick && (
                 <Button size="sm" variant="outline" onClick={onAddToListClick} className="justify-start">
-                  <ListPlus className="h-4 w-4 ml-2" />
+                  <ListPlus className="h-4 w-4 ms-2" />
                   إضافة لقائمة
                 </Button>
               )}
@@ -475,7 +475,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   }}
                   className="justify-start"
                 >
-                  <Bot className="h-4 w-4 ml-2" />
+                  <Bot className="h-4 w-4 ms-2" />
                   محادثات AI
                 </Button>
               )}
@@ -489,7 +489,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   }}
                   className="justify-start"
                 >
-                  <Ticket className="h-4 w-4 ml-2" />
+                  <Ticket className="h-4 w-4 ms-2" />
                   التذاكر ({customer.total_tickets})
                 </Button>
               )}

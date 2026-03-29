@@ -324,7 +324,7 @@ export function GlobalCredentialsTab() {
                             </div>
                         </div>
                         <Button onClick={() => setAddDialogOpen(true)}>
-                            <Plus className="h-4 w-4 ml-2" />
+                            <Plus className="h-4 w-4 ms-2" />
                             إضافة مفتاح
                         </Button>
                     </div>
@@ -341,7 +341,7 @@ export function GlobalCredentialsTab() {
                             أضف مفاتيح API عامة ليستخدمها المستأجرون الذين لا يملكون مفاتيح خاصة. يتم تدوير المفاتيح تلقائياً حسب الأولوية.
                         </p>
                         <Button onClick={() => setAddDialogOpen(true)}>
-                            <Plus className="h-4 w-4 ml-2" />
+                            <Plus className="h-4 w-4 ms-2" />
                             إضافة أول مفتاح
                         </Button>
                     </CardContent>
@@ -447,7 +447,7 @@ export function GlobalCredentialsTab() {
                                         size="sm"
                                         onClick={() => openEditDialog(credential)}
                                     >
-                                        <Pencil className="h-4 w-4 ml-1" />
+                                        <Pencil className="h-4 w-4 ms-1" />
                                         تعديل
                                     </Button>
                                     <Button
@@ -459,7 +459,7 @@ export function GlobalCredentialsTab() {
                                             setDeleteDialogOpen(true)
                                         }}
                                     >
-                                        <Trash2 className="h-4 w-4 ml-1" />
+                                        <Trash2 className="h-4 w-4 ms-1" />
                                         حذف
                                     </Button>
                                 </div>
@@ -473,7 +473,7 @@ export function GlobalCredentialsTab() {
             {credentials.length > 0 && (
                 <div className="flex justify-center">
                     <Button variant="outline" onClick={fetchCredentials} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`h-4 w-4 ms-2 ${loading ? "animate-spin" : ""}`} />
                         تحديث
                     </Button>
                 </div>
@@ -629,7 +629,7 @@ export function GlobalCredentialsTab() {
                                     إلغاء
                                 </Button>
                                 <Button type="submit" disabled={saving}>
-                                    {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                    {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                     إضافة
                                 </Button>
                             </DialogFooter>
@@ -654,7 +654,7 @@ export function GlobalCredentialsTab() {
                             onClick={handleDeleteCredential}
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حذف
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -782,7 +782,7 @@ export function GlobalCredentialsTab() {
                                         إلغاء
                                     </Button>
                                     <Button type="submit" disabled={saving}>
-                                        {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                        {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                         حفظ التغييرات
                                     </Button>
                                 </DialogFooter>

@@ -255,7 +255,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                     إلغاء
                                 </Button>
                                 <Button type="submit" disabled={loading}>
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                     حفظ التغييرات
                                 </Button>
                             </ModalFooter>
@@ -280,7 +280,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                     إلغاء
                                 </Button>
                                 <Button onClick={onSavePermissions} disabled={loading}>
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                     حفظ الصلاحيات
                                 </Button>
                             </ModalFooter>

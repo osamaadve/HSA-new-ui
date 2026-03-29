@@ -212,7 +212,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                     <CardTitle className="flex items-center gap-2">
                         <Clock className="h-5 w-5 text-warning" />
                         طلبات التصعيد المعلقة
-                        <Badge variant="destructive" className="mr-2">
+                        <Badge variant="destructive" className="me-2">
                             {requests.length}
                         </Badge>
                     </CardTitle>
@@ -252,7 +252,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                                             ) : (
                                                 <Check className="h-4 w-4" />
                                             )}
-                                            <span className="mr-1">موافقة</span>
+                                            <span className="me-1">موافقة</span>
                                         </Button>
                                         <Button
                                             size="sm"
@@ -262,7 +262,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                                             disabled={processing === request.id}
                                         >
                                             <X className="h-4 w-4" />
-                                            <span className="mr-1">رفض</span>
+                                            <span className="me-1">رفض</span>
                                         </Button>
                                     </div>
                                 </div>
@@ -334,7 +334,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                             onClick={handleReject}
                             disabled={processing !== null}
                         >
-                            {processing && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {processing && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             تأكيد الرفض
                         </Button>
                     </DialogFooter>

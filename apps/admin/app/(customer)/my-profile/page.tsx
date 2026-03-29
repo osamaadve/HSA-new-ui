@@ -270,7 +270,7 @@ export default function CustomerProfilePage() {
                                 'جارٍ الحفظ...'
                             ) : hasChanges ? (
                                 <>
-                                    <Check className="ml-1 h-3.5 w-3.5" />
+                                    <Check className="ms-1 h-3.5 w-3.5" />
                                     حفظ التغييرات
                                 </>
                             ) : (
@@ -291,7 +291,7 @@ export default function CustomerProfilePage() {
                             className="w-full h-9 justify-start text-sm"
                             onClick={() => router.push('/my-tickets/new')}
                         >
-                            <Ticket className="ml-2 h-4 w-4" />
+                            <Ticket className="ms-2 h-4 w-4" />
                             إنشاء تذكرة جديدة
                         </Button>
                         <Button
@@ -299,7 +299,7 @@ export default function CustomerProfilePage() {
                             className="w-full h-9 justify-start text-sm"
                             onClick={() => router.push('/my-tickets')}
                         >
-                            <Ticket className="ml-2 h-4 w-4" />
+                            <Ticket className="ms-2 h-4 w-4" />
                             عرض جميع التذاكر
                         </Button>
                     </div>

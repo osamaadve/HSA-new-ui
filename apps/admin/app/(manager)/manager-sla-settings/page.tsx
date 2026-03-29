@@ -744,7 +744,7 @@ export default function ManagerSLASettingsPage() {
                         </Badge>
                     )}
                     <Button variant="outline" size="sm" onClick={loadSettings}>
-                        <RefreshCw className="h-4 w-4 ml-2" />
+                        <RefreshCw className="h-4 w-4 ms-2" />
                         تحديث
                     </Button>
                 </div>
@@ -880,8 +880,8 @@ export default function ManagerSLASettingsPage() {
 
                                     <div className="flex justify-end pt-4">
                                         <Button onClick={handleSaveEscalationSettings} disabled={saving}>
-                                            {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                                            <Save className="ml-2 h-4 w-4" />
+                                            {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                            <Save className="ms-2 h-4 w-4" />
                                             حفظ التغييرات
                                         </Button>
                                     </div>
@@ -1031,7 +1031,7 @@ export default function ManagerSLASettingsPage() {
                                                     onClick={addHoliday}
                                                     className="h-9"
                                                 >
-                                                    <Calendar className="ml-1 h-4 w-4" />
+                                                    <Calendar className="ms-1 h-4 w-4" />
                                                     إضافة
                                                 </Button>
                                             </div>
@@ -1081,8 +1081,8 @@ export default function ManagerSLASettingsPage() {
 
                                     <div className="flex justify-end pt-4">
                                         <Button onClick={handleSaveBusinessSettings} disabled={saving}>
-                                            {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                                            <Save className="ml-2 h-4 w-4" />
+                                            {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                            <Save className="ms-2 h-4 w-4" />
                                             حفظ التغييرات
                                         </Button>
                                     </div>
@@ -1231,9 +1231,9 @@ export default function ManagerSLASettingsPage() {
                                                         disabled={copyingFromTenant}
                                                     >
                                                         {copyingFromTenant ? (
-                                                            <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                                            <Loader2 className="h-4 w-4 animate-spin ms-2" />
                                                         ) : (
-                                                            <Copy className="h-4 w-4 ml-2" />
+                                                            <Copy className="h-4 w-4 ms-2" />
                                                         )}
                                                         نسخ من إعدادات المستأجر
                                                     </Button>
@@ -1343,9 +1343,9 @@ export default function ManagerSLASettingsPage() {
                                                     disabled={savingTeamSLA}
                                                 >
                                                     {savingTeamSLA ? (
-                                                        <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                                        <Loader2 className="h-4 w-4 animate-spin ms-2" />
                                                     ) : (
-                                                        <Save className="h-4 w-4 ml-2" />
+                                                        <Save className="h-4 w-4 ms-2" />
                                                     )}
                                                     حفظ إعدادات الفريق
                                                 </Button>
@@ -1395,12 +1395,12 @@ export default function ManagerSLASettingsPage() {
                                     <div className="space-y-2">
                                         <Label>بحث</Label>
                                         <div className="relative">
-                                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                             <Input
                                                 placeholder="رقم التذكرة، السبب، اسم الموظف..."
                                                 value={extSearchQuery}
                                                 onChange={(e) => setExtSearchQuery(e.target.value)}
-                                                className="pr-9"
+                                                className="pe-9"
                                             />
                                         </div>
                                     </div>
@@ -1451,7 +1451,7 @@ export default function ManagerSLASettingsPage() {
                                             disabled={!hasActiveExtFilters}
                                             className="w-full"
                                         >
-                                            <X className="h-4 w-4 ml-2" />
+                                            <X className="h-4 w-4 ms-2" />
                                             مسح الفلاتر
                                         </Button>
                                     </div>
@@ -1546,7 +1546,7 @@ export default function ManagerSLASettingsPage() {
                                     <CardDescription>مراجعة والموافقة على طلبات التمديد من الموظفين</CardDescription>
                                 </div>
                                 <Button variant="outline" size="sm" onClick={loadExtensionRequests}>
-                                    <RefreshCw className="h-4 w-4 ml-2" />
+                                    <RefreshCw className="h-4 w-4 ms-2" />
                                     تحديث
                                 </Button>
                             </div>
@@ -1562,7 +1562,7 @@ export default function ManagerSLASettingsPage() {
                                     <p className="text-lg">لا توجد طلبات تمديد</p>
                                     {hasActiveExtFilters && (
                                         <Button variant="outline" onClick={clearExtFilters} className="mt-4">
-                                            <X className="h-4 w-4 ml-2" />
+                                            <X className="h-4 w-4 ms-2" />
                                             مسح الفلاتر
                                         </Button>
                                     )}

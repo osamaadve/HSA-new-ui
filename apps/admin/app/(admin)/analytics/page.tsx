@@ -174,7 +174,7 @@ function AnalyticsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Analytics Dashboard</h1>
+          <h1 className="text-3xl font-heading font-bold">Analytics Dashboard</h1>
           <p className="text-muted-foreground">Performance insights and metrics</p>
         </div>
 
@@ -190,7 +190,7 @@ function AnalyticsContent() {
           </select>
 
           <Button variant="outline" onClick={refreshData} disabled={refreshing}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>

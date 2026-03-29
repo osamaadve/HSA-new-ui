@@ -255,7 +255,7 @@ export function PriorityEditDialog({
                         إلغاء
                     </Button>
                     <Button onClick={handleSave} disabled={saving}>
-                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                         حفظ التغييرات
                     </Button>
                 </DialogFooter>

@@ -77,7 +77,7 @@ const SHADOW_INTENSITIES = [
     { value: 'none', label: 'بدون', shadow: 'shadow-none' },
     { value: 'subtle', label: 'خفيف', shadow: 'shadow-sm' },
     { value: 'medium', label: 'متوسط', shadow: 'shadow-card-soft' },
-    { value: 'strong', label: 'قوي', shadow: 'shadow-xl' },
+    { value: 'strong', label: 'قوي', shadow: 'shadow-elevated' },
 ]
 
 const CARD_STYLES = [
@@ -189,7 +189,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         style={{ fontFamily: font.value }}
                                     >
                                         {isSelected && (
-                                            <div className="absolute top-1 right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
+                                            <div className="absolute top-1 end-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
                                                 <Check className="h-2.5 w-2.5 text-primary-foreground" />
                                             </div>
                                         )}
@@ -486,7 +486,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         type="button"
                                         onClick={() => updateTheme('style.cardStyle', style.value)}
                                         className={cn(
-                                            "p-4 rounded-lg border-2 transition-all text-right",
+                                            "p-4 rounded-lg border-2 transition-all text-end",
                                             isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >
@@ -591,7 +591,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                                 type="button"
                                                 onClick={() => updateTheme('animations.type', anim.value)}
                                                 className={cn(
-                                                    "p-4 rounded-lg border-2 transition-all text-right",
+                                                    "p-4 rounded-lg border-2 transition-all text-end",
                                                     isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                                 )}
                                             >

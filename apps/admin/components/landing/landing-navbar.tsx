@@ -47,7 +47,7 @@ export function LandingNavbar() {
     return (
         <header
             className={cn(
-                'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b animate-in slide-in-from-top',
+                'fixed top-0 start-0 end-0 z-50 transition-all duration-300 border-b animate-in slide-in-from-top',
                 scrolled
                     ? 'bg-background/80 backdrop-blur-md border-border/40 shadow-sm'
                     : 'bg-transparent border-transparent'
@@ -109,7 +109,7 @@ export function LandingNavbar() {
                                 </Link>
                                 <Link
                                     href="/login?view=sign_up"
-                                    className={cn(buttonVariants({}), "rounded-full shadow-card-soft hover:shadow-xl transition-all font-sans")}
+                                    className={cn(buttonVariants({}), "rounded-full shadow-card-soft hover:shadow-elevated transition-all font-sans")}
                                 >
                                     ابـدأ الآن
                                 </Link>
@@ -135,7 +135,7 @@ export function LandingNavbar() {
                 <div
                     className="md:hidden bg-background border-b border-border/40 animate-in fade-in slide-in-from-top duration-200"
                 >
-                    <div className="px-4 py-4 space-y-4 text-right">
+                    <div className="px-4 py-4 space-y-4 text-end">
                         {navLinks.map((link) => (
                             <Link
                                 key={link.name}

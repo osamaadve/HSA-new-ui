@@ -87,7 +87,7 @@ export function HeaderSettingsSection({ form, onUpdate }: Props) {
                                         type="button"
                                         onClick={() => updateHeader('style', style.value as HeaderSettingsType['style'])}
                                         className={cn(
-                                            "p-4 rounded-lg border-2 transition-all text-right",
+                                            "p-4 rounded-lg border-2 transition-all text-end",
                                             isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                         )}
                                     >

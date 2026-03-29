@@ -185,7 +185,7 @@ export function ManagerCreateProductModal({
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <ScrollArea className="h-[60vh] pl-4">
+                        <ScrollArea className="h-[60vh] ps-4">
                             <Tabs defaultValue="basic" className="w-full">
                                 <TabsList className="grid w-full grid-cols-4 mb-4">
                                     <TabsTrigger value="basic">أساسي</TabsTrigger>
@@ -312,7 +312,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendTag({ value: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة وسم
                                         </Button>
                                     </div>
@@ -422,7 +422,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendSpec({ key_ar: "", value_ar: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة مواصفة
                                         </Button>
                                     </div>
@@ -621,7 +621,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendImage({ url: "", alt_ar: "", order: imageFields.length + 1 })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة صورة
                                         </Button>
                                     </div>
@@ -656,7 +656,7 @@ export function ManagerCreateProductModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 إنشاء المنتج
                             </Button>
                         </DialogFooter>

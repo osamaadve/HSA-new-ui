@@ -231,7 +231,7 @@ export function SLAExtensionRequestDialog({
                         onClick={handleSubmit}
                         disabled={submitting || !reason.trim()}
                     >
-                        {submitting && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        {submitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                         إرسال الطلب
                     </Button>
                 </DialogFooter>

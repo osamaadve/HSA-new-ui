@@ -137,7 +137,7 @@ export function UploadDialog({ open, onClose, onSuccess }: UploadDialogProps) {
             {file ? (
               <div className="flex items-center justify-center gap-3">
                 <FileText className="h-8 w-8 text-primary" />
-                <div className="text-left">
+                <div className="text-start">
                   <p className="font-medium">{file.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {(file.size / 1024 / 1024).toFixed(2)} MB
@@ -209,7 +209,7 @@ export function UploadDialog({ open, onClose, onSuccess }: UploadDialogProps) {
             >
               {uploading ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
                   Processing...
                 </>
               ) : (

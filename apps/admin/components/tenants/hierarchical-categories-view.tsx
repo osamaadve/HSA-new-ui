@@ -197,7 +197,7 @@ export function HierarchicalCategoriesView({
                                     <div
                                         key={subCategory.id}
                                         className={cn(
-                                            "flex items-center gap-3 p-3 pr-12 hover:bg-accent/50 transition-colors",
+                                            "flex items-center gap-3 p-3 pe-12 hover:bg-accent/50 transition-colors",
                                             index < subcategories.length - 1 && "border-b border-border/50"
                                         )}
                                     >

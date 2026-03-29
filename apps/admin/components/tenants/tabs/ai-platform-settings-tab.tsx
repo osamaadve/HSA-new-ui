@@ -373,7 +373,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                                         </Badge>
                                                         {channel.aiEnabled ? (
                                                             <Badge className="text-xs font-normal bg-success">
-                                                                <Sparkles className="h-3 w-3 mr-1" />
+                                                                <Sparkles className="h-3 w-3 me-1" />
                                                                 AI نشط
                                                             </Badge>
                                                         ) : (
@@ -430,7 +430,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                     onClick={() => handleOpenSettings(channel.id)}
                                     disabled={channel.loading || !canEdit}
                                 >
-                                    <Settings2 className="h-4 w-4 mr-2" />
+                                    <Settings2 className="h-4 w-4 me-2" />
                                     {canEdit ? "تخصيص" : "عرض"}
                                 </Button>
                             </CardFooter>
@@ -915,14 +915,14 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                             onClick={handleResetToDefaults}
                             disabled={saving}
                         >
-                            <RotateCcw className="h-4 w-4 mr-2" />
+                            <RotateCcw className="h-4 w-4 me-2" />
                             إعادة للافتراضي
                         </Button>
                         <Button onClick={handleSaveSettings} disabled={saving}>
                             {saving ? (
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 me-2 animate-spin" />
                             ) : (
-                                <Save className="h-4 w-4 mr-2" />
+                                <Save className="h-4 w-4 me-2" />
                             )}
                             حفظ الإعدادات
                         </Button>

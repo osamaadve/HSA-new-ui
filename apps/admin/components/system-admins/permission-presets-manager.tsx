@@ -287,7 +287,7 @@ export function PermissionPresetsManager({ onApplyPreset }: PermissionPresetsMan
                         <CardTitle className="text-lg">قوالب الصلاحيات</CardTitle>
                     </div>
                     <Button size="sm" onClick={() => setShowCreateModal(true)}>
-                        <Plus className="ml-2 h-4 w-4" />
+                        <Plus className="ms-2 h-4 w-4" />
                         قالب جديد
                     </Button>
                 </div>

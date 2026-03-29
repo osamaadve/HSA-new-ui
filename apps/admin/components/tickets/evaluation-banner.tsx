@@ -136,7 +136,7 @@ export function EvaluationBanner({
                                 className="flex-1 h-12 bg-success hover:bg-success/90 text-success-foreground"
                                 size="lg"
                             >
-                                <CheckCircle className="mr-2 h-5 w-5" />
+                                <CheckCircle className="me-2 h-5 w-5" />
                                 نعم، تم الحل
                             </Button>
                             <Button
@@ -145,7 +145,7 @@ export function EvaluationBanner({
                                 className="flex-1 h-12"
                                 size="lg"
                             >
-                                <XCircle className="mr-2 h-5 w-5" />
+                                <XCircle className="me-2 h-5 w-5" />
                                 لا، المشكلة مازالت قائمة
                             </Button>
                         </div>

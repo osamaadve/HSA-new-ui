@@ -301,12 +301,12 @@ export function LandingPageTab({ tenant }: Props) {
                     >
                         {showPreview ? (
                             <>
-                                <PanelRightClose className="h-4 w-4 ml-2" />
+                                <PanelRightClose className="h-4 w-4 ms-2" />
                                 إخفاء المعاينة
                             </>
                         ) : (
                             <>
-                                <PanelRight className="h-4 w-4 ml-2" />
+                                <PanelRight className="h-4 w-4 ms-2" />
                                 إظهار المعاينة
                             </>
                         )}
@@ -316,7 +316,7 @@ export function LandingPageTab({ tenant }: Props) {
                         size="sm"
                         onClick={handlePreview}
                     >
-                        <Eye className="h-4 w-4 ml-2" />
+                        <Eye className="h-4 w-4 ms-2" />
                         فتح في نافذة
                     </Button>
                     <VersionHistory
@@ -338,7 +338,7 @@ export function LandingPageTab({ tenant }: Props) {
                             onClick={handleReset}
                             disabled={isLoading}
                         >
-                            <RotateCcw className="h-4 w-4 ml-2" />
+                            <RotateCcw className="h-4 w-4 ms-2" />
                             إعادة تعيين
                         </Button>
                     )}
@@ -349,9 +349,9 @@ export function LandingPageTab({ tenant }: Props) {
                             disabled={isSaving || !hasChanges}
                         >
                             {isSaving ? (
-                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                             ) : (
-                                <Save className="h-4 w-4 ml-2" />
+                                <Save className="h-4 w-4 ms-2" />
                             )}
                             حفظ
                         </Button>
@@ -362,7 +362,7 @@ export function LandingPageTab({ tenant }: Props) {
                             onClick={handlePublish}
                             disabled={isLoading || data?.config?.status === 'published'}
                         >
-                            <Rocket className="h-4 w-4 ml-2" />
+                            <Rocket className="h-4 w-4 ms-2" />
                             نشر
                         </Button>
                     )}
@@ -373,7 +373,7 @@ export function LandingPageTab({ tenant }: Props) {
                             onClick={handleUnpublish}
                             disabled={isLoading}
                         >
-                            <EyeOff className="h-4 w-4 ml-2" />
+                            <EyeOff className="h-4 w-4 ms-2" />
                             إلغاء النشر
                         </Button>
                     )}

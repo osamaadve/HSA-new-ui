@@ -16,7 +16,7 @@ export function HeroSection() {
         <div className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-background pt-20" dir="rtl">
 
             {/* Background Gradients/Blobs */}
-            <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+            <div className="absolute top-0 start-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
                 <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
                 <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse delay-1000" />
             </div>
@@ -24,7 +24,7 @@ export function HeroSection() {
             <SectionContainer className="grid lg:grid-cols-2 gap-12 items-center py-12 lg:py-20 w-full">
 
                 {/* Right Content (Text) - Because RTL, this is technically the first in DOM usually, but we want visual Right */}
-                <div className="text-center lg:text-right space-y-8 order-2 lg:order-1">
+                <div className="text-center lg:text-end space-y-8 order-2 lg:order-1">
                     <FadeIn delay={0.1}>
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium border border-primary/20 font-sans">
                             <span className="relative flex h-2 w-2">
@@ -82,7 +82,7 @@ export function HeroSection() {
                             rotate: [0, 5, 0]
                         }}
                         transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                        className="absolute -top-12 -right-12 w-24 h-24 bg-gradient-to-br from-warning/10 to-warning rounded-2xl opacity-20 blur-2xl"
+                        className="absolute -top-12 -end-12 w-24 h-24 bg-gradient-to-br from-warning/10 to-warning rounded-2xl opacity-20 blur-2xl"
                     />
                     <motion.div
                         animate={{
@@ -90,7 +90,7 @@ export function HeroSection() {
                             rotate: [0, -5, 0]
                         }}
                         transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                        className="absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-br from-primary/10 to-primary rounded-full opacity-20 blur-2xl"
+                        className="absolute -bottom-12 -start-12 w-32 h-32 bg-gradient-to-br from-primary/10 to-primary rounded-full opacity-20 blur-2xl"
                     />
 
                     <LandingLoginForm />

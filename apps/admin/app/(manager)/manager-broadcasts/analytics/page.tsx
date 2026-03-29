@@ -88,7 +88,7 @@ const CHANNEL_LABELS: Record<string, { label: string; icon: React.ReactNode; col
     messenger: { label: "ماسنجر", icon: <MessageSquare className="h-4 w-4" />, color: "bg-primary" },
     instagram: { label: "انستجرام", icon: <MessageSquare className="h-4 w-4" />, color: "bg-primary" },
     telegram: { label: "تليجرام", icon: <Send className="h-4 w-4" />, color: "bg-primary" },
-    email: { label: "بريد إلكتروني", icon: <Mail className="h-4 w-4" />, color: "bg-gray-500" },
+    email: { label: "بريد إلكتروني", icon: <Mail className="h-4 w-4" />, color: "bg-muted-foreground/40" },
 }
 
 // =====================================================
@@ -258,7 +258,7 @@ export default function BroadcastAnalyticsPage() {
                     <CardContent className="pt-6">
                         <div className="text-center">
                             <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                            <p className="text-3xl font-bold">{overview.total_recipients.toLocaleString()}</p>
+                            <p className="text-3xl font-heading font-bold">{overview.total_recipients.toLocaleString()}</p>
                             <p className="text-sm text-muted-foreground">إجمالي المستلمين</p>
                         </div>
                     </CardContent>
@@ -268,7 +268,7 @@ export default function BroadcastAnalyticsPage() {
                     <CardContent className="pt-6">
                         <div className="text-center">
                             <CheckCircle className="h-8 w-8 mx-auto mb-2 text-success" />
-                            <p className="text-3xl font-bold">{overview.total_delivered.toLocaleString()}</p>
+                            <p className="text-3xl font-heading font-bold">{overview.total_delivered.toLocaleString()}</p>
                             <p className="text-sm text-muted-foreground">تم التسليم</p>
                         </div>
                     </CardContent>
@@ -278,7 +278,7 @@ export default function BroadcastAnalyticsPage() {
                     <CardContent className="pt-6">
                         <div className="text-center">
                             <Eye className="h-8 w-8 mx-auto mb-2 text-primary" />
-                            <p className="text-3xl font-bold">{overview.total_read.toLocaleString()}</p>
+                            <p className="text-3xl font-heading font-bold">{overview.total_read.toLocaleString()}</p>
                             <p className="text-sm text-muted-foreground">تمت القراءة ({overview.read_rate}%)</p>
                         </div>
                     </CardContent>
@@ -302,7 +302,7 @@ export default function BroadcastAnalyticsPage() {
                                 const config = CHANNEL_LABELS[channel.channel] || {
                                     label: channel.channel,
                                     icon: <MessageSquare className="h-4 w-4" />,
-                                    color: "bg-gray-500"
+                                    color: "bg-muted-foreground/40"
                                 }
                                 const total = channel.sent + channel.failed
                                 const successRate = total > 0 ? Math.round((channel.delivered / total) * 100) : 0
@@ -326,7 +326,7 @@ export default function BroadcastAnalyticsPage() {
                                                 />
                                             </div>
                                         </div>
-                                        <div className="text-left w-16">
+                                        <div className="text-start w-16">
                                             <span className="font-medium">{successRate}%</span>
                                         </div>
                                     </div>
@@ -377,7 +377,7 @@ export default function BroadcastAnalyticsPage() {
                                             </div>
                                         </div>
                                         {percentage <= 20 && (
-                                            <div className="w-20 text-sm text-left">
+                                            <div className="w-20 text-sm text-start">
                                                 {day.messages_sent.toLocaleString()}
                                             </div>
                                         )}

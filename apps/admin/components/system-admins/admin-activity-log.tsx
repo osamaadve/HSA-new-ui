@@ -173,7 +173,7 @@ export function AdminActivityLog({
                                     ) : (
                                         <Download className="h-4 w-4" />
                                     )}
-                                    <span className="mr-1 hidden sm:inline">CSV</span>
+                                    <span className="me-1 hidden sm:inline">CSV</span>
                                 </Button>
                                 <Button
                                     variant="outline"
@@ -186,7 +186,7 @@ export function AdminActivityLog({
                                     ) : (
                                         <Download className="h-4 w-4" />
                                     )}
-                                    <span className="mr-1 hidden sm:inline">JSON</span>
+                                    <span className="me-1 hidden sm:inline">JSON</span>
                                 </Button>
                             </>
                         )}

@@ -64,7 +64,7 @@ export function HeatmapChart({
                     <table className="w-full border-collapse">
                         <thead>
                             <tr>
-                                <th className="p-2 text-left text-sm font-medium text-muted-foreground border-b">
+                                <th className="p-2 text-start text-sm font-medium text-muted-foreground border-b">
                                     Category / Priority
                                 </th>
                                 {priorities.map(priority => (

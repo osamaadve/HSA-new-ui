@@ -360,21 +360,21 @@ export function ManagerEscalationSettingsPanel({
                                 </div>
                             ) : (
                                 availableTeams.map((team) => (
-                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-card text-card-foreground dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-border-subtle dark:hover:border-slate-800">
+                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-card text-card-foreground dark:hover:bg-foreground/80 transition-colors border border-transparent hover:border-border-subtle dark:hover:border-foreground/80">
                                         <Checkbox
                                             id={`team-${team.id}`}
                                             checked={settings.allowed_target_teams.includes(team.id)}
                                             onCheckedChange={() => toggleTeam(team.id)}
-                                            className="ml-3"
+                                            className="ms-3"
                                         />
                                         <label htmlFor={`team-${team.id}`} className="flex-1 cursor-pointer select-none grid">
-                                            <span className="text-sm font-medium text-foreground dark:text-slate-300">{team.name}</span>
+                                            <span className="text-sm font-medium text-foreground dark:text-muted-foreground/70">{team.name}</span>
                                             {team.manager_name && (
-                                                <span className="text-xs text-muted-foreground dark:text-slate-400">مدير الفريق: {team.manager_name}</span>
+                                                <span className="text-xs text-muted-foreground dark:text-muted-foreground">مدير الفريق: {team.manager_name}</span>
                                             )}
                                         </label>
                                         {settings.allowed_target_teams.includes(team.id) && (
-                                            <span className="ml-2 flex h-2 w-2 rounded-full bg-success shadow-sm shadow-green-200 dark:shadow-none" />
+                                            <span className="ms-2 flex h-2 w-2 rounded-full bg-success shadow-sm shadow-green-200 dark:shadow-none" />
                                         )}
                                     </div>
                                 ))
@@ -520,8 +520,8 @@ export function ManagerEscalationSettingsPanel({
                 {/* Save Button */}
                 <div className="flex justify-end pt-4 border-t">
                     <Button onClick={handleSave} disabled={saving}>
-                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <Check className="ml-2 h-4 w-4" />
+                        {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <Check className="ms-2 h-4 w-4" />
                         حفظ الإعدادات
                     </Button>
                 </div>

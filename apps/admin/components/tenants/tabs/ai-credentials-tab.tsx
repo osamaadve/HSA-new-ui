@@ -102,7 +102,7 @@ const PROVIDER_COLORS: Record<string, string> = {
     groq: "bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning",
     openai: "bg-success/10 text-success dark:bg-success/30 dark:text-success",
     anthropic: "bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary",
-    embedding: "bg-muted text-foreground  dark:text-gray-200",
+    embedding: "bg-muted text-foreground  dark:text-muted-foreground/60",
 }
 
 export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
@@ -327,7 +327,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                 </div>
                 {canEdit && (
                     <Button onClick={() => setAddDialogOpen(true)}>
-                        <Plus className="h-4 w-4 ml-2" />
+                        <Plus className="h-4 w-4 ms-2" />
                         إضافة مفتاح
                     </Button>
                 )}
@@ -344,7 +344,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         </p>
                         {canEdit && (
                             <Button onClick={() => setAddDialogOpen(true)}>
-                                <Plus className="h-4 w-4 ml-2" />
+                                <Plus className="h-4 w-4 ms-2" />
                                 إضافة أول مفتاح
                             </Button>
                         )}
@@ -428,7 +428,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                             size="sm"
                                             onClick={() => openEditDialog(credential)}
                                         >
-                                            <Pencil className="h-4 w-4 ml-1" />
+                                            <Pencil className="h-4 w-4 ms-1" />
                                             تعديل
                                         </Button>
                                         <Button
@@ -440,7 +440,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                                 setDeleteDialogOpen(true)
                                             }}
                                         >
-                                            <Trash2 className="h-4 w-4 ml-1" />
+                                            <Trash2 className="h-4 w-4 ms-1" />
                                             حذف
                                         </Button>
                                     </div>
@@ -455,7 +455,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             {credentials.length > 0 && (
                 <div className="flex justify-center">
                     <Button variant="outline" onClick={fetchCredentials} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`h-4 w-4 ms-2 ${loading ? "animate-spin" : ""}`} />
                         تحديث
                     </Button>
                 </div>
@@ -611,7 +611,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                     إلغاء
                                 </Button>
                                 <Button type="submit" disabled={saving}>
-                                    {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                    {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                     إضافة
                                 </Button>
                             </DialogFooter>
@@ -635,7 +635,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                             onClick={handleDeleteCredential}
                             className="bg-destructive hover:bg-destructive"
                         >
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حذف
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -763,7 +763,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                         إلغاء
                                     </Button>
                                     <Button type="submit" disabled={saving}>
-                                        {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                        {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                         حفظ التغييرات
                                     </Button>
                                 </DialogFooter>

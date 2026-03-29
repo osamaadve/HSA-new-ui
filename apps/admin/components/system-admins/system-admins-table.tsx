@@ -231,7 +231,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                         <DropdownMenuItem
                             onClick={() => router.push(`/system-admins/${admin.id}`)}
                         >
-                            <Eye className="ml-2 h-4 w-4" />
+                            <Eye className="ms-2 h-4 w-4" />
                             عرض التفاصيل
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -244,7 +244,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                         {/* Edit action with permission check */}
                         {canEdit ? (
                             <DropdownMenuItem onClick={() => setEditAdmin(admin as SystemAdmin)}>
-                                <Pencil className="ml-2 h-4 w-4" />
+                                <Pencil className="ms-2 h-4 w-4" />
                                 تعديل التفاصيل
                             </DropdownMenuItem>
                         ) : (
@@ -253,8 +253,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                     <TooltipTrigger asChild>
                                         <div>
                                             <DropdownMenuItem disabled className="opacity-50">
-                                                <Lock className="ml-2 h-3 w-3" />
-                                                <Pencil className="ml-2 h-4 w-4" />
+                                                <Lock className="ms-2 h-3 w-3" />
+                                                <Pencil className="ms-2 h-4 w-4" />
                                                 تعديل التفاصيل
                                             </DropdownMenuItem>
                                         </div>
@@ -267,7 +267,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                         )}
                         
                         <DropdownMenuItem onClick={() => setActivityAdmin(admin as SystemAdmin)}>
-                            <History className="ml-2 h-4 w-4" />
+                            <History className="ms-2 h-4 w-4" />
                             سجل النشاط
                         </DropdownMenuItem>
                         {admin.is_active ? (
@@ -275,7 +275,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                 onClick={() => handleStatusChange(admin.id, false)}
                                 disabled={loading === admin.id}
                             >
-                                <Ban className="ml-2 h-4 w-4" />
+                                <Ban className="ms-2 h-4 w-4" />
                                 تعليق
                             </DropdownMenuItem>
                         ) : (
@@ -283,7 +283,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                 onClick={() => handleStatusChange(admin.id, true)}
                                 disabled={loading === admin.id}
                             >
-                                <CheckCircle className="ml-2 h-4 w-4" />
+                                <CheckCircle className="ms-2 h-4 w-4" />
                                 تفعيل
                             </DropdownMenuItem>
                         )}
@@ -295,7 +295,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                 className="text-destructive"
                                 onClick={() => setDeleteId(admin.id)}
                             >
-                                <Trash className="ml-2 h-4 w-4" />
+                                <Trash className="ms-2 h-4 w-4" />
                                 حذف
                             </DropdownMenuItem>
                         ) : (
@@ -304,8 +304,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                     <TooltipTrigger asChild>
                                         <div>
                                             <DropdownMenuItem disabled className="opacity-50">
-                                                <Lock className="ml-2 h-3 w-3" />
-                                                <Trash className="ml-2 h-4 w-4" />
+                                                <Lock className="ms-2 h-3 w-3" />
+                                                <Trash className="ms-2 h-4 w-4" />
                                                 حذف
                                             </DropdownMenuItem>
                                         </div>

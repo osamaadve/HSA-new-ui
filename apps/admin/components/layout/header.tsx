@@ -94,7 +94,7 @@ export const AppHeader = ({
               {/* User Profile Dropdown */}
               {loading ? (
                 <Avatar>
-                  <AvatarFallback className="animate-pulse bg-muted" />
+                  <AvatarFallback className="skeleton" />
                 </Avatar>
               ) : user ? (
                 <DropdownMenu>
@@ -122,7 +122,7 @@ export const AppHeader = ({
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
-                      <LogOut className="mr-2 h-4 w-4" />
+                      <LogOut className="me-2 h-4 w-4" />
                       <span>Log out</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>

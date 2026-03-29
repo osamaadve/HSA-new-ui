@@ -44,12 +44,12 @@ export function MetricCard({
                                     }`}
                             >
                                 {trend.direction === "up" ? (
-                                    <TrendingUp className="h-3 w-3 mr-1" />
+                                    <TrendingUp className="h-3 w-3 me-1" />
                                 ) : (
-                                    <TrendingDown className="h-3 w-3 mr-1" />
+                                    <TrendingDown className="h-3 w-3 me-1" />
                                 )}
                                 <span className="font-medium">{Math.abs(trend.value)}%</span>
-                                <span className="text-muted-foreground ml-1">vs last period</span>
+                                <span className="text-muted-foreground ms-1">vs last period</span>
                             </div>
                         )}
                         {description && (

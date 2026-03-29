@@ -111,12 +111,12 @@ export default function LoginPage() {
             </div>
           )}
           
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             Sign in to your account
           </h2>
           
           {tenant && (
-            <p className="mt-2 text-center text-sm text-muted-foreground dark:text-gray-400">
+            <p className="mt-2 text-center text-sm text-muted-foreground dark:text-muted-foreground">
               Welcome to <span className="font-medium">{companyName}</span>
             </p>
           )}
@@ -165,7 +165,7 @@ export default function LoginPage() {
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                       </svg>
                     </div>
-                    <div className="ml-3">
+                    <div className="ms-3">
                       <h3 className="text-sm font-medium text-destructive dark:text-destructive">
                         Account Temporarily Locked
                       </h3>
@@ -191,7 +191,7 @@ export default function LoginPage() {
                         <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                       </svg>
                     </div>
-                    <div className="ml-3">
+                    <div className="ms-3">
                       <p className="text-sm font-medium text-warning dark:text-warning">
                         {attemptsWarning}
                       </p>
@@ -210,7 +210,7 @@ export default function LoginPage() {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-4 w-4 text-primary focus:ring-primary border-border rounded"
                   />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-foreground dark:text-gray-100">
+                  <label htmlFor="remember-me" className="ms-2 block text-sm text-foreground dark:text-muted-foreground/50">
                     Remember me (7 days)
                   </label>
                 </div>
@@ -239,7 +239,7 @@ export default function LoginPage() {
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border dark:border-gray-600" />
+                  <div className="w-full border-t border-border dark:border-muted-foreground/60" />
                 </div>
                 <div className="relative flex justify-center text-sm">
                   <span className="px-2 bg-card text-card-foreground  text-muted-foreground">
@@ -249,7 +249,7 @@ export default function LoginPage() {
               </div>
 
               <div className="mt-6 text-center">
-                <p className="text-sm text-muted-foreground dark:text-gray-400">
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                   Don't have an account?{' '}
                   <Link 
                     href="/contact" 
@@ -269,7 +269,7 @@ export default function LoginPage() {
             Powered by ES System - Multi-tenant Support Platform
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name} ({tenant.mode === 'multi' ? 'Multi-location' : 'Single-location'})
             </p>
           )}

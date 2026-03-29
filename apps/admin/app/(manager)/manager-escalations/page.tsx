@@ -82,7 +82,7 @@ const getUrgencyLevel = (hoursRemaining?: number, slaDeadline?: string, business
         }
     }
     
-    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-muted-foreground', isOutsideHours: false }
+    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-muted-foreground/40', textColor: 'text-muted-foreground', isOutsideHours: false }
     if (effectiveHours < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
     if (effectiveHours < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
     if (effectiveHours < 4) return { level: 'high', label: 'حرج', color: 'bg-warning', textColor: 'text-warning', isOutsideHours: false }
@@ -103,14 +103,14 @@ const statusConfig: Record<string, { label: string; color: string }> = {
     pending: { label: 'معلق', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning' },
     in_progress: { label: 'قيد المعالجة', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
     resolved: { label: 'تم الحل', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' },
-    dismissed: { label: 'مرفوض', color: 'bg-muted text-foreground  dark:text-slate-300' },
+    dismissed: { label: 'مرفوض', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' },
     // Ticket statuses (can appear in escalation views)
     open: { label: 'جديد', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
-    closed: { label: 'مغلق', color: 'bg-muted text-foreground  dark:text-slate-300' }
+    closed: { label: 'مغلق', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
 }
 
 // Default status config for unknown statuses
-const defaultStatusCfg = { label: 'غير معروف', color: 'bg-muted text-foreground  dark:text-slate-300' }
+const defaultStatusCfg = { label: 'غير معروف', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
 
 // Animation variants
 const containerVariants = {
@@ -269,7 +269,7 @@ export default function ManagerEscalationsPage() {
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">رادار التصعيد</h1>
+                        <h1 className="text-3xl font-heading font-bold tracking-tight">رادار التصعيد</h1>
                         <p className="text-muted-foreground">
                             إدارة التصعيدات وخروقات SLA
                         </p>
@@ -369,12 +369,12 @@ export default function ManagerEscalationsPage() {
                         <div className="flex flex-wrap items-center gap-4">
                             {/* Search */}
                             <div className="relative flex-1 min-w-[200px]">
-                                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     placeholder="بحث في التصعيدات..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pr-10"
+                                    className="pe-10"
                                 />
                             </div>
 
@@ -452,7 +452,7 @@ export default function ManagerEscalationsPage() {
                                         >
                                             {/* Urgency Indicator */}
                                             <div className={cn(
-                                                'absolute right-0 top-0 h-full w-1',
+                                                'absolute end-0 top-0 h-full w-1',
                                                 urgency.color
                                             )} />
 
@@ -545,24 +545,24 @@ export default function ManagerEscalationsPage() {
                                                     <DropdownMenuLabel>إجراءات سريعة</DropdownMenuLabel>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem onClick={() => router.push(`/tickets/${escalation.ticket_id}`)}>
-                                                        <ArrowUpRight className="ml-2 h-4 w-4" />
+                                                        <ArrowUpRight className="ms-2 h-4 w-4" />
                                                         عرض التذكرة
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => openOverrideDialog(escalation)}>
-                                                        <Shield className="ml-2 h-4 w-4" />
+                                                        <Shield className="ms-2 h-4 w-4" />
                                                         تجاوز SLA
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => openReassignDialog(escalation)}>
-                                                        <UserPlus className="ml-2 h-4 w-4" />
+                                                        <UserPlus className="ms-2 h-4 w-4" />
                                                         إعادة إسناد فوري
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem>
-                                                        <Phone className="ml-2 h-4 w-4" />
+                                                        <Phone className="ms-2 h-4 w-4" />
                                                         اتصال بالعميل
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem>
-                                                        <Mail className="ml-2 h-4 w-4" />
+                                                        <Mail className="ms-2 h-4 w-4" />
                                                         إرسال بريد
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>

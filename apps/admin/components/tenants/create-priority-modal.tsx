@@ -211,7 +211,7 @@ export function CreatePriorityModal({
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <div className="space-y-1 leading-none mr-2">
+                                    <div className="space-y-1 leading-none me-2">
                                         <FormLabel>
                                             تعيين كأولوية افتراضية
                                         </FormLabel>

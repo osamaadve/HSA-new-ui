@@ -194,7 +194,7 @@ export function ManagerEditServiceModal({
 
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <ScrollArea className="h-[60vh] pl-4">
+                        <ScrollArea className="h-[60vh] ps-4">
                             <Tabs defaultValue="basic" className="w-full">
                                 <TabsList className="grid w-full grid-cols-5 mb-4">
                                     <TabsTrigger value="basic">أساسي</TabsTrigger>
@@ -336,7 +336,7 @@ export function ManagerEditServiceModal({
                                             size="sm"
                                             onClick={() => appendCondition({ value: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة شرط
                                         </Button>
                                     </div>
@@ -367,7 +367,7 @@ export function ManagerEditServiceModal({
                                             size="sm"
                                             onClick={() => appendDocument({ value: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة وثيقة
                                         </Button>
                                     </div>
@@ -496,7 +496,7 @@ export function ManagerEditServiceModal({
                                             size="sm"
                                             onClick={() => appendWorkflow({ step: workflowFields.length + 1, text: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة خطوة
                                         </Button>
                                     </div>
@@ -590,7 +590,7 @@ export function ManagerEditServiceModal({
                                             size="sm"
                                             onClick={() => appendImage({ url: "", alt_ar: "", order: imageFields.length + 1 })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة صورة
                                         </Button>
                                     </div>
@@ -643,7 +643,7 @@ export function ManagerEditServiceModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 حفظ التغييرات
                             </Button>
                         </DialogFooter>

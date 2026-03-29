@@ -104,7 +104,7 @@ export function MessageBubble({
         <div
             className={cn(
                 "flex gap-2.5 max-w-[85%]",
-                isOwnMessage ? "flex-row-reverse ml-auto" : "flex-row mr-auto",
+                isOwnMessage ? "flex-row-reverse ms-auto" : "flex-row me-auto",
                 isGrouped && "mt-0.5"
             )}
         >
@@ -203,8 +203,8 @@ export function MessageBubble({
                             "relative px-3.5 py-2 rounded-2xl max-w-prose",
                             // Bubble tail styles
                             !isGrouped && (isOwnMessage
-                                ? "rounded-tr-md"
-                                : "rounded-tl-md"),
+                                ? "rounded-se-md"
+                                : "rounded-ss-md"),
                             // Color schemes
                             isInternal && "bg-warning/10 border border-warning/30 dark:bg-warning/30 dark:border-warning",
                             !isInternal && isOwnMessage && "bg-primary text-primary-foreground",
@@ -251,7 +251,7 @@ export function MessageBubble({
                 >
                     <span>{timeDisplay}</span>
                     {isOwnMessage && message.status && (
-                        <span className="ml-0.5">
+                        <span className="ms-0.5">
                             {message.status === "read" ? (
                                 <CheckCheck className="h-3 w-3 text-primary" />
                             ) : message.status === "delivered" ? (

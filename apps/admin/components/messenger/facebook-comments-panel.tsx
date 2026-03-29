@@ -205,23 +205,23 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
     switch (status) {
       case 'pending':
         return <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
-          <Clock className="h-3 w-3 mr-1" /> قيد الانتظار
+          <Clock className="h-3 w-3 me-1" /> قيد الانتظار
         </Badge>
       case 'replied':
         return <Badge variant="outline" className="bg-success/10 text-success border-success/20">
-          <CheckCircle2 className="h-3 w-3 mr-1" /> تم الرد
+          <CheckCircle2 className="h-3 w-3 me-1" /> تم الرد
         </Badge>
       case 'ignored':
         return <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
-          <XCircle className="h-3 w-3 mr-1" /> تم التجاهل
+          <XCircle className="h-3 w-3 me-1" /> تم التجاهل
         </Badge>
       case 'hidden':
         return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">
-          <EyeOff className="h-3 w-3 mr-1" /> مخفي
+          <EyeOff className="h-3 w-3 me-1" /> مخفي
         </Badge>
       case 'ticket_created':
         return <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-          <Ticket className="h-3 w-3 mr-1" /> تذكرة
+          <Ticket className="h-3 w-3 me-1" /> تذكرة
         </Badge>
       default:
         return <Badge variant="outline">{status}</Badge>
@@ -310,7 +310,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
+                <Filter className="h-4 w-4 me-2" />
                 {statusFilter === 'pending' ? 'قيد الانتظار' : 'الكل'}
               </Button>
             </DropdownMenuTrigger>
@@ -415,7 +415,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                           onClick={() => openReplyDialog(comment, 'public')}
                           disabled={actionLoading}
                         >
-                          <Send className="h-4 w-4 mr-1" />
+                          <Send className="h-4 w-4 me-1" />
                           رد
                         </Button>
                         <DropdownMenu>
@@ -426,19 +426,19 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => openReplyDialog(comment, 'private')}>
-                              <MessageCircle className="h-4 w-4 mr-2" />
+                              <MessageCircle className="h-4 w-4 me-2" />
                               رسالة خاصة
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAction(comment.comment_id, 'hide')}>
-                              <EyeOff className="h-4 w-4 mr-2" />
+                              <EyeOff className="h-4 w-4 me-2" />
                               إخفاء
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAction(comment.comment_id, 'ignore')}>
-                              <XCircle className="h-4 w-4 mr-2" />
+                              <XCircle className="h-4 w-4 me-2" />
                               تجاهل
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openTicketDialog(comment)}>
-                              <Ticket className="h-4 w-4 mr-2" />
+                              <Ticket className="h-4 w-4 me-2" />
                               إنشاء تذكرة
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -453,7 +453,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                         onClick={() => handleAction(comment.comment_id, 'unhide')}
                         disabled={actionLoading}
                       >
-                        <Eye className="h-4 w-4 mr-1" />
+                        <Eye className="h-4 w-4 me-1" />
                         إظهار
                       </Button>
                     )}
@@ -508,9 +508,9 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
               disabled={!replyText.trim() || actionLoading}
             >
               {actionLoading ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 me-2 animate-spin" />
               ) : (
-                <Send className="h-4 w-4 mr-2" />
+                <Send className="h-4 w-4 me-2" />
               )}
               إرسال
             </Button>
@@ -555,9 +555,9 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
               disabled={!ticketSubject.trim() || actionLoading}
             >
               {actionLoading ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 me-2 animate-spin" />
               ) : (
-                <Ticket className="h-4 w-4 mr-2" />
+                <Ticket className="h-4 w-4 me-2" />
               )}
               إنشاء تذكرة
             </Button>

@@ -106,7 +106,7 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
         <div
             className={cn(
                 "flex gap-2 max-w-[85%]",
-                isOutgoing ? "mr-0 ml-auto flex-row-reverse" : "ml-0 mr-auto"
+                isOutgoing ? "me-0 ms-auto flex-row-reverse" : "ms-0 me-auto"
             )}
         >
             {/* Avatar */}
@@ -354,7 +354,7 @@ export function WhatsAppConversationPanel({
                 </CardHeader>
                 <CardContent className="flex-1 space-y-4">
                     <Skeleton className="h-12 w-3/4" />
-                    <Skeleton className="h-12 w-1/2 ml-auto" />
+                    <Skeleton className="h-12 w-1/2 ms-auto" />
                     <Skeleton className="h-12 w-2/3" />
                 </CardContent>
             </Card>
@@ -382,7 +382,7 @@ export function WhatsAppConversationPanel({
                                 >
                                     {contact?.auth_status === "authenticated" ? (
                                         <>
-                                            <LinkIcon className="h-3 w-3 mr-1" />
+                                            <LinkIcon className="h-3 w-3 me-1" />
                                             مرتبط
                                         </>
                                     ) : (

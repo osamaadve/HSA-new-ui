@@ -246,7 +246,7 @@ export function EscalationSettingsPanel({
                                         >
                                             {team.name}
                                             {team.manager_name && (
-                                                <span className="text-xs text-muted-foreground mr-2">
+                                                <span className="text-xs text-muted-foreground me-2">
                                                     ({team.manager_name})
                                                 </span>
                                             )}
@@ -325,8 +325,8 @@ export function EscalationSettingsPanel({
                 {/* Save Button */}
                 <div className="flex justify-end pt-4 border-t">
                     <Button onClick={handleSave} disabled={saving}>
-                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <Check className="ml-2 h-4 w-4" />
+                        {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <Check className="ms-2 h-4 w-4" />
                         حفظ الإعدادات
                     </Button>
                 </div>

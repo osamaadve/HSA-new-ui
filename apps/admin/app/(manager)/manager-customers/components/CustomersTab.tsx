@@ -389,12 +389,12 @@ export function CustomersTab() {
           <div className="flex flex-wrap gap-4 items-center">
             <div className="flex-1 min-w-[200px]">
               <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="بحث بالاسم أو الرقم أو البريد..."
                   value={search}
                   onChange={e => handleSearch(e.target.value)}
-                  className="pr-10"
+                  className="pe-10"
                 />
               </div>
             </div>
@@ -444,7 +444,7 @@ export function CustomersTab() {
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" onClick={fetchCustomers} disabled={isLoading}>
-              <RefreshCw className={`h-4 w-4 ml-2 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ms-2 ${isLoading ? 'animate-spin' : ''}`} />
               تحديث
             </Button>
           </div>
@@ -454,7 +454,7 @@ export function CustomersTab() {
             <div className="flex items-center gap-2 mt-4 pt-4 border-t">
               <Badge variant="secondary">{selectedIds.size} محدد</Badge>
               <Button size="sm" variant="outline" onClick={() => setAddToListOpen(true)}>
-                <ListPlus className="h-4 w-4 ml-1" />
+                <ListPlus className="h-4 w-4 ms-1" />
                 إضافة للقائمة
               </Button>
               <Button
@@ -464,9 +464,9 @@ export function CustomersTab() {
                 disabled={recognizeLoading === 'bulk'}
               >
                 {recognizeLoading === 'bulk' ? (
-                  <Loader2 className="h-4 w-4 ml-1 animate-spin" />
+                  <Loader2 className="h-4 w-4 ms-1 animate-spin" />
                 ) : (
-                  <ShieldCheck className="h-4 w-4 ml-1" />
+                  <ShieldCheck className="h-4 w-4 ms-1" />
                 )}
                 اعتماد المحددين
               </Button>
@@ -480,7 +480,7 @@ export function CustomersTab() {
                   window.open(`/api/manager/social-contacts/export?${params}`, '_blank')
                 }}
               >
-                <Download className="h-4 w-4 ml-1" />
+                <Download className="h-4 w-4 ms-1" />
                 تصدير
               </Button>
             </div>
@@ -593,7 +593,7 @@ export function CustomersTab() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => openCustomerDetail(customer)}>
-                            <UserCircle className="h-4 w-4 ml-2" />
+                            <UserCircle className="h-4 w-4 ms-2" />
                             عرض التفاصيل
                           </DropdownMenuItem>
                           {customer.total_tickets > 0 && (
@@ -601,7 +601,7 @@ export function CustomersTab() {
                               const searchTerm = customer.display_name || customer.user_email || customer.platform_identifier || ''
                               router.push(`/manager-tickets?search=${encodeURIComponent(searchTerm)}`)
                             }}>
-                              <Ticket className="h-4 w-4 ml-2" />
+                              <Ticket className="h-4 w-4 ms-2" />
                               عرض التذاكر ({customer.total_tickets})
                             </DropdownMenuItem>
                           )}
@@ -610,7 +610,7 @@ export function CustomersTab() {
                               const searchTerm = customer.platform_identifier || customer.display_name || ''
                               router.push(`/manager-ai-conversations?search=${encodeURIComponent(searchTerm)}`)
                             }}>
-                              <Bot className="h-4 w-4 ml-2" />
+                              <Bot className="h-4 w-4 ms-2" />
                               عرض محادثات AI
                             </DropdownMenuItem>
                           )}
@@ -620,7 +620,7 @@ export function CustomersTab() {
                               onClick={() => handleRecognize(customer, 'recognize')}
                               disabled={recognizeLoading === customer.customer_id}
                             >
-                              <ShieldCheck className="h-4 w-4 ml-2" />
+                              <ShieldCheck className="h-4 w-4 ms-2" />
                               {recognizeLoading === customer.customer_id ? 'جاري...' : 'اعتماد العميل'}
                             </DropdownMenuItem>
                           )}
@@ -629,13 +629,13 @@ export function CustomersTab() {
                               onClick={() => handleRecognize(customer, 'unrecognize')}
                               disabled={recognizeLoading === customer.customer_id}
                             >
-                              <ShieldAlert className="h-4 w-4 ml-2" />
+                              <ShieldAlert className="h-4 w-4 ms-2" />
                               {recognizeLoading === customer.customer_id ? 'جاري...' : 'إلغاء الاعتماد'}
                             </DropdownMenuItem>
                           )}
                           {!customer.user_id && customer.tier !== 'authenticated' && (
                             <DropdownMenuItem onClick={() => openConvertDialog(customer)}>
-                              <UserPlus className="h-4 w-4 ml-2" />
+                              <UserPlus className="h-4 w-4 ms-2" />
                               تحويل لمستخدم
                             </DropdownMenuItem>
                           )}
@@ -643,7 +643,7 @@ export function CustomersTab() {
                             setSelectedIds(new Set([customer.customer_id]))
                             setAddToListOpen(true)
                           }}>
-                            <ListPlus className="h-4 w-4 ml-2" />
+                            <ListPlus className="h-4 w-4 ms-2" />
                             إضافة لقائمة
                           </DropdownMenuItem>
                         </DropdownMenuContent>

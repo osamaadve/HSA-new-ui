@@ -180,7 +180,7 @@ export default function ManagerAnalyticsPage() {
                 isPositive ? 'text-success' : 'text-destructive'
             )}>
                 {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                <span className="mr-1">{Math.abs(value)}%</span>
+                <span className="me-1">{Math.abs(value)}%</span>
             </span>
         )
     }
@@ -196,7 +196,7 @@ export default function ManagerAnalyticsPage() {
                 </div>
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="h-28 animate-pulse bg-muted/50" />
+                        <Card key={i} className="h-28 skeleton/50" />
                     ))}
                 </div>
             </div>
@@ -218,7 +218,7 @@ export default function ManagerAnalyticsPage() {
                 variants={itemVariants}
             >
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">التحليلات</h1>
+                    <h1 className="text-3xl font-heading font-bold tracking-tight">التحليلات</h1>
                     <p className="text-muted-foreground">
                         تقارير شاملة عن أداء الفريق والتذاكر
                     </p>
@@ -388,7 +388,7 @@ export default function ManagerAnalyticsPage() {
                                         />
                                     </svg>
                                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                        <span className="text-3xl font-bold">
+                                        <span className="text-3xl font-heading font-bold">
                                             {data.sla_compliance?.percentage ?? 0}%
                                         </span>
                                         <span className="text-sm text-muted-foreground">نسبة الالتزام</span>

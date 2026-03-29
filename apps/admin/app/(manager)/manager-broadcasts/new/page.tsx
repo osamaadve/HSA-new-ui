@@ -115,7 +115,7 @@ const CHANNELS = [
     { id: "messenger", label: "ماسنجر", color: "bg-primary" },
     { id: "instagram", label: "انستجرام", color: "bg-primary" },
     { id: "telegram", label: "تليجرام", color: "bg-primary" },
-    { id: "email", label: "بريد إلكتروني", color: "bg-gray-500" },
+    { id: "email", label: "بريد إلكتروني", color: "bg-muted-foreground/40" },
 ]
 
 const DEFAULT_DRAFT: BroadcastDraft = {
@@ -770,7 +770,7 @@ export default function NewBroadcastPage() {
                             <span className="text-[10px] text-muted-foreground hidden sm:block">{s.desc}</span>
                             {/* Step number badge */}
                             <span className={cn(
-                                "absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
+                                "absolute -top-1.5 -end-1.5 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
                                 active && "bg-primary text-primary-foreground",
                                 complete && !active && "bg-success text-primary-foreground",
                                 !complete && !active && "bg-muted text-muted-foreground",
@@ -1038,7 +1038,7 @@ export default function NewBroadcastPage() {
                                                 <SelectItem key={list.id} value={list.id}>
                                                     <div className="flex items-center justify-between w-full">
                                                         <span>{list.name}</span>
-                                                        <Badge variant="secondary" className="mr-2">
+                                                        <Badge variant="secondary" className="me-2">
                                                             {list.contact_count} جهة اتصال
                                                         </Badge>
                                                     </div>
@@ -1242,11 +1242,11 @@ export default function NewBroadcastPage() {
                                                 return (
                                                     <SelectItem key={tpl.id} value={tpl.name} disabled={hasError}>
                                                         <span className={cn("font-mono text-xs", hasError && "line-through opacity-50")}>{tpl.name}</span>
-                                                        <span className="text-[10px] text-muted-foreground mr-2">
+                                                        <span className="text-[10px] text-muted-foreground me-2">
                                                             [{tpl.language.toUpperCase()}]
                                                             {tpl.parameter_count > 0 && ` · ${tpl.parameter_count} متغير`}
                                                         </span>
-                                                        {hasError && <span className="text-[9px] text-destructive mr-1">غير متوافق</span>}
+                                                        {hasError && <span className="text-[9px] text-destructive me-1">غير متوافق</span>}
                                                     </SelectItem>
                                                 )
                                             }),
@@ -1266,7 +1266,7 @@ export default function NewBroadcastPage() {
                                                 return (
                                                     <SelectItem key={tpl.id} value={tpl.name} disabled={!v.compatible}>
                                                         <span className={cn("font-mono text-xs", !v.compatible && "line-through opacity-50")}>{tpl.name}</span>
-                                                        <span className="text-[10px] text-muted-foreground mr-2">[{tpl.language.toUpperCase()}] {tpl.category}</span>
+                                                        <span className="text-[10px] text-muted-foreground me-2">[{tpl.language.toUpperCase()}] {tpl.category}</span>
                                                     </SelectItem>
                                                 )
                                             })}
@@ -1442,7 +1442,7 @@ export default function NewBroadcastPage() {
                                                                         </div>
                                                                         {/* Custom value input — shown when custom is selected */}
                                                                         {selectedSource === '__custom__' && (
-                                                                            <div className="mr-12 space-y-1">
+                                                                            <div className="me-12 space-y-1">
                                                                                 <Input
                                                                                     placeholder="اكتب القيمة الثابتة التي ستُرسل لجميع المستلمين..."
                                                                                     value={currentValue}
@@ -1467,18 +1467,18 @@ export default function NewBroadcastPage() {
                                                                         )}
                                                                         {/* M05: Warning for auto-broadcast-text exceeding 1024 chars */}
                                                                         {selectedSource === '__auto_broadcast_text__' && draft.message_text.length > 1024 && (
-                                                                            <p className="text-[9px] text-warning mr-12">
+                                                                            <p className="text-[9px] text-warning me-12">
                                                                                 ⚠ نص الرسالة ({draft.message_text.length} حرف) يتجاوز حد 1024 حرف — سيتم اقتطاعه تلقائياً عند الإرسال
                                                                             </p>
                                                                         )}
                                                                         {selectedSource === '__auto_catalog_text__' && draft.message_text.length > 1024 && (
-                                                                            <p className="text-[9px] text-warning mr-12">
+                                                                            <p className="text-[9px] text-warning me-12">
                                                                                 ⚠ نص الكتالوج ({draft.message_text.length} حرف) قد يتجاوز حد 1024 حرف — سيتم اقتطاعه تلقائياً
                                                                             </p>
                                                                         )}
                                                                         {/* Show suggestion hint if param is empty */}
                                                                         {!selectedSource || selectedSource === '__empty__' ? (
-                                                                            <p className="text-[9px] text-warning mr-12">
+                                                                            <p className="text-[9px] text-warning me-12">
                                                                                 ⚠ لم يتم اختيار مصدر — {defaultSuggestion
                                                                                     ? <button
                                                                                         className="underline hover:no-underline"
@@ -1674,7 +1674,7 @@ export default function NewBroadcastPage() {
                                             {aiVariations.map((v, i) => (
                                                 <button
                                                     key={i}
-                                                    className="w-full text-right p-2 rounded-md bg-card text-card-foreground  border border-primary/30 text-xs hover:border-primary/30 transition-colors"
+                                                    className="w-full text-end p-2 rounded-md bg-card text-card-foreground  border border-primary/30 text-xs hover:border-primary/30 transition-colors"
                                                     onClick={() => {
                                                         setDraft(prev => ({ ...prev, message_text: v }))
                                                         toast({ title: "تم التطبيق", description: "تم استخدام النسخة البديلة" })
@@ -1830,7 +1830,7 @@ export default function NewBroadcastPage() {
                                 {/* Campaign type + name — click to go to step 0 */}
                                 <button
                                     onClick={() => jumpToStep(0)}
-                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-right group"
+                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-end group"
                                 >
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -1847,7 +1847,7 @@ export default function NewBroadcastPage() {
                                             {products.filter(p => selectedProductIds.includes(p.id)).map(p => (
                                                 <Badge key={p.id} variant="secondary" className="text-[10px]">
                                                     {p.name_ar}
-                                                    {p.price != null && <span className="mr-1 text-muted-foreground">{p.sale_price && p.sale_price < p.price ? p.sale_price : p.price} {p.currency || "SAR"}</span>}
+                                                    {p.price != null && <span className="me-1 text-muted-foreground">{p.sale_price && p.sale_price < p.price ? p.sale_price : p.price} {p.currency || "SAR"}</span>}
                                                 </Badge>
                                             ))}
                                         </div>
@@ -1857,7 +1857,7 @@ export default function NewBroadcastPage() {
                                             {services.filter(s => selectedServiceIds.includes(s.id)).map(s => (
                                                 <Badge key={s.id} variant="secondary" className="text-[10px]">
                                                     {s.service_name_ar}
-                                                    {s.fees_text && <span className="mr-1 text-muted-foreground">{s.fees_text}</span>}
+                                                    {s.fees_text && <span className="me-1 text-muted-foreground">{s.fees_text}</span>}
                                                 </Badge>
                                             ))}
                                         </div>
@@ -1870,7 +1870,7 @@ export default function NewBroadcastPage() {
                                 {/* Audience — click to go to step 0 */}
                                 <button
                                     onClick={() => jumpToStep(0)}
-                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-right group"
+                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-end group"
                                 >
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -1884,7 +1884,7 @@ export default function NewBroadcastPage() {
                                 {/* Channels + Message — click to go to step 1 */}
                                 <button
                                     onClick={() => jumpToStep(1)}
-                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-right group"
+                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-end group"
                                 >
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -1904,7 +1904,7 @@ export default function NewBroadcastPage() {
 
                                 <button
                                     onClick={() => jumpToStep(1)}
-                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-right group"
+                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-end group"
                                 >
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -1930,7 +1930,7 @@ export default function NewBroadcastPage() {
 
                                 {/* WhatsApp Template — warning when NO template selected but needed */}
                                 {draft.channels.includes("whatsapp") && !draft.message_template_id && previewSummary && previewSummary.requires_template > 0 && (
-                                    <div className="p-4 rounded-lg bg-destructive/10 dark:bg-destructive/30 border border-destructive/30 text-right space-y-2">
+                                    <div className="p-4 rounded-lg bg-destructive/10 dark:bg-destructive/30 border border-destructive/30 text-end space-y-2">
                                         <div className="flex items-center gap-2">
                                             <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />
                                             <p className="text-xs font-bold text-destructive">تنبيه: لم يتم اختيار قالب واتساب</p>
@@ -1957,7 +1957,7 @@ export default function NewBroadcastPage() {
                                     const costPerMsg = isMarketing ? 0.082 : 0.035
                                     const totalCost = previewSummary.requires_template * costPerMsg
                                     return (
-                                        <div className="p-3 rounded-lg bg-primary/10 dark:bg-primary/30 border border-primary/30 text-right space-y-1">
+                                        <div className="p-3 rounded-lg bg-primary/10 dark:bg-primary/30 border border-primary/30 text-end space-y-1">
                                             <p className="text-xs font-medium text-primary flex items-center gap-1.5">
                                                 💰 تقدير تكلفة القوالب
                                             </p>
@@ -1986,7 +1986,7 @@ export default function NewBroadcastPage() {
                                 {draft.channels.includes("whatsapp") && draft.message_template_id && (
                                     <button
                                         onClick={() => jumpToStep(1)}
-                                        className="p-4 rounded-lg bg-success/10 dark:bg-success/30 border border-success/30 hover:bg-success/10 transition-colors text-right group"
+                                        className="p-4 rounded-lg bg-success/10 dark:bg-success/30 border border-success/30 hover:bg-success/10 transition-colors text-end group"
                                     >
                                         <div className="flex items-center justify-between mb-1">
                                             <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -2018,7 +2018,7 @@ export default function NewBroadcastPage() {
                                 {/* Schedule — click to go to step 2 */}
                                 <button
                                     onClick={() => jumpToStep(2)}
-                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-right group"
+                                    className="p-4 rounded-lg bg-muted/50 hover:bg-muted/80 transition-colors text-end group"
                                 >
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">تعديل ←</span>
@@ -2107,7 +2107,7 @@ export default function NewBroadcastPage() {
                                                             <span>
                                                                 <span className="text-success">{stats.total - stats.requires_template} مجاني</span>
                                                                 {stats.requires_template > 0 && (
-                                                                    <span className="text-warning mr-2"> • {stats.requires_template} قالب</span>
+                                                                    <span className="text-warning me-2"> • {stats.requires_template} قالب</span>
                                                                 )}
                                                             </span>
                                                         </div>
@@ -2173,14 +2173,14 @@ export default function NewBroadcastPage() {
                     onClick={handleBack}
                     disabled={step === 0}
                 >
-                    <ArrowRight className="h-4 w-4 ml-2" />
+                    <ArrowRight className="h-4 w-4 ms-2" />
                     السابق
                 </Button>
 
                 {step < STEPS.length - 1 ? (
                     <Button onClick={handleNext}>
                         التالي
-                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        <ArrowLeft className="h-4 w-4 me-2" />
                     </Button>
                 ) : (
                     <div className="flex gap-2">
@@ -2189,18 +2189,18 @@ export default function NewBroadcastPage() {
                             onClick={() => handleSubmit(false)}
                             disabled={submitting}
                         >
-                            {submitting && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+                            {submitting && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
                             حفظ كمسودة
                         </Button>
                         <Button
                             onClick={() => handleSubmit(true)}
                             disabled={submitting}
                         >
-                            {submitting && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+                            {submitting && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
                             {draft.schedule_type === "scheduled" && draft.scheduled_at ? (
-                                <><Clock className="h-4 w-4 ml-2" />جدولة الحملة</>
+                                <><Clock className="h-4 w-4 ms-2" />جدولة الحملة</>
                             ) : (
-                                <><Send className="h-4 w-4 ml-2" />إنشاء وبدء الإرسال</>
+                                <><Send className="h-4 w-4 ms-2" />إنشاء وبدء الإرسال</>
                             )}
                         </Button>
                     </div>

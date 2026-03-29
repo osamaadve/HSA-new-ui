@@ -118,9 +118,9 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
             in_progress: "bg-warning",
             pending: "bg-warning",
             resolved: "bg-success",
-            closed: "bg-gray-500",
+            closed: "bg-muted-foreground/40",
         }
-        return colors[status as keyof typeof colors] || "bg-gray-500"
+        return colors[status as keyof typeof colors] || "bg-muted-foreground/40"
     }
 
     const formatFileSize = (bytes: number) => {
@@ -147,7 +147,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
             <div className="flex flex-col items-center justify-center h-96 space-y-4">
                 <h2 className="text-2xl font-semibold">التذكرة غير موجودة</h2>
                 <Button onClick={() => router.back()}>
-                    <ArrowLeft className="ml-2 h-4 w-4" />
+                    <ArrowLeft className="ms-2 h-4 w-4" />
                     العودة للخلف
                 </Button>
             </div>
@@ -164,7 +164,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     </Button>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-3xl font-bold">تذكرة #{ticket.ticket_number}</h1>
+                            <h1 className="text-3xl font-heading font-bold">تذكرة #{ticket.ticket_number}</h1>
                             <Badge className={`${getStatusColor(ticket.status)} text-primary-foreground capitalize`}>
                                 {ticket.status.replace("_", " ")}
                             </Badge>
@@ -206,7 +206,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                         </CardHeader>
                         <CardContent>
                             {ticket.messages && ticket.messages.length > 0 ? (
-                                <ScrollArea className="h-[500px] pr-4">
+                                <ScrollArea className="h-[500px] pe-4">
                                     <div className="space-y-4">
                                         {ticket.messages.map((message) => (
                                             <div
@@ -305,7 +305,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <User className="h-4 w-4 text-muted-foreground" />
                                     <span className="font-medium">مقدم الطلب</span>
                                 </div>
-                                <div className="mr-6">
+                                <div className="me-6">
                                     <p className="font-medium">{ticket.requester_name}</p>
                                     <p className="text-sm text-muted-foreground">{ticket.requester_email}</p>
                                 </div>
@@ -318,7 +318,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <User className="h-4 w-4 text-muted-foreground" />
                                     <span className="font-medium">المكلف</span>
                                 </div>
-                                <div className="mr-6">
+                                <div className="me-6">
                                     {ticket.assignee_name ? (
                                         <p className="font-medium">{ticket.assignee_name}</p>
                                     ) : (
@@ -335,7 +335,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <Users className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">الفريق</span>
                                         </div>
-                                        <div className="mr-6">
+                                        <div className="me-6">
                                             <p className="font-medium">{ticket.team_name}</p>
                                         </div>
                                     </div>
@@ -349,7 +349,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <Tag className="h-4 w-4 text-muted-foreground" />
                                     <span className="font-medium">الأولوية</span>
                                 </div>
-                                <div className="mr-6">
+                                <div className="me-6">
                                     <Badge variant="outline">{ticket.priority_name}</Badge>
                                 </div>
                             </div>
@@ -362,7 +362,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <Tag className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">الفئة</span>
                                         </div>
-                                        <div className="mr-6">
+                                        <div className="me-6">
                                             <Badge variant="outline">{ticket.category_name}</Badge>
                                         </div>
                                     </div>
@@ -378,7 +378,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <MapPin className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">المنطقة</span>
                                         </div>
-                                        <div className="mr-6">
+                                        <div className="me-6">
                                             <Badge variant="outline">{ticket.district_name}</Badge>
                                         </div>
                                     </div>
@@ -394,7 +394,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <FileText className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">الخدمة</span>
                                         </div>
-                                        <div className="mr-6">
+                                        <div className="me-6">
                                             <Badge variant="outline">{ticket.service_name}</Badge>
                                         </div>
                                     </div>
@@ -408,7 +408,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                     <Calendar className="h-4 w-4 text-muted-foreground" />
                                     <span className="font-medium">تم الإنشاء</span>
                                 </div>
-                                <div className="mr-6">
+                                <div className="me-6">
                                     <p className="text-sm">
                                         {format(new Date(ticket.created_at), "yyyy/MM/dd h:mm a")}
                                     </p>
@@ -423,7 +423,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <Clock className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">تاريخ الاستحقاق</span>
                                         </div>
-                                        <div className="mr-6">
+                                        <div className="me-6">
                                             <p className="text-sm">
                                                 {format(new Date(ticket.due_date), "yyyy/MM/dd h:mm a")}
                                             </p>
@@ -440,7 +440,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                                             <Tag className="h-4 w-4 text-muted-foreground" />
                                             <span className="font-medium">الوسوم</span>
                                         </div>
-                                        <div className="mr-6 flex flex-wrap gap-2">
+                                        <div className="me-6 flex flex-wrap gap-2">
                                             {ticket.tags.map((tag, index) => (
                                                 <Badge key={index} variant="secondary">
                                                     {tag}

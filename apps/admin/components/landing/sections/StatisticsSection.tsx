@@ -150,7 +150,7 @@ export function StatisticsSection({ section, theme }: BaseSectionProps) {
                                         {item.icon}
                                     </div>
                                 )}
-                                <div className="text-4xl font-extrabold mb-2 text-primary-foreground">
+                                <div className="text-4xl font-heading font-extrabold mb-2 text-primary-foreground">
                                     <AnimatedCounter 
                                         value={String(item.value)} 
                                         isVisible={isVisible}

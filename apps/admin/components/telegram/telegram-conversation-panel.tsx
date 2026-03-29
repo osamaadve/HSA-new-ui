@@ -240,7 +240,7 @@ export function TelegramConversationPanel({
     return (
         <div className="flex h-[calc(100vh-200px)] border rounded-lg overflow-hidden">
             {/* Contacts List */}
-            <div className="w-80 border-l bg-muted/30">
+            <div className="w-80 border-s bg-muted/30">
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
                         <Send className="h-4 w-4 text-primary" />
@@ -345,7 +345,7 @@ export function TelegramConversationPanel({
                                     size="sm"
                                     onClick={() => onCreateTicket?.(selectedContact, "")}
                                 >
-                                    <Ticket className="h-4 w-4 mr-1" />
+                                    <Ticket className="h-4 w-4 me-1" />
                                     إنشاء تذكرة
                                 </Button>
                                 <Button

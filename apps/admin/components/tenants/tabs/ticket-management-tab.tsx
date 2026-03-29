@@ -348,7 +348,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                                     setSelectedTicket(ticket)
                                     setEditModalOpen(true)
                                 }}>
-                                    <Edit className="mr-2 h-4 w-4" />
+                                    <Edit className="me-2 h-4 w-4" />
                                     Edit Ticket
                                 </DropdownMenuItem>
                             )}
@@ -383,9 +383,9 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                     </p>
                 </div>
                 <Button disabled>
-                    <Plus className="mr-2 h-4 w-4" />
+                    <Plus className="me-2 h-4 w-4" />
                     Create Ticket
-                    <span className="ml-2 text-xs opacity-70">(Coming soon)</span>
+                    <span className="ms-2 text-xs opacity-70">(Coming soon)</span>
                 </Button>
             </div>
 
@@ -440,7 +440,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="mr-2 h-4 w-4" />
+                        <X className="me-2 h-4 w-4" />
                         Clear Filters
                     </Button>
                 )}

@@ -388,16 +388,16 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" className="shadow-sm hover:bg-muted" onClick={fetchTenants} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ml-2 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ms-2 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
               تحديث البيانات
             </Button>
             <AdminPermissionButton 
               permission="tenants.create"
               hideWhenDenied
-              className="shadow-md hover:shadow-lg transition-all"
+              className="shadow-md hover:shadow-card-soft transition-all"
               onClick={() => setCreateModalOpen(true)}
             >
-              <Plus className="h-4 w-4 ml-2" />
+              <Plus className="h-4 w-4 ms-2" />
               إنشاء مستأجر جديد
             </AdminPermissionButton>
           </div>
@@ -410,12 +410,12 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             [1, 2, 3, 4].map(i => (
               <Card key={i}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <div className="h-4 w-24 bg-muted animate-pulse rounded" />
-                  <div className="h-5 w-5 bg-muted animate-pulse rounded" />
+                  <div className="h-4 w-24 skeleton" />
+                  <div className="h-5 w-5 skeleton" />
                 </CardHeader>
                 <CardContent>
-                  <div className="h-7 w-12 bg-muted animate-pulse rounded mb-1" />
-                  <div className="h-3 w-20 bg-muted animate-pulse rounded" />
+                  <div className="h-7 w-12 skeleton mb-1" />
+                  <div className="h-3 w-20 skeleton" />
                 </CardContent>
               </Card>
             ))
@@ -508,17 +508,17 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               {/* Table header skeleton */}
               <div className="flex gap-4 px-4 py-3 border-b">
                 {[1, 2, 3, 4, 5].map(i => (
-                  <div key={i} className="h-4 bg-muted animate-pulse rounded flex-1" />
+                  <div key={i} className="h-4 skeleton flex-1" />
                 ))}
               </div>
               {/* Table rows skeleton */}
               {[1, 2, 3, 4, 5].map(row => (
                 <div key={row} className="flex gap-4 px-4 py-4 border-b border-border/50" style={{ animationDelay: `${row * 50}ms` }}>
-                  <div className="h-5 bg-muted animate-pulse rounded flex-[2]" />
-                  <div className="h-5 bg-muted animate-pulse rounded flex-[2]" />
-                  <div className="h-5 bg-muted animate-pulse rounded flex-1" />
-                  <div className="h-5 bg-muted animate-pulse rounded flex-1" />
-                  <div className="h-5 bg-muted animate-pulse rounded w-20" />
+                  <div className="h-5 skeleton flex-[2]" />
+                  <div className="h-5 skeleton flex-[2]" />
+                  <div className="h-5 skeleton flex-1" />
+                  <div className="h-5 skeleton flex-1" />
+                  <div className="h-5 skeleton w-20" />
                 </div>
               ))}
             </div>
@@ -533,7 +533,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                 <p className="text-sm text-muted-foreground">حدث خطأ أثناء تحميل البيانات. يرجى المحاولة مرة أخرى.</p>
               </div>
               <Button variant="outline" size="sm" onClick={fetchTenants}>
-                <RefreshCw className="h-4 w-4 ml-1" />
+                <RefreshCw className="h-4 w-4 ms-1" />
                 إعادة المحاولة
               </Button>
             </div>
@@ -563,7 +563,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   size="sm"
                   onClick={() => { setQuery(''); setStatusFilter('all'); setPlanFilter('all') }}
                 >
-                  <X className="h-4 w-4 ml-1" />
+                  <X className="h-4 w-4 ms-1" />
                   مسح الفلاتر
                 </Button>
               )}
@@ -574,7 +574,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               {loading && (
                 <div className="flex items-center justify-center py-2">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                  <span className="text-xs text-muted-foreground mr-2">جاري التحديث...</span>
+                  <span className="text-xs text-muted-foreground me-2">جاري التحديث...</span>
                 </div>
               )}
               <TenantsTable data={tenants} onUpdate={fetchTenants} tierList={tierList} />
@@ -594,7 +594,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             </ModalDescription>
           </ModalHeader>
 
-          <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-2">
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto pe-2">
             {/* Validation hint */}
             <p className="text-xs text-muted-foreground">
               <span className="text-destructive">*</span> الحقول المطلوبة
@@ -747,7 +747,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                           })
                       }}
                     >
-                      <RefreshCw className="h-4 w-4 ml-1" />
+                      <RefreshCw className="h-4 w-4 ms-1" />
                       إعادة المحاولة
                     </Button>
                   </div>
@@ -826,9 +826,9 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             </Button>
             <Button onClick={handleCreate} disabled={isCreating}>
               {isCreating ? (
-                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <div className="me-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
               ) : (
-                <Save className="mr-2 h-4 w-4" />
+                <Save className="me-2 h-4 w-4" />
               )}
               {isCreating ? 'جاري الإنشاء...' : 'إنشاء المستأجر'}
             </Button>

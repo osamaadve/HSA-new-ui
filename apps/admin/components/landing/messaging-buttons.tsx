@@ -96,7 +96,7 @@ export function MessagingButtons({
     if (loading) {
         return (
             <div className="flex justify-center py-4">
-                <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
         )
     }

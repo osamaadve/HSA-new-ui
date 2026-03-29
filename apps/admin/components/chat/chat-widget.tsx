@@ -760,8 +760,8 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
   }
 
   const positionClasses = {
-    "bottom-right": "bottom-6 right-6",
-    "bottom-left": "bottom-6 left-6",
+    "bottom-right": "bottom-6 end-6",
+    "bottom-left": "bottom-6 start-6",
   }
 
   return (
@@ -773,11 +773,11 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
             "fixed z-50 animate-in fade-in-0 slide-in-from-bottom-4 duration-300",
             // P4-02: Mobile full-screen, desktop positioned
             "inset-0 sm:inset-auto",
-            position === "bottom-right" ? "sm:bottom-24 sm:right-6" : "sm:bottom-24 sm:left-6"
+            position === "bottom-right" ? "sm:bottom-24 sm:end-6" : "sm:bottom-24 sm:start-6"
           )}
         >
           <div className={cn(
-            "bg-background border shadow-2xl flex flex-col overflow-hidden",
+            "bg-background border shadow-elevated flex flex-col overflow-hidden",
             // P4-02: Mobile full-screen, desktop fixed size
             "w-full h-full sm:w-[400px] sm:h-[550px] sm:max-h-[80vh] sm:rounded-lg"
           )}>
@@ -952,14 +952,14 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
                     onKeyDown={handleKeyDown}
                     placeholder="اكتب رسالتك... (Shift+Enter لسطر جديد)"
                     disabled={loading || streaming}
-                    className="min-h-[40px] max-h-[120px] resize-none pr-16 py-2"
+                    className="min-h-[40px] max-h-[120px] resize-none pe-16 py-2"
                     rows={1}
                   />
                   {/* Character counter */}
                   {input.length > 0 && (
                     <span 
                       className={cn(
-                        "absolute left-2 bottom-2 text-xs",
+                        "absolute start-2 bottom-2 text-xs",
                         input.length > MAX_MESSAGE_LENGTH * 0.9 
                           ? "text-destructive" 
                           : "text-muted-foreground"
@@ -1001,7 +1001,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         </Button>
         {/* P4-12: Unread count badge */}
         {!isOpen && unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold animate-in zoom-in-50 duration-200">
+          <span className="absolute -top-1 -end-1 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold animate-in zoom-in-50 duration-200">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

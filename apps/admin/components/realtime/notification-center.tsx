@@ -123,7 +123,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
   }
 
   return (
-    <Card className="w-[400px] max-h-[600px] shadow-2xl border border-border/50 
+    <Card className="w-[400px] max-h-[600px] shadow-elevated border border-border/50 
       backdrop-blur-xl bg-card/95 
       animate-in slide-in-from-top-2 fade-in duration-300
       rounded-xl overflow-hidden">
@@ -167,7 +167,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                 onClick={markAllAsRead}
                 className="text-xs h-8 px-2 hover:bg-primary/10 text-primary"
               >
-                <CheckCheck className="h-3.5 w-3.5 ml-1" />
+                <CheckCheck className="h-3.5 w-3.5 ms-1" />
                 تحديد الكل كمقروء
               </Button>
             )}
@@ -221,13 +221,13 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                   className={`group p-4 cursor-pointer transition-all duration-200 
                     hover:bg-accent/50 relative
                     ${!notification.is_read ? 'bg-primary/[0.03]' : ''}
-                    animate-in slide-in-from-right-5 fade-in`}
+                    animate-in slide-in-from-end-5 fade-in`}
                   style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                   onClick={() => handleNotificationClick(notification)}
                 >
                   {/* Unread indicator line */}
                   {!notification.is_read && (
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />
+                    <div className="absolute start-0 top-0 bottom-0 w-1 bg-primary rounded-e" />
                   )}
                   
                   <div className="flex gap-3">

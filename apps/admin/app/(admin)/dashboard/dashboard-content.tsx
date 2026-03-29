@@ -74,7 +74,7 @@ export function DashboardContent() {
           </div>
 
           {/* Platform Name & Tagline */}
-          <h1 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-3">
+          <h1 className="text-4xl lg:text-5xl font-heading font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-3">
             {branding.platform_name}
           </h1>
           <p className="text-xl text-muted-foreground mb-2">
@@ -88,7 +88,7 @@ export function DashboardContent() {
           <div className="flex flex-wrap justify-center gap-2 mb-6">
             {branding.landing_trust_badges.map((badge, index) => (
               <Badge key={index} variant="outline" className="bg-background/50 backdrop-blur-sm">
-                <Sparkles className="h-3 w-3 mr-1 text-primary" />
+                <Sparkles className="h-3 w-3 me-1 text-primary" />
                 {badge}
               </Badge>
             ))}
@@ -111,9 +111,9 @@ export function DashboardContent() {
             <button
               key={link.href}
               onClick={() => router.push(link.href)}
-              className="group relative overflow-hidden rounded-2xl bg-card p-6 text-right card-interactive"
+              className="group relative overflow-hidden rounded-2xl bg-card p-6 text-end card-interactive"
             >
-              <div className="absolute top-0 right-0 -mt-4 -mr-4 h-24 w-24 rounded-full bg-gradient-to-br from-primary/10 to-transparent transition-transform group-hover:scale-150" />
+              <div className="absolute top-0 end-0 -mt-4 -me-4 h-24 w-24 rounded-full bg-gradient-to-br from-primary/10 to-transparent transition-transform group-hover:scale-150" />
               <div className="relative">
                 <div className="mb-3 inline-flex rounded-xl bg-primary/10 p-3 text-primary">
                   <link.icon className="h-6 w-6" />

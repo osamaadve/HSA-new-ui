@@ -98,7 +98,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                     permission="system_admins.create"
                     hideWhenDenied
                 >
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إضافة مسؤول نظام
                 </AdminPermissionButton>
             </ModalTrigger>
@@ -200,7 +200,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                             إلغاء
                         </Button>
                         <Button type="submit" disabled={loading}>
-                            {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             إنشاء المسؤول
                         </Button>
                     </ModalFooter>

@@ -325,13 +325,13 @@ export default function TemplatePicker({
       {/* Search */}
       <div className="p-2 border-b">
         <div className="relative">
-          <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute end-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             ref={inputRef}
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="بحث أو اكتب اختصار /..."
-            className="h-8 text-sm pr-8"
+            className="h-8 text-sm pe-8"
           />
         </div>
       </div>
@@ -377,7 +377,7 @@ export default function TemplatePicker({
               className="h-6 px-2 text-xs"
               onClick={() => { setSelectedWaTemplate(null); setParamValues({}); setHeaderParamValues({}); setShowPreview(false) }}
             >
-              <X className="h-3 w-3 ml-1" />
+              <X className="h-3 w-3 ms-1" />
               إلغاء
             </Button>
           </div>
@@ -578,7 +578,7 @@ export default function TemplatePicker({
                       onClick={() => handleWaSelect(tpl)}
                       disabled={hasError}
                       className={cn(
-                        'w-full text-right px-3 py-2 transition-colors border-b border-border/50 last:border-0',
+                        'w-full text-end px-3 py-2 transition-colors border-b border-border/50 last:border-0',
                         hasError
                           ? 'opacity-50 cursor-not-allowed bg-destructive/10'
                           : isDoorOpener
@@ -673,7 +673,7 @@ export default function TemplatePicker({
                   <button
                     key={tpl.id}
                     onClick={() => handleSelect(tpl)}
-                    className="w-full text-right px-3 py-2.5 hover:bg-accent/50 transition-colors border-b border-border/50 last:border-0"
+                    className="w-full text-end px-3 py-2.5 hover:bg-accent/50 transition-colors border-b border-border/50 last:border-0"
                   >
                     <div className="flex items-center justify-between mb-0.5">
                       <span className="text-sm font-medium">{tpl.name}</span>

@@ -107,7 +107,7 @@ export function RequestManagerReviewButton({
                 disabled 
                 className={className}
             >
-                <UserCheck className="ml-2 h-4 w-4 text-warning" />
+                <UserCheck className="ms-2 h-4 w-4 text-warning" />
                 طلب مراجعة معلق
             </Button>
         )
@@ -117,7 +117,7 @@ export function RequestManagerReviewButton({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button variant={variant} size={size} className={className}>
-                    <MessageSquare className="ml-2 h-4 w-4" />
+                    <MessageSquare className="ms-2 h-4 w-4" />
                     طلب مراجعة المدير
                 </Button>
             </DialogTrigger>
@@ -165,7 +165,7 @@ export function RequestManagerReviewButton({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 إرسال الطلب
                             </Button>
                         </DialogFooter>

@@ -12,13 +12,13 @@ export function IntegrationSection() {
     return (
         <div className="relative overflow-hidden bg-background py-20" dir="rtl">
             {/* Background decoration */}
-            <div className="absolute top-1/2 left-0 w-full h-[500px] -translate-y-1/2 bg-gradient-to-r from-success/5 to-success/5 -skew-y-6 transform" />
+            <div className="absolute top-1/2 start-0 w-full h-[500px] -translate-y-1/2 bg-gradient-to-r from-success/5 to-success/5 -skew-y-6 transform" />
 
             <SectionContainer id="integration" className="py-0">
                 <div className="lg:grid lg:grid-cols-2 lg:gap-16 items-center">
 
-                    <FadeIn direction="right" className="mb-12 lg:mb-0 text-right">
-                        <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6 font-sans">
+                    <FadeIn direction="right" className="mb-12 lg:mb-0 text-end">
+                        <h2 className="text-3xl md:text-5xl font-heading font-bold tracking-tight mb-6 font-sans">
                             تواصل عبر <span className="text-success">واتساب</span> <br />
                             <GradientText>بشكل فوري</GradientText>
                         </h2>
@@ -45,16 +45,16 @@ export function IntegrationSection() {
                         </div>
 
                         <Button className="rounded-full bg-success hover:bg-success text-primary-foreground px-8 font-sans">
-                            <MessageCircle className="ml-2 h-4 w-4" />
+                            <MessageCircle className="ms-2 h-4 w-4" />
                             شاهد التكامل للعمل
                         </Button>
                     </FadeIn>
 
                     {/* Left Visual - Chat Mockup */}
                     <FadeIn direction="left" className="flex justify-center lg:justify-end">
-                        <div className="relative w-full max-w-sm mx-auto lg:mr-0">
+                        <div className="relative w-full max-w-sm mx-auto lg:me-0">
                             {/* Phone Frame */}
-                            <div className="relative bg-zinc-900 border-zinc-800 border-[8px] rounded-[3rem] overflow-hidden shadow-2xl h-[600px] w-[320px]">
+                            <div className="relative bg-foreground border-foreground/80 border-[8px] rounded-[3rem] overflow-hidden shadow-elevated h-[600px] w-[320px]">
                                 {/* Screen */}
                                 <div className="h-full bg-background  flex flex-col font-sans" dir="ltr">
                                     {/* Chat Header */}
@@ -69,16 +69,16 @@ export function IntegrationSection() {
                                     {/* Messages */}
                                     <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-muted /50">
                                         <div className="flex justify-start">
-                                            <div className="bg-card text-card-foreground  p-3 rounded-lg rounded-tl-none shadow-sm max-w-[80%]">
-                                                <p className="text-xs text-foreground dark:text-zinc-200" dir="rtl">مرحباً! لدي مشكلة في تسجيل الدخول.</p>
-                                                <span className="text-[10px] text-zinc-400 block text-right mt-1">10:42 ص</span>
+                                            <div className="bg-card text-card-foreground  p-3 rounded-lg rounded-ss-none shadow-sm max-w-[80%]">
+                                                <p className="text-xs text-foreground dark:text-muted-foreground/60" dir="rtl">مرحباً! لدي مشكلة في تسجيل الدخول.</p>
+                                                <span className="text-[10px] text-muted-foreground block text-end mt-1">10:42 ص</span>
                                             </div>
                                         </div>
 
                                         <div className="flex justify-end">
-                                            <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-tr-none shadow-sm max-w-[80%]">
+                                            <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-se-none shadow-sm max-w-[80%]">
                                                 <p className="text-xs text-foreground dark:text-primary-foreground" dir="rtl">تم إنشاء التذكرة #2049. يقوم الذكاء الاصطناعي بتحليل طلبك...</p>
-                                                <span className="text-[10px] text-muted-foreground dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
+                                                <span className="text-[10px] text-muted-foreground dark:text-muted-foreground/70 block text-end mt-1">10:43 ص</span>
                                             </div>
                                         </div>
 
@@ -88,11 +88,11 @@ export function IntegrationSection() {
                                             transition={{ delay: 1, type: 'spring' }}
                                             className="flex justify-end"
                                         >
-                                            <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-tr-none shadow-sm max-w-[80%]">
+                                            <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-se-none shadow-sm max-w-[80%]">
                                                 <p className="text-xs text-foreground dark:text-primary-foreground" dir="rtl">
                                                     تحققت من السجلات. يبدو أن حسابك مقفل مؤقتاً. يمكنني فتحه الآن.
                                                 </p>
-                                                <span className="text-[10px] text-muted-foreground dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
+                                                <span className="text-[10px] text-muted-foreground dark:text-muted-foreground/70 block text-end mt-1">10:43 ص</span>
                                             </div>
                                         </motion.div>
                                     </div>
@@ -103,7 +103,7 @@ export function IntegrationSection() {
                             <motion.div
                                 animate={{ y: [0, -10, 0] }}
                                 transition={{ duration: 4, repeat: Infinity }}
-                                className="absolute bottom-20 -right-12 bg-card p-4 rounded-xl shadow-xl border border-border text-right"
+                                className="absolute bottom-20 -end-12 bg-card p-4 rounded-xl shadow-elevated border border-border text-end"
                             >
                                 <div className="flex items-center gap-3 flex-row-reverse">
                                     <div className="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center">

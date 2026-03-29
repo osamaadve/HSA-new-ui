@@ -87,9 +87,9 @@ export const KPICard = memo(function KPICard({
                                         isPositiveTrend ? 'text-success' : 'text-destructive'
                                     )}>
                                         {isPositiveTrend ? (
-                                            <TrendingUp className="ml-1 h-3 w-3" />
+                                            <TrendingUp className="ms-1 h-3 w-3" />
                                         ) : (
-                                            <TrendingDown className="ml-1 h-3 w-3" />
+                                            <TrendingDown className="ms-1 h-3 w-3" />
                                         )}
                                         {Math.abs(trend)}%
                                     </span>

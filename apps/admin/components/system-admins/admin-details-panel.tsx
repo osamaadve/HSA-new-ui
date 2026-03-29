@@ -513,9 +513,9 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                     disabled={loading || !permissionsModified}
                                 >
                                     {loading ? (
-                                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                                     ) : (
-                                        <Save className="ml-2 h-4 w-4" />
+                                        <Save className="ms-2 h-4 w-4" />
                                     )}
                                     حفظ الصلاحيات
                                 </Button>
@@ -544,7 +544,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                     onClick={handleSendResetEmail}
                                     disabled={passwordLoading || !canManageSecurity}
                                 >
-                                    {passwordLoading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    {passwordLoading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                     إرسال رابط
                                 </Button>
                             </div>
@@ -599,7 +599,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                                         onClick={() => handleMfaAction('reset')}
                                         disabled={mfaLoading || !canManageSecurity}
                                     >
-                                        {mfaLoading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                        {mfaLoading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                         إعادة تعيين
                                     </Button>
                                 </div>
@@ -682,7 +682,7 @@ export function AdminDetailsPanel({ admin, onRefresh }: AdminDetailsPanelProps) 
                             إلغاء
                         </Button>
                         <Button onClick={handleResetPassword} disabled={passwordLoading}>
-                            {passwordLoading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {passwordLoading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             حفظ
                         </Button>
                     </ModalFooter>

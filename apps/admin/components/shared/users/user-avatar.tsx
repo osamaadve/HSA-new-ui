@@ -53,7 +53,7 @@ export function UserAvatar({
       
       {showOnlineStatus && (
         <span className={cn(
-          "absolute bottom-0 right-0 rounded-full border-2 border-background",
+          "absolute bottom-0 end-0 rounded-full border-2 border-background",
           size === 'sm' && "h-2 w-2",
           size === 'default' && "h-2.5 w-2.5",
           size === 'lg' && "h-3 w-3",

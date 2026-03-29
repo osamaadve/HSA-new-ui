@@ -177,7 +177,7 @@ export default function VerifyEmailPage() {
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-muted-foreground dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 جاري التحقق من بريدك الإلكتروني...
               </p>
             </div>
@@ -209,7 +209,7 @@ export default function VerifyEmailPage() {
               </div>
             )}
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               تم التحقق من البريد!
             </h2>
           </div>
@@ -227,7 +227,7 @@ export default function VerifyEmailPage() {
                 مرحباً بك في {companyName}!
               </h3>
 
-              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 تم التحقق من بريدك الإلكتروني <span className="font-medium">{email}</span> بنجاح.
                 سيتم تحويلك إلى صفحة تسجيل الدخول قريباً.
               </p>
@@ -246,7 +246,7 @@ export default function VerifyEmailPage() {
               {branding.powered_by_text}
             </p>
             {tenant && (
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Tenant: {tenant.name}
               </p>
             )}
@@ -277,7 +277,7 @@ export default function VerifyEmailPage() {
             </div>
           )}
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             {verificationStatus === 'expired' ? 'انتهت صلاحية رابط التحقق' : 'فشل التحقق'}
           </h2>
         </div>
@@ -295,7 +295,7 @@ export default function VerifyEmailPage() {
               {verificationStatus === 'expired' ? 'انتهت صلاحية الرابط' : 'فشل التحقق'}
             </h3>
 
-            <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
+            <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
               {errorMessage || 'رابط التحقق غير صالح أو انتهت صلاحيته.'}
             </p>
 
@@ -348,7 +348,7 @@ export default function VerifyEmailPage() {
             مُشغل بواسطة نظام ES - منصة دعم متعددة المستأجرين
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name}
             </p>
           )}

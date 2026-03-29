@@ -99,7 +99,7 @@ export const StatCard = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{title}</p>
-          <p className="text-3xl font-semibold">{value}</p>
+          <p className="text-3xl font-heading font-semibold">{value}</p>
         </div>
         {icon ? (
           <div className={cn("rounded-full p-3", colors.bg, colors.text)}>{icon}</div>

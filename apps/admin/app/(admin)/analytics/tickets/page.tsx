@@ -171,7 +171,7 @@ export default function TicketsAnalyticsPage() {
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold">Ticket Analytics</h1>
+                        <h1 className="text-3xl font-heading font-bold">Ticket Analytics</h1>
                         <p className="text-muted-foreground">Detailed ticket performance insights</p>
                     </div>
                 </div>
@@ -188,7 +188,7 @@ export default function TicketsAnalyticsPage() {
                     </select>
 
                     <Button variant="outline" onClick={handleRefresh} disabled={refreshing}>
-                        <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
 
@@ -198,7 +198,7 @@ export default function TicketsAnalyticsPage() {
                         variant="outline" 
                         onClick={() => handleExport('csv')}
                     >
-                        <Download className="h-4 w-4 mr-2" />
+                        <Download className="h-4 w-4 me-2" />
                         Export CSV
                     </AdminPermissionButton>
                 </div>

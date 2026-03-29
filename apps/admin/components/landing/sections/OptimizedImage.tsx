@@ -93,7 +93,7 @@ export function OptimizedImage({
                     height: fill ? '100%' : height,
                 }}
             >
-                <div className="text-center text-gray-400">
+                <div className="text-center text-muted-foreground">
                     <svg
                         className="w-8 h-8 mx-auto mb-2"
                         fill="none"

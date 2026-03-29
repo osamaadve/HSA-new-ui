@@ -16,7 +16,7 @@ interface SkeletonProps {
 function Skeleton({ className = '', style }: SkeletonProps) {
     return (
         <div
-            className={`animate-pulse bg-muted/60 rounded ${className}`}
+            className={`skeleton/60 rounded ${className}`}
             style={style}
         />
     )

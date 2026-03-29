@@ -172,7 +172,7 @@ export function ConvertToUserDialog({
             onClick={handleConvert}
             disabled={isLoading || !email.includes('@')}
           >
-            {isLoading && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
             تحويل لمستخدم
           </Button>
         </DialogFooter>

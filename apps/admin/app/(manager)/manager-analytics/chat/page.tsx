@@ -128,7 +128,7 @@ export default function ChatAnalyticsPage() {
             </select>
           </div>
           <Button variant="outline" size="sm" onClick={fetchAnalytics}>
-            <RefreshCw className="h-4 w-4 ml-1" />
+            <RefreshCw className="h-4 w-4 ms-1" />
             تحديث
           </Button>
         </div>
@@ -164,7 +164,7 @@ export default function ChatAnalyticsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-right py-2 font-medium">التاريخ</th>
+                    <th className="text-end py-2 font-medium">التاريخ</th>
                     <th className="text-center py-2 font-medium">المحادثات</th>
                     <th className="text-center py-2 font-medium">الرسائل</th>
                   </tr>

@@ -36,7 +36,7 @@ export function ManagedTeamsCard({ teams, className }: ManagedTeamsCardProps) {
                 <CardTitle className="text-base flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-primary" />
                     الفرق المُدارة
-                    <Badge variant="secondary" className="mr-auto">
+                    <Badge variant="secondary" className="me-auto">
                         {teams.length}
                     </Badge>
                 </CardTitle>

@@ -400,21 +400,21 @@ export function EditTeamModal({
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                                     <div>
                                         <span className="text-muted-foreground">الأعضاء:</span>
-                                        <span className="mr-2 font-medium">{team.member_count || 0}</span>
+                                        <span className="me-2 font-medium">{team.member_count || 0}</span>
                                     </div>
                                     <div>
                                         <span className="text-muted-foreground">المدير:</span>
-                                        <span className="mr-2 font-medium">{team.manager_name || 'غير معين'}</span>
+                                        <span className="me-2 font-medium">{team.manager_name || 'غير معين'}</span>
                                     </div>
                                     <div>
                                         <span className="text-muted-foreground">تاريخ الإنشاء:</span>
-                                        <span className="mr-2 font-medium">
+                                        <span className="me-2 font-medium">
                                             {team.created_at ? new Date(team.created_at).toLocaleDateString('ar') : 'غير متوفر'}
                                         </span>
                                     </div>
                                     <div>
                                         <span className="text-muted-foreground">التذاكر النشطة:</span>
-                                        <span className="mr-2 font-medium">{team.active_tickets_count || 0}</span>
+                                        <span className="me-2 font-medium">{team.active_tickets_count || 0}</span>
                                     </div>
                                 </div>
                             </div>
@@ -430,7 +430,7 @@ export function EditTeamModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 حفظ التغييرات
                             </Button>
                         </DialogFooter>

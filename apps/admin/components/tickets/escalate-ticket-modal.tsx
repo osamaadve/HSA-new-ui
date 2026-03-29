@@ -410,8 +410,8 @@ export function EscalateTicketModal({
                                     }
                                     className="bg-warning hover:bg-warning"
                                 >
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                                    <ArrowUpRight className="ml-2 h-4 w-4" />
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                    <ArrowUpRight className="ms-2 h-4 w-4" />
                                     تصعيد التذكرة
                                 </Button>
                             </DialogFooter>

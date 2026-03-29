@@ -453,7 +453,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                         className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
                     >
                       <div
-                        className="w-[95vw] max-w-4xl h-[90vh] bg-background rounded-xl shadow-2xl flex flex-col overflow-hidden pointer-events-auto"
+                        className="w-[95vw] max-w-4xl h-[90vh] bg-background rounded-xl shadow-elevated flex flex-col overflow-hidden pointer-events-auto"
                     >
                         {loading ? (
                             <TicketDetailSkeleton />
@@ -468,7 +468,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                     #{ticket.ticket_number}
                                                 </h2>
                                                 <Badge className={cn(
-                                                    statusConfig[ticket.status]?.color || 'bg-gray-500',
+                                                    statusConfig[ticket.status]?.color || 'bg-muted-foreground/40',
                                                     'text-primary-foreground text-xs'
                                                 )}>
                                                     {statusConfig[ticket.status]?.label || ticket.status}
@@ -794,11 +794,11 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                                         <span className="font-medium">{item.to_team_name}</span>
                                                                     </div>
                                                                     {item.reason && (
-                                                                        <p className="text-xs text-muted-foreground mt-1 mr-6">
+                                                                        <p className="text-xs text-muted-foreground mt-1 me-6">
                                                                             السبب: {item.reason}
                                                                         </p>
                                                                     )}
-                                                                    <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground mr-6">
+                                                                    <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground me-6">
                                                                         <span>بواسطة: {item.escalated_by_name}</span>
                                                                         <span>•</span>
                                                                         <span>{formatDateTime(item.created_at)}</span>

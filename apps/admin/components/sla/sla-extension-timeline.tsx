@@ -130,7 +130,7 @@ export function SLAExtensionTimeline({ ticketId, className }: SLAExtensionTimeli
             </CollapsibleTrigger>
             
             <CollapsibleContent className="mt-3">
-                <div className="relative pr-4 border-r-2 border-muted space-y-4">
+                <div className="relative pe-4 border-e-2 border-muted space-y-4">
                     {requests.map((request, index) => (
                         <div 
                             key={request.id} 
@@ -150,7 +150,7 @@ export function SLAExtensionTimeline({ ticketId, className }: SLAExtensionTimeli
                             </div>
 
                             {/* Content */}
-                            <div className="pr-6 pb-4">
+                            <div className="pe-6 pb-4">
                                 <div className="flex items-start justify-between mb-2">
                                     <div>
                                         <div className="flex items-center gap-2">

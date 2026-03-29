@@ -84,7 +84,7 @@ export function ChatHistoryTab({ ticketId }: ChatHistoryTabProps) {
         <span>{messages.length} messages in AI chat session</span>
       </div>
 
-      <ScrollArea className="h-[400px] pr-4">
+      <ScrollArea className="h-[400px] pe-4">
         <div className="space-y-4">
           {messages.map((msg) => (
             <ChatMessage

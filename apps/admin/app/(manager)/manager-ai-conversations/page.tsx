@@ -162,9 +162,9 @@ const platformConfig: Record<string, {
   },
   tiktok: {
     icon: Music2,
-    color: 'text-foreground dark:text-gray-100',
+    color: 'text-foreground dark:text-muted-foreground/50',
     bgColor: 'bg-background /30',
-    borderColor: 'border-border dark:border-gray-700',
+    borderColor: 'border-border dark:border-foreground/70',
     label: 'تيك توك',
   },
 }
@@ -978,7 +978,7 @@ function AIConversationsPageContent() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+          <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
             <Bot className="h-8 w-8 text-primary" />
             محادثات المساعد الذكي
             {/* Real-time connection indicator */}
@@ -1075,7 +1075,7 @@ function AIConversationsPageContent() {
                   <PlatformIcon channel={ch} className="h-6 w-6" />
                   <div className={cn(
                     'h-2 w-2 rounded-full',
-                    isEnabled ? 'bg-success' : 'bg-gray-300'
+                    isEnabled ? 'bg-success' : 'bg-muted'
                   )} />
                 </div>
                 <p className="text-sm font-semibold">{config.label}</p>
@@ -1092,12 +1092,12 @@ function AIConversationsPageContent() {
         <CardContent className="p-4">
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative flex-1 min-w-[250px]">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث بالاسم، المعرف، أو اسم المستخدم..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pr-10"
+                className="pe-10"
               />
             </div>
             <DropdownMenu>
@@ -1117,7 +1117,7 @@ function AIConversationsPageContent() {
                 <DropdownMenuSeparator />
                 {Object.entries(platformConfig).map(([key, cfg]) => (
                   <DropdownMenuItem key={key} onClick={() => setSelectedChannel(key)}>
-                    <PlatformIcon channel={key} className="ml-2 h-4 w-4" />
+                    <PlatformIcon channel={key} className="ms-2 h-4 w-4" />
                     {cfg.label}
                   </DropdownMenuItem>
                 ))}
@@ -1138,7 +1138,7 @@ function AIConversationsPageContent() {
                   <DropdownMenuSeparator />
                   {availableTags.map(tag => (
                     <DropdownMenuItem key={tag.id} onClick={() => setSelectedTagId(tag.id === selectedTagId ? null : tag.id)}>
-                      <span className="ml-2 h-2 w-2 rounded-full" style={{ backgroundColor: tag.color === 'gray' ? '#9ca3af' : tag.color }} />
+                      <span className="ms-2 h-2 w-2 rounded-full" style={{ backgroundColor: tag.color === 'gray' ? '#9ca3af' : tag.color }} />
                       {tag.name} ({tag.usage_count})
                     </DropdownMenuItem>
                   ))}
@@ -1185,7 +1185,7 @@ function AIConversationsPageContent() {
               key={conv.session_id}
               className={cn(
                 'cursor-pointer transition-all hover:shadow-card-soft hover:bg-accent/30',
-                conv.is_active && 'border-l-4 border-l-emerald-500'
+                conv.is_active && 'border-s-4 border-s-emerald-500'
               )}
               onClick={() => bulkMode ? toggleSelect(conv.session_id) : openConversation(conv)}
             >
@@ -1209,7 +1209,7 @@ function AIConversationsPageContent() {
                       </AvatarFallback>
                     </Avatar>
                     <div className={cn(
-                      'absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center',
+                      'absolute -bottom-1 -end-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center',
                       platformConfig[conv.channel]?.bgColor || 'bg-muted'
                     )}>
                       <PlatformIcon channel={conv.channel} className="h-3 w-3" />
@@ -1225,7 +1225,7 @@ function AIConversationsPageContent() {
                         </h3>
                         <ContactTierBadge tier={(conv.contact_tier as 'anonymous' | 'recognized' | 'authenticated') || (conv.linked_user_id ? 'authenticated' : 'anonymous')} showLabel={false} />
                       </div>
-                      <span className="text-xs text-muted-foreground shrink-0 mr-2">
+                      <span className="text-xs text-muted-foreground shrink-0 me-2">
                         {formatTime(conv.last_message_at)}
                       </span>
                     </div>
@@ -1240,10 +1240,10 @@ function AIConversationsPageContent() {
 
                     <p className="text-sm text-muted-foreground line-clamp-1">
                       {conv.last_message_role === 'assistant' && (
-                        <Bot className="inline h-3.5 w-3.5 ml-1 text-primary" />
+                        <Bot className="inline h-3.5 w-3.5 ms-1 text-primary" />
                       )}
                       {conv.last_message_role === 'user' && (
-                        <User className="inline h-3.5 w-3.5 ml-1" />
+                        <User className="inline h-3.5 w-3.5 ms-1" />
                       )}
                       {conv.last_message_content || 'لا توجد رسائل'}
                     </p>
@@ -1292,7 +1292,7 @@ function AIConversationsPageContent() {
                     {conv.tags?.length > 0 && (
                       <div className="flex items-center gap-1 flex-wrap mt-1">
                         {conv.tags.slice(0, 3).map(tag => (
-                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-muted  text-muted-foreground dark:text-gray-300">
+                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-muted  text-muted-foreground dark:text-muted-foreground/70">
                             {tag.name}
                           </span>
                         ))}
@@ -1620,10 +1620,10 @@ function AIConversationsPageContent() {
                               className={cn(
                                 'max-w-[70%] rounded-2xl px-4 py-2.5',
                                 isUser
-                                  ? 'bg-primary text-primary-foreground rounded-br-md'
+                                  ? 'bg-primary text-primary-foreground rounded-ee-md'
                                   : isAssistant
-                                    ? 'bg-muted rounded-bl-md'
-                                    : 'bg-muted/50 rounded-bl-md'
+                                    ? 'bg-muted rounded-es-md'
+                                    : 'bg-muted/50 rounded-es-md'
                               )}
                             >
                               <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
@@ -1768,7 +1768,7 @@ function AIConversationsPageContent() {
                                   className={cn(
                                     "shrink-0",
                                     needsWaTemplate
-                                      ? hasTemplate ? "bg-success hover:bg-success" : "bg-gray-400"
+                                      ? hasTemplate ? "bg-success hover:bg-success" : "bg-muted-foreground/20"
                                       : !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
                                         ? "bg-warning hover:bg-warning"
                                         : "bg-primary hover:bg-primary"
@@ -1886,7 +1886,7 @@ function AIConversationsPageContent() {
                 </div>
 
                 {/* Contact Info Sidebar */}
-                <div className="w-72 border-r bg-muted/30 overflow-y-auto p-5 space-y-5 hidden lg:block">
+                <div className="w-72 border-e bg-muted/30 overflow-y-auto p-5 space-y-5 hidden lg:block">
                   <div>
                     <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
                       <User className="h-4 w-4" />

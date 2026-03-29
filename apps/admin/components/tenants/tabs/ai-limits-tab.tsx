@@ -659,11 +659,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Badge variant="outline" className={tierMeta ? TIER_COLOR_MAP[tierMeta.color] || '' : ''}>{tierMeta?.displayNameAr || limits.subscriptionTier}</Badge>
                             <Badge variant="outline" className={healthColor[healthStatus]}>
-                                {healthStatus === 'healthy' && <CheckCircle className="h-3 w-3 ml-1" />}
-                                {healthStatus === 'quota_warning' && <AlertTriangle className="h-3 w-3 ml-1" />}
-                                {healthStatus === 'quota_critical' && <AlertCircle className="h-3 w-3 ml-1" />}
-                                {healthStatus === 'disabled' && <Ban className="h-3 w-3 ml-1" />}
-                                {healthStatus === 'suspended' && <Ban className="h-3 w-3 ml-1" />}
+                                {healthStatus === 'healthy' && <CheckCircle className="h-3 w-3 ms-1" />}
+                                {healthStatus === 'quota_warning' && <AlertTriangle className="h-3 w-3 ms-1" />}
+                                {healthStatus === 'quota_critical' && <AlertCircle className="h-3 w-3 ms-1" />}
+                                {healthStatus === 'disabled' && <Ban className="h-3 w-3 ms-1" />}
+                                {healthStatus === 'suspended' && <Ban className="h-3 w-3 ms-1" />}
                                 {healthLabel[healthStatus]}
                             </Badge>
                         </div>
@@ -677,11 +677,11 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             disabled={saving} 
                             size="sm"
                         >
-                            <RotateCcw className="h-4 w-4 ml-2" />
+                            <RotateCcw className="h-4 w-4 ms-2" />
                             إعادة للباقة
                         </Button>
                         <Button onClick={handleSave} disabled={saving || !hasChanges} size="sm">
-                            {saving ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Save className="h-4 w-4 ml-2" />}
+                            {saving ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Save className="h-4 w-4 ms-2" />}
                             حفظ التغييرات
                         </Button>
                     </div>
@@ -735,7 +735,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-medium">المزود الأساسي</span>
                                     <Badge variant="outline" className="font-mono">
-                                        <Server className="h-3 w-3 ml-1" />
+                                        <Server className="h-3 w-3 ms-1" />
                                         {limits.primaryAiProvider}
                                     </Badge>
                                 </div>
@@ -750,7 +750,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-medium">الميزات النشطة</span>
                                     <Badge variant="outline">
-                                        <ToggleLeft className="h-3 w-3 ml-1" />
+                                        <ToggleLeft className="h-3 w-3 ms-1" />
                                         {enabledFeatureCount}/{featureKeys.length}
                                     </Badge>
                                 </div>
@@ -850,7 +850,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs ${enabled ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>
                                             <span>{icon}</span>
                                             <span className="truncate">{label}</span>
-                                            {enabled ? <CheckCircle className="h-3 w-3 mr-auto shrink-0" /> : <Hash className="h-3 w-3 mr-auto shrink-0 opacity-30" />}
+                                            {enabled ? <CheckCircle className="h-3 w-3 me-auto shrink-0" /> : <Hash className="h-3 w-3 me-auto shrink-0 opacity-30" />}
                                         </div>
                                     )
                                 })}
@@ -869,7 +869,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             onClick={fetchLimits} 
                             disabled={loading}
                         >
-                            {loading ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <RotateCcw className="h-4 w-4 ml-2" />}
+                            {loading ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <RotateCcw className="h-4 w-4 ms-2" />}
                             تحديث
                         </Button>
                     </div>
@@ -1091,7 +1091,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                     </div>
                                 </div>
                                 <Button variant="outline" onClick={handleUnsuspend} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 ml-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4 ms-2" />}
                                     إلغاء التعليق
                                 </Button>
                             </div>
@@ -1104,7 +1104,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                 <AlertDialog open={showSuspendDialog} onOpenChange={setShowSuspendDialog}>
                                     <AlertDialogTrigger asChild>
                                         <Button variant="outline" className="border-warning text-warning hover:bg-warning/10">
-                                            <Ban className="h-4 w-4 ml-2" />
+                                            <Ban className="h-4 w-4 ms-2" />
                                             تعليق AI
                                         </Button>
                                     </AlertDialogTrigger>
@@ -1120,8 +1120,8 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                                 <Label>تاريخ انتهاء التعليق</Label>
                                                 <Popover>
                                                     <PopoverTrigger asChild>
-                                                        <Button variant="outline" className="w-full justify-start text-right">
-                                                            <Calendar className="h-4 w-4 ml-2" />
+                                                        <Button variant="outline" className="w-full justify-start text-end">
+                                                            <Calendar className="h-4 w-4 ms-2" />
                                                             {suspendDate ? format(suspendDate, 'PPP', { locale: ar }) : 'اختر تاريخ'}
                                                         </Button>
                                                     </PopoverTrigger>
@@ -1152,7 +1152,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                                 disabled={!suspendDate || saving}
                                                 className="bg-warning hover:bg-warning"
                                             >
-                                                {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                                {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                                 تعليق
                                             </AlertDialogAction>
                                         </AlertDialogFooter>
@@ -1225,7 +1225,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         onClick={() => handleClearField("messagesPerDay")}
                                         disabled={saving}
                                     >
-                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        <RotateCcw className="h-3 w-3 ms-1" />
                                         إعادة للباقة
                                     </Button>
                                 )}
@@ -1254,7 +1254,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         onClick={() => handleClearField("messagesPerMonth")}
                                         disabled={saving}
                                     >
-                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        <RotateCcw className="h-3 w-3 ms-1" />
                                         إعادة للباقة
                                     </Button>
                                 )}
@@ -1283,7 +1283,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         onClick={() => handleClearField("aiTokensPerMonth")}
                                         disabled={saving}
                                     >
-                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        <RotateCcw className="h-3 w-3 ms-1" />
                                         إعادة للباقة
                                     </Button>
                                 )}
@@ -1381,7 +1381,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         onClick={() => handleClearField("primaryAiProvider")}
                                         disabled={saving}
                                     >
-                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        <RotateCcw className="h-3 w-3 ms-1" />
                                         إعادة للباقة
                                     </Button>
                                 )}
@@ -1516,7 +1516,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                                         onClick={() => handleClearField("contentFilterLevel")}
                                         disabled={saving}
                                     >
-                                        <RotateCcw className="h-3 w-3 ml-1" />
+                                        <RotateCcw className="h-3 w-3 ms-1" />
                                         إعادة للباقة
                                     </Button>
                                 )}
@@ -2240,7 +2240,7 @@ export function AILimitsTab({ tenant }: AILimitsTabProps) {
                             onClick={() => handleReset(resetWithUsage)}
                             className={resetWithUsage ? "bg-destructive hover:bg-destructive/90" : ""}
                         >
-                            {saving ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : null}
+                            {saving ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : null}
                             إعادة الضبط
                         </AlertDialogAction>
                     </AlertDialogFooter>

@@ -133,12 +133,12 @@ function LoadingState() {
             {/* Hero skeleton */}
             <div className="min-h-[85vh] flex items-center justify-center px-6 bg-gradient-to-br from-gray-100 to-gray-200">
                 <div className="text-center max-w-4xl mx-auto">
-                    <div className="h-8 w-32 mx-auto mb-6 bg-gray-300 rounded-full animate-pulse" />
-                    <div className="h-12 w-3/4 mx-auto mb-4 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-12 w-1/2 mx-auto mb-6 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-6 w-2/3 mx-auto mb-2 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-6 w-1/2 mx-auto mb-8 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-14 w-48 mx-auto bg-gray-300 rounded-full animate-pulse" />
+                    <div className="h-8 w-32 mx-auto mb-6 bg-muted rounded-full animate-pulse" />
+                    <div className="h-12 w-3/4 mx-auto mb-4 bg-muted rounded animate-pulse" />
+                    <div className="h-12 w-1/2 mx-auto mb-6 bg-muted rounded animate-pulse" />
+                    <div className="h-6 w-2/3 mx-auto mb-2 bg-muted rounded animate-pulse" />
+                    <div className="h-6 w-1/2 mx-auto mb-8 bg-muted rounded animate-pulse" />
+                    <div className="h-14 w-48 mx-auto bg-muted rounded-full animate-pulse" />
                 </div>
             </div>
             
@@ -174,7 +174,7 @@ function ErrorState({ message }: { message: string }) {
             className="min-h-screen flex items-center justify-center"
             style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' }}
         >
-            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-xl max-w-md">
+            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-elevated max-w-md">
                 <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">⚠️</span>
                 </div>
@@ -194,7 +194,7 @@ function NotPublishedState() {
             className="min-h-screen flex items-center justify-center"
             style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' }}
         >
-            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-xl max-w-md">
+            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-elevated max-w-md">
                 <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">🚧</span>
                 </div>
@@ -473,7 +473,7 @@ export default function LandingPagePreview() {
                 {/* Skip to content link for keyboard navigation (§8.7) */}
                 <a
                     href="#main-content"
-                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:text-primary-foreground focus:text-sm focus:font-medium"
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:end-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:text-primary-foreground focus:text-sm focus:font-medium"
                     style={{ backgroundColor: theme.primary }}
                 >
                     تخطي إلى المحتوى الرئيسي
@@ -512,7 +512,7 @@ export default function LandingPagePreview() {
 
                 {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
                 {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (
-                    <div className="fixed bottom-0 left-0 right-0 z-50">
+                    <div className="fixed bottom-0 start-0 end-0 z-50">
                         <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
                     </div>
                 )}

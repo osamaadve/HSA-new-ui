@@ -103,19 +103,19 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
         <Tabs defaultValue="background" className="w-full">
             <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="background" className="text-xs">
-                    <Paintbrush className="h-3 w-3 ml-1" />
+                    <Paintbrush className="h-3 w-3 ms-1" />
                     الخلفية
                 </TabsTrigger>
                 <TabsTrigger value="spacing" className="text-xs">
-                    <Layout className="h-3 w-3 ml-1" />
+                    <Layout className="h-3 w-3 ms-1" />
                     التباعد
                 </TabsTrigger>
                 <TabsTrigger value="animation" className="text-xs">
-                    <Sparkles className="h-3 w-3 ml-1" />
+                    <Sparkles className="h-3 w-3 ms-1" />
                     الحركة
                 </TabsTrigger>
                 <TabsTrigger value="visibility" className="text-xs">
-                    <Eye className="h-3 w-3 ml-1" />
+                    <Eye className="h-3 w-3 ms-1" />
                     الظهور
                 </TabsTrigger>
             </TabsList>

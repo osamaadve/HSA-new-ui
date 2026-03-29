@@ -153,7 +153,7 @@ export default function AgentsAnalyticsPage() {
     }
 
     const getRankBadge = (index: number) => {
-        if (index === 0) return <Badge className="bg-warning text-foreground"><Trophy className="h-3 w-3 mr-1" />Top Performer</Badge>
+        if (index === 0) return <Badge className="bg-warning text-foreground"><Trophy className="h-3 w-3 me-1" />Top Performer</Badge>
         if (index < 3) return <Badge variant="secondary">Top 3</Badge>
         return null
     }
@@ -169,7 +169,7 @@ export default function AgentsAnalyticsPage() {
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold">Agent Performance</h1>
+                        <h1 className="text-3xl font-heading font-bold">Agent Performance</h1>
                         <p className="text-muted-foreground">Individual and team performance metrics</p>
                     </div>
                 </div>
@@ -186,7 +186,7 @@ export default function AgentsAnalyticsPage() {
                     </select>
 
                     <Button variant="outline" onClick={handleRefresh} disabled={refreshing}>
-                        <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
                 </div>

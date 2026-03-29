@@ -126,7 +126,7 @@ export function SLATimer({
         <span>
           {formatTime(displayTime, !!businessHours)}
           {status === 'paused' && delayReason && (
-            <span className="text-[10px] opacity-75 mr-1">({delayReason})</span>
+            <span className="text-[10px] opacity-75 me-1">({delayReason})</span>
           )}
         </span>
       </span>
@@ -148,7 +148,7 @@ export function SLATimer({
           <span>
             متبقي: {formatTime(displayTime, !!businessHours)}
             {status === 'paused' && delayReason && (
-              <span className="text-xs opacity-75 mr-1"> ({delayReason})</span>
+              <span className="text-xs opacity-75 me-1"> ({delayReason})</span>
             )}
           </span>
         )}

@@ -173,7 +173,7 @@ export function AdminPermissionsEditor({
                         return (
                             <AccordionItem key={category} value={category}>
                                 <AccordionTrigger className="hover:no-underline">
-                                    <div className="flex items-center justify-between w-full pr-4">
+                                    <div className="flex items-center justify-between w-full pe-4">
                                         <div className="flex items-center gap-3">
                                             <div className="p-2 rounded-md bg-muted">
                                                 {CATEGORY_ICONS[category] || <Shield className="h-4 w-4" />}

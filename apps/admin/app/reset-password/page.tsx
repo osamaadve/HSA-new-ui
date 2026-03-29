@@ -137,7 +137,7 @@ export default function ResetPasswordPage() {
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-muted-foreground dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 جاري التحقق من رابط إعادة التعيين...
               </p>
             </div>
@@ -160,7 +160,7 @@ export default function ResetPasswordPage() {
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
-                <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
+                <h1 className="text-3xl font-heading font-bold leading-tight tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               تم إعادة تعيين كلمة المرور
             </h2>
           </div>
@@ -187,7 +187,7 @@ export default function ResetPasswordPage() {
                 تم تحديث كلمة المرور بنجاح
               </h3>
 
-              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 تم تحديث كلمة المرور الخاصة بك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
               </p>
 
@@ -205,7 +205,7 @@ export default function ResetPasswordPage() {
               {branding.powered_by_text}
             </p>
             {tenant && (
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Tenant: {tenant.name}
               </p>
             )}
@@ -227,7 +227,7 @@ export default function ResetPasswordPage() {
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
-                <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
+                <h1 className="text-3xl font-heading font-bold leading-tight tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
@@ -236,7 +236,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               رابط إعادة التعيين غير صالح
             </h2>
           </div>
@@ -253,7 +253,7 @@ export default function ResetPasswordPage() {
                 انتهت صلاحية الرابط
               </h3>
 
-              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 رابط إعادة تعيين كلمة المرور غير صالح أو انتهت صلاحيته.
                 يرجى طلب رابط إعادة تعيين جديد.
               </p>
@@ -288,7 +288,7 @@ export default function ResetPasswordPage() {
               <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
               <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
-            <div className="flex flex-col items-start dark:items-start text-right">
+            <div className="flex flex-col items-start dark:items-start text-end">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                 {branding.platform_name}
               </h1>
@@ -298,11 +298,11 @@ export default function ResetPasswordPage() {
             </div>
           </div>
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             إعادة تعيين كلمة المرور
           </h2>
 
-          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-gray-400">
+          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-muted-foreground">
             أدخل كلمة المرور الجديدة أدناه
           </p>
         </div>
@@ -340,24 +340,24 @@ export default function ResetPasswordPage() {
               {/* Password Strength Indicator */}
               {password && (
                 <div className="space-y-2">
-                  <div className="text-sm text-muted-foreground dark:text-gray-400">
+                  <div className="text-sm text-muted-foreground dark:text-muted-foreground">
                     متطلبات كلمة المرور:
                   </div>
                   <div className="space-y-1 text-xs">
-                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-success' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-muted'}`} />
                       <span>8 أحرف على الأقل</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-success' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>حرف كبير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-success' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>حرف صغير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-success' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>رقم واحد</span>
                     </div>
                   </div>
@@ -393,7 +393,7 @@ export default function ResetPasswordPage() {
             {branding.powered_by_text}
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name}
             </p>
           )}

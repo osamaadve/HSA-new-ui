@@ -64,7 +64,7 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">لوحة التحكم</h1>
+          <h1 className="text-3xl font-heading font-bold">لوحة التحكم</h1>
           <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">

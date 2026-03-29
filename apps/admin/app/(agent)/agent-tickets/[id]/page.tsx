@@ -601,7 +601,7 @@ export default function AgentTicketHandlerPage() {
                     )}
                 </div>
                 <Button variant="outline" size="sm" onClick={loadTicketDetails}>
-                    <RefreshCw className="h-4 w-4 ml-1" />
+                    <RefreshCw className="h-4 w-4 ms-1" />
                     تحديث
                 </Button>
             </div>
@@ -619,7 +619,7 @@ export default function AgentTicketHandlerPage() {
                                         // Show read-only badge for closed/solved tickets
                                         <div className="flex items-center gap-2">
                                             <span className={`px-2 py-1 rounded-md text-sm font-medium ${ticket.status === 'closed'
-                                                ? 'bg-muted text-foreground  dark:text-slate-300'
+                                                ? 'bg-muted text-foreground  dark:text-muted-foreground/70'
                                                 : 'bg-success/10 text-success dark:bg-success/30 dark:text-success'
                                                 }`}>
                                                 {ticket.status === 'closed' ? 'مغلقة' : 'محلولة'}
@@ -832,9 +832,9 @@ export default function AgentTicketHandlerPage() {
                                     disabled={loadingAssignment}
                                 >
                                     {loadingAssignment ? (
-                                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                                     ) : (
-                                        <CheckCircle2 className="ml-2 h-4 w-4" />
+                                        <CheckCircle2 className="ms-2 h-4 w-4" />
                                     )}
                                     استلام التذكرة
                                 </Button>
@@ -847,7 +847,7 @@ export default function AgentTicketHandlerPage() {
                                     className="w-full justify-start"
                                     onClick={() => setAssignDialogOpen(true)}
                                 >
-                                    <UserPlus className="ml-2 h-4 w-4" />
+                                    <UserPlus className="ms-2 h-4 w-4" />
                                     تعيين موظف
                                 </Button>
                             )}
@@ -858,7 +858,7 @@ export default function AgentTicketHandlerPage() {
                                     className="w-full justify-start bg-primary hover:bg-primary text-primary-foreground"
                                     onClick={() => setShowSolvedModal(true)}
                                 >
-                                    <Sparkles className="ml-2 h-4 w-4" />
+                                    <Sparkles className="ms-2 h-4 w-4" />
                                     وضع علامة محلولة
                                 </Button>
                             )}
@@ -868,7 +868,7 @@ export default function AgentTicketHandlerPage() {
                                 className="w-full justify-start"
                                 onClick={() => setEscalateDialogOpen(true)}
                             >
-                                <AlertCircle className="ml-2 h-4 w-4" />
+                                <AlertCircle className="ms-2 h-4 w-4" />
                                 تصعيد
                             </Button>
                             <Button
@@ -876,7 +876,7 @@ export default function AgentTicketHandlerPage() {
                                 className="w-full justify-start"
                                 onClick={() => setExtensionDialogOpen(true)}
                             >
-                                <Clock className="ml-2 h-4 w-4" />
+                                <Clock className="ms-2 h-4 w-4" />
                                 طلب تمديد SLA
                             </Button>
                             <Button
@@ -885,7 +885,7 @@ export default function AgentTicketHandlerPage() {
                                 onClick={() => setTransferDialogOpen(true)}
                                 disabled={!isAssignedToMe || ticket.status === 'closed' || hasPendingTransfer}
                             >
-                                <UserX className="ml-2 h-4 w-4" />
+                                <UserX className="ms-2 h-4 w-4" />
                                 {hasPendingTransfer ? 'تحويل معلق' : 'تحويل'}
                             </Button>
 
@@ -896,7 +896,7 @@ export default function AgentTicketHandlerPage() {
                                     className="w-full justify-start text-destructive hover:text-destructive"
                                     onClick={() => setShowCloseDialog(true)}
                                 >
-                                    <X className="ml-2 h-4 w-4" />
+                                    <X className="ms-2 h-4 w-4" />
                                     إغلاق التذكرة
                                 </Button>
                             )}

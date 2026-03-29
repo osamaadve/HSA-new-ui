@@ -209,7 +209,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                     </p>
                 </div>
                 <Button onClick={() => setIsAddDialogOpen(true)}>
-                    <Plus className="h-4 w-4 ml-2" />
+                    <Plus className="h-4 w-4 ms-2" />
                     إضافة قسم
                 </Button>
             </div>
@@ -219,7 +219,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                     <CardContent className="flex flex-col items-center justify-center py-12">
                         <p className="text-muted-foreground mb-4">لا توجد أقسام بعد</p>
                         <Button onClick={() => setIsAddDialogOpen(true)}>
-                            <Plus className="h-4 w-4 ml-2" />
+                            <Plus className="h-4 w-4 ms-2" />
                             إضافة قسم جديد
                         </Button>
                     </CardContent>
@@ -355,7 +355,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                             <button
                                                 key={tpl.id}
                                                 type="button"
-                                                className="p-3 border rounded-lg text-right hover:border-primary hover:bg-primary/5 transition-colors text-sm"
+                                                className="p-3 border rounded-lg text-end hover:border-primary hover:bg-primary/5 transition-colors text-sm"
                                                 onClick={() => {
                                                     const tplContent = tpl.section.content || {}
                                                     setNewSection({

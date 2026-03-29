@@ -190,7 +190,7 @@ export function MessageInput({
                             <button
                                 type="button"
                                 onClick={() => removeAttachment(index)}
-                                className="absolute -top-1.5 -right-1.5 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                className="absolute -top-1.5 -end-1.5 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                             >
                                 <X className="h-3 w-3" />
                             </button>
@@ -258,7 +258,7 @@ export function MessageInput({
                                 <Smile className="h-4 w-4" />
                             </Button>
                             {showEmoji && (
-                                <div className="absolute bottom-full left-0 mb-2 p-2 bg-background border rounded-lg shadow-card-soft z-50">
+                                <div className="absolute bottom-full start-0 mb-2 p-2 bg-background border rounded-lg shadow-card-soft z-50">
                                     <div className="grid grid-cols-5 gap-1">
                                         {QUICK_EMOJIS.map((emoji) => (
                                             <button
@@ -300,13 +300,13 @@ export function MessageInput({
                                     <MessageSquare className="h-4 w-4" />
                                 </Button>
                                 {showCanned && (
-                                    <div className="absolute bottom-full left-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-card-soft z-50">
+                                    <div className="absolute bottom-full start-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-card-soft z-50">
                                         <div className="space-y-0.5 max-h-48 overflow-y-auto">
                                             {cannedResponses.map((response) => (
                                                 <button
                                                     key={response.id}
                                                     onClick={() => insertCannedResponse(response.content)}
-                                                    className="w-full text-right px-3 py-2 text-sm hover:bg-muted rounded-md transition-colors"
+                                                    className="w-full text-end px-3 py-2 text-sm hover:bg-muted rounded-md transition-colors"
                                                 >
                                                     <div className="font-medium">{response.title}</div>
                                                     <div className="text-xs text-muted-foreground line-clamp-1">
@@ -350,7 +350,7 @@ export function MessageInput({
                             <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                             <>
-                                <span className="ml-1.5">إرسال</span>
+                                <span className="ms-1.5">إرسال</span>
                                 <Send className="h-4 w-4" />
                             </>
                         )}

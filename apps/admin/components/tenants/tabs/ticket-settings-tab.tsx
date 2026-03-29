@@ -385,7 +385,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                     </CardDescription>
                                 </div>
                                 <Button onClick={() => setCreatePriorityOpen(true)}>
-                                    <Plus className="ml-2 h-4 w-4" />
+                                    <Plus className="ms-2 h-4 w-4" />
                                     إنشاء أولوية
                                 </Button>
                             </div>
@@ -414,7 +414,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
                                     </CardDescription>
                                 </div>
                                 <Button onClick={() => setCreateCategoryOpen(true)}>
-                                    <Plus className="ml-2 h-4 w-4" />
+                                    <Plus className="ms-2 h-4 w-4" />
                                     إنشاء فئة
                                 </Button>
                             </div>
@@ -544,7 +544,7 @@ export function TicketSettingsTab({ tenant }: TicketSettingsTabProps) {
 
                                     <div className="flex justify-end">
                                         <Button type="submit" disabled={globalSettingsLoading}>
-                                            {globalSettingsLoading ? "جاري الحفظ..." : <><Save className="ml-2 h-4 w-4" /> حفظ التكوين</>}
+                                            {globalSettingsLoading ? "جاري الحفظ..." : <><Save className="ms-2 h-4 w-4" /> حفظ التكوين</>}
                                         </Button>
                                     </div>
                                 </form>

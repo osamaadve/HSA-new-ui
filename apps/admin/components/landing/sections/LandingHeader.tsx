@@ -310,7 +310,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 {/* Menu Panel */}
                 <nav
                     ref={mobileMenuRef}
-                    className="absolute top-0 right-0 h-full w-72 max-w-[85vw] bg-card text-card-foreground shadow-2xl"
+                    className="absolute top-0 end-0 h-full w-72 max-w-[85vw] bg-card text-card-foreground shadow-elevated"
                     style={{ animation: 'slideInRight 0.3s ease-out' }}
                 >
                     {/* Header */}

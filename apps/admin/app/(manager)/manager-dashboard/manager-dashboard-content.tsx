@@ -142,11 +142,11 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         variants={itemVariants}
       >
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">لوحة التحكم</h1>
+          <h1 className="text-3xl font-heading font-bold tracking-tight">لوحة التحكم</h1>
           <p className="text-muted-foreground">
             نظرة عامة على الأداء والفريق
             {lastUpdated && (
-              <span className="mr-2 text-xs">
+              <span className="me-2 text-xs">
                 • آخر تحديث: {lastUpdated.toLocaleTimeString('ar-SA')}
               </span>
             )}
@@ -320,7 +320,7 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
                               }}
                             />
                           </div>
-                          <span className="text-sm font-bold text-primary w-8 text-left">{item.ticket_count}</span>
+                          <span className="text-sm font-bold text-primary w-8 text-start">{item.ticket_count}</span>
                         </div>
                       </div>
                     ))}
@@ -353,7 +353,7 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
                               }}
                             />
                           </div>
-                          <span className="text-sm font-bold text-success w-8 text-left">{item.ticket_count}</span>
+                          <span className="text-sm font-bold text-success w-8 text-start">{item.ticket_count}</span>
                         </div>
                       </div>
                     ))}

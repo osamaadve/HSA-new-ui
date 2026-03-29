@@ -470,21 +470,21 @@ export default function BroadcastDetailPage() {
 
                     {(broadcast.status === "draft" || broadcast.status === "scheduled" || broadcast.status === "paused") && (
                         <Button onClick={confirmAndStart} disabled={actionLoading}>
-                            {actionLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Play className="h-4 w-4 ml-2" />}
+                            {actionLoading ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : <Play className="h-4 w-4 ms-2" />}
                             بدء الإرسال
                         </Button>
                     )}
 
                     {broadcast.status === "sending" && (
                         <Button variant="outline" onClick={handlePause} disabled={actionLoading}>
-                            {actionLoading ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Pause className="h-4 w-4 ml-2" />}
+                            {actionLoading ? <Loader2 className="h-4 w-4 animate-spin ms-2" /> : <Pause className="h-4 w-4 ms-2" />}
                             إيقاف مؤقت
                         </Button>
                     )}
 
                     {["draft", "scheduled", "sending", "paused"].includes(broadcast.status) && (
                         <Button variant="destructive" onClick={confirmAndCancel} disabled={actionLoading}>
-                            <XCircle className="h-4 w-4 ml-2" />
+                            <XCircle className="h-4 w-4 ms-2" />
                             إلغاء
                         </Button>
                     )}

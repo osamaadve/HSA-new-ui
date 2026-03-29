@@ -38,7 +38,7 @@ export default function LandingPageError({
                 </button>
                 {process.env.NODE_ENV === 'development' && error?.message && (
                     <pre
-                        className="mt-6 p-4 rounded-lg text-left text-xs overflow-auto max-h-40"
+                        className="mt-6 p-4 rounded-lg text-start text-xs overflow-auto max-h-40"
                         style={{ backgroundColor: '#fef2f2', color: '#991b1b' }}
                         dir="ltr"
                     >

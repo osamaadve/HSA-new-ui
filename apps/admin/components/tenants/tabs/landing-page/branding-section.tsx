@@ -199,12 +199,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         onUpdate()
                                     }}
                                     className={cn(
-                                        "relative p-3 rounded-lg border-2 transition-all text-right hover:scale-105",
+                                        "relative p-3 rounded-lg border-2 transition-all text-end hover:scale-105",
                                         isSelected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {isSelected && (
-                                        <div className="absolute top-2 left-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
+                                        <div className="absolute top-2 start-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
                                             <Check className="h-3 w-3 text-primary-foreground" />
                                         </div>
                                     )}
@@ -433,7 +433,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                                 style={{ fontFamily: font.value }}
                                             >
                                                 {isSelected && (
-                                                    <div className="absolute top-2 right-2 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
+                                                    <div className="absolute top-2 end-2 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
                                                         <Check className="h-2.5 w-2.5 text-primary-foreground" />
                                                     </div>
                                                 )}

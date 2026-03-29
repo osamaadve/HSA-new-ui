@@ -277,7 +277,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         </div>
                                     )}
                                     {!form.watch(`working_hours.${day.key}.enabled` as FieldPath<BusinessSettingsFormValues>) && (
-                                        <span className="text-sm text-muted-foreground italic pr-4">مغلق</span>
+                                        <span className="text-sm text-muted-foreground italic pe-4">مغلق</span>
                                     )}
                                 </div>
                             ))}
@@ -310,7 +310,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         <Button
                                             variant={newHolidayDate ? "default" : "outline"}
                                             className={cn(
-                                                "w-[240px] justify-start text-left font-normal gap-2",
+                                                "w-[240px] justify-start text-start font-normal gap-2",
                                                 newHolidayDate && "bg-primary text-primary-foreground hover:bg-primary/90"
                                             )}
                                         >
@@ -322,7 +322,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                             )}
                                             {newHolidayDate && (
                                                 <X 
-                                                    className="h-4 w-4 mr-auto hover:bg-primary-foreground/20 rounded-full p-0.5" 
+                                                    className="h-4 w-4 me-auto hover:bg-primary-foreground/20 rounded-full p-0.5" 
                                                     onClick={(e) => {
                                                         e.stopPropagation()
                                                         setNewHolidayDate(undefined)
@@ -398,7 +398,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 disabled={!canEdit || !newHolidayDate || !newHolidayName}
                                 className="w-full sm:w-auto"
                             >
-                                <Plus className="w-4 h-4 ml-2" /> إضافة
+                                <Plus className="w-4 h-4 ms-2" /> إضافة
                             </Button>
                         </div>
 
@@ -443,7 +443,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 <>جاري الحفظ...</>
                             ) : (
                                 <>
-                                    <Save className="ml-2 h-4 w-4" /> حفظ الإعدادات
+                                    <Save className="ms-2 h-4 w-4" /> حفظ الإعدادات
                                 </>
                             )}
                         </Button>

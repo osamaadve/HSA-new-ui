@@ -65,7 +65,7 @@ export function SocialLinksEditor({ links, onChange, maxLinks = 10 }: Props) {
                 <div className="text-center py-6 border-2 border-dashed rounded-lg">
                     <p className="text-sm text-muted-foreground mb-2">لا توجد روابط تواصل اجتماعي</p>
                     <Button type="button" variant="outline" size="sm" onClick={addLink}>
-                        <Plus className="h-4 w-4 ml-1" />
+                        <Plus className="h-4 w-4 ms-1" />
                         إضافة رابط
                     </Button>
                 </div>
@@ -136,7 +136,7 @@ export function SocialLinksEditor({ links, onChange, maxLinks = 10 }: Props) {
 
             {links.length > 0 && links.length < maxLinks && (
                 <Button type="button" variant="outline" size="sm" onClick={addLink} className="w-full">
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة رابط آخر
                 </Button>
             )}

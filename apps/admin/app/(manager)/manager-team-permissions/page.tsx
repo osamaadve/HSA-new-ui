@@ -84,7 +84,7 @@ export default function ManagerTeamPermissionsPage() {
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                    <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
                         <ShieldCheck className="h-8 w-8 text-primary" />
                         إعدادات صلاحيات الفريق
                     </h1>

@@ -112,7 +112,7 @@ const sourceConfig: Record<string, { label: string; icon: typeof Globe; color: s
     messenger: { label: 'ماسنجر', icon: MessageCircle, color: 'text-primary' },
     instagram: { label: 'انستغرام', icon: Instagram, color: 'text-primary' },
     telegram: { label: 'تليجرام', icon: Send, color: 'text-primary' },
-    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-foreground dark:text-gray-200' },
+    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-foreground dark:text-muted-foreground/60' },
 }
 
 // Priority configuration
@@ -283,15 +283,15 @@ export function TicketsTable({
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50">
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">رقم التذكرة</TableHead>
-                            <TableHead className="text-right font-semibold h-12">الموضوع</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[90px]">المصدر</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">اسم العميل</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[120px]">الأولوية</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">الحالة</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">الموظف</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[100px]">المنطقة</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[120px]">وقت SLA</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">رقم التذكرة</TableHead>
+                            <TableHead className="text-end font-semibold h-12">الموضوع</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[90px]">المصدر</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">اسم العميل</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[120px]">الأولوية</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">الحالة</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">الموظف</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[100px]">المنطقة</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[120px]">وقت SLA</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

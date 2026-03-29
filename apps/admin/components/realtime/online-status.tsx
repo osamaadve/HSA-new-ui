@@ -76,7 +76,7 @@ export function OnlineStatus({ showUserList = false, maxUsers = 10, className }:
                     {(user.name || 'U').charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-success border-2 border-white" />
+                <div className="absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full bg-success border-2 border-white" />
               </div>
               
               <div className="flex-1 min-w-0">

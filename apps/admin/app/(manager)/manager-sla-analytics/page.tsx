@@ -212,7 +212,7 @@ export default function SLAAnalyticsPage() {
                 <div className="flex items-center gap-2">
                     <Select value={dateRange} onValueChange={setDateRange}>
                         <SelectTrigger className="w-[160px]">
-                            <Calendar className="h-4 w-4 ml-2" />
+                            <Calendar className="h-4 w-4 ms-2" />
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -238,7 +238,7 @@ export default function SLAAnalyticsPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-sm text-muted-foreground">إجمالي التذاكر</p>
-                                    <p className="text-3xl font-bold">{stats.total_tickets}</p>
+                                    <p className="text-3xl font-heading font-bold">{stats.total_tickets}</p>
                                 </div>
                                 <div className="h-12 w-12 rounded-full bg-primary/10 dark:bg-primary/30 flex items-center justify-center">
                                     <BarChart3 className="h-6 w-6 text-primary" />
@@ -253,7 +253,7 @@ export default function SLAAnalyticsPage() {
                             <div className="flex items-center justify-between mb-2">
                                 <div>
                                     <p className="text-sm text-muted-foreground">نسبة التزام الاستجابة</p>
-                                    <p className={cn("text-3xl font-bold", getComplianceColor(stats.response_sla.compliance_rate))}>
+                                    <p className={cn("text-3xl font-heading font-bold", getComplianceColor(stats.response_sla.compliance_rate))}>
                                         {stats.response_sla.compliance_rate}%
                                     </p>
                                 </div>
@@ -275,7 +275,7 @@ export default function SLAAnalyticsPage() {
                             <div className="flex items-center justify-between mb-2">
                                 <div>
                                     <p className="text-sm text-muted-foreground">نسبة التزام الحل</p>
-                                    <p className={cn("text-3xl font-bold", getComplianceColor(stats.resolution_sla.compliance_rate))}>
+                                    <p className={cn("text-3xl font-heading font-bold", getComplianceColor(stats.resolution_sla.compliance_rate))}>
                                         {stats.resolution_sla.compliance_rate}%
                                     </p>
                                 </div>
@@ -450,7 +450,7 @@ export default function SLAAnalyticsPage() {
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className="text-sm text-muted-foreground text-left">
+                                                <div className="text-sm text-muted-foreground text-start">
                                                     <div>متوسط الاستجابة: {formatTime(agent.avg_response_minutes)}</div>
                                                     <div>متوسط الحل: {formatTime(agent.avg_resolution_minutes)}</div>
                                                 </div>

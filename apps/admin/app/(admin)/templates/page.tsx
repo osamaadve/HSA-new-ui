@@ -299,7 +299,7 @@ export default function TemplatesPage() {
                                 setEditModalOpen(true)
                               }}
                             >
-                              <Pencil className="mr-2 h-4 w-4" />
+                              <Pencil className="me-2 h-4 w-4" />
                               تعديل
                             </DropdownMenuItem>
                           ) : (
@@ -308,8 +308,8 @@ export default function TemplatesPage() {
                                 <TooltipTrigger asChild>
                                   <div>
                                     <DropdownMenuItem disabled className="opacity-50">
-                                      <Lock className="mr-2 h-3 w-3" />
-                                      <Pencil className="mr-2 h-4 w-4" />
+                                      <Lock className="me-2 h-3 w-3" />
+                                      <Pencil className="me-2 h-4 w-4" />
                                       تعديل
                                     </DropdownMenuItem>
                                   </div>
@@ -325,7 +325,7 @@ export default function TemplatesPage() {
                           {!template.is_default && (
                             canSetDefault ? (
                               <DropdownMenuItem onClick={() => handleSetDefault(template.id)}>
-                                <Check className="mr-2 h-4 w-4" />
+                                <Check className="me-2 h-4 w-4" />
                                 تعيين كافتراضي
                               </DropdownMenuItem>
                             ) : (
@@ -334,8 +334,8 @@ export default function TemplatesPage() {
                                   <TooltipTrigger asChild>
                                     <div>
                                       <DropdownMenuItem disabled className="opacity-50">
-                                        <Lock className="mr-2 h-3 w-3" />
-                                        <Check className="mr-2 h-4 w-4" />
+                                        <Lock className="me-2 h-3 w-3" />
+                                        <Check className="me-2 h-4 w-4" />
                                         تعيين كافتراضي
                                       </DropdownMenuItem>
                                     </div>
@@ -355,7 +355,7 @@ export default function TemplatesPage() {
                                 className="text-destructive"
                                 onClick={() => handleDelete(template.id)}
                               >
-                                <Trash2 className="mr-2 h-4 w-4" />
+                                <Trash2 className="me-2 h-4 w-4" />
                                 إلغاء التفعيل
                               </DropdownMenuItem>
                             ) : (
@@ -364,8 +364,8 @@ export default function TemplatesPage() {
                                   <TooltipTrigger asChild>
                                     <div>
                                       <DropdownMenuItem disabled className="opacity-50 text-destructive/50">
-                                        <Lock className="mr-2 h-3 w-3" />
-                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <Lock className="me-2 h-3 w-3" />
+                                        <Trash2 className="me-2 h-4 w-4" />
                                         إلغاء التفعيل
                                       </DropdownMenuItem>
                                     </div>

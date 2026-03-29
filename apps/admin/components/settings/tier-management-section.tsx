@@ -293,7 +293,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                             <CardDescription>إنشاء وتعديل وحذف باقات الاشتراك</CardDescription>
                         </div>
                         <Button size="sm" onClick={() => setCreateOpen(true)}>
-                            <Plus className="h-4 w-4 ml-2" />
+                            <Plus className="h-4 w-4 ms-2" />
                             إضافة باقة
                         </Button>
                     </div>
@@ -309,12 +309,12 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                                     <GripVertical className="h-4 w-4 text-muted-foreground" />
                                     <Badge className={COLOR_MAP[tier.color] || COLOR_MAP.blue}>
                                         {ICON_MAP[tier.icon] || <Star className="h-4 w-4" />}
-                                        <span className="mr-1">{tier.displayNameAr}</span>
+                                        <span className="me-1">{tier.displayNameAr}</span>
                                     </Badge>
                                     <span className="text-xs text-muted-foreground font-mono">{tier.tier}</span>
                                     {tier.isDefault && (
                                         <Badge variant="outline" className="text-xs">
-                                            <CheckCircle2 className="h-3 w-3 ml-1" />
+                                            <CheckCircle2 className="h-3 w-3 ms-1" />
                                             افتراضي
                                         </Badge>
                                     )}
@@ -434,7 +434,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                                 <span className="text-xs text-muted-foreground">معاينة:</span>
                                 <Badge className={COLOR_MAP[createForm.color] || COLOR_MAP.blue}>
                                     {ICON_MAP[createForm.icon] || <Star className="h-4 w-4" />}
-                                    <span className="mr-1">{createForm.displayNameAr || createForm.tier}</span>
+                                    <span className="me-1">{createForm.displayNameAr || createForm.tier}</span>
                                 </Badge>
                             </div>
                         )}
@@ -442,7 +442,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setCreateOpen(false)}>إلغاء</Button>
                         <Button onClick={handleCreate} disabled={saving || !createForm.tier || !createForm.displayName || !createForm.displayNameAr}>
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             إنشاء
                         </Button>
                     </DialogFooter>
@@ -464,8 +464,8 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                                 <span className="text-xs text-muted-foreground">المعرّف:</span>
                                 <span className="font-mono text-sm">{selectedTier.tier}</span>
                                 {selectedTier.tenantCount > 0 && (
-                                    <Badge variant="outline" className="text-xs mr-auto">
-                                        <Users className="h-3 w-3 ml-1" />
+                                    <Badge variant="outline" className="text-xs me-auto">
+                                        <Users className="h-3 w-3 ms-1" />
                                         {selectedTier.tenantCount} مستأجر
                                     </Badge>
                                 )}
@@ -536,7 +536,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                                 <span className="text-xs text-muted-foreground">معاينة:</span>
                                 <Badge className={COLOR_MAP[editForm.color] || COLOR_MAP.blue}>
                                     {ICON_MAP[editForm.icon] || <Star className="h-4 w-4" />}
-                                    <span className="mr-1">{editForm.displayNameAr}</span>
+                                    <span className="me-1">{editForm.displayNameAr}</span>
                                 </Badge>
                             </div>
                         </div>
@@ -544,7 +544,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setEditOpen(false)}>إلغاء</Button>
                         <Button onClick={handleEdit} disabled={saving}>
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حفظ التغييرات
                         </Button>
                     </DialogFooter>
@@ -589,7 +589,7 @@ export function TierManagementSection({ onTiersChanged }: TierManagementSectionP
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             disabled={saving || (selectedTier?.tenantCount ? selectedTier.tenantCount > 0 && !migrateTo : false)}
                         >
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حذف
                         </AlertDialogAction>
                     </AlertDialogFooter>

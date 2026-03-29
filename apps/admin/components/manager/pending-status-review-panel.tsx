@@ -303,7 +303,7 @@ export function PendingStatusReviewPanel({
                                             onClick={() => openRejectDialog(notification)}
                                             disabled={actionLoading === notification.id}
                                         >
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             رفض
                                         </Button>
                                         <Button
@@ -313,7 +313,7 @@ export function PendingStatusReviewPanel({
                                             onClick={() => openReassignDialog(notification)}
                                             disabled={actionLoading === notification.id}
                                         >
-                                            <UserPlus className="h-3 w-3 ml-1" />
+                                            <UserPlus className="h-3 w-3 ms-1" />
                                             إعادة إسناد
                                         </Button>
                                     </div>

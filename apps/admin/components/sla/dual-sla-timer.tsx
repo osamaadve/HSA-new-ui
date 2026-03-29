@@ -351,7 +351,7 @@ export function DualSLATimer({
                                 size="sm"
                                 onClick={() => setExtensionDialogOpen(true)}
                             >
-                                <Plus className="h-4 w-4 ml-1" />
+                                <Plus className="h-4 w-4 ms-1" />
                                 طلب تمديد
                             </Button>
                         )}

@@ -73,7 +73,7 @@ function Lightbox({
             {/* Close Button */}
             <button
                 onClick={onClose}
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
+                className="absolute top-4 end-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                 aria-label="إغلاق"
             >
                 <X className="h-6 w-6 text-primary-foreground" />
@@ -82,7 +82,7 @@ function Lightbox({
             {/* Zoom Button */}
             <button
                 onClick={() => setIsZoomed(!isZoomed)}
-                className="absolute top-4 left-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
+                className="absolute top-4 start-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                 aria-label={isZoomed ? 'تصغير' : 'تكبير'}
             >
                 {isZoomed ? (
@@ -96,7 +96,7 @@ function Lightbox({
             {images.length > 1 && (
                 <button
                     onClick={onPrev}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
+                    className="absolute start-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                     aria-label="الصورة السابقة"
                 >
                     <ChevronLeft className="h-8 w-8 text-primary-foreground" />
@@ -107,7 +107,7 @@ function Lightbox({
             {images.length > 1 && (
                 <button
                     onClick={onNext}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
+                    className="absolute end-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                     aria-label="الصورة التالية"
                 >
                     <ChevronRight className="h-8 w-8 text-primary-foreground" />
@@ -223,7 +223,7 @@ export function GallerySection({ section, theme }: BaseSectionProps) {
                                     {/* Caption */}
                                     {(item.caption || item.title) && (
                                         <div className="absolute inset-x-0 bottom-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
-                                            <p className="text-primary-foreground text-sm font-medium text-right">
+                                            <p className="text-primary-foreground text-sm font-medium text-end">
                                                 {item.caption || item.title}
                                             </p>
                                         </div>

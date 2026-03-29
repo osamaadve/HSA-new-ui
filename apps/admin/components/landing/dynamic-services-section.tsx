@@ -82,7 +82,7 @@ export function DynamicServicesSection({
     if (loading) {
         return (
             <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
         )
     }
@@ -93,7 +93,7 @@ export function DynamicServicesSection({
 
     return (
         <div className="text-center">
-            <h2 className="text-3xl font-bold mb-4" style={{ color: colorPrimary }}>
+            <h2 className="text-3xl font-heading font-bold mb-4" style={{ color: colorPrimary }}>
                 {heading}
             </h2>
             {description && (
@@ -137,7 +137,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
     if (displayStyle === "list") {
         return (
             <div
-                className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-right"
+                className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-end"
                 onClick={onClick}
             >
                 {service.thumbnail_url ? (
@@ -162,7 +162,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                         <p className="text-sm text-muted-foreground">{service.section_name_ar}</p>
                     )}
                 </div>
-                <div className="text-left flex-shrink-0">
+                <div className="text-start flex-shrink-0">
                     <p className="font-semibold" style={{ color: colorPrimary }}>{fees}</p>
                     {duration && <p className="text-xs text-muted-foreground">{duration}</p>}
                 </div>
@@ -187,7 +187,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     />
                     {service.is_featured && (
                         <span
-                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
+                            className="absolute top-2 end-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
                             style={{ backgroundColor: colorPrimary }}
                         >
                             <Star className="h-3 w-3 fill-white" />
@@ -203,7 +203,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     <FileText className="h-12 w-12" style={{ color: colorSecondary }} />
                     {service.is_featured && (
                         <span
-                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
+                            className="absolute top-2 end-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
                             style={{ backgroundColor: colorPrimary }}
                         >
                             <Star className="h-3 w-3 fill-white" />
@@ -213,7 +213,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                 </div>
             )}
 
-            <div className="p-4 text-right">
+            <div className="p-4 text-end">
                 <h3 className="font-semibold mb-1" style={{ color: colorSecondary }}>
                     {service.service_name_ar}
                 </h3>

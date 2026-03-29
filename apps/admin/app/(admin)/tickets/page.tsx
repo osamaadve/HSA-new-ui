@@ -219,7 +219,7 @@ export default function TicketsPage() {
 
         {/* Bulk Actions */}
         {selectedTickets.size > 0 && (
-          <Card className="border-l-4 border-l-blue-500">
+          <Card className="border-s-4 border-s-blue-500">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
@@ -293,7 +293,7 @@ export default function TicketsPage() {
                 return (
                 <>
                   {error && (
-                    <div className="p-4 bg-destructive/10 border-l-4 border-destructive text-destructive">
+                    <div className="p-4 bg-destructive/10 border-s-4 border-destructive text-destructive">
                       فشل التحديثات المباشرة: {error}
                     </div>
                   )}
@@ -311,7 +311,7 @@ export default function TicketsPage() {
                       {liveTickets.map((ticket) => (
                         <div
                           key={ticket.id}
-                          className={`p-4 hover:bg-background dark:hover:bg-gray-800 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-primary/10 dark:bg-primary/30' : ''
+                          className={`p-4 hover:bg-background dark:hover:bg-foreground/80 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-primary/10 dark:bg-primary/30' : ''
                             }`}
                         >
                           <div className="flex items-start space-x-4">
@@ -336,14 +336,14 @@ export default function TicketsPage() {
                                   <h3 className="text-lg font-semibold text-foreground dark:text-primary-foreground mb-2">
                                     <button
                                       onClick={() => router.push(`/tickets/${ticket.id}`)}
-                                      className="hover:text-primary text-left"
+                                      className="hover:text-primary text-start"
                                     >
                                       {ticket.subject}
                                     </button>
                                   </h3>
 
                                   {ticket.description && (
-                                    <p className="text-sm text-muted-foreground dark:text-gray-300 mb-3 line-clamp-2">
+                                    <p className="text-sm text-muted-foreground dark:text-muted-foreground/70 mb-3 line-clamp-2">
                                       {ticket.description}
                                     </p>
                                   )}
@@ -369,7 +369,7 @@ export default function TicketsPage() {
                                   </div>
                                 </div>
 
-                                <div className="flex items-center space-x-3 ml-4">
+                                <div className="flex items-center space-x-3 ms-4">
                                   {ticket.assignee_id ? (
                                     <div className="flex items-center space-x-2">
                                       <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs">

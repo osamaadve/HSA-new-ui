@@ -164,7 +164,7 @@ export default function RegisterPage() {
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-muted-foreground dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 Validating invitation...
               </p>
             </div>
@@ -185,7 +185,7 @@ export default function RegisterPage() {
                 <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
               </div>
-              <div className="flex flex-col items-start dark:items-start text-right">
+              <div className="flex flex-col items-start dark:items-start text-end">
                 <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
@@ -195,7 +195,7 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               Invalid Invitation
             </h2>
           </div>
@@ -212,7 +212,7 @@ export default function RegisterPage() {
                 Registration Not Available
               </h3>
 
-              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 {invitationInfo?.message || 'This invitation link is invalid or has expired.'}
               </p>
 
@@ -250,7 +250,7 @@ export default function RegisterPage() {
               <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
               <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
-            <div className="flex flex-col items-start dark:items-start text-right">
+            <div className="flex flex-col items-start dark:items-start text-end">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                 {branding.platform_name}
               </h1>
@@ -287,7 +287,7 @@ export default function RegisterPage() {
                   </p>
                   {invitationInfo.role && (
                     <p className="text-xs text-success dark:text-success mt-1">
-                      Role: <Badge variant="secondary" className="ml-1">{invitationInfo.role}</Badge>
+                      Role: <Badge variant="secondary" className="ms-1">{invitationInfo.role}</Badge>
                     </p>
                   )}
                 </div>
@@ -297,7 +297,7 @@ export default function RegisterPage() {
         )}
 
         {/* Registration Form */}
-        <Card className="border-border/80 shadow-2xl shadow-primary/5">
+        <Card className="border-border/80 shadow-elevated shadow-primary/5">
           <CardHeader className="space-y-2">
             <CardTitle className="text-xl">Complete Registration</CardTitle>
             <CardDescription className="text-base">
@@ -355,19 +355,19 @@ export default function RegisterPage() {
                   </div>
                   <div className="space-y-1">
                     <div className={`flex items-center gap-2 text-xs ${password.length >= 8 ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-gray-300'}`} />
+                      <div className={`w-1.5 h-1.5 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-muted'}`} />
                       <span>At least 8 characters</span>
                     </div>
                     <div className={`flex items-center gap-2 text-xs ${/[A-Z]/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>One uppercase letter</span>
                     </div>
                     <div className={`flex items-center gap-2 text-xs ${/[a-z]/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                      <div className={`w-1.5 h-1.5 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>One lowercase letter</span>
                     </div>
                     <div className={`flex items-center gap-2 text-xs ${/\d/.test(password) ? 'text-success dark:text-success' : 'text-muted-foreground'}`}>
-                      <div className={`w-1.5 h-1.5 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-gray-300'}`} />
+                      <div className={`w-1.5 h-1.5 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>One number</span>
                     </div>
                   </div>
@@ -395,7 +395,7 @@ export default function RegisterPage() {
 
             {/* Footer Links */}
             <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 Already have an account?{' '}
                 <Link
                   href="/login"

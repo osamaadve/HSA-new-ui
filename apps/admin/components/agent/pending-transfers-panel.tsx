@@ -244,7 +244,7 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
                             onClick={handleRejectConfirm}
                             disabled={!!processingId || !rejectReason.trim()}
                         >
-                            {processingId && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {processingId && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             تأكيد الرفض
                         </Button>
                     </DialogFooter>

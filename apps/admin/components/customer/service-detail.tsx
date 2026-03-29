@@ -114,7 +114,7 @@ export function ServiceDetail({
                         <Badge variant="outline">{service.section_name_ar}</Badge>
                         {service.is_featured && (
                             <Badge className="bg-warning">
-                                <Star className="h-3 w-3 ml-1 fill-white" />
+                                <Star className="h-3 w-3 ms-1 fill-white" />
                                 مميز
                             </Badge>
                         )}
@@ -351,7 +351,7 @@ export function ServiceDetail({
                         size="lg"
                         onClick={() => onCreateTicket(service)}
                     >
-                        <ExternalLink className="h-5 w-5 ml-2" />
+                        <ExternalLink className="h-5 w-5 ms-2" />
                         تقديم طلب
                     </Button>
                 </div>
@@ -374,7 +374,7 @@ export function ServiceDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
+                                    className="absolute start-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={prevImage}
                                 >
                                     <ChevronLeft className="h-6 w-6" />
@@ -382,12 +382,12 @@ export function ServiceDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
+                                    className="absolute end-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={nextImage}
                                 >
                                     <ChevronRight className="h-6 w-6" />
                                 </Button>
-                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-primary-foreground text-sm">
+                                <div className="absolute bottom-4 start-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-primary-foreground text-sm">
                                     {lightboxIndex + 1} / {allImages.length}
                                 </div>
                             </>

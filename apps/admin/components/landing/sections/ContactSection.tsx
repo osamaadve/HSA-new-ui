@@ -107,7 +107,7 @@ function ContactForm({
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4 text-right">
+        <form onSubmit={handleSubmit} className="space-y-4 text-end">
             {/* Name Field */}
             <div>
                 <label htmlFor="contact-name" className="block text-sm font-medium text-foreground mb-1">
@@ -271,7 +271,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             >
                                 ✉️
                             </div>
-                            <div className="text-sm text-gray-400 mb-1">البريد الإلكتروني</div>
+                            <div className="text-sm text-muted-foreground mb-1">البريد الإلكتروني</div>
                             <a
                                 href={`mailto:${content.email}`}
                                 className="font-semibold text-foreground hover:underline"
@@ -289,7 +289,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             >
                                 📞
                             </div>
-                            <div className="text-sm text-gray-400 mb-1">الهاتف</div>
+                            <div className="text-sm text-muted-foreground mb-1">الهاتف</div>
                             <a
                                 href={`tel:${content.phone}`}
                                 className="font-semibold text-foreground hover:underline"
@@ -307,7 +307,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             >
                                 📍
                             </div>
-                            <div className="text-sm text-gray-400 mb-1">العنوان</div>
+                            <div className="text-sm text-muted-foreground mb-1">العنوان</div>
                             <span className="font-semibold text-foreground">{content.address}</span>
                         </div>
                     )}

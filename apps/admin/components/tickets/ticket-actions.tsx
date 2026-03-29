@@ -177,26 +177,26 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleViewDetails}>
-                        <Eye className="mr-2 h-4 w-4" />
+                        <Eye className="me-2 h-4 w-4" />
                         View Details
                     </DropdownMenuItem>
                     {!ticket.assignee_id && (
                         <DropdownMenuItem onClick={handleAssignToMe}>
-                            <UserPlus className="mr-2 h-4 w-4" />
+                            <UserPlus className="me-2 h-4 w-4" />
                             Assign to Me
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />
                     {ticket.status === "in_progress" && (
                         <DropdownMenuItem onClick={() => setShowSolvedModal(true)}>
-                            <Sparkles className="mr-2 h-4 w-4" />
+                            <Sparkles className="me-2 h-4 w-4" />
                             Mark as Solved
                         </DropdownMenuItem>
                     )}
                     {/* Don't allow direct close if ticket is solved/resolved - client must evaluate */}
                     {ticket.status !== "closed" && ticket.status !== "solved" && ticket.status !== "resolved" && (
                         <DropdownMenuItem onClick={() => setShowCloseDialog(true)}>
-                            <XCircle className="mr-2 h-4 w-4" />
+                            <XCircle className="me-2 h-4 w-4" />
                             Close Ticket
                         </DropdownMenuItem>
                     )}
@@ -204,7 +204,7 @@ export function TicketActions({ ticket, onUpdate }: TicketActionsProps) {
                         <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => setShowEscalateModal(true)}>
-                                <ArrowUpRight className="mr-2 h-4 w-4" />
+                                <ArrowUpRight className="me-2 h-4 w-4" />
                                 تصعيد إلى فريق آخر
                             </DropdownMenuItem>
                         </>

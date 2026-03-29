@@ -169,7 +169,7 @@ export default function CustomerTicketsListPage() {
                     )}
                 </div>
                 <Button size="sm" onClick={() => router.push('/my-tickets/new')}>
-                    <Plus className="ml-1 h-4 w-4" />
+                    <Plus className="ms-1 h-4 w-4" />
                     تذكرة جديدة
                 </Button>
             </div>
@@ -177,12 +177,12 @@ export default function CustomerTicketsListPage() {
             {/* Search & Filter */}
             <div className="space-y-3 mb-4">
                 <div className="relative">
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder="البحث بالموضوع أو رقم التذكرة..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pr-10 h-9 text-sm"
+                        className="pe-10 h-9 text-sm"
                     />
                 </div>
 
@@ -205,7 +205,7 @@ export default function CustomerTicketsListPage() {
                                 }`}
                         >
                             {tab.label}
-                            <span className="mr-1 opacity-70">({statusCounts[tab.key as keyof typeof statusCounts] || 0})</span>
+                            <span className="me-1 opacity-70">({statusCounts[tab.key as keyof typeof statusCounts] || 0})</span>
                         </button>
                     ))}
                 </div>
@@ -216,7 +216,7 @@ export default function CustomerTicketsListPage() {
                 <div className="text-center py-12 bg-muted/50 rounded-lg">
                     <p className="text-muted-foreground mb-3">لا توجد تذاكر</p>
                     <Button size="sm" variant="outline" onClick={() => router.push('/my-tickets/new')}>
-                        <Plus className="ml-1 h-4 w-4" />
+                        <Plus className="ms-1 h-4 w-4" />
                         إنشاء تذكرة جديدة
                     </Button>
                 </div>

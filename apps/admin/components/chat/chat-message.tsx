@@ -132,7 +132,7 @@ export function ChatMessage({
                     if (match) {
                       return (
                         <div className="relative group my-2">
-                          <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="absolute end-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -172,10 +172,10 @@ export function ChatMessage({
                     return <p className="mb-2 last:mb-0">{children}</p>
                   },
                   ul({ children }) {
-                    return <ul className="list-disc pl-4 mb-2">{children}</ul>
+                    return <ul className="list-disc ps-4 mb-2">{children}</ul>
                   },
                   ol({ children }) {
-                    return <ol className="list-decimal pl-4 mb-2">{children}</ol>
+                    return <ol className="list-decimal ps-4 mb-2">{children}</ol>
                   },
                   li({ children }) {
                     return <li className="mb-1">{children}</li>
@@ -194,7 +194,7 @@ export function ChatMessage({
                   },
                   blockquote({ children }) {
                     return (
-                      <blockquote className="border-l-2 border-muted-foreground/50 pl-3 italic">
+                      <blockquote className="border-s-2 border-muted-foreground/50 ps-3 italic">
                         {children}
                       </blockquote>
                     )
@@ -210,7 +210,7 @@ export function ChatMessage({
                   },
                   th({ children }) {
                     return (
-                      <th className="px-2 py-1 text-left text-xs font-medium bg-muted">
+                      <th className="px-2 py-1 text-start text-xs font-medium bg-muted">
                         {children}
                       </th>
                     )
@@ -227,7 +227,7 @@ export function ChatMessage({
                 {content}
               </ReactMarkdown>
               {isStreaming && (
-                <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ml-0.5" />
+                <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ms-0.5" />
               )}
             </div>
           )}

@@ -83,7 +83,7 @@ interface Message {
 const statusConfig = {
     active: { label: 'نشطة', color: 'bg-success', textColor: 'text-success', bgLight: 'bg-success/10' },
     pending: { label: 'معلقة', color: 'bg-warning', textColor: 'text-warning', bgLight: 'bg-warning/10' },
-    resolved: { label: 'محلولة', color: 'bg-slate-400', textColor: 'text-muted-foreground', bgLight: 'bg-background' },
+    resolved: { label: 'محلولة', color: 'bg-muted-foreground/20', textColor: 'text-muted-foreground', bgLight: 'bg-background' },
 }
 
 export default function ConversationMonitoringPage() {
@@ -414,7 +414,7 @@ export default function ConversationMonitoringPage() {
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+                    <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
                         <MessageSquare className="h-8 w-8 text-primary" />
                         مراقبة المحادثات
                     </h1>
@@ -478,7 +478,7 @@ export default function ConversationMonitoringPage() {
                             <div className="relative">
                                 <MessageSquare className="h-8 w-8 text-destructive/50" />
                                 {stats.unread > 0 && (
-                                    <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-destructive animate-pulse" />
+                                    <span className="absolute -top-1 -end-1 h-3 w-3 rounded-full bg-destructive animate-pulse" />
                                 )}
                             </div>
                         </div>
@@ -492,12 +492,12 @@ export default function ConversationMonitoringPage() {
                     <div className="flex flex-wrap items-center gap-4">
                         {/* Search */}
                         <div className="relative flex-1 min-w-[250px]">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث بالموضوع، اسم العميل، أو رقم التذكرة..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                                className="pe-10"
                             />
                         </div>
 
@@ -539,7 +539,7 @@ export default function ConversationMonitoringPage() {
                                 <DropdownMenuSeparator />
                                 {Object.entries(statusConfig).map(([key, cfg]) => (
                                     <DropdownMenuItem key={key} onClick={() => setSelectedStatus(key)}>
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', cfg.color)} />
+                                        <span className={cn('me-2 h-2 w-2 rounded-full', cfg.color)} />
                                         {cfg.label}
                                     </DropdownMenuItem>
                                 ))}
@@ -593,7 +593,7 @@ export default function ConversationMonitoringPage() {
                                                     </AvatarFallback>
                                                 </Avatar>
                                                 {conv.has_unread && (
-                                                    <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-primary flex items-center justify-center">
+                                                    <span className="absolute -top-1 -end-1 h-4 w-4 rounded-full bg-primary flex items-center justify-center">
                                                         <span className="text-[10px] text-primary-foreground font-bold">!</span>
                                                     </span>
                                                 )}
@@ -619,7 +619,7 @@ export default function ConversationMonitoringPage() {
                                         <div className="flex items-center justify-between pt-3 border-t">
                                             <div className="flex items-center gap-2">
                                                 <Badge variant="outline" className={cn('text-xs', statusConfig[conv.status].bgLight)}>
-                                                    <span className={cn('mr-1.5 h-2 w-2 rounded-full', statusConfig[conv.status].color)} />
+                                                    <span className={cn('me-1.5 h-2 w-2 rounded-full', statusConfig[conv.status].color)} />
                                                     {statusConfig[conv.status].label}
                                                 </Badge>
                                                 <Badge variant="secondary" className="text-xs">
@@ -627,7 +627,7 @@ export default function ConversationMonitoringPage() {
                                                 </Badge>
                                             </div>
                                             {conv.assignee && (
-                                                <div className="text-left">
+                                                <div className="text-start">
                                                     <p className="text-xs font-medium">{conv.assignee.name}</p>
                                                     <p className="text-xs text-primary">{conv.team_name}</p>
                                                 </div>
@@ -675,7 +675,7 @@ export default function ConversationMonitoringPage() {
                                     </div>
                                     <div className="flex items-center gap-3">
                                         {selectedConversation.assignee && (
-                                            <div className="text-left">
+                                            <div className="text-start">
                                                 <p className="text-xs text-muted-foreground">الوكيل المعين</p>
                                                 <p className="text-sm font-medium">{selectedConversation.assignee.name}</p>
                                                 <p className="text-xs text-primary">{selectedConversation.team_name}</p>
@@ -685,7 +685,7 @@ export default function ConversationMonitoringPage() {
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="outline" size="sm">
                                                     إجراءات
-                                                    <ChevronDown className="h-4 w-4 mr-2" />
+                                                    <ChevronDown className="h-4 w-4 me-2" />
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
@@ -696,21 +696,21 @@ export default function ConversationMonitoringPage() {
                                                         window.open(`/tickets/${selectedConversation.ticket_id}`, '_blank')
                                                     }
                                                 }}>
-                                                    <Eye className="ml-2 h-4 w-4" />
+                                                    <Eye className="ms-2 h-4 w-4" />
                                                     عرض التذكرة
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => {
                                                     setReassignDialogOpen(true)
                                                     loadAgents()
                                                 }}>
-                                                    <UserPlus className="ml-2 h-4 w-4" />
+                                                    <UserPlus className="ms-2 h-4 w-4" />
                                                     إعادة تعيين
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => {
                                                     setPriorityDialogOpen(true)
                                                     loadPriorities()
                                                 }}>
-                                                    <Tag className="ml-2 h-4 w-4" />
+                                                    <Tag className="ms-2 h-4 w-4" />
                                                     تغيير الأولوية
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
@@ -790,7 +790,7 @@ export default function ConversationMonitoringPage() {
                                                     </Avatar>
                                                     <div className={cn(
                                                         'max-w-[70%]',
-                                                        message.sender.role !== 'customer' && 'text-left'
+                                                        message.sender.role !== 'customer' && 'text-start'
                                                     )}>
                                                         <div className={cn(
                                                             'rounded-2xl p-4',
@@ -854,7 +854,7 @@ export default function ConversationMonitoringPage() {
                                             <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                                         ) : (
                                             <>
-                                                <PenLine className="h-4 w-4 ml-2" />
+                                                <PenLine className="h-4 w-4 ms-2" />
                                                 إضافة
                                             </>
                                         )}
@@ -901,12 +901,12 @@ export default function ConversationMonitoringPage() {
                                             <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
                                                 {agent.name.charAt(0)}
                                             </div>
-                                            <div className="text-right">
+                                            <div className="text-end">
                                                 <p className="font-medium">{agent.name}</p>
                                                 <p className="text-sm text-muted-foreground">{agent.email}</p>
                                             </div>
                                         </div>
-                                        <div className="text-left">
+                                        <div className="text-start">
                                             <div className="flex items-center gap-2">
                                                 <Badge variant={agent.ticket_count > 10 ? "destructive" : agent.ticket_count > 5 ? "secondary" : "default"}>
                                                     {agent.ticket_count} تذكرة
