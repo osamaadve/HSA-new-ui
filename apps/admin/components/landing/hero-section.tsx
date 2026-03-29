@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { LandingLoginForm } from './landing-login-form'
 import { SectionContainer, FadeIn, GradientText } from './shared-ui'
 import { CheckCircle } from 'lucide-react'
@@ -13,12 +12,12 @@ export function HeroSection() {
     const { branding } = useBranding()
 
     return (
-        <div className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-background pt-20" dir="rtl">
+        <div className="relative min-h-[90vh] flex items-center justify-center overflow-hidden bg-background pt-20">
 
             {/* Background Gradients/Blobs */}
             <div className="absolute top-0 start-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
-                <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] animate-pulse delay-1000" />
+                <div className="absolute top-[-10%] start-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] pulse-soft" />
+                <div className="absolute bottom-[-10%] end-[-10%] w-[50%] h-[50%] bg-primary/10 rounded-full blur-[120px] pulse-soft delay-1000" />
             </div>
 
             <SectionContainer className="grid lg:grid-cols-2 gap-12 items-center py-12 lg:py-20 w-full">
@@ -36,7 +35,7 @@ export function HeroSection() {
                     </FadeIn>
 
                     <FadeIn delay={0.2}>
-                        <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight font-sans">
+                        <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight font-heading">
                             {branding.landing_hero_heading || 'حول عمليات'} <br className="hidden lg:block" />
                             <GradientText>{'الدعم الفني'}</GradientText>
                         </h1>
@@ -76,21 +75,12 @@ export function HeroSection() {
                 {/* Left Content - Login/Visual - Order 1 lg:order-2 */}
                 <div className="relative flex justify-center lg:justify-end order-1 lg:order-2">
                     {/* Decorative Elements around form */}
-                    <motion.div
-                        animate={{
-                            y: [0, -20, 0],
-                            rotate: [0, 5, 0]
-                        }}
-                        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                        className="absolute -top-12 -end-12 w-24 h-24 bg-gradient-to-br from-warning/10 to-warning rounded-2xl opacity-20 blur-2xl"
+                    <div
+                        className="absolute -top-12 -end-12 w-24 h-24 bg-gradient-to-br from-warning/10 to-warning rounded-2xl opacity-20 blur-2xl animate-float"
                     />
-                    <motion.div
-                        animate={{
-                            y: [0, 20, 0],
-                            rotate: [0, -5, 0]
-                        }}
-                        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                        className="absolute -bottom-12 -start-12 w-32 h-32 bg-gradient-to-br from-primary/10 to-primary rounded-full opacity-20 blur-2xl"
+                    <div
+                        className="absolute -bottom-12 -start-12 w-32 h-32 bg-gradient-to-br from-primary/10 to-primary rounded-full opacity-20 blur-2xl animate-float"
+                        style={{ animationDelay: '1s' }}
                     />
 
                     <LandingLoginForm />

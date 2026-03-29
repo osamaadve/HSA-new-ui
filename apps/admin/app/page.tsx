@@ -7,7 +7,7 @@ import { IntegrationSection } from '@/components/landing/integration-section'
 
 export default function RootPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="min-h-screen bg-background page-enter">
       <LandingNavbar />
       <HeroSection />
       <FeaturesSection />

@@ -9,7 +9,7 @@ export function LandingFooter() {
     const { branding } = useBranding()
 
     return (
-        <footer className="bg-background border-t border-border/50 pt-16 pb-8" dir="rtl">
+        <footer className="bg-background border-t border-border/50 pt-16 pb-8">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12 text-end">
 
@@ -32,7 +32,7 @@ export function LandingFooter() {
                         <p className="mt-4 text-muted-foreground max-w-sm leading-relaxed font-sans">
                             {branding.platform_description || 'تمكين فرق الدعم من خلال الأتمتة الذكية، التكامل السلس، والرؤى اللحظية.'}
                         </p>
-                        <div className="mt-6 flex space-x-4 space-x-reverse">
+                        <div className="mt-6 flex gap-4">
                             {[Twitter, Facebook, Instagram, Linkedin].map((Icon, i) => (
                                 <a key={i} href="#" className="text-muted-foreground hover:text-primary transition-colors">
                                     <Icon className="h-5 w-5" />
@@ -65,7 +65,7 @@ export function LandingFooter() {
                     <p className="text-sm text-muted-foreground text-center md:text-start font-sans">
                         {branding.copyright_text || `© ${currentYear} ${branding.platform_name}. جميع الحقوق محفوظة.`}
                     </p>
-                    <div className="flex space-x-6 space-x-reverse text-sm text-muted-foreground font-sans">
+                    <div className="flex gap-6 text-sm text-muted-foreground font-sans">
                         <a href={branding.privacy_policy_url || '#'} className="hover:text-primary">سياسة الخصوصية</a>
                         <a href={branding.terms_of_service_url || '#'} className="hover:text-primary">شروط الخدمة</a>
                     </div>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
 import type { LandingPageData, LandingPageSection, BannerSettings } from '@/lib/types/landing-page'
 
 // Import section components and utilities

@@ -52,7 +52,6 @@ export function LandingNavbar() {
                     ? 'bg-background/80 backdrop-blur-md border-border/40 shadow-sm'
                     : 'bg-transparent border-transparent'
             )}
-            dir="rtl"
         >
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="flex h-16 items-center justify-between">
