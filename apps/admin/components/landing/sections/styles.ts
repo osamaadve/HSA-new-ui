@@ -37,33 +37,33 @@ export const landingStyles = `
     background: rgba(17, 24, 39, 0.85);
     border-color: rgba(255, 255, 255, 0.1);
   }
-  .lp-dark .text-gray-500,
-  .lp-dark .text-gray-600 {
+  .lp-dark .text-muted-foreground,
+  .lp-dark .text-muted-foreground {
     color: var(--lp-text-muted) !important;
   }
-  .lp-dark .text-gray-700,
-  .lp-dark .text-gray-800,
-  .lp-dark .text-gray-900 {
+  .lp-dark .text-foreground,
+  .lp-dark .text-foreground,
+  .lp-dark .text-foreground {
     color: var(--lp-text) !important;
   }
-  .lp-dark .bg-white {
+  .lp-dark .bg-card text-card-foreground {
     background-color: var(--lp-card-bg) !important;
   }
-  .lp-dark .bg-gray-50,
-  .lp-dark .bg-gray-100 {
+  .lp-dark .bg-background,
+  .lp-dark .bg-muted {
     background-color: rgba(31, 41, 55, 0.5) !important;
   }
-  .lp-dark .border-gray-100,
-  .lp-dark .border-gray-200 {
+  .lp-dark .border-border-subtle,
+  .lp-dark .border-border {
     border-color: var(--lp-border) !important;
   }
   .lp-dark .lp-section-divider {
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
   }
-  .lp-dark .hover\\:bg-gray-100:hover {
+  .lp-dark .hover\\:bg-muted:hover {
     background-color: rgba(55, 65, 81, 0.5) !important;
   }
-  .lp-dark .hover\\:bg-gray-50:hover {
+  .lp-dark .hover\\:bg-background:hover {
     background-color: rgba(55, 65, 81, 0.3) !important;
   }
 

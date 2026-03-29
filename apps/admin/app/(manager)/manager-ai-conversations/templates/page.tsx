@@ -67,7 +67,7 @@ const platformIcons: Record<string, { icon: typeof Phone; label: string; color: 
   messenger: { icon: MessageCircle, label: 'ماسنجر', color: 'text-primary' },
   instagram: { icon: Instagram, label: 'انستغرام', color: 'text-primary' },
   telegram: { icon: Send, label: 'تليجرام', color: 'text-primary' },
-  tiktok: { icon: Music2, label: 'تيك توك', color: 'text-gray-700' },
+  tiktok: { icon: Music2, label: 'تيك توك', color: 'text-foreground' },
 }
 
 const categoryIconMap: Record<string, typeof Hand> = {
@@ -437,10 +437,10 @@ export default function TemplateManagementPage() {
             <div className="space-y-3">
               {templates.map(tpl => {
                 const CatIcon = tpl.category_icon ? categoryIconMap[tpl.category_icon] : null
-                const colorClass = tpl.category_color ? categoryColorMap[tpl.category_color] : 'bg-gray-100 text-gray-700 border-gray-200'
+                const colorClass = tpl.category_color ? categoryColorMap[tpl.category_color] : 'bg-muted text-foreground border-border'
 
                 return (
-                  <Card key={tpl.id} className="hover:shadow-md transition-shadow">
+                  <Card key={tpl.id} className="hover:shadow-card-soft transition-shadow">
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex items-center gap-2">

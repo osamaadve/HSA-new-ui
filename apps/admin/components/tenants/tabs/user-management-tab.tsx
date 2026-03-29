@@ -150,7 +150,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                     system_admin: <ShieldAlert className="mr-1 h-3 w-3 text-destructive" />,
                     support_manager: <ShieldCheck className="mr-1 h-3 w-3 text-primary" />,
                     support_agent: <Shield className="mr-1 h-3 w-3 text-success" />,
-                    customer: <User className="mr-1 h-3 w-3 text-gray-500" />,
+                    customer: <User className="mr-1 h-3 w-3 text-muted-foreground" />,
                 }[role]
 
                 return (

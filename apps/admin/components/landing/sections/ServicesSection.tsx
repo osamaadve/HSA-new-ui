@@ -51,7 +51,7 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
                         {/* Description */}
                         {section.content?.description && (
                             <p
-                                className="text-gray-500 mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1"
+                                className="text-muted-foreground mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1"
                                 style={{ lineHeight: 1.8 }}
                             >
                                 {section.content.description}
@@ -78,7 +78,7 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
                                         >
                                             {item.title}
                                         </h3>
-                                        <p className="text-gray-500 text-sm leading-relaxed">
+                                        <p className="text-muted-foreground text-sm leading-relaxed">
                                             {item.description}
                                         </p>
                                     </div>

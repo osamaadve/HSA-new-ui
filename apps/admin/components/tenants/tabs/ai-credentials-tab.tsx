@@ -102,7 +102,7 @@ const PROVIDER_COLORS: Record<string, string> = {
     groq: "bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning",
     openai: "bg-success/10 text-success dark:bg-success/30 dark:text-success",
     anthropic: "bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary",
-    embedding: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+    embedding: "bg-muted text-foreground  dark:text-gray-200",
 }
 
 export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
@@ -316,7 +316,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                     <div className="p-2 rounded-lg bg-gradient-to-br from-warning to-warning">
-                        <Key className="h-6 w-6 text-white" />
+                        <Key className="h-6 w-6 text-primary-foreground" />
                     </div>
                     <div>
                         <h2 className="text-lg font-semibold">مفاتيح API الخاصة</h2>

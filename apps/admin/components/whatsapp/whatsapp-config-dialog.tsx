@@ -359,7 +359,7 @@ export function WhatsAppConfigDialog({
                                         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                                     </div>
                                 ) : qrCode ? (
-                                    <div className="bg-white p-4 rounded-lg">
+                                    <div className="bg-card text-card-foreground p-4 rounded-lg">
                                         <img src={qrCode} alt="WhatsApp QR Code" className="w-64 h-64 object-contain" />
                                     </div>
                                 ) : (

@@ -16,7 +16,7 @@ interface SkeletonProps {
 function Skeleton({ className = '', style }: SkeletonProps) {
     return (
         <div
-            className={`animate-pulse bg-gray-200 rounded ${className}`}
+            className={`animate-pulse bg-muted/60 rounded ${className}`}
             style={style}
         />
     )
@@ -66,7 +66,7 @@ export function FeaturesSkeleton() {
                 <SectionHeaderSkeleton />
                 <div className="grid md:grid-cols-3 gap-8">
                     {[1, 2, 3].map(i => (
-                        <div key={i} className="p-8 rounded-2xl bg-white shadow-sm">
+                        <div key={i} className="p-8 rounded-2xl bg-card text-card-foreground shadow-sm">
                             <Skeleton className="h-14 w-14 rounded-xl mb-5" />
                             <Skeleton className="h-6 w-3/4 mb-3" />
                             <Skeleton className="h-4 w-full mb-2" />
@@ -89,7 +89,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
                 <SectionHeaderSkeleton />
                 <div className="grid md:grid-cols-3 gap-6">
                     {Array.from({ length: count }).map((_, i) => (
-                        <div key={i} className="rounded-2xl bg-white shadow-sm overflow-hidden">
+                        <div key={i} className="rounded-2xl bg-card text-card-foreground shadow-sm overflow-hidden">
                             <Skeleton className="h-48 w-full rounded-none" />
                             <div className="p-4">
                                 <Skeleton className="h-5 w-3/4 mb-2" />
@@ -111,13 +111,13 @@ export function StatisticsSkeleton() {
     return (
         <div className="py-24 px-6 bg-gradient-to-br from-gray-200 to-gray-300">
             <div className="max-w-6xl mx-auto text-center">
-                <Skeleton className="h-10 w-48 mx-auto mb-12 bg-white/30" />
+                <Skeleton className="h-10 w-48 mx-auto mb-12 bg-card text-card-foreground/30" />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                     {[1, 2, 3, 4].map(i => (
-                        <div key={i} className="p-8 rounded-2xl bg-white/20 backdrop-blur-sm">
-                            <Skeleton className="h-10 w-10 rounded-full mx-auto mb-3 bg-white/30" />
-                            <Skeleton className="h-10 w-20 mx-auto mb-2 bg-white/30" />
-                            <Skeleton className="h-4 w-16 mx-auto bg-white/30" />
+                        <div key={i} className="p-8 rounded-2xl bg-card text-card-foreground/20 backdrop-blur-sm">
+                            <Skeleton className="h-10 w-10 rounded-full mx-auto mb-3 bg-card text-card-foreground/30" />
+                            <Skeleton className="h-10 w-20 mx-auto mb-2 bg-card text-card-foreground/30" />
+                            <Skeleton className="h-4 w-16 mx-auto bg-card text-card-foreground/30" />
                         </div>
                     ))}
                 </div>
@@ -136,7 +136,7 @@ export function TestimonialsSkeleton() {
                 <SectionHeaderSkeleton />
                 <div className="space-y-6">
                     {[1, 2, 3].map(i => (
-                        <div key={i} className="p-6 rounded-2xl bg-white shadow-sm flex gap-4">
+                        <div key={i} className="p-6 rounded-2xl bg-card text-card-foreground shadow-sm flex gap-4">
                             <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
                             <div className="flex-1">
                                 <Skeleton className="h-4 w-full mb-2" />
@@ -179,7 +179,7 @@ export function FaqSkeleton() {
                 <SectionHeaderSkeleton />
                 <div className="space-y-4">
                     {[1, 2, 3, 4, 5].map(i => (
-                        <div key={i} className="p-6 rounded-2xl bg-white shadow-sm">
+                        <div key={i} className="p-6 rounded-2xl bg-card text-card-foreground shadow-sm">
                             <Skeleton className="h-6 w-3/4" />
                         </div>
                     ))}
@@ -199,7 +199,7 @@ export function ContactSkeleton() {
                 <SectionHeaderSkeleton />
                 <div className="grid md:grid-cols-3 gap-6 mb-10">
                     {[1, 2, 3].map(i => (
-                        <div key={i} className="p-6 rounded-2xl bg-white shadow-sm text-center">
+                        <div key={i} className="p-6 rounded-2xl bg-card text-card-foreground shadow-sm text-center">
                             <Skeleton className="h-12 w-12 rounded-full mx-auto mb-4" />
                             <Skeleton className="h-4 w-24 mx-auto mb-2" />
                             <Skeleton className="h-5 w-32 mx-auto" />
@@ -207,7 +207,7 @@ export function ContactSkeleton() {
                     ))}
                 </div>
                 {/* Form skeleton */}
-                <div className="max-w-xl mx-auto p-8 rounded-2xl bg-white shadow-sm">
+                <div className="max-w-xl mx-auto p-8 rounded-2xl bg-card text-card-foreground shadow-sm">
                     <Skeleton className="h-6 w-40 mx-auto mb-6" />
                     <div className="space-y-4">
                         <Skeleton className="h-12 w-full rounded-xl" />
@@ -232,7 +232,7 @@ export function PricingSkeleton() {
                 <SectionHeaderSkeleton />
                 <div className="grid md:grid-cols-3 gap-8">
                     {[1, 2, 3].map(i => (
-                        <div key={i} className="p-8 rounded-2xl bg-white shadow-sm">
+                        <div key={i} className="p-8 rounded-2xl bg-card text-card-foreground shadow-sm">
                             <Skeleton className="h-6 w-24 mb-2" />
                             <Skeleton className="h-10 w-32 mb-4" />
                             <Skeleton className="h-4 w-full mb-6" />
@@ -255,9 +255,9 @@ export function PricingSkeleton() {
  */
 export function LandingPageSkeleton() {
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-background">
             {/* Header skeleton */}
-            <div className="h-16 bg-white border-b border-gray-100 px-6 flex items-center justify-between">
+            <div className="h-16 bg-card text-card-foreground border-b border-border-subtle px-6 flex items-center justify-between">
                 <Skeleton className="h-10 w-32" />
                 <div className="flex gap-6">
                     <Skeleton className="h-4 w-16" />

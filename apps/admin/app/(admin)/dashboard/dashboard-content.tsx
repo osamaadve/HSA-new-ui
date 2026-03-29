@@ -111,7 +111,7 @@ export function DashboardContent() {
             <button
               key={link.href}
               onClick={() => router.push(link.href)}
-              className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6 text-right transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
+              className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6 text-right transition-all hover:border-primary/50 hover:shadow-card-soft hover:shadow-primary/5"
             >
               <div className="absolute top-0 right-0 -mt-4 -mr-4 h-24 w-24 rounded-full bg-gradient-to-br from-primary/10 to-transparent transition-transform group-hover:scale-150" />
               <div className="relative">

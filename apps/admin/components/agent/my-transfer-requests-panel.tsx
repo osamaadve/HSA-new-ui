@@ -30,7 +30,7 @@ const statusConfig = {
     pending: { label: 'قيد الانتظار', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: Clock },
     approved: { label: 'مقبول', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success', icon: Check },
     rejected: { label: 'مرفوض', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive', icon: X },
-    cancelled: { label: 'ملغي', color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', icon: XCircle },
+    cancelled: { label: 'ملغي', color: 'bg-muted text-foreground  dark:text-gray-300', icon: XCircle },
 }
 
 export function MyTransferRequestsPanel({ ticketId, onRequestCancelled }: MyTransferRequestsPanelProps) {

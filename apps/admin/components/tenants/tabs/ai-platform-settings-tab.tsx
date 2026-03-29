@@ -334,7 +334,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-primary">
-                            <Bot className="h-6 w-6 text-white" />
+                            <Bot className="h-6 w-6 text-primary-foreground" />
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold">إعدادات الذكاء الاصطناعي للمنصات</h2>

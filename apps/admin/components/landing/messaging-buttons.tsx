@@ -136,7 +136,7 @@ export function MessagingButtons({
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                            "flex items-center justify-center gap-2 rounded-lg text-white font-medium transition-transform hover:scale-105",
+                            "flex items-center justify-center gap-2 rounded-lg text-primary-foreground font-medium transition-transform hover:scale-105",
                             sizeClasses[size]
                         )}
                         style={{ backgroundColor: bgColor }}

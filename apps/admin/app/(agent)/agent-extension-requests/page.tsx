@@ -233,7 +233,7 @@ export default function AgentExtensionRequestsPage() {
             case 'rejected':
                 return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">مرفوض</Badge>
             case 'cancelled':
-                return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">ملغي</Badge>
+                return <Badge variant="outline" className="bg-background text-foreground border-border">ملغي</Badge>
             default:
                 return <Badge variant="outline">{status}</Badge>
         }

@@ -351,7 +351,7 @@ export function ManagerEscalationSettingsPanel({
                     </div>
                     <div className="p-4 space-y-4">
                         <Label>الفرق المسموح التصعيد إليها</Label>
-                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto bg-background/50 /50">
                             {availableTeams.length === 0 ? (
                                 <div className="text-center py-4 flex flex-col items-center justify-center text-muted-foreground">
                                     <Shield className="h-8 w-8 mb-2 opacity-20" />
@@ -360,7 +360,7 @@ export function ManagerEscalationSettingsPanel({
                                 </div>
                             ) : (
                                 availableTeams.map((team) => (
-                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-white dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-800">
+                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-card text-card-foreground dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-border-subtle dark:hover:border-slate-800">
                                         <Checkbox
                                             id={`team-${team.id}`}
                                             checked={settings.allowed_target_teams.includes(team.id)}
@@ -368,9 +368,9 @@ export function ManagerEscalationSettingsPanel({
                                             className="ml-3"
                                         />
                                         <label htmlFor={`team-${team.id}`} className="flex-1 cursor-pointer select-none grid">
-                                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{team.name}</span>
+                                            <span className="text-sm font-medium text-foreground dark:text-slate-300">{team.name}</span>
                                             {team.manager_name && (
-                                                <span className="text-xs text-slate-500 dark:text-slate-400">مدير الفريق: {team.manager_name}</span>
+                                                <span className="text-xs text-muted-foreground dark:text-slate-400">مدير الفريق: {team.manager_name}</span>
                                             )}
                                         </label>
                                         {settings.allowed_target_teams.includes(team.id) && (
@@ -485,7 +485,7 @@ export function ManagerEscalationSettingsPanel({
                             flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
                             ${settings.notify_on_incoming_escalation.includes("manager")
                                 ? 'bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning'
-                                : 'bg-white border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
+                                : 'bg-card text-card-foreground border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
                         `} onClick={() => toggleNotification("manager")}>
                             <Checkbox
                                 id="notify-manager"
@@ -502,7 +502,7 @@ export function ManagerEscalationSettingsPanel({
                             flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
                             ${settings.notify_on_incoming_escalation.includes("all_agents")
                                 ? 'bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning'
-                                : 'bg-white border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
+                                : 'bg-card text-card-foreground border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
                         `} onClick={() => toggleNotification("all_agents")}>
                             <Checkbox
                                 id="notify-agents"

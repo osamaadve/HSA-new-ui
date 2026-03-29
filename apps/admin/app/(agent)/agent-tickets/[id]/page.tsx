@@ -619,7 +619,7 @@ export default function AgentTicketHandlerPage() {
                                         // Show read-only badge for closed/solved tickets
                                         <div className="flex items-center gap-2">
                                             <span className={`px-2 py-1 rounded-md text-sm font-medium ${ticket.status === 'closed'
-                                                ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                ? 'bg-muted text-foreground  dark:text-slate-300'
                                                 : 'bg-success/10 text-success dark:bg-success/30 dark:text-success'
                                                 }`}>
                                                 {ticket.status === 'closed' ? 'مغلقة' : 'محلولة'}
@@ -827,7 +827,7 @@ export default function AgentTicketHandlerPage() {
                             {/* Assignment Actions */}
                             {!ticket.assignee && (
                                 <Button
-                                    className="w-full justify-start bg-success hover:bg-success text-white"
+                                    className="w-full justify-start bg-success hover:bg-success text-primary-foreground"
                                     onClick={handleClaim}
                                     disabled={loadingAssignment}
                                 >
@@ -855,7 +855,7 @@ export default function AgentTicketHandlerPage() {
                             {/* Mark as Solved Button - Only show for in_progress tickets assigned to current user */}
                             {ticket.status === 'in_progress' && isAssignedToMe && (
                                 <Button
-                                    className="w-full justify-start bg-primary hover:bg-primary text-white"
+                                    className="w-full justify-start bg-primary hover:bg-primary text-primary-foreground"
                                     onClick={() => setShowSolvedModal(true)}
                                 >
                                     <Sparkles className="ml-2 h-4 w-4" />

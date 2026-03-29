@@ -76,7 +76,7 @@ const BORDER_RADII = [
 const SHADOW_INTENSITIES = [
     { value: 'none', label: 'بدون', shadow: 'shadow-none' },
     { value: 'subtle', label: 'خفيف', shadow: 'shadow-sm' },
-    { value: 'medium', label: 'متوسط', shadow: 'shadow-md' },
+    { value: 'medium', label: 'متوسط', shadow: 'shadow-card-soft' },
     { value: 'strong', label: 'قوي', shadow: 'shadow-xl' },
 ]
 
@@ -190,11 +190,11 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                     >
                                         {isSelected && (
                                             <div className="absolute top-1 right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
-                                                <Check className="h-2.5 w-2.5 text-white" />
+                                                <Check className="h-2.5 w-2.5 text-primary-foreground" />
                                             </div>
                                         )}
                                         <div className="text-xl mb-1">{font.preview}</div>
-                                        <div className="text-xs text-gray-600">{font.label}</div>
+                                        <div className="text-xs text-muted-foreground">{font.label}</div>
                                     </button>
                                 )
                             })}
@@ -506,9 +506,9 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                 "p-4 transition-all",
                                 BORDER_RADII.find(r => r.value === themeSettings.style.borderRadius)?.preview,
                                 SHADOW_INTENSITIES.find(s => s.value === themeSettings.style.shadowIntensity)?.shadow,
-                                themeSettings.style.cardStyle === 'flat' && "bg-gray-50",
+                                themeSettings.style.cardStyle === 'flat' && "bg-background",
                                 themeSettings.style.cardStyle === 'bordered' && "border-2",
-                                themeSettings.style.cardStyle === 'elevated' && "bg-white",
+                                themeSettings.style.cardStyle === 'elevated' && "bg-card text-card-foreground",
                             )}
                             style={{
                                 borderColor: themeSettings.style.cardStyle === 'bordered' ? themeSettings.colors.border : undefined,

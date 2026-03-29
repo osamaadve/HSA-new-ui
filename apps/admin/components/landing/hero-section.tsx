@@ -51,7 +51,7 @@ export function HeroSection() {
                     <FadeIn delay={0.4} className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                         <Link
                             href="#features"
-                            className={cn(buttonVariants({ size: 'lg' }), "rounded-full px-8 text-lg h-12 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow font-sans")}
+                            className={cn(buttonVariants({ size: 'lg' }), "rounded-full px-8 text-lg h-12 shadow-card-soft shadow-primary/20 hover:shadow-primary/40 transition-shadow font-sans")}
                         >
                             {branding.landing_hero_cta_text || 'استكشف المميزات'}
                         </Link>

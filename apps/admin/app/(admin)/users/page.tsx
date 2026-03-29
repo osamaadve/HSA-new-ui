@@ -404,7 +404,7 @@ export default function UsersPage() {
                     {liveUsers.map((u) => (
                       <div
                         key={u.id}
-                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedUsers.has(u.id) ? 'bg-primary/10 dark:bg-primary/30' : ''}`}
+                        className={`p-4 hover:bg-background dark:hover:bg-gray-800 transition-colors ${selectedUsers.has(u.id) ? 'bg-primary/10 dark:bg-primary/30' : ''}`}
                       >
                         <div className="flex items-center space-x-4">
                           <input
@@ -422,7 +422,7 @@ export default function UsersPage() {
                             )}
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center space-x-2 mb-1">
-                                <h3 className="text-base font-semibold text-gray-900 dark:text-white">{u.name}</h3>
+                                <h3 className="text-base font-semibold text-foreground dark:text-primary-foreground">{u.name}</h3>
                                 <RoleBadge role={u.role as 'system_admin' | 'support_manager' | 'support_agent' | 'customer'} />
                                 <Badge
                                   variant={u.status === 'active' ? 'success' : u.status === 'suspended' ? 'destructive' : 'secondary'}
@@ -432,7 +432,7 @@ export default function UsersPage() {
                                 </Badge>
                                 <UserOnlineStatus userId={u.id} />
                               </div>
-                              <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">{u.email}</p>
+                              <p className="text-sm text-muted-foreground dark:text-gray-300 mb-2">{u.email}</p>
                               <div className="flex items-center space-x-4 text-xs text-muted-foreground">
                                 {u.team && (
                                   <>

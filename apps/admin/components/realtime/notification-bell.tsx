@@ -33,8 +33,8 @@ export function NotificationBell() {
                     <span className={`absolute -top-0.5 -right-0.5 flex items-center justify-center
                         min-w-[18px] h-[18px] px-1 rounded-full
                         bg-destructive
-                        text-[10px] font-bold text-white
-                        shadow-lg shadow-red-500/30
+                        text-[10px] font-bold text-primary-foreground
+                        shadow-card-soft shadow-red-500/30
                         border-2 border-background
                         animate-in zoom-in duration-200
                     `}>

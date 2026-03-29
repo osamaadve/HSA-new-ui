@@ -56,7 +56,7 @@ export function TicketCard({
   return (
     <Card 
       className={cn(
-        "transition-all hover:shadow-md",
+        "transition-all hover:shadow-card-soft",
         onClick && "cursor-pointer hover:border-primary/50"
       )}
       onClick={onClick}

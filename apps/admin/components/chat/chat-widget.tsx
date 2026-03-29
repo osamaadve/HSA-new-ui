@@ -992,7 +992,7 @@ export function ChatWidget({ ticketId, position = "bottom-right" }: ChatWidgetPr
         <Button
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
-            "h-14 w-14 rounded-full shadow-lg relative",
+            "h-14 w-14 rounded-full shadow-card-soft relative",
             "hover:scale-105 transition-transform",
             isOpen && "bg-destructive hover:bg-destructive/90"
           )}

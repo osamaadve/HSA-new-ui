@@ -283,7 +283,7 @@ export function InstagramConversationPanel({
                                 <div className="flex items-center gap-3">
                                     <Avatar className="ring-2 ring-gradient-to-r from-primary to-primary ring-offset-2">
                                         <AvatarImage src={contact.profile_pic_url || undefined} />
-                                        <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-white">
+                                        <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-primary-foreground">
                                             {getInitials(getContactName(contact))}
                                         </AvatarFallback>
                                     </Avatar>
@@ -328,7 +328,7 @@ export function InstagramConversationPanel({
                             <div className="flex items-center gap-3">
                                 <Avatar className="ring-2 ring-primary ring-offset-2">
                                     <AvatarImage src={selectedContact.profile_pic_url || undefined} />
-                                    <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-white">
+                                    <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-primary-foreground">
                                         {getInitials(getContactName(selectedContact))}
                                     </AvatarFallback>
                                 </Avatar>
@@ -397,7 +397,7 @@ export function InstagramConversationPanel({
                                                 className={`max-w-[70%] rounded-2xl px-4 py-2 ${message.role === "user"
                                                         ? "bg-muted"
                                                         : message.role === "agent"
-                                                            ? "bg-gradient-to-r from-primary to-primary text-white"
+                                                            ? "bg-gradient-to-r from-primary to-primary text-primary-foreground"
                                                             : "bg-primary text-primary-foreground"
                                                     }`}
                                             >

@@ -193,7 +193,7 @@ export function CatalogSearch({
 
             {/* Dropdown */}
             {isOpen && (
-                <div className="absolute top-full mt-1 w-full bg-popover border rounded-lg shadow-lg z-50 overflow-hidden">
+                <div className="absolute top-full mt-1 w-full bg-popover border rounded-lg shadow-card-soft z-50 overflow-hidden">
                     {loading ? (
                         <div className="p-4 flex items-center justify-center">
                             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

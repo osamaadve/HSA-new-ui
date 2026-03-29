@@ -310,7 +310,7 @@ export default function TemplatePicker({
   }
 
   return (
-    <div className={cn('border rounded-lg bg-background shadow-lg', className)}>
+    <div className={cn('border rounded-lg bg-background shadow-card-soft', className)}>
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b">
         <span className="text-sm font-semibold flex items-center gap-1.5">

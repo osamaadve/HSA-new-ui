@@ -376,7 +376,7 @@ export function AdvancedFilters({
                                                             )}
                                                         >
                                                             {!selectedAgent && (
-                                                                <div className="h-2 w-2 rounded-full bg-white" />
+                                                                <div className="h-2 w-2 rounded-full bg-card text-card-foreground" />
                                                             )}
                                                         </div>
                                                         <span className="text-muted-foreground">كل الموظفين</span>
@@ -396,7 +396,7 @@ export function AdvancedFilters({
                                                                 )}
                                                             >
                                                                 {selectedAgent === agent.id && (
-                                                                    <div className="h-2 w-2 rounded-full bg-white" />
+                                                                    <div className="h-2 w-2 rounded-full bg-card text-card-foreground" />
                                                                 )}
                                                             </div>
                                                             <User className="h-4 w-4 ml-2 text-muted-foreground" />

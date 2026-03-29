@@ -61,7 +61,7 @@ const iconMap: Record<string, React.ReactNode> = {
 
 // Industry color mapping
 const industryColors: Record<string, string> = {
-  general: 'bg-slate-100 text-slate-700',
+  general: 'bg-muted text-foreground',
   healthcare: 'bg-destructive/10 text-destructive',
   hospitality: 'bg-warning/10 text-warning',
   technology: 'bg-primary/10 text-primary',
@@ -264,7 +264,7 @@ export default function TemplatesPage() {
                   <div
                     key={template.id}
                     className={cn(
-                      "relative rounded-xl border-2 p-5 transition-all hover:shadow-md",
+                      "relative rounded-xl border-2 p-5 transition-all hover:shadow-card-soft",
                       template.is_default
                         ? "border-primary bg-primary/5"
                         : "border-border"

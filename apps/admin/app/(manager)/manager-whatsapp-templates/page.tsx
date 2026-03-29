@@ -295,7 +295,7 @@ export default function WhatsAppTemplatesPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <StatCard label="إجمالي القوالب" value={stats.total} icon={FileText} color="text-gray-600" />
+        <StatCard label="إجمالي القوالب" value={stats.total} icon={FileText} color="text-muted-foreground" />
         <StatCard label="معتمد" value={stats.approved} icon={CheckCircle} color="text-emerald-600" />
         <StatCard label="قيد المراجعة" value={stats.pending} icon={Clock} color="text-amber-600" />
         <StatCard label="تسويقي" value={stats.marketing} icon={Send} color="text-purple-600" />
@@ -430,7 +430,7 @@ function TemplateCard({ template: tpl, onToggle, onPin, onView, onCopyName, form
 
   return (
     <Card className={cn(
-      "transition-all hover:shadow-md",
+      "transition-all hover:shadow-card-soft",
       !tpl.is_active && "opacity-60"
     )}>
       <CardContent className="p-4 space-y-3">
@@ -738,7 +738,7 @@ function TemplateSetupGuide() {
             <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+                  <span className="w-6 h-6 rounded-full bg-purple-600 text-primary-foreground text-xs font-bold flex items-center justify-center">1</span>
                   <span className="text-sm font-bold">قالب الرسائل الجماعية المخصص (رسالة مخصصة)</span>
                 </div>
                 <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
@@ -756,7 +756,7 @@ function TemplateSetupGuide() {
 
               <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
                 <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\n{{2}}\n\nلا تفوت الفرصة — العرض متاح لفترة محدودة! ✨"}</code>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\n{{2}}\n\nلا تفوت الفرصة — العرض متاح لفترة محدودة! ✨"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -779,7 +779,7 @@ function TemplateSetupGuide() {
             <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+                  <span className="w-6 h-6 rounded-full bg-purple-600 text-primary-foreground text-xs font-bold flex items-center justify-center">2</span>
                   <span className="text-sm font-bold">قالب بث المنتجات 🛍️</span>
                 </div>
                 <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
@@ -797,7 +797,7 @@ function TemplateSetupGuide() {
 
               <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
                 <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\nلدينا عروض مميزة على منتجاتنا! 🛍️\n\n{{2}}\n\nتسوق الآن واستمتع بالعروض الحصرية ✨\nللطلب أو الاستفسار، تواصل معنا مباشرة."}</code>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\nلدينا عروض مميزة على منتجاتنا! 🛍️\n\n{{2}}\n\nتسوق الآن واستمتع بالعروض الحصرية ✨\nللطلب أو الاستفسار، تواصل معنا مباشرة."}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -819,7 +819,7 @@ function TemplateSetupGuide() {
             <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                  <span className="w-6 h-6 rounded-full bg-purple-600 text-primary-foreground text-xs font-bold flex items-center justify-center">3</span>
                   <span className="text-sm font-bold">قالب إعلان الخدمات 📋</span>
                 </div>
                 <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
@@ -837,7 +837,7 @@ function TemplateSetupGuide() {
 
               <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
                 <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}\n\nنود إعلامك بخدماتنا المتاحة! 📋\n\n{{2}}\n\nللحجز أو الاستفسار، تواصل معنا مباشرة.\nيسعدنا خدمتك! 🙏"}</code>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}\n\nنود إعلامك بخدماتنا المتاحة! 📋\n\n{{2}}\n\nللحجز أو الاستفسار، تواصل معنا مباشرة.\nيسعدنا خدمتك! 🙏"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -859,7 +859,7 @@ function TemplateSetupGuide() {
             <div className="rounded-lg border-2 border-sky-300 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-bold flex items-center justify-center">4</span>
+                  <span className="w-6 h-6 rounded-full bg-sky-600 text-primary-foreground text-xs font-bold flex items-center justify-center">4</span>
                   <span className="text-sm font-bold">قالب إعادة التواصل (المحادثات) 💬</span>
                 </div>
                 <Badge className="text-[10px] bg-sky-100 text-sky-700">UTILITY — خدمي</Badge>
@@ -878,7 +878,7 @@ function TemplateSetupGuide() {
 
               <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
                 <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}، لديك رسالة جديدة من فريق الدعم بخصوص استفسارك.\n\nيرجى الرد على هذه الرسالة لمتابعة المحادثة. 🙏"}</code>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}، لديك رسالة جديدة من فريق الدعم بخصوص استفسارك.\n\nيرجى الرد على هذه الرسالة لمتابعة المحادثة. 🙏"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">

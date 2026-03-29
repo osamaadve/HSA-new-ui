@@ -103,7 +103,7 @@ const statusConfig = {
 
 // Source configuration
 const sourceConfig: Record<string, { label: string; icon: typeof Globe; color: string }> = {
-    web: { label: 'ويب', icon: Globe, color: 'text-slate-600' },
+    web: { label: 'ويب', icon: Globe, color: 'text-muted-foreground' },
     email: { label: 'بريد', icon: Mail, color: 'text-primary' },
     api: { label: 'API', icon: Code, color: 'text-primary' },
     chat: { label: 'محادثة', icon: MessageSquare, color: 'text-primary' },
@@ -112,14 +112,14 @@ const sourceConfig: Record<string, { label: string; icon: typeof Globe; color: s
     messenger: { label: 'ماسنجر', icon: MessageCircle, color: 'text-primary' },
     instagram: { label: 'انستغرام', icon: Instagram, color: 'text-primary' },
     telegram: { label: 'تليجرام', icon: Send, color: 'text-primary' },
-    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-gray-800 dark:text-gray-200' },
+    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-foreground dark:text-gray-200' },
 }
 
 // Priority configuration
 const priorityConfig = {
     critical: { label: 'حرج', color: 'bg-destructive text-destructive-foreground' },
-    high: { label: 'عالي', color: 'bg-warning text-white' },
-    medium: { label: 'متوسط', color: 'bg-warning text-white' },
+    high: { label: 'عالي', color: 'bg-warning text-primary-foreground' },
+    medium: { label: 'متوسط', color: 'bg-warning text-primary-foreground' },
     low: { label: 'منخفض', color: 'bg-muted text-muted-foreground' },
 }
 

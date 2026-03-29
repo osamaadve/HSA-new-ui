@@ -311,7 +311,7 @@ export default function TicketsPage() {
                       {liveTickets.map((ticket) => (
                         <div
                           key={ticket.id}
-                          className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-primary/10 dark:bg-primary/30' : ''
+                          className={`p-4 hover:bg-background dark:hover:bg-gray-800 transition-colors ${selectedTickets.has(ticket.id) ? 'bg-primary/10 dark:bg-primary/30' : ''
                             }`}
                         >
                           <div className="flex items-start space-x-4">
@@ -333,7 +333,7 @@ export default function TicketsPage() {
                                     <PriorityBadge priority={(ticket.priority_name || 'medium') as 'critical' | 'high' | 'medium' | 'low'} />
                                   </div>
 
-                                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                                  <h3 className="text-lg font-semibold text-foreground dark:text-primary-foreground mb-2">
                                     <button
                                       onClick={() => router.push(`/tickets/${ticket.id}`)}
                                       className="hover:text-primary text-left"
@@ -343,7 +343,7 @@ export default function TicketsPage() {
                                   </h3>
 
                                   {ticket.description && (
-                                    <p className="text-sm text-gray-600 dark:text-gray-300 mb-3 line-clamp-2">
+                                    <p className="text-sm text-muted-foreground dark:text-gray-300 mb-3 line-clamp-2">
                                       {ticket.description}
                                     </p>
                                   )}

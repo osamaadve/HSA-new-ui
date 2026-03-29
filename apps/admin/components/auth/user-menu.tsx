@@ -83,10 +83,10 @@ export function UserMenu() {
       
       <DropdownMenuContent className="w-80 p-0" align="end">
         {/* User Info Header */}
-        <div className="p-4 bg-gray-50 dark:bg-gray-800">
+        <div className="p-4 bg-background ">
           <div className="flex items-center space-x-3">
             <div 
-              className="h-12 w-12 rounded-full flex items-center justify-center text-white font-medium"
+              className="h-12 w-12 rounded-full flex items-center justify-center text-primary-foreground font-medium"
               style={{ backgroundColor: primaryColor }}
             >
               {user.avatar_url ? (
@@ -102,10 +102,10 @@ export function UserMenu() {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+              <p className="text-sm font-medium text-foreground dark:text-primary-foreground truncate">
                 {user.name || 'User'}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+              <p className="text-xs text-muted-foreground dark:text-gray-400 truncate">
                 {user.email}
               </p>
               <div className="mt-1">
@@ -120,19 +120,19 @@ export function UserMenu() {
         {/* Tenant Info */}
         {tenant && (
           <>
-            <div className="p-3 border-b border-gray-200 dark:border-gray-700">
-              <DropdownMenuLabel className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <div className="p-3 border-b border-border dark:border-gray-700">
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground dark:text-gray-400 uppercase tracking-wider">
                 Current Tenant
               </DropdownMenuLabel>
               <div className="mt-1 flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-900 dark:text-white">
+                <span className="text-sm font-medium text-foreground dark:text-primary-foreground">
                   {tenant.name}
                 </span>
                 <Badge variant="outline" size="sm">
                   {tenant.mode === 'multi' ? 'Multi-location' : 'Single-location'}
                 </Badge>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground dark:text-gray-400 mt-1">
                 {tenant.subscription_tier.charAt(0).toUpperCase() + tenant.subscription_tier.slice(1)} Plan
               </p>
             </div>
@@ -143,7 +143,7 @@ export function UserMenu() {
         {/* Menu Items */}
         <div className="p-1">
           <DropdownMenuItem 
-            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md"
+            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-muted dark:hover:bg-gray-800 rounded-md"
             onClick={handleProfileClick}
           >
             <svg className="mr-3 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -154,7 +154,7 @@ export function UserMenu() {
 
           {(user.role === 'system_admin' || user.role === 'support_manager') && (
             <DropdownMenuItem 
-              className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md"
+              className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-muted dark:hover:bg-gray-800 rounded-md"
               onClick={handleSettingsClick}
             >
               <svg className="mr-3 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -166,7 +166,7 @@ export function UserMenu() {
           )}
 
           <DropdownMenuItem 
-            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md"
+            className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-muted dark:hover:bg-gray-800 rounded-md"
             onClick={() => router.push('/help')}
           >
             <svg className="mr-3 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -194,8 +194,8 @@ export function UserMenu() {
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-gray-50 dark:bg-gray-800 text-center">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+        <div className="p-3 bg-background  text-center">
+          <p className="text-xs text-muted-foreground dark:text-gray-400">
             {branding.platform_name_en} v{process.env.NEXT_PUBLIC_APP_VERSION || '1.0.0'}
           </p>
         </div>

@@ -485,7 +485,7 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
                                 </Button>
                             </div>
                             {item.image_url && (
-                                <div className="aspect-square rounded overflow-hidden bg-gray-100">
+                                <div className="aspect-square rounded overflow-hidden bg-muted">
                                     <img
                                         src={item.image_url}
                                         alt={item.caption || ''}

@@ -670,7 +670,7 @@ function ManagerTicketsPageContent() {
                             {filteredConversations.map((conv) => (
                                 <Card
                                     key={conv.id}
-                                    className="cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5"
+                                    className="cursor-pointer transition-all hover:shadow-card-soft hover:-translate-y-0.5"
                                     onClick={() => {
                                         setSelectedTicketId(conv.ticket_id || conv.id)
                                         setDetailModalOpen(true)

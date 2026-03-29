@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
 
   if (emailSent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
@@ -87,7 +87,7 @@ export default function ForgotPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
               تحقق من بريدك الإلكتروني
             </h2>
           </div>
@@ -101,11 +101,11 @@ export default function ForgotPasswordPage() {
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 تم إرسال رابط إعادة التعيين
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
                 إذا كان هناك حساب باستخدام <span className="font-medium">{email}</span>،
                 ستتلقى رابط إعادة تعيين كلمة المرور قريباً.
               </p>
@@ -159,7 +159,7 @@ export default function ForgotPasswordPage() {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {branding.powered_by_text}
             </p>
             {tenant && (
@@ -174,7 +174,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -186,18 +186,18 @@ export default function ForgotPasswordPage() {
             />
           ) : (
             <div
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
             نسيت كلمة المرور؟
           </h2>
 
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-gray-400">
             أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.
           </p>
         </div>
@@ -247,7 +247,7 @@ export default function ForgotPasswordPage() {
                 → العودة لتسجيل الدخول
               </Link>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-gray-400">
                 تتذكر كلمة المرور؟{' '}
                 <Link
                   href="/login"
@@ -284,7 +284,7 @@ export default function ForgotPasswordPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             {branding.powered_by_text_en}
           </p>
           {tenant && (

@@ -611,7 +611,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                                     className={cn(
                                                         "p-1 rounded text-xs transition-all",
                                                         cta.style === style.value 
-                                                            ? "bg-primary text-white" 
+                                                            ? "bg-primary text-primary-foreground" 
                                                             : "bg-muted hover:bg-muted/80"
                                                     )}
                                                 >
@@ -631,7 +631,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                                     className={cn(
                                                         "p-1 rounded text-xs transition-all",
                                                         cta.size === size.value 
-                                                            ? "bg-primary text-white" 
+                                                            ? "bg-primary text-primary-foreground" 
                                                             : "bg-muted hover:bg-muted/80"
                                                     )}
                                                 >

@@ -137,7 +137,7 @@ export function AdminPermissionGate({
             {children}
           </div>
           <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-[1px]">
-            <div className="flex items-center gap-2 px-4 py-2 bg-background rounded-lg shadow-lg border">
+            <div className="flex items-center gap-2 px-4 py-2 bg-background rounded-lg shadow-card-soft border">
               <Lock className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm">{messageAr}</span>
             </div>

@@ -72,7 +72,7 @@ export const AlertCard = memo(function AlertCard({
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4, delay: delay / 1000 }}
             className={cn(
-                'flex cursor-pointer items-center justify-between rounded-xl border p-4 transition-all hover:shadow-md',
+                'flex cursor-pointer items-center justify-between rounded-xl border p-4 transition-all hover:shadow-card-soft',
                 config.bg,
                 config.border
             )}

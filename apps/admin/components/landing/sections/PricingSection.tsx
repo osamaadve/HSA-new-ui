@@ -37,7 +37,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
 
                 {/* Description */}
                 {section.content?.description && (
-                    <p className="text-gray-500 mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1">
+                    <p className="text-muted-foreground mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1">
                         {section.content.description}
                     </p>
                 )}
@@ -70,7 +70,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                 {/* Gradient header for recommended */}
                                 {item.recommended && (
                                     <div
-                                        className="py-2 text-center text-white text-sm font-bold"
+                                        className="py-2 text-center text-primary-foreground text-sm font-bold"
                                         style={{
                                             background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                                         }}
@@ -108,10 +108,10 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                             {item.features.map((feature, fIndex) => (
                                                 <li
                                                     key={fIndex}
-                                                    className="flex items-center gap-2 text-gray-600 text-sm"
+                                                    className="flex items-center gap-2 text-muted-foreground text-sm"
                                                 >
                                                     <span
-                                                        className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs text-white"
+                                                        className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs text-primary-foreground"
                                                         style={{
                                                             background: `linear-gradient(135deg, ${primary}, ${accent})`,
                                                         }}

@@ -132,12 +132,12 @@ export default function ResetPasswordPage() {
   // Show loading state while validating token
   if (validatingToken) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-background ">
         <Card className="w-full max-w-md">
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-gray-400">
                 جاري التحقق من رابط إعادة التعيين...
               </p>
             </div>
@@ -150,7 +150,7 @@ export default function ResetPasswordPage() {
   // Show success page after reset
   if (resetComplete) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
               تم إعادة تعيين كلمة المرور
             </h2>
           </div>
@@ -183,11 +183,11 @@ export default function ResetPasswordPage() {
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 تم تحديث كلمة المرور بنجاح
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
                 تم تحديث كلمة المرور الخاصة بك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
               </p>
 
@@ -201,7 +201,7 @@ export default function ResetPasswordPage() {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {branding.powered_by_text}
             </p>
             {tenant && (
@@ -218,7 +218,7 @@ export default function ResetPasswordPage() {
   // Show error if token is invalid
   if (!tokenValid) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
             <div className="flex flex-col items-center justify-center mb-2">
@@ -236,7 +236,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
               رابط إعادة التعيين غير صالح
             </h2>
           </div>
@@ -249,11 +249,11 @@ export default function ResetPasswordPage() {
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 انتهت صلاحية الرابط
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
                 رابط إعادة تعيين كلمة المرور غير صالح أو انتهت صلاحيته.
                 يرجى طلب رابط إعادة تعيين جديد.
               </p>
@@ -279,7 +279,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -298,11 +298,11 @@ export default function ResetPasswordPage() {
             </div>
           </div>
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
             إعادة تعيين كلمة المرور
           </h2>
 
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-gray-400">
             أدخل كلمة المرور الجديدة أدناه
           </p>
         </div>
@@ -340,7 +340,7 @@ export default function ResetPasswordPage() {
               {/* Password Strength Indicator */}
               {password && (
                 <div className="space-y-2">
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
+                  <div className="text-sm text-muted-foreground dark:text-gray-400">
                     متطلبات كلمة المرور:
                   </div>
                   <div className="space-y-1 text-xs">
@@ -389,7 +389,7 @@ export default function ResetPasswordPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             {branding.powered_by_text}
           </p>
           {tenant && (

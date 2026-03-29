@@ -75,7 +75,7 @@ export function TicketCard({ ticket }: TicketCardProps) {
         <Card
             onClick={handleClick}
             className={cn(
-                'cursor-pointer transition-all duration-200 hover:shadow-lg',
+                'cursor-pointer transition-all duration-200 hover:shadow-card-soft',
                 'border-r-4',
                 ticket.unread_count && ticket.unread_count > 0
                     ? 'border-r-blue-500 bg-primary/5 dark:bg-primary/10'

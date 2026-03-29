@@ -63,22 +63,22 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
 
     return (
         <div className={cn(
-            "flex flex-col bg-gray-100 rounded-lg overflow-hidden border",
+            "flex flex-col bg-muted rounded-lg overflow-hidden border",
             isFullscreen && "fixed inset-0 z-50 rounded-none"
         )}>
             {/* Toolbar */}
-            <div className="flex items-center justify-between px-4 py-2 bg-white border-b">
+            <div className="flex items-center justify-between px-4 py-2 bg-card text-card-foreground border-b">
                 <div className="flex items-center gap-1">
-                    <span className="text-sm font-medium text-gray-600 ml-3">المعاينة</span>
+                    <span className="text-sm font-medium text-muted-foreground ml-3">المعاينة</span>
                     
                     {/* Device Toggle */}
-                    <div className="flex items-center bg-gray-100 rounded-lg p-1">
+                    <div className="flex items-center bg-muted rounded-lg p-1">
                         <Button
                             variant="ghost"
                             size="sm"
                             className={cn(
                                 "h-8 w-8 p-0",
-                                device === 'desktop' && "bg-white shadow-sm"
+                                device === 'desktop' && "bg-card text-card-foreground shadow-sm"
                             )}
                             onClick={() => setDevice('desktop')}
                             title={DEVICE_SIZES.desktop.label}
@@ -90,7 +90,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                             size="sm"
                             className={cn(
                                 "h-8 w-8 p-0",
-                                device === 'tablet' && "bg-white shadow-sm"
+                                device === 'tablet' && "bg-card text-card-foreground shadow-sm"
                             )}
                             onClick={() => setDevice('tablet')}
                             title={DEVICE_SIZES.tablet.label}
@@ -102,7 +102,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                             size="sm"
                             className={cn(
                                 "h-8 w-8 p-0",
-                                device === 'mobile' && "bg-white shadow-sm"
+                                device === 'mobile' && "bg-card text-card-foreground shadow-sm"
                             )}
                             onClick={() => setDevice('mobile')}
                             title={DEVICE_SIZES.mobile.label}
@@ -158,7 +158,7 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
             <div className="flex-1 flex items-center justify-center p-4 min-h-[500px]">
                 <div 
                     className={cn(
-                        "bg-white rounded-lg shadow-lg overflow-hidden transition-all duration-300",
+                        "bg-card text-card-foreground rounded-lg shadow-card-soft overflow-hidden transition-all duration-300",
                         device === 'desktop' && "w-full h-full",
                         device !== 'desktop' && "border-8 border-gray-800 rounded-3xl"
                     )}
@@ -178,10 +178,10 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
                     {/* Iframe */}
                     <div className="relative w-full h-full">
                         {isLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-gray-50 z-10">
+                            <div className="absolute inset-0 flex items-center justify-center bg-background z-10">
                                 <div className="flex flex-col items-center gap-2">
                                     <RefreshCw className="h-8 w-8 animate-spin text-primary" />
-                                    <span className="text-sm text-gray-500">جاري التحميل...</span>
+                                    <span className="text-sm text-muted-foreground">جاري التحميل...</span>
                                 </div>
                             </div>
                         )}
@@ -198,8 +198,8 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
             </div>
 
             {/* Device Info */}
-            <div className="px-4 py-2 bg-white border-t text-center">
-                <span className="text-xs text-gray-500">
+            <div className="px-4 py-2 bg-card text-card-foreground border-t text-center">
+                <span className="text-xs text-muted-foreground">
                     {DEVICE_SIZES[device].label}
                     {device !== 'desktop' && ` (${DEVICE_SIZES[device].width} × ${DEVICE_SIZES[device].height})`}
                 </span>

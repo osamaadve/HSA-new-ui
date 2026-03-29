@@ -125,7 +125,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
 
         <span className="hidden sm:inline-block sm:h-screen sm:align-middle">&#8203;</span>
 
-        <div className="relative inline-block transform overflow-hidden rounded-lg bg-white text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle dark:bg-gray-800">
+        <div className="relative inline-block transform overflow-hidden rounded-lg bg-card text-card-foreground text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:align-middle ">
           {step === 'form' ? (
             <Card className="border-0 shadow-none">
               <CardHeader>
@@ -133,7 +133,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                   Invite New User
                   <button
                     onClick={handleClose}
-                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                    className="text-gray-400 hover:text-muted-foreground dark:text-muted-foreground dark:hover:text-gray-300"
                   >
                     <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -168,7 +168,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label className="block text-sm font-medium text-foreground dark:text-gray-300 mb-1">
                         Role*
                       </label>
                       <Select
@@ -183,7 +183,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                         ))}
                       </Select>
                       {formData.role && (
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {roleOptions.find(r => r.value === formData.role)?.description}
                         </p>
                       )}
@@ -191,7 +191,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
 
                     {teams.length > 0 && (
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        <label className="block text-sm font-medium text-foreground dark:text-gray-300 mb-1">
                           الفريق {formData.role === 'support_agent' ? '*' : '(اختياري)'}
                         </label>
                         <Select
@@ -216,11 +216,11 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label className="block text-sm font-medium text-foreground dark:text-gray-300 mb-1">
                       Personal Message (Optional)
                     </label>
                     <textarea
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                      className="w-full px-3 py-2 border border-border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary dark:bg-gray-700 dark:border-gray-600 dark:text-primary-foreground"
                       rows={3}
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -240,7 +240,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                     <Button
                       type="submit"
                       loading={loading}
-                      className="bg-primary text-white"
+                      className="bg-primary text-primary-foreground"
                     >
                       Send Invitation
                     </Button>
@@ -258,19 +258,19 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                     </svg>
                   </div>
 
-                  <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                  <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                     Invitation Sent Successfully!
                   </h3>
 
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+                  <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
                     An invitation email has been sent to <span className="font-medium">{formData.email}</span>
                   </p>
 
                   {invitationDetails && (
                     <div className="space-y-4">
-                      <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                      <div className="bg-background dark:bg-gray-700 rounded-lg p-4">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          <span className="text-sm font-medium text-foreground dark:text-gray-300">
                             Invitation Details
                           </span>
                           <Badge variant="secondary">
@@ -278,7 +278,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                           </Badge>
                         </div>
 
-                        <div className="text-left space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                        <div className="text-left space-y-2 text-sm text-muted-foreground dark:text-gray-400">
                           <div>
                             <strong>Code:</strong> {invitationDetails.invitation_code}
                           </div>
@@ -293,7 +293,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                                   type="text"
                                   value={invitationDetails.invitation_link}
                                   readOnly
-                                  className="flex-1 px-2 py-1 text-xs border rounded bg-white dark:bg-gray-800"
+                                  className="flex-1 px-2 py-1 text-xs border rounded bg-card text-card-foreground "
                                 />
                                 <Button
                                   type="button"
@@ -338,7 +338,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess, teams = [] }: Invi
                     <Button
                       type="button"
                       onClick={handleClose}
-                      className="bg-primary text-white"
+                      className="bg-primary text-primary-foreground"
                     >
                       Done
                     </Button>

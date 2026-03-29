@@ -162,9 +162,9 @@ const platformConfig: Record<string, {
   },
   tiktok: {
     icon: Music2,
-    color: 'text-gray-900 dark:text-gray-100',
-    bgColor: 'bg-gray-50 dark:bg-gray-950/30',
-    borderColor: 'border-gray-200 dark:border-gray-700',
+    color: 'text-foreground dark:text-gray-100',
+    bgColor: 'bg-background /30',
+    borderColor: 'border-border dark:border-gray-700',
     label: 'تيك توك',
   },
 }
@@ -1064,7 +1064,7 @@ function AIConversationsPageContent() {
             <Card
               key={ch}
               className={cn(
-                'cursor-pointer transition-all hover:shadow-md',
+                'cursor-pointer transition-all hover:shadow-card-soft',
                 selectedChannel === ch && 'ring-2 ring-primary',
                 config.bgColor, config.borderColor
               )}
@@ -1184,7 +1184,7 @@ function AIConversationsPageContent() {
             <Card
               key={conv.session_id}
               className={cn(
-                'cursor-pointer transition-all hover:shadow-md hover:bg-accent/30',
+                'cursor-pointer transition-all hover:shadow-card-soft hover:bg-accent/30',
                 conv.is_active && 'border-l-4 border-l-emerald-500'
               )}
               onClick={() => bulkMode ? toggleSelect(conv.session_id) : openConversation(conv)}
@@ -1210,7 +1210,7 @@ function AIConversationsPageContent() {
                     </Avatar>
                     <div className={cn(
                       'absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center',
-                      platformConfig[conv.channel]?.bgColor || 'bg-gray-100'
+                      platformConfig[conv.channel]?.bgColor || 'bg-muted'
                     )}>
                       <PlatformIcon channel={conv.channel} className="h-3 w-3" />
                     </div>
@@ -1260,7 +1260,7 @@ function AIConversationsPageContent() {
                         </Badge>
                       )}
                       {conv.mode === 'paused' && (
-                        <Badge variant="outline" className="bg-gray-50 text-gray-500 border-gray-200 text-[10px] px-1.5">
+                        <Badge variant="outline" className="bg-background text-muted-foreground border-border text-[10px] px-1.5">
                           متوقف
                         </Badge>
                       )}
@@ -1292,7 +1292,7 @@ function AIConversationsPageContent() {
                     {conv.tags?.length > 0 && (
                       <div className="flex items-center gap-1 flex-wrap mt-1">
                         {conv.tags.slice(0, 3).map(tag => (
-                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-muted  text-muted-foreground dark:text-gray-300">
                             {tag.name}
                           </span>
                         ))}
@@ -1389,7 +1389,7 @@ function AIConversationsPageContent() {
                           </Badge>
                         )}
                         {selectedConversation.mode === 'paused' && (
-                          <Badge variant="outline" className="bg-gray-100 text-gray-500 text-xs">متوقف</Badge>
+                          <Badge variant="outline" className="bg-muted text-muted-foreground text-xs">متوقف</Badge>
                         )}
                         {/* Tags */}
                         {selectedConversation.tags?.length > 0 && selectedConversation.tags.map(tag => (

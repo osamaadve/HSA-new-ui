@@ -82,7 +82,7 @@ const getUrgencyLevel = (hoursRemaining?: number, slaDeadline?: string, business
         }
     }
     
-    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-slate-600', isOutsideHours: false }
+    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-muted-foreground', isOutsideHours: false }
     if (effectiveHours < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
     if (effectiveHours < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
     if (effectiveHours < 4) return { level: 'high', label: 'حرج', color: 'bg-warning', textColor: 'text-warning', isOutsideHours: false }
@@ -103,14 +103,14 @@ const statusConfig: Record<string, { label: string; color: string }> = {
     pending: { label: 'معلق', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning' },
     in_progress: { label: 'قيد المعالجة', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
     resolved: { label: 'تم الحل', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' },
-    dismissed: { label: 'مرفوض', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+    dismissed: { label: 'مرفوض', color: 'bg-muted text-foreground  dark:text-slate-300' },
     // Ticket statuses (can appear in escalation views)
     open: { label: 'جديد', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
-    closed: { label: 'مغلق', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
+    closed: { label: 'مغلق', color: 'bg-muted text-foreground  dark:text-slate-300' }
 }
 
 // Default status config for unknown statuses
-const defaultStatusCfg = { label: 'غير معروف', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
+const defaultStatusCfg = { label: 'غير معروف', color: 'bg-muted text-foreground  dark:text-slate-300' }
 
 // Animation variants
 const containerVariants = {
@@ -295,14 +295,14 @@ export default function ManagerEscalationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0 }}
                     >
-                        <Card className="bg-gradient-to-br from-slate-500/10 to-transparent border-slate-200/50">
+                        <Card className="bg-gradient-to-br from-slate-500/10 to-transparent border-border/50">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">الإجمالي</p>
                                         <p className="text-2xl font-bold">{stats.total}</p>
                                     </div>
-                                    <AlertTriangle className="h-8 w-8 text-slate-500/50" />
+                                    <AlertTriangle className="h-8 w-8 text-muted-foreground/50" />
                                 </div>
                             </CardContent>
                         </Card>

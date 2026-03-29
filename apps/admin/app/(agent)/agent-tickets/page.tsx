@@ -236,7 +236,7 @@ export default function AgentTicketsPage() {
                     {filteredTickets.map((ticket) => (
                         <Card
                             key={ticket.id}
-                            className="cursor-pointer transition-shadow hover:shadow-md"
+                            className="cursor-pointer transition-shadow hover:shadow-card-soft"
                             onClick={() => router.push(`/agent-tickets/${ticket.id}`)}
                         >
                             <CardContent className="p-4">

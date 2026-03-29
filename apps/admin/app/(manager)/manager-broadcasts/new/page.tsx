@@ -753,7 +753,7 @@ export default function NewBroadcastPage() {
                             <div className={cn(
                                 "w-9 h-9 rounded-full flex items-center justify-center transition-colors",
                                 active && "bg-primary text-primary-foreground",
-                                complete && !active && "bg-success text-white",
+                                complete && !active && "bg-success text-primary-foreground",
                                 !complete && !active && !future && "bg-muted text-muted-foreground",
                                 future && "bg-muted/50 text-muted-foreground/50"
                             )}>
@@ -772,7 +772,7 @@ export default function NewBroadcastPage() {
                             <span className={cn(
                                 "absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center",
                                 active && "bg-primary text-primary-foreground",
-                                complete && !active && "bg-success text-white",
+                                complete && !active && "bg-success text-primary-foreground",
                                 !complete && !active && "bg-muted text-muted-foreground",
                                 future && "bg-muted/50 text-muted-foreground/50"
                             )}>
@@ -1674,7 +1674,7 @@ export default function NewBroadcastPage() {
                                             {aiVariations.map((v, i) => (
                                                 <button
                                                     key={i}
-                                                    className="w-full text-right p-2 rounded-md bg-white dark:bg-gray-900 border border-primary/30 text-xs hover:border-primary/30 transition-colors"
+                                                    className="w-full text-right p-2 rounded-md bg-card text-card-foreground  border border-primary/30 text-xs hover:border-primary/30 transition-colors"
                                                     onClick={() => {
                                                         setDraft(prev => ({ ...prev, message_text: v }))
                                                         toast({ title: "تم التطبيق", description: "تم استخدام النسخة البديلة" })

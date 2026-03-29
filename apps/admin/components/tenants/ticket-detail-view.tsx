@@ -165,7 +165,7 @@ export function TicketDetailView({ tenantId, ticketId }: TicketDetailViewProps) 
                     <div>
                         <div className="flex items-center gap-2">
                             <h1 className="text-3xl font-bold">تذكرة #{ticket.ticket_number}</h1>
-                            <Badge className={`${getStatusColor(ticket.status)} text-white capitalize`}>
+                            <Badge className={`${getStatusColor(ticket.status)} text-primary-foreground capitalize`}>
                                 {ticket.status.replace("_", " ")}
                             </Badge>
                         </div>

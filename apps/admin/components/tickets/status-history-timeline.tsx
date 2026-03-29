@@ -109,7 +109,7 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                         </div>
 
                         {/* Content */}
-                        <div className="flex-1 mr-8 bg-card border rounded-lg p-3 shadow-sm transition-shadow hover:shadow-md">
+                        <div className="flex-1 mr-8 bg-card border rounded-lg p-3 shadow-sm transition-shadow hover:shadow-card-soft">
                             <div className="flex items-start justify-between mb-1">
                                 <div className="flex items-center gap-2">
                                     <span className={cn("font-semibold text-sm", config.color)}>

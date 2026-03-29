@@ -61,10 +61,7 @@ function processFile(filePath) {
     }
   });
 
-  // Cleanup potential artifact double-spaces created by removing dark classes
-  content = content.replace(/\s{2,}/g, ' ');
-  content = content.replace(/className="\s+/g, 'className="');
-  content = content.replace(/\s+"/g, '"');
+  // Replacements applied. Let ESLint/Prettier handle remaining whitespace cleanup.
 
   if (content !== originalContent) {
     fs.writeFileSync(filePath, content, 'utf8');

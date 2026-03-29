@@ -448,7 +448,7 @@ export default function ManagerTeamPage() {
                                         variants={cardVariants}
                                         layout
                                     >
-                                        <Card className="group relative overflow-hidden transition-all hover:shadow-lg">
+                                        <Card className="group relative overflow-hidden transition-all hover:shadow-card-soft">
                                             <CardContent className="p-5">
                                                 {/* Status indicator */}
                                                 <div className={cn(
@@ -470,7 +470,7 @@ export default function ManagerTeamPage() {
                                                                 'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
                                                                 statusCfg.color
                                                             )}>
-                                                                <StatusIcon className="h-2.5 w-2.5 text-white" />
+                                                                <StatusIcon className="h-2.5 w-2.5 text-primary-foreground" />
                                                             </span>
                                                         </div>
                                                         <div>

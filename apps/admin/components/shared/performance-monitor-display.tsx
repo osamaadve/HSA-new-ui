@@ -39,7 +39,7 @@ export function PerformanceMonitorDisplay() {
     return (
       <button
         onClick={() => setIsVisible(true)}
-        className="fixed bottom-4 right-4 bg-blue-600 text-white px-3 py-2 rounded-lg shadow-lg text-xs font-mono hover:bg-blue-700 z-50"
+        className="fixed bottom-4 right-4 bg-blue-600 text-primary-foreground px-3 py-2 rounded-lg shadow-card-soft text-xs font-mono hover:bg-blue-700 z-50"
         title="Show Performance Metrics"
       >
         📊 Perf
@@ -48,12 +48,12 @@ export function PerformanceMonitorDisplay() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 bg-gray-900 text-white p-4 rounded-lg shadow-xl max-w-md z-50 font-mono text-xs">
+    <div className="fixed bottom-4 right-4 bg-gray-900 text-primary-foreground p-4 rounded-lg shadow-xl max-w-md z-50 font-mono text-xs">
       <div className="flex justify-between items-center mb-3">
         <h3 className="font-bold text-sm">Performance Monitor</h3>
         <button
           onClick={() => setIsVisible(false)}
-          className="text-gray-400 hover:text-white"
+          className="text-gray-400 hover:text-primary-foreground"
         >
           ✕
         </button>

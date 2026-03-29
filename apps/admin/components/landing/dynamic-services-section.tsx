@@ -97,7 +97,7 @@ export function DynamicServicesSection({
                 {heading}
             </h2>
             {description && (
-                <p className="text-gray-600 mb-12 max-w-2xl mx-auto">{description}</p>
+                <p className="text-muted-foreground mb-12 max-w-2xl mx-auto">{description}</p>
             )}
 
             <div
@@ -137,7 +137,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
     if (displayStyle === "list") {
         return (
             <div
-                className="flex items-center gap-4 p-4 rounded-lg bg-gray-50 hover:shadow-md transition-shadow cursor-pointer text-right"
+                className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-right"
                 onClick={onClick}
             >
                 {service.thumbnail_url ? (
@@ -159,12 +159,12 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                         {service.service_name_ar}
                     </h3>
                     {service.section_name_ar && (
-                        <p className="text-sm text-gray-500">{service.section_name_ar}</p>
+                        <p className="text-sm text-muted-foreground">{service.section_name_ar}</p>
                     )}
                 </div>
                 <div className="text-left flex-shrink-0">
                     <p className="font-semibold" style={{ color: colorPrimary }}>{fees}</p>
-                    {duration && <p className="text-xs text-gray-500">{duration}</p>}
+                    {duration && <p className="text-xs text-muted-foreground">{duration}</p>}
                 </div>
             </div>
         )
@@ -173,7 +173,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
     return (
         <div
             className={cn(
-                "rounded-lg bg-gray-50 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer",
+                "rounded-lg bg-background overflow-hidden hover:shadow-card-soft transition-shadow cursor-pointer",
                 displayStyle === "carousel" && "flex-shrink-0 w-72"
             )}
             onClick={onClick}
@@ -187,7 +187,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     />
                     {service.is_featured && (
                         <span
-                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-white flex items-center gap-1"
+                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
                             style={{ backgroundColor: colorPrimary }}
                         >
                             <Star className="h-3 w-3 fill-white" />
@@ -203,7 +203,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     <FileText className="h-12 w-12" style={{ color: colorSecondary }} />
                     {service.is_featured && (
                         <span
-                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-white flex items-center gap-1"
+                            className="absolute top-2 right-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
                             style={{ backgroundColor: colorPrimary }}
                         >
                             <Star className="h-3 w-3 fill-white" />
@@ -218,16 +218,16 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                     {service.service_name_ar}
                 </h3>
                 {service.section_name_ar && (
-                    <p className="text-sm text-gray-500 mb-3">{service.section_name_ar}</p>
+                    <p className="text-sm text-muted-foreground mb-3">{service.section_name_ar}</p>
                 )}
                 
                 <div className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-1 text-gray-600">
+                    <span className="flex items-center gap-1 text-muted-foreground">
                         <Coins className="h-4 w-4" />
                         {fees}
                     </span>
                     {duration && (
-                        <span className="flex items-center gap-1 text-gray-600">
+                        <span className="flex items-center gap-1 text-muted-foreground">
                             <Clock className="h-4 w-4" />
                             {duration}
                         </span>

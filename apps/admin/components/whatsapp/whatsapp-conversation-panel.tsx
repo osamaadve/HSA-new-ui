@@ -118,7 +118,7 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
                         </AvatarFallback>
                     </>
                 ) : isOutgoing ? (
-                    <AvatarFallback className="bg-green-600 text-white text-xs">
+                    <AvatarFallback className="bg-green-600 text-primary-foreground text-xs">
                         AI
                     </AvatarFallback>
                 ) : (
@@ -368,7 +368,7 @@ export function WhatsAppConversationPanel({
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-green-600 text-white">
+                            <AvatarFallback className="bg-green-600 text-primary-foreground">
                                 <MessageSquare className="h-5 w-5" />
                             </AvatarFallback>
                         </Avatar>

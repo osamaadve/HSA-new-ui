@@ -369,26 +369,36 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
 
   return (
     <>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">إدارة المستأجرين</h1>
-            <p className="text-sm text-muted-foreground">مراقبة والتحكم في إعدادات المستأجرين والتوفير.</p>
+      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+      {/* LAYER 1: BASE CANVAS                                             */}
+      {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+      <div className="min-h-screen bg-background space-y-8 max-w-[1600px] mx-auto pb-12">
+        {/* Header Section */}
+        <div className="flex flex-col gap-4 md:flex-row md:items-end justify-between border-b border-border/50 pb-6">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-2 shadow-sm border border-primary/20">
+              <Building2 className="w-3.5 h-3.5" /> مساحة العمل
+            </div>
+            <h1 className="text-3xl lg:text-4xl font-heading font-bold tracking-tight text-foreground">
+              إدارة المستأجرين
+            </h1>
+            <p className="text-muted-foreground text-base max-w-xl">
+              لوحة التحكم المركزية لإدارة وتوفير ومراقبة منصات العملاء بشكل كامل
+            </p>
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={fetchTenants} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              تحديث
+          <div className="flex items-center gap-3">
+            <Button variant="outline" className="shadow-sm hover:bg-muted" onClick={fetchTenants} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ml-2 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
+              تحديث البيانات
             </Button>
             <AdminPermissionButton 
               permission="tenants.create"
               hideWhenDenied
-              size="sm" 
+              className="shadow-md hover:shadow-lg transition-all"
               onClick={() => setCreateModalOpen(true)}
             >
-              <Plus className="h-4 w-4" />
-              إنشاء مستأجر
+              <Plus className="h-4 w-4 ml-2" />
+              إنشاء مستأجر جديد
             </AdminPermissionButton>
           </div>
         </div>
@@ -423,23 +433,36 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
           )}
         </section>
 
-        {/* Tenants Table */}
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card-soft">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-lg font-semibold">جدول المستأجرين</p>
-              <p className="text-sm text-muted-foreground">
-                التحكم الكامل في الوصول والمستخدمين والإعدادات.
-              </p>
+        {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+        {/* LAYER 2: SURFACE (The floating white/dark card)                    */}
+        {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+        <section className="bg-card rounded-2xl border border-border shadow-card-soft overflow-hidden transition-smooth flex flex-col pt-0">
+          
+          {/* Surface Header */}
+          <div className="px-6 py-5 border-b border-divider bg-card/50 flex flex-col gap-5 lg:flex-row lg:items-center justify-between">
+            <div className="flex items-start gap-4">
+              <div className="hidden sm:flex h-12 w-12 rounded-full bg-primary/10 border border-primary/20 items-center justify-center">
+                <Building2 className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-xl font-semibold text-foreground tracking-tight">قاعدة بيانات المستأجرين</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  عرض وتصفية السجلات للتحكم في الوصول والمستخدمين.
+                </p>
+              </div>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-              <div className="flex gap-2">
+            
+            {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+            {/* LAYER 3: COMPONENT (Inside Surface - Toolbar Recess)                 */}
+            {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+            <div className="flex flex-col sm:flex-row items-center gap-2 bg-muted/40 p-1.5 rounded-xl border border-border-subtle w-full lg:w-auto">
+              <div className="flex w-full sm:w-auto gap-2">
                 <SelectField
                   label=""
                   value={statusFilter}
                   onValueChange={setStatusFilter}
-                  placeholder="Status"
-                  className="w-[130px]"
+                  placeholder="الحالة"
+                  className="w-full sm:w-[130px] bg-background shadow-sm rounded-lg"
                 >
                   <SelectItem value="all">جميع الحالات</SelectItem>
                   <SelectItem value="active">نشط</SelectItem>
@@ -452,8 +475,8 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   label=""
                   value={planFilter}
                   onValueChange={setPlanFilter}
-                  placeholder="Plan"
-                  className="w-[130px]"
+                  placeholder="الخطة"
+                  className="w-full sm:w-[130px] bg-background shadow-sm rounded-lg"
                 >
                   <SelectItem value="all">جميع الخطط</SelectItem>
                   {tierList.map(t => (
@@ -462,25 +485,22 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                 </SelectField>
               </div>
 
+              <div className="hidden sm:block w-px h-8 bg-border/60 mx-1" />
+
               <Input
                 label=""
                 placeholder="البحث في المستأجرين..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                leftIcon={<Search className="h-4 w-4" />}
-                className="w-full lg:w-[250px]"
+                leftIcon={<Search className="h-4 w-4 text-muted-foreground" />}
+                className="w-full sm:w-[260px] bg-background shadow-sm border-border-subtle focus:border-primary transition-all"
               />
-              <AdminPermissionButton 
-                permission="tenants.create"
-                hideWhenDenied
-                onClick={() => setCreateModalOpen(true)}
-              >
-                <Plus className="h-4 w-4" />
-                إنشاء مستأجر
-              </AdminPermissionButton>
             </div>
           </div>
+          
+          {/* Table Container */}
+          <div className="bg-card w-full">
 
           {initialLoading || (loading && tenants.length === 0) ? (
             // Table skeleton
@@ -560,6 +580,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
               <TenantsTable data={tenants} onUpdate={fetchTenants} tierList={tierList} />
             </>
           )}
+          </div>
         </section>
       </div>
 

@@ -67,14 +67,14 @@ export function NotificationPermissionBanner() {
             {/* Animated icon container */}
             <div className="relative flex-shrink-0">
               <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-primary/60 
-                flex items-center justify-center shadow-lg shadow-primary/25">
-                <Bell className="h-6 w-6 text-white" />
+                flex items-center justify-center shadow-card-soft shadow-primary/25">
+                <Bell className="h-6 w-6 text-primary-foreground" />
               </div>
               <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full 
                 bg-gradient-to-br from-primary/80 to-primary/40
-                flex items-center justify-center shadow-lg animate-bounce"
+                flex items-center justify-center shadow-card-soft animate-bounce"
                 style={{ animationDuration: '2s' }}>
-                <Sparkles className="h-3 w-3 text-white" />
+                <Sparkles className="h-3 w-3 text-primary-foreground" />
               </div>
             </div>
             
@@ -91,7 +91,7 @@ export function NotificationPermissionBanner() {
                   size="sm" 
                   onClick={handleRequestPermission}
                   className="bg-gradient-to-r from-primary to-primary/80 hover:opacity-90 
-                    shadow-lg shadow-primary/25 gap-2"
+                    shadow-card-soft shadow-primary/25 gap-2"
                 >
                   <Bell className="h-4 w-4" />
                   تفعيل الآن

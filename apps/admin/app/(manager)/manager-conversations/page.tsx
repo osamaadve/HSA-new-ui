@@ -83,7 +83,7 @@ interface Message {
 const statusConfig = {
     active: { label: 'نشطة', color: 'bg-success', textColor: 'text-success', bgLight: 'bg-success/10' },
     pending: { label: 'معلقة', color: 'bg-warning', textColor: 'text-warning', bgLight: 'bg-warning/10' },
-    resolved: { label: 'محلولة', color: 'bg-slate-400', textColor: 'text-slate-600', bgLight: 'bg-slate-50' },
+    resolved: { label: 'محلولة', color: 'bg-slate-400', textColor: 'text-muted-foreground', bgLight: 'bg-background' },
 }
 
 export default function ConversationMonitoringPage() {
@@ -577,7 +577,7 @@ export default function ConversationMonitoringPage() {
                             >
                                 <Card
                                     className={cn(
-                                        'cursor-pointer transition-all hover:shadow-lg hover:-translate-y-1',
+                                        'cursor-pointer transition-all hover:shadow-card-soft hover:-translate-y-1',
                                         conv.has_unread && 'ring-2 ring-primary/50'
                                     )}
                                     onClick={() => openConversation(conv)}
@@ -797,7 +797,7 @@ export default function ConversationMonitoringPage() {
                                                             message.is_internal
                                                                 ? 'bg-warning/10 dark:bg-warning/30 border-2 border-warning/30 dark:border-warning'
                                                                 : message.sender.role === 'customer'
-                                                                    ? 'bg-white dark:bg-card shadow-sm'
+                                                                    ? 'bg-card text-card-foreground dark:bg-card shadow-sm'
                                                                     : 'bg-primary text-primary-foreground'
                                                         )}>
                                                             {message.is_internal && (
@@ -838,7 +838,7 @@ export default function ConversationMonitoringPage() {
                                         value={noteContent}
                                         onChange={(e) => setNoteContent(e.target.value)}
                                         placeholder="اكتب ملاحظة داخلية للفريق..."
-                                        className="min-h-[80px] resize-none bg-white dark:bg-background"
+                                        className="min-h-[80px] resize-none bg-card text-card-foreground dark:bg-background"
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                                                 sendInternalNote()

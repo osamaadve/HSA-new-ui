@@ -86,7 +86,7 @@ export function OptimizedImage({
         return (
             <div
                 ref={imgRef}
-                className={`flex items-center justify-center bg-gray-100 ${className}`}
+                className={`flex items-center justify-center bg-muted ${className}`}
                 style={{
                     ...style,
                     width: fill ? '100%' : width,

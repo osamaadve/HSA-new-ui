@@ -341,7 +341,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
             </Card>
           ) : (
             comments.map((comment) => (
-              <Card key={comment.id} className="hover:shadow-md transition-shadow">
+              <Card key={comment.id} className="hover:shadow-card-soft transition-shadow">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
                     {/* Comment Content */}

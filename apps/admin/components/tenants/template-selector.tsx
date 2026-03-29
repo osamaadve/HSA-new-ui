@@ -26,7 +26,7 @@ const iconMap: Record<string, React.ReactNode> = {
 
 // Industry color mapping
 const industryColors: Record<string, string> = {
-  general: 'bg-slate-100 text-slate-700 border-slate-200',
+  general: 'bg-muted text-foreground border-border',
   healthcare: 'bg-destructive/10 text-destructive border-destructive/30',
   hospitality: 'bg-warning/10 text-warning border-warning/30',
   technology: 'bg-primary/10 text-primary border-primary/30',

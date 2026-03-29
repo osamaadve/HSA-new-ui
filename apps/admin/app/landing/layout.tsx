@@ -42,16 +42,16 @@ body {
 /* Reset dark mode overrides */
 .dark .dark\\:bg-background { background-color: #ffffff !important; }
 .dark .dark\\:text-foreground { color: #1a1a1a !important; }
-.dark .bg-gray-50 { background-color: rgb(249 250 251) !important; }
-.dark .bg-gray-100 { background-color: rgb(243 244 246) !important; }
-.dark .text-gray-600 { color: rgb(75 85 99) !important; }
-.dark .text-gray-500 { color: rgb(107 114 128) !important; }
-.dark .text-gray-700 { color: rgb(55 65 81) !important; }
-.dark .text-gray-800 { color: rgb(31 41 55) !important; }
+.dark .bg-background { background-color: rgb(249 250 251) !important; }
+.dark .bg-muted { background-color: rgb(243 244 246) !important; }
+.dark .text-muted-foreground { color: rgb(75 85 99) !important; }
+.dark .text-muted-foreground { color: rgb(107 114 128) !important; }
+.dark .text-foreground { color: rgb(55 65 81) !important; }
+.dark .text-foreground { color: rgb(31 41 55) !important; }
 .dark .text-primary { color: rgb(37 99 235) !important; }
 .dark .text-warning { color: rgb(234 179 8) !important; }
-.dark .bg-white { background-color: #ffffff !important; }
-.dark .border-gray-200 { border-color: rgb(229 231 235) !important; }
+.dark .bg-card text-card-foreground { background-color: #ffffff !important; }
+.dark .border-border { border-color: rgb(229 231 235) !important; }
 .dark .bg-black\\/60 { background-color: rgb(0 0 0 / 0.6) !important; }
 /* Landing page selection color */
 ::selection {

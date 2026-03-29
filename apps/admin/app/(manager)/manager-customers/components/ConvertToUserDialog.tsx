@@ -26,7 +26,7 @@ const platformConfig: Record<string, {
   messenger: { icon: MessageCircle, color: 'text-primary', label: 'ماسنجر' },
   instagram: { icon: Instagram, color: 'text-primary', label: 'انستغرام' },
   telegram: { icon: Send, color: 'text-primary', label: 'تليجرام' },
-  tiktok: { icon: Music2, color: 'text-gray-600', label: 'تيك توك' },
+  tiktok: { icon: Music2, color: 'text-muted-foreground', label: 'تيك توك' },
 }
 
 interface Customer {

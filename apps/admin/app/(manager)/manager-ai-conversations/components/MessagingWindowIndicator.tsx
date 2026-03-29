@@ -130,7 +130,7 @@ export default function MessagingWindowIndicator({
         </span>
       </div>
       {/* Progress bar */}
-      <div className="h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+      <div className="h-1.5 rounded-full bg-muted/60 dark:bg-gray-700 overflow-hidden">
         <div
           className={cn('h-full rounded-full transition-all duration-500', barColor)}
           style={{ width: `${100 - progress}%` }}

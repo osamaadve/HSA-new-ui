@@ -162,7 +162,7 @@ export function SeoSettings({ form, onUpdate, tenantSubdomain }: Props) {
                                 : `https://${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
                             }
                         </p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-muted-foreground">
                             {form.watch('meta_description') || 'وصف الصفحة سيظهر هنا...'}
                         </p>
                     </div>

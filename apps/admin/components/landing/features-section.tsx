@@ -71,7 +71,7 @@ export function FeaturesSection() {
                     <FadeIn
                         key={index}
                         delay={index * 0.1}
-                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card border border-border/50 p-8 shadow-sm transition-shadow hover:shadow-lg text-right`}
+                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card border border-border/50 p-8 shadow-sm transition-shadow hover:shadow-card-soft text-right`}
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 

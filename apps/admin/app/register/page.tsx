@@ -159,12 +159,12 @@ export default function RegisterPage() {
   // Show loading state while validating invitation
   if (validatingInvitation) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-background ">
         <Card className="w-full max-w-md">
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-gray-400">
                 Validating invitation...
               </p>
             </div>
@@ -177,7 +177,7 @@ export default function RegisterPage() {
   // Show error if invitation is invalid
   if (!invitationInfo?.valid) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
             <div className="flex flex-row items-center justify-center gap-4 mb-6">
@@ -195,7 +195,7 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
               Invalid Invitation
             </h2>
           </div>
@@ -208,11 +208,11 @@ export default function RegisterPage() {
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 Registration Not Available
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-gray-400 mb-6">
                 {invitationInfo?.message || 'This invitation link is invalid or has expired.'}
               </p>
 
@@ -223,7 +223,7 @@ export default function RegisterPage() {
                   </Button>
                 </Link>
 
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Need help?{' '}
                   <Link href="/contact" className="font-medium text-primary hover:text-primary/80">
                     Contact support
@@ -271,7 +271,7 @@ export default function RegisterPage() {
 
         {/* Invitation Info */}
         {invitationInfo.tenant && (
-          <Card className="border-success/30 bg-success/10 shadow-lg shadow-green-500/10">
+          <Card className="border-success/30 bg-success/10 shadow-card-soft shadow-green-500/10">
             <CardContent className="pt-4">
               <div className="flex items-center gap-3">
                 <div className="flex-shrink-0">
@@ -395,7 +395,7 @@ export default function RegisterPage() {
 
             {/* Footer Links */}
             <div className="mt-6 text-center">
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-gray-400">
                 Already have an account?{' '}
                 <Link
                   href="/login"

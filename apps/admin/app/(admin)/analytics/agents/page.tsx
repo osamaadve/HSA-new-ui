@@ -153,7 +153,7 @@ export default function AgentsAnalyticsPage() {
     }
 
     const getRankBadge = (index: number) => {
-        if (index === 0) return <Badge className="bg-warning text-black"><Trophy className="h-3 w-3 mr-1" />Top Performer</Badge>
+        if (index === 0) return <Badge className="bg-warning text-foreground"><Trophy className="h-3 w-3 mr-1" />Top Performer</Badge>
         if (index < 3) return <Badge variant="secondary">Top 3</Badge>
         return null
     }

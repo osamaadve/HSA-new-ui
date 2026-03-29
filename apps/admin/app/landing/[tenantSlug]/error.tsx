@@ -27,7 +27,7 @@ export default function LandingPageError({
                 </p>
                 <button
                     onClick={reset}
-                    className="px-6 py-3 rounded-lg text-white font-medium transition-colors"
+                    className="px-6 py-3 rounded-lg text-primary-foreground font-medium transition-colors"
                     style={{
                         backgroundColor: '#3B82F6',
                     }}

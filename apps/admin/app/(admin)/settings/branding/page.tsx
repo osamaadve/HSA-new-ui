@@ -348,7 +348,7 @@ export default function BrandingSettingsPage() {
                     >
                       {isSelected && (
                         <div className="absolute top-2 left-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
-                          <Check className="h-3 w-3 text-white" />
+                          <Check className="h-3 w-3 text-primary-foreground" />
                         </div>
                       )}
                       <div className="flex gap-1 mb-2 justify-center">
@@ -437,17 +437,17 @@ export default function BrandingSettingsPage() {
 
                 {/* Dark Mode Color Preview */}
                 <div className="mt-6 p-4 rounded-lg border bg-gray-900">
-                  <p className="text-sm font-medium mb-3 text-white">معاينة ألوان الوضع الداكن</p>
+                  <p className="text-sm font-medium mb-3 text-primary-foreground">معاينة ألوان الوضع الداكن</p>
                   <div className="flex items-center gap-4 mb-3">
-                    <div className="px-4 py-2 rounded-lg text-white font-medium" 
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
                       style={{ backgroundColor: formData.color_primary_dark || formData.color_primary || '#3B82F6' }}>
                       زر أساسي
                     </div>
-                    <div className="px-4 py-2 rounded-lg text-white font-medium" 
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
                       style={{ backgroundColor: formData.color_secondary_dark || formData.color_secondary || '#1E40AF' }}>
                       زر ثانوي
                     </div>
-                    <div className="px-4 py-2 rounded-lg text-white font-medium" 
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
                       style={{ backgroundColor: formData.color_accent_dark || formData.color_accent || '#F59E0B' }}>
                       تمييز
                     </div>
@@ -550,7 +550,7 @@ export default function BrandingSettingsPage() {
                     dir="ltr"
                   />
                   {formData.logo_light_url && (
-                    <div className="p-4 bg-white border rounded-lg flex items-center justify-center">
+                    <div className="p-4 bg-card text-card-foreground border rounded-lg flex items-center justify-center">
                       <img src={formData.logo_light_url} alt="Light logo preview" className="h-16 object-contain" />
                     </div>
                   )}
@@ -624,7 +624,7 @@ export default function BrandingSettingsPage() {
                 </div>
                 <div className="space-y-1">
                   {['لوحة التحكم', 'المستأجرين', 'المستخدمين'].map((item, i) => (
-                    <div key={item} className={`px-3 py-2 rounded-xl text-sm ${i === 0 ? 'text-white font-medium' : 'text-muted-foreground'}`}
+                    <div key={item} className={`px-3 py-2 rounded-xl text-sm ${i === 0 ? 'text-primary-foreground font-medium' : 'text-muted-foreground'}`}
                       style={i === 0 ? { backgroundColor: formData.color_primary || '#3B82F6' } : {}}>
                       {item}
                     </div>

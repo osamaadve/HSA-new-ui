@@ -48,7 +48,7 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                 </div>
 
                                 {/* Content */}
-                                <p className="text-gray-600 mb-6 leading-relaxed relative z-10 pt-4">
+                                <p className="text-muted-foreground mb-6 leading-relaxed relative z-10 pt-4">
                                     {item.content}
                                 </p>
 
@@ -66,7 +66,7 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                         />
                                     ) : (
                                         <div
-                                            className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg"
+                                            className="w-12 h-12 rounded-full flex items-center justify-center text-primary-foreground font-bold text-lg"
                                             style={{
                                                 background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                                                 boxShadow: `0 0 0 3px ${primary}20`,
@@ -76,7 +76,7 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                         </div>
                                     )}
                                     <div>
-                                        <div className="font-bold text-gray-800">{item.name}</div>
+                                        <div className="font-bold text-foreground">{item.name}</div>
                                         {item.role && (
                                             <div className="text-sm text-gray-400">{item.role}</div>
                                         )}

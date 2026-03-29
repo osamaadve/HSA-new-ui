@@ -45,7 +45,7 @@ export default function UserManagementDashboard() {
     { value: 'system_admin', label: 'مدير النظام', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive' },
     { value: 'support_manager', label: 'مدير الدعم', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
     { value: 'support_agent', label: 'وكيل الدعم', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' },
-    { value: 'customer', label: 'عميل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
+    { value: 'customer', label: 'عميل', color: 'bg-muted text-foreground  dark:text-gray-300' }
   ]
 
   const statuses = [
@@ -124,7 +124,7 @@ export default function UserManagementDashboard() {
   }
 
   const getWorkloadBadge = (activeTickets: number) => {
-    if (activeTickets === 0) return { label: 'خامل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
+    if (activeTickets === 0) return { label: 'خامل', color: 'bg-muted text-foreground  dark:text-gray-300' }
     if (activeTickets <= 5) return { label: 'منخفض', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' }
     if (activeTickets <= 10) return { label: 'طبيعي', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' }
     if (activeTickets <= 15) return { label: 'مرتفع', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning' }
@@ -191,7 +191,7 @@ export default function UserManagementDashboard() {
             <h3 className="text-lg font-medium">إدارة المستخدمين المتقدمة</h3>
             <div className="flex space-x-3 space-x-reverse">
               <button
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary hover:bg-primary dark:bg-primary dark:hover:bg-primary"
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary dark:bg-primary dark:hover:bg-primary"
                 onClick={() => loadUsersWithDetails()}
               >
                 <Download className="h-4 w-4 ml-2" />

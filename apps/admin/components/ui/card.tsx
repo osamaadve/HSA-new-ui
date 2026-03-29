@@ -20,7 +20,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       className={cn(
         "rounded-2xl border border-border bg-card text-card-foreground shadow-card-soft transition-all",
         paddingMap[padding],
-        hover && "hover:-translate-y-0.5 hover:shadow-lg",
+        hover && "hover:-translate-y-0.5 hover:shadow-card-soft",
         className,
       )}
       {...props}

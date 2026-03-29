@@ -520,8 +520,8 @@ export default function SLAAnalyticsPage() {
                                             <div className="text-warning text-sm">معلقة</div>
                                             <div className="font-bold text-xl">{extensionStats.by_status.pending}</div>
                                         </div>
-                                        <div className="p-3 bg-gray-50 dark:bg-gray-950/20 rounded-lg">
-                                            <div className="text-gray-600 text-sm">ملغاة</div>
+                                        <div className="p-3 bg-background /20 rounded-lg">
+                                            <div className="text-muted-foreground text-sm">ملغاة</div>
                                             <div className="font-bold text-xl">{extensionStats.by_status.cancelled}</div>
                                         </div>
                                     </div>

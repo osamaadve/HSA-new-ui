@@ -41,7 +41,7 @@ export function ServiceCard({
         return (
             <div
                 className={cn(
-                    "rounded-lg border p-3 hover:shadow-md transition-shadow cursor-pointer bg-card",
+                    "rounded-lg border p-3 hover:shadow-card-soft transition-shadow cursor-pointer bg-card",
                     className
                 )}
                 onClick={() => onView?.(service)}
@@ -78,7 +78,7 @@ export function ServiceCard({
         return (
             <div
                 className={cn(
-                    "rounded-lg border p-4 hover:shadow-md transition-shadow bg-card",
+                    "rounded-lg border p-4 hover:shadow-card-soft transition-shadow bg-card",
                     className
                 )}
             >
@@ -157,7 +157,7 @@ export function ServiceCard({
     return (
         <div
             className={cn(
-                "rounded-lg border p-4 hover:shadow-md transition-shadow bg-card",
+                "rounded-lg border p-4 hover:shadow-card-soft transition-shadow bg-card",
                 className
             )}
         >
@@ -184,7 +184,7 @@ export function ServiceCard({
                     <Button
                         size="icon"
                         variant="ghost"
-                        className="absolute top-2 left-2 bg-white/80 hover:bg-white h-8 w-8"
+                        className="absolute top-2 left-2 bg-card text-card-foreground/80 hover:bg-card text-card-foreground h-8 w-8"
                         onClick={(e) => {
                             e.stopPropagation()
                             onFavorite(service)

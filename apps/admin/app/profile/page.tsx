@@ -138,7 +138,7 @@ function ProfileContent() {
                   />
                 ) : (
                   <div
-                    className="h-24 w-24 rounded-full flex items-center justify-center text-white font-bold text-2xl mx-auto"
+                    className="h-24 w-24 rounded-full flex items-center justify-center text-primary-foreground font-bold text-2xl mx-auto"
                     style={{ backgroundColor: primaryColor }}
                   >
                     {getInitials(user.name, user.email)}

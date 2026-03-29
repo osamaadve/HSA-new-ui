@@ -142,7 +142,7 @@ export function TeamStatusPermissionsPanel({
             </CardHeader>
             <CardContent className="space-y-6">
                 {/* Allow Pending */}
-                <div className="flex items-center justify-between p-4 rounded-lg border bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center justify-between p-4 rounded-lg border bg-background/50 /50">
                     <div className="flex items-start gap-3">
                         <Clock className="h-5 w-5 text-warning mt-0.5" />
                         <div className="space-y-1">
@@ -166,7 +166,7 @@ export function TeamStatusPermissionsPanel({
                 </div>
 
                 {/* Allow Close */}
-                <div className="flex items-center justify-between p-4 rounded-lg border bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center justify-between p-4 rounded-lg border bg-background/50 /50">
                     <div className="flex items-start gap-3">
                         <XCircle className="h-5 w-5 text-destructive mt-0.5" />
                         <div className="space-y-1">

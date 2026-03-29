@@ -76,8 +76,8 @@ const platformConfig: Record<string, {
   },
   tiktok: {
     icon: Music2,
-    color: 'text-gray-900 dark:text-gray-100',
-    bgColor: 'bg-gray-50 dark:bg-gray-950/30',
+    color: 'text-foreground dark:text-gray-100',
+    bgColor: 'bg-background /30',
     barColor: 'bg-gray-700',
     label: 'تيك توك',
   },

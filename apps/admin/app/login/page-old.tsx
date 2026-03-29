@@ -92,7 +92,7 @@ export default function LoginPage() {
   }, [error, showToast])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -104,19 +104,19 @@ export default function LoginPage() {
             />
           ) : (
             <div 
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
           
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground dark:text-primary-foreground">
             Sign in to your account
           </h2>
           
           {tenant && (
-            <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-2 text-center text-sm text-muted-foreground dark:text-gray-400">
               Welcome to <span className="font-medium">{companyName}</span>
             </p>
           )}
@@ -208,9 +208,9 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
+                    className="h-4 w-4 text-primary focus:ring-primary border-border rounded"
                   />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900 dark:text-gray-100">
+                  <label htmlFor="remember-me" className="ml-2 block text-sm text-foreground dark:text-gray-100">
                     Remember me (7 days)
                   </label>
                 </div>
@@ -239,17 +239,17 @@ export default function LoginPage() {
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+                  <div className="w-full border-t border-border dark:border-gray-600" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">
+                  <span className="px-2 bg-card text-card-foreground  text-muted-foreground">
                     Need help?
                   </span>
                 </div>
               </div>
 
               <div className="mt-6 text-center">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-muted-foreground dark:text-gray-400">
                   Don't have an account?{' '}
                   <Link 
                     href="/contact" 
@@ -265,7 +265,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Powered by ES System - Multi-tenant Support Platform
           </p>
           {tenant && (

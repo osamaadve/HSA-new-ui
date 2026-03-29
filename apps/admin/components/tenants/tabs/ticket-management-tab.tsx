@@ -242,7 +242,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
             header: "Status",
             cell: ({ row }) => (
                 <Badge 
-                    className={`${getStatusColor(row.original.status)} text-white capitalize`}
+                    className={`${getStatusColor(row.original.status)} text-primary-foreground capitalize`}
                 >
                     {row.original.status.replace("_", " ")}
                 </Badge>

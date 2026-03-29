@@ -105,7 +105,7 @@ export function AgentShell({ children }: AgentShellProps) {
         "fixed bottom-20 z-40 transition-all duration-200",
         branding.default_direction === 'rtl' ? "left-6" : "right-6",
         showKbSearch
-          ? "w-80 h-auto bg-background border rounded-lg shadow-lg p-4"
+          ? "w-80 h-auto bg-background border rounded-lg shadow-card-soft p-4"
           : "w-auto h-auto"
       )}>
         {showKbSearch ? (

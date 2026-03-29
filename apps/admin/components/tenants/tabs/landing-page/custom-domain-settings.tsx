@@ -291,7 +291,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                 </p>
 
                                 {/* CNAME Record */}
-                                <div className="bg-white rounded-md p-3 border border-warning/30">
+                                <div className="bg-card text-card-foreground rounded-md p-3 border border-warning/30">
                                     <div className="flex items-center justify-between mb-2">
                                         <span className="text-xs font-semibold text-warning uppercase">سجل CNAME</span>
                                         <Button
@@ -320,7 +320,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                 </div>
 
                                 {/* TXT Record */}
-                                <div className="bg-white rounded-md p-3 border border-warning/30">
+                                <div className="bg-card text-card-foreground rounded-md p-3 border border-warning/30">
                                     <div className="flex items-center justify-between mb-2">
                                         <span className="text-xs font-semibold text-warning uppercase">سجل TXT (اختياري - للتحقق)</span>
                                         <Button

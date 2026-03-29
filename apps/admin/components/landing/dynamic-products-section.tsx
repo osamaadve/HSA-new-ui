@@ -101,7 +101,7 @@ export function DynamicProductsSection({
                 {heading}
             </h2>
             {description && (
-                <p className="text-gray-600 mb-12 max-w-2xl mx-auto">{description}</p>
+                <p className="text-muted-foreground mb-12 max-w-2xl mx-auto">{description}</p>
             )}
 
             <div
@@ -158,7 +158,7 @@ function ProductCard({
     if (displayStyle === "list") {
         return (
             <div
-                className="flex items-center gap-4 p-4 rounded-lg bg-gray-50 hover:shadow-md transition-shadow cursor-pointer text-right"
+                className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-right"
                 onClick={onClick}
             >
                 {product.thumbnail_url ? (
@@ -185,7 +185,7 @@ function ProductCard({
                         )}
                     </div>
                     {product.category_name_ar && (
-                        <p className="text-sm text-gray-500">{product.category_name_ar}</p>
+                        <p className="text-sm text-muted-foreground">{product.category_name_ar}</p>
                     )}
                 </div>
                 <div className="text-left flex-shrink-0">
@@ -212,7 +212,7 @@ function ProductCard({
     return (
         <div
             className={cn(
-                "rounded-lg bg-gray-50 overflow-hidden hover:shadow-lg transition-shadow",
+                "rounded-lg bg-background overflow-hidden hover:shadow-card-soft transition-shadow",
                 displayStyle === "carousel" && "flex-shrink-0 w-72"
             )}
         >
@@ -236,7 +236,7 @@ function ProductCard({
                 <div className="absolute top-2 right-2 flex flex-col gap-1">
                     {product.is_featured && (
                         <span
-                            className="px-2 py-1 rounded text-xs text-white flex items-center gap-1"
+                            className="px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
                             style={{ backgroundColor: colorAccent }}
                         >
                             <Star className="h-3 w-3 fill-white" />
@@ -244,7 +244,7 @@ function ProductCard({
                         </span>
                     )}
                     {hasDiscount && (
-                        <span className="px-2 py-1 rounded text-xs text-white bg-destructive">
+                        <span className="px-2 py-1 rounded text-xs text-primary-foreground bg-destructive">
                             خصم {discountPercent}%
                         </span>
                     )}
@@ -252,7 +252,7 @@ function ProductCard({
 
                 {isOutOfStock && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                        <span className="text-white font-semibold text-lg">نفذت الكمية</span>
+                        <span className="text-primary-foreground font-semibold text-lg">نفذت الكمية</span>
                     </div>
                 )}
             </div>
@@ -266,11 +266,11 @@ function ProductCard({
                     {product.name_ar}
                 </h3>
                 {product.category_name_ar && (
-                    <p className="text-sm text-gray-500 mb-2">{product.category_name_ar}</p>
+                    <p className="text-sm text-muted-foreground mb-2">{product.category_name_ar}</p>
                 )}
                 
                 {product.short_description_ar && (
-                    <p className="text-sm text-gray-600 mb-3 line-clamp-2">
+                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
                         {product.short_description_ar}
                     </p>
                 )}

@@ -469,7 +469,7 @@ export function TicketDetailModal({ ticketId, open, onClose }: TicketDetailModal
                                                 </h2>
                                                 <Badge className={cn(
                                                     statusConfig[ticket.status]?.color || 'bg-gray-500',
-                                                    'text-white text-xs'
+                                                    'text-primary-foreground text-xs'
                                                 )}>
                                                     {statusConfig[ticket.status]?.label || ticket.status}
                                                 </Badge>

@@ -81,7 +81,7 @@ export function DateRangePicker({
                     />
 
                     {/* Dropdown */}
-                    <div className="absolute right-0 mt-2 z-50 bg-background border rounded-lg shadow-lg p-4 min-w-[280px]">
+                    <div className="absolute right-0 mt-2 z-50 bg-background border rounded-lg shadow-card-soft p-4 min-w-[280px]">
                         {presets && (
                             <div className="mb-4">
                                 <p className="text-xs font-medium text-muted-foreground mb-2">Quick Select</p>

@@ -258,7 +258,7 @@ export function MessageInput({
                                 <Smile className="h-4 w-4" />
                             </Button>
                             {showEmoji && (
-                                <div className="absolute bottom-full left-0 mb-2 p-2 bg-background border rounded-lg shadow-lg z-50">
+                                <div className="absolute bottom-full left-0 mb-2 p-2 bg-background border rounded-lg shadow-card-soft z-50">
                                     <div className="grid grid-cols-5 gap-1">
                                         {QUICK_EMOJIS.map((emoji) => (
                                             <button
@@ -300,7 +300,7 @@ export function MessageInput({
                                     <MessageSquare className="h-4 w-4" />
                                 </Button>
                                 {showCanned && (
-                                    <div className="absolute bottom-full left-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-lg z-50">
+                                    <div className="absolute bottom-full left-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-card-soft z-50">
                                         <div className="space-y-0.5 max-h-48 overflow-y-auto">
                                             {cannedResponses.map((response) => (
                                                 <button
@@ -328,7 +328,7 @@ export function MessageInput({
                                 size="sm"
                                 className={cn(
                                     "h-8 px-2 gap-1",
-                                    isInternal && "bg-warning hover:bg-warning text-white"
+                                    isInternal && "bg-warning hover:bg-warning text-primary-foreground"
                                 )}
                                 onClick={() => setIsInternal(!isInternal)}
                             >

@@ -90,7 +90,7 @@ const platformConfig: Record<string, {
   messenger: { icon: MessageCircle, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'ماسنجر' },
   instagram: { icon: Instagram, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'انستغرام' },
   telegram: { icon: Send, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'تليجرام' },
-  tiktok: { icon: Music2, color: 'text-gray-900 dark:text-gray-100', bgColor: 'bg-gray-50 dark:bg-gray-950/30', borderColor: 'border-gray-200 dark:border-gray-700', label: 'تيك توك' },
+  tiktok: { icon: Music2, color: 'text-foreground dark:text-gray-100', bgColor: 'bg-background /30', borderColor: 'border-border dark:border-gray-700', label: 'تيك توك' },
 }
 
 function PlatformIcon({ channel, className }: { channel: string; className?: string }) {
@@ -336,7 +336,7 @@ export default function AgentAIConversationsPage() {
           return (
             <Card
               key={ch}
-              className={cn('cursor-pointer transition-all hover:shadow-md', selectedChannel === ch && 'ring-2 ring-primary', config.bgColor, config.borderColor)}
+              className={cn('cursor-pointer transition-all hover:shadow-card-soft', selectedChannel === ch && 'ring-2 ring-primary', config.bgColor, config.borderColor)}
               onClick={() => setSelectedChannel(selectedChannel === ch ? 'all' : ch)}
             >
               <CardContent className="p-3">
@@ -396,7 +396,7 @@ export default function AgentAIConversationsPage() {
           {conversations.map(conv => (
             <Card
               key={conv.session_id}
-              className={cn('cursor-pointer transition-all hover:shadow-md hover:bg-accent/30', conv.is_active && 'border-l-4 border-l-emerald-500')}
+              className={cn('cursor-pointer transition-all hover:shadow-card-soft hover:bg-accent/30', conv.is_active && 'border-l-4 border-l-emerald-500')}
               onClick={() => openConversation(conv)}
             >
               <CardContent className="p-4">
@@ -408,7 +408,7 @@ export default function AgentAIConversationsPage() {
                         {(conv.contact_name || conv.platform_identifier || '?').charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <div className={cn('absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center', platformConfig[conv.channel]?.bgColor || 'bg-gray-100')}>
+                    <div className={cn('absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center', platformConfig[conv.channel]?.bgColor || 'bg-muted')}>
                       <PlatformIcon channel={conv.channel} className="h-3 w-3" />
                     </div>
                   </div>

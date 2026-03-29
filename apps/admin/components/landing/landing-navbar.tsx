@@ -70,7 +70,7 @@ export function LandingNavbar() {
                                 alt={branding.platform_name}
                                 className="h-10 w-auto hidden dark:block"
                             />
-                            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary dark:text-white dark:bg-none font-sans">
+                            <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary dark:text-primary-foreground dark:bg-none font-sans">
                                 {branding.platform_name}
                             </span>
                         </Link>
@@ -109,7 +109,7 @@ export function LandingNavbar() {
                                 </Link>
                                 <Link
                                     href="/login?view=sign_up"
-                                    className={cn(buttonVariants({}), "rounded-full shadow-lg hover:shadow-xl transition-all font-sans")}
+                                    className={cn(buttonVariants({}), "rounded-full shadow-card-soft hover:shadow-xl transition-all font-sans")}
                                 >
                                     ابـدأ الآن
                                 </Link>

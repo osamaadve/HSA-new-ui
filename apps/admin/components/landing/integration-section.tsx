@@ -44,7 +44,7 @@ export function IntegrationSection() {
                             ))}
                         </div>
 
-                        <Button className="rounded-full bg-success hover:bg-success text-white px-8 font-sans">
+                        <Button className="rounded-full bg-success hover:bg-success text-primary-foreground px-8 font-sans">
                             <MessageCircle className="ml-2 h-4 w-4" />
                             شاهد التكامل للعمل
                         </Button>
@@ -56,10 +56,10 @@ export function IntegrationSection() {
                             {/* Phone Frame */}
                             <div className="relative bg-zinc-900 border-zinc-800 border-[8px] rounded-[3rem] overflow-hidden shadow-2xl h-[600px] w-[320px]">
                                 {/* Screen */}
-                                <div className="h-full bg-slate-50 dark:bg-zinc-950 flex flex-col font-sans" dir="ltr">
+                                <div className="h-full bg-background  flex flex-col font-sans" dir="ltr">
                                     {/* Chat Header */}
-                                    <div className="bg-[#075E54] p-4 pt-8 flex items-center gap-3 text-white">
-                                        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-xs">م</div>
+                                    <div className="bg-[#075E54] p-4 pt-8 flex items-center gap-3 text-primary-foreground">
+                                        <div className="w-8 h-8 rounded-full bg-card text-card-foreground/20 flex items-center justify-center text-xs">م</div>
                                         <div>
                                             <p className="font-semibold text-sm">دعم اينوفا</p>
                                             <p className="text-[10px] opacity-80">متصل الآن</p>
@@ -67,18 +67,18 @@ export function IntegrationSection() {
                                     </div>
 
                                     {/* Messages */}
-                                    <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-slate-100 dark:bg-zinc-900/50">
+                                    <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-muted /50">
                                         <div className="flex justify-start">
-                                            <div className="bg-white dark:bg-zinc-800 p-3 rounded-lg rounded-tl-none shadow-sm max-w-[80%]">
-                                                <p className="text-xs text-zinc-800 dark:text-zinc-200" dir="rtl">مرحباً! لدي مشكلة في تسجيل الدخول.</p>
+                                            <div className="bg-card text-card-foreground  p-3 rounded-lg rounded-tl-none shadow-sm max-w-[80%]">
+                                                <p className="text-xs text-foreground dark:text-zinc-200" dir="rtl">مرحباً! لدي مشكلة في تسجيل الدخول.</p>
                                                 <span className="text-[10px] text-zinc-400 block text-right mt-1">10:42 ص</span>
                                             </div>
                                         </div>
 
                                         <div className="flex justify-end">
                                             <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-tr-none shadow-sm max-w-[80%]">
-                                                <p className="text-xs text-zinc-800 dark:text-white" dir="rtl">تم إنشاء التذكرة #2049. يقوم الذكاء الاصطناعي بتحليل طلبك...</p>
-                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
+                                                <p className="text-xs text-foreground dark:text-primary-foreground" dir="rtl">تم إنشاء التذكرة #2049. يقوم الذكاء الاصطناعي بتحليل طلبك...</p>
+                                                <span className="text-[10px] text-muted-foreground dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
                                             </div>
                                         </div>
 
@@ -89,10 +89,10 @@ export function IntegrationSection() {
                                             className="flex justify-end"
                                         >
                                             <div className="bg-[#DCF8C6] dark:bg-[#056162] p-3 rounded-lg rounded-tr-none shadow-sm max-w-[80%]">
-                                                <p className="text-xs text-zinc-800 dark:text-white" dir="rtl">
+                                                <p className="text-xs text-foreground dark:text-primary-foreground" dir="rtl">
                                                     تحققت من السجلات. يبدو أن حسابك مقفل مؤقتاً. يمكنني فتحه الآن.
                                                 </p>
-                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
+                                                <span className="text-[10px] text-muted-foreground dark:text-zinc-300 block text-right mt-1">10:43 ص</span>
                                             </div>
                                         </motion.div>
                                     </div>

@@ -374,7 +374,7 @@ export function ServiceDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={prevImage}
                                 >
                                     <ChevronLeft className="h-6 w-6" />
@@ -382,12 +382,12 @@ export function ServiceDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={nextImage}
                                 >
                                     <ChevronRight className="h-6 w-6" />
                                 </Button>
-                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-white text-sm">
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-primary-foreground text-sm">
                                     {lightboxIndex + 1} / {allImages.length}
                                 </div>
                             </>

@@ -82,7 +82,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
         bg: 'bg-destructive/10', 
         text: 'text-destructive', 
         border: 'border-destructive/20',
-        glow: 'shadow-red-500/30 shadow-lg'
+        glow: 'shadow-red-500/30 shadow-card-soft'
       }
     }
 

@@ -286,7 +286,7 @@ export function PendingStatusReviewPanel({
                                     </div>
 
                                     {/* Reason */}
-                                    <div className="flex items-start gap-2 text-sm bg-white dark:bg-slate-900 p-2 rounded border">
+                                    <div className="flex items-start gap-2 text-sm bg-card text-card-foreground  p-2 rounded border">
                                         <MessageSquare className="h-3 w-3 text-muted-foreground mt-0.5" />
                                         <div>
                                             <span className="text-muted-foreground">السبب: </span>
@@ -338,7 +338,7 @@ export function PendingStatusReviewPanel({
                     </DialogHeader>
 
                     <div className="space-y-4 py-4">
-                        <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-md text-sm">
+                        <div className="bg-background  p-3 rounded-md text-sm">
                             <p><strong>التذكرة:</strong> #{selectedNotification?.ticket_number}</p>
                             <p><strong>الموظف:</strong> {selectedNotification?.agent_name}</p>
                         </div>
@@ -386,7 +386,7 @@ export function PendingStatusReviewPanel({
                     </DialogHeader>
 
                     <div className="space-y-4 py-4">
-                        <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-md text-sm">
+                        <div className="bg-background  p-3 rounded-md text-sm">
                             <p><strong>التذكرة:</strong> #{selectedNotification?.ticket_number}</p>
                             <p><strong>الموظف الحالي:</strong> {selectedNotification?.agent_name}</p>
                         </div>
