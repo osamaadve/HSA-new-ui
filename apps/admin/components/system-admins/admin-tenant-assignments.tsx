@@ -277,7 +277,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             {assignments.map((assignment) => (
                                 <div
                                     key={assignment.id}
-                                    className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                                    className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="p-2 rounded-md bg-primary/10">
@@ -362,7 +362,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             availableTenants.map((tenant) => (
                                 <label
                                     key={tenant.id}
-                                    className="flex items-center gap-3 p-2.5 rounded-md hover:bg-accent cursor-pointer"
+                                    className="flex items-center gap-3 p-2.5 rounded-md hover:bg-muted cursor-pointer"
                                 >
                                     <Checkbox
                                         checked={selectedTenantIds.includes(tenant.id)}

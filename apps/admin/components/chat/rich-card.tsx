@@ -32,7 +32,7 @@ export function RichCard({ card, onAction, className, compact = false }: RichCar
         return (
             <div
                 className={cn(
-                    "flex items-center gap-3 p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors cursor-pointer",
+                    "flex items-center gap-3 p-2 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer",
                     className
                 )}
                 onClick={() => onAction?.(card.actions?.[0]?.action || `view_${card.type}:${card.id}`)}

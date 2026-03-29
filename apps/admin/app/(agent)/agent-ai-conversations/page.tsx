@@ -396,7 +396,7 @@ export default function AgentAIConversationsPage() {
           {conversations.map(conv => (
             <Card
               key={conv.session_id}
-              className={cn('cursor-pointer transition-all hover:shadow-card-soft hover:bg-accent/30', conv.is_active && 'border-s-4 border-s-emerald-500')}
+              className={cn('cursor-pointer transition-all hover:shadow-card-soft hover:bg-muted/30', conv.is_active && 'border-s-4 border-s-success')}
               onClick={() => openConversation(conv)}
             >
               <CardContent className="p-4">

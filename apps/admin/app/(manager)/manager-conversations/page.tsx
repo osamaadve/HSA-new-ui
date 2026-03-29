@@ -933,7 +933,7 @@ export default function ConversationMonitoringPage() {
                     <div className="space-y-3">
                         {loadingPriorities ? (
                             <div className="flex items-center justify-center py-8">
-                                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                <div className="spinner spinner-lg" />
                             </div>
                         ) : priorities.length === 0 ? (
                             <div className="text-center py-8 text-muted-foreground">

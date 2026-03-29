@@ -112,8 +112,8 @@ export function Combobox({
                   type="button"
                   onClick={() => handleSelect(option.value)}
                   className={cn(
-                    "w-full flex items-center gap-2 px-2 py-2 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors",
-                    value === option.value && "bg-accent"
+                    "w-full flex items-center gap-2 px-2 py-2 text-sm rounded-sm hover:bg-muted hover:text-foreground cursor-pointer transition-colors",
+                    value === option.value && "bg-muted"
                   )}
                 >
                   <Check

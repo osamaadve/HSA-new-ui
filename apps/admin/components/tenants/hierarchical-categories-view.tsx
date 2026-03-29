@@ -106,7 +106,7 @@ export function HierarchicalCategoriesView({
                         {/* Root Category Row */}
                         <div
                             className={cn(
-                                "flex items-center gap-3 p-4 cursor-pointer hover:bg-accent/50 transition-colors",
+                                "flex items-center gap-3 p-4 cursor-pointer hover:bg-muted/50 transition-colors",
                                 hasChildren && "border-b"
                             )}
                             onClick={() => hasChildren && toggleExpand(rootCategory.id)}
@@ -197,7 +197,7 @@ export function HierarchicalCategoriesView({
                                     <div
                                         key={subCategory.id}
                                         className={cn(
-                                            "flex items-center gap-3 p-3 pe-12 hover:bg-accent/50 transition-colors",
+                                            "flex items-center gap-3 p-3 pe-12 hover:bg-muted/50 transition-colors",
                                             index < subcategories.length - 1 && "border-b border-border/50"
                                         )}
                                     >

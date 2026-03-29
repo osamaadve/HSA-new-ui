@@ -199,10 +199,10 @@ export function TenantSettingsSidebar({
                             return (
                                 <Button
                                     key={category.id}
-                                    variant={activeTab === tab.id ? "secondary" : "ghost"}
+                                    variant="ghost"
                                     className={cn(
                                         "w-full justify-start gap-2 h-10",
-                                        activeTab === tab.id && "bg-primary/10 text-primary font-medium"
+                                        activeTab === tab.id && "bg-primary/10 text-primary font-medium hover:bg-primary/15"
                                     )}
                                     onClick={() => onTabChange(tab.id)}
                                 >
@@ -247,11 +247,11 @@ export function TenantSettingsSidebar({
                                         return (
                                             <Button
                                                 key={tab.id}
-                                                variant={isActive ? "secondary" : "ghost"}
+                                                variant="ghost"
                                                 size="sm"
                                                 className={cn(
                                                     "w-full justify-start gap-2 h-9",
-                                                    isActive && "bg-primary/10 text-primary font-medium"
+                                                    isActive && "bg-primary/10 text-primary font-medium hover:bg-primary/15"
                                                 )}
                                                 onClick={() => onTabChange(tab.id)}
                                             >

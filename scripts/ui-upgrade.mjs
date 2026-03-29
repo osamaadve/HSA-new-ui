@@ -13,6 +13,12 @@
  *   node scripts/ui-upgrade.mjs --phase 1                 # apply RTL physical → logical
  *   node scripts/ui-upgrade.mjs --phase 6  --dry-run     # preview font-heading additions
  *   node scripts/ui-upgrade.mjs --phase 6                 # apply font-heading additions
+ *   node scripts/ui-upgrade.mjs --phase 7  --dry-run     # preview named colors → semantic
+ *   node scripts/ui-upgrade.mjs --phase 7                 # apply named colors → semantic
+ *   node scripts/ui-upgrade.mjs --phase 8  --dry-run     # preview hand-rolled spinners → .spinner
+ *   node scripts/ui-upgrade.mjs --phase 8                 # apply hand-rolled spinners → .spinner
+ *   node scripts/ui-upgrade.mjs --phase 9  --dry-run     # preview button.tsx RTL fix
+ *   node scripts/ui-upgrade.mjs --phase 9                 # apply button.tsx RTL fix
  *   node scripts/ui-upgrade.mjs --all      --dry-run     # preview all phases
  *   node scripts/ui-upgrade.mjs --all                     # apply all phases
  */
@@ -50,6 +56,21 @@ const PHASE_EXCLUDE = {
     files: [
       "app/(admin)/settings/branding/page.tsx",
     ],
+  },
+  // Phase 7: keep WhatsApp-branded green in WhatsApp components (channel branding)
+  "7": {
+    dirs: [],
+    files: [
+      "components/whatsapp/WhatsAppTemplatePreview.tsx",
+      "components/whatsapp/whatsapp-conversation-panel.tsx",
+      "app/(manager)/manager-whatsapp-templates/page.tsx",
+      "components/shared/performance-monitor-display.tsx",
+    ],
+  },
+  // Phase 9: ONLY targets button.tsx
+  "9": {
+    dirs: [],
+    files: [],
   },
 };
 
@@ -207,6 +228,115 @@ const PHASE_6_REPLACEMENTS = [
   [/\b(font-(?:bold|semibold|extrabold))\s+(text-(?:3xl|4xl|5xl))\b(?!.*font-heading)/g, "$1 $2 font-heading"],
 ];
 
+/**
+ * Phase 7 – Hardcoded Named Colors → Semantic
+ * Targets blue-*, green-*, red-*, amber-*, emerald-* etc. used as UI chrome
+ * (NOT WhatsApp channel branding — those are excluded)
+ */
+const PHASE_7_REPLACEMENTS = [
+  // ── Border accent strips (bulk-action bars, active indicators) ──
+  [/\bborder-s-blue-500\b/g,    "border-s-primary"],
+  [/\bborder-e-blue-500\b/g,    "border-e-primary"],
+  [/\bborder-s-emerald-500\b/g, "border-s-success"],
+  [/\bborder-e-emerald-500\b/g, "border-e-success"],
+
+  // ── Informational callout blocks ──
+  // Red / destructive callouts
+  [/\bbg-red-50\/50\b/g,        "bg-destructive/10"],
+  [/\bbg-red-100\/50\b/g,       "bg-destructive/10"],
+  [/\bbg-red-200\/50\b/g,       "bg-destructive/15"],
+  [/\bborder-2 border-red-300\b/g, "border-2 border-destructive/30"],
+  [/\bborder-red-300\b/g,       "border-destructive/30"],
+  [/\btext-red-700\b/g,         "text-destructive"],
+  [/\btext-red-600\/90\b/g,     "text-destructive/90"],
+  [/\btext-red-600\b/g,         "text-destructive"],
+  [/\bdark:bg-red-950\/10\b/g,  "dark:bg-destructive/10"],
+  [/\bdark:bg-red-900\/20\b/g,  "dark:bg-destructive/15"],
+
+  // Green / success callouts
+  [/\bbg-green-100\/50\b/g,     "bg-success/10"],
+  [/\bbg-green-200\/50\b/g,     "bg-success/15"],
+  [/\bborder-green-300\b/g,     "border-success/30"],
+  [/\btext-green-700\b/g,       "text-success"],
+  [/\btext-green-600\/90\b/g,   "text-success/90"],
+  [/\btext-green-600\b/g,       "text-success"],
+  [/\bdark:bg-green-900\/20\b/g, "dark:bg-success/15"],
+
+  // Amber / warning callouts
+  [/\bbg-amber-50\/50\b/g,      "bg-warning/10"],
+  [/\bborder-amber-200\b/g,     "border-warning/30"],
+  [/\btext-amber-700\b/g,       "text-warning"],
+  [/\btext-amber-600\b/g,       "text-warning"],
+  [/\bdark:bg-amber-950\/10\b/g, "dark:bg-warning/10"],
+
+  // Blue / info callouts
+  [/\bbg-blue-50\b/g,           "bg-primary/10"],
+  [/\bborder-blue-200\b/g,      "border-primary/20"],
+  [/\btext-blue-700\b/g,        "text-primary"],
+  [/\btext-blue-600\b/g,        "text-primary/90"],
+  [/\bdark:bg-blue-950\/20\b/g, "dark:bg-primary/15"],
+  [/\bdark:bg-blue-900\/40\b/g, "dark:bg-primary/20"],
+  [/\bbg-blue-100\b/g,          "bg-primary/15"],
+  [/\btext-blue-300\b/g,        "text-primary/70"],
+
+  // ── Standalone named-color badges / icons ──
+  [/\btext-blue-500\b/g,        "text-primary"],
+  [/\bbg-blue-600\b/g,          "bg-primary"],
+  [/\bhover:bg-blue-700\b/g,    "hover:bg-primary/90"],
+];
+
+/**
+ * Phase 8 – Hand-rolled spinners → .spinner class
+ * The design system defines a `.spinner` class in globals.css.
+ * Replace common hand-rolled patterns.
+ */
+const PHASE_8_REPLACEMENTS = [
+  // h-8 w-8 pattern (large spinner) — uses border-primary → .spinner
+  [/\bh-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent\b/g,
+   "spinner spinner-lg"],
+  [/\bh-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent\b/g,
+   "spinner spinner-lg"],
+  [/\banimate-spin rounded-full h-8 w-8 border-b-2 border-primary\b/g,
+   "spinner spinner-lg"],
+  // h-6 w-6 pattern (medium spinner)
+  [/\bh-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent\b/g,
+   "spinner"],
+  // NOTE: border-current spinners (in buttons) are kept as-is because they
+  // inherit the button's text color, which is different from .spinner that
+  // always uses --primary. Those are fixed in Phase 9 for RTL only.
+];
+
+/**
+ * Phase 9 – Fix button.tsx physical RTL (was excluded from Phase 1)
+ * Only targets button.tsx mr-2 → me-2, ml-2 → ms-2
+ */
+const PHASE_9_REPLACEMENTS = [
+  // Fix physical RTL in button.tsx loading/icon wrappers
+  [/"mr-2 h-4 w-4 animate-spin/g,
+   '"me-2 h-4 w-4 animate-spin'],
+  [/className="mr-2">/g, 'className="me-2">'],
+  [/className="ml-2">/g, 'className="ms-2">'],
+];
+
+/**
+ * Phase 10 – hover:bg-accent → hover:bg-muted
+ * In this design system --accent is a vibrant brand color (blue/indigo),
+ * NOT a subtle hover state. All hover/selected states using accent
+ * should use muted instead for neutral interactive feedback.
+ */
+const PHASE_10_REPLACEMENTS = [
+  [/\bhover:bg-accent\/50\b/g,   "hover:bg-muted/50"],
+  [/\bhover:bg-accent\b/g,       "hover:bg-muted"],
+  [/\bhover:text-accent-foreground\b/g, "hover:text-foreground"],
+  // Selected states (e.g. combobox active item)
+  // Only replace standalone "bg-accent" NOT preceded by hover: or other prefix
+  // We handle this carefully: the pattern bg-accent when used as a selected state
+  [/\bfocus:bg-accent\b/g,       "focus:bg-muted"],
+  [/\bfocus:text-accent-foreground\b/g, "focus:text-foreground"],
+  [/\bdata-\[state=open\]:bg-accent\b/g, "data-[state=open]:bg-muted"],
+  [/\bdata-\[state=open\]:text-accent-foreground\b/g, "data-[state=open]:text-foreground"],
+];
+
 // ─── File Discovery ─────────────────────────────────────────────────────────
 
 function shouldExclude(relPath, phase) {
@@ -265,6 +395,10 @@ function getReplacements(phase) {
     case "3":  return PHASE_3_REPLACEMENTS;
     case "4":  return PHASE_4_REPLACEMENTS;
     case "6":  return PHASE_6_REPLACEMENTS;
+    case "7":  return PHASE_7_REPLACEMENTS;
+    case "8":  return PHASE_8_REPLACEMENTS;
+    case "9":  return PHASE_9_REPLACEMENTS;
+    case "10": return PHASE_10_REPLACEMENTS;
     default:   return [];
   }
 }
@@ -319,7 +453,7 @@ const allPhases = args.includes("--all");
 
 let phases = [];
 if (allPhases) {
-  phases = ["3", "4", "2a", "6", "1"]; // recommended order
+  phases = ["3", "4", "2a", "6", "1", "7", "8", "9", "10"]; // recommended order
 } else {
   const phaseIdx = args.indexOf("--phase");
   if (phaseIdx !== -1 && args[phaseIdx + 1]) {
@@ -341,11 +475,15 @@ Phases:
   3   Loading: animate-pulse → skeleton
   4   Shadows: shadow-lg/xl/2xl → shadow-card-soft / shadow-elevated
   6   Typography: add font-heading to large headings
+  7   Named colors: blue/green/red/amber → primary/success/destructive/warning
+  8   Spinners: hand-rolled animate-spin → .spinner class
+  9   Button RTL: fix mr-2/ml-2 in button.tsx
+  10  Accent hover: hover:bg-accent → hover:bg-muted (accent is brand color, not hover state)
 
 Flags:
   --dry-run   Preview changes without writing files
 
-Recommended order: 3 → 4 → 2a → 6 → 1
+Recommended order: 7 → 8 → 9 (new phases)
 `);
   process.exit(0);
 }
@@ -356,6 +494,10 @@ const PHASE_NAMES = {
   "3":  "Loading: animate-pulse → skeleton",
   "4":  "Shadows → Branded",
   "6":  "Typography: font-heading",
+  "7":  "Named Colors → Semantic",
+  "8":  "Spinners → .spinner class",
+  "9":  "Button.tsx RTL fix",
+  "10": "Accent Hover → Muted",
 };
 
 console.log("");

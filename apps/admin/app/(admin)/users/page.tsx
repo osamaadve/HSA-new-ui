@@ -354,7 +354,7 @@ export default function UsersPage() {
 
       {/* Bulk Actions */}
       {selectedUsers.size > 0 && (
-        <Card className="border-s-4 border-s-blue-500">
+        <Card className="border-s-4 border-s-primary">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">{selectedUsers.size} مستخدم محدد</span>

@@ -1184,8 +1184,8 @@ function AIConversationsPageContent() {
             <Card
               key={conv.session_id}
               className={cn(
-                'cursor-pointer transition-all hover:shadow-card-soft hover:bg-accent/30',
-                conv.is_active && 'border-s-4 border-s-emerald-500'
+                'cursor-pointer transition-all hover:shadow-card-soft hover:bg-muted/30',
+                conv.is_active && 'border-s-4 border-s-success'
               )}
               onClick={() => bulkMode ? toggleSelect(conv.session_id) : openConversation(conv)}
             >

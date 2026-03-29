@@ -673,7 +673,7 @@ export default function TemplatePicker({
                   <button
                     key={tpl.id}
                     onClick={() => handleSelect(tpl)}
-                    className="w-full text-end px-3 py-2.5 hover:bg-accent/50 transition-colors border-b border-border/50 last:border-0"
+                    className="w-full text-end px-3 py-2.5 hover:bg-muted/50 transition-colors border-b border-border/50 last:border-0"
                   >
                     <div className="flex items-center justify-between mb-0.5">
                       <span className="text-sm font-medium">{tpl.name}</span>

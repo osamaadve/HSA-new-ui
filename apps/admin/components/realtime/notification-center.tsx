@@ -219,7 +219,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                 <div
                   key={notification.id}
                   className={`group p-4 cursor-pointer transition-all duration-200 
-                    hover:bg-accent/50 relative
+                    hover:bg-muted/50 relative
                     ${!notification.is_read ? 'bg-primary/[0.03]' : ''}
                     animate-in slide-in-from-end-5 fade-in`}
                   style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}

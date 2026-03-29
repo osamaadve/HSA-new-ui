@@ -206,8 +206,8 @@ export function CatalogSearch({
                                     <button
                                         key={`${item.type}-${item.id}`}
                                         className={cn(
-                                            "w-full p-3 flex items-center gap-3 hover:bg-accent text-end transition-colors",
-                                            selectedIndex === index && "bg-accent"
+                                            "w-full p-3 flex items-center gap-3 hover:bg-muted text-end transition-colors",
+                                            selectedIndex === index && "bg-muted"
                                         )}
                                         onClick={() => handleSelect(item)}
                                     >
@@ -247,7 +247,7 @@ export function CatalogSearch({
                             </div>
                         ) : (
                             <div className="p-4 text-center text-muted-foreground">
-                                لا توجد نتائج لـ "{query}"
+                                لا توجد نتائج لـ &quot;{query}&quot;
                             </div>
                         )
                     ) : (
@@ -273,8 +273,8 @@ export function CatalogSearch({
                                         <button
                                             key={term}
                                             className={cn(
-                                                "w-full px-3 py-2 text-end hover:bg-accent rounded-md transition-colors flex items-center gap-2",
-                                                selectedIndex === index && "bg-accent"
+                                                "w-full px-3 py-2 text-end hover:bg-muted rounded-md transition-colors flex items-center gap-2",
+                                                selectedIndex === index && "bg-muted"
                                             )}
                                             onClick={() => handleRecentClick(term)}
                                         >

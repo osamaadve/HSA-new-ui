@@ -12,10 +12,10 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline:
-          'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+          'border border-input bg-background hover:bg-muted hover:text-foreground',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        ghost: 'hover:bg-muted hover:text-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
         success: 'bg-success text-success-foreground hover:bg-success/90',
         warning: 'bg-warning text-warning-foreground hover:bg-warning/90',
@@ -67,14 +67,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {loading && (
-          <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          <div className="me-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
         )}
         {!loading && leftIcon && (
-          <span className="mr-2">{leftIcon}</span>
+          <span className="me-2">{leftIcon}</span>
         )}
         {children}
         {!loading && rightIcon && (
-          <span className="ml-2">{rightIcon}</span>
+          <span className="ms-2">{rightIcon}</span>
         )}
       </Comp>
     )

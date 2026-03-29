@@ -53,7 +53,7 @@ export function HeatmapChart({
         <>
             {loading ? (
                 <div className="flex items-center justify-center" style={{ height }}>
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    <div className="spinner spinner-lg" />
                 </div>
             ) : data.length === 0 ? (
                 <div className="flex items-center justify-center text-muted-foreground" style={{ height }}>

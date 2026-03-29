@@ -282,7 +282,7 @@ export default function UserManagementDashboard() {
 
                 return (
                   <>
-                    <tr key={user.id} className="hover:bg-accent/50 transition-colors">
+                    <tr key={user.id} className="hover:bg-muted/50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <Avatar className="h-10 w-10">

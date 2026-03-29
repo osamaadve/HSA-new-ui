@@ -154,7 +154,7 @@ export function FavoritesList({
                         {services.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-accent/50 transition-colors"
+                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
                                     {item.item_thumbnail_url ? (
@@ -221,7 +221,7 @@ export function FavoritesList({
                         {products.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-accent/50 transition-colors"
+                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
                                     {item.item_thumbnail_url ? (

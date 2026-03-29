@@ -268,7 +268,7 @@ export function CreateCategoryModal({
                                                 />
                                                 <Label
                                                     htmlFor="root"
-                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-muted hover:text-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
                                                 >
                                                     <Folder className="mb-2 h-6 w-6" />
                                                     <span className="text-sm font-medium">فئة رئيسية</span>
@@ -285,7 +285,7 @@ export function CreateCategoryModal({
                                                 />
                                                 <Label
                                                     htmlFor="subcategory"
-                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                                                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-muted hover:text-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
                                                 >
                                                     <FolderTree className="mb-2 h-6 w-6" />
                                                     <span className="text-sm font-medium">فئة فرعية</span>
