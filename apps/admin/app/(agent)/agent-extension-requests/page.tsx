@@ -467,7 +467,7 @@ export default function AgentExtensionRequestsPage() {
                         <TabsContent value={activeTab}>
                             {loading ? (
                                 <div className="flex justify-center py-12">
-                                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                    <div className="spinner" />
                                 </div>
                             ) : filteredRequests.length === 0 ? (
                                 <div className="text-center py-12 text-muted-foreground">

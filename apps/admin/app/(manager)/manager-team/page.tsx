@@ -13,16 +13,16 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { MotionDiv, AnimatePresence, staggerContainerVariants, slideUpVariants } from '@/components/lazy'
+import { MotionDiv } from '@/components/lazy'
 import {
     Users2, Search, RefreshCw, Monitor, Coffee, Clock,
-    Filter, ChevronDown, Star, MessageSquare, CheckCircle2,
+    ChevronDown, Star, CheckCircle2,
     XCircle, TrendingUp, Award, MoreHorizontal, Phone, Mail,
-    Loader2, AlertTriangle
+    AlertTriangle
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Progress } from '@/components/ui/progress'
@@ -252,7 +252,7 @@ export default function ManagerTeamPage() {
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Card className="bg-gradient-to-br from-success/10 to-transparent border-success/20">
+            <Card className="bg-gradient-to-br from-success/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
@@ -263,7 +263,7 @@ export default function ManagerTeamPage() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/20">
+                <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
@@ -274,7 +274,7 @@ export default function ManagerTeamPage() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/20">
+                <Card className="bg-gradient-to-br from-primary/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
@@ -285,7 +285,7 @@ export default function ManagerTeamPage() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-secondary/10 to-transparent border-secondary/20">
+                <Card className="bg-gradient-to-br from-secondary/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
@@ -408,7 +408,7 @@ export default function ManagerTeamPage() {
             {/* Members Grid */}
             {loading ? (
                 <div className="flex items-center justify-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <div className="spinner" />
                 </div>
             ) : filteredMembers.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -448,7 +448,7 @@ export default function ManagerTeamPage() {
                                         variants={cardVariants}
                                         layout
                                     >
-                                        <Card className="group relative overflow-hidden transition-all hover:shadow-card-soft">
+                                        <Card className="group relative overflow-hidden card-interactive">
                                             <CardContent className="p-5">
                                                 {/* Status indicator */}
                                                 <div className={cn(

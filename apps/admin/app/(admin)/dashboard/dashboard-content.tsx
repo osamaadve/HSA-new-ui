@@ -34,15 +34,15 @@ export function DashboardContent() {
   if (!isLoaded) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        <div className="spinner" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-8">
+    <div className="page-enter space-y-8">
       {/* Welcome Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-8 lg:p-12">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary/5 via-background to-secondary/5 p-8 shadow-card-soft lg:p-12">
         {/* Background Pattern */}
         <div className="absolute inset-0 opacity-5">
           <div className="absolute inset-0" style={{
@@ -111,7 +111,7 @@ export function DashboardContent() {
             <button
               key={link.href}
               onClick={() => router.push(link.href)}
-              className="group relative overflow-hidden rounded-2xl border border-border bg-card p-6 text-right transition-all hover:border-primary/50 hover:shadow-card-soft hover:shadow-primary/5"
+              className="group relative overflow-hidden rounded-2xl bg-card p-6 text-right card-interactive"
             >
               <div className="absolute top-0 right-0 -mt-4 -mr-4 h-24 w-24 rounded-full bg-gradient-to-br from-primary/10 to-transparent transition-transform group-hover:scale-150" />
               <div className="relative">
@@ -129,7 +129,7 @@ export function DashboardContent() {
       {/* Platform Info Cards */}
       <section className="grid gap-6 lg:grid-cols-2">
         {/* About Card */}
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-2xl bg-card p-6 shadow-card-soft">
           <div className="flex items-center gap-3 mb-4">
             <div className="rounded-xl bg-secondary/10 p-2.5 text-secondary">
               <Globe className="h-5 w-5" />
@@ -145,7 +145,7 @@ export function DashboardContent() {
         </div>
 
         {/* Developer & Contact Card */}
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-2xl bg-card p-6 shadow-card-soft">
           <div className="flex items-center gap-3 mb-4">
             <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
               <Code2 className="h-5 w-5" />

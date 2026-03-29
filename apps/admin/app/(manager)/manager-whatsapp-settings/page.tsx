@@ -296,7 +296,7 @@ export default function WhatsAppSettingsPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <MessageSquare className="h-6 w-6 text-green-600" />
+                        <MessageSquare className="h-6 w-6 text-success" />
                         إعدادات واتساب
                     </h1>
                     <p className="text-muted-foreground">
@@ -848,7 +848,7 @@ export default function WhatsAppSettingsPage() {
                                     <div className="flex items-center justify-between p-4 border rounded-lg">
                                         <div className="flex items-center gap-3">
                                             {sessionStatus.connected ? (
-                                                <Wifi className="h-6 w-6 text-green-500" />
+                                                <Wifi className="h-6 w-6 text-success" />
                                             ) : (
                                                 <WifiOff className="h-6 w-6 text-muted-foreground" />
                                             )}
@@ -890,7 +890,7 @@ export default function WhatsAppSettingsPage() {
                             {config.provider_type === "meta_cloud" && (
                                 <div className="space-y-4">
                                     <Alert>
-                                        <CheckCircle className="h-4 w-4 text-green-500" />
+                                        <CheckCircle className="h-4 w-4 text-success" />
                                         <AlertDescription>
                                             <div className="space-y-2">
                                                 <p className="font-medium">Meta Cloud API متصل دائماً</p>

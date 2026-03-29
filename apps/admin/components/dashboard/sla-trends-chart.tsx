@@ -100,10 +100,10 @@ export function SLATrendsChart({
         return (
             <Card className={className}>
                 <CardHeader>
-                    <div className="h-6 w-40 rounded bg-muted animate-pulse" />
+                    <div className="h-6 w-40 rounded skeleton" />
                 </CardHeader>
                 <CardContent>
-                    <div className="h-64 rounded bg-muted/50 animate-pulse" />
+                    <div className="h-64 rounded skeleton" />
                 </CardContent>
             </Card>
         )

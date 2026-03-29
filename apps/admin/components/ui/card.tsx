@@ -18,9 +18,9 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "rounded-2xl border border-border bg-card text-card-foreground shadow-card-soft transition-all",
+        "rounded-2xl bg-card text-card-foreground shadow-card-soft",
         paddingMap[padding],
-        hover && "hover:-translate-y-0.5 hover:shadow-card-soft",
+        hover && "card-interactive",
         className,
       )}
       {...props}
@@ -121,8 +121,8 @@ export const StatCard = ({
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      <div className={cn("h-1 rounded-full bg-muted")}>
-        <span className={cn("block h-1 rounded-full", colors.text)} />
+      <div className={cn("h-1.5 rounded-full bg-muted overflow-hidden")}>
+        <span className={cn("block h-1.5 rounded-full", colors.bg, "w-2/3")} />
       </div>
     </Card>
   )

@@ -400,7 +400,7 @@ export default function ConversationMonitoringPage() {
     if (loading) {
         return (
             <div className="flex h-[60vh] items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                <div className="spinner" />
             </div>
         )
     }
@@ -723,7 +723,7 @@ export default function ConversationMonitoringPage() {
                             <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-muted/20">
                                 {loadingMessages ? (
                                     <div className="flex items-center justify-center h-full">
-                                        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                                        <div className="spinner" />
                                     </div>
                                 ) : messages.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center h-full text-center">
@@ -878,7 +878,7 @@ export default function ConversationMonitoringPage() {
                     <div className="space-y-4">
                         {loadingAgents ? (
                             <div className="flex items-center justify-center py-8">
-                                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                                <div className="spinner" />
                             </div>
                         ) : agents.length === 0 ? (
                             <div className="text-center py-8 text-muted-foreground">

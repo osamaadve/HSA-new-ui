@@ -500,7 +500,7 @@ function ManagerTicketsPageContent() {
                 <TabsContent value="tickets" className="space-y-6">
                     {/* Quick Stats - Only for List View */}
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <Card className="bg-gradient-to-br from-primary/10 to-transparent border-primary/20">
+                        <Card className="bg-gradient-to-br from-primary/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
@@ -511,7 +511,7 @@ function ManagerTicketsPageContent() {
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/20">
+                        <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
@@ -522,7 +522,7 @@ function ManagerTicketsPageContent() {
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-destructive/10 to-transparent border-destructive/20">
+                        <Card className="bg-gradient-to-br from-destructive/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
@@ -533,7 +533,7 @@ function ManagerTicketsPageContent() {
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/20">
+                        <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
@@ -670,7 +670,7 @@ function ManagerTicketsPageContent() {
                             {filteredConversations.map((conv) => (
                                 <Card
                                     key={conv.id}
-                                    className="cursor-pointer transition-all hover:shadow-card-soft hover:-translate-y-0.5"
+                                    className="cursor-pointer card-interactive"
                                     onClick={() => {
                                         setSelectedTicketId(conv.ticket_id || conv.id)
                                         setDetailModalOpen(true)
@@ -704,7 +704,7 @@ function ManagerTicketsPageContent() {
                                         </p>
 
                                         {/* Footer */}
-                                        <div className="flex items-center justify-between pt-2.5 border-t">
+                                        <div className="flex items-center justify-between pt-2.5 border-t border-border/60">
                                             <div className="flex items-center gap-2">
                                                 <Badge variant="outline" className={cn('text-xs', convStatusConfig[conv.status]?.bgLight)}>
                                                     <span className={cn('mr-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
