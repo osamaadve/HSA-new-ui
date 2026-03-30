@@ -379,7 +379,7 @@ export function ManagerCreateProductModal({
                                                         </SelectTrigger>
                                                     </FormControl>
                                                     <SelectContent>
-                                                        <SelectItem value="YER">ريال يمني (SAR)</SelectItem>
+                                                        <SelectItem value="YER">ريال يمني (YER)</SelectItem>
                                                         <SelectItem value="SAR">ريال سعودي (SAR)</SelectItem>
                                                         <SelectItem value="USD">دولار أمريكي (USD)</SelectItem>
                                                     </SelectContent>

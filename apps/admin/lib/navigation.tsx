@@ -28,6 +28,7 @@ import {
   Briefcase,
   Package,
   FileText,
+  FileSpreadsheet,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -137,6 +138,12 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "كتالوج المنتجات",
     href: "/manager-products",
     icon: Package,
+  },
+  {
+    label: "إدخال منتجات جماعي",
+    href: "/manager-bulk-products",
+    icon: FileSpreadsheet,
+    status: "new",
   },
   // {
   //   label: "التصعيدات",
