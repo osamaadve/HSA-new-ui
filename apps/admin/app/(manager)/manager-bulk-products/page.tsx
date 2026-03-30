@@ -1,10 +1,10 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import {
     Plus, Trash2, Send, Package, FileSpreadsheet,
     Loader2, CheckCircle2, XCircle, AlertTriangle,
-    RotateCcw, ClipboardPaste, ChevronDown, X
+    RotateCcw, ClipboardPaste, ChevronDown, X, Copy
 } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -168,6 +168,7 @@ export default function ManagerBulkProductsPage() {
 
     // State
     const [categories, setCategories] = useState<ProductCategory[]>([])
+    const [existingProducts, setExistingProducts] = useState<{ name_ar: string; sku?: string }[]>([])
     const [loadingCategories, setLoadingCategories] = useState(true)
     const [rows, setRows] = useState<ProductRow[]>(() =>
         Array.from({ length: 5 }, () => createEmptyRow())
@@ -182,10 +183,78 @@ export default function ManagerBulkProductsPage() {
     const tableRef = useRef<HTMLDivElement>(null)
     const inputRefs = useRef<Map<string, HTMLInputElement | HTMLSelectElement>>(new Map())
 
+    // ─── Unsaved Changes Warning ──────────────────────────────
+
+    const hasUnsavedData = useMemo(() => {
+        return rows.some(r => !isRowEmpty(r) && r.status !== "success")
+    }, [rows])
+
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (hasUnsavedData) {
+                e.preventDefault()
+                e.returnValue = "لديك بيانات لم يتم إرسالها. هل أنت متأكد من مغادرة الصفحة؟"
+                return e.returnValue
+            }
+        }
+        window.addEventListener("beforeunload", handleBeforeUnload)
+        return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+    }, [hasUnsavedData])
+
+    // ─── Duplicate Detection ──────────────────────────────────
+
+    const duplicateMap = useMemo(() => {
+        const map = new Map<number, { type: "table" | "existing"; matchField: string }>()
+        const filledRows = rows.map((r, i) => ({ row: r, index: i })).filter(({ row }) => !isRowEmpty(row))
+
+        for (let i = 0; i < filledRows.length; i++) {
+            const { row, index } = filledRows[i]
+            const nameAr = row.name_ar.trim().toLowerCase()
+            const sku = row.sku.trim().toLowerCase()
+
+            // Check against existing products in database
+            if (nameAr) {
+                const existingMatch = existingProducts.find(
+                    p => p.name_ar.trim().toLowerCase() === nameAr
+                )
+                if (existingMatch) {
+                    map.set(index, { type: "existing", matchField: "name_ar" })
+                    continue
+                }
+            }
+            if (sku) {
+                const existingSkuMatch = existingProducts.find(
+                    p => p.sku && p.sku.trim().toLowerCase() === sku
+                )
+                if (existingSkuMatch) {
+                    map.set(index, { type: "existing", matchField: "sku" })
+                    continue
+                }
+            }
+
+            // Check against other rows in the same table
+            for (let j = 0; j < i; j++) {
+                const other = filledRows[j]
+                if (nameAr && other.row.name_ar.trim().toLowerCase() === nameAr) {
+                    map.set(index, { type: "table", matchField: "name_ar" })
+                    break
+                }
+                if (sku && other.row.sku.trim().toLowerCase() === sku) {
+                    map.set(index, { type: "table", matchField: "sku" })
+                    break
+                }
+            }
+        }
+        return map
+    }, [rows, existingProducts])
+
+    const duplicateCount = duplicateMap.size
+
     // ─── Data Fetching ────────────────────────────────────────
 
     useEffect(() => {
         fetchCategories()
+        fetchExistingProducts()
     }, [])
 
     const fetchCategories = async () => {
@@ -206,6 +275,24 @@ export default function ManagerBulkProductsPage() {
             })
         } finally {
             setLoadingCategories(false)
+        }
+    }
+
+    const fetchExistingProducts = async () => {
+        try {
+            const response = await fetch("/api/manager/products?limit=500")
+            if (!response.ok) return
+            const data = await response.json()
+            if (data.success && data.data) {
+                setExistingProducts(
+                    data.data.map((p: { name_ar: string; sku?: string }) => ({
+                        name_ar: p.name_ar,
+                        sku: p.sku,
+                    }))
+                )
+            }
+        } catch (error) {
+            console.error("Error fetching existing products:", error)
         }
     }
 
@@ -442,6 +529,15 @@ export default function ManagerBulkProductsPage() {
             return
         }
 
+        if (duplicateCount > 0) {
+            toast({
+                title: "توجد منتجات مكررة",
+                description: `${duplicateCount} منتج مكرر — قم بمراجعة الصفوف المميزة باللون البرتقالي وأزل التكرار قبل الإرسال`,
+                variant: "destructive",
+            })
+            return
+        }
+
         setIsSending(true)
         setSendProgress({ current: 0, total: validRows.length, success: 0, failed: 0 })
         setShowResultSummary(false)
@@ -601,6 +697,12 @@ export default function ManagerBulkProductsPage() {
                             <Badge variant="destructive" className="text-sm px-3 py-1.5 gap-1.5">
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 {filledRows.length - validFilledRows.length} غير مكتمل
+                            </Badge>
+                        )}
+                        {duplicateCount > 0 && (
+                            <Badge variant="destructive" className="bg-amber-500 hover:bg-amber-600 text-sm px-3 py-1.5 gap-1.5 text-white border-transparent">
+                                <Copy className="h-3.5 w-3.5" />
+                                {duplicateCount} مكرر
                             </Badge>
                         )}
                     </div>
@@ -818,7 +920,9 @@ export default function ManagerBulkProductsPage() {
                             </thead>
 
                             <tbody>
-                                {rows.map((row, rowIndex) => (
+                                {rows.map((row, rowIndex) => {
+                                    const dupInfo = duplicateMap.get(rowIndex)
+                                    return (
                                     <tr
                                         key={row.id}
                                         className={`
@@ -826,7 +930,8 @@ export default function ManagerBulkProductsPage() {
                                             ${row.status === "success" ? "bg-emerald-50/50 dark:bg-emerald-950/10" : ""}
                                             ${row.status === "error" ? "bg-red-50/50 dark:bg-red-950/10" : ""}
                                             ${row.status === "sending" ? "bg-blue-50/50 dark:bg-blue-950/10" : ""}
-                                            ${row.status === "pending" ? "hover:bg-muted/20" : ""}
+                                            ${dupInfo ? "bg-amber-50/60 dark:bg-amber-950/15" : ""}
+                                            ${row.status === "pending" && !dupInfo ? "hover:bg-muted/20" : ""}
                                         `}
                                     >
                                         {/* Row Number */}
@@ -846,9 +951,21 @@ export default function ManagerBulkProductsPage() {
 
                                         {/* Status Cell */}
                                         <td className="border-b border-l border-border/40 px-1 py-0 text-center w-10">
-                                            {row.status === "sending" && (
+                                            {dupInfo && row.status === "pending" ? (
+                                                <Tooltip>
+                                                    <TooltipTrigger>
+                                                        <Copy className="h-3.5 w-3.5 text-amber-500 mx-auto" />
+                                                    </TooltipTrigger>
+                                                    <TooltipContent side="left" className="max-w-[300px]">
+                                                        {dupInfo.type === "existing"
+                                                            ? `منتج مكرر — ${dupInfo.matchField === "sku" ? "رمز SKU" : "الاسم"} موجود مسبقاً في قاعدة البيانات`
+                                                            : `منتج مكرر — ${dupInfo.matchField === "sku" ? "رمز SKU" : "الاسم"} مكرر في الجدول`
+                                                        }
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            ) : row.status === "sending" ? (
                                                 <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500 mx-auto" />
-                                            )}
+                                            ) : null}
                                             {row.status === "success" && (
                                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 mx-auto" />
                                             )}
@@ -1083,7 +1200,8 @@ export default function ManagerBulkProductsPage() {
                                             )
                                         })}
                                     </tr>
-                                ))}
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>

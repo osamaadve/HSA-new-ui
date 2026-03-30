@@ -90,6 +90,7 @@ export function ManagerCreateProductModal({
 }: ManagerCreateProductModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [activeTab, setActiveTab] = useState("basic")
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema) as Resolver<FormValues>,
@@ -135,6 +136,60 @@ export function ManagerCreateProductModal({
     const onSubmit = async (values: FormValues) => {
         try {
             setLoading(true)
+
+            // 1. Check for Duplicate Name
+            const nameCheckRes = await fetch(`/api/manager/products?search=${encodeURIComponent(values.name_ar.trim())}&limit=10`)
+            if (nameCheckRes.ok) {
+                const checkData = await nameCheckRes.json()
+                if (checkData.success && checkData.data) {
+                    const isDuplicate = checkData.data.some((p: any) => 
+                        p.name_ar.trim().toLowerCase() === values.name_ar.trim().toLowerCase()
+                    )
+                    if (isDuplicate) {
+                        setLoading(false)
+                        setActiveTab("basic")
+                        form.setError("name_ar", {
+                            type: "manual",
+                            message: "يوجد منتج بنفس الاسم مسبقاً في كتالوج المنتجات"
+                        })
+                        toast({
+                            title: "الاسم مكرر",
+                            description: "لا يمكن إضافة منتج بنفس الاسم لمنتج موجود مسبقاً",
+                            variant: "destructive",
+                        })
+                        form.setFocus("name_ar")
+                        return
+                    }
+                }
+            }
+
+            // 2. Check for Duplicate SKU
+            if (values.sku && values.sku.trim()) {
+                const skuCheckRes = await fetch(`/api/manager/products?search=${encodeURIComponent(values.sku.trim())}&limit=10`)
+                if (skuCheckRes.ok) {
+                    const skuData = await skuCheckRes.json()
+                    if (skuData.success && skuData.data) {
+                        const isDuplicateSku = skuData.data.some((p: any) => 
+                            p.sku && p.sku.trim().toLowerCase() === values.sku!.trim().toLowerCase()
+                        )
+                        if (isDuplicateSku) {
+                            setLoading(false)
+                            setActiveTab("inventory")
+                            form.setError("sku", {
+                                type: "manual",
+                                message: "رمز SKU مستخدم مسبقاً لمنتج آخر"
+                            })
+                            toast({
+                                title: "الرمز مكرر",
+                                description: "يجب أن يكون رمز SKU فريداً لكل منتج",
+                                variant: "destructive",
+                            })
+                            form.setFocus("sku")
+                            return
+                        }
+                    }
+                }
+            }
 
             const payload = {
                 ...values,
@@ -186,7 +241,7 @@ export function ManagerCreateProductModal({
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)}>
                         <ScrollArea className="h-[60vh] pl-4">
-                            <Tabs defaultValue="basic" className="w-full">
+                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                                 <TabsList className="grid w-full grid-cols-4 mb-4">
                                     <TabsTrigger value="basic">أساسي</TabsTrigger>
                                     <TabsTrigger value="pricing">التسعير</TabsTrigger>
