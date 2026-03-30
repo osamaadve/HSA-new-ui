@@ -63,11 +63,11 @@ interface Template {
 // =====================================================
 
 const platformIcons: Record<string, { icon: typeof Phone; label: string; color: string }> = {
-  whatsapp: { icon: Phone, label: 'واتساب', color: 'text-green-600' },
-  messenger: { icon: MessageCircle, label: 'ماسنجر', color: 'text-blue-600' },
-  instagram: { icon: Instagram, label: 'انستغرام', color: 'text-pink-600' },
-  telegram: { icon: Send, label: 'تليجرام', color: 'text-sky-600' },
-  tiktok: { icon: Music2, label: 'تيك توك', color: 'text-gray-700' },
+  whatsapp: { icon: Phone, label: 'واتساب', color: 'text-success' },
+  messenger: { icon: MessageCircle, label: 'ماسنجر', color: 'text-primary' },
+  instagram: { icon: Instagram, label: 'انستغرام', color: 'text-primary' },
+  telegram: { icon: Send, label: 'تليجرام', color: 'text-primary' },
+  tiktok: { icon: Music2, label: 'تيك توك', color: 'text-foreground' },
 }
 
 const categoryIconMap: Record<string, typeof Hand> = {
@@ -80,12 +80,12 @@ const categoryIconMap: Record<string, typeof Hand> = {
 }
 
 const categoryColorMap: Record<string, string> = {
-  blue: 'bg-blue-100 text-blue-700 border-blue-200',
-  amber: 'bg-amber-100 text-amber-700 border-amber-200',
-  sky: 'bg-sky-100 text-sky-700 border-sky-200',
-  red: 'bg-red-100 text-red-700 border-red-200',
-  green: 'bg-green-100 text-green-700 border-green-200',
-  purple: 'bg-purple-100 text-purple-700 border-purple-200',
+  blue: 'bg-primary/10 text-primary border-primary/30',
+  amber: 'bg-warning/10 text-warning border-warning/30',
+  sky: 'bg-primary/10 text-primary border-primary/30',
+  red: 'bg-destructive/10 text-destructive border-destructive/30',
+  green: 'bg-success/10 text-success border-success/30',
+  purple: 'bg-primary/10 text-primary border-primary/30',
 }
 
 const ALL_PLATFORMS = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']
@@ -311,7 +311,7 @@ export default function TemplateManagementPage() {
             <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+            <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
               <FileText className="h-8 w-8 text-primary" />
               قوالب الردود
             </h1>
@@ -322,7 +322,7 @@ export default function TemplateManagementPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => { loadTemplates(); loadCategories() }}>
-            <RefreshCw className="h-4 w-4 ml-1.5" />
+            <RefreshCw className="h-4 w-4 ms-1.5" />
             تحديث
           </Button>
           <Button onClick={openCreateForm} className="gap-1.5">
@@ -344,7 +344,7 @@ export default function TemplateManagementPage() {
               <button
                 onClick={() => setSelectedCategoryId(null)}
                 className={cn(
-                  'w-full text-right px-3 py-2 rounded-md text-sm transition-colors flex items-center justify-between',
+                  'w-full text-end px-3 py-2 rounded-md text-sm transition-colors flex items-center justify-between',
                   !selectedCategoryId ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted'
                 )}
               >
@@ -358,7 +358,7 @@ export default function TemplateManagementPage() {
                     key={cat.id}
                     onClick={() => setSelectedCategoryId(cat.id === selectedCategoryId ? null : cat.id)}
                     className={cn(
-                      'w-full text-right px-3 py-2 rounded-md text-sm transition-colors flex items-center justify-between gap-2',
+                      'w-full text-end px-3 py-2 rounded-md text-sm transition-colors flex items-center justify-between gap-2',
                       selectedCategoryId === cat.id ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted'
                     )}
                   >
@@ -372,7 +372,7 @@ export default function TemplateManagementPage() {
               })}
               <button
                 onClick={() => setCatFormOpen(true)}
-                className="w-full text-right px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors flex items-center gap-1.5"
+                className="w-full text-end px-3 py-2 rounded-md text-sm text-muted-foreground hover:bg-muted transition-colors flex items-center gap-1.5"
               >
                 <Plus className="h-3.5 w-3.5" />
                 فئة جديدة
@@ -385,12 +385,12 @@ export default function TemplateManagementPage() {
         <div className="flex-1 space-y-4">
           {/* Search */}
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="بحث بالاسم، المحتوى، الاختصار أو الوسم..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="pr-10"
+              className="pe-10"
             />
           </div>
 
@@ -437,10 +437,10 @@ export default function TemplateManagementPage() {
             <div className="space-y-3">
               {templates.map(tpl => {
                 const CatIcon = tpl.category_icon ? categoryIconMap[tpl.category_icon] : null
-                const colorClass = tpl.category_color ? categoryColorMap[tpl.category_color] : 'bg-gray-100 text-gray-700 border-gray-200'
+                const colorClass = tpl.category_color ? categoryColorMap[tpl.category_color] : 'bg-muted text-foreground border-border'
 
                 return (
-                  <Card key={tpl.id} className="hover:shadow-md transition-shadow">
+                  <Card key={tpl.id} className="hover:shadow-card-soft transition-shadow">
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex items-center gap-2">
@@ -497,7 +497,7 @@ export default function TemplateManagementPage() {
                             <div className="flex items-center gap-1">
                               {tpl.tags.slice(0, 3).map(tag => (
                                 <Badge key={tag} variant="secondary" className="text-[10px] px-1.5">
-                                  <Hash className="h-2.5 w-2.5 ml-0.5" />{tag}
+                                  <Hash className="h-2.5 w-2.5 ms-0.5" />{tag}
                                 </Badge>
                               ))}
                             </div>

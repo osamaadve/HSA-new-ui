@@ -49,7 +49,7 @@ export function CustomerGuide() {
               </div>
 
               {/* Layer 2 */}
-              <div className="flex gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20">
+              <div className="flex gap-3 p-3 rounded-lg bg-primary/10 dark:bg-primary/30">
                 <div className="shrink-0 mt-0.5">
                   <ContactTierBadge tier="recognized" />
                 </div>
@@ -66,7 +66,7 @@ export function CustomerGuide() {
               </div>
 
               {/* Layer 3 */}
-              <div className="flex gap-3 p-3 rounded-lg bg-green-50 dark:bg-green-950/20">
+              <div className="flex gap-3 p-3 rounded-lg bg-success/10 dark:bg-success/30">
                 <div className="shrink-0 mt-0.5">
                   <ContactTierBadge tier="authenticated" />
                 </div>

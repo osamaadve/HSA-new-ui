@@ -97,12 +97,12 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
     const getContentAlignment = () => {
         switch (layout.variant) {
             case 'left-aligned':
-                return 'text-right items-end'
+                return 'text-end items-end'
             case 'right-aligned':
-                return 'text-left items-start'
+                return 'text-start items-start'
             case 'split-image-right':
             case 'split-image-left':
-                return 'text-right'
+                return 'text-end'
             default:
                 return 'text-center items-center'
         }
@@ -129,7 +129,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                 className={`lp-cta-btn inline-block rounded-full font-bold transition-all ${sizeClass}`}
                 style={baseStyles}
             >
-                {cta.icon && <span className="ml-2">{cta.icon}</span>}
+                {cta.icon && <span className="ms-2">{cta.icon}</span>}
                 {cta.text}
             </a>
         )
@@ -291,7 +291,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                             <OptimizedImage
                                 src={content.media.url}
                                 alt={content.media.alt || ''}
-                                className="w-full rounded-2xl shadow-2xl lp-animate"
+                                className="w-full rounded-2xl shadow-elevated lp-animate"
                                 fill
                                 objectFit="cover"
                                 style={{ aspectRatio: '4/3' }}
@@ -306,7 +306,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                             <OptimizedImage
                                 src={content.media.url}
                                 alt={content.media.alt || ''}
-                                className="w-full rounded-2xl shadow-2xl lp-animate"
+                                className="w-full rounded-2xl shadow-elevated lp-animate"
                                 fill
                                 objectFit="cover"
                                 style={{ aspectRatio: '4/3' }}

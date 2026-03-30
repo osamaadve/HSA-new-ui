@@ -55,9 +55,9 @@ const ProductsTab = lazy(() => import("@/components/tenants/tabs/products-tab").
 // Loading skeleton for tab content
 const TabLoadingSkeleton = () => (
     <div className="space-y-4">
-        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
-        <div className="h-32 bg-muted animate-pulse rounded" />
-        <div className="h-32 bg-muted animate-pulse rounded" />
+        <div className="h-8 w-48 skeleton" />
+        <div className="h-32 skeleton" />
+        <div className="h-32 skeleton" />
     </div>
 )
 
@@ -158,12 +158,12 @@ export default function TenantDetailPage() {
                 <div className="mb-6">
                     <div className="flex items-center justify-between">
                         <div className="space-y-2">
-                            <div className="h-8 w-64 bg-muted animate-pulse rounded-lg" />
-                            <div className="h-4 w-48 bg-muted animate-pulse rounded" />
+                            <div className="h-8 w-64 skeleton" />
+                            <div className="h-4 w-48 skeleton" />
                         </div>
                         <div className="flex gap-2">
-                            <div className="h-9 w-24 bg-muted animate-pulse rounded-md" />
-                            <div className="h-9 w-24 bg-muted animate-pulse rounded-md" />
+                            <div className="h-9 w-24 skeleton" />
+                            <div className="h-9 w-24 skeleton" />
                         </div>
                     </div>
                 </div>
@@ -173,11 +173,11 @@ export default function TenantDetailPage() {
                     {[1, 2, 3].map(i => (
                         <Card key={i}>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <div className="h-4 w-20 bg-muted animate-pulse rounded" />
-                                <div className="h-4 w-4 bg-muted animate-pulse rounded" />
+                                <div className="h-4 w-20 skeleton" />
+                                <div className="h-4 w-4 skeleton" />
                             </CardHeader>
                             <CardContent>
-                                <div className="h-7 w-16 bg-muted animate-pulse rounded" />
+                                <div className="h-7 w-16 skeleton" />
                             </CardContent>
                         </Card>
                     ))}
@@ -188,14 +188,14 @@ export default function TenantDetailPage() {
                     {/* Sidebar skeleton */}
                     <div className="hidden md:flex flex-col gap-1.5 w-56 flex-shrink-0 rounded-lg border p-3">
                         {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-                            <div key={i} className="h-9 bg-muted animate-pulse rounded-md" style={{ animationDelay: `${i * 75}ms` }} />
+                            <div key={i} className="h-9 skeleton" style={{ animationDelay: `${i * 75}ms` }} />
                         ))}
                     </div>
                     {/* Content skeleton */}
                     <div className="flex-1 min-w-0 space-y-4">
-                        <div className="h-10 w-56 bg-muted animate-pulse rounded-lg" />
-                        <div className="h-40 bg-muted animate-pulse rounded-lg" />
-                        <div className="h-40 bg-muted animate-pulse rounded-lg" />
+                        <div className="h-10 w-56 skeleton" />
+                        <div className="h-40 skeleton" />
+                        <div className="h-40 skeleton" />
                     </div>
                 </div>
             </div>
@@ -213,7 +213,7 @@ export default function TenantDetailPage() {
                     <p className="text-sm text-muted-foreground">لم يتم العثور على المستأجر المطلوب أو تم حذفه</p>
                 </div>
                 <Button variant="outline" onClick={() => router.push("/tenants")}>
-                    <ArrowLeft className="ml-2 h-4 w-4" />
+                    <ArrowLeft className="ms-2 h-4 w-4" />
                     العودة للمستأجرين
                 </Button>
             </div>
@@ -477,7 +477,7 @@ export default function TenantDetailPage() {
             <div className="mb-6">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold">{tenant.name}</h1>
+                        <h1 className="text-3xl font-heading font-bold">{tenant.name}</h1>
                         <p className="text-muted-foreground">{tenant.subdomain}.{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -488,14 +488,14 @@ export default function TenantDetailPage() {
 
             {/* Limited Access Message */}
             {showLimitedAccessMessage && (
-                <div className="mb-4 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <div className="mb-4 p-4 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-lg">
                     <div className="flex items-start gap-3">
-                        <Shield className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                        <Shield className="h-5 w-5 text-warning dark:text-warning flex-shrink-0 mt-0.5" />
                         <div>
-                            <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                            <p className="text-sm font-medium text-warning dark:text-warning">
                                 صلاحيات محدودة
                             </p>
-                            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                            <p className="text-sm text-warning dark:text-warning mt-1">
                                 لديك وصول محدود لإعدادات المستأجر. للوصول إلى المزيد من الإعدادات، يرجى التواصل مع مسؤول النظام.
                             </p>
                         </div>

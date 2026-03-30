@@ -273,19 +273,19 @@ export function TikTokConfigDialog({
                             <div className="flex items-center gap-2">
                                 <span className="text-sm">حالة الاتصال:</span>
                                 {connectionStatus === "connected" && (
-                                    <Badge variant="outline" className="text-green-600 border-green-600">
-                                        <CheckCircle className="h-3 w-3 ml-1" />
+                                    <Badge variant="outline" className="text-success border-success">
+                                        <CheckCircle className="h-3 w-3 ms-1" />
                                         متصل
                                     </Badge>
                                 )}
                                 {connectionStatus === "error" && (
-                                    <Badge variant="outline" className="text-red-600 border-red-600">
-                                        <XCircle className="h-3 w-3 ml-1" />
+                                    <Badge variant="outline" className="text-destructive border-destructive">
+                                        <XCircle className="h-3 w-3 ms-1" />
                                         غير متصل
                                     </Badge>
                                 )}
                                 {connectionStatus === "unknown" && (
-                                    <Badge variant="outline" className="text-gray-500">
+                                    <Badge variant="outline" className="text-muted-foreground">
                                         غير معروف
                                     </Badge>
                                 )}
@@ -355,7 +355,7 @@ export function TikTokConfigDialog({
                                     className="w-full"
                                     onClick={handleStartOAuth}
                                 >
-                                    <ExternalLink className="h-4 w-4 ml-2" />
+                                    <ExternalLink className="h-4 w-4 ms-2" />
                                     ربط حساب TikTok
                                 </Button>
                             )}
@@ -363,7 +363,7 @@ export function TikTokConfigDialog({
                             {/* Access Token Status */}
                             {config.config.access_token && (
                                 <Alert>
-                                    <CheckCircle className="h-4 w-4 text-green-600" />
+                                    <CheckCircle className="h-4 w-4 text-success" />
                                     <AlertDescription>
                                         تم ربط الحساب بنجاح
                                         {config.config.token_expires_at && (
@@ -379,9 +379,9 @@ export function TikTokConfigDialog({
                             <div className="flex gap-2 pt-4">
                                 <Button onClick={handleSave} disabled={saving} className="flex-1">
                                     {saving ? (
-                                        <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                        <Loader2 className="h-4 w-4 animate-spin ms-2" />
                                     ) : (
-                                        <Save className="h-4 w-4 ml-2" />
+                                        <Save className="h-4 w-4 ms-2" />
                                     )}
                                     حفظ
                                 </Button>
@@ -430,7 +430,7 @@ export function TikTokConfigDialog({
                                     <p className="text-sm text-muted-foreground">
                                         أضف الصلاحيات التالية لتطبيقك:
                                     </p>
-                                    <ul className="text-sm text-muted-foreground list-disc list-inside mr-4">
+                                    <ul className="text-sm text-muted-foreground list-disc list-inside me-4">
                                         <li>user.info.basic</li>
                                         <li>user.info.profile</li>
                                         <li>video.list</li>

@@ -546,7 +546,7 @@ export default function TeamsPage() {
                           onClick={copyFromTenant}
                           disabled={copyingFromTenant}
                         >
-                          <Copy className="ml-1 h-3 w-3" />
+                          <Copy className="ms-1 h-3 w-3" />
                           نسخ من المستأجر
                         </Button>
                       )}
@@ -644,7 +644,7 @@ export default function TeamsPage() {
                 <div className="border rounded-lg p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-orange-500" />
+                      <Calendar className="h-4 w-4 text-warning" />
                       <Label>عطلات الفريق الإضافية</Label>
                     </div>
                     <Badge variant="outline">{createForm.holidays.length} عطلة</Badge>
@@ -665,7 +665,7 @@ export default function TeamsPage() {
                       className="flex-1 min-w-[150px] h-9"
                     />
                     <Button type="button" variant="secondary" size="sm" onClick={addTeamHoliday}>
-                      <Plus className="ml-1 h-3 w-3" />
+                      <Plus className="ms-1 h-3 w-3" />
                       إضافة
                     </Button>
                   </div>
@@ -761,7 +761,7 @@ export default function TeamsPage() {
 
         {/* Bulk Actions */}
         {selectedTeams.size > 0 && (
-          <Card className="border-l-4 border-l-blue-500">
+          <Card className="border-s-4 border-s-primary">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">

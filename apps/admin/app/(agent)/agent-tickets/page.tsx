@@ -92,7 +92,7 @@ export default function AgentTicketsPage() {
                         .map((t) => [t.priority?.name.toLowerCase(), {
                             value: t.priority?.name.toLowerCase() || '',
                             label: t.priority?.name || '',
-                            color: t.priority?.color || 'bg-slate-500'
+                            color: t.priority?.color || 'bg-muted-foreground/40'
                         }])
                 ).values()
             )
@@ -150,7 +150,7 @@ export default function AgentTicketsPage() {
     if (loading) {
         return (
             <div className="flex justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                <div className="spinner" />
             </div>
         )
     }
@@ -160,11 +160,11 @@ export default function AgentTicketsPage() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">تذاكري</h1>
+                    <h1 className="text-3xl font-heading font-bold">تذاكري</h1>
                     <p className="text-muted-foreground">التذاكر المعينة لك</p>
                 </div>
                 <Button variant="outline" onClick={loadTickets}>
-                    <RefreshCw className="ml-2 h-4 w-4" />
+                    <RefreshCw className="ms-2 h-4 w-4" />
                     تحديث
                 </Button>
             </div>
@@ -175,12 +175,12 @@ export default function AgentTicketsPage() {
                     <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
                         {/* Search */}
                         <div className="relative flex-1">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث في التذاكر..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                                className="pe-10"
                             />
                         </div>
 
@@ -190,11 +190,11 @@ export default function AgentTicketsPage() {
                                 selectedStatuses={selectedStatuses}
                                 onStatusChange={setSelectedStatuses}
                                 statusOptions={[
-                                    { value: 'open', label: 'مفتوحة', color: 'bg-blue-500' },
-                                    { value: 'in_progress', label: 'قيد المعالجة', color: 'bg-amber-500' },
-                                    { value: 'pending', label: 'معلقة', color: 'bg-orange-500' },
-                                    { value: 'resolved', label: 'محلولة', color: 'bg-emerald-500' },
-                                    { value: 'closed', label: 'مغلقة', color: 'bg-slate-500' },
+                                    { value: 'open', label: 'مفتوحة', color: 'bg-primary' },
+                                    { value: 'in_progress', label: 'قيد المعالجة', color: 'bg-warning' },
+                                    { value: 'pending', label: 'معلقة', color: 'bg-warning' },
+                                    { value: 'resolved', label: 'محلولة', color: 'bg-success' },
+                                    { value: 'closed', label: 'مغلقة', color: 'bg-muted-foreground/40' },
                                 ]}
                                 selectedPriorities={selectedPriorities}
                                 onPriorityChange={setSelectedPriorities}
@@ -236,7 +236,7 @@ export default function AgentTicketsPage() {
                     {filteredTickets.map((ticket) => (
                         <Card
                             key={ticket.id}
-                            className="cursor-pointer transition-shadow hover:shadow-md"
+                            className="cursor-pointer transition-shadow hover:shadow-card-soft"
                             onClick={() => router.push(`/agent-tickets/${ticket.id}`)}
                         >
                             <CardContent className="p-4">

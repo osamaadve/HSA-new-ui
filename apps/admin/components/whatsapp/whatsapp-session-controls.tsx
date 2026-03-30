@@ -101,9 +101,9 @@ export function WhatsAppSessionControls({
                     disabled={isLoading || !canStart}
                 >
                     {actionLoading === "start" ? (
-                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     ) : (
-                        <Play className="h-4 w-4 ml-2" />
+                        <Play className="h-4 w-4 ms-2" />
                     )}
                     بدء الجلسة
                 </Button>
@@ -116,9 +116,9 @@ export function WhatsAppSessionControls({
                     disabled={isLoading || !canStop}
                 >
                     {actionLoading === "stop" ? (
-                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     ) : (
-                        <Square className="h-4 w-4 ml-2" />
+                        <Square className="h-4 w-4 ms-2" />
                     )}
                     إيقاف
                 </Button>
@@ -131,9 +131,9 @@ export function WhatsAppSessionControls({
                     disabled={isLoading || !canRestart}
                 >
                     {actionLoading === "restart" ? (
-                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     ) : (
-                        <RefreshCw className="h-4 w-4 ml-2" />
+                        <RefreshCw className="h-4 w-4 ms-2" />
                     )}
                     إعادة تشغيل
                 </Button>
@@ -146,9 +146,9 @@ export function WhatsAppSessionControls({
                     disabled={isLoading}
                 >
                     {actionLoading === "delete" ? (
-                        <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                     ) : (
-                        <Trash2 className="h-4 w-4 ml-2" />
+                        <Trash2 className="h-4 w-4 ms-2" />
                     )}
                     حذف الجلسة
                 </Button>

@@ -160,7 +160,7 @@ export function InstagramConfigDialog({
             <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <Instagram className="h-5 w-5 text-pink-600" />
+                        <Instagram className="h-5 w-5 text-primary" />
                         إعدادات إنستغرام
                     </DialogTitle>
                     <DialogDescription>
@@ -196,13 +196,13 @@ export function InstagramConfigDialog({
                                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                                     <span className="text-sm font-medium">حالة التكامل:</span>
                                     {config.is_enabled && config.config.instagram_business_account_id ? (
-                                        <Badge variant="default" className="bg-gradient-to-r from-purple-500 to-pink-500">
-                                            <CheckCircle className="h-3 w-3 ml-1" />
+                                        <Badge variant="default" className="bg-gradient-to-r from-primary to-primary">
+                                            <CheckCircle className="h-3 w-3 ms-1" />
                                             مكون
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             غير مكون
                                         </Badge>
                                     )}
@@ -306,7 +306,7 @@ export function InstagramConfigDialog({
                                 </div>
 
                                 <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                     حفظ الإعدادات
                                 </Button>
                             </div>
@@ -395,7 +395,7 @@ export function InstagramConfigDialog({
                             </Alert>
 
                             <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                 حفظ الإعدادات
                             </Button>
                         </div>
@@ -453,7 +453,7 @@ export function InstagramConfigDialog({
                                                 href="https://developers.facebook.com"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-pink-600 hover:underline inline-flex items-center gap-1"
+                                                className="text-primary hover:underline inline-flex items-center gap-1"
                                             >
                                                 Meta Developer Console
                                                 <ExternalLink className="h-3 w-3" />
@@ -489,20 +489,20 @@ export function InstagramConfigDialog({
 
                         {/* Status */}
                         {config.config.instagram_business_account_id && (
-                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
-                                <CheckCircle className="h-5 w-5 text-pink-500" />
+                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-gradient-to-r from-primary/10 to-primary/10 dark:from-primary/20 dark:to-primary/20">
+                                <CheckCircle className="h-5 w-5 text-primary" />
                                 <div>
-                                    <p className="font-medium text-pink-900 dark:text-pink-100">الحساب مربوط</p>
-                                    <p className="text-sm text-pink-700 dark:text-pink-300" dir="ltr">
+                                    <p className="font-medium text-primary dark:text-primary">الحساب مربوط</p>
+                                    <p className="text-sm text-primary dark:text-primary" dir="ltr">
                                         IG Account ID: {config.config.instagram_business_account_id}
                                     </p>
                                     {config.config.facebook_page_id && (
-                                        <p className="text-sm text-pink-700 dark:text-pink-300" dir="ltr">
+                                        <p className="text-sm text-primary dark:text-primary" dir="ltr">
                                             FB Page ID: {config.config.facebook_page_id}
                                         </p>
                                     )}
                                     {config.config.account_name && (
-                                        <p className="text-sm text-pink-700 dark:text-pink-300">
+                                        <p className="text-sm text-primary dark:text-primary">
                                             {config.config.account_name}
                                         </p>
                                     )}

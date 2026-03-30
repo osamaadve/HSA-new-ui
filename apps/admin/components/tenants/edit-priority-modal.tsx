@@ -204,7 +204,7 @@ export function EditPriorityModal({
                                         {dependencies.category_count > 0 && (
                                             <li>
                                                 {dependencies.category_count} فئة
-                                                <span className="text-muted-foreground mr-1">
+                                                <span className="text-muted-foreground me-1">
                                                     (مثل: {dependencies.categories.slice(0, 3).map(c => c.name).join("، ")})
                                                 </span>
                                             </li>
@@ -306,7 +306,7 @@ export function EditPriorityModal({
                                             onCheckedChange={field.onChange}
                                         />
                                     </FormControl>
-                                    <div className="space-y-1 leading-none mr-2">
+                                    <div className="space-y-1 leading-none me-2">
                                         <FormLabel>تعيين كأولوية افتراضية</FormLabel>
                                         <FormDescription>
                                             التذاكر الجديدة ستستخدم هذه الأولوية افتراضياً

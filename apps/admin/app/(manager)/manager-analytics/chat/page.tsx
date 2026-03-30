@@ -68,28 +68,28 @@ export default function ChatAnalyticsPage() {
       value: analytics?.total_sessions ?? 0,
       icon: MessageSquare,
       description: `آخر ${dateRange} يوم`,
-      color: "text-blue-500",
+      color: "text-primary",
     },
     {
       title: "إجمالي الرسائل",
       value: analytics?.total_messages ?? 0,
       icon: Users,
       description: `معدل ${analytics?.avg_messages_per_session ?? 0} لكل محادثة`,
-      color: "text-green-500",
+      color: "text-success",
     },
     {
       title: "معدل الحل بالذكاء الاصطناعي",
       value: `${analytics?.resolution_rate ?? 0}%`,
       icon: TrendingUp,
       description: `${analytics?.ai_resolved ?? 0} محادثة بدون تحويل`,
-      color: "text-purple-500",
+      color: "text-primary",
     },
     {
       title: "طلبات التحويل للموظف",
       value: analytics?.handoff_count ?? 0,
       icon: Clock,
       description: "محادثات تم تحويلها لموظف",
-      color: "text-orange-500",
+      color: "text-warning",
     },
   ]
 
@@ -128,7 +128,7 @@ export default function ChatAnalyticsPage() {
             </select>
           </div>
           <Button variant="outline" size="sm" onClick={fetchAnalytics}>
-            <RefreshCw className="h-4 w-4 ml-1" />
+            <RefreshCw className="h-4 w-4 ms-1" />
             تحديث
           </Button>
         </div>
@@ -164,7 +164,7 @@ export default function ChatAnalyticsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-right py-2 font-medium">التاريخ</th>
+                    <th className="text-end py-2 font-medium">التاريخ</th>
                     <th className="text-center py-2 font-medium">المحادثات</th>
                     <th className="text-center py-2 font-medium">الرسائل</th>
                   </tr>

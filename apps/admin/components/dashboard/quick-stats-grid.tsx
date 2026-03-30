@@ -46,24 +46,24 @@ interface StatCardProps {
 
 function StatCard({ title, value, change, icon, variant = 'default', suffix }: StatCardProps) {
     const variants = {
-        default: 'from-blue-500/10 to-transparent border-blue-200/50 dark:border-blue-800/50',
-        warning: 'from-amber-500/10 to-transparent border-amber-200/50 dark:border-amber-800/50',
-        danger: 'from-red-500/10 to-transparent border-red-200/50 dark:border-red-800/50',
-        success: 'from-emerald-500/10 to-transparent border-emerald-200/50 dark:border-emerald-800/50'
+        default: 'from-primary/10 to-transparent border-primary/30 dark:border-primary/50',
+        warning: 'from-warning/10 to-transparent border-warning/30 dark:border-warning/50',
+        danger: 'from-destructive/10 to-transparent border-destructive/30 dark:border-destructive/50',
+        success: 'from-success/10 to-transparent border-success/30 dark:border-success/50'
     }
 
     const iconColors = {
-        default: 'text-blue-500/70',
-        warning: 'text-amber-500/70',
-        danger: 'text-red-500/70',
-        success: 'text-emerald-500/70'
+        default: 'text-primary/70',
+        warning: 'text-warning/70',
+        danger: 'text-destructive/70',
+        success: 'text-success/70'
     }
 
     const valueColors = {
-        default: 'text-blue-600 dark:text-blue-400',
-        warning: 'text-amber-600 dark:text-amber-400',
-        danger: 'text-red-600 dark:text-red-400',
-        success: 'text-emerald-600 dark:text-emerald-400'
+        default: 'text-primary dark:text-primary',
+        warning: 'text-warning dark:text-warning',
+        danger: 'text-destructive dark:text-destructive',
+        success: 'text-success dark:text-success'
     }
 
     return (
@@ -83,7 +83,7 @@ function StatCard({ title, value, change, icon, variant = 'default', suffix }: S
                         {change !== undefined && change !== null && (
                             <div className={cn(
                                 "flex items-center gap-1 text-xs font-medium",
-                                change > 0 ? "text-emerald-600" : change < 0 ? "text-red-600" : "text-muted-foreground"
+                                change > 0 ? "text-success" : change < 0 ? "text-destructive" : "text-muted-foreground"
                             )}>
                                 {change > 0 ? (
                                     <TrendingUp className="h-3 w-3" />

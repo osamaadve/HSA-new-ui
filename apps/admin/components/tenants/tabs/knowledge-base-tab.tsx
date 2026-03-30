@@ -189,11 +189,11 @@ export function KnowledgeBaseTab({ tenant }: KnowledgeBaseTabProps) {
                         </div>
                         <div className="flex gap-2">
                             <Button variant="outline">
-                                <RefreshCw className="ml-2 h-4 w-4" />
+                                <RefreshCw className="ms-2 h-4 w-4" />
                                 إعادة فهرسة الكل
                             </Button>
                             <Button>
-                                <Upload className="ml-2 h-4 w-4" />
+                                <Upload className="ms-2 h-4 w-4" />
                                 رفع مستند
                             </Button>
                         </div>

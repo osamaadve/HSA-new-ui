@@ -8,6 +8,7 @@ import { useBranding } from '@/lib/branding/branding-context'
 import { UserMenu } from '@/components/auth/user-menu'
 import { Badge } from '@/components/ui/badge'
 import { NotificationBell } from '@/components/realtime/notification-bell'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 
 interface ManagerShellProps {
   children: React.ReactNode
@@ -32,7 +33,7 @@ export function ManagerShell({ children }: ManagerShellProps) {
               branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
             }`}>
               <MobileSidebar items={navigation} activeHref={pathname} />
-              <div className={branding.default_direction === 'rtl' ? 'text-right' : 'text-left'}>
+              <div className={branding.default_direction === 'rtl' ? 'text-end' : 'text-start'}>
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>
               </div>
@@ -46,6 +47,7 @@ export function ManagerShell({ children }: ManagerShellProps) {
               </div>
               <div className="flex items-center gap-4">
                 <NotificationBell />
+                <ThemeToggle />
                 <UserMenu />
               </div>
             </div>
@@ -71,7 +73,7 @@ export function ManagerShell({ children }: ManagerShellProps) {
           <div className="flex flex-1 flex-col">
             <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
               <MobileSidebar items={navigation} activeHref={pathname} />
-              <div className="text-left">
+              <div className="text-start">
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>
               </div>
@@ -85,6 +87,7 @@ export function ManagerShell({ children }: ManagerShellProps) {
               </div>
               <div className="flex items-center gap-4">
                 <NotificationBell />
+                <ThemeToggle />
                 <UserMenu />
               </div>
             </div>

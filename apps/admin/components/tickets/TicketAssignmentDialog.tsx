@@ -96,8 +96,8 @@ export function TicketAssignmentDialog({
     const getLoadColor = (current: number, max: number) => {
         const usage = (current / max) * 100
         if (usage >= 90) return 'text-destructive'
-        if (usage >= 70) return 'text-amber-500'
-        return 'text-emerald-500'
+        if (usage >= 70) return 'text-warning'
+        return 'text-success'
     }
 
     return (
@@ -112,10 +112,10 @@ export function TicketAssignmentDialog({
 
                 <div className="space-y-4 py-4">
                     <div className="relative">
-                        <Search className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Search className="absolute end-3 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input
                             placeholder="بحث عن موظف..."
-                            className="pr-9"
+                            className="pe-9"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -172,7 +172,7 @@ export function TicketAssignmentDialog({
                                             </div>
 
                                             {agent.stats && (
-                                                <div className="text-right">
+                                                <div className="text-end">
                                                     <div className={cn("text-xs font-medium", getLoadColor(agent.stats.current_load, agent.stats.max_load))}>
                                                         {agent.stats.current_load} / {agent.stats.max_load}
                                                     </div>
@@ -206,7 +206,7 @@ export function TicketAssignmentDialog({
                         onClick={handleAssign}
                         disabled={!selectedAgentId || assigning}
                     >
-                        {assigning && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        {assigning && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                         تأكيد التعيين
                     </Button>
                 </DialogFooter>

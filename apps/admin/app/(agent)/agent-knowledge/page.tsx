@@ -78,7 +78,7 @@ export default function AgentKnowledgePage() {
     if (loading) {
         return (
             <div className="flex justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                <div className="spinner" />
             </div>
         )
     }
@@ -87,19 +87,19 @@ export default function AgentKnowledgePage() {
         <div className="space-y-6">
             {/* Header */}
             <div>
-                <h1 className="text-3xl font-bold">قاعدة المعرفة</h1>
+                <h1 className="text-3xl font-heading font-bold">قاعدة المعرفة</h1>
                 <p className="text-muted-foreground">ابحث عن المقالات والحلول</p>
             </div>
 
             {/* Search */}
             <form onSubmit={handleSearch} className="flex gap-4">
                 <div className="relative flex-1">
-                    <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className="absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         placeholder="ابحث في قاعدة المعرفة..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pr-10"
+                        className="pe-10"
                     />
                 </div>
                 <Button type="submit">بحث</Button>

@@ -21,13 +21,13 @@ export function TicketPriorityBadge({ priority }: TicketPriorityBadgeProps) {
             label: "Medium",
             icon: <Minus className="h-3 w-3" />,
             variant: "default",
-            className: "bg-blue-500 hover:bg-blue-600",
+            className: "bg-primary hover:bg-primary/90",
         },
         high: {
             label: "High",
             icon: <ArrowUp className="h-3 w-3" />,
             variant: "default",
-            className: "bg-orange-500 hover:bg-orange-600",
+            className: "bg-warning hover:bg-warning",
         },
         urgent: {
             label: "Urgent",

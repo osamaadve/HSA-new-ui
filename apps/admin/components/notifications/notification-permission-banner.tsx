@@ -45,36 +45,36 @@ export function NotificationPermissionBanner() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 max-w-sm 
+    <div className="fixed bottom-6 end-6 z-50 max-w-sm 
       animate-in slide-in-from-bottom-6 fade-in duration-500">
       
       {/* Glassmorphism card */}
       <div className="relative overflow-hidden rounded-2xl 
         bg-gradient-to-br from-card/95 via-card/90 to-card/95
         backdrop-blur-xl border border-border/50
-        shadow-2xl shadow-black/10
+        shadow-elevated shadow-black/10
         dark:shadow-black/30">
         
         {/* Gradient accent line */}
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-purple-500 to-pink-500" />
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-primary/50 to-primary/20" />
         
         {/* Decorative blur circles */}
-        <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
-        <div className="absolute -bottom-10 -left-10 h-24 w-24 rounded-full bg-purple-500/10 blur-2xl" />
+        <div className="absolute -top-10 -end-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
+        <div className="absolute -bottom-10 -start-10 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
         
         <div className="relative p-5">
           <div className="flex items-start gap-4">
             {/* Animated icon container */}
             <div className="relative flex-shrink-0">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-purple-600 
-                flex items-center justify-center shadow-lg shadow-primary/25">
-                <Bell className="h-6 w-6 text-white" />
+              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-primary/60 
+                flex items-center justify-center shadow-card-soft shadow-primary/25">
+                <Bell className="h-6 w-6 text-primary-foreground" />
               </div>
-              <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full 
-                bg-gradient-to-br from-yellow-400 to-orange-500
-                flex items-center justify-center shadow-lg animate-bounce"
+              <div className="absolute -top-1 -end-1 h-5 w-5 rounded-full 
+                bg-gradient-to-br from-primary/80 to-primary/40
+                flex items-center justify-center shadow-card-soft animate-bounce"
                 style={{ animationDuration: '2s' }}>
-                <Sparkles className="h-3 w-3 text-white" />
+                <Sparkles className="h-3 w-3 text-primary-foreground" />
               </div>
             </div>
             
@@ -90,8 +90,8 @@ export function NotificationPermissionBanner() {
                 <Button 
                   size="sm" 
                   onClick={handleRequestPermission}
-                  className="bg-gradient-to-r from-primary to-purple-600 hover:opacity-90 
-                    shadow-lg shadow-primary/25 gap-2"
+                  className="bg-gradient-to-r from-primary to-primary/80 hover:opacity-90 
+                    shadow-card-soft shadow-primary/25 gap-2"
                 >
                   <Bell className="h-4 w-4" />
                   تفعيل الآن

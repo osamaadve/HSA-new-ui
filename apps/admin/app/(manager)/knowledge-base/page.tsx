@@ -70,11 +70,11 @@ export default function KnowledgeBasePage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={fetchArticles}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 me-2" />
             Refresh
           </Button>
           <Button onClick={() => setShowUpload(true)}>
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="h-4 w-4 me-2" />
             Upload Document
           </Button>
         </div>
@@ -83,12 +83,12 @@ export default function KnowledgeBasePage() {
       {/* Search */}
       <div className="mb-6">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search articles..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10"
+            className="ps-10"
           />
         </div>
       </div>
@@ -107,7 +107,7 @@ export default function KnowledgeBasePage() {
               Upload your first document to get started with AI-powered support
             </p>
             <Button onClick={() => setShowUpload(true)}>
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="h-4 w-4 me-2" />
               Upload Document
             </Button>
           </CardContent>
@@ -123,7 +123,7 @@ export default function KnowledgeBasePage() {
                       {article.title}
                     </CardTitle>
                     {article.is_processing && (
-                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground flex-shrink-0 ml-2" />
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground flex-shrink-0 ms-2" />
                     )}
                   </div>
                 </CardHeader>

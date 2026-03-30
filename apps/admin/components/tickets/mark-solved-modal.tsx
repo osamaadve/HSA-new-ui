@@ -79,7 +79,7 @@ export function MarkSolvedModal({
                 <div className="space-y-4 py-4">
                     <div>
                         <label className="block text-sm font-medium mb-2">
-                            ملخص الحل <span className="text-red-500">*</span>
+                            ملخص الحل <span className="text-destructive">*</span>
                         </label>
                         <Textarea
                             value={solutionSummary}
@@ -89,14 +89,14 @@ export function MarkSolvedModal({
                             className="resize-none"
                             required
                         />
-                        <p className="text-xs text-gray-600 mt-2">
+                        <p className="text-xs text-muted-foreground mt-2">
                             يجب كتابة 30 حرف على الأقل ({solutionSummary.length}/30)
                         </p>
                     </div>
 
-                    <div className="bg-blue-50 border border-blue-200 rounded-md p-3 text-sm">
-                        <p className="font-semibold text-blue-900 mb-1">💡 نصيحة:</p>
-                        <p className="text-blue-800">
+                    <div className="bg-primary/5 border border-primary/20 rounded-md p-3 text-sm">
+                        <p className="font-semibold text-primary mb-1">💡 نصيحة:</p>
+                        <p className="text-primary/80">
                             اكتب الحل بطريقة واضحة ومفصلة حتى يتمكن العميل من فهم ما تم عمله.
                             تذكر أن العميل سيقيم هذا الحل ويمكنه رفضه إذا لم تحل المشكلة.
                         </p>

@@ -69,7 +69,7 @@ export default function AdminDetailsPage() {
             <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
                 <p className="text-muted-foreground">المسؤول غير موجود</p>
                 <Button variant="outline" onClick={() => router.push("/system-admins")}>
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                    <ArrowRight className="ms-2 h-4 w-4" />
                     العودة للقائمة
                 </Button>
             </div>
@@ -84,7 +84,7 @@ export default function AdminDetailsPage() {
                     size="sm"
                     onClick={() => router.push("/system-admins")}
                 >
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                    <ArrowRight className="ms-2 h-4 w-4" />
                     العودة
                 </Button>
                 <h1 className="text-xl font-semibold">تفاصيل المسؤول</h1>

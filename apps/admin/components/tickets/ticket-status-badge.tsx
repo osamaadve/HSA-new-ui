@@ -10,27 +10,27 @@ export function TicketStatusBadge({ status }: TicketStatusBadgeProps) {
         open: {
             label: "Open",
             variant: "default",
-            className: "bg-blue-500 hover:bg-blue-600",
+            className: "bg-primary hover:bg-primary/90",
         },
         in_progress: {
             label: "In Progress",
             variant: "default",
-            className: "bg-yellow-500 hover:bg-yellow-600",
+            className: "bg-warning hover:bg-warning",
         },
         pending: {
             label: "Pending",
             variant: "default",
-            className: "bg-orange-500 hover:bg-orange-600",
+            className: "bg-warning hover:bg-warning",
         },
         resolved: {
             label: "Resolved",
             variant: "default",
-            className: "bg-green-500 hover:bg-green-600",
+            className: "bg-success hover:bg-success/90",
         },
         solved: {
             label: "Solved",
             variant: "default",
-            className: "bg-green-600 hover:bg-green-700",
+            className: "bg-success hover:bg-success/90",
         },
         closed: {
             label: "Closed",

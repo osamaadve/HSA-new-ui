@@ -203,7 +203,7 @@ export function PendingStatusReviewPanel({
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
-                        <Clock className="h-5 w-5 text-amber-500" />
+                        <Clock className="h-5 w-5 text-warning" />
                         طلبات التعليق
                     </CardTitle>
                 </CardHeader>
@@ -222,10 +222,10 @@ export function PendingStatusReviewPanel({
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="flex items-center gap-2 text-lg">
-                            <Clock className="h-5 w-5 text-amber-500" />
+                            <Clock className="h-5 w-5 text-warning" />
                             طلبات التعليق
                             {notifications.length > 0 && (
-                                <Badge variant="secondary" className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                                <Badge variant="secondary" className="bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning">
                                     {notifications.length}
                                 </Badge>
                             )}
@@ -251,7 +251,7 @@ export function PendingStatusReviewPanel({
                             {notifications.map((notification) => (
                                 <div
                                     key={notification.id}
-                                    className="border rounded-lg p-3 space-y-2 bg-amber-50/50 dark:bg-amber-950/10 border-amber-200 dark:border-amber-800"
+                                    className="border rounded-lg p-3 space-y-2 bg-warning/10 dark:bg-warning/30 border-warning/30 dark:border-warning"
                                 >
                                     {/* Header */}
                                     <div className="flex items-start justify-between">
@@ -286,7 +286,7 @@ export function PendingStatusReviewPanel({
                                     </div>
 
                                     {/* Reason */}
-                                    <div className="flex items-start gap-2 text-sm bg-white dark:bg-slate-900 p-2 rounded border">
+                                    <div className="flex items-start gap-2 text-sm bg-card text-card-foreground  p-2 rounded border">
                                         <MessageSquare className="h-3 w-3 text-muted-foreground mt-0.5" />
                                         <div>
                                             <span className="text-muted-foreground">السبب: </span>
@@ -299,21 +299,21 @@ export function PendingStatusReviewPanel({
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20"
+                                            className="text-destructive hover:text-destructive hover:bg-destructive/10 dark:hover:bg-destructive/30"
                                             onClick={() => openRejectDialog(notification)}
                                             disabled={actionLoading === notification.id}
                                         >
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             رفض
                                         </Button>
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/20"
+                                            className="text-primary hover:text-primary hover:bg-primary/10 dark:hover:bg-primary/30"
                                             onClick={() => openReassignDialog(notification)}
                                             disabled={actionLoading === notification.id}
                                         >
-                                            <UserPlus className="h-3 w-3 ml-1" />
+                                            <UserPlus className="h-3 w-3 ms-1" />
                                             إعادة إسناد
                                         </Button>
                                     </div>
@@ -329,7 +329,7 @@ export function PendingStatusReviewPanel({
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <XCircle className="h-5 w-5 text-red-500" />
+                            <XCircle className="h-5 w-5 text-destructive" />
                             رفض طلب التعليق
                         </DialogTitle>
                         <DialogDescription>
@@ -338,7 +338,7 @@ export function PendingStatusReviewPanel({
                     </DialogHeader>
 
                     <div className="space-y-4 py-4">
-                        <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-md text-sm">
+                        <div className="bg-background  p-3 rounded-md text-sm">
                             <p><strong>التذكرة:</strong> #{selectedNotification?.ticket_number}</p>
                             <p><strong>الموظف:</strong> {selectedNotification?.agent_name}</p>
                         </div>
@@ -377,7 +377,7 @@ export function PendingStatusReviewPanel({
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <UserPlus className="h-5 w-5 text-blue-500" />
+                            <UserPlus className="h-5 w-5 text-primary" />
                             إعادة إسناد التذكرة
                         </DialogTitle>
                         <DialogDescription>
@@ -386,7 +386,7 @@ export function PendingStatusReviewPanel({
                     </DialogHeader>
 
                     <div className="space-y-4 py-4">
-                        <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-md text-sm">
+                        <div className="bg-background  p-3 rounded-md text-sm">
                             <p><strong>التذكرة:</strong> #{selectedNotification?.ticket_number}</p>
                             <p><strong>الموظف الحالي:</strong> {selectedNotification?.agent_name}</p>
                         </div>

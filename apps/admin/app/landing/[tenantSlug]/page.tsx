@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
 import type { LandingPageData, LandingPageSection, BannerSettings } from '@/lib/types/landing-page'
 
 // Import section components and utilities
@@ -118,44 +117,44 @@ function SectionRenderer({ section, theme, tenantSlug, config }: SectionRenderer
 // ─────────────────────────────────────────────────────────────
 function LoadingState() {
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-background">
             {/* Header skeleton */}
-            <div className="h-16 bg-white border-b border-gray-100 px-6 flex items-center justify-between">
-                <div className="h-10 w-32 bg-gray-200 rounded animate-pulse" />
+            <div className="h-16 bg-card text-card-foreground border-b border-border-subtle px-6 flex items-center justify-between">
+                <div className="h-10 w-32 bg-muted/60 rounded animate-pulse" />
                 <div className="flex gap-6">
-                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
-                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
-                    <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+                    <div className="h-4 w-16 bg-muted/60 rounded animate-pulse" />
+                    <div className="h-4 w-16 bg-muted/60 rounded animate-pulse" />
+                    <div className="h-4 w-16 bg-muted/60 rounded animate-pulse" />
                 </div>
-                <div className="h-10 w-28 bg-gray-200 rounded-full animate-pulse" />
+                <div className="h-10 w-28 bg-muted/60 rounded-full animate-pulse" />
             </div>
             
             {/* Hero skeleton */}
             <div className="min-h-[85vh] flex items-center justify-center px-6 bg-gradient-to-br from-gray-100 to-gray-200">
                 <div className="text-center max-w-4xl mx-auto">
-                    <div className="h-8 w-32 mx-auto mb-6 bg-gray-300 rounded-full animate-pulse" />
-                    <div className="h-12 w-3/4 mx-auto mb-4 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-12 w-1/2 mx-auto mb-6 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-6 w-2/3 mx-auto mb-2 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-6 w-1/2 mx-auto mb-8 bg-gray-300 rounded animate-pulse" />
-                    <div className="h-14 w-48 mx-auto bg-gray-300 rounded-full animate-pulse" />
+                    <div className="h-8 w-32 mx-auto mb-6 bg-muted rounded-full animate-pulse" />
+                    <div className="h-12 w-3/4 mx-auto mb-4 bg-muted rounded animate-pulse" />
+                    <div className="h-12 w-1/2 mx-auto mb-6 bg-muted rounded animate-pulse" />
+                    <div className="h-6 w-2/3 mx-auto mb-2 bg-muted rounded animate-pulse" />
+                    <div className="h-6 w-1/2 mx-auto mb-8 bg-muted rounded animate-pulse" />
+                    <div className="h-14 w-48 mx-auto bg-muted rounded-full animate-pulse" />
                 </div>
             </div>
             
             {/* Sections skeleton */}
-            <div className="py-24 px-6 bg-white">
+            <div className="py-24 px-6 bg-card text-card-foreground">
                 <div className="max-w-6xl mx-auto">
                     <div className="text-center mb-12">
-                        <div className="h-10 w-64 mx-auto mb-4 bg-gray-200 rounded animate-pulse" />
-                        <div className="h-5 w-96 mx-auto bg-gray-200 rounded animate-pulse" />
+                        <div className="h-10 w-64 mx-auto mb-4 bg-muted/60 rounded animate-pulse" />
+                        <div className="h-5 w-96 mx-auto bg-muted/60 rounded animate-pulse" />
                     </div>
                     <div className="grid md:grid-cols-3 gap-8">
                         {[1, 2, 3].map(i => (
-                            <div key={i} className="p-8 rounded-2xl bg-gray-50">
-                                <div className="h-14 w-14 bg-gray-200 rounded-xl mb-5 animate-pulse" />
-                                <div className="h-6 w-3/4 bg-gray-200 rounded mb-3 animate-pulse" />
-                                <div className="h-4 w-full bg-gray-200 rounded mb-2 animate-pulse" />
-                                <div className="h-4 w-5/6 bg-gray-200 rounded animate-pulse" />
+                            <div key={i} className="p-8 rounded-2xl bg-background">
+                                <div className="h-14 w-14 bg-muted/60 rounded-xl mb-5 animate-pulse" />
+                                <div className="h-6 w-3/4 bg-muted/60 rounded mb-3 animate-pulse" />
+                                <div className="h-4 w-full bg-muted/60 rounded mb-2 animate-pulse" />
+                                <div className="h-4 w-5/6 bg-muted/60 rounded animate-pulse" />
                             </div>
                         ))}
                     </div>
@@ -174,12 +173,12 @@ function ErrorState({ message }: { message: string }) {
             className="min-h-screen flex items-center justify-center"
             style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)' }}
         >
-            <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
-                <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-elevated max-w-md">
+                <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">⚠️</span>
                 </div>
-                <h1 className="text-2xl font-bold text-gray-800 mb-2">الصفحة غير متوفرة</h1>
-                <p className="text-gray-500">{message}</p>
+                <h1 className="text-2xl font-bold text-foreground mb-2">الصفحة غير متوفرة</h1>
+                <p className="text-muted-foreground">{message}</p>
             </div>
         </div>
     )
@@ -194,12 +193,12 @@ function NotPublishedState() {
             className="min-h-screen flex items-center justify-center"
             style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' }}
         >
-            <div className="text-center lp-animate p-8 rounded-2xl bg-white shadow-xl max-w-md">
-                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-4">
+            <div className="text-center lp-animate p-8 rounded-2xl bg-card text-card-foreground shadow-elevated max-w-md">
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">🚧</span>
                 </div>
-                <h1 className="text-2xl font-bold text-gray-800 mb-2">لم يتم نشر الصفحة بعد</h1>
-                <p className="text-gray-500">الموقع الإلكتروني لم يتم نشرها بعد</p>
+                <h1 className="text-2xl font-bold text-foreground mb-2">لم يتم نشر الصفحة بعد</h1>
+                <p className="text-muted-foreground">الموقع الإلكتروني لم يتم نشرها بعد</p>
             </div>
         </div>
     )
@@ -473,7 +472,7 @@ export default function LandingPagePreview() {
                 {/* Skip to content link for keyboard navigation (§8.7) */}
                 <a
                     href="#main-content"
-                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:text-white focus:text-sm focus:font-medium"
+                    className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:end-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:text-primary-foreground focus:text-sm focus:font-medium"
                     style={{ backgroundColor: theme.primary }}
                 >
                     تخطي إلى المحتوى الرئيسي
@@ -512,7 +511,7 @@ export default function LandingPagePreview() {
 
                 {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
                 {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (
-                    <div className="fixed bottom-0 left-0 right-0 z-50">
+                    <div className="fixed bottom-0 start-0 end-0 z-50">
                         <LandingBanner settings={config.banner_settings as BannerSettings} tenantSlug={tenantSlug} />
                     </div>
                 )}

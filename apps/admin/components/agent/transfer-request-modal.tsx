@@ -199,7 +199,7 @@ export function TransferRequestModal({
                         onClick={handleSubmit}
                         disabled={loading || !selectedAgentId || !reason.trim()}
                     >
-                        {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                         إرسال طلب التحويل
                     </Button>
                 </DialogFooter>

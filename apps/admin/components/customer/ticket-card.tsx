@@ -75,11 +75,11 @@ export function TicketCard({ ticket }: TicketCardProps) {
         <Card
             onClick={handleClick}
             className={cn(
-                'cursor-pointer transition-all duration-200 hover:shadow-lg',
-                'border-r-4',
+                'cursor-pointer transition-all duration-200 hover:shadow-card-soft',
+                'border-e-4',
                 ticket.unread_count && ticket.unread_count > 0
-                    ? 'border-r-blue-500 bg-blue-500/5 dark:bg-blue-500/10'
-                    : 'border-r-transparent hover:border-r-border'
+                    ? 'border-e-primary bg-primary/5 dark:bg-primary/10'
+                    : 'border-e-transparent hover:border-e-border'
             )}
             style={{
                 borderRightColor: hasCriticalPriority && priorityConfig ? priorityConfig.color : undefined,

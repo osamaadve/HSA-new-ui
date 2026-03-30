@@ -14,19 +14,19 @@ const levelConfig: Record<number, {
 }> = {
   4: { // Urgent
     icon: <AlertCircle className="h-3 w-3" />,
-    defaultClass: 'bg-red-100 text-red-700 border-red-200',
+    defaultClass: 'bg-destructive/10 text-destructive border-destructive/20',
   },
   3: { // High
     icon: <AlertTriangle className="h-3 w-3" />,
-    defaultClass: 'bg-orange-100 text-orange-700 border-orange-200',
+    defaultClass: 'bg-warning/10 text-warning border-warning/20 dark:text-warning',
   },
   2: { // Medium
     icon: <Minus className="h-3 w-3" />,
-    defaultClass: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+    defaultClass: 'bg-warning/10 text-warning border-warning/20 dark:text-warning',
   },
   1: { // Low
     icon: <ArrowDown className="h-3 w-3" />,
-    defaultClass: 'bg-gray-100 text-gray-600 border-gray-200',
+    defaultClass: 'bg-muted text-muted-foreground border-border',
   },
 }
 

@@ -127,7 +127,7 @@ export function EnhancedChatMessage({
                                     {textContent}
                                 </ReactMarkdown>
                                 {isStreaming && (
-                                    <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ml-0.5" />
+                                    <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ms-0.5" />
                                 )}
                             </div>
                         )}

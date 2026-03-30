@@ -104,7 +104,7 @@ export function MessageBubble({
         <div
             className={cn(
                 "flex gap-2.5 max-w-[85%]",
-                isOwnMessage ? "flex-row-reverse ml-auto" : "flex-row mr-auto",
+                isOwnMessage ? "flex-row-reverse ms-auto" : "flex-row me-auto",
                 isGrouped && "mt-0.5"
             )}
         >
@@ -116,7 +116,7 @@ export function MessageBubble({
                         className={cn(
                             "text-xs font-medium",
                             isCustomer
-                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"
+                                ? "bg-muted text-muted-foreground"
                                 : "bg-primary/10 text-primary"
                         )}
                     >
@@ -148,7 +148,7 @@ export function MessageBubble({
                         {isInternal && (
                             <Badge
                                 variant="outline"
-                                className="text-[10px] py-0 h-4 gap-0.5 bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-900/30 dark:border-amber-700 dark:text-amber-400"
+                                className="text-[10px] py-0 h-4 gap-0.5 bg-warning/10 border-warning/30 text-warning dark:bg-warning/30 dark:border-warning dark:text-warning"
                             >
                                 <Lock className="h-2.5 w-2.5" />
                                 داخلي
@@ -203,13 +203,13 @@ export function MessageBubble({
                             "relative px-3.5 py-2 rounded-2xl max-w-prose",
                             // Bubble tail styles
                             !isGrouped && (isOwnMessage
-                                ? "rounded-tr-md"
-                                : "rounded-tl-md"),
+                                ? "rounded-se-md"
+                                : "rounded-ss-md"),
                             // Color schemes
-                            isInternal && "bg-amber-50 border border-amber-200 dark:bg-amber-900/30 dark:border-amber-700",
+                            isInternal && "bg-warning/10 border border-warning/30 dark:bg-warning/30 dark:border-warning",
                             !isInternal && isOwnMessage && "bg-primary text-primary-foreground",
                             !isInternal && !isOwnMessage && isCustomer && "bg-muted dark:bg-muted/50",
-                            !isInternal && !isOwnMessage && !isCustomer && "bg-blue-50 border border-blue-100 dark:bg-blue-900/30 dark:border-blue-800"
+                            !isInternal && !isOwnMessage && !isCustomer && "bg-primary/5 border border-primary/10"
                         )}
                     >
                         <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
@@ -251,9 +251,9 @@ export function MessageBubble({
                 >
                     <span>{timeDisplay}</span>
                     {isOwnMessage && message.status && (
-                        <span className="ml-0.5">
+                        <span className="ms-0.5">
                             {message.status === "read" ? (
-                                <CheckCheck className="h-3 w-3 text-blue-500" />
+                                <CheckCheck className="h-3 w-3 text-primary" />
                             ) : message.status === "delivered" ? (
                                 <CheckCheck className="h-3 w-3" />
                             ) : message.status === "sent" ? (

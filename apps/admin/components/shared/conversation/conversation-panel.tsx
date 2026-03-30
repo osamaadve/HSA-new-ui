@@ -169,10 +169,10 @@ export function ConversationPanel({
                     <Button
                         size="sm"
                         variant="secondary"
-                        className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-lg"
+                        className="absolute bottom-4 start-1/2 -translate-x-1/2 shadow-card-soft"
                         onClick={scrollToBottom}
                     >
-                        <ChevronDown className="h-4 w-4 ml-1" />
+                        <ChevronDown className="h-4 w-4 ms-1" />
                         رسائل جديدة
                     </Button>
                 )}

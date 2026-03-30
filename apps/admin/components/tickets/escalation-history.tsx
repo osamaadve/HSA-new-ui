@@ -148,7 +148,7 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                 <CardTitle className="flex items-center gap-2">
                     <History className="h-5 w-5" />
                     سجل التصعيد
-                    <Badge variant="secondary" className="mr-2">
+                    <Badge variant="secondary" className="me-2">
                         {totalEscalations} تصعيد
                     </Badge>
                 </CardTitle>
@@ -159,7 +159,7 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
             <CardContent>
                 <div className="relative">
                     {/* Timeline line */}
-                    <div className="absolute right-3 top-0 bottom-0 w-0.5 bg-border" />
+                    <div className="absolute end-3 top-0 bottom-0 w-0.5 bg-border" />
 
                     {/* Timeline entries */}
                     <div className="space-y-4">
@@ -169,11 +169,11 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                 open={expandedItems.has(entry.id)}
                                 onOpenChange={() => toggleExpanded(entry.id)}
                             >
-                                <div className="relative flex gap-4 pr-6">
+                                <div className="relative flex gap-4 pe-6">
                                     {/* Timeline dot */}
                                     <div className={cn(
-                                        "absolute right-0 w-6 h-6 rounded-full flex items-center justify-center",
-                                        "bg-orange-100 text-orange-600 dark:bg-orange-900/30",
+                                        "absolute end-0 w-6 h-6 rounded-full flex items-center justify-center",
+                                        "bg-warning/10 text-warning dark:bg-warning/30",
                                         "border-2 border-background"
                                     )}>
                                         <span className="text-xs font-bold">{entry.escalation_number}</span>
@@ -185,7 +185,7 @@ export function EscalationHistory({ ticketId, className }: EscalationHistoryProp
                                             <div className="flex items-start justify-between cursor-pointer hover:bg-muted/50 p-2 rounded-lg -m-2">
                                                 <div className="flex-1">
                                                     <div className="flex items-center gap-2 mb-1">
-                                                        <ArrowUpRight className="h-4 w-4 text-orange-500" />
+                                                        <ArrowUpRight className="h-4 w-4 text-warning" />
                                                         <span className="font-medium">
                                                             {entry.from_team}
                                                         </span>

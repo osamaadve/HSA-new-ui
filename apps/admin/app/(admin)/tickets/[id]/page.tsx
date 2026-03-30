@@ -156,7 +156,7 @@ export default function AdminTicketDetailPage() {
       <div className="flex flex-col items-center justify-center h-[50vh] gap-4">
         <p className="text-muted-foreground">Ticket not found</p>
         <Button variant="outline" onClick={() => router.push('/tickets')}>
-          <ArrowRight className="ml-2 h-4 w-4" />
+          <ArrowRight className="ms-2 h-4 w-4" />
           Back to Tickets
         </Button>
       </div>

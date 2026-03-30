@@ -118,7 +118,7 @@ export default function WhatsAppTemplatePreview({
             {templateName}
           </span>
           {language && (
-            <span className="text-[8px] text-green-600/70 mr-auto">{language.toUpperCase()}</span>
+            <span className="text-[8px] text-green-600/70 me-auto">{language.toUpperCase()}</span>
           )}
           {category && (
             <span className="text-[8px] text-green-600/70">{category}</span>

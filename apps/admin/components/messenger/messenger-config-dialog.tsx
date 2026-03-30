@@ -194,7 +194,7 @@ export function MessengerConfigDialog({
             <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <Facebook className="h-5 w-5 text-blue-600" />
+                        <Facebook className="h-5 w-5 text-primary" />
                         إعدادات ماسنجر
                     </DialogTitle>
                     <DialogDescription>
@@ -226,13 +226,13 @@ export function MessengerConfigDialog({
                                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                                     <span className="text-sm font-medium">حالة التكامل:</span>
                                     {config.is_enabled && config.config.page_id ? (
-                                        <Badge variant="default" className="bg-green-500">
-                                            <CheckCircle className="h-3 w-3 ml-1" />
+                                        <Badge variant="default" className="bg-success">
+                                            <CheckCircle className="h-3 w-3 ms-1" />
                                             مكون
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             غير مكون
                                         </Badge>
                                     )}
@@ -337,7 +337,7 @@ export function MessengerConfigDialog({
                                 </div>
 
                                 <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                     حفظ الإعدادات
                                 </Button>
                             </div>
@@ -396,7 +396,7 @@ export function MessengerConfigDialog({
                                                 href="https://developers.facebook.com"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                                                className="text-primary hover:underline inline-flex items-center gap-1"
                                             >
                                                 Meta Developer Console
                                                 <ExternalLink className="h-3 w-3" />
@@ -416,15 +416,15 @@ export function MessengerConfigDialog({
 
                         {/* Status */}
                         {config.config.page_id && (
-                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-green-50 dark:bg-green-950/20">
-                                <CheckCircle className="h-5 w-5 text-green-500" />
+                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-success/5 border-success/20">
+                                <CheckCircle className="h-5 w-5 text-success" />
                                 <div>
-                                    <p className="font-medium text-green-900 dark:text-green-100">الصفحة مربوطة</p>
-                                    <p className="text-sm text-green-700 dark:text-green-300" dir="ltr">
+                                    <p className="font-medium text-success">الصفحة مربوطة</p>
+                                    <p className="text-sm text-success/80" dir="ltr">
                                         Page ID: {config.config.page_id}
                                     </p>
                                     {config.config.page_name && (
-                                        <p className="text-sm text-green-700 dark:text-green-300">
+                                        <p className="text-sm text-success/80">
                                             {config.config.page_name}
                                         </p>
                                     )}

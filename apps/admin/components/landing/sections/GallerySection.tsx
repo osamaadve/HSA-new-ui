@@ -73,22 +73,22 @@ function Lightbox({
             {/* Close Button */}
             <button
                 onClick={onClose}
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                className="absolute top-4 end-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                 aria-label="إغلاق"
             >
-                <X className="h-6 w-6 text-white" />
+                <X className="h-6 w-6 text-primary-foreground" />
             </button>
 
             {/* Zoom Button */}
             <button
                 onClick={() => setIsZoomed(!isZoomed)}
-                className="absolute top-4 left-4 z-10 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                className="absolute top-4 start-4 z-10 p-2 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                 aria-label={isZoomed ? 'تصغير' : 'تكبير'}
             >
                 {isZoomed ? (
-                    <ZoomOut className="h-6 w-6 text-white" />
+                    <ZoomOut className="h-6 w-6 text-primary-foreground" />
                 ) : (
-                    <ZoomIn className="h-6 w-6 text-white" />
+                    <ZoomIn className="h-6 w-6 text-primary-foreground" />
                 )}
             </button>
 
@@ -96,10 +96,10 @@ function Lightbox({
             {images.length > 1 && (
                 <button
                     onClick={onPrev}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                    className="absolute start-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                     aria-label="الصورة السابقة"
                 >
-                    <ChevronLeft className="h-8 w-8 text-white" />
+                    <ChevronLeft className="h-8 w-8 text-primary-foreground" />
                 </button>
             )}
 
@@ -107,10 +107,10 @@ function Lightbox({
             {images.length > 1 && (
                 <button
                     onClick={onNext}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+                    className="absolute end-4 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-card text-card-foreground/10 hover:bg-card text-card-foreground/20 transition-colors"
                     aria-label="الصورة التالية"
                 >
-                    <ChevronRight className="h-8 w-8 text-white" />
+                    <ChevronRight className="h-8 w-8 text-primary-foreground" />
                 </button>
             )}
 
@@ -134,12 +134,12 @@ function Lightbox({
             {/* Caption & Counter */}
             <div className="absolute bottom-4 inset-x-0 text-center">
                 {(currentImage.caption || currentImage.title) && (
-                    <p className="text-white text-lg mb-2">
+                    <p className="text-primary-foreground text-lg mb-2">
                         {currentImage.caption || currentImage.title}
                     </p>
                 )}
                 {images.length > 1 && (
-                    <p className="text-white/60 text-sm">
+                    <p className="text-primary-foreground/60 text-sm">
                         {currentIndex + 1} / {images.length}
                     </p>
                 )}
@@ -192,7 +192,7 @@ export function GallerySection({ section, theme }: BaseSectionProps) {
 
                     {/* Description */}
                     {section.content?.description && (
-                        <p className="text-gray-500 mb-12 max-w-2xl mx-auto lp-animate lp-animate-delay-1">
+                        <p className="text-muted-foreground mb-12 max-w-2xl mx-auto lp-animate lp-animate-delay-1">
                             {section.content.description}
                         </p>
                     )}
@@ -204,7 +204,7 @@ export function GallerySection({ section, theme }: BaseSectionProps) {
                                 <button
                                     key={index}
                                     onClick={() => openLightbox(index)}
-                                    className={`relative group overflow-hidden rounded-2xl aspect-square bg-gray-100 lp-animate ${getAnimationDelay(index)} cursor-pointer border-0 p-0`}
+                                    className={`relative group overflow-hidden rounded-2xl aspect-square bg-muted lp-animate ${getAnimationDelay(index)} cursor-pointer border-0 p-0`}
                                     style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.06)' }}
                                     aria-label={`فتح ${item.caption || item.title || `صورة ${index + 1}`}`}
                                 >
@@ -217,13 +217,13 @@ export function GallerySection({ section, theme }: BaseSectionProps) {
                                     />
                                     {/* Hover Overlay */}
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                                        <ZoomIn className="h-8 w-8 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                                        <ZoomIn className="h-8 w-8 text-primary-foreground opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                                     </div>
                                     
                                     {/* Caption */}
                                     {(item.caption || item.title) && (
                                         <div className="absolute inset-x-0 bottom-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
-                                            <p className="text-white text-sm font-medium text-right">
+                                            <p className="text-primary-foreground text-sm font-medium text-end">
                                                 {item.caption || item.title}
                                             </p>
                                         </div>

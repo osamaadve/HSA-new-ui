@@ -98,11 +98,11 @@ const PROVIDER_LABELS: Record<string, string> = {
 }
 
 const PROVIDER_COLORS: Record<string, string> = {
-    gemini: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    groq: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-    openai: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    anthropic: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    embedding: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+    gemini: "bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary",
+    groq: "bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning",
+    openai: "bg-success/10 text-success dark:bg-success/30 dark:text-success",
+    anthropic: "bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary",
+    embedding: "bg-muted text-foreground  dark:text-muted-foreground/60",
 }
 
 export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
@@ -315,8 +315,8 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600">
-                        <Key className="h-6 w-6 text-white" />
+                    <div className="p-2 rounded-lg bg-gradient-to-br from-warning to-warning">
+                        <Key className="h-6 w-6 text-primary-foreground" />
                     </div>
                     <div>
                         <h2 className="text-lg font-semibold">مفاتيح API الخاصة</h2>
@@ -327,7 +327,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                 </div>
                 {canEdit && (
                     <Button onClick={() => setAddDialogOpen(true)}>
-                        <Plus className="h-4 w-4 ml-2" />
+                        <Plus className="h-4 w-4 ms-2" />
                         إضافة مفتاح
                     </Button>
                 )}
@@ -344,7 +344,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         </p>
                         {canEdit && (
                             <Button onClick={() => setAddDialogOpen(true)}>
-                                <Plus className="h-4 w-4 ml-2" />
+                                <Plus className="h-4 w-4 ms-2" />
                                 إضافة أول مفتاح
                             </Button>
                         )}
@@ -386,20 +386,20 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                 <div className="flex items-center gap-2 text-sm">
                                     {credential.failureCount > 0 ? (
                                         <>
-                                            <XCircle className="h-4 w-4 text-red-500" />
-                                            <span className="text-red-600">
+                                            <XCircle className="h-4 w-4 text-destructive" />
+                                            <span className="text-destructive">
                                                 {credential.failureCount} أخطاء
                                             </span>
                                         </>
                                     ) : credential.lastUsedAt ? (
                                         <>
-                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                            <span className="text-green-600">يعمل</span>
+                                            <CheckCircle2 className="h-4 w-4 text-success" />
+                                            <span className="text-success">يعمل</span>
                                         </>
                                     ) : (
                                         <>
-                                            <AlertCircle className="h-4 w-4 text-yellow-500" />
-                                            <span className="text-yellow-600">لم يُستخدم بعد</span>
+                                            <AlertCircle className="h-4 w-4 text-warning" />
+                                            <span className="text-warning">لم يُستخدم بعد</span>
                                         </>
                                     )}
                                 </div>
@@ -428,19 +428,19 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                             size="sm"
                                             onClick={() => openEditDialog(credential)}
                                         >
-                                            <Pencil className="h-4 w-4 ml-1" />
+                                            <Pencil className="h-4 w-4 ms-1" />
                                             تعديل
                                         </Button>
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                             onClick={() => {
                                                 setSelectedCredential(credential)
                                                 setDeleteDialogOpen(true)
                                             }}
                                         >
-                                            <Trash2 className="h-4 w-4 ml-1" />
+                                            <Trash2 className="h-4 w-4 ms-1" />
                                             حذف
                                         </Button>
                                     </div>
@@ -455,7 +455,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
             {credentials.length > 0 && (
                 <div className="flex justify-center">
                     <Button variant="outline" onClick={fetchCredentials} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} />
+                        <RefreshCw className={`h-4 w-4 ms-2 ${loading ? "animate-spin" : ""}`} />
                         تحديث
                     </Button>
                 </div>
@@ -611,7 +611,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                     إلغاء
                                 </Button>
                                 <Button type="submit" disabled={saving}>
-                                    {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                    {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                     إضافة
                                 </Button>
                             </DialogFooter>
@@ -633,9 +633,9 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                         <AlertDialogCancel>إلغاء</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={handleDeleteCredential}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-destructive hover:bg-destructive"
                         >
-                            {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حذف
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -763,7 +763,7 @@ export function AICredentialsTab({ tenant }: AICredentialsTabProps) {
                                         إلغاء
                                     </Button>
                                     <Button type="submit" disabled={saving}>
-                                        {saving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                                        {saving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                                         حفظ التغييرات
                                     </Button>
                                 </DialogFooter>

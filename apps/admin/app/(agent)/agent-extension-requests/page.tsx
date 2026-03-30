@@ -227,13 +227,13 @@ export default function AgentExtensionRequestsPage() {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'pending':
-                return <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">قيد الانتظار</Badge>
+                return <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">قيد الانتظار</Badge>
             case 'approved':
-                return <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">موافق عليه</Badge>
+                return <Badge variant="outline" className="bg-success/10 text-success border-success/30">موافق عليه</Badge>
             case 'rejected':
-                return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">مرفوض</Badge>
+                return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">مرفوض</Badge>
             case 'cancelled':
-                return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">ملغي</Badge>
+                return <Badge variant="outline" className="bg-background text-foreground border-border">ملغي</Badge>
             default:
                 return <Badge variant="outline">{status}</Badge>
         }
@@ -242,13 +242,13 @@ export default function AgentExtensionRequestsPage() {
     const getStatusIcon = (status: string) => {
         switch (status) {
             case 'pending':
-                return <AlertCircle className="h-5 w-5 text-amber-500" />
+                return <AlertCircle className="h-5 w-5 text-warning" />
             case 'approved':
-                return <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                return <CheckCircle2 className="h-5 w-5 text-success" />
             case 'rejected':
-                return <XCircle className="h-5 w-5 text-red-500" />
+                return <XCircle className="h-5 w-5 text-destructive" />
             case 'cancelled':
-                return <XCircle className="h-5 w-5 text-gray-400" />
+                return <XCircle className="h-5 w-5 text-muted-foreground" />
             default:
                 return <Clock className="h-5 w-5" />
         }
@@ -268,7 +268,7 @@ export default function AgentExtensionRequestsPage() {
                     </p>
                 </div>
                 <Button variant="outline" onClick={loadRequests}>
-                    <RefreshCw className="h-4 w-4 ml-2" />
+                    <RefreshCw className="h-4 w-4 ms-2" />
                     تحديث
                 </Button>
             </div>
@@ -302,12 +302,12 @@ export default function AgentExtensionRequestsPage() {
                                 <div className="space-y-2">
                                     <Label>بحث</Label>
                                     <div className="relative">
-                                        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                         <Input
                                             placeholder="رقم التذكرة أو السبب..."
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
-                                            className="pr-9"
+                                            className="pe-9"
                                         />
                                     </div>
                                 </div>
@@ -353,7 +353,7 @@ export default function AgentExtensionRequestsPage() {
                                         disabled={!hasActiveFilters}
                                         className="w-full"
                                     >
-                                        <X className="h-4 w-4 ml-2" />
+                                        <X className="h-4 w-4 ms-2" />
                                         مسح الفلاتر
                                     </Button>
                                 </div>
@@ -411,8 +411,8 @@ export default function AgentExtensionRequestsPage() {
                 <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-full bg-amber-100">
-                                <AlertCircle className="h-5 w-5 text-amber-600" />
+                            <div className="p-2 rounded-full bg-warning/10">
+                                <AlertCircle className="h-5 w-5 text-warning" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{pendingCount}</p>
@@ -424,8 +424,8 @@ export default function AgentExtensionRequestsPage() {
                 <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-full bg-emerald-100">
-                                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                            <div className="p-2 rounded-full bg-success/10">
+                                <CheckCircle2 className="h-5 w-5 text-success" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{approvedCount}</p>
@@ -437,8 +437,8 @@ export default function AgentExtensionRequestsPage() {
                 <Card>
                     <CardContent className="p-4">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-full bg-red-100">
-                                <XCircle className="h-5 w-5 text-red-600" />
+                            <div className="p-2 rounded-full bg-destructive/10">
+                                <XCircle className="h-5 w-5 text-destructive" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold">{rejectedCount}</p>
@@ -467,7 +467,7 @@ export default function AgentExtensionRequestsPage() {
                         <TabsContent value={activeTab}>
                             {loading ? (
                                 <div className="flex justify-center py-12">
-                                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                                    <div className="spinner" />
                                 </div>
                             ) : filteredRequests.length === 0 ? (
                                 <div className="text-center py-12 text-muted-foreground">
@@ -485,7 +485,7 @@ export default function AgentExtensionRequestsPage() {
                                             onClick={clearFilters}
                                             className="mt-4"
                                         >
-                                            <X className="h-4 w-4 ml-2" />
+                                            <X className="h-4 w-4 ms-2" />
                                             مسح الفلاتر
                                         </Button>
                                     )}
@@ -498,7 +498,7 @@ export default function AgentExtensionRequestsPage() {
                                             className={cn(
                                                 "flex items-start gap-4 p-4 border rounded-lg transition-colors",
                                                 request.status === 'pending'
-                                                    ? "border-amber-200 bg-amber-50/30"
+                                                    ? "border-warning/30 bg-warning/10"
                                                     : "bg-muted/20"
                                             )}
                                         >
@@ -513,7 +513,7 @@ export default function AgentExtensionRequestsPage() {
                                                         className="p-0 h-auto font-medium"
                                                         onClick={() => router.push(`/agent-tickets/${request.ticket_id}`)}
                                                     >
-                                                        <FileText className="h-4 w-4 ml-1" />
+                                                        <FileText className="h-4 w-4 ms-1" />
                                                         التذكرة #{(request as unknown as Record<string, string>).ticket_number || request.ticket_id.slice(0, 8)}
                                                     </Button>
                                                     <Badge variant="secondary">
@@ -548,14 +548,14 @@ export default function AgentExtensionRequestsPage() {
                                                         <Button
                                                             variant="outline"
                                                             size="sm"
-                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                                                            className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
                                                             onClick={() => handleCancelRequest(request.id)}
                                                             disabled={cancellingId === request.id}
                                                         >
                                                             {cancellingId === request.id ? (
-                                                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                                                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                                             ) : (
-                                                                <Trash2 className="h-4 w-4 ml-2" />
+                                                                <Trash2 className="h-4 w-4 ms-2" />
                                                             )}
                                                             إلغاء الطلب
                                                         </Button>

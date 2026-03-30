@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
 
   if (emailSent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
                 <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
               </div>
-              <div className="flex flex-col items-start dark:items-start text-right">
+              <div className="flex flex-col items-start dark:items-start text-end">
                 <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
@@ -87,7 +87,7 @@ export default function ForgotPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               تحقق من بريدك الإلكتروني
             </h2>
           </div>
@@ -95,17 +95,17 @@ export default function ForgotPasswordPage() {
           {/* Success Message */}
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success/10 mb-4">
+                <svg className="h-6 w-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 19v-8.93a2 2 0 01.89-1.664l7-4.666a2 2 0 012.22 0l7 4.666A2 2 0 0121 10.07V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.75-4.5M21 19l-6.75-4.5M12 12v7" />
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 تم إرسال رابط إعادة التعيين
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 إذا كان هناك حساب باستخدام <span className="font-medium">{email}</span>،
                 ستتلقى رابط إعادة تعيين كلمة المرور قريباً.
               </p>
@@ -132,19 +132,19 @@ export default function ForgotPasswordPage() {
           </Card>
 
           {/* Additional Help */}
-          <Card className="border-blue-200 bg-blue-50 dark:bg-blue-900/20">
+          <Card className="border-primary/30 bg-primary/10 dark:bg-primary/30">
             <CardContent className="pt-4">
               <div className="flex">
                 <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                   </svg>
                 </div>
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-blue-800 dark:text-blue-200">
+                <div className="ms-3">
+                  <h3 className="text-sm font-medium text-primary dark:text-primary">
                     لم تستلم البريد؟
                   </h3>
-                  <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
+                  <div className="mt-2 text-sm text-primary dark:text-primary">
                     <ul className="list-disc list-inside space-y-1">
                       <li>تحقق من مجلد البريد العشوائي/غير المرغوب</li>
                       <li>تأكد من إدخال البريد الصحيح</li>
@@ -159,11 +159,11 @@ export default function ForgotPasswordPage() {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {branding.powered_by_text}
             </p>
             {tenant && (
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Tenant: {tenant.name}
               </p>
             )}
@@ -174,7 +174,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -186,18 +186,18 @@ export default function ForgotPasswordPage() {
             />
           ) : (
             <div
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             نسيت كلمة المرور؟
           </h2>
 
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-muted-foreground">
             أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.
           </p>
         </div>
@@ -247,7 +247,7 @@ export default function ForgotPasswordPage() {
                 → العودة لتسجيل الدخول
               </Link>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 تتذكر كلمة المرور؟{' '}
                 <Link
                   href="/login"
@@ -261,19 +261,19 @@ export default function ForgotPasswordPage() {
         </Card>
 
         {/* Security Notice */}
-        <Card className="border-amber-200 bg-amber-50 dark:bg-amber-900/20">
+        <Card className="border-warning/30 bg-warning/10 dark:bg-warning/30">
           <CardContent className="pt-4">
             <div className="flex">
               <div className="flex-shrink-0">
-                <svg className="h-5 w-5 text-amber-600" fill="currentColor" viewBox="0 0 20 20">
+                <svg className="h-5 w-5 text-warning" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                 </svg>
               </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-amber-800 dark:text-amber-200">
+              <div className="ms-3">
+                <h3 className="text-sm font-medium text-warning dark:text-warning">
                   ملاحظة أمنية
                 </h3>
-                <div className="mt-1 text-sm text-amber-700 dark:text-amber-300">
+                <div className="mt-1 text-sm text-warning dark:text-warning">
                   لأسباب أمنية، لا نؤكد ما إذا كان البريد الإلكتروني
                   موجوداً في نظامنا. ستتلقى بريداً إلكترونياً فقط إذا كان حسابك موجوداً.
                 </div>
@@ -284,11 +284,11 @@ export default function ForgotPasswordPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             {branding.powered_by_text_en}
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name}
             </p>
           )}

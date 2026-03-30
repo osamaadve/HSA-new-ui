@@ -195,8 +195,8 @@ export function TicketPreviewCard({
 
   // Confidence indicator color
   const confidenceColor = 
-    suggestion.confidence >= 0.8 ? "text-green-600" :
-    suggestion.confidence >= 0.5 ? "text-yellow-600" : "text-orange-600"
+    suggestion.confidence >= 0.8 ? "text-success" :
+    suggestion.confidence >= 0.5 ? "text-warning" : "text-warning"
 
   return (
     <Card className={cn("border-primary/20 bg-primary/5 animate-in fade-in-0 slide-in-from-bottom-2 duration-300", className)}>
@@ -272,7 +272,7 @@ export function TicketPreviewCard({
           <Badge variant={wasReanalyzed ? "default" : "secondary"} className="gap-1">
             <Tag className="h-3 w-3" />
             {currentCategory.category_name} → {currentCategory.subcategory_name}
-            {wasReanalyzed && <span className="mr-1 text-[10px]">(محدّث)</span>}
+            {wasReanalyzed && <span className="me-1 text-[10px]">(محدّث)</span>}
           </Badge>
           {currentCategory.priority_name && (
             <Badge variant="outline" className="gap-1">

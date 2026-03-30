@@ -215,7 +215,7 @@ export function TelegramConversationPanel({
     const getDeliveryIcon = (status: string) => {
         switch (status) {
             case "read":
-                return <CheckCheck className="h-3 w-3 text-blue-500" />
+                return <CheckCheck className="h-3 w-3 text-primary" />
             case "delivered":
                 return <CheckCheck className="h-3 w-3 text-muted-foreground" />
             case "sent":
@@ -240,10 +240,10 @@ export function TelegramConversationPanel({
     return (
         <div className="flex h-[calc(100vh-200px)] border rounded-lg overflow-hidden">
             {/* Contacts List */}
-            <div className="w-80 border-l bg-muted/30">
+            <div className="w-80 border-s bg-muted/30">
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
-                        <Send className="h-4 w-4 text-blue-500" />
+                        <Send className="h-4 w-4 text-primary" />
                         المحادثات
                     </h3>
                 </div>
@@ -263,7 +263,7 @@ export function TelegramConversationPanel({
                             >
                                 <div className="flex items-center gap-3">
                                     <Avatar>
-                                        <AvatarFallback className="bg-blue-100 text-blue-600">
+                                        <AvatarFallback className="bg-primary/10 text-primary">
                                             {getInitials(getContactName(contact))}
                                         </AvatarFallback>
                                     </Avatar>
@@ -311,7 +311,7 @@ export function TelegramConversationPanel({
                         <div className="p-4 border-b flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <Avatar>
-                                    <AvatarFallback className="bg-blue-100 text-blue-600">
+                                    <AvatarFallback className="bg-primary/10 text-primary">
                                         {getInitials(getContactName(selectedContact))}
                                     </AvatarFallback>
                                 </Avatar>
@@ -345,7 +345,7 @@ export function TelegramConversationPanel({
                                     size="sm"
                                     onClick={() => onCreateTicket?.(selectedContact, "")}
                                 >
-                                    <Ticket className="h-4 w-4 mr-1" />
+                                    <Ticket className="h-4 w-4 me-1" />
                                     إنشاء تذكرة
                                 </Button>
                                 <Button
@@ -381,7 +381,7 @@ export function TelegramConversationPanel({
                                                 className={`max-w-[70%] rounded-2xl px-4 py-2 ${message.role === "user"
                                                         ? "bg-muted"
                                                         : message.role === "agent"
-                                                            ? "bg-blue-600 text-white"
+                                                            ? "bg-primary text-primary-foreground"
                                                             : "bg-primary text-primary-foreground"
                                                     }`}
                                             >
@@ -435,7 +435,7 @@ export function TelegramConversationPanel({
                     </>
                 ) : (
                     <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground">
-                        <Send className="h-16 w-16 mb-4 text-blue-200" />
+                        <Send className="h-16 w-16 mb-4 text-primary/20" />
                         <p className="text-lg">اختر محادثة للبدء</p>
                         <p className="text-sm">ستظهر رسائل تليجرام هنا</p>
                     </div>

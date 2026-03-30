@@ -331,9 +331,9 @@ export function ManagerEditProductCategoryModal({
                                 control={form.control}
                                 name="is_featured"
                                 render={({ field }) => (
-                                    <FormItem className="flex items-center justify-between rounded-lg border p-3 border-amber-200 bg-amber-50/50">
+                                    <FormItem className="flex items-center justify-between rounded-lg border p-3 border-warning/30 bg-warning/10">
                                         <FormLabel className="flex items-center gap-2">
-                                            <Star className="h-4 w-4 text-amber-500" />
+                                            <Star className="h-4 w-4 text-warning" />
                                             مميز
                                         </FormLabel>
                                         <FormControl>
@@ -352,7 +352,7 @@ export function ManagerEditProductCategoryModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 حفظ التغييرات
                             </Button>
                         </DialogFooter>

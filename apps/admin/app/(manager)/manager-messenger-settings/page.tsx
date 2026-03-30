@@ -228,7 +228,7 @@ export default function MessengerSettingsPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Facebook className="h-6 w-6 text-blue-600" />
+                        <Facebook className="h-6 w-6 text-primary" />
                         إعدادات ماسنجر
                     </h1>
                     <p className="text-muted-foreground">
@@ -250,9 +250,9 @@ export default function MessengerSettingsPage() {
 
                     <Button onClick={handleSave} disabled={saving}>
                         {saving ? (
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            <Loader2 className="h-4 w-4 animate-spin me-2" />
                         ) : (
-                            <Save className="h-4 w-4 mr-2" />
+                            <Save className="h-4 w-4 me-2" />
                         )}
                         حفظ
                     </Button>
@@ -691,7 +691,7 @@ export default function MessengerSettingsPage() {
                                                     href="https://developers.facebook.com"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                                                    className="text-primary hover:underline inline-flex items-center gap-1"
                                                 >
                                                     Meta Developer Console
                                                     <ExternalLink className="h-3 w-3" />
@@ -730,7 +730,7 @@ export default function MessengerSettingsPage() {
                             {/* Status */}
                             {config.config.page_id && (
                                 <div className="flex items-center gap-3 p-4 border rounded-lg">
-                                    <CheckCircle className="h-6 w-6 text-green-500" />
+                                    <CheckCircle className="h-6 w-6 text-success" />
                                     <div>
                                         <p className="font-medium">الصفحة مربوطة</p>
                                         <p className="text-sm text-muted-foreground" dir="ltr">

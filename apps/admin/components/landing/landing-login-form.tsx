@@ -47,11 +47,11 @@ export function LandingLoginForm() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/20 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden p-8 text-right"
+            className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/20 dark:border-white/10 rounded-2xl shadow-elevated overflow-hidden p-8 text-end"
             dir="rtl"
         >
             <div className="mb-6 text-center">
-                <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 font-sans">
+                <h3 className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary font-sans">
                     مرحباً بعودتك
                 </h3>
                 <p className="text-sm text-muted-foreground mt-2 font-sans">
@@ -66,7 +66,7 @@ export function LandingLoginForm() {
                         placeholder="البريد الإلكتروني"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="bg-background/50 border-white/20 focus:border-primary/50 text-right"
+                        className="bg-background/50 border-white/20 focus:border-primary/50 text-end"
                         required
                     />
                 </div>
@@ -76,18 +76,18 @@ export function LandingLoginForm() {
                         placeholder="كلمة المرور"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="bg-background/50 border-white/20 focus:border-primary/50 text-right"
+                        className="bg-background/50 border-white/20 focus:border-primary/50 text-end"
                         required
                     />
                 </div>
 
                 <Button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-primary to-purple-600 hover:opacity-90 transition-opacity font-sans"
+                    className="w-full bg-gradient-to-r from-primary to-primary hover:opacity-90 transition-opacity font-sans"
                     loading={loading}
                 >
                     {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}
-                    {!loading && <ArrowLeft className="mr-2 h-4 w-4" />}
+                    {!loading && <ArrowLeft className="me-2 h-4 w-4" />}
                 </Button>
             </form>
 

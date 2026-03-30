@@ -19,9 +19,9 @@ interface ManagedTeamsCardProps {
 export function ManagedTeamsCard({ teams, className }: ManagedTeamsCardProps) {
     if (!teams || teams.length === 0) {
         return (
-            <Card className={cn("border-amber-200/50 bg-gradient-to-br from-amber-500/5 to-transparent", className)}>
+            <Card className={cn("border-warning/30 bg-gradient-to-br from-warning/5 to-transparent", className)}>
                 <CardContent className="p-4">
-                    <div className="flex items-center gap-3 text-amber-600 dark:text-amber-400">
+                    <div className="flex items-center gap-3 text-warning dark:text-warning">
                         <Building2 className="h-5 w-5" />
                         <p className="text-sm font-medium">لا توجد فرق مُدارة</p>
                     </div>
@@ -36,7 +36,7 @@ export function ManagedTeamsCard({ teams, className }: ManagedTeamsCardProps) {
                 <CardTitle className="text-base flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-primary" />
                     الفرق المُدارة
-                    <Badge variant="secondary" className="mr-auto">
+                    <Badge variant="secondary" className="me-auto">
                         {teams.length}
                     </Badge>
                 </CardTitle>

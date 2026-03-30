@@ -58,7 +58,7 @@ export function EvaluationMetrics() {
                 <CardTitle className="text-base font-medium flex items-center justify-between">
                     <span>مؤشرات جودة الحلول</span>
                     {metrics.pending_evaluations > 0 && (
-                        <div className="flex items-center gap-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-full text-xs font-normal border border-amber-500/20">
+                        <div className="flex items-center gap-1.5 bg-warning/10 text-warning dark:text-warning px-2.5 py-1 rounded-full text-xs font-normal border border-warning/20">
                             <Clock className="h-3 w-3" />
                             <span>{metrics.pending_evaluations} في الانتظار</span>
                         </div>
@@ -70,14 +70,14 @@ export function EvaluationMetrics() {
                 {/* Acceptance Rate / Main Stat */}
                 <div className="flex items-end justify-between">
                     <div>
-                        <div className="text-3xl font-bold tracking-tight">
+                        <div className="text-3xl font-heading font-bold tracking-tight">
                             {metrics.acceptance_rate}%
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">معدل قبول الحلول</p>
                     </div>
 
                     {/* Rating Stars - Visual representation */}
-                    <div className="text-right">
+                    <div className="text-end">
                         <div className="flex items-center gap-0.5 mb-1">
                             {[1, 2, 3, 4, 5].map((star) => (
                                 <Star
@@ -85,7 +85,7 @@ export function EvaluationMetrics() {
                                     className={cn(
                                         "h-4 w-4",
                                         star <= Math.round(metrics.average_rating)
-                                            ? "fill-yellow-400 text-yellow-400"
+                                            ? "fill-warning text-warning"
                                             : "fill-muted text-muted"
                                     )}
                                 />
@@ -103,14 +103,14 @@ export function EvaluationMetrics() {
                     <div className="space-y-1">
                         <div className="flex justify-between text-xs">
                             <span className="flex items-center gap-1.5">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                                 تم القبول
                             </span>
                             <span className="font-medium">{metrics.accepted_count} تذكرة</span>
                         </div>
-                        <Progress value={metrics.acceptance_rate} className="h-1.5 bg-emerald-100 dark:bg-emerald-950/30">
+                        <Progress value={metrics.acceptance_rate} className="h-1.5 bg-success/10 dark:bg-success/30">
                             <div
-                                className="h-full bg-emerald-500 transition-all"
+                                className="h-full bg-success transition-all"
                                 style={{ width: `${metrics.acceptance_rate}%` }}
                             />
                         </Progress>
@@ -120,15 +120,15 @@ export function EvaluationMetrics() {
                     <div className="space-y-1">
                         <div className="flex justify-between text-xs">
                             <span className="flex items-center gap-1.5">
-                                <XCircle className="h-3.5 w-3.5 text-rose-500" />
+                                <XCircle className="h-3.5 w-3.5 text-destructive" />
                                 تم الرفض
                             </span>
                             <span className="font-medium">{metrics.rejected_count} تذكرة</span>
                         </div>
                         {/* Inverse of acceptance rate effectively, roughly */}
-                        <Progress value={(metrics.rejected_count / (metrics.total_evaluations || 1)) * 100} className="h-1.5 bg-rose-100 dark:bg-rose-950/30">
+                        <Progress value={(metrics.rejected_count / (metrics.total_evaluations || 1)) * 100} className="h-1.5 bg-destructive/10 dark:bg-destructive/30">
                             <div
-                                className="h-full bg-rose-500 transition-all"
+                                className="h-full bg-destructive transition-all"
                                 style={{ width: `${(metrics.rejected_count / (metrics.total_evaluations || 1)) * 100}%` }}
                             />
                         </Progress>

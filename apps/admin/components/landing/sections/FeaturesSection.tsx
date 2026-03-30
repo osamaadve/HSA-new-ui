@@ -47,7 +47,7 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
                 {/* Description */}
                 {section.content?.description && (
                     <p
-                        className="text-gray-500 mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1"
+                        className="text-muted-foreground mb-16 max-w-2xl mx-auto lp-animate lp-animate-delay-1"
                         style={{ fontSize: '1.1rem', lineHeight: 1.8 }}
                     >
                         {section.content.description}
@@ -74,7 +74,7 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
                                 >
                                     {item.title}
                                 </h3>
-                                <p className="text-gray-500 leading-relaxed text-sm">
+                                <p className="text-muted-foreground leading-relaxed text-sm">
                                     {item.description}
                                 </p>
                             </div>

@@ -149,12 +149,12 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
 
     const getStatusBadge = (statusValue: string | null, type: 'dns' | 'ssl') => {
         const labels: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
-            verified: { label: 'تم التحقق', icon: <CheckCircle2 className="h-4 w-4" />, color: 'text-green-600 bg-green-50' },
-            active: { label: 'نشط', icon: <Shield className="h-4 w-4" />, color: 'text-green-600 bg-green-50' },
-            pending: { label: 'قيد الانتظار', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-600 bg-yellow-50' },
-            failed: { label: 'فشل', icon: <XCircle className="h-4 w-4" />, color: 'text-red-600 bg-red-50' },
-            expired: { label: 'منتهي', icon: <XCircle className="h-4 w-4" />, color: 'text-red-600 bg-red-50' },
-            error: { label: 'خطأ', icon: <XCircle className="h-4 w-4" />, color: 'text-red-600 bg-red-50' },
+            verified: { label: 'تم التحقق', icon: <CheckCircle2 className="h-4 w-4" />, color: 'text-success bg-success/10' },
+            active: { label: 'نشط', icon: <Shield className="h-4 w-4" />, color: 'text-success bg-success/10' },
+            pending: { label: 'قيد الانتظار', icon: <Clock className="h-4 w-4" />, color: 'text-warning bg-warning/10' },
+            failed: { label: 'فشل', icon: <XCircle className="h-4 w-4" />, color: 'text-destructive bg-destructive/10' },
+            expired: { label: 'منتهي', icon: <XCircle className="h-4 w-4" />, color: 'text-destructive bg-destructive/10' },
+            error: { label: 'خطأ', icon: <XCircle className="h-4 w-4" />, color: 'text-destructive bg-destructive/10' },
         }
 
         const info = labels[statusValue || 'pending'] || labels.pending
@@ -239,7 +239,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                     ) : (
                                         <RefreshCw className="h-4 w-4" />
                                     )}
-                                    <span className="mr-1">تحقق</span>
+                                    <span className="me-1">تحقق</span>
                                 </Button>
 
                                 {status.verified && (
@@ -249,7 +249,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                         asChild
                                     >
                                         <a href={`https://${status.domain}`} target="_blank" rel="noopener noreferrer">
-                                            <ExternalLink className="h-4 w-4 ml-1" />
+                                            <ExternalLink className="h-4 w-4 ms-1" />
                                             زيارة
                                         </a>
                                     </Button>
@@ -281,26 +281,26 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
 
                         {/* DNS Instructions */}
                         {!status.verified && status.dns_instructions && (
-                            <div className="space-y-4 p-4 rounded-lg border border-yellow-200 bg-yellow-50/50">
-                                <h4 className="font-semibold text-yellow-800 flex items-center gap-2">
+                            <div className="space-y-4 p-4 rounded-lg border border-warning/30 bg-warning/10">
+                                <h4 className="font-semibold text-warning flex items-center gap-2">
                                     <Clock className="h-4 w-4" />
                                     إعداد DNS مطلوب
                                 </h4>
-                                <p className="text-sm text-yellow-700">
+                                <p className="text-sm text-warning">
                                     أضف السجلات التالية في لوحة تحكم النطاق الخاص بك (مثل GoDaddy، Namecheap، Cloudflare):
                                 </p>
 
                                 {/* CNAME Record */}
-                                <div className="bg-white rounded-md p-3 border border-yellow-200">
+                                <div className="bg-card text-card-foreground rounded-md p-3 border border-warning/30">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-xs font-semibold text-yellow-700 uppercase">سجل CNAME</span>
+                                        <span className="text-xs font-semibold text-warning uppercase">سجل CNAME</span>
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => copyToClipboard(status.dns_instructions!.cname_record.value, 'قيمة CNAME')}
                                             className="h-7 text-xs"
                                         >
-                                            <Copy className="h-3 w-3 ml-1" /> نسخ
+                                            <Copy className="h-3 w-3 ms-1" /> نسخ
                                         </Button>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 text-sm font-mono" dir="ltr">
@@ -320,16 +320,16 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                 </div>
 
                                 {/* TXT Record */}
-                                <div className="bg-white rounded-md p-3 border border-yellow-200">
+                                <div className="bg-card text-card-foreground rounded-md p-3 border border-warning/30">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-xs font-semibold text-yellow-700 uppercase">سجل TXT (اختياري - للتحقق)</span>
+                                        <span className="text-xs font-semibold text-warning uppercase">سجل TXT (اختياري - للتحقق)</span>
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => copyToClipboard(status.dns_instructions!.txt_record.value, 'قيمة TXT')}
                                             className="h-7 text-xs"
                                         >
-                                            <Copy className="h-3 w-3 ml-1" /> نسخ
+                                            <Copy className="h-3 w-3 ms-1" /> نسخ
                                         </Button>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 text-sm font-mono" dir="ltr">
@@ -350,7 +350,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                     </div>
                                 </div>
 
-                                <p className="text-xs text-yellow-600">
+                                <p className="text-xs text-warning">
                                     قد يستغرق نشر سجلات DNS من دقائق إلى 48 ساعة. بعد إضافة السجلات، اضغط &quot;تحقق&quot; للتأكد.
                                 </p>
                             </div>
@@ -358,12 +358,12 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
 
                         {/* Verified Success */}
                         {status.verified && (
-                            <div className="p-4 rounded-lg border border-green-200 bg-green-50/50">
-                                <div className="flex items-center gap-2 text-green-700">
+                            <div className="p-4 rounded-lg border border-success/30 bg-success/10">
+                                <div className="flex items-center gap-2 text-success">
                                     <CheckCircle2 className="h-5 w-5" />
                                     <span className="font-semibold">النطاق مفعّل وجاهز!</span>
                                 </div>
-                                <p className="text-sm text-green-600 mt-1">
+                                <p className="text-sm text-success mt-1">
                                     يمكن للزوار الوصول إلى صفحتك المقصودة عبر{' '}
                                     <a
                                         href={`https://${status.domain}`}
@@ -376,7 +376,7 @@ export function CustomDomainSettings({ tenantId }: CustomDomainSettingsProps) {
                                     </a>
                                 </p>
                                 {status.verified_at && (
-                                    <p className="text-xs text-green-500 mt-1">
+                                    <p className="text-xs text-success mt-1">
                                         تم التحقق في: {new Date(status.verified_at).toLocaleDateString('ar-SA')}
                                     </p>
                                 )}

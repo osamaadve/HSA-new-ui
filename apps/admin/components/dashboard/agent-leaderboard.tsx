@@ -58,7 +58,7 @@ export function AgentLeaderboard({ agents, topPerformers, className }: AgentLead
         <Card className={cn("", className)}>
             <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-amber-500" />
+                    <Trophy className="h-4 w-4 text-warning" />
                     أفضل الموظفين أداءً
                 </CardTitle>
             </CardHeader>
@@ -78,7 +78,7 @@ export function AgentLeaderboard({ agents, topPerformers, className }: AgentLead
                                 key={agent.agent_id}
                                 className={cn(
                                     "flex items-center gap-3 p-3 rounded-lg transition-colors",
-                                    index === 0 ? "bg-amber-500/10 border border-amber-200/50 dark:border-amber-800/50" :
+                                    index === 0 ? "bg-warning/10 border border-warning/30 dark:border-warning/50" :
                                         "bg-muted/30 hover:bg-muted/50"
                                 )}
                             >
@@ -96,7 +96,7 @@ export function AgentLeaderboard({ agents, topPerformers, className }: AgentLead
                                     <AvatarImage src={agent.avatar_url || undefined} />
                                     <AvatarFallback className={cn(
                                         "text-xs font-medium",
-                                        index === 0 ? "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300" : ""
+                                        index === 0 ? "bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning" : ""
                                     )}>
                                         {getInitials(agent.agent_name)}
                                     </AvatarFallback>
@@ -125,10 +125,10 @@ export function AgentLeaderboard({ agents, topPerformers, className }: AgentLead
                                 </div>
 
                                 {/* Stats */}
-                                <div className="text-left">
+                                <div className="text-start">
                                     <div className={cn(
                                         "text-lg font-bold",
-                                        index === 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground"
+                                        index === 0 ? "text-warning dark:text-warning" : "text-foreground"
                                     )}>
                                         {agent.tickets_resolved}
                                     </div>

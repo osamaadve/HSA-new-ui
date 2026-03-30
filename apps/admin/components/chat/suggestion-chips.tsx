@@ -27,7 +27,7 @@ export function SuggestionChips({
         {[1, 2, 3].map((i) => (
           <div
             key={i}
-            className="h-8 w-32 rounded-full bg-muted animate-pulse"
+            className="h-8 w-32 skeleton"
           />
         ))}
       </div>

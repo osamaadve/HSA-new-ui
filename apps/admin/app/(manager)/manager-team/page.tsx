@@ -13,16 +13,16 @@
 'use client'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { MotionDiv, AnimatePresence, staggerContainerVariants, slideUpVariants } from '@/components/lazy'
+import { MotionDiv } from '@/components/lazy'
 import {
     Users2, Search, RefreshCw, Monitor, Coffee, Clock,
-    Filter, ChevronDown, Star, MessageSquare, CheckCircle2,
+    ChevronDown, Star, CheckCircle2,
     XCircle, TrendingUp, Award, MoreHorizontal, Phone, Mail,
-    Loader2, AlertTriangle
+    AlertTriangle
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Progress } from '@/components/ui/progress'
@@ -74,18 +74,18 @@ interface TeamMember {
 
 // Status configuration
 const statusConfig = {
-    online: { label: 'متصل', color: 'bg-emerald-500', icon: Monitor, textColor: 'text-emerald-600' },
-    busy: { label: 'مشغول', color: 'bg-amber-500', icon: AlertTriangle, textColor: 'text-amber-600' },
-    break: { label: 'استراحة', color: 'bg-purple-500', icon: Coffee, textColor: 'text-purple-600' },
-    offline: { label: 'غير متصل', color: 'bg-slate-400', icon: XCircle, textColor: 'text-slate-600' }
+    online: { label: 'متصل', color: 'bg-success', icon: Monitor, textColor: 'text-success' },
+    busy: { label: 'مشغول', color: 'bg-warning', icon: AlertTriangle, textColor: 'text-warning dark:text-warning' },
+    break: { label: 'استراحة', color: 'bg-secondary', icon: Coffee, textColor: 'text-secondary-foreground' },
+    offline: { label: 'غير متصل', color: 'bg-muted-foreground', icon: XCircle, textColor: 'text-muted-foreground' }
 }
 
 // Workload levels
 const workloadLevels = {
-    low: { label: 'منخفض', color: 'bg-emerald-500', range: [0, 40] },
-    medium: { label: 'متوسط', color: 'bg-amber-500', range: [41, 70] },
-    high: { label: 'مرتفع', color: 'bg-orange-500', range: [71, 90] },
-    overloaded: { label: 'مُحمّل', color: 'bg-rose-500', range: [91, 100] }
+    low: { label: 'منخفض', color: 'bg-success', range: [0, 40] },
+    medium: { label: 'متوسط', color: 'bg-warning', range: [41, 70] },
+    high: { label: 'مرتفع', color: 'bg-warning', range: [71, 90] },
+    overloaded: { label: 'مُحمّل', color: 'bg-destructive', range: [91, 100] }
 }
 
 function getWorkloadLevel(percentage: number) {
@@ -222,7 +222,7 @@ export default function ManagerTeamPage() {
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">إدارة الفريق</h1>
+                    <h1 className="text-3xl font-heading font-bold tracking-tight">إدارة الفريق</h1>
                     <p className="text-muted-foreground">
                         {members.length} عضو • {stats.online} متصل • {stats.totalResolved} تذكرة محلولة اليوم
                     </p>
@@ -252,47 +252,47 @@ export default function ManagerTeamPage() {
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-200/50">
+            <Card className="bg-gradient-to-br from-success/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">متصلين</p>
-                                <p className="text-2xl font-bold text-emerald-600">{stats.online}</p>
+                                <p className="text-2xl font-bold text-success">{stats.online}</p>
                             </div>
-                            <Monitor className="h-8 w-8 text-emerald-500/50" />
+                            <Monitor className="h-8 w-8 text-success/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">مشغولين</p>
-                                <p className="text-2xl font-bold text-amber-600">{stats.busy}</p>
+                                <p className="text-2xl font-bold text-warning dark:text-warning">{stats.busy}</p>
                             </div>
-                            <AlertTriangle className="h-8 w-8 text-amber-500/50" />
+                            <AlertTriangle className="h-8 w-8 text-warning/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                <Card className="bg-gradient-to-br from-primary/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">رضا العملاء</p>
-                                <p className="text-2xl font-bold text-blue-600">{stats.avgCsat}</p>
+                                <p className="text-2xl font-bold text-primary">{stats.avgCsat}</p>
                             </div>
-                            <Star className="h-8 w-8 text-blue-500/50" />
+                            <Star className="h-8 w-8 text-primary/50" />
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-200/50">
+                <Card className="bg-gradient-to-br from-secondary/10 to-transparent">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs text-muted-foreground">محلولة اليوم</p>
-                                <p className="text-2xl font-bold text-purple-600">{stats.totalResolved}</p>
+                                <p className="text-2xl font-bold text-secondary-foreground">{stats.totalResolved}</p>
                             </div>
-                            <CheckCircle2 className="h-8 w-8 text-purple-500/50" />
+                            <CheckCircle2 className="h-8 w-8 text-secondary/50" />
                         </div>
                     </CardContent>
                 </Card>
@@ -303,12 +303,12 @@ export default function ManagerTeamPage() {
                 <CardContent className="p-4">
                     <div className="flex flex-wrap items-center gap-4">
                         <div className="relative flex-1 min-w-[200px]">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث عن عضو..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pr-10"
+                                className="pe-10"
                             />
                         </div>
 
@@ -358,7 +358,7 @@ export default function ManagerTeamPage() {
                                         key={key}
                                         onClick={() => setSelectedStatus(key)}
                                     >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', config.color)} />
+                                        <span className={cn('me-2 h-2 w-2 rounded-full', config.color)} />
                                         {config.label}
                                     </DropdownMenuItem>
                                 ))}
@@ -384,7 +384,7 @@ export default function ManagerTeamPage() {
                                         key={key}
                                         onClick={() => setSelectedWorkload(key)}
                                     >
-                                        <span className={cn('mr-2 h-2 w-2 rounded-full', level.color)} />
+                                        <span className={cn('me-2 h-2 w-2 rounded-full', level.color)} />
                                         {level.label}
                                     </DropdownMenuItem>
                                 ))}
@@ -408,7 +408,7 @@ export default function ManagerTeamPage() {
             {/* Members Grid */}
             {loading ? (
                 <div className="flex items-center justify-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <div className="spinner" />
                 </div>
             ) : filteredMembers.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -448,11 +448,11 @@ export default function ManagerTeamPage() {
                                         variants={cardVariants}
                                         layout
                                     >
-                                        <Card className="group relative overflow-hidden transition-all hover:shadow-lg">
+                                        <Card className="group relative overflow-hidden card-interactive">
                                             <CardContent className="p-5">
                                                 {/* Status indicator */}
                                                 <div className={cn(
-                                                    'absolute left-0 top-0 h-full w-1',
+                                                    'absolute start-0 top-0 h-full w-1',
                                                     statusCfg.color
                                                 )} />
 
@@ -467,10 +467,10 @@ export default function ManagerTeamPage() {
                                                                 </AvatarFallback>
                                                             </Avatar>
                                                             <span className={cn(
-                                                                'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
+                                                                'absolute -bottom-0.5 -end-0.5 h-4 w-4 rounded-full border-2 border-background flex items-center justify-center',
                                                                 statusCfg.color
                                                             )}>
-                                                                <StatusIcon className="h-2.5 w-2.5 text-white" />
+                                                                <StatusIcon className="h-2.5 w-2.5 text-primary-foreground" />
                                                             </span>
                                                         </div>
                                                         <div>
@@ -491,15 +491,15 @@ export default function ManagerTeamPage() {
                                                             <DropdownMenuLabel>إجراءات</DropdownMenuLabel>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem onClick={() => setSelectedMember(member)}>
-                                                                <Users2 className="ml-2 h-4 w-4" />
+                                                                <Users2 className="ms-2 h-4 w-4" />
                                                                 عرض التفاصيل
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem>
-                                                                <Mail className="ml-2 h-4 w-4" />
+                                                                <Mail className="ms-2 h-4 w-4" />
                                                                 إرسال رسالة
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem>
-                                                                <Phone className="ml-2 h-4 w-4" />
+                                                                <Phone className="ms-2 h-4 w-4" />
                                                                 اتصال
                                                             </DropdownMenuItem>
                                                         </DropdownMenuContent>
@@ -527,11 +527,11 @@ export default function ManagerTeamPage() {
                                                         <p className="text-[10px] text-muted-foreground">معينة</p>
                                                     </div>
                                                     <div className="rounded-lg bg-muted/50 p-2 text-center">
-                                                        <p className="text-lg font-bold text-emerald-600">{member.stats?.resolved_today ?? 0}</p>
+                                                        <p className="text-lg font-bold text-success">{member.stats?.resolved_today ?? 0}</p>
                                                         <p className="text-[10px] text-muted-foreground">محلولة اليوم</p>
                                                     </div>
                                                     <div className="rounded-lg bg-muted/50 p-2 text-center">
-                                                        <p className="flex items-center justify-center gap-0.5 text-lg font-bold text-amber-600">
+                                                        <p className="flex items-center justify-center gap-0.5 text-lg font-bold text-warning dark:text-warning">
                                                             <Star className="h-3 w-3 fill-current" />
                                                             {(member.stats?.csat_score ?? 0).toFixed(1)}
                                                         </p>
@@ -599,7 +599,7 @@ export default function ManagerTeamPage() {
                                     {selectedMember.achievements && selectedMember.achievements.length > 0 && (
                                         <div>
                                             <h4 className="flex items-center gap-2 text-sm font-medium mb-2">
-                                                <Award className="h-4 w-4 text-amber-500" />
+                                                <Award className="h-4 w-4 text-warning" />
                                                 الإنجازات
                                             </h4>
                                             <div className="flex flex-wrap gap-2">
@@ -619,7 +619,7 @@ export default function ManagerTeamPage() {
                                         </div>
                                         <div className="flex items-center justify-between rounded-lg border p-3">
                                             <span className="text-muted-foreground">محلولة اليوم</span>
-                                            <span className="font-bold text-emerald-600">{selectedMember.stats?.resolved_today ?? 0}</span>
+                                            <span className="font-bold text-success">{selectedMember.stats?.resolved_today ?? 0}</span>
                                         </div>
                                         <div className="flex items-center justify-between rounded-lg border p-3">
                                             <span className="text-muted-foreground">محلولة هذا الأسبوع</span>
@@ -631,7 +631,7 @@ export default function ManagerTeamPage() {
                                         </div>
                                         <div className="flex items-center justify-between rounded-lg border p-3">
                                             <span className="text-muted-foreground">رضا العملاء</span>
-                                            <span className="flex items-center gap-1 font-bold text-amber-600">
+                                            <span className="flex items-center gap-1 font-bold text-warning dark:text-warning">
                                                 <Star className="h-4 w-4 fill-current" />
                                                 {(selectedMember.stats?.csat_score ?? 0).toFixed(1)}
                                             </span>

@@ -34,9 +34,9 @@ interface TeamPerformanceTableProps {
 }
 
 const statusConfig = {
-    online: { label: 'متصل', color: 'bg-emerald-500' },
-    busy: { label: 'مشغول', color: 'bg-amber-500' },
-    offline: { label: 'غير متصل', color: 'bg-slate-400' }
+    online: { label: 'متصل', color: 'bg-success' },
+    busy: { label: 'مشغول', color: 'bg-warning' },
+    offline: { label: 'غير متصل', color: 'bg-muted-foreground/20' }
 }
 
 export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerformanceTableProps) {
@@ -107,7 +107,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
                                                 </AvatarFallback>
                                             </Avatar>
                                             <span className={cn(
-                                                'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background',
+                                                'absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full border-2 border-background',
                                                 statusCfg.color
                                             )} />
                                         </div>
@@ -118,7 +118,7 @@ export function TeamPerformanceTable({ members, loading, onViewAll }: TeamPerfor
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="text-left">
+                                    <div className="text-start">
                                         <p className="text-sm text-muted-foreground">متوسط الاستجابة</p>
                                         <p className="font-medium">{member.avg_response_time}</p>
                                     </div>

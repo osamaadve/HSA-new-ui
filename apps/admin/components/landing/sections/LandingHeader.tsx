@@ -181,7 +181,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <button
                 onClick={onToggleDarkMode}
-                className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-full hover:bg-muted transition-colors"
                 title={propIsDarkMode ? t.switchToLight : t.switchToDark}
                 aria-label={propIsDarkMode ? t.switchToLight : t.switchToDark}
             >
@@ -199,7 +199,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                     id="language-selector"
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as Language)}
-                    className="appearance-none bg-transparent border border-gray-200 rounded-md px-3 py-1 text-sm cursor-pointer hover:border-gray-300 transition-colors"
+                    className="appearance-none bg-transparent border border-border rounded-md px-3 py-1 text-sm cursor-pointer hover:border-border transition-colors"
                     style={{ color: secondary }}
                     aria-label={t.selectLanguage}
                 >
@@ -260,7 +260,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <a
                 href={config.cta_url || '#'}
-                className="lp-cta-btn px-5 py-2 rounded-full text-sm font-semibold text-white"
+                className="lp-cta-btn px-5 py-2 rounded-full text-sm font-semibold text-primary-foreground"
                 style={{
                     background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                     boxShadow: `0 4px 15px rgba(${primaryRgb}, 0.3)`,
@@ -276,7 +276,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                className="md:hidden p-2 rounded-lg hover:bg-muted transition-colors"
                 aria-label={isMobileMenuOpen ? t.closeMenu : t.menu}
                 aria-expanded={isMobileMenuOpen}
                 aria-controls="mobile-menu"
@@ -310,15 +310,15 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 {/* Menu Panel */}
                 <nav
                     ref={mobileMenuRef}
-                    className="absolute top-0 right-0 h-full w-72 max-w-[85vw] bg-white shadow-2xl"
+                    className="absolute top-0 end-0 h-full w-72 max-w-[85vw] bg-card text-card-foreground shadow-elevated"
                     style={{ animation: 'slideInRight 0.3s ease-out' }}
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between p-4 border-b border-gray-100">
+                    <div className="flex items-center justify-between p-4 border-b border-border-subtle">
                         {renderLogo()}
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
-                            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                            className="p-2 rounded-lg hover:bg-muted transition-colors"
                             aria-label="إغلاق القائمة"
                         >
                             <X className="h-5 w-5" style={{ color: secondary }} />
@@ -334,7 +334,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                                 target={item.type === 'external' ? '_blank' : undefined}
                                 rel={item.type === 'external' ? 'noopener noreferrer' : undefined}
                                 onClick={() => setIsMobileMenuOpen(false)}
-                                className="block px-4 py-3 rounded-lg text-base font-medium hover:bg-gray-50 transition-colors"
+                                className="block px-4 py-3 rounded-lg text-base font-medium hover:bg-background transition-colors"
                                 style={{ color: secondary }}
                             >
                                 {item.label}
@@ -344,7 +344,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                     
                     {/* Social Links */}
                     {socialLinks && socialLinks.length > 0 && (
-                        <div className="px-4 py-3 border-t border-gray-100">
+                        <div className="px-4 py-3 border-t border-border-subtle">
                             <div className="flex items-center gap-4 justify-center">
                                 {socialLinks.map((link: SocialLink, index: number) => (
                                     <a
@@ -365,11 +365,11 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                     
                     {/* CTA Button */}
                     {showCta && config.cta_enabled && config.cta_text && (
-                        <div className="p-4 border-t border-gray-100">
+                        <div className="p-4 border-t border-border-subtle">
                             <a
                                 href={config.cta_url || '#'}
                                 onClick={() => setIsMobileMenuOpen(false)}
-                                className="block w-full px-5 py-3 rounded-xl text-center font-semibold text-white"
+                                className="block w-full px-5 py-3 rounded-xl text-center font-semibold text-primary-foreground"
                                 style={{
                                     background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                                     boxShadow: `0 4px 15px rgba(${primaryRgb}, 0.3)`,

@@ -85,7 +85,7 @@ export default function QuestionsAnalyticsPage() {
             </select>
           </div>
           <Button variant="outline" size="sm" onClick={fetchQuestions}>
-            <RefreshCw className="h-4 w-4 ml-1" />
+            <RefreshCw className="h-4 w-4 ms-1" />
             تحديث
           </Button>
         </div>

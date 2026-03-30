@@ -200,13 +200,13 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
 
     const getStatusColor = (status: string) => {
         const colors = {
-            open: "bg-blue-500",
-            in_progress: "bg-yellow-500",
-            pending: "bg-orange-500",
-            resolved: "bg-green-500",
-            closed: "bg-gray-500",
+            open: "bg-primary",
+            in_progress: "bg-warning",
+            pending: "bg-warning",
+            resolved: "bg-success",
+            closed: "bg-muted-foreground",
         }
-        return colors[status as keyof typeof colors] || "bg-gray-500"
+        return colors[status as keyof typeof colors] || "bg-muted-foreground"
     }
 
     const getSourceIcon = (source: string) => {
@@ -242,7 +242,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
             header: "Status",
             cell: ({ row }) => (
                 <Badge 
-                    className={`${getStatusColor(row.original.status)} text-white capitalize`}
+                    className={`${getStatusColor(row.original.status)} text-primary-foreground capitalize`}
                 >
                     {row.original.status.replace("_", " ")}
                 </Badge>
@@ -348,7 +348,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                                     setSelectedTicket(ticket)
                                     setEditModalOpen(true)
                                 }}>
-                                    <Edit className="mr-2 h-4 w-4" />
+                                    <Edit className="me-2 h-4 w-4" />
                                     Edit Ticket
                                 </DropdownMenuItem>
                             )}
@@ -356,7 +356,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                                 <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                        className="text-red-600"
+                                        className="text-destructive"
                                         onClick={() => handleDelete(ticket.id)}
                                     >
                                         Close Ticket
@@ -383,9 +383,9 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                     </p>
                 </div>
                 <Button disabled>
-                    <Plus className="mr-2 h-4 w-4" />
+                    <Plus className="me-2 h-4 w-4" />
                     Create Ticket
-                    <span className="ml-2 text-xs opacity-70">(Coming soon)</span>
+                    <span className="ms-2 text-xs opacity-70">(Coming soon)</span>
                 </Button>
             </div>
 
@@ -440,7 +440,7 @@ export function TicketManagementTab({ tenant }: TicketManagementTabProps) {
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="mr-2 h-4 w-4" />
+                        <X className="me-2 h-4 w-4" />
                         Clear Filters
                     </Button>
                 )}

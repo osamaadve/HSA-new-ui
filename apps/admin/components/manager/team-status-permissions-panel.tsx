@@ -126,7 +126,7 @@ export function TeamStatusPermissionsPanel({
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle className="flex items-center gap-2 text-lg">
-                            <ShieldCheck className="h-5 w-5 text-blue-500" />
+                            <ShieldCheck className="h-5 w-5 text-primary" />
                             صلاحيات تغيير الحالة
                         </CardTitle>
                         <CardDescription>
@@ -134,7 +134,7 @@ export function TeamStatusPermissionsPanel({
                         </CardDescription>
                     </div>
                     {hasChanges && (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                        <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">
                             تغييرات غير محفوظة
                         </Badge>
                     )}
@@ -142,9 +142,9 @@ export function TeamStatusPermissionsPanel({
             </CardHeader>
             <CardContent className="space-y-6">
                 {/* Allow Pending */}
-                <div className="flex items-center justify-between p-4 rounded-lg border bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center justify-between p-4 rounded-lg border bg-background/50 /50">
                     <div className="flex items-start gap-3">
-                        <Clock className="h-5 w-5 text-amber-500 mt-0.5" />
+                        <Clock className="h-5 w-5 text-warning mt-0.5" />
                         <div className="space-y-1">
                             <Label htmlFor="allow-pending" className="font-medium">
                                 السماح للوكلاء بتعليق التذاكر
@@ -166,19 +166,19 @@ export function TeamStatusPermissionsPanel({
                 </div>
 
                 {/* Allow Close */}
-                <div className="flex items-center justify-between p-4 rounded-lg border bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center justify-between p-4 rounded-lg border bg-background/50 /50">
                     <div className="flex items-start gap-3">
-                        <XCircle className="h-5 w-5 text-red-500 mt-0.5" />
+                        <XCircle className="h-5 w-5 text-destructive mt-0.5" />
                         <div className="space-y-1">
                             <Label htmlFor="allow-close" className="font-medium flex items-center gap-2">
                                 السماح للوكلاء بإغلاق التذاكر
-                                <Badge variant="outline" className="text-xs bg-red-50 text-red-700 border-red-200">
+                                <Badge variant="outline" className="text-xs bg-destructive/10 text-destructive border-destructive/30">
                                     احتياطي
                                 </Badge>
                             </Label>
                             <p className="text-sm text-muted-foreground">
                                 عند التفعيل، يستطيع الوكيل إغلاق التذاكر مباشرة.
-                                <strong className="text-amber-600"> يُنصح بإبقاء هذا معطلاً</strong> لضمان مراجعة المدير.
+                                <strong className="text-warning"> يُنصح بإبقاء هذا معطلاً</strong> لضمان مراجعة المدير.
                             </p>
                         </div>
                     </div>
@@ -194,9 +194,9 @@ export function TeamStatusPermissionsPanel({
 
                 {/* Warning when close is enabled */}
                 {permissions.allow_agent_close && (
-                    <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 text-sm">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
-                        <div className="text-amber-700 dark:text-amber-300">
+                    <div className="flex items-start gap-2 p-3 rounded-md bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning text-sm">
+                        <AlertTriangle className="h-4 w-4 text-warning mt-0.5" />
+                        <div className="text-warning dark:text-warning">
                             <strong>تحذير:</strong> تفعيل هذا الخيار يسمح للوكلاء بإغلاق التذاكر دون موافقة المدير.
                             قد يؤثر ذلك على جودة الخدمة وتتبع الأداء.
                         </div>
@@ -210,7 +210,7 @@ export function TeamStatusPermissionsPanel({
                         disabled={saving || !hasChanges}
                         className={cn(
                             "gap-2",
-                            hasChanges && "bg-blue-600 hover:bg-blue-700"
+                            hasChanges && "bg-primary hover:bg-primary"
                         )}
                     >
                         {saving ? (

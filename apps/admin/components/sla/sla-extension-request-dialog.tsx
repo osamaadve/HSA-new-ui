@@ -211,9 +211,9 @@ export function SLAExtensionRequestDialog({
                     </div>
 
                     {/* Warning */}
-                    <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                        <div className="text-amber-800 dark:text-amber-200">
+                    <div className="flex items-start gap-2 p-3 bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-lg text-sm">
+                        <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
+                        <div className="text-warning dark:text-warning">
                             سيتم إرسال هذا الطلب للمدير للموافقة عليه. لن يتم تمديد الموعد النهائي حتى تتم الموافقة.
                         </div>
                     </div>
@@ -231,7 +231,7 @@ export function SLAExtensionRequestDialog({
                         onClick={handleSubmit}
                         disabled={submitting || !reason.trim()}
                     >
-                        {submitting && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                        {submitting && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                         إرسال الطلب
                     </Button>
                 </DialogFooter>

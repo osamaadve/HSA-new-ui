@@ -31,7 +31,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   return (
     <aside
       className={cn(
-        "hidden shrink-0 border-l border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
+        "hidden shrink-0 border-s border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
         isCollapsed ? "w-20 px-2" : "w-64 px-4"
       )}
     >
@@ -95,7 +95,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
               )}
             </Link>
             {!isCollapsed && item.children ? (
-              <div className="ml-10 mt-1 space-y-1 border-l border-border/60 pl-4">
+              <div className="ms-10 mt-1 space-y-1 border-s border-border/60 ps-4">
                 {item.children.map((child) => (
                   <Link
                     key={child.href}
@@ -136,7 +136,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => (
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
-      <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-border bg-card px-4 py-6 shadow-xl data-[state=open]:animate-fade-in">
+      <Dialog.Content className="fixed inset-y-0 end-0 z-50 flex w-72 flex-col border-s border-border bg-card px-4 py-6 shadow-elevated data-[state=open]:animate-fade-in">
         <div className="mb-6 flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-100 text-primary-600">
             AI

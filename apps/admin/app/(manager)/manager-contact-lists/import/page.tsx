@@ -444,7 +444,7 @@ export default function ImportContactsPage() {
                                 رجوع
                             </Button>
                             <Button onClick={handleImport} disabled={importing}>
-                                {importing && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+                                {importing && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
                                 استيراد {parsedData.length} جهة اتصال
                             </Button>
                         </div>
@@ -457,7 +457,7 @@ export default function ImportContactsPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <CheckCircle className="h-6 w-6 text-green-500" />
+                            <CheckCircle className="h-6 w-6 text-success" />
                             تم الاستيراد بنجاح
                         </CardTitle>
                     </CardHeader>
@@ -471,12 +471,12 @@ export default function ImportContactsPage() {
                                 <p className="text-2xl font-bold">{importResult.valid_rows}</p>
                                 <p className="text-sm text-muted-foreground">صفوف صالحة</p>
                             </div>
-                            <div className="p-4 bg-green-500/10 rounded-lg text-center">
-                                <p className="text-2xl font-bold text-green-600">{importResult.added_count}</p>
+                            <div className="p-4 bg-success/10 rounded-lg text-center">
+                                <p className="text-2xl font-bold text-success">{importResult.added_count}</p>
                                 <p className="text-sm text-muted-foreground">تمت إضافتها</p>
                             </div>
-                            <div className="p-4 bg-yellow-500/10 rounded-lg text-center">
-                                <p className="text-2xl font-bold text-yellow-600">{importResult.skipped_count}</p>
+                            <div className="p-4 bg-warning/10 rounded-lg text-center">
+                                <p className="text-2xl font-bold text-warning">{importResult.skipped_count}</p>
                                 <p className="text-sm text-muted-foreground">تم تخطيها (مكررة)</p>
                             </div>
                         </div>

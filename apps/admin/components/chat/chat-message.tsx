@@ -132,7 +132,7 @@ export function ChatMessage({
                     if (match) {
                       return (
                         <div className="relative group my-2">
-                          <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="absolute end-2 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -140,7 +140,7 @@ export function ChatMessage({
                               onClick={() => copyToClipboard(codeString)}
                             >
                               {copiedCode === codeString ? (
-                                <Check className="h-3 w-3 text-green-500" />
+                                <Check className="h-3 w-3 text-success" />
                               ) : (
                                 <Copy className="h-3 w-3" />
                               )}
@@ -172,10 +172,10 @@ export function ChatMessage({
                     return <p className="mb-2 last:mb-0">{children}</p>
                   },
                   ul({ children }) {
-                    return <ul className="list-disc pl-4 mb-2">{children}</ul>
+                    return <ul className="list-disc ps-4 mb-2">{children}</ul>
                   },
                   ol({ children }) {
-                    return <ol className="list-decimal pl-4 mb-2">{children}</ol>
+                    return <ol className="list-decimal ps-4 mb-2">{children}</ol>
                   },
                   li({ children }) {
                     return <li className="mb-1">{children}</li>
@@ -194,7 +194,7 @@ export function ChatMessage({
                   },
                   blockquote({ children }) {
                     return (
-                      <blockquote className="border-l-2 border-muted-foreground/50 pl-3 italic">
+                      <blockquote className="border-s-2 border-muted-foreground/50 ps-3 italic">
                         {children}
                       </blockquote>
                     )
@@ -210,7 +210,7 @@ export function ChatMessage({
                   },
                   th({ children }) {
                     return (
-                      <th className="px-2 py-1 text-left text-xs font-medium bg-muted">
+                      <th className="px-2 py-1 text-start text-xs font-medium bg-muted">
                         {children}
                       </th>
                     )
@@ -227,7 +227,7 @@ export function ChatMessage({
                 {content}
               </ReactMarkdown>
               {isStreaming && (
-                <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ml-0.5" />
+                <span className="inline-block w-1.5 h-4 bg-foreground animate-pulse ms-0.5" />
               )}
             </div>
           )}
@@ -268,12 +268,12 @@ export function ChatMessage({
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
                   {feedback === "positive" ? (
                     <>
-                      <ThumbsUp className="h-3 w-3 text-green-500" />
+                      <ThumbsUp className="h-3 w-3 text-success" />
                       شكراً!
                     </>
                   ) : (
                     <>
-                      <ThumbsDown className="h-3 w-3 text-red-500" />
+                      <ThumbsDown className="h-3 w-3 text-destructive" />
                       تم
                     </>
                   )}
@@ -283,7 +283,7 @@ export function ChatMessage({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 hover:text-green-500"
+                    className="h-6 w-6 hover:text-success"
                     onClick={() => onFeedback(id, "positive")}
                     title="مفيد"
                   >
@@ -292,7 +292,7 @@ export function ChatMessage({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 hover:text-red-500"
+                    className="h-6 w-6 hover:text-destructive"
                     onClick={() => onFeedback(id, "negative")}
                     title="غير مفيد"
                   >
@@ -313,7 +313,7 @@ export function ChatMessage({
               title="نسخ الرسالة"
             >
               {copiedMessage ? (
-                <Check className="h-3 w-3 text-green-500" />
+                <Check className="h-3 w-3 text-success" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -331,7 +331,7 @@ export function ChatMessage({
               )}
               {status === "sent" && (
                 <>
-                  <Check className="h-2.5 w-2.5 text-green-500" />
+                  <Check className="h-2.5 w-2.5 text-success" />
                   <span>تم</span>
                 </>
               )}

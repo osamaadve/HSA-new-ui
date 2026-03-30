@@ -103,19 +103,19 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
         <Tabs defaultValue="background" className="w-full">
             <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="background" className="text-xs">
-                    <Paintbrush className="h-3 w-3 ml-1" />
+                    <Paintbrush className="h-3 w-3 ms-1" />
                     الخلفية
                 </TabsTrigger>
                 <TabsTrigger value="spacing" className="text-xs">
-                    <Layout className="h-3 w-3 ml-1" />
+                    <Layout className="h-3 w-3 ms-1" />
                     التباعد
                 </TabsTrigger>
                 <TabsTrigger value="animation" className="text-xs">
-                    <Sparkles className="h-3 w-3 ml-1" />
+                    <Sparkles className="h-3 w-3 ms-1" />
                     الحركة
                 </TabsTrigger>
                 <TabsTrigger value="visibility" className="text-xs">
-                    <Eye className="h-3 w-3 ml-1" />
+                    <Eye className="h-3 w-3 ms-1" />
                     الظهور
                 </TabsTrigger>
             </TabsList>
@@ -134,7 +134,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('background.type', type.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {type.label}
@@ -210,7 +210,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                             title={dir.title}
                                             className={cn(
                                                 "p-2 rounded-lg border-2 transition-all text-center text-lg",
-                                                isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                                isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                             )}
                                         >
                                             {dir.label}
@@ -287,7 +287,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                             onClick={() => updateStyle('background.image.position', pos.value)}
                                             className={cn(
                                                 "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                                isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                                isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                             )}
                                         >
                                             {pos.label}
@@ -314,7 +314,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('padding.top', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-xs",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -336,7 +336,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('padding.bottom', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-xs",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -358,7 +358,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('layout.alignment', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -380,7 +380,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('layout.maxWidth', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -402,7 +402,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('layout.columns', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -427,7 +427,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                                     onClick={() => updateStyle('animation.type', anim.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {anim.label}

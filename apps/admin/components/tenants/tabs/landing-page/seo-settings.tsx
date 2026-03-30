@@ -153,16 +153,16 @@ export function SeoSettings({ form, onUpdate, tenantSubdomain }: Props) {
                 <div className="mt-6 p-4 border rounded-lg bg-muted/50">
                     <p className="text-sm font-medium mb-3">معاينة نتيجة البحث:</p>
                     <div className="space-y-1">
-                        <p className="text-blue-600 text-lg hover:underline cursor-pointer">
+                        <p className="text-primary text-lg hover:underline cursor-pointer">
                             {form.watch('page_title') || 'عنوان الصفحة'}
                         </p>
-                        <p className="text-green-600 text-sm">
+                        <p className="text-success text-sm">
                             {tenantSubdomain
                                 ? `https://${tenantSubdomain}.${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
                                 : `https://${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
                             }
                         </p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-muted-foreground">
                             {form.watch('meta_description') || 'وصف الصفحة سيظهر هنا...'}
                         </p>
                     </div>

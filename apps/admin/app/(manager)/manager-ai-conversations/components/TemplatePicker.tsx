@@ -310,7 +310,7 @@ export default function TemplatePicker({
   }
 
   return (
-    <div className={cn('border rounded-lg bg-background shadow-lg', className)}>
+    <div className={cn('border rounded-lg bg-background shadow-card-soft', className)}>
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b">
         <span className="text-sm font-semibold flex items-center gap-1.5">
@@ -325,13 +325,13 @@ export default function TemplatePicker({
       {/* Search */}
       <div className="p-2 border-b">
         <div className="relative">
-          <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute end-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             ref={inputRef}
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="بحث أو اكتب اختصار /..."
-            className="h-8 text-sm pr-8"
+            className="h-8 text-sm pe-8"
           />
         </div>
       </div>
@@ -365,9 +365,9 @@ export default function TemplatePicker({
 
       {/* WhatsApp Template Parameter Input View */}
       {selectedWaTemplate && (
-        <div className="border-b bg-gradient-to-b from-green-50/50 to-white dark:from-green-950/10 dark:to-background">
-          <div className="px-3 py-2 border-b bg-green-100/50 dark:bg-green-950/30 flex items-center justify-between">
-            <span className="text-xs font-semibold text-green-800 dark:text-green-300 flex items-center gap-1.5">
+        <div className="border-b bg-gradient-to-b from-success/10 to-white dark:from-success/10 dark:to-background">
+          <div className="px-3 py-2 border-b bg-success/10 dark:bg-success/30 flex items-center justify-between">
+            <span className="text-xs font-semibold text-success dark:text-success flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5" />
               إعداد القالب: {selectedWaTemplate.name}
             </span>
@@ -377,7 +377,7 @@ export default function TemplatePicker({
               className="h-6 px-2 text-xs"
               onClick={() => { setSelectedWaTemplate(null); setParamValues({}); setHeaderParamValues({}); setShowPreview(false) }}
             >
-              <X className="h-3 w-3 ml-1" />
+              <X className="h-3 w-3 ms-1" />
               إلغاء
             </Button>
           </div>
@@ -386,20 +386,20 @@ export default function TemplatePicker({
             {/* Header parameter inputs (for TEXT headers with {{1}}) */}
             {countHeaderParams(selectedWaTemplate) > 0 && (
               <div className="space-y-2">
-                <p className="text-[10px] font-medium text-blue-600 flex items-center gap-1">
+                <p className="text-[10px] font-medium text-primary flex items-center gap-1">
                   <FileText className="h-3 w-3" />
                   متغيرات الرأس ({countHeaderParams(selectedWaTemplate)} متغير)
                 </p>
                 {Array.from({ length: countHeaderParams(selectedWaTemplate) }, (_, i) => (
                   <div key={`hdr-${i}`} className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 px-1.5 py-0.5 rounded shrink-0">
+                    <span className="text-[10px] font-mono bg-primary/10 dark:bg-primary/30 text-primary dark:text-primary px-1.5 py-0.5 rounded shrink-0">
                       رأس {`{{${i + 1}}}`}
                     </span>
                     <Input
                       placeholder={`قيمة رأس ${i + 1}`}
                       value={headerParamValues[String(i + 1)] || ''}
                       onChange={e => setHeaderParamValues(p => ({ ...p, [String(i + 1)]: e.target.value }))}
-                      className="h-7 text-sm border-blue-200"
+                      className="h-7 text-sm border-primary/30"
                     />
                   </div>
                 ))}
@@ -415,7 +415,7 @@ export default function TemplatePicker({
                 </p>
                 {Array.from({ length: selectedWaTemplate.parameter_count }, (_, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-1.5 py-0.5 rounded shrink-0">
+                    <span className="text-[10px] font-mono bg-success/10 dark:bg-success/30 text-success dark:text-success px-1.5 py-0.5 rounded shrink-0">
                       {`{{${i + 1}}}`}
                     </span>
                     <Input
@@ -453,7 +453,7 @@ export default function TemplatePicker({
             {/* Preview content — using shared WhatsAppTemplatePreview */}
             {showPreview && (
               <div className="space-y-1.5">
-                <p className="text-[10px] font-medium text-green-700 dark:text-green-400 flex items-center gap-1">
+                <p className="text-[10px] font-medium text-success dark:text-success flex items-center gap-1">
                   <Eye className="h-3 w-3" />
                   معاينة الرسالة كما ستظهر للعميل
                 </p>
@@ -491,7 +491,7 @@ export default function TemplatePicker({
 
             {/* Confirm button */}
             <Button
-              className="w-full h-8 text-sm gap-1.5 bg-green-600 hover:bg-green-700"
+              className="w-full h-8 text-sm gap-1.5 bg-success hover:bg-success"
               disabled={!areAllParamsFilled(selectedWaTemplate, paramValues)}
               onClick={() => confirmWaTemplateSelection(selectedWaTemplate, paramValues, headerParamValues)}
             >
@@ -500,7 +500,7 @@ export default function TemplatePicker({
             </Button>
 
             {!areAllParamsFilled(selectedWaTemplate, paramValues) && (
-              <p className="text-[9px] text-amber-600 text-center">
+              <p className="text-[9px] text-warning text-center">
                 أكمل جميع المتغيرات للمتابعة
               </p>
             )}
@@ -511,7 +511,7 @@ export default function TemplatePicker({
       {/* WhatsApp Business Templates section — shown when window closed */}
       {showWaTemplates && !selectedWaTemplate && (
         <div className="border-b">
-          <div className="px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between">
+          <div className="px-3 py-1.5 text-xs font-semibold text-warning bg-warning/10 dark:bg-warning/30 flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <AlertTriangle className="h-3 w-3" />
               قوالب واتساب (مطلوب — النافذة مغلقة)
@@ -522,7 +522,7 @@ export default function TemplatePicker({
           </div>
           {waLoading ? (
             <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
+              <Loader2 className="h-4 w-4 animate-spin text-warning" />
             </div>
           ) : waTemplates.length === 0 ? (
             <div className="text-center py-4 space-y-2">
@@ -550,7 +550,7 @@ export default function TemplatePicker({
                   href="https://business.facebook.com/wa/manage/message-templates/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-blue-600 hover:underline"
+                  className="text-[10px] text-primary hover:underline"
                 >
                   إنشاء قالب في Meta ↗
                 </a>
@@ -578,19 +578,19 @@ export default function TemplatePicker({
                       onClick={() => handleWaSelect(tpl)}
                       disabled={hasError}
                       className={cn(
-                        'w-full text-right px-3 py-2 transition-colors border-b border-border/50 last:border-0',
+                        'w-full text-end px-3 py-2 transition-colors border-b border-border/50 last:border-0',
                         hasError
-                          ? 'opacity-50 cursor-not-allowed bg-red-50/30'
+                          ? 'opacity-50 cursor-not-allowed bg-destructive/10'
                           : isDoorOpener
-                            ? 'hover:bg-green-50/80 dark:hover:bg-green-950/20 bg-green-50/30'
-                            : 'hover:bg-amber-50/80 dark:hover:bg-amber-950/20'
+                            ? 'hover:bg-success/10 dark:hover:bg-success/30 bg-success/10'
+                            : 'hover:bg-warning/10 dark:hover:bg-warning/30'
                       )}
                     >
                       <div className="flex items-center justify-between mb-0.5">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-mono font-medium">{tpl.name}</span>
                           {isDoorOpener && (
-                            <Badge variant="outline" className="text-[8px] h-4 px-1 bg-green-100 text-green-700 border-green-300">
+                            <Badge variant="outline" className="text-[8px] h-4 px-1 bg-success/10 text-success border-success/30">
                               مُوصى به
                             </Badge>
                           )}
@@ -601,9 +601,9 @@ export default function TemplatePicker({
                           )}
                         </div>
                         <div className="flex items-center gap-1">
-                          {hasError && <AlertTriangle className="h-3 w-3 text-red-500" />}
-                          {!hasError && hasWarning && <Info className="h-3 w-3 text-amber-500" />}
-                          {!hasError && !hasWarning && <CheckCircle className="h-3 w-3 text-emerald-500" />}
+                          {hasError && <AlertTriangle className="h-3 w-3 text-destructive" />}
+                          {!hasError && hasWarning && <Info className="h-3 w-3 text-warning" />}
+                          {!hasError && !hasWarning && <CheckCircle className="h-3 w-3 text-success" />}
                           <span className="text-[9px] text-muted-foreground">
                             {tpl.language.toUpperCase()} · {tpl.category}
                           </span>
@@ -626,10 +626,10 @@ export default function TemplatePicker({
                         </div>
                       )}
                       {hasError && (
-                        <p className="text-[9px] text-red-500 mt-0.5">{v.errors[0]?.message_ar}</p>
+                        <p className="text-[9px] text-destructive mt-0.5">{v.errors[0]?.message_ar}</p>
                       )}
                       {!hasError && hasWarning && (
-                        <p className="text-[9px] text-amber-600 mt-0.5">{v.warnings[0]?.message_ar}</p>
+                        <p className="text-[9px] text-warning mt-0.5">{v.warnings[0]?.message_ar}</p>
                       )}
                     </button>
                   )
@@ -673,7 +673,7 @@ export default function TemplatePicker({
                   <button
                     key={tpl.id}
                     onClick={() => handleSelect(tpl)}
-                    className="w-full text-right px-3 py-2.5 hover:bg-accent/50 transition-colors border-b border-border/50 last:border-0"
+                    className="w-full text-end px-3 py-2.5 hover:bg-muted/50 transition-colors border-b border-border/50 last:border-0"
                   >
                     <div className="flex items-center justify-between mb-0.5">
                       <span className="text-sm font-medium">{tpl.name}</span>

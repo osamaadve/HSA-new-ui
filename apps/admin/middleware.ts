@@ -158,7 +158,7 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl.clone()
 
   // Extract subdomain
-  const subdomain = hostname.split('.')[0]
+  let subdomain = hostname.split('.')[0]
 
   // ✅ CUSTOM DOMAIN: Check if hostname is a custom domain (not platform domain)
   const platformDomain = process.env.NEXT_PUBLIC_DOMAIN || ''
@@ -169,7 +169,7 @@ export async function middleware(req: NextRequest) {
     && !hostname.endsWith(platformDomain)
     && hostname !== platformDomain
 
-  if (isCustomDomain && (pathname === '/' || pathname === '' || pathname.startsWith('/landing'))) {
+  if (isCustomDomain) {
     // Resolve custom domain to tenant via RPC
     try {
       const cdnRes = NextResponse.next()
@@ -184,12 +184,17 @@ export async function middleware(req: NextRequest) {
         const tenantSubdomain = domainResult[0].tenant_subdomain
         devLog(`[CUSTOM-DOMAIN] Resolved ${hostname} → tenant subdomain: ${tenantSubdomain}`)
         
-        // Rewrite to the landing page for this tenant
-        url.pathname = `/landing/${tenantSubdomain}`
-        const rewriteRes = NextResponse.rewrite(url)
-        // Set header so the landing page knows it's served via custom domain
-        rewriteRes.headers.set('x-custom-domain', hostname)
-        return rewriteRes
+        // Override subdomain so tenant resolution works correctly for custom domains downstream
+        subdomain = tenantSubdomain
+        
+        // Only rewrite to the landing page if they are accessing the root path
+        if (pathname === '/' || pathname === '' || pathname.startsWith('/landing')) {
+          url.pathname = `/landing/${tenantSubdomain}`
+          const rewriteRes = NextResponse.rewrite(url)
+          // Set header so the landing page knows it's served via custom domain
+          rewriteRes.headers.set('x-custom-domain', hostname)
+          return rewriteRes
+        }
       } else {
         devLog(`[CUSTOM-DOMAIN] No verified domain found for: ${hostname}`)
       }
@@ -250,7 +255,8 @@ export async function middleware(req: NextRequest) {
 
     // ✅ LOCALHOST/ADMIN: For localhost or admin subdomain, set admin headers and skip tenant checks
     const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1')
-    const isAdminSubdomain = subdomain === 'admin' || subdomain === 'www' || !subdomain
+    // Ensure custom domains are not mistakenly treated as the admin subdomain
+    const isAdminSubdomain = !isCustomDomain && (subdomain === 'admin' || subdomain === 'www' || !subdomain || hostname === platformDomain)
     // ✅ VERCEL: Detect Vercel deployment URLs (e.g., admin-rho-tan.vercel.app)
     const isVercelDeployment = hostname.includes('.vercel.app')
 

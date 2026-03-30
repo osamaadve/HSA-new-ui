@@ -212,20 +212,20 @@ export function VersionHistory({
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm">
-                        <History className="h-4 w-4 ml-2" />
+                        <History className="h-4 w-4 ms-2" />
                         السجل
-                        <ChevronDown className="h-3 w-3 mr-2" />
+                        <ChevronDown className="h-3 w-3 me-2" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuItem onClick={() => setShowSaveDialog(true)}>
-                        <Save className="h-4 w-4 ml-2" />
+                        <Save className="h-4 w-4 ms-2" />
                         حفظ نسخة جديدة
                     </DropdownMenuItem>
                     <Dialog>
                         <DialogTrigger asChild>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                <Clock className="h-4 w-4 ml-2" />
+                                <Clock className="h-4 w-4 ms-2" />
                                 عرض السجل ({versions.length})
                             </DropdownMenuItem>
                         </DialogTrigger>
@@ -250,7 +250,7 @@ export function VersionHistory({
                                     </p>
                                 </div>
                             ) : (
-                                <ScrollArea className="h-[400px] pr-4">
+                                <ScrollArea className="h-[400px] pe-4">
                                     <div className="space-y-3">
                                         {versions.map((version) => (
                                             <Card key={version.id} className="p-4">
@@ -338,7 +338,7 @@ export function VersionHistory({
                             إلغاء
                         </Button>
                         <Button onClick={handleSaveVersion} disabled={isSaving}>
-                            {isSaving && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {isSaving && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             حفظ النسخة
                         </Button>
                     </DialogFooter>
@@ -358,7 +358,7 @@ export function VersionHistory({
                     <AlertDialogFooter>
                         <AlertDialogCancel>إلغاء</AlertDialogCancel>
                         <AlertDialogAction onClick={handleRestoreVersion}>
-                            {isLoading && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {isLoading && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             استعادة
                         </AlertDialogAction>
                     </AlertDialogFooter>

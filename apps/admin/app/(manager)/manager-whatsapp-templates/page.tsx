@@ -233,7 +233,7 @@ export default function WhatsAppTemplatesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FileText className="h-6 w-6 text-green-600" />
+            <FileText className="h-6 w-6 text-success" />
             قوالب واتساب
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -280,9 +280,9 @@ export default function WhatsAppTemplatesPage() {
       {lastSyncedAt && (() => {
         const daysSinceSync = Math.floor((Date.now() - new Date(lastSyncedAt).getTime()) / (1000 * 60 * 60 * 24))
         if (daysSinceSync >= 7) return (
-          <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50/50 dark:bg-amber-950/10">
-            <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-            <p className="text-xs text-amber-700">
+          <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/5 dark:bg-warning/10">
+            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
+            <p className="text-xs text-warning">
               لم تتم المزامنة منذ <strong>{daysSinceSync} يوم</strong> — بعض القوالب قد تكون غير محدثة.
             </p>
             <Button size="sm" variant="outline" className="shrink-0 h-7 text-xs border-amber-300" onClick={() => handleSync(true)}>
@@ -295,22 +295,22 @@ export default function WhatsAppTemplatesPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <StatCard label="إجمالي القوالب" value={stats.total} icon={FileText} color="text-gray-600" />
-        <StatCard label="معتمد" value={stats.approved} icon={CheckCircle} color="text-emerald-600" />
-        <StatCard label="قيد المراجعة" value={stats.pending} icon={Clock} color="text-amber-600" />
-        <StatCard label="تسويقي" value={stats.marketing} icon={Send} color="text-purple-600" />
-        <StatCard label="خدمي" value={stats.utility} icon={Shield} color="text-sky-600" />
+        <StatCard label="إجمالي القوالب" value={stats.total} icon={FileText} color="text-muted-foreground" />
+        <StatCard label="معتمد" value={stats.approved} icon={CheckCircle} color="text-success" />
+        <StatCard label="قيد المراجعة" value={stats.pending} icon={Clock} color="text-warning" />
+        <StatCard label="تسويقي" value={stats.marketing} icon={Send} color="text-secondary-foreground" />
+        <StatCard label="خدمي" value={stats.utility} icon={Shield} color="text-primary" />
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="بحث بالاسم أو المحتوى..."
-            className="pr-9"
+            className="pe-9"
           />
         </div>
         <Select value={statusFilter} onValueChange={v => setStatusFilter(v as FilterStatus)}>
@@ -430,7 +430,7 @@ function TemplateCard({ template: tpl, onToggle, onPin, onView, onCopyName, form
 
   return (
     <Card className={cn(
-      "transition-all hover:shadow-md",
+      "transition-all hover:shadow-card-soft",
       !tpl.is_active && "opacity-60"
     )}>
       <CardContent className="p-4 space-y-3">
@@ -481,7 +481,7 @@ function TemplateCard({ template: tpl, onToggle, onPin, onView, onCopyName, form
             <p className="text-xs text-muted-foreground line-clamp-2" dir="auto">{tpl.body_text}</p>
           )}
           {tpl.parameter_count > 0 && (
-            <p className="text-[10px] text-blue-600">
+            <p className="text-[10px] text-primary">
               {tpl.parameter_count} متغير{tpl.parameter_count > 1 ? "ات" : ""}
             </p>
           )}
@@ -537,7 +537,7 @@ function TemplateDetailDialog({ template, open, onOpenChange, usageStats, loadin
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-green-600" />
+            <FileText className="h-5 w-5 text-success" />
             تفاصيل القالب
           </DialogTitle>
         </DialogHeader>
@@ -628,7 +628,7 @@ function TemplateDetailDialog({ template, open, onOpenChange, usageStats, loadin
                   <Badge key={i} variant="secondary" className="text-xs font-mono">
                     {`{{${i + 1}}}`}
                     {template.example_values?.[i] && (
-                      <span className="mr-1 text-muted-foreground">
+                      <span className="me-1 text-muted-foreground">
                         = {template.example_values[i]}
                       </span>
                     )}
@@ -650,10 +650,10 @@ function TemplateDetailDialog({ template, open, onOpenChange, usageStats, loadin
               </div>
             ) : usageStats ? (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <UsageStat label="إرسال" value={usageStats.totals.sent} color="text-blue-600" />
-                <UsageStat label="توصيل" value={usageStats.totals.delivered} color="text-emerald-600" suffix={`${usageStats.delivery_rate}%`} />
-                <UsageStat label="قراءة" value={usageStats.totals.read} color="text-purple-600" suffix={`${usageStats.read_rate}%`} />
-                <UsageStat label="فشل" value={usageStats.totals.failed} color="text-red-600" />
+                <UsageStat label="إرسال" value={usageStats.totals.sent} color="text-primary" />
+                <UsageStat label="توصيل" value={usageStats.totals.delivered} color="text-success" suffix={`${usageStats.delivery_rate}%`} />
+                <UsageStat label="قراءة" value={usageStats.totals.read} color="text-secondary-foreground" suffix={`${usageStats.read_rate}%`} />
+                <UsageStat label="فشل" value={usageStats.totals.failed} color="text-destructive" />
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">لا توجد بيانات استخدام</p>
@@ -694,9 +694,9 @@ function UsageStat({ label, value, color, suffix }: {
 
 function TemplateSetupGuide() {
   return (
-    <Card className="border-blue-200 bg-blue-50/30 dark:bg-blue-950/10">
+    <Card className="border-primary/30 bg-primary/5 dark:bg-primary/10">
       <CardContent className="p-5 space-y-5">
-        <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
+        <div className="flex items-center gap-2 text-primary">
           <Info className="h-5 w-5" />
           <h2 className="text-base font-bold">دليل إعداد قوالب واتساب — الإعداد الكامل</h2>
         </div>
@@ -723,25 +723,25 @@ function TemplateSetupGuide() {
         {/* THE 4 TEMPLATES — EXACT COPY-PASTE */}
         {/* ============================================= */}
 
-        <div className="rounded-lg border border-purple-200 bg-purple-50/30 dark:bg-purple-950/10 p-4">
-          <p className="text-sm font-bold text-purple-700 dark:text-purple-400 mb-1 flex items-center gap-1.5">
+        <div className="rounded-lg border border-secondary/30 bg-secondary/5 dark:bg-secondary/10 p-4">
+          <p className="text-sm font-bold text-secondary-foreground mb-1 flex items-center gap-1.5">
             <BookOpen className="h-4 w-4" />
             القوالب المطلوبة — انسخ والصق في Meta
           </p>
-          <p className="text-[10px] text-purple-600/70 mb-4">
+          <p className="text-[10px] text-secondary-foreground/70 mb-4">
             لكل قالب: اضغط &quot;إنشاء قالب&quot; في Meta، واختر الإعدادات المذكورة، والصق النص الأساسي كما هو.
           </p>
 
           <div className="space-y-5">
 
             {/* ━━━ TEMPLATE 1: Custom Broadcast ━━━ */}
-            <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
+            <div className="rounded-lg border-2 border-secondary/40 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+                  <span className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold flex items-center justify-center">1</span>
                   <span className="text-sm font-bold">قالب الرسائل الجماعية المخصص (رسالة مخصصة)</span>
                 </div>
-                <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
+                <Badge className="text-[10px] bg-secondary/20 text-secondary-foreground">MARKETING — تسويقي</Badge>
               </div>
 
               <p className="text-xs text-muted-foreground">
@@ -754,9 +754,9 @@ function TemplateSetupGuide() {
                 <GuideField label="اللغة" value="Arabic (ar)" />
               </div>
 
-              <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
-                <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\n{{2}}\n\nلا تفوت الفرصة — العرض متاح لفترة محدودة! ✨"}</code>
+              <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+                <p className="text-[10px] font-bold text-success mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\n{{2}}\n\nلا تفوت الفرصة — العرض متاح لفترة محدودة! ✨"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -767,22 +767,22 @@ function TemplateSetupGuide() {
                 </div>
               </div>
 
-              <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
-                <p className="text-blue-600">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot; (يُعبأ تلقائياً لكل مستلم)</p>
-                <p className="text-blue-600">{"{{2}}"} ← اختر &quot;📝 نص الرسالة&quot; (النص الذي كتبته في الحملة)</p>
-                <p className="text-blue-600/70">يمكنك عكس الترتيب أو استخدام &quot;قيمة مخصصة&quot; لأي متغير حسب تصميمك</p>
+              <div className="text-[10px] bg-primary/5 dark:bg-primary/10 rounded p-2 border border-primary/20 space-y-0.5">
+                <p className="font-bold text-primary">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
+                <p className="text-primary">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot; (يُعبأ تلقائياً لكل مستلم)</p>
+                <p className="text-primary">{"{{2}}"} ← اختر &quot;📝 نص الرسالة&quot; (النص الذي كتبته في الحملة)</p>
+                <p className="text-primary/70">يمكنك عكس الترتيب أو استخدام &quot;قيمة مخصصة&quot; لأي متغير حسب تصميمك</p>
               </div>
             </div>
 
             {/* ━━━ TEMPLATE 2: Product Broadcast ━━━ */}
-            <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
+            <div className="rounded-lg border-2 border-secondary/40 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+                  <span className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold flex items-center justify-center">2</span>
                   <span className="text-sm font-bold">قالب بث المنتجات 🛍️</span>
                 </div>
-                <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
+                <Badge className="text-[10px] bg-secondary/20 text-secondary-foreground">MARKETING — تسويقي</Badge>
               </div>
 
               <p className="text-xs text-muted-foreground">
@@ -795,9 +795,9 @@ function TemplateSetupGuide() {
                 <GuideField label="اللغة" value="Arabic (ar)" />
               </div>
 
-              <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
-                <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\nلدينا عروض مميزة على منتجاتنا! 🛍️\n\n{{2}}\n\nتسوق الآن واستمتع بالعروض الحصرية ✨\nللطلب أو الاستفسار، تواصل معنا مباشرة."}</code>
+              <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+                <p className="text-[10px] font-bold text-success mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}} 👋\n\nلدينا عروض مميزة على منتجاتنا! 🛍️\n\n{{2}}\n\nتسوق الآن واستمتع بالعروض الحصرية ✨\nللطلب أو الاستفسار، تواصل معنا مباشرة."}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -816,13 +816,13 @@ function TemplateSetupGuide() {
             </div>
 
             {/* ━━━ TEMPLATE 3: Service Broadcast ━━━ */}
-            <div className="rounded-lg border-2 border-purple-300 bg-background p-4 space-y-3">
+            <div className="rounded-lg border-2 border-secondary/40 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                  <span className="w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold flex items-center justify-center">3</span>
                   <span className="text-sm font-bold">قالب إعلان الخدمات 📋</span>
                 </div>
-                <Badge className="text-[10px] bg-purple-100 text-purple-700">MARKETING — تسويقي</Badge>
+                <Badge className="text-[10px] bg-secondary/20 text-secondary-foreground">MARKETING — تسويقي</Badge>
               </div>
 
               <p className="text-xs text-muted-foreground">
@@ -835,9 +835,9 @@ function TemplateSetupGuide() {
                 <GuideField label="اللغة" value="Arabic (ar)" />
               </div>
 
-              <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
-                <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}\n\nنود إعلامك بخدماتنا المتاحة! 📋\n\n{{2}}\n\nللحجز أو الاستفسار، تواصل معنا مباشرة.\nيسعدنا خدمتك! 🙏"}</code>
+              <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+                <p className="text-[10px] font-bold text-success mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}\n\nنود إعلامك بخدماتنا المتاحة! 📋\n\n{{2}}\n\nللحجز أو الاستفسار، تواصل معنا مباشرة.\nيسعدنا خدمتك! 🙏"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -848,21 +848,21 @@ function TemplateSetupGuide() {
                 </div>
               </div>
 
-              <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
-                <p className="text-blue-600">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot;</p>
-                <p className="text-blue-600">{"{{2}}"} ← اختر &quot;📋 تفاصيل الخدمات (من الكتالوج)&quot; — يُملأ تلقائياً بأسماء ورسوم ومدة الخدمات المختارة</p>
+              <div className="text-[10px] bg-primary/5 dark:bg-primary/10 rounded p-2 border border-primary/20 space-y-0.5">
+                <p className="font-bold text-primary">⚙️ ربط المتغيرات في معالج الرسائل الجماعية:</p>
+                <p className="text-primary">{"{{1}}"} ← اختر &quot;🧑 اسم العميل&quot;</p>
+                <p className="text-primary">{"{{2}}"} ← اختر &quot;📋 تفاصيل الخدمات (من الكتالوج)&quot; — يُملأ تلقائياً بأسماء ورسوم ومدة الخدمات المختارة</p>
               </div>
             </div>
 
             {/* ━━━ TEMPLATE 4: Conversation Re-engage ━━━ */}
-            <div className="rounded-lg border-2 border-sky-300 bg-background p-4 space-y-3">
+            <div className="rounded-lg border-2 border-primary/40 bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-xs font-bold flex items-center justify-center">4</span>
+                  <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">4</span>
                   <span className="text-sm font-bold">قالب إعادة التواصل (المحادثات) 💬</span>
                 </div>
-                <Badge className="text-[10px] bg-sky-100 text-sky-700">UTILITY — خدمي</Badge>
+                <Badge className="text-[10px] bg-primary/20 text-primary">UTILITY — خدمي</Badge>
               </div>
 
               <p className="text-xs text-muted-foreground">
@@ -876,9 +876,9 @@ function TemplateSetupGuide() {
                 <GuideField label="اللغة" value="Arabic (ar)" />
               </div>
 
-              <div className="rounded-lg border border-green-200 bg-green-50/30 p-3">
-                <p className="text-[10px] font-bold text-green-700 mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
-                <code className="text-xs bg-white dark:bg-gray-900 px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}، لديك رسالة جديدة من فريق الدعم بخصوص استفسارك.\n\nيرجى الرد على هذه الرسالة لمتابعة المحادثة. 🙏"}</code>
+              <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+                <p className="text-[10px] font-bold text-success mb-1.5">📋 النص الأساسي (Body) — انسخه كاملاً:</p>
+                <code className="text-xs bg-card text-card-foreground  px-3 py-2 rounded block font-mono whitespace-pre-wrap border" dir="rtl">{"مرحباً {{1}}، لديك رسالة جديدة من فريق الدعم بخصوص استفسارك.\n\nيرجى الرد على هذه الرسالة لمتابعة المحادثة. 🙏"}</code>
               </div>
 
               <div className="rounded-lg bg-muted/50 p-2.5 space-y-1">
@@ -888,10 +888,10 @@ function TemplateSetupGuide() {
                 </div>
               </div>
 
-              <div className="text-[10px] bg-blue-50 dark:bg-blue-950/20 rounded p-2 border border-blue-200 space-y-0.5">
-                <p className="font-bold text-blue-700">⚙️ كيف يعمل:</p>
-                <p className="text-blue-600">{"{{1}}"} يُعبأ تلقائياً باسم العميل — لا حاجة لربط متغيرات يدوياً</p>
-                <p className="text-blue-600/70">هذا القالب يظهر تلقائياً عند تولي محادثة بنافذة منتهية في صفحة &quot;إدارة المحادثات&quot;</p>
+              <div className="text-[10px] bg-primary/5 dark:bg-primary/10 rounded p-2 border border-primary/20 space-y-0.5">
+                <p className="font-bold text-primary">⚙️ كيف يعمل:</p>
+                <p className="text-primary">{"{{1}}"} يُعبأ تلقائياً باسم العميل — لا حاجة لربط متغيرات يدوياً</p>
+                <p className="text-primary/70">هذا القالب يظهر تلقائياً عند تولي محادثة بنافذة منتهية في صفحة &quot;إدارة المحادثات&quot;</p>
               </div>
             </div>
 

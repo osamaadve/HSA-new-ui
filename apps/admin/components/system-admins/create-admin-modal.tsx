@@ -98,7 +98,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                     permission="system_admins.create"
                     hideWhenDenied
                 >
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إضافة مسؤول نظام
                 </AdminPermissionButton>
             </ModalTrigger>
@@ -122,7 +122,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                                 {...form.register("full_name")}
                             />
                             {form.formState.errors.full_name && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-destructive">
                                     {form.formState.errors.full_name.message}
                                 </p>
                             )}
@@ -139,7 +139,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                                 {...form.register("email")}
                             />
                             {form.formState.errors.email && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-destructive">
                                     {form.formState.errors.email.message}
                                 </p>
                             )}
@@ -159,7 +159,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                                 إذا ترك فارغاً، سيتم إنشاء كلمة مرور عشوائية.
                             </p>
                             {form.formState.errors.password && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-destructive">
                                     {form.formState.errors.password.message}
                                 </p>
                             )}
@@ -183,7 +183,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                                 </SelectContent>
                             </Select>
                             {form.formState.errors.admin_level && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-destructive">
                                     {form.formState.errors.admin_level.message}
                                 </p>
                             )}
@@ -200,7 +200,7 @@ export function CreateAdminModal({ onSuccess }: CreateAdminModalProps) {
                             إلغاء
                         </Button>
                         <Button type="submit" disabled={loading}>
-                            {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             إنشاء المسؤول
                         </Button>
                     </ModalFooter>

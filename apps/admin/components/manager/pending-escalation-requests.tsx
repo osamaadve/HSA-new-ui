@@ -194,7 +194,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                 <CardContent>
                     <div className="flex flex-col items-center justify-center py-8 text-center">
                         <div className="rounded-full bg-muted p-3 mb-3">
-                            <Check className="h-5 w-5 text-green-500" />
+                            <Check className="h-5 w-5 text-success" />
                         </div>
                         <p className="text-sm text-muted-foreground">
                             لا توجد طلبات تصعيد معلقة
@@ -210,9 +210,9 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
             <Card className={className}>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <Clock className="h-5 w-5 text-amber-500" />
+                        <Clock className="h-5 w-5 text-warning" />
                         طلبات التصعيد المعلقة
-                        <Badge variant="destructive" className="mr-2">
+                        <Badge variant="destructive" className="me-2">
                             {requests.length}
                         </Badge>
                     </CardTitle>
@@ -230,7 +230,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                                 <div className="flex items-start justify-between">
                                     <div className="space-y-1">
                                         <div className="flex items-center gap-2">
-                                            <ArrowUpRight className="h-4 w-4 text-orange-500" />
+                                            <ArrowUpRight className="h-4 w-4 text-warning" />
                                             <span className="font-medium">
                                                 تذكرة #{request.ticket_number}
                                             </span>
@@ -243,7 +243,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                                            className="text-success hover:text-success hover:bg-success/10"
                                             onClick={() => handleApprove(request.id)}
                                             disabled={processing === request.id}
                                         >
@@ -252,17 +252,17 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                                             ) : (
                                                 <Check className="h-4 w-4" />
                                             )}
-                                            <span className="mr-1">موافقة</span>
+                                            <span className="me-1">موافقة</span>
                                         </Button>
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                             onClick={() => handleRejectClick(request)}
                                             disabled={processing === request.id}
                                         >
                                             <X className="h-4 w-4" />
-                                            <span className="mr-1">رفض</span>
+                                            <span className="me-1">رفض</span>
                                         </Button>
                                     </div>
                                 </div>
@@ -304,9 +304,9 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                         </DialogDescription>
                     </DialogHeader>
 
-                    <Alert className="border-amber-200 bg-amber-50">
-                        <AlertTriangle className="h-4 w-4 text-amber-600" />
-                        <AlertDescription className="text-amber-800">
+                    <Alert className="border-warning/30 bg-warning/10">
+                        <AlertTriangle className="h-4 w-4 text-warning" />
+                        <AlertDescription className="text-warning">
                             سيتم إشعار الموظف الذي طلب التصعيد بالرفض
                         </AlertDescription>
                     </Alert>
@@ -334,7 +334,7 @@ export function PendingEscalationRequests({ className }: PendingEscalationReques
                             onClick={handleReject}
                             disabled={processing !== null}
                         >
-                            {processing && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {processing && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             تأكيد الرفض
                         </Button>
                     </DialogFooter>

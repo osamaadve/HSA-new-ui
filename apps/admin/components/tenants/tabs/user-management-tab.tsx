@@ -147,10 +147,10 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             cell: ({ row }) => {
                 const role = row.original.role
                 const icon = {
-                    system_admin: <ShieldAlert className="mr-1 h-3 w-3 text-red-500" />,
-                    support_manager: <ShieldCheck className="mr-1 h-3 w-3 text-blue-500" />,
-                    support_agent: <Shield className="mr-1 h-3 w-3 text-green-500" />,
-                    customer: <User className="mr-1 h-3 w-3 text-gray-500" />,
+                    system_admin: <ShieldAlert className="me-1 h-3 w-3 text-destructive" />,
+                    support_manager: <ShieldCheck className="me-1 h-3 w-3 text-primary" />,
+                    support_agent: <Shield className="me-1 h-3 w-3 text-success" />,
+                    customer: <User className="me-1 h-3 w-3 text-muted-foreground" />,
                 }[role]
 
                 return (
@@ -213,7 +213,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                             <DropdownMenuItem onClick={() => handleEdit(user)}>تعديل التفاصيل</DropdownMenuItem>
                             {canDeleteUsers && (
                                 <DropdownMenuItem
-                                    className="text-red-600"
+                                    className="text-destructive"
                                     onClick={() => handleDeactivate(user.id)}
                                 >
                                     إلغاء التفعيل
@@ -234,7 +234,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             <div className="flex justify-between items-center">
                 <h3 className="text-lg font-medium">المستخدمون ({total})</h3>
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إضافة مستخدم
                 </Button>
             </div>
@@ -280,7 +280,7 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
                 </Select>
                 {hasFilters && (
                     <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        <X className="ml-2 h-4 w-4" />
+                        <X className="ms-2 h-4 w-4" />
                         مسح الفلاتر
                     </Button>
                 )}

@@ -57,7 +57,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             id: "messenger",
             name: "Facebook Messenger",
             description: "ربط Facebook Messenger لدعم العملاء عبر صفحة الفيسبوك.",
-            icon: <Facebook className="h-6 w-6 text-blue-600" />,
+            icon: <Facebook className="h-6 w-6 text-primary" />,
             status: "disconnected",
             enabled: false,
             loading: true,
@@ -66,7 +66,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             id: "telegram",
             name: "Telegram",
             description: "ربط Telegram Bot للتواصل مع العملاء عبر تليجرام.",
-            icon: <Send className="h-6 w-6 text-blue-500" />,
+            icon: <Send className="h-6 w-6 text-primary" />,
             status: "disconnected",
             enabled: false,
             loading: true,
@@ -75,7 +75,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             id: "instagram",
             name: "Instagram Direct",
             description: "ربط Instagram Direct Messages والرد على التعليقات.",
-            icon: <Instagram className="h-6 w-6 text-pink-600" />,
+            icon: <Instagram className="h-6 w-6 text-primary" />,
             status: "disconnected",
             enabled: false,
             loading: true,
@@ -324,7 +324,7 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
                                             ) : (
                                                 <Badge
                                                     variant={integration.status === "connected" ? "default" : integration.status === "scanning" ? "secondary" : "secondary"}
-                                                    className={`text-xs font-normal ${integration.status === "connected" ? "bg-green-500" : ""}`}
+                                                    className={`text-xs font-normal ${integration.status === "connected" ? "bg-success" : ""}`}
                                                 >
                                                     {getStatusLabel(integration.status)}
                                                 </Badge>

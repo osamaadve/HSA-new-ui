@@ -36,7 +36,7 @@ export function StatCard({
     if (!trend || trend === 'neutral') return 'text-muted-foreground'
     const isPositive = (trend === 'up' && trendDirection === 'positive') ||
                       (trend === 'down' && trendDirection === 'negative')
-    return isPositive ? 'text-green-600' : 'text-red-600'
+    return isPositive ? 'text-success' : 'text-destructive'
   }
 
   const TrendIcon = () => {

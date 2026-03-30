@@ -92,11 +92,11 @@ interface DashboardData {
 
 // Status configuration
 const statusConfig = {
-    open: { label: 'مفتوحة', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', icon: Clock },
-    in_progress: { label: 'قيد المعالجة', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', icon: Loader2 },
-    pending: { label: 'معلقة', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300', icon: Clock },
-    resolved: { label: 'محلولة', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', icon: CheckCircle2 },
-    closed: { label: 'مغلقة', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: XCircle },
+    open: { label: 'مفتوحة', color: 'bg-primary/10 text-primary', icon: Clock },
+    in_progress: { label: 'قيد المعالجة', color: 'bg-warning/10 text-warning dark:text-warning', icon: Loader2 },
+    pending: { label: 'معلقة', color: 'bg-warning/10 text-warning dark:text-warning', icon: Clock },
+    resolved: { label: 'محلولة', color: 'bg-success/10 text-success', icon: CheckCircle2 },
+    closed: { label: 'مغلقة', color: 'bg-muted text-muted-foreground', icon: XCircle },
 }
 
 // Conversation type for the conversations tab
@@ -116,9 +116,9 @@ interface Conversation {
 }
 
 const convStatusConfig = {
-    active: { label: 'نشطة', color: 'bg-emerald-500', bgLight: 'bg-emerald-50' },
-    pending: { label: 'معلقة', color: 'bg-amber-500', bgLight: 'bg-amber-50' },
-    resolved: { label: 'محلولة', color: 'bg-slate-400', bgLight: 'bg-slate-50' },
+    active: { label: 'نشطة', color: 'bg-success', bgLight: 'bg-success/10' },
+    pending: { label: 'معلقة', color: 'bg-warning', bgLight: 'bg-warning/10' },
+    resolved: { label: 'محلولة', color: 'bg-muted-foreground', bgLight: 'bg-muted' },
 }
 
 function ManagerTicketsPageContent() {
@@ -387,7 +387,7 @@ function ManagerTicketsPageContent() {
         >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">إدارة التذاكر</h1>
+                    <h1 className="text-3xl font-heading font-bold tracking-tight">إدارة التذاكر</h1>
                     <p className="text-muted-foreground">
                         لوحة التحكم وإدارة تذاكر الدعم الفني
                     </p>
@@ -500,47 +500,47 @@ function ManagerTicketsPageContent() {
                 <TabsContent value="tickets" className="space-y-6">
                     {/* Quick Stats - Only for List View */}
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                        <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-200/50">
+                        <Card className="bg-gradient-to-br from-primary/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">مفتوحة</p>
-                                        <p className="text-2xl font-bold text-blue-600">{stats.open}</p>
+                                        <p className="text-2xl font-bold text-primary">{stats.open}</p>
                                     </div>
-                                    <Clock className="h-8 w-8 text-blue-500/50" />
+                                    <Clock className="h-8 w-8 text-primary/50" />
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-amber-500/10 to-transparent border-amber-200/50">
+                        <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">قيد المعالجة</p>
-                                        <p className="text-2xl font-bold text-amber-600">{stats.inProgress}</p>
+                                        <p className="text-2xl font-bold text-warning dark:text-warning">{stats.inProgress}</p>
                                     </div>
-                                    <Loader2 className="h-8 w-8 text-amber-500/50" />
+                                    <Loader2 className="h-8 w-8 text-warning/50" />
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-rose-500/10 to-transparent border-rose-200/50">
+                        <Card className="bg-gradient-to-br from-destructive/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">تصعيدات</p>
-                                        <p className="text-2xl font-bold text-rose-600">{stats.escalated}</p>
+                                        <p className="text-2xl font-bold text-destructive">{stats.escalated}</p>
                                     </div>
-                                    <AlertTriangle className="h-8 w-8 text-rose-500/50" />
+                                    <AlertTriangle className="h-8 w-8 text-destructive/50" />
                                 </div>
                             </CardContent>
                         </Card>
-                        <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-200/50">
+                        <Card className="bg-gradient-to-br from-warning/10 to-transparent">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">غير مسندة</p>
-                                        <p className="text-2xl font-bold text-orange-600">{stats.unassigned}</p>
+                                        <p className="text-2xl font-bold text-warning dark:text-warning">{stats.unassigned}</p>
                                     </div>
-                                    <UserPlus className="h-8 w-8 text-orange-500/50" />
+                                    <UserPlus className="h-8 w-8 text-warning/50" />
                                 </div>
                             </CardContent>
                         </Card>
@@ -552,12 +552,12 @@ function ManagerTicketsPageContent() {
                             <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
                                 {/* Search */}
                                 <div className="relative flex-1">
-                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         placeholder="بحث في التذاكر..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="pr-10"
+                                        className="pe-10"
                                     />
                                 </div>
 
@@ -584,7 +584,7 @@ function ManagerTicketsPageContent() {
                                                 }
                                                 return labels[p.name.toLowerCase()] || p.name
                                             })(),
-                                            color: p.color || 'bg-slate-500'
+                                            color: p.color || 'bg-muted-foreground/40'
                                         }))}
                                         selectedAgent={selectedAgent}
                                         onAgentChange={setSelectedAgent}
@@ -625,12 +625,12 @@ function ManagerTicketsPageContent() {
                         <CardContent className="p-4">
                             <div className="flex flex-wrap items-center gap-4">
                                 <div className="relative flex-1 min-w-[250px]">
-                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         placeholder="بحث بالموضوع أو اسم العميل أو رقم التذكرة..."
                                         value={convSearchQuery}
                                         onChange={(e) => setConvSearchQuery(e.target.value)}
-                                        className="pr-10"
+                                        className="pe-10"
                                     />
                                 </div>
                                 <div className="flex gap-2">
@@ -670,7 +670,7 @@ function ManagerTicketsPageContent() {
                             {filteredConversations.map((conv) => (
                                 <Card
                                     key={conv.id}
-                                    className="cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5"
+                                    className="cursor-pointer card-interactive"
                                     onClick={() => {
                                         setSelectedTicketId(conv.ticket_id || conv.id)
                                         setDetailModalOpen(true)
@@ -687,7 +687,7 @@ function ManagerTicketsPageContent() {
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between mb-0.5">
                                                     <h3 className="font-semibold text-sm truncate">{conv.customer.name}</h3>
-                                                    <span className="text-[10px] text-muted-foreground shrink-0 mr-2">
+                                                    <span className="text-[10px] text-muted-foreground shrink-0 me-2">
                                                         {formatTime(conv.last_message_at)}
                                                     </span>
                                                 </div>
@@ -704,10 +704,10 @@ function ManagerTicketsPageContent() {
                                         </p>
 
                                         {/* Footer */}
-                                        <div className="flex items-center justify-between pt-2.5 border-t">
+                                        <div className="flex items-center justify-between pt-2.5 border-t border-border/60">
                                             <div className="flex items-center gap-2">
                                                 <Badge variant="outline" className={cn('text-xs', convStatusConfig[conv.status]?.bgLight)}>
-                                                    <span className={cn('mr-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
+                                                    <span className={cn('me-1.5 h-2 w-2 rounded-full inline-block', convStatusConfig[conv.status]?.color)} />
                                                     {convStatusConfig[conv.status]?.label}
                                                 </Badge>
                                                 <Badge variant="secondary" className="text-xs">

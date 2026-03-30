@@ -142,11 +142,11 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         variants={itemVariants}
       >
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">لوحة التحكم</h1>
+          <h1 className="text-3xl font-heading font-bold tracking-tight">لوحة التحكم</h1>
           <p className="text-muted-foreground">
             نظرة عامة على الأداء والفريق
             {lastUpdated && (
-              <span className="mr-2 text-xs">
+              <span className="me-2 text-xs">
                 • آخر تحديث: {lastUpdated.toLocaleTimeString('ar-SA')}
               </span>
             )}
@@ -237,8 +237,8 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
                 data={chartData}
                 xKey="name"
                 yKeys={[
-                  { key: 'تذاكر جديدة', name: 'تذاكر جديدة', color: '#3b82f6' },
-                  { key: 'تم الحل', name: 'تم الحل', color: '#10b981' }
+                  { key: 'تذاكر جديدة', name: 'تذاكر جديدة', color: 'hsl(var(--primary))' },
+                  { key: 'تم الحل', name: 'تم الحل', color: 'hsl(var(--success))' }
                 ]}
                 height={280}
                 showCard={false}
@@ -251,7 +251,7 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
         {/* Alerts Section */}
         <MotionDiv className="space-y-4" variants={itemVariants}>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <AlertTriangle className="h-5 w-5 text-warning" />
             التنبيهات
           </h3>
 
@@ -301,8 +301,8 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
             <MotionDiv variants={itemVariants}>
               <Card>
                 <CardHeader className="flex flex-row items-center gap-2">
-                  <div className="rounded-lg bg-blue-500/10 p-2">
-                    <MapPin className="h-4 w-4 text-blue-500" />
+                  <div className="rounded-lg bg-primary/10 p-2">
+                    <MapPin className="h-4 w-4 text-primary" />
                   </div>
                   <CardTitle className="text-lg">التذاكر حسب المنطقة</CardTitle>
                 </CardHeader>
@@ -314,13 +314,13 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
                             <div
-                              className="h-full bg-blue-500 rounded-full"
+                              className="h-full bg-primary rounded-full"
                               style={{
                                 width: `${Math.min(100, (item.ticket_count / Math.max(...data.tickets_by_district!.map(d => d.ticket_count))) * 100)}%`
                               }}
                             />
                           </div>
-                          <span className="text-sm font-bold text-blue-600 w-8 text-left">{item.ticket_count}</span>
+                          <span className="text-sm font-bold text-primary w-8 text-start">{item.ticket_count}</span>
                         </div>
                       </div>
                     ))}
@@ -334,8 +334,8 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
             <MotionDiv variants={itemVariants}>
               <Card>
                 <CardHeader className="flex flex-row items-center gap-2">
-                  <div className="rounded-lg bg-emerald-500/10 p-2">
-                    <Layers className="h-4 w-4 text-emerald-500" />
+                  <div className="rounded-lg bg-success/10 p-2">
+                    <Layers className="h-4 w-4 text-success" />
                   </div>
                   <CardTitle className="text-lg">التذاكر حسب القسم</CardTitle>
                 </CardHeader>
@@ -347,13 +347,13 @@ export function ManagerDashboardContent({ initialData }: ManagerDashboardContent
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
                             <div
-                              className="h-full bg-emerald-500 rounded-full"
+                              className="h-full bg-success rounded-full"
                               style={{
                                 width: `${Math.min(100, (item.ticket_count / Math.max(...data.tickets_by_section!.map(s => s.ticket_count))) * 100)}%`
                               }}
                             />
                           </div>
-                          <span className="text-sm font-bold text-emerald-600 w-8 text-left">{item.ticket_count}</span>
+                          <span className="text-sm font-bold text-success w-8 text-start">{item.ticket_count}</span>
                         </div>
                       </div>
                     ))}

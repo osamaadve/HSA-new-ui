@@ -30,11 +30,11 @@ export function NotificationBell() {
 
                 {/* Notification badge with modern styling */}
                 {unreadCount > 0 && (
-                    <span className={`absolute -top-0.5 -right-0.5 flex items-center justify-center
+                    <span className={`absolute -top-0.5 -end-0.5 flex items-center justify-center
                         min-w-[18px] h-[18px] px-1 rounded-full
-                        bg-gradient-to-br from-red-500 to-red-600
-                        text-[10px] font-bold text-white
-                        shadow-lg shadow-red-500/30
+                        bg-destructive
+                        text-[10px] font-bold text-primary-foreground
+                        shadow-card-soft shadow-red-500/30
                         border-2 border-background
                         animate-in zoom-in duration-200
                     `}>
@@ -59,7 +59,7 @@ export function NotificationBell() {
                     />
 
                     {/* Notification Center - positioned with RTL support */}
-                    <div className="absolute right-0 top-14 z-50 
+                    <div className="absolute end-0 top-14 z-50 
                         animate-in slide-in-from-top-2 fade-in duration-200">
                         <NotificationCenter onClose={() => setIsOpen(false)} />
                     </div>

@@ -118,12 +118,12 @@ export function ProductBrowser({
                 <div className="flex items-center gap-2 flex-wrap">
                     {showSearch && (
                         <div className="relative flex-1 sm:w-64">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث في المنتجات..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="pr-9"
+                                className="pe-9"
                             />
                         </div>
                     )}
@@ -186,7 +186,7 @@ export function ProductBrowser({
                         <Button
                             variant={viewMode === "grid" ? "secondary" : "ghost"}
                             size="icon"
-                            className="rounded-r-none"
+                            className="rounded-e-none"
                             onClick={() => setViewMode("grid")}
                         >
                             <Grid className="h-4 w-4" />
@@ -194,7 +194,7 @@ export function ProductBrowser({
                         <Button
                             variant={viewMode === "list" ? "secondary" : "ghost"}
                             size="icon"
-                            className="rounded-l-none"
+                            className="rounded-s-none"
                             onClick={() => setViewMode("list")}
                         >
                             <List className="h-4 w-4" />
@@ -224,7 +224,7 @@ export function ProductBrowser({
                                 color: category.color,
                             } : undefined}
                         >
-                            {category.icon && <span className="ml-1">{category.icon}</span>}
+                            {category.icon && <span className="ms-1">{category.icon}</span>}
                             {category.name_ar}
                         </Badge>
                     ))}

@@ -78,39 +78,39 @@ const getUrgencyLevel = (hoursRemaining?: number, slaDeadline?: string, business
         const result = calculateBusinessHoursSLA(slaDeadline, businessHours)
         effectiveHours = result.remainingBusinessMinutes / 60
         if (result.isOutsideHours && effectiveHours > 0) {
-            return { level: 'paused', label: 'متوقف', color: 'bg-blue-500', textColor: 'text-blue-600', isOutsideHours: true }
+            return { level: 'paused', label: 'متوقف', color: 'bg-primary', textColor: 'text-primary', isOutsideHours: true }
         }
     }
     
-    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-slate-500', textColor: 'text-slate-600', isOutsideHours: false }
-    if (effectiveHours < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-rose-600', textColor: 'text-rose-600', isOutsideHours: false }
-    if (effectiveHours < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-rose-500', textColor: 'text-rose-600', isOutsideHours: false }
-    if (effectiveHours < 4) return { level: 'high', label: 'حرج', color: 'bg-orange-500', textColor: 'text-orange-600', isOutsideHours: false }
-    if (effectiveHours < 8) return { level: 'medium', label: 'متوسط', color: 'bg-amber-500', textColor: 'text-amber-600', isOutsideHours: false }
-    return { level: 'low', label: 'منخفض', color: 'bg-emerald-500', textColor: 'text-emerald-600', isOutsideHours: false }
+    if (effectiveHours === undefined) return { level: 'normal', label: 'عادي', color: 'bg-muted-foreground/40', textColor: 'text-muted-foreground', isOutsideHours: false }
+    if (effectiveHours < 0) return { level: 'breached', label: 'تم الخرق', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
+    if (effectiveHours < 1) return { level: 'critical', label: 'حرج جداً', color: 'bg-destructive', textColor: 'text-destructive', isOutsideHours: false }
+    if (effectiveHours < 4) return { level: 'high', label: 'حرج', color: 'bg-warning', textColor: 'text-warning', isOutsideHours: false }
+    if (effectiveHours < 8) return { level: 'medium', label: 'متوسط', color: 'bg-warning', textColor: 'text-warning', isOutsideHours: false }
+    return { level: 'low', label: 'منخفض', color: 'bg-success', textColor: 'text-success', isOutsideHours: false }
 }
 
 // Type configuration
 const typeConfig = {
-    manual: { label: 'يدوي', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', icon: User },
-    sla_breach: { label: 'خرق SLA', color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300', icon: Clock },
-    auto: { label: 'تلقائي', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', icon: AlertTriangle }
+    manual: { label: 'يدوي', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary', icon: User },
+    sla_breach: { label: 'خرق SLA', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive', icon: Clock },
+    auto: { label: 'تلقائي', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: AlertTriangle }
 }
 
 // Status configuration (includes both escalation and ticket statuses)
 const statusConfig: Record<string, { label: string; color: string }> = {
     // Escalation statuses
-    pending: { label: 'معلق', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
-    in_progress: { label: 'قيد المعالجة', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-    resolved: { label: 'تم الحل', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
-    dismissed: { label: 'مرفوض', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+    pending: { label: 'معلق', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning' },
+    in_progress: { label: 'قيد المعالجة', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
+    resolved: { label: 'تم الحل', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' },
+    dismissed: { label: 'مرفوض', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' },
     // Ticket statuses (can appear in escalation views)
-    open: { label: 'جديد', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-    closed: { label: 'مغلق', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
+    open: { label: 'جديد', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
+    closed: { label: 'مغلق', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
 }
 
 // Default status config for unknown statuses
-const defaultStatusCfg = { label: 'غير معروف', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' }
+const defaultStatusCfg = { label: 'غير معروف', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
 
 // Animation variants
 const containerVariants = {
@@ -269,7 +269,7 @@ export default function ManagerEscalationsPage() {
                 {/* Header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight">رادار التصعيد</h1>
+                        <h1 className="text-3xl font-heading font-bold tracking-tight">رادار التصعيد</h1>
                         <p className="text-muted-foreground">
                             إدارة التصعيدات وخروقات SLA
                         </p>
@@ -295,14 +295,14 @@ export default function ManagerEscalationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0 }}
                     >
-                        <Card className="bg-gradient-to-br from-slate-500/10 to-transparent border-slate-200/50">
+                        <Card className="bg-gradient-to-br from-slate-500/10 to-transparent border-border/50">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">الإجمالي</p>
                                         <p className="text-2xl font-bold">{stats.total}</p>
                                     </div>
-                                    <AlertTriangle className="h-8 w-8 text-slate-500/50" />
+                                    <AlertTriangle className="h-8 w-8 text-muted-foreground/50" />
                                 </div>
                             </CardContent>
                         </Card>
@@ -313,14 +313,14 @@ export default function ManagerEscalationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
                     >
-                        <Card className="bg-gradient-to-br from-rose-500/10 to-transparent border-rose-200/50">
+                        <Card className="bg-gradient-to-br from-destructive/10 to-transparent border-destructive/30">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">خروقات SLA</p>
-                                        <p className="text-2xl font-bold text-rose-600">{stats.slaBreaches}</p>
+                                        <p className="text-2xl font-bold text-destructive">{stats.slaBreaches}</p>
                                     </div>
-                                    <Clock className="h-8 w-8 text-rose-500/50" />
+                                    <Clock className="h-8 w-8 text-destructive/50" />
                                 </div>
                             </CardContent>
                         </Card>
@@ -331,14 +331,14 @@ export default function ManagerEscalationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
                     >
-                        <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-200/50">
+                        <Card className="bg-gradient-to-br from-warning/10 to-transparent border-warning/30">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">تصعيدات</p>
-                                        <p className="text-2xl font-bold text-orange-600">{stats.manualEscalations}</p>
+                                        <p className="text-2xl font-bold text-warning">{stats.manualEscalations}</p>
                                     </div>
-                                    <TrendingUp className="h-8 w-8 text-orange-500/50" />
+                                    <TrendingUp className="h-8 w-8 text-warning/50" />
                                 </div>
                             </CardContent>
                         </Card>
@@ -349,14 +349,14 @@ export default function ManagerEscalationsPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
                     >
-                        <Card className="bg-gradient-to-br from-red-500/10 to-transparent border-red-200/50">
+                        <Card className="bg-gradient-to-br from-destructive/10 to-transparent border-destructive/30">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <p className="text-xs text-muted-foreground">حرج</p>
-                                        <p className="text-2xl font-bold text-red-600">{stats.critical}</p>
+                                        <p className="text-2xl font-bold text-destructive">{stats.critical}</p>
                                     </div>
-                                    <Shield className="h-8 w-8 text-red-500/50" />
+                                    <Shield className="h-8 w-8 text-destructive/50" />
                                 </div>
                             </CardContent>
                         </Card>
@@ -369,12 +369,12 @@ export default function ManagerEscalationsPage() {
                         <div className="flex flex-wrap items-center gap-4">
                             {/* Search */}
                             <div className="relative flex-1 min-w-[200px]">
-                                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     placeholder="بحث في التصعيدات..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pr-10"
+                                    className="pe-10"
                                 />
                             </div>
 
@@ -422,8 +422,8 @@ export default function ManagerEscalationsPage() {
                             </div>
                         ) : filteredEscalations.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-12 text-center">
-                                <CheckCircle2 className="mb-4 h-12 w-12 text-emerald-500/50" />
-                                <p className="font-medium text-emerald-600">لا توجد تصعيدات</p>
+                                <CheckCircle2 className="mb-4 h-12 w-12 text-success/50" />
+                                <p className="font-medium text-success">لا توجد تصعيدات</p>
                                 <p className="text-sm text-muted-foreground">
                                     {searchQuery || filterType !== 'all' ? 'جرب تغيير الفلاتر' : 'كل شيء تحت السيطرة!'}
                                 </p>
@@ -447,12 +447,12 @@ export default function ManagerEscalationsPage() {
                                             variants={itemVariants}
                                             className={cn(
                                                 'group relative flex items-start gap-4 p-4 transition-colors hover:bg-muted/30',
-                                                urgency.level === 'critical' || urgency.level === 'breached' ? 'bg-rose-50/50 dark:bg-rose-900/10' : ''
+                                                urgency.level === 'critical' || urgency.level === 'breached' ? 'bg-destructive/10 dark:bg-destructive/30' : ''
                                             )}
                                         >
                                             {/* Urgency Indicator */}
                                             <div className={cn(
-                                                'absolute right-0 top-0 h-full w-1',
+                                                'absolute end-0 top-0 h-full w-1',
                                                 urgency.color
                                             )} />
 
@@ -528,7 +528,7 @@ export default function ManagerEscalationsPage() {
                                                         <span className="hidden text-sm lg:block">{escalation.assignee_name}</span>
                                                     </div>
                                                 ) : (
-                                                    <Badge variant="outline" className="border-orange-300 text-orange-600">
+                                                    <Badge variant="outline" className="border-warning/30 text-warning">
                                                         غير مسند
                                                     </Badge>
                                                 )}
@@ -545,24 +545,24 @@ export default function ManagerEscalationsPage() {
                                                     <DropdownMenuLabel>إجراءات سريعة</DropdownMenuLabel>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem onClick={() => router.push(`/tickets/${escalation.ticket_id}`)}>
-                                                        <ArrowUpRight className="ml-2 h-4 w-4" />
+                                                        <ArrowUpRight className="ms-2 h-4 w-4" />
                                                         عرض التذكرة
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => openOverrideDialog(escalation)}>
-                                                        <Shield className="ml-2 h-4 w-4" />
+                                                        <Shield className="ms-2 h-4 w-4" />
                                                         تجاوز SLA
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => openReassignDialog(escalation)}>
-                                                        <UserPlus className="ml-2 h-4 w-4" />
+                                                        <UserPlus className="ms-2 h-4 w-4" />
                                                         إعادة إسناد فوري
                                                     </DropdownMenuItem>
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem>
-                                                        <Phone className="ml-2 h-4 w-4" />
+                                                        <Phone className="ms-2 h-4 w-4" />
                                                         اتصال بالعميل
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem>
-                                                        <Mail className="ml-2 h-4 w-4" />
+                                                        <Mail className="ms-2 h-4 w-4" />
                                                         إرسال بريد
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>

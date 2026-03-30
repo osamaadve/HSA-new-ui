@@ -42,15 +42,15 @@ export default function UserManagementDashboard() {
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null)
 
   const roles = [
-    { value: 'system_admin', label: 'مدير النظام', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' },
-    { value: 'support_manager', label: 'مدير الدعم', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' },
-    { value: 'support_agent', label: 'وكيل الدعم', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' },
-    { value: 'customer', label: 'عميل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
+    { value: 'system_admin', label: 'مدير النظام', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive' },
+    { value: 'support_manager', label: 'مدير الدعم', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' },
+    { value: 'support_agent', label: 'وكيل الدعم', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' },
+    { value: 'customer', label: 'عميل', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
   ]
 
   const statuses = [
-    { value: 'active', label: 'نشط', icon: CheckCircle, color: 'text-green-500 dark:text-green-400' },
-    { value: 'inactive', label: 'غير نشط', icon: XCircle, color: 'text-red-500 dark:text-red-400' }
+    { value: 'active', label: 'نشط', icon: CheckCircle, color: 'text-success dark:text-success' },
+    { value: 'inactive', label: 'غير نشط', icon: XCircle, color: 'text-destructive dark:text-destructive' }
   ]
 
   useEffect(() => {
@@ -124,11 +124,11 @@ export default function UserManagementDashboard() {
   }
 
   const getWorkloadBadge = (activeTickets: number) => {
-    if (activeTickets === 0) return { label: 'خامل', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300' }
-    if (activeTickets <= 5) return { label: 'منخفض', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' }
-    if (activeTickets <= 10) return { label: 'طبيعي', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' }
-    if (activeTickets <= 15) return { label: 'مرتفع', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' }
-    return { label: 'مفرط', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' }
+    if (activeTickets === 0) return { label: 'خامل', color: 'bg-muted text-foreground  dark:text-muted-foreground/70' }
+    if (activeTickets <= 5) return { label: 'منخفض', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success' }
+    if (activeTickets <= 10) return { label: 'طبيعي', color: 'bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary' }
+    if (activeTickets <= 15) return { label: 'مرتفع', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning' }
+    return { label: 'مفرط', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive' }
   }
 
   if (loading && !users.length) {
@@ -142,8 +142,8 @@ export default function UserManagementDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Users className="h-8 w-8 text-blue-600 dark:text-blue-400" />
-              <div className="mr-4">
+              <Users className="h-8 w-8 text-primary dark:text-primary" />
+              <div className="me-4">
                 <p className="text-sm font-medium text-muted-foreground">إجمالي المستخدمين</p>
                 <p className="text-2xl font-bold">{statistics.totalUsers}</p>
               </div>
@@ -152,8 +152,8 @@ export default function UserManagementDashboard() {
 
           <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Activity className="h-8 w-8 text-green-600 dark:text-green-400" />
-              <div className="mr-4">
+              <Activity className="h-8 w-8 text-success dark:text-success" />
+              <div className="me-4">
                 <p className="text-sm font-medium text-muted-foreground">المستخدمين النشطين</p>
                 <p className="text-2xl font-bold">{statistics.activeUsers}</p>
               </div>
@@ -162,8 +162,8 @@ export default function UserManagementDashboard() {
 
           <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
-              <div className="mr-4">
+              <XCircle className="h-8 w-8 text-destructive dark:text-destructive" />
+              <div className="me-4">
                 <p className="text-sm font-medium text-muted-foreground">غير النشطين</p>
                 <p className="text-2xl font-bold">{statistics.inactiveUsers}</p>
               </div>
@@ -172,8 +172,8 @@ export default function UserManagementDashboard() {
 
           <div className="bg-card text-card-foreground rounded-lg shadow-sm border border-border p-6">
             <div className="flex items-center">
-              <Ticket className="h-8 w-8 text-purple-600 dark:text-purple-400" />
-              <div className="mr-4">
+              <Ticket className="h-8 w-8 text-primary dark:text-primary" />
+              <div className="me-4">
                 <p className="text-sm font-medium text-muted-foreground">وكلاء الدعم</p>
                 <p className="text-2xl font-bold">
                   {(statistics.usersByRole?.support_agent || 0) + (statistics.usersByRole?.support_manager || 0)}
@@ -191,10 +191,10 @@ export default function UserManagementDashboard() {
             <h3 className="text-lg font-medium">إدارة المستخدمين المتقدمة</h3>
             <div className="flex space-x-3 space-x-reverse">
               <button
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600"
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary dark:bg-primary dark:hover:bg-primary"
                 onClick={() => loadUsersWithDetails()}
               >
-                <Download className="h-4 w-4 ml-2" />
+                <Download className="h-4 w-4 ms-2" />
                 تحديث
               </button>
             </div>
@@ -206,7 +206,7 @@ export default function UserManagementDashboard() {
             {/* Tenant Filter */}
             <div className="relative">
               <select
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-primary focus:outline-none appearance-none"
                 value={selectedTenant}
                 onChange={(e) => setSelectedTenant(e.target.value)}
               >
@@ -215,15 +215,15 @@ export default function UserManagementDashboard() {
                   <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
                 ))}
               </select>
-              <Building className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+              <Building className="absolute start-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
             </div>
 
             <div className="relative">
-              <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+              <Search className="absolute end-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <input
                 type="text"
                 placeholder="بحث عن المستخدمين..."
-                className="pr-10 w-full bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="pe-10 w-full bg-background border border-border rounded-md px-3 py-2 text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:outline-none"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -231,7 +231,7 @@ export default function UserManagementDashboard() {
 
             <div className="relative">
               <select
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-primary focus:outline-none appearance-none"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
               >
@@ -240,12 +240,12 @@ export default function UserManagementDashboard() {
                   <option key={role.value} value={role.value}>{role.label}</option>
                 ))}
               </select>
-              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+              <Filter className="absolute start-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
             </div>
 
             <div className="relative">
               <select
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-blue-500 focus:outline-none appearance-none"
+                className="w-full bg-background border border-border rounded-md px-3 py-2 text-foreground focus:ring-2 focus:ring-primary focus:outline-none appearance-none"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
@@ -254,7 +254,7 @@ export default function UserManagementDashboard() {
                   <option key={status.value} value={status.value}>{status.label}</option>
                 ))}
               </select>
-              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+              <Filter className="absolute start-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -264,14 +264,14 @@ export default function UserManagementDashboard() {
           <table className="min-w-[1200px] w-full divide-y divide-border">
             <thead className="bg-muted/50">
               <tr>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">المستخدم</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الدور</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الفريق</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">الحالة</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">التذاكر النشطة</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">إجمالي التذاكر</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">المسجلة</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">إجراءات</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">المستخدم</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">الدور</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">الفريق</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">الحالة</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">التذاكر النشطة</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">إجمالي التذاكر</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">المسجلة</th>
+                <th className="px-6 py-3 text-end text-xs font-medium text-muted-foreground uppercase tracking-wider">إجراءات</th>
               </tr>
             </thead>
             <tbody className="bg-card divide-y divide-border">
@@ -282,7 +282,7 @@ export default function UserManagementDashboard() {
 
                 return (
                   <>
-                    <tr key={user.id} className="hover:bg-accent/50 transition-colors">
+                    <tr key={user.id} className="hover:bg-muted/50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <Avatar className="h-10 w-10">
@@ -291,7 +291,7 @@ export default function UserManagementDashboard() {
                               {user.full_name?.charAt(0)?.toUpperCase() || user.email.charAt(0).toUpperCase()}
                             </AvatarFallback>
                           </Avatar>
-                          <div className="mr-4">
+                          <div className="me-4">
                             <div className="text-sm font-medium text-foreground">{user.full_name || user.email}</div>
                             <div className="text-sm text-muted-foreground">{user.email}</div>
                           </div>
@@ -299,7 +299,7 @@ export default function UserManagementDashboard() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
-                          <Shield className="h-3 w-3 ml-1" />
+                          <Shield className="h-3 w-3 ms-1" />
                           {roleInfo.label}
                         </span>
                       </td>
@@ -316,7 +316,7 @@ export default function UserManagementDashboard() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${workloadInfo.color}`}>
-                          <Ticket className="h-3 w-3 ml-1" />
+                          <Ticket className="h-3 w-3 ms-1" />
                           {user.active_tickets_count} ({workloadInfo.label})
                         </span>
                       </td>
@@ -329,9 +329,9 @@ export default function UserManagementDashboard() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
                         {formatDistanceToNow(new Date(user.created_at), { addSuffix: true })}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-left text-sm font-medium">
+                      <td className="px-6 py-4 whitespace-nowrap text-start text-sm font-medium">
                         <button
-                          className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 ml-3"
+                          className="text-primary hover:text-primary dark:text-primary dark:hover:text-primary ms-3"
                           onClick={() => setExpandedUserId(isExpanded ? null : user.id)}
                         >
                           <Eye className="h-4 w-4" />
@@ -353,7 +353,7 @@ export default function UserManagementDashboard() {
                             {/* Performance Metrics */}
                             <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
                               <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
-                                <TrendingUp className="h-4 w-4 ml-2 text-blue-500" />
+                                <TrendingUp className="h-4 w-4 ms-2 text-primary" />
                                 مقاييس الأداء
                               </h4>
                               <div className="space-y-2 text-sm">
@@ -383,7 +383,7 @@ export default function UserManagementDashboard() {
                             {/* Team Information */}
                             <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
                               <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
-                                <Users className="h-4 w-4 ml-2 text-green-500" />
+                                <Users className="h-4 w-4 ms-2 text-success" />
                                 معلومات الفريق
                               </h4>
                               <div className="space-y-2 text-sm">
@@ -412,7 +412,7 @@ export default function UserManagementDashboard() {
                             {/* Account Details */}
                             <div className="bg-card border border-border p-4 rounded-lg shadow-sm">
                               <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
-                                <Calendar className="h-4 w-4 ml-2 text-purple-500" />
+                                <Calendar className="h-4 w-4 ms-2 text-primary" />
                                 تفاصيل الحساب
                               </h4>
                               <div className="space-y-2 text-sm">
@@ -446,7 +446,7 @@ export default function UserManagementDashboard() {
                           {/* Notification Preferences Summary */}
                           <div className="mt-4 bg-card border border-border p-4 rounded-lg shadow-sm">
                             <h4 className="text-sm font-semibold mb-3 flex items-center text-foreground">
-                              <Bell className="h-4 w-4 ml-2 text-orange-500" />
+                              <Bell className="h-4 w-4 ms-2 text-warning" />
                               تفضيلات الإشعارات
                             </h4>
                             <div className="flex flex-wrap gap-4 text-sm">

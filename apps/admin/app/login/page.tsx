@@ -173,7 +173,7 @@ export default function LoginPage() {
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-grid-pattern opacity-5" aria-hidden="true" />
 
-      <Card className="relative w-full max-w-md border-border/80 shadow-2xl shadow-primary/5">
+      <Card className="relative w-full max-w-md border-border/80 shadow-elevated shadow-primary/5">
         <CardHeader className="space-y-3 text-center">
           {/* Logo */}
           {/* Logo */}
@@ -183,7 +183,7 @@ export default function LoginPage() {
               <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
               <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
-            <div className="flex flex-col items-start dark:items-start text-right">
+            <div className="flex flex-col items-start dark:items-start text-end">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                 {branding.platform_name}
               </h1>
@@ -251,14 +251,14 @@ export default function LoginPage() {
 
             {/* Email not verified warning */}
             {emailNotVerified?.show && (
-              <div className="flex items-start gap-3 rounded-xl border border-blue-500/50 bg-blue-500/10 p-4">
-                <AlertCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 rounded-xl border border-primary/50 bg-primary/10 p-4">
+                <AlertCircle className="h-5 w-5 text-primary dark:text-primary flex-shrink-0 mt-0.5" />
                 <div className="flex-1 space-y-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                    <h3 className="text-sm font-semibold text-primary dark:text-primary">
                       البريد الإلكتروني غير مُتحقق منه
                     </h3>
-                    <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
+                    <p className="text-sm text-primary dark:text-primary mt-1">
                       يرجى التحقق من بريدك الإلكتروني قبل تسجيل الدخول.
                     </p>
                   </div>
@@ -276,9 +276,9 @@ export default function LoginPage() {
 
             {/* Remaining attempts warning */}
             {attemptsWarning && !lockoutInfo?.locked && !emailNotVerified?.show && (
-              <div className="flex items-start gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3">
-                <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+              <div className="flex items-start gap-3 rounded-xl border border-warning/50 bg-warning/10 p-3">
+                <AlertCircle className="h-5 w-5 text-warning dark:text-warning flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-medium text-warning dark:text-warning">
                   {attemptsWarning}
                 </p>
               </div>
@@ -339,7 +339,7 @@ export default function LoginPage() {
       </Card>
 
       {/* Footer */}
-      <div className="absolute bottom-4 left-0 right-0 text-center">
+      <div className="absolute bottom-4 start-0 end-0 text-center">
         <p className="text-xs text-muted-foreground">
           {branding.powered_by_text}
         </p>

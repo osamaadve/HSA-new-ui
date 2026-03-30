@@ -111,11 +111,11 @@ interface ChannelCard {
 }
 
 const CHANNEL_ICONS: Record<string, React.ReactNode> = {
-    web: <Globe className="h-6 w-6 text-blue-600" />,
-    whatsapp: <MessageSquare className="h-6 w-6 text-green-600" />,
-    messenger: <Facebook className="h-6 w-6 text-blue-500" />,
-    instagram: <Instagram className="h-6 w-6 text-pink-600" />,
-    telegram: <Send className="h-6 w-6 text-blue-400" />,
+    web: <Globe className="h-6 w-6 text-primary" />,
+    whatsapp: <MessageSquare className="h-6 w-6 text-success" />,
+    messenger: <Facebook className="h-6 w-6 text-primary" />,
+    instagram: <Instagram className="h-6 w-6 text-primary" />,
+    telegram: <Send className="h-6 w-6 text-primary" />,
     tiktok: <Music2 className="h-6 w-6" />,
 }
 
@@ -333,8 +333,8 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-blue-500">
-                            <Bot className="h-6 w-6 text-white" />
+                        <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-primary">
+                            <Bot className="h-6 w-6 text-primary-foreground" />
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold">إعدادات الذكاء الاصطناعي للمنصات</h2>
@@ -372,8 +372,8 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                                             {getCategoryLabel(channel.category)}
                                                         </Badge>
                                                         {channel.aiEnabled ? (
-                                                            <Badge className="text-xs font-normal bg-green-500">
-                                                                <Sparkles className="h-3 w-3 mr-1" />
+                                                            <Badge className="text-xs font-normal bg-success">
+                                                                <Sparkles className="h-3 w-3 me-1" />
                                                                 AI نشط
                                                             </Badge>
                                                         ) : (
@@ -430,7 +430,7 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                     onClick={() => handleOpenSettings(channel.id)}
                                     disabled={channel.loading || !canEdit}
                                 >
-                                    <Settings2 className="h-4 w-4 mr-2" />
+                                    <Settings2 className="h-4 w-4 me-2" />
                                     {canEdit ? "تخصيص" : "عرض"}
                                 </Button>
                             </CardFooter>
@@ -890,14 +890,14 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                                         </p>
                                     </div>
 
-                                    <div className="rounded-lg border p-4 bg-amber-50 dark:bg-amber-950/20">
+                                    <div className="rounded-lg border p-4 bg-warning/10 dark:bg-warning/30">
                                         <div className="flex gap-2">
-                                            <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
+                                            <AlertCircle className="h-5 w-5 text-warning shrink-0" />
                                             <div className="space-y-1">
-                                                <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                                                <p className="text-sm font-medium text-warning dark:text-warning">
                                                     إعدادات متقدمة
                                                 </p>
-                                                <p className="text-xs text-amber-700 dark:text-amber-300">
+                                                <p className="text-xs text-warning dark:text-warning">
                                                     هذه الإعدادات تؤثر على سلوك الذكاء الاصطناعي بشكل مباشر.
                                                     تأكد من اختبار التغييرات قبل تطبيقها على الإنتاج.
                                                 </p>
@@ -915,14 +915,14 @@ export function AIPlatformSettingsTab({ tenant }: AIPlatformSettingsTabProps) {
                             onClick={handleResetToDefaults}
                             disabled={saving}
                         >
-                            <RotateCcw className="h-4 w-4 mr-2" />
+                            <RotateCcw className="h-4 w-4 me-2" />
                             إعادة للافتراضي
                         </Button>
                         <Button onClick={handleSaveSettings} disabled={saving}>
                             {saving ? (
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 me-2 animate-spin" />
                             ) : (
-                                <Save className="h-4 w-4 mr-2" />
+                                <Save className="h-4 w-4 me-2" />
                             )}
                             حفظ الإعدادات
                         </Button>

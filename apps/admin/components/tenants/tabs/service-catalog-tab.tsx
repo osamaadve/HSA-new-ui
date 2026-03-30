@@ -227,7 +227,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium max-w-[250px] truncate">
                         {row.original.service_name_ar}
@@ -275,14 +275,14 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                             setSelectedService(row.original)
                             setEditModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             onClick={() => handleGenerateArticle(row.original)}
                             disabled={generatingArticle === row.original.id}
                         >
-                            <BookOpen className="ml-2 h-4 w-4" />
+                            <BookOpen className="ms-2 h-4 w-4" />
                             {generatingArticle === row.original.id ? "جاري الإنشاء..." : "إنشاء مقالة KB"}
                         </DropdownMenuItem>
                         {canDeleteCategories && (
@@ -295,7 +295,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                                         setDeleteDialogOpen(true)
                                     }}
                                 >
-                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    <Trash2 className="ms-2 h-4 w-4" />
                                     حذف
                                 </DropdownMenuItem>
                             </>
@@ -317,7 +317,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                 />
                 <Select value={sectionFilter} onValueChange={setSectionFilter}>
                     <SelectTrigger className="w-[200px]">
-                        <Filter className="h-4 w-4 ml-2" />
+                        <Filter className="h-4 w-4 ms-2" />
                         <SelectValue placeholder="القسم" />
                     </SelectTrigger>
                     <SelectContent>
@@ -330,7 +330,7 @@ export function ServiceCatalogTab({ tenant }: ServiceCatalogTabProps) {
                 </Select>
                 <div className="flex-1" />
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إضافة خدمة
                 </Button>
             </div>

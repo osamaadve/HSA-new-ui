@@ -61,15 +61,15 @@ const iconMap: Record<string, React.ReactNode> = {
 
 // Industry color mapping
 const industryColors: Record<string, string> = {
-  general: 'bg-slate-100 text-slate-700',
-  healthcare: 'bg-red-50 text-red-700',
-  hospitality: 'bg-amber-50 text-amber-700',
-  technology: 'bg-blue-50 text-blue-700',
-  education: 'bg-indigo-50 text-indigo-700',
-  retail: 'bg-pink-50 text-pink-700',
-  finance: 'bg-emerald-50 text-emerald-700',
-  manufacturing: 'bg-orange-50 text-orange-700',
-  realestate: 'bg-cyan-50 text-cyan-700',
+  general: 'bg-muted text-foreground',
+  healthcare: 'bg-destructive/10 text-destructive',
+  hospitality: 'bg-warning/10 text-warning',
+  technology: 'bg-primary/10 text-primary',
+  education: 'bg-primary/10 text-primary',
+  retail: 'bg-primary/10 text-primary',
+  finance: 'bg-success/10 text-success',
+  manufacturing: 'bg-warning/10 text-warning',
+  realestate: 'bg-primary/10 text-primary',
 }
 
 /**
@@ -253,7 +253,7 @@ export default function TemplatesPage() {
 
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <div className="spinner" />
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -264,7 +264,7 @@ export default function TemplatesPage() {
                   <div
                     key={template.id}
                     className={cn(
-                      "relative rounded-xl border-2 p-5 transition-all hover:shadow-md",
+                      "relative rounded-xl border-2 p-5 transition-all hover:shadow-card-soft",
                       template.is_default
                         ? "border-primary bg-primary/5"
                         : "border-border"
@@ -299,7 +299,7 @@ export default function TemplatesPage() {
                                 setEditModalOpen(true)
                               }}
                             >
-                              <Pencil className="mr-2 h-4 w-4" />
+                              <Pencil className="me-2 h-4 w-4" />
                               تعديل
                             </DropdownMenuItem>
                           ) : (
@@ -308,8 +308,8 @@ export default function TemplatesPage() {
                                 <TooltipTrigger asChild>
                                   <div>
                                     <DropdownMenuItem disabled className="opacity-50">
-                                      <Lock className="mr-2 h-3 w-3" />
-                                      <Pencil className="mr-2 h-4 w-4" />
+                                      <Lock className="me-2 h-3 w-3" />
+                                      <Pencil className="me-2 h-4 w-4" />
                                       تعديل
                                     </DropdownMenuItem>
                                   </div>
@@ -325,7 +325,7 @@ export default function TemplatesPage() {
                           {!template.is_default && (
                             canSetDefault ? (
                               <DropdownMenuItem onClick={() => handleSetDefault(template.id)}>
-                                <Check className="mr-2 h-4 w-4" />
+                                <Check className="me-2 h-4 w-4" />
                                 تعيين كافتراضي
                               </DropdownMenuItem>
                             ) : (
@@ -334,8 +334,8 @@ export default function TemplatesPage() {
                                   <TooltipTrigger asChild>
                                     <div>
                                       <DropdownMenuItem disabled className="opacity-50">
-                                        <Lock className="mr-2 h-3 w-3" />
-                                        <Check className="mr-2 h-4 w-4" />
+                                        <Lock className="me-2 h-3 w-3" />
+                                        <Check className="me-2 h-4 w-4" />
                                         تعيين كافتراضي
                                       </DropdownMenuItem>
                                     </div>
@@ -355,7 +355,7 @@ export default function TemplatesPage() {
                                 className="text-destructive"
                                 onClick={() => handleDelete(template.id)}
                               >
-                                <Trash2 className="mr-2 h-4 w-4" />
+                                <Trash2 className="me-2 h-4 w-4" />
                                 إلغاء التفعيل
                               </DropdownMenuItem>
                             ) : (
@@ -364,8 +364,8 @@ export default function TemplatesPage() {
                                   <TooltipTrigger asChild>
                                     <div>
                                       <DropdownMenuItem disabled className="opacity-50 text-destructive/50">
-                                        <Lock className="mr-2 h-3 w-3" />
-                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <Lock className="me-2 h-3 w-3" />
+                                        <Trash2 className="me-2 h-4 w-4" />
                                         إلغاء التفعيل
                                       </DropdownMenuItem>
                                     </div>

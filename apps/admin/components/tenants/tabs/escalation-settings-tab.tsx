@@ -255,8 +255,8 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                 </div>
                 {canEdit && (
                     <Button onClick={handleSave} disabled={saving}>
-                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <Save className="ml-2 h-4 w-4" />
+                        {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <Save className="ms-2 h-4 w-4" />
                         حفظ الإعدادات
                     </Button>
                 )}
@@ -524,7 +524,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                         ) : (
                             <div className="flex h-full w-full">
                                 {/* Left Panel: Source Team List */}
-                                <div className="w-1/3 border-l h-full flex flex-col bg-muted/10">
+                                <div className="w-1/3 border-s h-full flex flex-col bg-muted/10">
                                     <div className="p-4 border-b bg-muted/40 font-medium text-sm flex items-center justify-between h-[60px]">
                                         <span>الفريق المصدر</span>
                                         <Badge variant="outline" className="text-xs font-normal">
@@ -533,7 +533,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                                     </div>
                                     <div className="p-2">
                                         <Command className="bg-transparent border rounded-md shadow-none">
-                                            <CommandInput placeholder="بحث عن فريق..." className="text-right" />
+                                            <CommandInput placeholder="بحث عن فريق..." className="text-end" />
                                             <CommandList>
                                                 <CommandEmpty>لا توجد نتائج</CommandEmpty>
                                                 <CommandGroup>
@@ -555,7 +555,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                                                                 )}
                                                             </div>
                                                             {matrix[team.id]?.size > 0 && (
-                                                                <Badge variant="secondary" className="mr-2 h-5 min-w-5 flex items-center justify-center p-0 text-[10px]">
+                                                                <Badge variant="secondary" className="me-2 h-5 min-w-5 flex items-center justify-center p-0 text-[10px]">
                                                                     {matrix[team.id].size}
                                                                 </Badge>
                                                             )}
@@ -585,7 +585,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                                                         onClick={() => selectAllForTeam(selectedTeamId)}
                                                         className="h-8 text-xs"
                                                     >
-                                                        <Check className="w-3 h-3 ml-1" />
+                                                        <Check className="w-3 h-3 ms-1" />
                                                         تحديد الكل
                                                     </Button>
                                                     <Button
@@ -594,7 +594,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                                                         onClick={() => clearAllForTeam(selectedTeamId)}
                                                         className="h-8 text-xs text-destructive hover:text-destructive"
                                                     >
-                                                        <X className="w-3 h-3 ml-1" />
+                                                        <X className="w-3 h-3 ms-1" />
                                                         تفريغ
                                                     </Button>
                                                 </div>
@@ -602,7 +602,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
 
                                             <div className="flex-1 p-4 overflow-hidden">
                                                 <Command className="h-full border rounded-md shadow-sm">
-                                                    <CommandInput placeholder="بحث عن فريق هدف..." className="text-right" />
+                                                    <CommandInput placeholder="بحث عن فريق هدف..." className="text-end" />
                                                     <CommandList className="max-h-full"> {/* Allow taking full height */}
                                                         <CommandEmpty>لا توجد نتائج</CommandEmpty>
                                                         <CommandGroup className="overflow-y-auto max-h-[400px]">
@@ -618,7 +618,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
                                                                             className="cursor-pointer flex items-center p-3 aria-selected:bg-muted/30"
                                                                         >
                                                                             <div className={`
-                                                                                flex items-center h-5 w-5 rounded border mr-3 justify-center transition-colors
+                                                                                flex items-center h-5 w-5 rounded border me-3 justify-center transition-colors
                                                                                 ${isSelected ? "bg-primary border-primary text-primary-foreground" : "border-input bg-transparent"}
                                                                             `}>
                                                                                 {isSelected && <Check className="h-3.5 w-3.5" />}
@@ -658,7 +658,7 @@ export function EscalationSettingsTab({ tenantId }: EscalationSettingsTabProps) 
             <Dialog open={confirmDisableOpen} onOpenChange={setConfirmDisableOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-amber-600">
+                        <DialogTitle className="flex items-center gap-2 text-warning">
                             <AlertTriangle className="h-5 w-5" />
                             تأكيد تعطيل نظام التصعيد
                         </DialogTitle>

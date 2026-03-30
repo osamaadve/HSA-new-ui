@@ -44,16 +44,16 @@ interface UnassignedTenant {
 }
 
 const PLAN_COLORS: Record<string, string> = {
-    free: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
-    starter: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    professional: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-    enterprise: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+    free: "bg-muted text-muted-foreground",
+    starter: "bg-primary/10 text-primary",
+    professional: "bg-secondary text-secondary-foreground",
+    enterprise: "bg-warning/10 text-warning dark:text-warning",
 }
 
 const STATUS_COLORS: Record<string, string> = {
-    active: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-    suspended: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-    archived: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+    active: "bg-success/10 text-success",
+    suspended: "bg-destructive/10 text-destructive",
+    archived: "bg-muted text-muted-foreground",
 }
 
 export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: AdminTenantAssignmentsProps) {
@@ -213,7 +213,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                    <Badge className="bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning">
                         وصول كامل لجميع المستأجرين
                     </Badge>
                 </CardContent>
@@ -249,7 +249,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             </Button>
                             {canManageAssignments && (
                                 <Button size="sm" onClick={() => setShowAssignModal(true)}>
-                                    <Plus className="h-4 w-4 ml-1" />
+                                    <Plus className="h-4 w-4 ms-1" />
                                     تعيين مستأجرين
                                 </Button>
                             )}
@@ -267,7 +267,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                                     className="mt-3"
                                     onClick={() => setShowAssignModal(true)}
                                 >
-                                    <Plus className="h-4 w-4 ml-1" />
+                                    <Plus className="h-4 w-4 ms-1" />
                                     تعيين مستأجرين الآن
                                 </Button>
                             )}
@@ -277,7 +277,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             {assignments.map((assignment) => (
                                 <div
                                     key={assignment.id}
-                                    className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                                    className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
                                         <div className="p-2 rounded-md bg-primary/10">
@@ -339,12 +339,12 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
 
                     <div className="px-6 pb-2">
                         <div className="relative">
-                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="بحث عن مستأجر..."
                                 value={tenantSearch}
                                 onChange={(e) => setTenantSearch(e.target.value)}
-                                className="pr-9"
+                                className="pe-9"
                             />
                         </div>
                     </div>
@@ -362,7 +362,7 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             availableTenants.map((tenant) => (
                                 <label
                                     key={tenant.id}
-                                    className="flex items-center gap-3 p-2.5 rounded-md hover:bg-accent cursor-pointer"
+                                    className="flex items-center gap-3 p-2.5 rounded-md hover:bg-muted cursor-pointer"
                                 >
                                     <Checkbox
                                         checked={selectedTenantIds.includes(tenant.id)}
@@ -389,9 +389,9 @@ export function AdminTenantAssignments({ adminId, adminLevel, onRefresh }: Admin
                             disabled={selectedTenantIds.length === 0 || assignLoading}
                         >
                             {assignLoading ? (
-                                <Loader2 className="h-4 w-4 animate-spin ml-1" />
+                                <Loader2 className="h-4 w-4 animate-spin ms-1" />
                             ) : (
-                                <Plus className="h-4 w-4 ml-1" />
+                                <Plus className="h-4 w-4 ms-1" />
                             )}
                             تعيين ({selectedTenantIds.length})
                         </Button>

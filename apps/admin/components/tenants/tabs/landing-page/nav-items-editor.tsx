@@ -73,7 +73,7 @@ export function NavItemsEditor({ items, onChange, maxItems = 10 }: Props) {
                 <div className="text-center py-6 border-2 border-dashed rounded-lg">
                     <p className="text-sm text-muted-foreground mb-2">لا توجد عناصر في القائمة</p>
                     <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                        <Plus className="h-4 w-4 ml-1" />
+                        <Plus className="h-4 w-4 ms-1" />
                         إضافة عنصر
                     </Button>
                 </div>
@@ -167,7 +167,7 @@ export function NavItemsEditor({ items, onChange, maxItems = 10 }: Props) {
 
             {items.length > 0 && items.length < maxItems && (
                 <Button type="button" variant="outline" size="sm" onClick={addItem} className="w-full">
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة عنصر آخر
                 </Button>
             )}

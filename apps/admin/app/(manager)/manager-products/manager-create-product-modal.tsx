@@ -241,7 +241,7 @@ export function ManagerCreateProductModal({
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)}>
                         <ScrollArea className="h-[60vh] pl-4">
-                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                            <Tabs defaultValue="basic" className="w-full">
                                 <TabsList className="grid w-full grid-cols-4 mb-4">
                                     <TabsTrigger value="basic">أساسي</TabsTrigger>
                                     <TabsTrigger value="pricing">التسعير</TabsTrigger>
@@ -367,7 +367,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendTag({ value: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة وسم
                                         </Button>
                                     </div>
@@ -477,7 +477,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendSpec({ key_ar: "", value_ar: "" })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة مواصفة
                                         </Button>
                                     </div>
@@ -587,10 +587,10 @@ export function ManagerCreateProductModal({
                                             control={form.control}
                                             name="is_featured"
                                             render={({ field }) => (
-                                                <FormItem className="flex items-center justify-between rounded-lg border p-3 border-amber-200 bg-amber-50/50">
+                                                <FormItem className="flex items-center justify-between rounded-lg border p-3 border-warning/30 bg-warning/10">
                                                     <div className="space-y-0.5">
                                                         <FormLabel className="flex items-center gap-2">
-                                                            <Star className="h-4 w-4 text-amber-500" />
+                                                            <Star className="h-4 w-4 text-warning" />
                                                             منتج مميز
                                                         </FormLabel>
                                                         <FormDescription>
@@ -676,7 +676,7 @@ export function ManagerCreateProductModal({
                                             size="sm"
                                             onClick={() => appendImage({ url: "", alt_ar: "", order: imageFields.length + 1 })}
                                         >
-                                            <Plus className="h-4 w-4 ml-2" />
+                                            <Plus className="h-4 w-4 ms-2" />
                                             إضافة صورة
                                         </Button>
                                     </div>
@@ -711,7 +711,7 @@ export function ManagerCreateProductModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 إنشاء المنتج
                             </Button>
                         </DialogFooter>

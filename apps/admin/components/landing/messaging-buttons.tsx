@@ -96,7 +96,7 @@ export function MessagingButtons({
     if (loading) {
         return (
             <div className="flex justify-center py-4">
-                <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
         )
     }
@@ -136,7 +136,7 @@ export function MessagingButtons({
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                            "flex items-center justify-center gap-2 rounded-lg text-white font-medium transition-transform hover:scale-105",
+                            "flex items-center justify-center gap-2 rounded-lg text-primary-foreground font-medium transition-transform hover:scale-105",
                             sizeClasses[size]
                         )}
                         style={{ backgroundColor: bgColor }}

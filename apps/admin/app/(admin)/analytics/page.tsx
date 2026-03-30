@@ -174,7 +174,7 @@ function AnalyticsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Analytics Dashboard</h1>
+          <h1 className="text-3xl font-heading font-bold">Analytics Dashboard</h1>
           <p className="text-muted-foreground">Performance insights and metrics</p>
         </div>
 
@@ -190,7 +190,7 @@ function AnalyticsContent() {
           </select>
 
           <Button variant="outline" onClick={refreshData} disabled={refreshing}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 me-2 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
@@ -201,8 +201,8 @@ function AnalyticsContent() {
         <Link href="/analytics/tickets">
           <Card className="cursor-pointer hover:border-primary transition-colors">
             <CardHeader className="flex flex-row items-center gap-4">
-              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-950">
-                <Ticket className="h-6 w-6 text-blue-600" />
+              <div className="p-2 rounded-lg bg-primary/10 dark:bg-primary/30">
+                <Ticket className="h-6 w-6 text-primary" />
               </div>
               <div>
                 <CardTitle className="text-lg">Ticket Analytics</CardTitle>
@@ -215,8 +215,8 @@ function AnalyticsContent() {
         <Link href="/analytics/agents">
           <Card className="cursor-pointer hover:border-primary transition-colors">
             <CardHeader className="flex flex-row items-center gap-4">
-              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-950">
-                <Users className="h-6 w-6 text-green-600" />
+              <div className="p-2 rounded-lg bg-success/10 dark:bg-success/30">
+                <Users className="h-6 w-6 text-success" />
               </div>
               <div>
                 <CardTitle className="text-lg">Agent Performance</CardTitle>
@@ -228,8 +228,8 @@ function AnalyticsContent() {
 
         <Card className="opacity-60">
           <CardHeader className="flex flex-row items-center gap-4">
-            <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-950">
-              <Download className="h-6 w-6 text-purple-600" />
+            <div className="p-2 rounded-lg bg-primary/10 dark:bg-primary/30">
+              <Download className="h-6 w-6 text-primary" />
             </div>
             <div>
               <CardTitle className="text-lg">Reports</CardTitle>
@@ -327,20 +327,20 @@ function AnalyticsContent() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 gap-4">
-              <div className="text-center p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg">
-                <p className="text-2xl font-bold text-blue-600">{data?.tickets.open || 0}</p>
+              <div className="text-center p-4 bg-primary/10 dark:bg-primary/30 rounded-lg">
+                <p className="text-2xl font-bold text-primary">{data?.tickets.open || 0}</p>
                 <p className="text-sm text-muted-foreground">Open Tickets</p>
               </div>
-              <div className="text-center p-4 bg-yellow-50 dark:bg-yellow-950/30 rounded-lg">
-                <p className="text-2xl font-bold text-yellow-600">{data?.tickets.in_progress || 0}</p>
+              <div className="text-center p-4 bg-warning/10 dark:bg-warning/30 rounded-lg">
+                <p className="text-2xl font-bold text-warning">{data?.tickets.in_progress || 0}</p>
                 <p className="text-sm text-muted-foreground">In Progress</p>
               </div>
-              <div className="text-center p-4 bg-green-50 dark:bg-green-950/30 rounded-lg">
-                <p className="text-2xl font-bold text-green-600">{data?.tickets.resolved || 0}</p>
+              <div className="text-center p-4 bg-success/10 dark:bg-success/30 rounded-lg">
+                <p className="text-2xl font-bold text-success">{data?.tickets.resolved || 0}</p>
                 <p className="text-sm text-muted-foreground">Resolved</p>
               </div>
-              <div className="text-center p-4 bg-purple-50 dark:bg-purple-950/30 rounded-lg">
-                <p className="text-2xl font-bold text-purple-600">{data?.performance.avg_resolution_time.toFixed(1)}h</p>
+              <div className="text-center p-4 bg-primary/10 dark:bg-primary/30 rounded-lg">
+                <p className="text-2xl font-bold text-primary">{data?.performance.avg_resolution_time.toFixed(1)}h</p>
                 <p className="text-sm text-muted-foreground">Avg Resolution</p>
               </div>
             </div>

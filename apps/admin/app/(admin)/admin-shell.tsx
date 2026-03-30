@@ -129,7 +129,7 @@ export function AdminShell({ children }: AdminShellProps) {
               branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
             }`}>
               <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
-              <div className={branding.default_direction === 'rtl' ? 'text-right' : 'text-left'}>
+              <div className={branding.default_direction === 'rtl' ? 'text-end' : 'text-start'}>
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>
               </div>
@@ -160,7 +160,7 @@ export function AdminShell({ children }: AdminShellProps) {
           <div className="flex flex-1 flex-col">
             <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
               <MobileSidebar items={visibleNavigationItems} activeHref={pathname} />
-              <div className="text-left">
+              <div className="text-start">
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>
               </div>

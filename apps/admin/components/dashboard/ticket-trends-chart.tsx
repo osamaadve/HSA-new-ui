@@ -26,7 +26,7 @@ export function TicketTrendsChart({ data, loading = false, districtName }: Ticke
                 </CardHeader>
                 <CardContent>
                     <div className="flex h-[300px] items-center justify-center">
-                        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                        <div className="spinner spinner-lg" />
                     </div>
                 </CardContent>
             </Card>

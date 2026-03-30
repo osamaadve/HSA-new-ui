@@ -94,33 +94,33 @@ interface TicketsTableProps {
 
 // Status configuration
 const statusConfig = {
-    open: { label: 'مفتوحة', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', icon: Clock },
-    in_progress: { label: 'قيد المعالجة', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', icon: Loader2 },
-    pending: { label: 'معلقة', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300', icon: Clock },
-    resolved: { label: 'محلولة', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', icon: CheckCircle2 },
-    closed: { label: 'مغلقة', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: XCircle },
+    open: { label: 'مفتوحة', color: 'bg-primary/10 text-primary', icon: Clock },
+    in_progress: { label: 'قيد المعالجة', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: Loader2 },
+    pending: { label: 'معلقة', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: Clock },
+    resolved: { label: 'محلولة', color: 'bg-success/10 text-success', icon: CheckCircle2 },
+    closed: { label: 'مغلقة', color: 'bg-muted text-muted-foreground', icon: XCircle },
 }
 
 // Source configuration
 const sourceConfig: Record<string, { label: string; icon: typeof Globe; color: string }> = {
-    web: { label: 'ويب', icon: Globe, color: 'text-slate-600' },
-    email: { label: 'بريد', icon: Mail, color: 'text-blue-600' },
-    api: { label: 'API', icon: Code, color: 'text-purple-600' },
-    chat: { label: 'محادثة', icon: MessageSquare, color: 'text-cyan-600' },
-    phone: { label: 'هاتف', icon: Phone, color: 'text-green-600' },
-    whatsapp: { label: 'واتساب', icon: Phone, color: 'text-emerald-600' },
-    messenger: { label: 'ماسنجر', icon: MessageCircle, color: 'text-blue-500' },
-    instagram: { label: 'انستغرام', icon: Instagram, color: 'text-pink-600' },
-    telegram: { label: 'تليجرام', icon: Send, color: 'text-sky-500' },
-    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-gray-800 dark:text-gray-200' },
+    web: { label: 'ويب', icon: Globe, color: 'text-muted-foreground' },
+    email: { label: 'بريد', icon: Mail, color: 'text-primary' },
+    api: { label: 'API', icon: Code, color: 'text-primary' },
+    chat: { label: 'محادثة', icon: MessageSquare, color: 'text-primary' },
+    phone: { label: 'هاتف', icon: Phone, color: 'text-success' },
+    whatsapp: { label: 'واتساب', icon: Phone, color: 'text-success' },
+    messenger: { label: 'ماسنجر', icon: MessageCircle, color: 'text-primary' },
+    instagram: { label: 'انستغرام', icon: Instagram, color: 'text-primary' },
+    telegram: { label: 'تليجرام', icon: Send, color: 'text-primary' },
+    tiktok: { label: 'تيك توك', icon: Music2, color: 'text-foreground dark:text-muted-foreground/60' },
 }
 
 // Priority configuration
 const priorityConfig = {
-    critical: { label: 'حرج', color: 'bg-rose-500 text-white' },
-    high: { label: 'عالي', color: 'bg-orange-500 text-white' },
-    medium: { label: 'متوسط', color: 'bg-amber-500 text-white' },
-    low: { label: 'منخفض', color: 'bg-slate-400 text-white' },
+    critical: { label: 'حرج', color: 'bg-destructive text-destructive-foreground' },
+    high: { label: 'عالي', color: 'bg-warning text-primary-foreground' },
+    medium: { label: 'متوسط', color: 'bg-warning text-primary-foreground' },
+    low: { label: 'منخفض', color: 'bg-muted text-muted-foreground' },
 }
 
 // Calculate SLA status (can use business hours if provided)
@@ -142,10 +142,10 @@ const getSlaStatus = (deadline?: string, businessHours?: BusinessHoursConfig | n
     
     const hours = remainingMinutes / 60
 
-    if (hours < 0) return { status: 'breached', label: 'متأخر', color: 'text-rose-600 font-semibold', bgColor: 'bg-rose-50 dark:bg-rose-900/20', isOutsideHours }
-    if (hours < 2) return { status: 'critical', label: isOutsideHours ? 'حرج (متوقف)' : 'حرج', color: 'text-orange-600 font-semibold', bgColor: 'bg-orange-50 dark:bg-orange-900/20', isOutsideHours }
-    if (hours < 8) return { status: 'warning', label: isOutsideHours ? 'قريب (متوقف)' : 'قريب', color: 'text-amber-600', bgColor: 'bg-amber-50 dark:bg-amber-900/20', isOutsideHours }
-    return { status: 'ok', label: isOutsideHours ? 'طبيعي (متوقف)' : 'طبيعي', color: 'text-emerald-600', bgColor: '', isOutsideHours }
+    if (hours < 0) return { status: 'breached', label: 'متأخر', color: 'text-destructive font-semibold', bgColor: 'bg-destructive/10', isOutsideHours }
+    if (hours < 2) return { status: 'critical', label: isOutsideHours ? 'حرج (متوقف)' : 'حرج', color: 'text-warning font-semibold', bgColor: 'bg-warning/10 dark:bg-warning/30', isOutsideHours }
+    if (hours < 8) return { status: 'warning', label: isOutsideHours ? 'قريب (متوقف)' : 'قريب', color: 'text-warning', bgColor: 'bg-warning/10 dark:bg-warning/30', isOutsideHours }
+    return { status: 'ok', label: isOutsideHours ? 'طبيعي (متوقف)' : 'طبيعي', color: 'text-success', bgColor: '', isOutsideHours }
 }
 
 // Format SLA time remaining
@@ -283,15 +283,15 @@ export function TicketsTable({
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50">
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">رقم التذكرة</TableHead>
-                            <TableHead className="text-right font-semibold h-12">الموضوع</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[90px]">المصدر</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">اسم العميل</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[120px]">الأولوية</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">الحالة</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[140px]">الموظف</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[100px]">المنطقة</TableHead>
-                            <TableHead className="text-right font-semibold h-12 w-[120px]">وقت SLA</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">رقم التذكرة</TableHead>
+                            <TableHead className="text-end font-semibold h-12">الموضوع</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[90px]">المصدر</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">اسم العميل</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[120px]">الأولوية</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">الحالة</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[140px]">الموظف</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[100px]">المنطقة</TableHead>
+                            <TableHead className="text-end font-semibold h-12 w-[120px]">وقت SLA</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -335,7 +335,7 @@ export function TicketsTable({
                                         key={ticket.id}
                                         className={cn(
                                             'cursor-pointer transition-all hover:bg-muted/40 border-b last:border-0',
-                                            ticket.is_escalated && 'bg-rose-50/50 dark:bg-rose-900/10 hover:bg-rose-50/70 dark:hover:bg-rose-900/20',
+                                            ticket.is_escalated && 'bg-destructive/5 hover:bg-destructive/10',
                                             sla?.bgColor
                                         )}
                                         onClick={() => handleRowClick(ticket.id)}
@@ -345,7 +345,7 @@ export function TicketsTable({
                                             <div className="flex items-center gap-2">
                                                 <span className="text-primary">{ticket.ticket_number}</span>
                                                 {ticket.is_escalated && (
-                                                    <AlertTriangle className="h-4 w-4 text-rose-600" />
+                                                    <AlertTriangle className="h-4 w-4 text-destructive" />
                                                 )}
                                             </div>
                                         </TableCell>
@@ -363,7 +363,7 @@ export function TicketsTable({
                                                         </Badge>
                                                     )}
                                                     {ticket.category_name && (
-                                                        <Badge variant="outline" className="text-xs px-2 py-0.5 bg-slate-50 dark:bg-slate-800 font-medium border-slate-300">
+                                                        <Badge variant="outline" className="text-xs px-2 py-0.5 bg-muted font-medium border-border">
                                                             {ticket.category_name}
                                                         </Badge>
                                                     )}
@@ -388,8 +388,8 @@ export function TicketsTable({
                                         {/* Client Name */}
                                         <TableCell className="py-4">
                                             <div className="flex items-center gap-2.5">
-                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                                                    <User className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                                                    <User className="h-4 w-4 text-muted-foreground" />
                                                 </div>
                                                 <span className="text-sm font-medium">
                                                     {ticket.requester_name || '-'}
@@ -429,7 +429,7 @@ export function TicketsTable({
                                                     <span className="text-sm font-medium">{ticket.assignee_name}</span>
                                                 </div>
                                             ) : (
-                                                <Badge variant="outline" className="border-orange-400 text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 font-medium px-2.5 py-1">
+                                                <Badge variant="outline" className="border-border text-muted-foreground bg-muted font-medium px-2.5 py-1">
                                                     غير مسند
                                                 </Badge>
                                             )}
@@ -438,7 +438,7 @@ export function TicketsTable({
                                         {/* District - NEW */}
                                         <TableCell className="py-4">
                                             {ticket.district_name ? (
-                                                <Badge variant="outline" className="text-xs px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 border-blue-300 font-medium">
+                                                <Badge variant="outline" className="text-xs px-2 py-0.5 bg-primary/5 border-primary/20 font-medium">
                                                     {ticket.district_name}
                                                 </Badge>
                                             ) : (

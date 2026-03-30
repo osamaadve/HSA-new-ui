@@ -190,7 +190,7 @@ export function MessageInput({
                             <button
                                 type="button"
                                 onClick={() => removeAttachment(index)}
-                                className="absolute -top-1.5 -right-1.5 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                className="absolute -top-1.5 -end-1.5 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                             >
                                 <X className="h-3 w-3" />
                             </button>
@@ -207,7 +207,7 @@ export function MessageInput({
                 className={cn(
                     "relative flex flex-col border rounded-xl transition-all",
                     isDragging && "border-primary border-dashed bg-primary/5",
-                    isInternal && "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-700"
+                    isInternal && "bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning"
                 )}
             >
                 {/* Drag overlay */}
@@ -222,7 +222,7 @@ export function MessageInput({
 
                 {/* Internal Note Indicator */}
                 {isInternal && (
-                    <div className="flex items-center gap-1.5 px-3 pt-2 text-xs text-amber-700 dark:text-amber-400">
+                    <div className="flex items-center gap-1.5 px-3 pt-2 text-xs text-warning dark:text-warning">
                         <Lock className="h-3 w-3" />
                         <span>ملاحظة داخلية - لن تظهر للعميل</span>
                     </div>
@@ -238,7 +238,7 @@ export function MessageInput({
                     disabled={disabled || isSubmitting}
                     className={cn(
                         "min-h-[60px] max-h-[150px] resize-none border-0 focus-visible:ring-0 bg-transparent px-3 py-2",
-                        isInternal && "placeholder:text-amber-600/60"
+                        isInternal && "placeholder:text-warning/60"
                     )}
                 />
 
@@ -258,7 +258,7 @@ export function MessageInput({
                                 <Smile className="h-4 w-4" />
                             </Button>
                             {showEmoji && (
-                                <div className="absolute bottom-full left-0 mb-2 p-2 bg-background border rounded-lg shadow-lg z-50">
+                                <div className="absolute bottom-full start-0 mb-2 p-2 bg-background border rounded-lg shadow-card-soft z-50">
                                     <div className="grid grid-cols-5 gap-1">
                                         {QUICK_EMOJIS.map((emoji) => (
                                             <button
@@ -300,13 +300,13 @@ export function MessageInput({
                                     <MessageSquare className="h-4 w-4" />
                                 </Button>
                                 {showCanned && (
-                                    <div className="absolute bottom-full left-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-lg z-50">
+                                    <div className="absolute bottom-full start-0 mb-2 w-64 p-1 bg-background border rounded-lg shadow-card-soft z-50">
                                         <div className="space-y-0.5 max-h-48 overflow-y-auto">
                                             {cannedResponses.map((response) => (
                                                 <button
                                                     key={response.id}
                                                     onClick={() => insertCannedResponse(response.content)}
-                                                    className="w-full text-right px-3 py-2 text-sm hover:bg-muted rounded-md transition-colors"
+                                                    className="w-full text-end px-3 py-2 text-sm hover:bg-muted rounded-md transition-colors"
                                                 >
                                                     <div className="font-medium">{response.title}</div>
                                                     <div className="text-xs text-muted-foreground line-clamp-1">
@@ -328,7 +328,7 @@ export function MessageInput({
                                 size="sm"
                                 className={cn(
                                     "h-8 px-2 gap-1",
-                                    isInternal && "bg-amber-500 hover:bg-amber-600 text-white"
+                                    isInternal && "bg-warning hover:bg-warning text-primary-foreground"
                                 )}
                                 onClick={() => setIsInternal(!isInternal)}
                             >
@@ -350,7 +350,7 @@ export function MessageInput({
                             <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                             <>
-                                <span className="ml-1.5">إرسال</span>
+                                <span className="ms-1.5">إرسال</span>
                                 <Send className="h-4 w-4" />
                             </>
                         )}

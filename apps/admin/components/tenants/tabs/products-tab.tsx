@@ -248,7 +248,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium max-w-[200px] truncate">
                         {row.original.name_ar}
@@ -319,7 +319,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                             setSelectedProduct(row.original)
                             setEditProductModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         {canDeleteProducts && (
@@ -332,7 +332,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                                         setDeleteProductDialogOpen(true)
                                     }}
                                 >
-                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    <Trash2 className="ms-2 h-4 w-4" />
                                     حذف
                                 </DropdownMenuItem>
                             </>
@@ -370,7 +370,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
             cell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     {row.original.is_featured && (
-                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <Star className="h-4 w-4 text-warning fill-warning" />
                     )}
                     <span className="font-medium">{row.original.name_ar}</span>
                 </div>
@@ -413,7 +413,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                             setSelectedCategory(row.original)
                             setEditCategoryModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         {canDeleteProducts && (
@@ -426,7 +426,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                                         setDeleteCategoryDialogOpen(true)
                                     }}
                                 >
-                                    <Trash2 className="ml-2 h-4 w-4" />
+                                    <Trash2 className="ms-2 h-4 w-4" />
                                     حذف
                                 </DropdownMenuItem>
                             </>
@@ -461,7 +461,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                         />
                         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                             <SelectTrigger className="w-[200px]">
-                                <Filter className="h-4 w-4 ml-2" />
+                                <Filter className="h-4 w-4 ms-2" />
                                 <SelectValue placeholder="الفئة" />
                             </SelectTrigger>
                             <SelectContent>
@@ -475,7 +475,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                         </Select>
                         <div className="flex-1" />
                         <Button onClick={() => setCreateProductModalOpen(true)}>
-                            <Plus className="ml-2 h-4 w-4" />
+                            <Plus className="ms-2 h-4 w-4" />
                             إضافة منتج
                         </Button>
                     </div>
@@ -491,7 +491,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                     <div className="flex items-center gap-4">
                         <div className="flex-1" />
                         <Button onClick={() => setCreateCategoryModalOpen(true)}>
-                            <Plus className="ml-2 h-4 w-4" />
+                            <Plus className="ms-2 h-4 w-4" />
                             إضافة فئة
                         </Button>
                     </div>

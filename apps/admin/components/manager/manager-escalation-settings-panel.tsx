@@ -246,12 +246,12 @@ export function ManagerEscalationSettingsPanel({
             <CardContent className="space-y-6">
                 {/* Global Settings Info (Admin-configured) */}
                 {globalSettings && (
-                    <Alert className="border-blue-200 bg-blue-50">
-                        <Info className="h-4 w-4 text-blue-600" />
+                    <Alert className="border-primary/30 bg-primary/10">
+                        <Info className="h-4 w-4 text-primary" />
                         <AlertDescription>
                             <div className="space-y-2 text-sm">
-                                <p className="font-medium text-blue-800">الإعدادات العامة (من المسؤول)</p>
-                                <div className="grid grid-cols-2 gap-2 text-blue-700">
+                                <p className="font-medium text-primary">الإعدادات العامة (من المسؤول)</p>
+                                <div className="grid grid-cols-2 gap-2 text-primary">
                                     <span>التصعيد مفعل: {globalSettings.escalation_enabled ? '✓ نعم' : '✗ لا'}</span>
                                     <span>الحد الأقصى للتصعيدات: {globalSettings.max_escalations_per_ticket}</span>
                                     <span>فترة الانتظار: {globalSettings.escalation_cooldown_hours} ساعة</span>
@@ -270,7 +270,7 @@ export function ManagerEscalationSettingsPanel({
                 {/* Zone 1: SLA & Velocity Control */}
                 <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
                     <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
-                        <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        <Clock className="h-5 w-5 text-primary dark:text-primary" />
                         <div>
                             <h3 className="font-semibold leading-none tracking-tight">سرعة ووتيرة العمل</h3>
                             <p className="text-sm text-muted-foreground mt-1">التحكم في سرعة تدفق التذاكر وحدود التصعيد</p>
@@ -282,7 +282,7 @@ export function ManagerEscalationSettingsPanel({
                             <Label htmlFor="max-escalations" className="flex items-center justify-between">
                                 <span>الحد الأقصى للتصعيدات</span>
                                 {settings.max_escalations_per_ticket !== null && (
-                                    <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">تخصيص</span>
+                                    <span className="text-[10px] bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning px-2 py-0.5 rounded-full border border-warning/30 dark:border-warning">تخصيص</span>
                                 )}
                             </Label>
                             <div className="relative">
@@ -300,7 +300,7 @@ export function ManagerEscalationSettingsPanel({
                                     className="bg-background dark:bg-background/50"
                                 />
                                 {settings.max_escalations_per_ticket && settings.max_escalations_per_ticket > 5 && (
-                                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+                                    <p className="text-[11px] text-warning dark:text-warning mt-1 flex items-center gap-1">
                                         <AlertCircle className="h-3 w-3" />
                                         قيم عالية قد تسبب تكرار التصعيد
                                     </p>
@@ -313,9 +313,9 @@ export function ManagerEscalationSettingsPanel({
                             <Label htmlFor="cooldown-minutes" className="flex items-center justify-between">
                                 <span>فترة الانتظار (دقائق)</span>
                                 {settings.escalation_cooldown_minutes !== null ? (
-                                    <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800">تخصيص</span>
+                                    <span className="text-[10px] bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning px-2 py-0.5 rounded-full border border-warning/30 dark:border-warning">تخصيص</span>
                                 ) : (
-                                    <span className="text-[10px] bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">تلقائي: {globalSettings ? globalSettings.escalation_cooldown_hours * 60 : 60} دقيقة</span>
+                                    <span className="text-[10px] bg-primary/10 text-primary dark:bg-primary/30 dark:text-primary px-2 py-0.5 rounded-full border border-primary/30 dark:border-primary">تلقائي: {globalSettings ? globalSettings.escalation_cooldown_hours * 60 : 60} دقيقة</span>
                                 )}
                             </Label>
                             <div className="relative">
@@ -343,7 +343,7 @@ export function ManagerEscalationSettingsPanel({
                 {/* Zone 2: Routing Control */}
                 <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
                     <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
-                        <GitPullRequest className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                        <GitPullRequest className="h-5 w-5 text-primary dark:text-primary" />
                         <div>
                             <h3 className="font-semibold leading-none tracking-tight">التحكم في التوجيه</h3>
                             <p className="text-sm text-muted-foreground mt-1">تقييد الفرق التي يمكن لموظفيك التصعيد إليها</p>
@@ -351,7 +351,7 @@ export function ManagerEscalationSettingsPanel({
                     </div>
                     <div className="p-4 space-y-4">
                         <Label>الفرق المسموح التصعيد إليها</Label>
-                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="rounded-lg border p-3 space-y-2 max-h-48 overflow-y-auto bg-background/50 /50">
                             {availableTeams.length === 0 ? (
                                 <div className="text-center py-4 flex flex-col items-center justify-center text-muted-foreground">
                                     <Shield className="h-8 w-8 mb-2 opacity-20" />
@@ -360,28 +360,28 @@ export function ManagerEscalationSettingsPanel({
                                 </div>
                             ) : (
                                 availableTeams.map((team) => (
-                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-white dark:hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-800">
+                                    <div key={team.id} className="flex items-center p-2 rounded hover:bg-card text-card-foreground dark:hover:bg-foreground/80 transition-colors border border-transparent hover:border-border-subtle dark:hover:border-foreground/80">
                                         <Checkbox
                                             id={`team-${team.id}`}
                                             checked={settings.allowed_target_teams.includes(team.id)}
                                             onCheckedChange={() => toggleTeam(team.id)}
-                                            className="ml-3"
+                                            className="ms-3"
                                         />
                                         <label htmlFor={`team-${team.id}`} className="flex-1 cursor-pointer select-none grid">
-                                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{team.name}</span>
+                                            <span className="text-sm font-medium text-foreground dark:text-muted-foreground/70">{team.name}</span>
                                             {team.manager_name && (
-                                                <span className="text-xs text-slate-500 dark:text-slate-400">مدير الفريق: {team.manager_name}</span>
+                                                <span className="text-xs text-muted-foreground dark:text-muted-foreground">مدير الفريق: {team.manager_name}</span>
                                             )}
                                         </label>
                                         {settings.allowed_target_teams.includes(team.id) && (
-                                            <span className="ml-2 flex h-2 w-2 rounded-full bg-green-500 shadow-sm shadow-green-200 dark:shadow-none" />
+                                            <span className="ms-2 flex h-2 w-2 rounded-full bg-success shadow-sm shadow-green-200 dark:shadow-none" />
                                         )}
                                     </div>
                                 ))
                             )}
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-blue-50/50 dark:bg-blue-900/20 p-2 rounded border border-blue-100 dark:border-blue-800">
-                            <Info className="h-3 w-3 text-blue-500 dark:text-blue-400" />
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground bg-primary/10 dark:bg-primary/30 p-2 rounded border border-primary/30 dark:border-primary">
+                            <Info className="h-3 w-3 text-primary dark:text-primary" />
                             <span>يتم عرض الفرق التي سمح بها مسؤول النظام فقط. يمكنك تقييد القائمة لتقليل الأخطاء.</span>
                         </div>
                     </div>
@@ -390,7 +390,7 @@ export function ManagerEscalationSettingsPanel({
                 {/* Zone 3: Governance & QA */}
                 <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
                     <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
-                        <Shield className="h-5 w-5 text-green-600 dark:text-green-400" />
+                        <Shield className="h-5 w-5 text-success dark:text-success" />
                         <div>
                             <h3 className="font-semibold leading-none tracking-tight">الحوكمة وضبط الجودة</h3>
                             <p className="text-sm text-muted-foreground mt-1">صلاحيات الموظفين والموافقات</p>
@@ -418,7 +418,7 @@ export function ManagerEscalationSettingsPanel({
                         <div className="flex items-start justify-between">
                             <div className="space-y-0.5">
                                 <Label htmlFor="allow-transfer" className="text-base flex items-center gap-2">
-                                    <ArrowLeftRight className="h-4 w-4 text-blue-500" />
+                                    <ArrowLeftRight className="h-4 w-4 text-primary" />
                                     السماح بتحويل التذاكر
                                 </Label>
                                 <p className="text-sm text-muted-foreground">
@@ -456,7 +456,7 @@ export function ManagerEscalationSettingsPanel({
                             <div className="space-y-0.5">
                                 <div className="flex items-center gap-2">
                                     <Label htmlFor="auto-assign" className="text-base">التعيين التلقائي (Auto-Assign)</Label>
-                                    <Zap className="h-3 w-3 text-amber-500" />
+                                    <Zap className="h-3 w-3 text-warning" />
                                 </div>
                                 <p className="text-sm text-muted-foreground">
                                     التذاكر الواردة يتم تعيينها مباشرة لموظف متاح
@@ -474,7 +474,7 @@ export function ManagerEscalationSettingsPanel({
                 {/* Zone 4: Notifications */}
                 <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
                     <div className="flex items-center gap-2 p-4 border-b bg-muted/20 dark:bg-muted/10">
-                        <Bell className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                        <Bell className="h-5 w-5 text-warning dark:text-warning" />
                         <div>
                             <h3 className="font-semibold leading-none tracking-tight">التنبيهات</h3>
                             <p className="text-sm text-muted-foreground mt-1">من يتم إشعاره عند وصول تذكرة مصعدة</p>
@@ -484,13 +484,13 @@ export function ManagerEscalationSettingsPanel({
                         <div className={`
                             flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
                             ${settings.notify_on_incoming_escalation.includes("manager")
-                                ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
-                                : 'bg-white border-border hover:border-amber-200 dark:bg-card dark:hover:border-amber-800'}
+                                ? 'bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning'
+                                : 'bg-card text-card-foreground border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
                         `} onClick={() => toggleNotification("manager")}>
                             <Checkbox
                                 id="notify-manager"
                                 checked={settings.notify_on_incoming_escalation.includes("manager")}
-                                className="data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600"
+                                className="data-[state=checked]:bg-warning data-[state=checked]:border-warning"
                             />
                             <div className="grid">
                                 <Label htmlFor="notify-manager" className="cursor-pointer font-medium">المدير المباشر</Label>
@@ -501,13 +501,13 @@ export function ManagerEscalationSettingsPanel({
                         <div className={`
                             flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer
                             ${settings.notify_on_incoming_escalation.includes("all_agents")
-                                ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
-                                : 'bg-white border-border hover:border-amber-200 dark:bg-card dark:hover:border-amber-800'}
+                                ? 'bg-warning/10 border-warning/30 dark:bg-warning/30 dark:border-warning'
+                                : 'bg-card text-card-foreground border-border hover:border-warning/30 dark:bg-card dark:hover:border-warning'}
                         `} onClick={() => toggleNotification("all_agents")}>
                             <Checkbox
                                 id="notify-agents"
                                 checked={settings.notify_on_incoming_escalation.includes("all_agents")}
-                                className="data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600"
+                                className="data-[state=checked]:bg-warning data-[state=checked]:border-warning"
                             />
                             <div className="grid">
                                 <Label htmlFor="notify-agents" className="cursor-pointer font-medium">جميع الموظفين</Label>
@@ -520,8 +520,8 @@ export function ManagerEscalationSettingsPanel({
                 {/* Save Button */}
                 <div className="flex justify-end pt-4 border-t">
                     <Button onClick={handleSave} disabled={saving}>
-                        {saving && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                        <Check className="ml-2 h-4 w-4" />
+                        {saving && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                        <Check className="ms-2 h-4 w-4" />
                         حفظ الإعدادات
                     </Button>
                 </div>

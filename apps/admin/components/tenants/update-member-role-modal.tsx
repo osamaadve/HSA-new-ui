@@ -139,7 +139,7 @@ export function UpdateMemberRoleModal({
                         </div>
                         <div className="flex flex-col gap-1 items-end">
                             {member.is_primary_manager && (
-                                <Badge variant="default" className="bg-amber-500">مدير رئيسي</Badge>
+                                <Badge variant="default" className="bg-warning">مدير رئيسي</Badge>
                             )}
                             {member.role_in_team && (
                                 <Badge variant="outline">
@@ -184,7 +184,7 @@ export function UpdateMemberRoleModal({
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="primary-manager" className="flex items-center gap-2">
-                                    <Crown className="h-4 w-4 text-amber-500" />
+                                    <Crown className="h-4 w-4 text-warning" />
                                     مدير رئيسي للفريق
                                 </Label>
                                 <Switch
@@ -235,12 +235,12 @@ export function UpdateMemberRoleModal({
                     >
                         {updating ? (
                             <>
-                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                 جاري التحديث...
                             </>
                         ) : (
                             <>
-                                <Edit3 className="h-4 w-4 ml-2" />
+                                <Edit3 className="h-4 w-4 ms-2" />
                                 تحديث الدور
                             </>
                         )}

@@ -139,7 +139,7 @@ export default function CustomerProfilePage() {
     if (loading) {
         return (
             <div className="flex justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                <div className="spinner" />
             </div>
         )
     }
@@ -175,16 +175,16 @@ export default function CustomerProfilePage() {
                 </button>
                 <button
                     onClick={() => router.push('/my-tickets?status=open')}
-                    className="bg-blue-500/10 dark:bg-blue-500/20 hover:bg-blue-500/20 dark:hover:bg-blue-500/30 rounded-lg p-3 text-center transition-colors"
+                    className="bg-primary/10 dark:bg-primary/20 hover:bg-primary/20 dark:hover:bg-primary/30 rounded-lg p-3 text-center transition-colors"
                 >
-                    <div className="text-xl font-bold text-blue-600 dark:text-blue-400">{ticketStats.open}</div>
+                    <div className="text-xl font-bold text-primary dark:text-primary">{ticketStats.open}</div>
                     <div className="text-xs text-muted-foreground">مفتوحة</div>
                 </button>
                 <button
                     onClick={() => router.push('/my-tickets?status=closed')}
-                    className="bg-green-500/10 dark:bg-green-500/20 hover:bg-green-500/20 dark:hover:bg-green-500/30 rounded-lg p-3 text-center transition-colors"
+                    className="bg-success/10 dark:bg-success/20 hover:bg-success/20 dark:hover:bg-success/30 rounded-lg p-3 text-center transition-colors"
                 >
-                    <div className="text-xl font-bold text-green-600 dark:text-green-400">{ticketStats.closed}</div>
+                    <div className="text-xl font-bold text-success dark:text-success">{ticketStats.closed}</div>
                     <div className="text-xs text-muted-foreground">مغلقة</div>
                 </button>
             </div>
@@ -270,7 +270,7 @@ export default function CustomerProfilePage() {
                                 'جارٍ الحفظ...'
                             ) : hasChanges ? (
                                 <>
-                                    <Check className="ml-1 h-3.5 w-3.5" />
+                                    <Check className="ms-1 h-3.5 w-3.5" />
                                     حفظ التغييرات
                                 </>
                             ) : (
@@ -291,7 +291,7 @@ export default function CustomerProfilePage() {
                             className="w-full h-9 justify-start text-sm"
                             onClick={() => router.push('/my-tickets/new')}
                         >
-                            <Ticket className="ml-2 h-4 w-4" />
+                            <Ticket className="ms-2 h-4 w-4" />
                             إنشاء تذكرة جديدة
                         </Button>
                         <Button
@@ -299,7 +299,7 @@ export default function CustomerProfilePage() {
                             className="w-full h-9 justify-start text-sm"
                             onClick={() => router.push('/my-tickets')}
                         >
-                            <Ticket className="ml-2 h-4 w-4" />
+                            <Ticket className="ms-2 h-4 w-4" />
                             عرض جميع التذاكر
                         </Button>
                     </div>

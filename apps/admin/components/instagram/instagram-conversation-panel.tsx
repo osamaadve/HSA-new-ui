@@ -214,7 +214,7 @@ export function InstagramConversationPanel({
     const getDeliveryIcon = (status: string) => {
         switch (status) {
             case "read":
-                return <CheckCheck className="h-3 w-3 text-pink-500" />
+                return <CheckCheck className="h-3 w-3 text-primary" />
             case "delivered":
                 return <CheckCheck className="h-3 w-3 text-muted-foreground" />
             case "sent":
@@ -227,8 +227,8 @@ export function InstagramConversationPanel({
     const getMessageBadge = (message: ChatMessage) => {
         if (message.metadata?.isStoryMention) {
             return (
-                <Badge variant="outline" className="text-xs bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/20 dark:to-pink-900/20">
-                    <Image className="h-3 w-3 mr-1" />
+                <Badge variant="outline" className="text-xs bg-gradient-to-r from-primary/10 to-primary/10 dark:from-primary/20 dark:to-primary/20">
+                    <Image className="h-3 w-3 me-1" />
                     ذكر في قصة
                 </Badge>
             )
@@ -236,7 +236,7 @@ export function InstagramConversationPanel({
         if (message.metadata?.isStoryReply) {
             return (
                 <Badge variant="outline" className="text-xs">
-                    <MessageSquare className="h-3 w-3 mr-1" />
+                    <MessageSquare className="h-3 w-3 me-1" />
                     رد على قصة
                 </Badge>
             )
@@ -259,10 +259,10 @@ export function InstagramConversationPanel({
     return (
         <div className="flex h-[calc(100vh-200px)] border rounded-lg overflow-hidden">
             {/* Contacts List */}
-            <div className="w-80 border-l bg-muted/30">
+            <div className="w-80 border-s bg-muted/30">
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
-                        <Instagram className="h-4 w-4 text-pink-600" />
+                        <Instagram className="h-4 w-4 text-primary" />
                         المحادثات
                     </h3>
                 </div>
@@ -281,9 +281,9 @@ export function InstagramConversationPanel({
                                 onClick={() => setSelectedContact(contact)}
                             >
                                 <div className="flex items-center gap-3">
-                                    <Avatar className="ring-2 ring-gradient-to-r from-purple-500 to-pink-500 ring-offset-2">
+                                    <Avatar className="ring-2 ring-gradient-to-r from-primary to-primary ring-offset-2">
                                         <AvatarImage src={contact.profile_pic_url || undefined} />
-                                        <AvatarFallback className="bg-gradient-to-br from-purple-400 to-pink-400 text-white">
+                                        <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-primary-foreground">
                                             {getInitials(getContactName(contact))}
                                         </AvatarFallback>
                                     </Avatar>
@@ -293,7 +293,7 @@ export function InstagramConversationPanel({
                                         </p>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             {contact.username && (
-                                                <span className="text-pink-600" dir="ltr">
+                                                <span className="text-primary" dir="ltr">
                                                     @{contact.username}
                                                 </span>
                                             )}
@@ -326,9 +326,9 @@ export function InstagramConversationPanel({
                         {/* Chat Header */}
                         <div className="p-4 border-b flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <Avatar className="ring-2 ring-pink-500 ring-offset-2">
+                                <Avatar className="ring-2 ring-primary ring-offset-2">
                                     <AvatarImage src={selectedContact.profile_pic_url || undefined} />
-                                    <AvatarFallback className="bg-gradient-to-br from-purple-400 to-pink-400 text-white">
+                                    <AvatarFallback className="bg-gradient-to-br from-primary/10 to-primary/10 text-primary-foreground">
                                         {getInitials(getContactName(selectedContact))}
                                     </AvatarFallback>
                                 </Avatar>
@@ -336,7 +336,7 @@ export function InstagramConversationPanel({
                                     <p className="font-semibold">{getContactName(selectedContact)}</p>
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                         {selectedContact.username && (
-                                            <span className="text-pink-600" dir="ltr">
+                                            <span className="text-primary" dir="ltr">
                                                 @{selectedContact.username}
                                             </span>
                                         )}
@@ -355,7 +355,7 @@ export function InstagramConversationPanel({
                                     size="sm"
                                     onClick={() => onCreateTicket?.(selectedContact, "")}
                                 >
-                                    <Ticket className="h-4 w-4 mr-1" />
+                                    <Ticket className="h-4 w-4 me-1" />
                                     إنشاء تذكرة
                                 </Button>
                                 <Button
@@ -397,7 +397,7 @@ export function InstagramConversationPanel({
                                                 className={`max-w-[70%] rounded-2xl px-4 py-2 ${message.role === "user"
                                                         ? "bg-muted"
                                                         : message.role === "agent"
-                                                            ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white"
+                                                            ? "bg-gradient-to-r from-primary to-primary text-primary-foreground"
                                                             : "bg-primary text-primary-foreground"
                                                     }`}
                                             >
@@ -442,7 +442,7 @@ export function InstagramConversationPanel({
                                 <Button 
                                     onClick={handleSendMessage} 
                                     disabled={sending || !newMessage.trim()}
-                                    className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                                    className="bg-gradient-to-r from-primary to-primary hover:from-primary hover:to-primary"
                                 >
                                     {sending ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -455,7 +455,7 @@ export function InstagramConversationPanel({
                     </>
                 ) : (
                     <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground">
-                        <Instagram className="h-16 w-16 mb-4 text-pink-200" />
+                        <Instagram className="h-16 w-16 mb-4 text-primary" />
                         <p className="text-lg">اختر محادثة للبدء</p>
                         <p className="text-sm">ستظهر رسائل إنستغرام هنا</p>
                     </div>

@@ -15,37 +15,37 @@ const features = [
     {
         title: "الذكاء الاصطناعي وتقنية RAG",
         description: "مدعوم بخوارزميات RAG المتقدمة للتعلم من بياناتك وتقديم استجابات دقيقة وسياقية تلقائيًا.",
-        icon: <Bot className="h-8 w-8 text-blue-500" />,
+        icon: <Bot className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-2",
     },
     {
         title: "أولويات ديناميكية",
         description: "مصفوفة أولويات وتصنيف قابلة للتخصيص بالكامل لتتناسب مع منطق عملك.",
-        icon: <Settings className="h-8 w-8 text-purple-500" />,
+        icon: <Settings className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "إدارة SLA",
         description: "مراقبة دقيقة للجودة مع تتبع آلي لاتفاقيات مستوى الخدمة، وإشعارات بالمخالفات.",
-        icon: <Clock className="h-8 w-8 text-pink-500" />,
+        icon: <Clock className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "التوجيه الذكي",
         description: "توجيه ذكي للتذاكر بناءً على مهارات الوكيل، وتوافره، وعبء العمل الحالي.",
-        icon: <GitBranch className="h-8 w-8 text-green-500" />,
+        icon: <GitBranch className="h-8 w-8 text-success" />,
         colSpan: "lg:col-span-2",
     },
     {
         title: "تحليلات تفصيلية",
         description: "شفافية شاملة مع تقارير لحظية عن أداء الفريق والعمليات.",
-        icon: <BarChart3 className="h-8 w-8 text-orange-500" />,
+        icon: <BarChart3 className="h-8 w-8 text-warning" />,
         colSpan: "lg:col-span-1",
     },
     {
         title: "إدارة التصعيد",
         description: "إعدادات تصعيد قابلة للتخصيص لضمان عدم ترك أي تذكرة دون حل.",
-        icon: <ShieldCheck className="h-8 w-8 text-cyan-500" />,
+        icon: <ShieldCheck className="h-8 w-8 text-primary" />,
         colSpan: "lg:col-span-2",
     },
 ]
@@ -55,9 +55,9 @@ export function FeaturesSection() {
 
     return (
         <SectionContainer id="features" className="bg-background/50" >
-            <div className="text-center max-w-3xl mx-auto mb-16" dir="rtl">
+            <div className="text-center max-w-3xl mx-auto mb-16">
                 <FadeIn>
-                    <h2 className="text-3xl font-bold tracking-tight sm:text-4xl mb-4 font-sans">
+                    <h2 className="text-3xl font-heading font-bold tracking-tight sm:text-4xl mb-4">
                         {branding.landing_features_heading || 'صُمم لتحقيق'} <GradientText>{'التميز التشغيلي'}</GradientText>
                     </h2>
                     <p className="text-lg text-muted-foreground font-sans">
@@ -66,12 +66,12 @@ export function FeaturesSection() {
                 </FadeIn>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" dir="rtl">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
                 {features.map((feature, index) => (
                     <FadeIn
                         key={index}
                         delay={index * 0.1}
-                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card border border-border/50 p-8 shadow-sm transition-shadow hover:shadow-lg text-right`}
+                        className={`${feature.colSpan} group relative overflow-hidden rounded-3xl bg-card p-8 shadow-card-soft text-end`}
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 

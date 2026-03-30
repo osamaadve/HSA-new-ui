@@ -92,7 +92,7 @@ export default function LoginPage() {
   }, [error, showToast])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -104,19 +104,19 @@ export default function LoginPage() {
             />
           ) : (
             <div 
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
           
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             Sign in to your account
           </h2>
           
           {tenant && (
-            <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-2 text-center text-sm text-muted-foreground dark:text-muted-foreground">
               Welcome to <span className="font-medium">{companyName}</span>
             </p>
           )}
@@ -158,18 +158,18 @@ export default function LoginPage() {
 
               {/* ✅ SECURITY: Account lockout warning */}
               {lockoutInfo?.locked && (
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-4">
+                <div className="bg-destructive/10 dark:bg-destructive/30 border border-destructive/30 dark:border-destructive rounded-md p-4">
                   <div className="flex">
                     <div className="flex-shrink-0">
-                      <svg className="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+                      <svg className="h-5 w-5 text-destructive" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                       </svg>
                     </div>
-                    <div className="ml-3">
-                      <h3 className="text-sm font-medium text-red-800 dark:text-red-200">
+                    <div className="ms-3">
+                      <h3 className="text-sm font-medium text-destructive dark:text-destructive">
                         Account Temporarily Locked
                       </h3>
-                      <div className="mt-2 text-sm text-red-700 dark:text-red-300">
+                      <div className="mt-2 text-sm text-destructive dark:text-destructive">
                         <p>{lockoutInfo.message}</p>
                         {lockoutInfo.timeLeft && (
                           <p className="mt-1 font-semibold">
@@ -184,15 +184,15 @@ export default function LoginPage() {
 
               {/* ✅ SECURITY: Remaining attempts warning */}
               {attemptsWarning && !lockoutInfo?.locked && (
-                <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-3">
+                <div className="bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-md p-3">
                   <div className="flex">
                     <div className="flex-shrink-0">
-                      <svg className="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                      <svg className="h-5 w-5 text-warning" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                       </svg>
                     </div>
-                    <div className="ml-3">
-                      <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                    <div className="ms-3">
+                      <p className="text-sm font-medium text-warning dark:text-warning">
                         {attemptsWarning}
                       </p>
                     </div>
@@ -208,9 +208,9 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
+                    className="h-4 w-4 text-primary focus:ring-primary border-border rounded"
                   />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900 dark:text-gray-100">
+                  <label htmlFor="remember-me" className="ms-2 block text-sm text-foreground dark:text-muted-foreground/50">
                     Remember me (7 days)
                   </label>
                 </div>
@@ -239,17 +239,17 @@ export default function LoginPage() {
             <div className="mt-6">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+                  <div className="w-full border-t border-border dark:border-muted-foreground/60" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-500">
+                  <span className="px-2 bg-card text-card-foreground  text-muted-foreground">
                     Need help?
                   </span>
                 </div>
               </div>
 
               <div className="mt-6 text-center">
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                   Don't have an account?{' '}
                   <Link 
                     href="/contact" 
@@ -265,11 +265,11 @@ export default function LoginPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Powered by ES System - Multi-tenant Support Platform
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name} ({tenant.mode === 'multi' ? 'Multi-location' : 'Single-location'})
             </p>
           )}

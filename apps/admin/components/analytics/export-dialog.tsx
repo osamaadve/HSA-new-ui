@@ -140,7 +140,7 @@ export function ExportDialog({
                                     className="justify-start"
                                     onClick={() => setFormat('csv')}
                                 >
-                                    <FileSpreadsheet className="h-4 w-4 mr-2" />
+                                    <FileSpreadsheet className="h-4 w-4 me-2" />
                                     CSV
                                 </Button>
                                 <Button
@@ -148,7 +148,7 @@ export function ExportDialog({
                                     className="justify-start"
                                     onClick={() => setFormat('json')}
                                 >
-                                    <FileText className="h-4 w-4 mr-2" />
+                                    <FileText className="h-4 w-4 me-2" />
                                     JSON
                                 </Button>
                             </div>
@@ -177,12 +177,12 @@ export function ExportDialog({
                         >
                             {exporting ? (
                                 <>
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
                                     Exporting...
                                 </>
                             ) : (
                                 <>
-                                    <Download className="h-4 w-4 mr-2" />
+                                    <Download className="h-4 w-4 me-2" />
                                     Export {format.toUpperCase()}
                                 </>
                             )}

@@ -168,9 +168,9 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 {/* Declarative Impact Alert */}
-                <div className="p-4 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950 dark:border-blue-800 mb-6">
-                    <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">كيف تؤثر إعدادات العمل على التذاكر</h4>
-                    <ul className="list-disc list-inside text-sm text-blue-700 dark:text-blue-300 space-y-1">
+                <div className="p-4 rounded-lg bg-primary/10 border border-primary/30 dark:bg-primary/30 dark:border-primary mb-6">
+                    <h4 className="font-semibold text-primary dark:text-primary mb-2">كيف تؤثر إعدادات العمل على التذاكر</h4>
+                    <ul className="list-disc list-inside text-sm text-primary dark:text-primary space-y-1">
                         <li><strong>مواعيد SLA النهائية:</strong> يتم احتسابها باستخدام ساعات العمل فقط (يتم استبعاد الوقت خارج العمل)</li>
                         <li><strong>العطلات:</strong> يتم تخطيها تلقائياً في حسابات SLA</li>
                         <li><strong>التصعيد التلقائي:</strong> التكوين في علامة تبويب إعدادات التصعيد</li>
@@ -277,7 +277,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         </div>
                                     )}
                                     {!form.watch(`working_hours.${day.key}.enabled` as FieldPath<BusinessSettingsFormValues>) && (
-                                        <span className="text-sm text-muted-foreground italic pr-4">مغلق</span>
+                                        <span className="text-sm text-muted-foreground italic pe-4">مغلق</span>
                                     )}
                                 </div>
                             ))}
@@ -310,7 +310,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                         <Button
                                             variant={newHolidayDate ? "default" : "outline"}
                                             className={cn(
-                                                "w-[240px] justify-start text-left font-normal gap-2",
+                                                "w-[240px] justify-start text-start font-normal gap-2",
                                                 newHolidayDate && "bg-primary text-primary-foreground hover:bg-primary/90"
                                             )}
                                         >
@@ -322,7 +322,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                             )}
                                             {newHolidayDate && (
                                                 <X 
-                                                    className="h-4 w-4 mr-auto hover:bg-primary-foreground/20 rounded-full p-0.5" 
+                                                    className="h-4 w-4 me-auto hover:bg-primary-foreground/20 rounded-full p-0.5" 
                                                     onClick={(e) => {
                                                         e.stopPropagation()
                                                         setNewHolidayDate(undefined)
@@ -398,7 +398,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 disabled={!canEdit || !newHolidayDate || !newHolidayName}
                                 className="w-full sm:w-auto"
                             >
-                                <Plus className="w-4 h-4 ml-2" /> إضافة
+                                <Plus className="w-4 h-4 ms-2" /> إضافة
                             </Button>
                         </div>
 
@@ -443,7 +443,7 @@ export function BusinessSettingsTab({ tenant }: BusinessSettingsTabProps) {
                                 <>جاري الحفظ...</>
                             ) : (
                                 <>
-                                    <Save className="ml-2 h-4 w-4" /> حفظ الإعدادات
+                                    <Save className="ms-2 h-4 w-4" /> حفظ الإعدادات
                                 </>
                             )}
                         </Button>

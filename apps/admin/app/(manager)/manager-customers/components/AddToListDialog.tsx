@@ -194,7 +194,7 @@ export function AddToListDialog({
             onClick={handleAddToList}
             disabled={isLoading || !selectedListId || availableLists.length === 0}
           >
-            {isLoading && <Loader2 className="h-4 w-4 animate-spin ml-2" />}
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin ms-2" />}
             إضافة
           </Button>
         </DialogFooter>

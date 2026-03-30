@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -85,7 +85,7 @@ export function EscalateTicketModal({
     } | null>(null)
 
     // Real-time refresh state
-    const [autoRefresh, setAutoRefresh] = useState(true)
+    const [autoRefresh] = useState(true)
     const [lastFetched, setLastFetched] = useState<Date | null>(null)
 
     const form = useForm<z.infer<typeof formSchema>>({
@@ -102,7 +102,7 @@ export function EscalateTicketModal({
             fetchEscalationTargets()
             fetchEscalationStatus()
         }
-    }, [open, ticket.id])
+    }, [open, ticket.id, fetchEscalationTargets, fetchEscalationStatus])
 
     // Auto-refresh targets every 30 seconds
     useEffect(() => {
@@ -113,9 +113,9 @@ export function EscalateTicketModal({
         }, 30000) // 30 seconds
 
         return () => clearInterval(interval)
-    }, [open, autoRefresh, ticket.id])
+    }, [open, autoRefresh, fetchEscalationTargets])
 
-    const fetchEscalationTargets = async () => {
+    const fetchEscalationTargets = useCallback(async () => {
         try {
             setTargetsLoading(true)
             const response = await fetch(
@@ -148,9 +148,9 @@ export function EscalateTicketModal({
         } finally {
             setTargetsLoading(false)
         }
-    }
+    }, [ticket.id])
 
-    const fetchEscalationStatus = async () => {
+    const fetchEscalationStatus = useCallback(async () => {
         try {
             const response = await fetch(
                 `/api/agent/tickets/${ticket.id}/escalation-status`
@@ -165,7 +165,7 @@ export function EscalateTicketModal({
         } catch (error) {
             console.error("Error fetching escalation status:", error)
         }
-    }
+    }, [ticket.id])
 
     const onSubmit = async (values: z.infer<typeof formSchema>) => {
         try {
@@ -234,9 +234,9 @@ export function EscalateTicketModal({
                 </DialogHeader>
 
                 {/* SLA Reset Warning */}
-                <Alert variant="default" className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                    <AlertDescription className="text-amber-800 dark:text-amber-200">
+                <Alert variant="default" className="border-warning/30 bg-warning/10 dark:border-warning dark:bg-warning/30">
+                    <AlertTriangle className="h-4 w-4 text-warning" />
+                    <AlertDescription className="text-warning dark:text-warning">
                         تحذير: سيتم إعادة حساب مواعيد SLA عند التصعيد
                     </AlertDescription>
                 </Alert>
@@ -245,25 +245,25 @@ export function EscalateTicketModal({
                 {escalationStatus && (
                     <Alert
                         variant={
-                            escalationStatus.remaining_escalations === 0 ? "destructive" :
-                                escalationStatus.remaining_escalations === 1 ? "default" :
+                            escalationStatus?.remaining_escalations === 0 ? "destructive" :
+                                escalationStatus?.remaining_escalations === 1 ? "default" :
                                     "default"
                         }
                         className={
-                            escalationStatus.remaining_escalations === 0 ? "" :
-                                escalationStatus.remaining_escalations === 1 ? "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950" :
-                                    "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950"
+                            escalationStatus?.remaining_escalations === 0 ? "" :
+                                escalationStatus?.remaining_escalations === 1 ? "border-warning/30 bg-warning/10 dark:border-warning dark:bg-warning/30" :
+                                    "border-primary/20 bg-primary/5"
                         }
                     >
                         <AlertCircle className="h-4 w-4" />
                         <AlertDescription>
                             <div className="space-y-1">
                                 <p className="font-medium">
-                                    عدد التصعيدات: {escalationStatus.escalation_count} / {escalationStatus.max_escalations}
+                                    عدد التصعيدات: {escalationStatus?.escalation_count} / {escalationStatus?.max_escalations}
                                 </p>
-                                {escalationStatus.remaining_escalations > 0 ? (
+                                {(escalationStatus?.remaining_escalations ?? 0) > 0 ? (
                                     <p className="text-sm">
-                                        يمكنك تصعيد هذه التذكرة {escalationStatus.remaining_escalations} {escalationStatus.remaining_escalations === 1 ? 'مرة' : 'مرات'} أخرى
+                                        يمكنك تصعيد هذه التذكرة {escalationStatus?.remaining_escalations} {escalationStatus?.remaining_escalations === 1 ? 'مرة' : 'مرات'} أخرى
                                     </p>
                                 ) : (
                                     <p className="text-sm font-medium">
@@ -277,9 +277,9 @@ export function EscalateTicketModal({
 
                 {/* Cooldown Warning */}
                 {escalationStatus && escalationStatus.cooldown_remaining_minutes != null && escalationStatus.cooldown_remaining_minutes > 0 && (
-                    <Alert variant="default" className="border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950">
-                        <Clock className="h-4 w-4 text-orange-600" />
-                        <AlertDescription className="text-orange-800 dark:text-orange-200">
+                    <Alert variant="default" className="border-warning/30 bg-warning/10 dark:border-warning dark:bg-warning/30">
+                        <Clock className="h-4 w-4 text-warning" />
+                        <AlertDescription className="text-warning dark:text-warning">
                             <div className="space-y-1">
                                 <p className="font-medium">فترة الانتظار نشطة</p>
                                 <p className="text-sm">
@@ -408,10 +408,10 @@ export function EscalateTicketModal({
                                         escalationStatus?.remaining_escalations === 0 ||
                                         Boolean(escalationStatus && escalationStatus.cooldown_remaining_minutes != null && escalationStatus.cooldown_remaining_minutes > 0)
                                     }
-                                    className="bg-orange-600 hover:bg-orange-700"
+                                    className="bg-warning hover:bg-warning"
                                 >
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
-                                    <ArrowUpRight className="ml-2 h-4 w-4" />
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                    <ArrowUpRight className="ms-2 h-4 w-4" />
                                     تصعيد التذكرة
                                 </Button>
                             </DialogFooter>

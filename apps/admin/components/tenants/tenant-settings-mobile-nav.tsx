@@ -54,7 +54,7 @@ export function TenantSettingsMobileNav({
 
     if (permissionsLoading) {
         return (
-            <div className={cn("h-10 w-full bg-muted animate-pulse rounded", className)} />
+            <div className={cn("h-10 w-full skeleton", className)} />
         )
     }
 
@@ -97,7 +97,7 @@ export function TenantSettingsMobileNav({
                                             )}
                                             onClick={() => onTabChange(tab.id)}
                                         >
-                                            <TabIcon className="h-4 w-4 ml-2" />
+                                            <TabIcon className="h-4 w-4 ms-2" />
                                             {tab.label}
                                         </DropdownMenuItem>
                                     )

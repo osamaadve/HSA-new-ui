@@ -2,17 +2,14 @@
 
 import { useState, useEffect, useRef } from "react"
 import { createSupabaseClient } from "@/lib/supabase"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
 import {
     Facebook,
     Send,
-    User,
     Clock,
     MessageCircle,
     CheckCheck,
@@ -213,7 +210,7 @@ export function MessengerConversationPanel({
     const getDeliveryIcon = (status: string) => {
         switch (status) {
             case "read":
-                return <CheckCheck className="h-3 w-3 text-blue-500" />
+                return <CheckCheck className="h-3 w-3 text-primary" />
             case "delivered":
                 return <CheckCheck className="h-3 w-3 text-muted-foreground" />
             case "sent":
@@ -238,10 +235,10 @@ export function MessengerConversationPanel({
     return (
         <div className="flex h-[calc(100vh-200px)] border rounded-lg overflow-hidden">
             {/* Contacts List */}
-            <div className="w-80 border-l bg-muted/30">
+            <div className="w-80 border-s bg-muted/30">
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
-                        <Facebook className="h-4 w-4 text-blue-600" />
+                        <Facebook className="h-4 w-4 text-primary" />
                         المحادثات
                     </h3>
                 </div>
@@ -262,7 +259,7 @@ export function MessengerConversationPanel({
                                 <div className="flex items-center gap-3">
                                     <Avatar>
                                         <AvatarImage src={contact.profile_pic_url || undefined} />
-                                        <AvatarFallback className="bg-blue-100 text-blue-600">
+                                        <AvatarFallback className="bg-primary/10 text-primary">
                                             {getInitials(getContactName(contact))}
                                         </AvatarFallback>
                                     </Avatar>
@@ -305,7 +302,7 @@ export function MessengerConversationPanel({
                             <div className="flex items-center gap-3">
                                 <Avatar>
                                     <AvatarImage src={selectedContact.profile_pic_url || undefined} />
-                                    <AvatarFallback className="bg-blue-100 text-blue-600">
+                                    <AvatarFallback className="bg-primary/10 text-primary">
                                         {getInitials(getContactName(selectedContact))}
                                     </AvatarFallback>
                                 </Avatar>
@@ -333,7 +330,7 @@ export function MessengerConversationPanel({
                                     size="sm"
                                     onClick={() => onCreateTicket?.(selectedContact, "")}
                                 >
-                                    <Ticket className="h-4 w-4 mr-1" />
+                                    <Ticket className="h-4 w-4 me-1" />
                                     إنشاء تذكرة
                                 </Button>
                                 <Button
@@ -369,7 +366,7 @@ export function MessengerConversationPanel({
                                                 className={`max-w-[70%] rounded-2xl px-4 py-2 ${message.role === "user"
                                                         ? "bg-muted"
                                                         : message.role === "agent"
-                                                            ? "bg-blue-600 text-white"
+                                                            ? "bg-primary text-primary-foreground"
                                                             : "bg-primary text-primary-foreground"
                                                     }`}
                                             >
@@ -423,7 +420,7 @@ export function MessengerConversationPanel({
                     </>
                 ) : (
                     <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground">
-                        <Facebook className="h-16 w-16 mb-4 text-blue-200" />
+                        <Facebook className="h-16 w-16 mb-4 text-primary/20" />
                         <p className="text-lg">اختر محادثة للبدء</p>
                         <p className="text-sm">ستظهر رسائل ماسنجر هنا</p>
                     </div>

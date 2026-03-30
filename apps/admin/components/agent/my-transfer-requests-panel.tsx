@@ -27,10 +27,10 @@ interface MyTransferRequestsPanelProps {
 }
 
 const statusConfig = {
-    pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300', icon: Clock },
-    approved: { label: 'مقبول', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300', icon: Check },
-    rejected: { label: 'مرفوض', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300', icon: X },
-    cancelled: { label: 'ملغي', color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', icon: XCircle },
+    pending: { label: 'قيد الانتظار', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: Clock },
+    approved: { label: 'مقبول', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success', icon: Check },
+    rejected: { label: 'مرفوض', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive', icon: X },
+    cancelled: { label: 'ملغي', color: 'bg-muted text-foreground  dark:text-muted-foreground/70', icon: XCircle },
 }
 
 export function MyTransferRequestsPanel({ ticketId, onRequestCancelled }: MyTransferRequestsPanelProps) {
@@ -146,7 +146,7 @@ export function MyTransferRequestsPanel({ ticketId, onRequestCancelled }: MyTran
                                     <span className="text-sm text-muted-foreground">إلى:</span>
                                     <span className="text-sm">{request.to_agent_name}</span>
                                     <Badge className={config.color}>
-                                        <StatusIcon className="ml-1 h-3 w-3" />
+                                        <StatusIcon className="ms-1 h-3 w-3" />
                                         {config.label}
                                     </Badge>
                                 </div>
@@ -176,7 +176,7 @@ export function MyTransferRequestsPanel({ ticketId, onRequestCancelled }: MyTran
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                     ) : (
                                         <>
-                                            <XCircle className="ml-1 h-4 w-4" />
+                                            <XCircle className="ms-1 h-4 w-4" />
                                             إلغاء
                                         </>
                                     )}

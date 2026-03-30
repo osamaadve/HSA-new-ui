@@ -86,11 +86,11 @@ const platformConfig: Record<string, {
   borderColor: string
   label: string
 }> = {
-  whatsapp: { icon: Phone, color: 'text-green-600', bgColor: 'bg-green-50 dark:bg-green-950/30', borderColor: 'border-green-200 dark:border-green-800', label: 'واتساب' },
-  messenger: { icon: MessageCircle, color: 'text-blue-600', bgColor: 'bg-blue-50 dark:bg-blue-950/30', borderColor: 'border-blue-200 dark:border-blue-800', label: 'ماسنجر' },
-  instagram: { icon: Instagram, color: 'text-pink-600', bgColor: 'bg-pink-50 dark:bg-pink-950/30', borderColor: 'border-pink-200 dark:border-pink-800', label: 'انستغرام' },
-  telegram: { icon: Send, color: 'text-sky-600', bgColor: 'bg-sky-50 dark:bg-sky-950/30', borderColor: 'border-sky-200 dark:border-sky-800', label: 'تليجرام' },
-  tiktok: { icon: Music2, color: 'text-gray-900 dark:text-gray-100', bgColor: 'bg-gray-50 dark:bg-gray-950/30', borderColor: 'border-gray-200 dark:border-gray-700', label: 'تيك توك' },
+  whatsapp: { icon: Phone, color: 'text-success', bgColor: 'bg-success/10 dark:bg-success/30', borderColor: 'border-success/30 dark:border-success', label: 'واتساب' },
+  messenger: { icon: MessageCircle, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'ماسنجر' },
+  instagram: { icon: Instagram, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'انستغرام' },
+  telegram: { icon: Send, color: 'text-primary', bgColor: 'bg-primary/10 dark:bg-primary/30', borderColor: 'border-primary/30 dark:border-primary', label: 'تليجرام' },
+  tiktok: { icon: Music2, color: 'text-foreground dark:text-muted-foreground/50', bgColor: 'bg-background /30', borderColor: 'border-border dark:border-foreground/70', label: 'تيك توك' },
 }
 
 function PlatformIcon({ channel, className }: { channel: string; className?: string }) {
@@ -113,7 +113,7 @@ function PlatformBadge({ channel }: { channel: string }) {
 
 function DeliveryStatusIcon({ status }: { status: string | null }) {
   switch (status) {
-    case 'read': return <CheckCheck className="h-3.5 w-3.5 text-blue-500" />
+    case 'read': return <CheckCheck className="h-3.5 w-3.5 text-primary" />
     case 'delivered': return <CheckCheck className="h-3.5 w-3.5 text-muted-foreground" />
     case 'sent': return <Check className="h-3.5 w-3.5 text-muted-foreground" />
     case 'failed': return <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
@@ -306,7 +306,7 @@ export default function AgentAIConversationsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+          <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
             <Bot className="h-8 w-8 text-primary" />
             محادثات المساعد الذكي
           </h1>
@@ -316,7 +316,7 @@ export default function AgentAIConversationsPage() {
           {/* Real-time connection indicator */}
           <div className={cn(
             'flex items-center gap-1.5 text-xs px-2 py-1 rounded-full',
-            isConnected ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+            isConnected ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
           )}>
             {isConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
             {isConnected ? 'مباشر' : 'غير متصل'}
@@ -336,7 +336,7 @@ export default function AgentAIConversationsPage() {
           return (
             <Card
               key={ch}
-              className={cn('cursor-pointer transition-all hover:shadow-md', selectedChannel === ch && 'ring-2 ring-primary', config.bgColor, config.borderColor)}
+              className={cn('cursor-pointer transition-all hover:shadow-card-soft', selectedChannel === ch && 'ring-2 ring-primary', config.bgColor, config.borderColor)}
               onClick={() => setSelectedChannel(selectedChannel === ch ? 'all' : ch)}
             >
               <CardContent className="p-3">
@@ -356,8 +356,8 @@ export default function AgentAIConversationsPage() {
         <CardContent className="p-4">
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative flex-1 min-w-[250px]">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="بحث..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pr-10" />
+              <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="بحث..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pe-10" />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -372,7 +372,7 @@ export default function AgentAIConversationsPage() {
                 <DropdownMenuSeparator />
                 {Object.entries(platformConfig).map(([key, cfg]) => (
                   <DropdownMenuItem key={key} onClick={() => setSelectedChannel(key)}>
-                    <PlatformIcon channel={key} className="ml-2 h-4 w-4" />{cfg.label}
+                    <PlatformIcon channel={key} className="ms-2 h-4 w-4" />{cfg.label}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -396,7 +396,7 @@ export default function AgentAIConversationsPage() {
           {conversations.map(conv => (
             <Card
               key={conv.session_id}
-              className={cn('cursor-pointer transition-all hover:shadow-md hover:bg-accent/30', conv.is_active && 'border-l-4 border-l-emerald-500')}
+              className={cn('cursor-pointer transition-all hover:shadow-card-soft hover:bg-muted/30', conv.is_active && 'border-s-4 border-s-success')}
               onClick={() => openConversation(conv)}
             >
               <CardContent className="p-4">
@@ -408,7 +408,7 @@ export default function AgentAIConversationsPage() {
                         {(conv.contact_name || conv.platform_identifier || '?').charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <div className={cn('absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center', platformConfig[conv.channel]?.bgColor || 'bg-gray-100')}>
+                    <div className={cn('absolute -bottom-1 -end-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center', platformConfig[conv.channel]?.bgColor || 'bg-muted')}>
                       <PlatformIcon channel={conv.channel} className="h-3 w-3" />
                     </div>
                   </div>
@@ -416,13 +416,13 @@ export default function AgentAIConversationsPage() {
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
                         <h3 className="font-semibold truncate">{conv.contact_name || conv.contact_username || conv.platform_identifier || 'مجهول'}</h3>
-                        {conv.auth_status === 'authenticated' && <Shield className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                        {conv.auth_status === 'authenticated' && <Shield className="h-3.5 w-3.5 text-success shrink-0" />}
                       </div>
-                      <span className="text-xs text-muted-foreground shrink-0 mr-2">{formatTime(conv.last_message_at)}</span>
+                      <span className="text-xs text-muted-foreground shrink-0 me-2">{formatTime(conv.last_message_at)}</span>
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-1">
-                      {conv.last_message_role === 'assistant' && <Bot className="inline h-3.5 w-3.5 ml-1 text-primary" />}
-                      {conv.last_message_role === 'user' && <User className="inline h-3.5 w-3.5 ml-1" />}
+                      {conv.last_message_role === 'assistant' && <Bot className="inline h-3.5 w-3.5 ms-1 text-primary" />}
+                      {conv.last_message_role === 'user' && <User className="inline h-3.5 w-3.5 ms-1" />}
                       {conv.last_message_content || 'لا توجد رسائل'}
                     </p>
                   </div>
@@ -431,7 +431,7 @@ export default function AgentAIConversationsPage() {
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1"><MessageSquare className="h-3 w-3" />{conv.session_message_count}</span>
                       {conv.is_active ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] px-1.5">نشطة</Badge>
+                        <Badge variant="outline" className="bg-success/10 text-success border-success/30 text-[10px] px-1.5">نشطة</Badge>
                       ) : (
                         <Badge variant="outline" className="text-[10px] px-1.5">منتهية</Badge>
                       )}
@@ -480,7 +480,7 @@ export default function AgentAIConversationsPage() {
                   <div>
                     <DialogTitle className="text-lg flex items-center gap-2">
                       {selectedConversation.contact_name || selectedConversation.platform_identifier || 'مجهول'}
-                      {selectedConversation.auth_status === 'authenticated' && <Shield className="h-4 w-4 text-emerald-500" />}
+                      {selectedConversation.auth_status === 'authenticated' && <Shield className="h-4 w-4 text-success" />}
                     </DialogTitle>
                     <div className="flex items-center gap-2 mt-0.5">
                       <PlatformBadge channel={selectedConversation.channel} />
@@ -507,8 +507,8 @@ export default function AgentAIConversationsPage() {
                       if (isSystem || isInternal) {
                         return (
                           <div key={msg.id} className="flex justify-center">
-                            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 rounded-lg px-4 py-2 max-w-md text-center">
-                              <p className="text-xs font-medium text-amber-600 mb-0.5">ملاحظة داخلية</p>
+                            <div className="bg-warning/10 dark:bg-warning/30 border border-warning/30 rounded-lg px-4 py-2 max-w-md text-center">
+                              <p className="text-xs font-medium text-warning mb-0.5">ملاحظة داخلية</p>
                               <p className="text-sm">{msg.content}</p>
                             </div>
                           </div>
@@ -522,7 +522,7 @@ export default function AgentAIConversationsPage() {
                               <AvatarFallback className="bg-primary/10 text-primary text-xs"><Bot className="h-4 w-4" /></AvatarFallback>
                             </Avatar>
                           )}
-                          <div className={cn('max-w-[70%] rounded-2xl px-4 py-2.5', isUser ? 'bg-primary text-primary-foreground rounded-br-md' : 'bg-muted rounded-bl-md')}>
+                          <div className={cn('max-w-[70%] rounded-2xl px-4 py-2.5', isUser ? 'bg-primary text-primary-foreground rounded-ee-md' : 'bg-muted rounded-es-md')}>
                             <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                             <div className={cn('flex items-center gap-1.5 mt-1', isUser ? 'justify-start' : 'justify-end')}>
                               <span className={cn('text-[10px]', isUser ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
@@ -545,7 +545,7 @@ export default function AgentAIConversationsPage() {
                 </div>
 
                 {/* Contact Info Sidebar */}
-                <div className="w-64 border-r bg-muted/30 overflow-y-auto p-4 space-y-4 hidden lg:block">
+                <div className="w-64 border-e bg-muted/30 overflow-y-auto p-4 space-y-4 hidden lg:block">
                   <div>
                     <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><User className="h-4 w-4" />جهة الاتصال</h3>
                     <div className="space-y-2 text-sm">

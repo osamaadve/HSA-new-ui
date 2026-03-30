@@ -276,7 +276,7 @@ export function EditUserModal({
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="absolute left-0 top-0 h-full px-3 hover:bg-transparent"
+                                                className="absolute start-0 top-0 h-full px-3 hover:bg-transparent"
                                                 onClick={() => setShowPassword(!showPassword)}
                                             >
                                                 {showPassword ? (
@@ -349,7 +349,7 @@ export function EditUserModal({
                                 إلغاء
                             </Button>
                             <Button type="submit" disabled={loading}>
-                                {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                 حفظ التغييرات
                             </Button>
                         </DialogFooter>

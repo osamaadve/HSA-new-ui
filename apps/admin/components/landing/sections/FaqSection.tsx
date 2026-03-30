@@ -68,7 +68,7 @@ function FaqItem({
                     id={`faq-button-${index}`}
                     onClick={() => setOpen(!open)}
                     onKeyDown={handleKeyDown}
-                    className="w-full text-right px-6 py-5 flex justify-between items-center gap-4 hover:bg-gray-50/50 transition-colors"
+                    className="w-full text-end px-6 py-5 flex justify-between items-center gap-4 hover:bg-background/50 transition-colors"
                     style={{ cursor: 'pointer', background: 'transparent', border: 'none' }}
                     aria-expanded={open}
                     aria-controls={panelId}
@@ -96,7 +96,7 @@ function FaqItem({
                 hidden={!open}
             >
                 <div className="lp-accordion-inner">
-                    <p className="px-6 pb-5 text-gray-600 leading-relaxed">
+                    <p className="px-6 pb-5 text-muted-foreground leading-relaxed">
                         {item.answer}
                     </p>
                 </div>

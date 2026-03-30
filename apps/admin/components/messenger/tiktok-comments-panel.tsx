@@ -326,11 +326,11 @@ export function TikTokCommentsPanel({ tenantId }: TikTokCommentsPanelProps) {
                             الكل ({counts.all})
                         </TabsTrigger>
                         <TabsTrigger value="pending" className="text-xs">
-                            <Clock className="h-3 w-3 ml-1" />
+                            <Clock className="h-3 w-3 ms-1" />
                             انتظار ({counts.pending})
                         </TabsTrigger>
                         <TabsTrigger value="replied" className="text-xs">
-                            <CheckCircle className="h-3 w-3 ml-1" />
+                            <CheckCircle className="h-3 w-3 ms-1" />
                             تم الرد ({counts.replied})
                         </TabsTrigger>
                         <TabsTrigger value="ignored" className="text-xs">
@@ -409,16 +409,16 @@ export function TikTokCommentsPanel({ tenantId }: TikTokCommentsPanelProps) {
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem onClick={() => updateStatus(comment, "ignored")}>
-                                                            <EyeOff className="h-4 w-4 ml-2" />
+                                                            <EyeOff className="h-4 w-4 ms-2" />
                                                             تجاهل
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem onClick={() => updateStatus(comment, "hidden")}>
-                                                            <Eye className="h-4 w-4 ml-2" />
+                                                            <Eye className="h-4 w-4 ms-2" />
                                                             إخفاء
                                                         </DropdownMenuItem>
                                                         {!comment.ticket_id && (
                                                             <DropdownMenuItem onClick={() => createTicket(comment)}>
-                                                                <Ticket className="h-4 w-4 ml-2" />
+                                                                <Ticket className="h-4 w-4 ms-2" />
                                                                 إنشاء تذكرة
                                                             </DropdownMenuItem>
                                                         )}
@@ -481,7 +481,7 @@ export function TikTokCommentsPanel({ tenantId }: TikTokCommentsPanelProps) {
                                         {/* Ticket Badge */}
                                         {comment.ticket_id && (
                                             <Badge variant="outline" className="mt-2">
-                                                <Ticket className="h-3 w-3 ml-1" />
+                                                <Ticket className="h-3 w-3 ms-1" />
                                                 تذكرة مرتبطة
                                             </Badge>
                                         )}

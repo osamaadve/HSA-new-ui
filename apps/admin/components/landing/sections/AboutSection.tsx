@@ -35,7 +35,7 @@ export function AboutSection({ section, theme }: BaseSectionProps) {
                 {/* Description */}
                 {section.content?.description && (
                     <p
-                        className="text-gray-500 leading-loose text-lg lp-animate lp-animate-delay-1"
+                        className="text-muted-foreground leading-loose text-lg lp-animate lp-animate-delay-1"
                         style={{ lineHeight: 2 }}
                     >
                         {section.content.description}

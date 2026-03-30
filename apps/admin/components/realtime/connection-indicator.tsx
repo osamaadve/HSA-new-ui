@@ -26,7 +26,7 @@ export function ConnectionIndicator({ showLabel = false, className }: Connection
     switch (status) {
       case 'OPEN':
         return {
-          color: 'bg-green-500',
+          color: 'bg-success',
           variant: 'success' as const,
           label: 'Connected',
           icon: (
@@ -37,7 +37,7 @@ export function ConnectionIndicator({ showLabel = false, className }: Connection
         }
       case 'CONNECTING':
         return {
-          color: 'bg-yellow-500 animate-pulse',
+          color: 'bg-warning animate-pulse',
           variant: 'warning' as const,
           label: 'Connecting...',
           icon: (
@@ -47,7 +47,7 @@ export function ConnectionIndicator({ showLabel = false, className }: Connection
       case 'CLOSED':
       default:
         return {
-          color: 'bg-red-500',
+          color: 'bg-destructive',
           variant: 'destructive' as const,
           label: 'Disconnected',
           icon: (

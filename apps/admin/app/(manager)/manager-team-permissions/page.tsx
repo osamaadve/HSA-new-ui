@@ -84,8 +84,8 @@ export default function ManagerTeamPermissionsPage() {
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-                        <ShieldCheck className="h-8 w-8 text-blue-500" />
+                    <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
+                        <ShieldCheck className="h-8 w-8 text-primary" />
                         إعدادات صلاحيات الفريق
                     </h1>
                     <p className="text-muted-foreground mt-1">
@@ -170,15 +170,15 @@ export default function ManagerTeamPermissionsPage() {
             )}
 
             {/* Info Card */}
-            <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20">
+            <Card className="border-primary/30 dark:border-primary bg-primary/10 dark:bg-primary/30">
                 <CardContent className="p-4">
                     <div className="flex items-start gap-3">
-                        <Settings className="h-5 w-5 text-blue-500 mt-0.5" />
+                        <Settings className="h-5 w-5 text-primary mt-0.5" />
                         <div className="text-sm space-y-2">
-                            <p className="font-medium text-blue-700 dark:text-blue-300">
+                            <p className="font-medium text-primary dark:text-primary">
                                 كيف تعمل هذه الإعدادات؟
                             </p>
-                            <ul className="text-blue-600 dark:text-blue-400 space-y-1 list-disc list-inside">
+                            <ul className="text-primary dark:text-primary space-y-1 list-disc list-inside">
                                 <li>
                                     <strong>السماح بالتعليق:</strong> عند التفعيل، يستطيع الوكيل تعليق التذكرة مع سبب، وستتلقى إشعاراً للمراجعة
                                 </li>

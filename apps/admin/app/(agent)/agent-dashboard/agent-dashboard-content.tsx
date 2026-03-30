@@ -64,7 +64,7 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">لوحة التحكم</h1>
+          <h1 className="text-3xl font-heading font-bold">لوحة التحكم</h1>
           <p className="text-muted-foreground">نظرة عامة على أداءك وتذاكرك</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -80,7 +80,7 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
             </div>
           )}
           {stats.district_name && (
-            <div className="flex items-center gap-2 rounded-lg bg-blue-100 dark:bg-blue-900/20 px-4 py-2 text-blue-700 dark:text-blue-300">
+            <div className="flex items-center gap-2 rounded-lg bg-primary/10 dark:bg-primary/30 px-4 py-2 text-primary dark:text-primary">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
                 <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
                 <circle cx="12" cy="10" r="3"/>
@@ -121,7 +121,7 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{stats.resolved_today}</div>
+            <div className="text-2xl font-bold text-success">{stats.resolved_today}</div>
             <p className="text-xs text-muted-foreground">تذاكر محلولة اليوم</p>
           </CardContent>
         </Card>
@@ -132,7 +132,7 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
             <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{stats.sla_at_risk}</div>
+            <div className="text-2xl font-bold text-destructive">{stats.sla_at_risk}</div>
             <p className="text-xs text-muted-foreground">تذاكر معرضة لخرق SLA</p>
           </CardContent>
         </Card>
@@ -203,28 +203,28 @@ export function AgentDashboardContent({ initialStats }: AgentDashboardContentPro
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full bg-blue-500" />
+                  <div className="h-3 w-3 rounded-full bg-primary" />
                   <span>مفتوحة</span>
                 </div>
                 <span className="font-bold">{stats.distribution.open}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full bg-yellow-500" />
+                  <div className="h-3 w-3 rounded-full bg-warning" />
                   <span>قيد المعالجة</span>
                 </div>
                 <span className="font-bold">{stats.distribution.in_progress}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full bg-orange-500" />
+                  <div className="h-3 w-3 rounded-full bg-warning" />
                   <span>معلقة</span>
                 </div>
                 <span className="font-bold">{stats.distribution.pending}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full bg-green-500" />
+                  <div className="h-3 w-3 rounded-full bg-success" />
                   <span>محلولة</span>
                 </div>
                 <span className="font-bold">{stats.distribution.resolved}</span>

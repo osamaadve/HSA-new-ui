@@ -32,7 +32,7 @@ export function RichCard({ card, onAction, className, compact = false }: RichCar
         return (
             <div
                 className={cn(
-                    "flex items-center gap-3 p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors cursor-pointer",
+                    "flex items-center gap-3 p-2 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer",
                     className
                 )}
                 onClick={() => onAction?.(card.actions?.[0]?.action || `view_${card.type}:${card.id}`)}
@@ -75,18 +75,18 @@ export function RichCard({ card, onAction, className, compact = false }: RichCar
                     />
                     {/* Badges overlay */}
                     {card.badges && card.badges.length > 0 && (
-                        <div className="absolute top-2 right-2 flex flex-wrap gap-1">
+                        <div className="absolute top-2 end-2 flex flex-wrap gap-1">
                             {card.badges.map((badge, i) => (
                                 <Badge
                                     key={i}
                                     className={cn(
                                         "text-xs",
-                                        badge === "مميز" && "bg-amber-500",
-                                        badge.includes("خصم") && "bg-red-500",
-                                        badge === "نفذ" && "bg-gray-500"
+                                        badge === "مميز" && "bg-warning",
+                                        badge.includes("خصم") && "bg-destructive",
+                                        badge === "نفذ" && "bg-muted-foreground/40"
                                     )}
                                 >
-                                    {badge === "مميز" && <Star className="h-3 w-3 ml-1 fill-white" />}
+                                    {badge === "مميز" && <Star className="h-3 w-3 ms-1 fill-white" />}
                                     {badge}
                                 </Badge>
                             ))}
@@ -184,10 +184,10 @@ export function RichCard({ card, onAction, className, compact = false }: RichCar
                                 onClick={() => onAction?.(action.action)}
                             >
                                 {action.action.startsWith("view_") && (
-                                    <ExternalLink className="h-3 w-3 ml-1" />
+                                    <ExternalLink className="h-3 w-3 ms-1" />
                                 )}
                                 {action.action.startsWith("add_to_cart") && (
-                                    <ShoppingCart className="h-3 w-3 ml-1" />
+                                    <ShoppingCart className="h-3 w-3 ms-1" />
                                 )}
                                 {action.label}
                             </Button>

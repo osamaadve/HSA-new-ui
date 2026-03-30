@@ -61,28 +61,28 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
   const getPriorityStyles = (priority: string) => {
     const styles: Record<string, { bg: string; text: string; border: string; glow: string }> = {
       low: { 
-        bg: 'bg-green-500/10', 
-        text: 'text-green-600 dark:text-green-400', 
-        border: 'border-green-500/20',
+        bg: 'bg-success/10', 
+        text: 'text-success', 
+        border: 'border-success/20',
         glow: ''
       },
       medium: { 
-        bg: 'bg-yellow-500/10', 
-        text: 'text-yellow-600 dark:text-yellow-400', 
-        border: 'border-yellow-500/20',
+        bg: 'bg-warning/10', 
+        text: 'text-warning dark:text-warning', 
+        border: 'border-warning/20',
         glow: ''
       },
       high: { 
-        bg: 'bg-orange-500/10', 
-        text: 'text-orange-600 dark:text-orange-400', 
-        border: 'border-orange-500/20',
+        bg: 'bg-warning/10', 
+        text: 'text-warning dark:text-warning', 
+        border: 'border-warning/20',
         glow: 'shadow-orange-500/20'
       },
       urgent: { 
-        bg: 'bg-red-500/10', 
-        text: 'text-red-600 dark:text-red-400', 
-        border: 'border-red-500/20',
-        glow: 'shadow-red-500/30 shadow-lg'
+        bg: 'bg-destructive/10', 
+        text: 'text-destructive', 
+        border: 'border-destructive/20',
+        glow: 'shadow-red-500/30 shadow-card-soft'
       }
     }
 
@@ -123,7 +123,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
   }
 
   return (
-    <Card className="w-[400px] max-h-[600px] shadow-2xl border border-border/50 
+    <Card className="w-[400px] max-h-[600px] shadow-elevated border border-border/50 
       backdrop-blur-xl bg-card/95 
       animate-in slide-in-from-top-2 fade-in duration-300
       rounded-xl overflow-hidden">
@@ -167,7 +167,7 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                 onClick={markAllAsRead}
                 className="text-xs h-8 px-2 hover:bg-primary/10 text-primary"
               >
-                <CheckCheck className="h-3.5 w-3.5 ml-1" />
+                <CheckCheck className="h-3.5 w-3.5 ms-1" />
                 تحديد الكل كمقروء
               </Button>
             )}
@@ -219,15 +219,15 @@ export function NotificationCenter({ onClose }: NotificationCenterProps) {
                 <div
                   key={notification.id}
                   className={`group p-4 cursor-pointer transition-all duration-200 
-                    hover:bg-accent/50 relative
+                    hover:bg-muted/50 relative
                     ${!notification.is_read ? 'bg-primary/[0.03]' : ''}
-                    animate-in slide-in-from-right-5 fade-in`}
+                    animate-in slide-in-from-end-5 fade-in`}
                   style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                   onClick={() => handleNotificationClick(notification)}
                 >
                   {/* Unread indicator line */}
                   {!notification.is_read && (
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-r" />
+                    <div className="absolute start-0 top-0 bottom-0 w-1 bg-primary rounded-e" />
                   )}
                   
                   <div className="flex gap-3">

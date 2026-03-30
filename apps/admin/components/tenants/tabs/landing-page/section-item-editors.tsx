@@ -123,7 +123,7 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">عناصر المميزات ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة ميزة
                 </Button>
             </div>
@@ -142,7 +142,7 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">الإحصائيات ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة إحصائية
                 </Button>
             </div>
@@ -224,7 +224,7 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -282,7 +282,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">آراء العملاء ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة رأي
                 </Button>
             </div>
@@ -301,7 +301,7 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -338,8 +338,8 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
                                             <Star
                                                 className={`h-5 w-5 ${
                                                     star <= (item.rating || 0)
-                                                        ? 'fill-yellow-400 text-yellow-400'
-                                                        : 'text-gray-300'
+                                                        ? 'fill-warning text-warning'
+                                                        : 'text-muted-foreground/70'
                                                 }`}
                                             />
                                         </button>
@@ -387,7 +387,7 @@ export function FaqItemsEditor({ items = [], onChange }: FaqItemsEditorProps) {
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">الأسئلة والأجوبة ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة سؤال
                 </Button>
             </div>
@@ -406,7 +406,7 @@ export function FaqItemsEditor({ items = [], onChange }: FaqItemsEditorProps) {
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
@@ -459,7 +459,7 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">صور المعرض ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة صورة
                 </Button>
             </div>
@@ -478,14 +478,14 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
                                     type="button"
                                     size="icon"
                                     variant="ghost"
-                                    className="h-6 w-6 text-red-500"
+                                    className="h-6 w-6 text-destructive"
                                     onClick={() => removeItem(index)}
                                 >
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
                             {item.image_url && (
-                                <div className="aspect-square rounded overflow-hidden bg-gray-100">
+                                <div className="aspect-square rounded overflow-hidden bg-muted">
                                     <img
                                         src={item.image_url}
                                         alt={item.caption || ''}
@@ -567,7 +567,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
             <div className="flex items-center justify-between">
                 <Label className="font-semibold">خطط الأسعار ({items.length})</Label>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                    <Plus className="h-4 w-4 ml-1" />
+                    <Plus className="h-4 w-4 ms-1" />
                     إضافة خطة
                 </Button>
             </div>
@@ -599,7 +599,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                         type="button"
                                         size="icon"
                                         variant="ghost"
-                                        className="h-6 w-6 text-red-500"
+                                        className="h-6 w-6 text-destructive"
                                         onClick={() => removeItem(index)}
                                     >
                                         <Trash2 className="h-3 w-3" />
@@ -650,7 +650,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                         className="h-6 text-xs"
                                         onClick={() => addFeature(index)}
                                     >
-                                        <Plus className="h-3 w-3 ml-1" />
+                                        <Plus className="h-3 w-3 ms-1" />
                                         إضافة
                                     </Button>
                                 </div>
@@ -666,7 +666,7 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                             type="button"
                                             size="icon"
                                             variant="ghost"
-                                            className="h-8 w-8 text-red-500 flex-shrink-0"
+                                            className="h-8 w-8 text-destructive flex-shrink-0"
                                             onClick={() => removeFeature(index, fIndex)}
                                         >
                                             <Trash2 className="h-3 w-3" />

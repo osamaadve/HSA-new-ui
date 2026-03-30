@@ -24,7 +24,7 @@ export function CustomSection({ section }: BaseSectionProps) {
 
                 {/* Description */}
                 {section.content?.description && (
-                    <p className="text-gray-500 leading-relaxed text-lg lp-animate lp-animate-delay-1">
+                    <p className="text-muted-foreground leading-relaxed text-lg lp-animate lp-animate-delay-1">
                         {section.content.description}
                     </p>
                 )}

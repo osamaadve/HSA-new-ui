@@ -79,12 +79,9 @@ export const GradientText = ({
     return (
         <span
             className={cn(
-                'bg-clip-text text-transparent animate-gradient-x',
+                'text-gradient animate-gradient-x',
                 className
             )}
-            style={{
-                backgroundImage: `linear-gradient(to right, var(--brand-gradient-from, #667eea), var(--brand-gradient-to, #764ba2))`,
-            }}
         >
             {children}
         </span>

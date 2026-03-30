@@ -77,7 +77,7 @@ export function LandingBanner({ settings, tenantSlug = 'default' }: LandingBanne
             {dismissible && (
                 <button
                     onClick={handleDismiss}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-white/20 transition-colors"
+                    className="absolute start-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-card text-card-foreground/20 transition-colors"
                     aria-label="إغلاق"
                 >
                     <X className="h-4 w-4" />

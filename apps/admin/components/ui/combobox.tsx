@@ -95,7 +95,7 @@ export function Combobox({
       </div>
 
       {open && (
-        <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-md max-h-64 overflow-auto">
+        <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-card-soft max-h-64 overflow-auto">
           {loading ? (
             <div className="flex items-center justify-center py-6">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -112,8 +112,8 @@ export function Combobox({
                   type="button"
                   onClick={() => handleSelect(option.value)}
                   className={cn(
-                    "w-full flex items-center gap-2 px-2 py-2 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors",
-                    value === option.value && "bg-accent"
+                    "w-full flex items-center gap-2 px-2 py-2 text-sm rounded-sm hover:bg-muted hover:text-foreground cursor-pointer transition-colors",
+                    value === option.value && "bg-muted"
                   )}
                 >
                   <Check

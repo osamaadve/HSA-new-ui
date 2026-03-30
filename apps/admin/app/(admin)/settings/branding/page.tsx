@@ -120,19 +120,19 @@ export default function BrandingSettingsPage() {
         <div className="flex items-center gap-3">
           {canEdit && (
             <Button variant="outline" onClick={handleReset} disabled={saving}>
-              <RotateCcw className="h-4 w-4 ml-2" />
+              <RotateCcw className="h-4 w-4 ms-2" />
               إعادة تعيين
             </Button>
           )}
           <Button onClick={handleSave} disabled={saving || !hasChanges || !canEdit}>
-            {saving ? <Loader2 className="h-4 w-4 ml-2 animate-spin" /> : <Save className="h-4 w-4 ml-2" />}
+            {saving ? <Loader2 className="h-4 w-4 ms-2 animate-spin" /> : <Save className="h-4 w-4 ms-2" />}
             حفظ التغييرات
           </Button>
         </div>
       </div>
 
       {hasChanges && (
-        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 text-sm text-yellow-800 dark:text-yellow-200">
+        <div className="bg-accent/10 border border-accent/20 rounded-lg p-3 text-sm text-accent-foreground">
           لديك تغييرات غير محفوظة. اضغط &quot;حفظ التغييرات&quot; لتطبيقها.
         </div>
       )}
@@ -158,6 +158,10 @@ export default function BrandingSettingsPage() {
           <TabsTrigger value="logos" className="flex items-center gap-2">
             <Image className="h-4 w-4" />
             الشعارات
+          </TabsTrigger>
+          <TabsTrigger value="design-system" className="flex items-center gap-2">
+            <Palette className="h-4 w-4" />
+            نظام التصميم
           </TabsTrigger>
         </TabsList>
 
@@ -338,13 +342,13 @@ export default function BrandingSettingsPage() {
                       key={preset.name}
                       type="button"
                       onClick={() => applyColorPreset(preset)}
-                      className={`relative p-4 rounded-lg border-2 transition-all text-right hover:scale-105 ${
-                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
+                      className={`relative p-4 rounded-lg border-2 transition-all text-end hover:scale-105 ${
+                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/50'
                       }`}
                     >
                       {isSelected && (
-                        <div className="absolute top-2 left-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
-                          <Check className="h-3 w-3 text-white" />
+                        <div className="absolute top-2 start-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
+                          <Check className="h-3 w-3 text-primary-foreground" />
                         </div>
                       )}
                       <div className="flex gap-1 mb-2 justify-center">
@@ -396,21 +400,61 @@ export default function BrandingSettingsPage() {
                 ))}
               </div>
 
-              {/* Color Preview */}
-              <div className="mt-6 p-4 rounded-lg border">
-                <p className="text-sm font-medium mb-3">معاينة الألوان</p>
-                <div className="flex items-center gap-4 mb-3">
-                  <div className="px-4 py-2 rounded-lg text-white font-medium" style={{ backgroundColor: formData.color_primary || '#3B82F6' }}>
-                    زر أساسي
-                  </div>
-                  <div className="px-4 py-2 rounded-lg text-white font-medium" style={{ backgroundColor: formData.color_secondary || '#1E40AF' }}>
-                    زر ثانوي
-                  </div>
-                  <div className="px-4 py-2 rounded-lg text-white font-medium" style={{ backgroundColor: formData.color_accent || '#F59E0B' }}>
-                    تمييز
-                  </div>
+              {/* Dark Mode Colors */}
+              <div className="mt-6 pt-6 border-t">
+                <h3 className="text-lg font-medium mb-4">ألوان الوضع الداكن (اختياري)</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  اترك هذه الألوان فارغة لاستخدام نفس ألوان الوضع الفاتح في الوضع الداكن
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    { field: 'color_primary_dark' as const, label: 'اللون الأساسي (داكن)', fallback: '#3B82F6' },
+                    { field: 'color_secondary_dark' as const, label: 'اللون الثانوي (داكن)', fallback: '#1E40AF' },
+                    { field: 'color_accent_dark' as const, label: 'لون التمييز (داكن)', fallback: '#F59E0B' },
+                    { field: 'color_primary_dark_foreground' as const, label: 'لون النص على الأساسي (داكن)', fallback: '#FFFFFF' },
+                    { field: 'color_gradient_from_dark' as const, label: 'بداية التدرج (داكن)', fallback: '#667eea' },
+                    { field: 'color_gradient_to_dark' as const, label: 'نهاية التدرج (داكن)', fallback: '#764ba2' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label>{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-10 w-20"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={`افتراضي: ${formData[field.replace('_dark', '') as keyof PlatformBranding] || fallback}`}
+                          dir="ltr"
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="h-8 rounded-lg" style={{ background: `linear-gradient(135deg, ${formData.color_gradient_from || '#667eea'}, ${formData.color_gradient_to || '#764ba2'})` }} />
+
+                {/* Dark Mode Color Preview */}
+                <div className="mt-6 p-4 rounded-lg border bg-gray-900">
+                  <p className="text-sm font-medium mb-3 text-primary-foreground">معاينة ألوان الوضع الداكن</p>
+                  <div className="flex items-center gap-4 mb-3">
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
+                      style={{ backgroundColor: formData.color_primary_dark || formData.color_primary || '#3B82F6' }}>
+                      زر أساسي
+                    </div>
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
+                      style={{ backgroundColor: formData.color_secondary_dark || formData.color_secondary || '#1E40AF' }}>
+                      زر ثانوي
+                    </div>
+                    <div className="px-4 py-2 rounded-lg text-primary-foreground font-medium" 
+                      style={{ backgroundColor: formData.color_accent_dark || formData.color_accent || '#F59E0B' }}>
+                      تمييز
+                    </div>
+                  </div>
+                  <div className="h-8 rounded-lg" 
+                    style={{ background: `linear-gradient(135deg, ${formData.color_gradient_from_dark || formData.color_gradient_from || '#667eea'}, ${formData.color_gradient_to_dark || formData.color_gradient_to || '#764ba2'})` }} />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -433,7 +477,7 @@ export default function BrandingSettingsPage() {
                       type="button"
                       onClick={() => updateField('font_heading', font.value)}
                       className={`p-4 rounded-lg border-2 transition-all text-center ${
-                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
+                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/50'
                       }`}
                       style={{ fontFamily: font.value }}
                     >
@@ -461,7 +505,7 @@ export default function BrandingSettingsPage() {
                       type="button"
                       onClick={() => updateField('font_body', font.value)}
                       className={`p-4 rounded-lg border-2 transition-all text-center ${
-                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
+                        isSelected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/50'
                       }`}
                       style={{ fontFamily: font.value }}
                     >
@@ -506,7 +550,7 @@ export default function BrandingSettingsPage() {
                     dir="ltr"
                   />
                   {formData.logo_light_url && (
-                    <div className="p-4 bg-white border rounded-lg flex items-center justify-center">
+                    <div className="p-4 bg-card text-card-foreground border rounded-lg flex items-center justify-center">
                       <img src={formData.logo_light_url} alt="Light logo preview" className="h-16 object-contain" />
                     </div>
                   )}
@@ -580,9 +624,333 @@ export default function BrandingSettingsPage() {
                 </div>
                 <div className="space-y-1">
                   {['لوحة التحكم', 'المستأجرين', 'المستخدمين'].map((item, i) => (
-                    <div key={item} className={`px-3 py-2 rounded-xl text-sm ${i === 0 ? 'text-white font-medium' : 'text-muted-foreground'}`}
+                    <div key={item} className={`px-3 py-2 rounded-xl text-sm ${i === 0 ? 'text-primary-foreground font-medium' : 'text-muted-foreground'}`}
                       style={i === 0 ? { backgroundColor: formData.color_primary || '#3B82F6' } : {}}>
                       {item}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ═══════ Design System Tab ═══════ */}
+        <TabsContent value="design-system" className="space-y-6 mt-6">
+          {/* Background Layer */}
+          <Card>
+            <CardHeader>
+              <CardTitle>طبقة الخلفية (Background Layer)</CardTitle>
+              <CardDescription>ألوان خلفية التطبيق للوضع الفاتح والداكن</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-6">
+                {/* Light Mode Backgrounds */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">خلفيات الوضع الفاتح</h4>
+                  {[
+                    { field: 'bg_light' as const, label: 'الخلفية الرئيسية', fallback: '#FAFAFA' },
+                    { field: 'bg_light_subtle' as const, label: 'خلفية خفيفة', fallback: '#F5F5F5' },
+                    { field: 'bg_light_muted' as const, label: 'خلفية مخففة', fallback: '#E5E5E5' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Dark Mode Backgrounds */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">خلفيات الوضع الداكن</h4>
+                  {[
+                    { field: 'bg_dark' as const, label: 'الخلفية الرئيسية', fallback: '#0A0A0A' },
+                    { field: 'bg_dark_subtle' as const, label: 'خلفية خفيفة', fallback: '#141414' },
+                    { field: 'bg_dark_muted' as const, label: 'خلفية مخففة', fallback: '#1F1F1F' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Background Preview */}
+              <div className="mt-6 grid grid-cols-2 gap-4">
+                <div className="p-4 rounded-lg border" style={{ background: formData.bg_light || '#FAFAFA' }}>
+                  <p className="text-sm font-medium mb-2" style={{ color: formData.text_dark || '#0A0A0A' }}>معاينة الوضع الفاتح</p>
+                  <div className="p-3 rounded-md" style={{ background: formData.surface_light || '#FFFFFF' }}>
+                    <p className="text-xs" style={{ color: formData.text_dark_muted || 'rgba(10,10,10,0.7)' }}>بطاقة على الخلفية</p>
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border" style={{ background: formData.bg_dark || '#0A0A0A' }}>
+                  <p className="text-sm font-medium mb-2" style={{ color: formData.text_light || '#FFFFFF' }}>معاينة الوضع الداكن</p>
+                  <div className="p-3 rounded-md" style={{ background: formData.surface_dark || '#1A1A1A' }}>
+                    <p className="text-xs" style={{ color: formData.text_light_muted || 'rgba(255,255,255,0.7)' }}>بطاقة على الخلفية</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Surface Layer */}
+          <Card>
+            <CardHeader>
+              <CardTitle>طبقة السطح (Surface Layer)</CardTitle>
+              <CardDescription>ألوان البطاقات واللوحات والجداول</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-6">
+                {/* Light Mode Surfaces */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">أسطح الوضع الفاتح</h4>
+                  {[
+                    { field: 'surface_light' as const, label: 'السطح الرئيسي', fallback: '#FFFFFF' },
+                    { field: 'surface_light_variant' as const, label: 'سطح متغير', fallback: '#FAFAFA' },
+                    { field: 'surface_light_elevated' as const, label: 'سطح مرتفع', fallback: '#FFFFFF' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Dark Mode Surfaces */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">أسطح الوضع الداكن</h4>
+                  {[
+                    { field: 'surface_dark' as const, label: 'السطح الرئيسي', fallback: '#1A1A1A' },
+                    { field: 'surface_dark_variant' as const, label: 'سطح متغير', fallback: '#262626' },
+                    { field: 'surface_dark_elevated' as const, label: 'سطح مرتفع', fallback: '#2E2E2E' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Component Layer */}
+          <Card>
+            <CardHeader>
+              <CardTitle>طبقة المكونات (Component Layer)</CardTitle>
+              <CardDescription>ألوان خلفيات العناصر التفاعلية</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-6">
+                {/* Light Mode Components */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">مكونات الوضع الفاتح</h4>
+                  {[
+                    { field: 'component_bg_light' as const, label: 'خلفية المكون', fallback: '#FFFFFF' },
+                    { field: 'component_bg_light_muted' as const, label: 'خلفية مخففة', fallback: '#F5F5F5' },
+                    { field: 'component_bg_light_subtle' as const, label: 'خلفية خفيفة', fallback: '#EBEBEB' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Dark Mode Components */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">مكونات الوضع الداكن</h4>
+                  {[
+                    { field: 'component_bg_dark' as const, label: 'خلفية المكون', fallback: '#1C1C1C' },
+                    { field: 'component_bg_dark_muted' as const, label: 'خلفية مخففة', fallback: '#2A2A2A' },
+                    { field: 'component_bg_dark_subtle' as const, label: 'خلفية خفيفة', fallback: '#404040' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Border & Text Colors */}
+          <Card>
+            <CardHeader>
+              <CardTitle>الحدود والنصوص (Borders & Text)</CardTitle>
+              <CardDescription>ألوان الحدود والفواصل والنصوص</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-6">
+                {/* Light Mode Borders */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">حدود الوضع الفاتح</h4>
+                  {[
+                    { field: 'border_light' as const, label: 'الحدود', fallback: '#E5E5E5' },
+                    { field: 'border_light_subtle' as const, label: 'حدود خفيفة', fallback: '#F0F0F0' },
+                    { field: 'divider_light' as const, label: 'الفواصل', fallback: '#E5E5E5' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Dark Mode Borders */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">حدود الوضع الداكن</h4>
+                  {[
+                    { field: 'border_dark' as const, label: 'الحدود', fallback: '#2E2E2E' },
+                    { field: 'border_dark_subtle' as const, label: 'حدود خفيفة', fallback: '#1F1F1F' },
+                    { field: 'divider_dark' as const, label: 'الفواصل', fallback: '#2E2E2E' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string) || fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Text Colors */}
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">ألوان النصوص</h4>
+                  {[
+                    { field: 'text_dark' as const, label: 'نص الوضع الفاتح', fallback: '#0A0A0A' },
+                    { field: 'text_dark_muted' as const, label: 'نص مخفف', fallback: 'rgba(10,10,10,0.7)' },
+                    { field: 'text_light' as const, label: 'نص الوضع الداكن', fallback: '#FFFFFF' },
+                  ].map(({ field, label, fallback }) => (
+                    <div key={field} className="space-y-2">
+                      <Label className="text-xs">{label}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="color"
+                          value={(formData[field] as string)?.startsWith('#') ? (formData[field] as string) : fallback}
+                          onChange={e => updateField(field, e.target.value)}
+                          className="h-8 w-16"
+                        />
+                        <Input
+                          value={(formData[field] as string) || ''}
+                          onChange={e => updateField(field, e.target.value)}
+                          placeholder={fallback}
+                          dir="ltr"
+                          className="h-8 text-sm"
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -633,9 +1001,9 @@ export default function BrandingSettingsPage() {
                   onCheckedChange={checked => updateField('auto_detect_direction', checked)}
                 />
               </div>
-              <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-2">معلومات:</h4>
-                <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <h4 className="font-medium text-primary mb-2">معلومات:</h4>
+                <ul className="text-sm text-muted-foreground space-y-1">
                   <li>• العربية تستخدم اتجاه RTL (من اليمين لليسار)</li>
                   <li>• الإنجليزية تستخدم اتجاه LTR (من اليسار لليمين)</li>
                   <li>• يمكن تفعيل الكشف التلقائي لتحديد الاتجاه بناءً على لغة المتصفح</li>

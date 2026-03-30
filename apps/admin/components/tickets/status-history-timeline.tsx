@@ -39,12 +39,12 @@ interface StatusHistoryTimelineProps {
 }
 
 const statusConfig: Record<string, { label: string, color: string, icon: React.ElementType }> = {
-    open: { label: 'مفتوحة', color: 'text-blue-500', icon: Circle },
-    in_progress: { label: 'قيد المعالجة', color: 'text-amber-500', icon: Clock },
-    pending: { label: 'معلقة', color: 'text-orange-500', icon: Clock },
-    solved: { label: 'محلولة', color: 'text-purple-500', icon: CheckCircle2 },
-    resolved: { label: 'محلولة', color: 'text-purple-500', icon: CheckCircle2 },
-    closed: { label: 'مغلقة', color: 'text-emerald-500', icon: Shield },
+    open: { label: 'مفتوحة', color: 'text-primary', icon: Circle },
+    in_progress: { label: 'قيد المعالجة', color: 'text-warning', icon: Clock },
+    pending: { label: 'معلقة', color: 'text-warning', icon: Clock },
+    solved: { label: 'محلولة', color: 'text-success', icon: CheckCircle2 },
+    resolved: { label: 'محلولة', color: 'text-success', icon: CheckCircle2 },
+    closed: { label: 'مغلقة', color: 'text-muted-foreground', icon: Shield },
 }
 
 export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTimelineProps) {
@@ -73,7 +73,7 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
     if (loading) {
         return (
             <div className="flex items-center justify-center p-8 text-muted-foreground">
-                <History className="h-4 w-4 animate-spin mr-2" />
+                <History className="h-4 w-4 animate-spin me-2" />
                 <span>جاري تحميل السجل...</span>
             </div>
         )
@@ -89,12 +89,12 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
     }
 
     return (
-        <div className={cn("space-y-6 relative pl-4 pr-2", className)}>
+        <div className={cn("space-y-6 relative ps-4 pe-2", className)}>
             {/* Timeline Line */}
             <div className="absolute top-2 bottom-2 right-[9px] w-px bg-border" />
 
             {history.map((entry, index) => {
-                const config = statusConfig[entry.to_status] || { label: entry.to_status, color: 'text-gray-500', icon: Circle }
+                const config = statusConfig[entry.to_status] || { label: entry.to_status, color: 'text-muted-foreground', icon: Circle }
                 const Icon = config.icon
                 const isLast = index === history.length - 1
 
@@ -102,14 +102,14 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                     <div key={entry.id} className="relative flex gap-4 group">
                         {/* Timeline Dot */}
                         <div className={cn(
-                            "absolute right-0 w-5 h-5 rounded-full border-2 bg-background flex items-center justify-center z-10",
+                            "absolute end-0 w-5 h-5 rounded-full border-2 bg-background flex items-center justify-center z-10",
                             config.color.replace('text-', 'border-')
                         )}>
                             <div className={cn("w-2 h-2 rounded-full", config.color.replace('text-', 'bg-'))} />
                         </div>
 
                         {/* Content */}
-                        <div className="flex-1 mr-8 bg-card border rounded-lg p-3 shadow-sm transition-shadow hover:shadow-md">
+                        <div className="flex-1 me-8 bg-card border rounded-lg p-3 shadow-sm transition-shadow hover:shadow-card-soft">
                             <div className="flex items-start justify-between mb-1">
                                 <div className="flex items-center gap-2">
                                     <span className={cn("font-semibold text-sm", config.color)}>
@@ -136,8 +136,8 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
 
                             {/* Additional Context based on transition */}
                             {entry.solution_summary && (
-                                <div className="mt-2 text-sm bg-muted/30 p-2 rounded border-r-2 border-purple-500">
-                                    <p className="text-xs font-semibold text-purple-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-muted/30 p-2 rounded border-e-2 border-secondary">
+                                    <p className="text-xs font-semibold text-secondary-foreground mb-1 flex items-center gap-1">
                                         <FileText className="h-3 w-3" /> ملخص الحل:
                                     </p>
                                     <p className="text-foreground/90">{entry.solution_summary}</p>
@@ -145,8 +145,8 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                             )}
 
                             {entry.reason && (
-                                <div className="mt-2 text-sm bg-orange-50 dark:bg-orange-950/20 p-2 rounded border-r-2 border-orange-500">
-                                    <p className="text-xs font-semibold text-orange-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-warning/10 dark:bg-warning/30 p-2 rounded border-e-2 border-warning">
+                                    <p className="text-xs font-semibold text-warning mb-1 flex items-center gap-1">
                                         <AlertCircle className="h-3 w-3" /> ملاحظات / سبب:
                                     </p>
                                     <p className="text-foreground/90">{entry.reason}</p>
@@ -154,16 +154,16 @@ export function StatusHistoryTimeline({ ticketId, className }: StatusHistoryTime
                             )}
 
                             {entry.client_evaluation === 'accepted' && (
-                                <div className="mt-2 text-sm bg-green-50 dark:bg-green-950/20 p-2 rounded border-r-2 border-green-500">
-                                    <p className="text-xs font-semibold text-green-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-success/5 dark:bg-success/10 p-2 rounded border-e-2 border-success">
+                                    <p className="text-xs font-semibold text-success mb-1 flex items-center gap-1">
                                         <ThumbsUp className="h-3 w-3" /> تقييم العميل: تم القبول
                                     </p>
                                 </div>
                             )}
 
                             {entry.client_evaluation === 'rejected' && (
-                                <div className="mt-2 text-sm bg-red-50 dark:bg-red-950/20 p-2 rounded border-r-2 border-red-500">
-                                    <p className="text-xs font-semibold text-red-600 mb-1 flex items-center gap-1">
+                                <div className="mt-2 text-sm bg-destructive/5 dark:bg-destructive/10 p-2 rounded border-e-2 border-destructive">
+                                    <p className="text-xs font-semibold text-destructive mb-1 flex items-center gap-1">
                                         <ThumbsDown className="h-3 w-3" /> تقييم العميل: تم الرفض
                                     </p>
                                     {/* Usually reason is included in reason field above, but distinct evaluation notes could go here */}

@@ -22,10 +22,10 @@ interface TransferHistoryProps {
 }
 
 const statusConfig = {
-    pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300', icon: Clock },
-    approved: { label: 'مقبول', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300', icon: Check },
-    rejected: { label: 'مرفوض', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300', icon: X },
-    cancelled: { label: 'ملغي', color: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300', icon: XCircle },
+    pending: { label: 'قيد الانتظار', color: 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning', icon: Clock },
+    approved: { label: 'مقبول', color: 'bg-success/10 text-success dark:bg-success/30 dark:text-success', icon: Check },
+    rejected: { label: 'مرفوض', color: 'bg-destructive/10 text-destructive dark:bg-destructive/30 dark:text-destructive', icon: X },
+    cancelled: { label: 'ملغي', color: 'bg-muted text-foreground  dark:text-muted-foreground/70', icon: XCircle },
 }
 
 export function TransferHistory({ ticketId }: TransferHistoryProps) {
@@ -91,7 +91,7 @@ export function TransferHistory({ ticketId }: TransferHistoryProps) {
                                     <span className="font-medium">{transfer.to_agent_name}</span>
                                 </div>
                                 <Badge className={config.color}>
-                                    <StatusIcon className="ml-1 h-3 w-3" />
+                                    <StatusIcon className="ms-1 h-3 w-3" />
                                     {config.label}
                                 </Badge>
                             </div>
@@ -112,7 +112,7 @@ export function TransferHistory({ ticketId }: TransferHistoryProps) {
                                     minute: '2-digit'
                                 })}
                                 {transfer.reviewed_at && (
-                                    <span className="mr-2">
+                                    <span className="me-2">
                                         • تمت المعالجة: {new Date(transfer.reviewed_at).toLocaleDateString('ar-SA', {
                                             month: 'short',
                                             day: 'numeric',

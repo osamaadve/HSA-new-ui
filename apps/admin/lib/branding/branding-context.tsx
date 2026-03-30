@@ -148,13 +148,71 @@ function normalizeBranding(raw: Record<string, unknown>): PlatformBranding {
     logo_icon_url: (raw.logo_icon_url as string) ?? defaults.logo_icon_url,
     favicon_url: (raw.favicon_url as string) ?? defaults.favicon_url,
 
-    // Colors
+    // Colors (Light Mode)
     color_primary: (raw.color_primary as string) || defaults.color_primary,
     color_primary_foreground: (raw.color_primary_foreground as string) || defaults.color_primary_foreground,
     color_secondary: (raw.color_secondary as string) || defaults.color_secondary,
     color_accent: (raw.color_accent as string) || defaults.color_accent,
     color_gradient_from: (raw.color_gradient_from as string) ?? defaults.color_gradient_from,
     color_gradient_to: (raw.color_gradient_to as string) ?? defaults.color_gradient_to,
+
+    // Colors (Dark Mode)
+    color_primary_dark: (raw.color_primary_dark as string) ?? defaults.color_primary_dark,
+    color_primary_dark_foreground: (raw.color_primary_dark_foreground as string) ?? defaults.color_primary_dark_foreground,
+    color_secondary_dark: (raw.color_secondary_dark as string) ?? defaults.color_secondary_dark,
+    color_accent_dark: (raw.color_accent_dark as string) ?? defaults.color_accent_dark,
+    color_gradient_from_dark: (raw.color_gradient_from_dark as string) ?? defaults.color_gradient_from_dark,
+    color_gradient_to_dark: (raw.color_gradient_to_dark as string) ?? defaults.color_gradient_to_dark,
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DESIGN SYSTEM - BACKGROUND LAYER
+    // ═══════════════════════════════════════════════════════════════════════════
+    bg_light: (raw.bg_light as string) ?? defaults.bg_light,
+    bg_light_subtle: (raw.bg_light_subtle as string) ?? defaults.bg_light_subtle,
+    bg_light_muted: (raw.bg_light_muted as string) ?? defaults.bg_light_muted,
+    bg_dark: (raw.bg_dark as string) ?? defaults.bg_dark,
+    bg_dark_subtle: (raw.bg_dark_subtle as string) ?? defaults.bg_dark_subtle,
+    bg_dark_muted: (raw.bg_dark_muted as string) ?? defaults.bg_dark_muted,
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DESIGN SYSTEM - SURFACE LAYER
+    // ═══════════════════════════════════════════════════════════════════════════
+    surface_light: (raw.surface_light as string) ?? defaults.surface_light,
+    surface_light_variant: (raw.surface_light_variant as string) ?? defaults.surface_light_variant,
+    surface_light_elevated: (raw.surface_light_elevated as string) ?? defaults.surface_light_elevated,
+    surface_dark: (raw.surface_dark as string) ?? defaults.surface_dark,
+    surface_dark_variant: (raw.surface_dark_variant as string) ?? defaults.surface_dark_variant,
+    surface_dark_elevated: (raw.surface_dark_elevated as string) ?? defaults.surface_dark_elevated,
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DESIGN SYSTEM - COMPONENT LAYER
+    // ═══════════════════════════════════════════════════════════════════════════
+    component_bg_light: (raw.component_bg_light as string) ?? defaults.component_bg_light,
+    component_bg_light_muted: (raw.component_bg_light_muted as string) ?? defaults.component_bg_light_muted,
+    component_bg_light_subtle: (raw.component_bg_light_subtle as string) ?? defaults.component_bg_light_subtle,
+    component_bg_dark: (raw.component_bg_dark as string) ?? defaults.component_bg_dark,
+    component_bg_dark_muted: (raw.component_bg_dark_muted as string) ?? defaults.component_bg_dark_muted,
+    component_bg_dark_subtle: (raw.component_bg_dark_subtle as string) ?? defaults.component_bg_dark_subtle,
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DESIGN SYSTEM - BORDERS & DIVIDERS
+    // ═══════════════════════════════════════════════════════════════════════════
+    border_light: (raw.border_light as string) ?? defaults.border_light,
+    border_light_subtle: (raw.border_light_subtle as string) ?? defaults.border_light_subtle,
+    divider_light: (raw.divider_light as string) ?? defaults.divider_light,
+    border_dark: (raw.border_dark as string) ?? defaults.border_dark,
+    border_dark_subtle: (raw.border_dark_subtle as string) ?? defaults.border_dark_subtle,
+    divider_dark: (raw.divider_dark as string) ?? defaults.divider_dark,
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DESIGN SYSTEM - TEXT COLORS
+    // ═══════════════════════════════════════════════════════════════════════════
+    text_light: (raw.text_light as string) ?? defaults.text_light,
+    text_light_muted: (raw.text_light_muted as string) ?? defaults.text_light_muted,
+    text_light_subtle: (raw.text_light_subtle as string) ?? defaults.text_light_subtle,
+    text_dark: (raw.text_dark as string) ?? defaults.text_dark,
+    text_dark_muted: (raw.text_dark_muted as string) ?? defaults.text_dark_muted,
+    text_dark_subtle: (raw.text_dark_subtle as string) ?? defaults.text_dark_subtle,
 
     // Typography
     font_heading: (raw.font_heading as string) || defaults.font_heading,

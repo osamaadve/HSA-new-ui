@@ -204,25 +204,25 @@ export function ExportImport({ configId, tenantId, onImport }: ExportImportProps
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm">
-                        <FileJson className="h-4 w-4 ml-2" />
+                        <FileJson className="h-4 w-4 ms-2" />
                         أدوات
-                        <ChevronDown className="h-3 w-3 mr-2" />
+                        <ChevronDown className="h-3 w-3 me-2" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem onClick={handleExport} disabled={isExporting || !configId}>
                         {isExporting ? (
-                            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                         ) : (
-                            <Download className="h-4 w-4 ml-2" />
+                            <Download className="h-4 w-4 ms-2" />
                         )}
                         تصدير كـ JSON
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={handleImportClick} disabled={isImporting}>
                         {isImporting ? (
-                            <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                            <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                         ) : (
-                            <Upload className="h-4 w-4 ml-2" />
+                            <Upload className="h-4 w-4 ms-2" />
                         )}
                         استيراد من JSON
                     </DropdownMenuItem>
@@ -231,7 +231,7 @@ export function ExportImport({ configId, tenantId, onImport }: ExportImportProps
                         onClick={() => setShowDuplicateDialog(true)} 
                         disabled={!configId}
                     >
-                        <Copy className="h-4 w-4 ml-2" />
+                        <Copy className="h-4 w-4 ms-2" />
                         نسخ الصفحة
                     </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -262,7 +262,7 @@ export function ExportImport({ configId, tenantId, onImport }: ExportImportProps
                             إلغاء
                         </Button>
                         <Button onClick={handleDuplicate} disabled={isDuplicating}>
-                            {isDuplicating && <Loader2 className="h-4 w-4 ml-2 animate-spin" />}
+                            {isDuplicating && <Loader2 className="h-4 w-4 ms-2 animate-spin" />}
                             نسخ
                         </Button>
                     </DialogFooter>

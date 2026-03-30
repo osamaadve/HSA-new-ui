@@ -172,12 +172,12 @@ export default function VerifyEmailPage() {
   // Loading state
   if (verificationStatus === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-background ">
         <Card className="w-full max-w-md">
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <div className="spinner spinner-lg mx-auto mb-4"></div>
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 جاري التحقق من بريدك الإلكتروني...
               </p>
             </div>
@@ -190,7 +190,7 @@ export default function VerifyEmailPage() {
   // Success state
   if (verificationStatus === 'success') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
@@ -202,14 +202,14 @@ export default function VerifyEmailPage() {
               />
             ) : (
               <div
-                className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+                className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
                 style={{ backgroundColor: primaryColor }}
               >
                 {companyName.charAt(0).toUpperCase()}
               </div>
             )}
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               تم التحقق من البريد!
             </h2>
           </div>
@@ -217,17 +217,17 @@ export default function VerifyEmailPage() {
           {/* Success Message */}
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success/10 mb-4">
+                <svg className="h-6 w-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 مرحباً بك في {companyName}!
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 تم التحقق من بريدك الإلكتروني <span className="font-medium">{email}</span> بنجاح.
                 سيتم تحويلك إلى صفحة تسجيل الدخول قريباً.
               </p>
@@ -242,11 +242,11 @@ export default function VerifyEmailPage() {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {branding.powered_by_text}
             </p>
             {tenant && (
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Tenant: {tenant.name}
               </p>
             )}
@@ -258,7 +258,7 @@ export default function VerifyEmailPage() {
 
   // Error/Expired state
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -270,14 +270,14 @@ export default function VerifyEmailPage() {
             />
           ) : (
             <div
-              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-white font-bold text-xl"
+              className="mx-auto h-12 w-12 rounded-lg flex items-center justify-center text-primary-foreground font-bold text-xl"
               style={{ backgroundColor: primaryColor }}
             >
               {companyName.charAt(0).toUpperCase()}
             </div>
           )}
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             {verificationStatus === 'expired' ? 'انتهت صلاحية رابط التحقق' : 'فشل التحقق'}
           </h2>
         </div>
@@ -285,17 +285,17 @@ export default function VerifyEmailPage() {
         {/* Error Message */}
         <Card>
           <CardContent className="text-center py-8">
-            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
-              <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-destructive/10 mb-4">
+              <svg className="h-6 w-6 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </div>
 
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+            <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
               {verificationStatus === 'expired' ? 'انتهت صلاحية الرابط' : 'فشل التحقق'}
             </h3>
 
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
               {errorMessage || 'رابط التحقق غير صالح أو انتهت صلاحيته.'}
             </p>
 
@@ -332,7 +332,7 @@ export default function VerifyEmailPage() {
                 </Button>
               </Link>
 
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 تحتاج مساعدة؟{' '}
                 <Link href="/contact" className="font-medium text-primary hover:text-primary/80">
                   تواصل مع الدعم
@@ -344,11 +344,11 @@ export default function VerifyEmailPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             مُشغل بواسطة نظام ES - منصة دعم متعددة المستأجرين
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name}
             </p>
           )}

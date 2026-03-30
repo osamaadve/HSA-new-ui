@@ -113,7 +113,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                             <MapPin className="h-4 w-4 opacity-50" />
                             <span className="truncate">{displayValue}</span>
                         </div>
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[200px] p-0" align="end">
@@ -128,7 +128,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                                 >
                                     <Check
                                         className={cn(
-                                            "mr-2 h-4 w-4",
+                                            "me-2 h-4 w-4",
                                             selectedIds.length === 0 ? "opacity-100" : "opacity-0"
                                         )}
                                     />
@@ -143,7 +143,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                                 >
                                     <Check
                                         className={cn(
-                                            "mr-2 h-4 w-4",
+                                            "me-2 h-4 w-4",
                                             selectedIds.includes(district.id) ? "opacity-100" : "opacity-0"
                                         )}
                                     />
@@ -179,7 +179,7 @@ export function DistrictFilter({ value, onChange, className, multiSelect = false
                             {district.name}
                             <button
                                 onClick={() => handleSelect(district.id)}
-                                className="ml-1 hover:text-destructive"
+                                className="ms-1 hover:text-destructive"
                             >
                                 <X className="h-3 w-3" />
                             </button>

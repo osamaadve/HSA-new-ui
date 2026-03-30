@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   DropdownMenu,
@@ -204,24 +204,24 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'pending':
-        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-          <Clock className="h-3 w-3 mr-1" /> قيد الانتظار
+        return <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">
+          <Clock className="h-3 w-3 me-1" /> قيد الانتظار
         </Badge>
       case 'replied':
-        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-          <CheckCircle2 className="h-3 w-3 mr-1" /> تم الرد
+        return <Badge variant="outline" className="bg-success/10 text-success border-success/20">
+          <CheckCircle2 className="h-3 w-3 me-1" /> تم الرد
         </Badge>
       case 'ignored':
-        return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
-          <XCircle className="h-3 w-3 mr-1" /> تم التجاهل
+        return <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
+          <XCircle className="h-3 w-3 me-1" /> تم التجاهل
         </Badge>
       case 'hidden':
-        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-          <EyeOff className="h-3 w-3 mr-1" /> مخفي
+        return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">
+          <EyeOff className="h-3 w-3 me-1" /> مخفي
         </Badge>
       case 'ticket_created':
-        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-          <Ticket className="h-3 w-3 mr-1" /> تذكرة
+        return <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+          <Ticket className="h-3 w-3 me-1" /> تذكرة
         </Badge>
       default:
         return <Badge variant="outline">{status}</Badge>
@@ -231,11 +231,11 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
   const getSentimentIcon = (sentiment: string | null) => {
     switch (sentiment) {
       case 'positive':
-        return <span className="text-green-500">😊</span>
+        return <span className="text-success">😊</span>
       case 'negative':
-        return <span className="text-red-500">😠</span>
+        return <span className="text-destructive">😠</span>
       case 'question':
-        return <span className="text-blue-500">❓</span>
+        return <span className="text-primary">❓</span>
       default:
         return null
     }
@@ -267,25 +267,25 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold text-yellow-600">{stats.pending_comments}</div>
+              <div className="text-2xl font-bold text-warning">{stats.pending_comments}</div>
               <p className="text-xs text-muted-foreground">قيد الانتظار</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold text-green-600">{stats.replied_comments}</div>
+              <div className="text-2xl font-bold text-success">{stats.replied_comments}</div>
               <p className="text-xs text-muted-foreground">تم الرد</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold text-gray-600">{stats.ignored_comments}</div>
+              <div className="text-2xl font-bold text-muted-foreground">{stats.ignored_comments}</div>
               <p className="text-xs text-muted-foreground">متجاهل</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4">
-              <div className="text-2xl font-bold text-blue-600">{stats.tickets_created}</div>
+              <div className="text-2xl font-bold text-primary">{stats.tickets_created}</div>
               <p className="text-xs text-muted-foreground">تذاكر</p>
             </CardContent>
           </Card>
@@ -310,7 +310,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
+                <Filter className="h-4 w-4 me-2" />
                 {statusFilter === 'pending' ? 'قيد الانتظار' : 'الكل'}
               </Button>
             </DropdownMenuTrigger>
@@ -341,7 +341,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
             </Card>
           ) : (
             comments.map((comment) => (
-              <Card key={comment.id} className="hover:shadow-md transition-shadow">
+              <Card key={comment.id} className="hover:shadow-card-soft transition-shadow">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
                     {/* Comment Content */}
@@ -377,7 +377,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                             href={comment.permalink_url} 
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-blue-600 hover:underline"
+                            className="flex items-center gap-1 text-primary hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
                             عرض على فيسبوك
@@ -392,8 +392,8 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
 
                       {/* AI Suggestion */}
                       {comment.ai_suggested_reply && comment.status === 'pending' && (
-                        <div className="mt-3 p-2 bg-blue-50 rounded-md border border-blue-100">
-                          <div className="flex items-center gap-1 text-xs text-blue-600 mb-1">
+                        <div className="mt-3 p-2 bg-primary/5 rounded-md border border-primary/20">
+                          <div className="flex items-center gap-1 text-xs text-primary mb-1">
                             <AlertCircle className="h-3 w-3" />
                             اقتراح الذكاء الاصطناعي
                             {comment.ai_confidence && (
@@ -402,7 +402,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                               </span>
                             )}
                           </div>
-                          <p className="text-sm text-blue-800">{comment.ai_suggested_reply}</p>
+                          <p className="text-sm text-primary/90">{comment.ai_suggested_reply}</p>
                         </div>
                       )}
                     </div>
@@ -415,7 +415,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                           onClick={() => openReplyDialog(comment, 'public')}
                           disabled={actionLoading}
                         >
-                          <Send className="h-4 w-4 mr-1" />
+                          <Send className="h-4 w-4 me-1" />
                           رد
                         </Button>
                         <DropdownMenu>
@@ -426,19 +426,19 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => openReplyDialog(comment, 'private')}>
-                              <MessageCircle className="h-4 w-4 mr-2" />
+                              <MessageCircle className="h-4 w-4 me-2" />
                               رسالة خاصة
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAction(comment.comment_id, 'hide')}>
-                              <EyeOff className="h-4 w-4 mr-2" />
+                              <EyeOff className="h-4 w-4 me-2" />
                               إخفاء
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAction(comment.comment_id, 'ignore')}>
-                              <XCircle className="h-4 w-4 mr-2" />
+                              <XCircle className="h-4 w-4 me-2" />
                               تجاهل
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openTicketDialog(comment)}>
-                              <Ticket className="h-4 w-4 mr-2" />
+                              <Ticket className="h-4 w-4 me-2" />
                               إنشاء تذكرة
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -453,7 +453,7 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
                         onClick={() => handleAction(comment.comment_id, 'unhide')}
                         disabled={actionLoading}
                       >
-                        <Eye className="h-4 w-4 mr-1" />
+                        <Eye className="h-4 w-4 me-1" />
                         إظهار
                       </Button>
                     )}
@@ -508,9 +508,9 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
               disabled={!replyText.trim() || actionLoading}
             >
               {actionLoading ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 me-2 animate-spin" />
               ) : (
-                <Send className="h-4 w-4 mr-2" />
+                <Send className="h-4 w-4 me-2" />
               )}
               إرسال
             </Button>
@@ -555,9 +555,9 @@ export function FacebookCommentsPanel({ tenantId }: FacebookCommentsPanelProps) 
               disabled={!ticketSubject.trim() || actionLoading}
             >
               {actionLoading ? (
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 me-2 animate-spin" />
               ) : (
-                <Ticket className="h-4 w-4 mr-2" />
+                <Ticket className="h-4 w-4 me-2" />
               )}
               إنشاء تذكرة
             </Button>

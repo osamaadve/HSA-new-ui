@@ -307,12 +307,12 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                     <p className="font-bold text-base">{detailData.templateStats.total_messages}</p>
                     <p className="text-muted-foreground">إجمالي</p>
                   </div>
-                  <div className="p-2 rounded bg-green-50 dark:bg-green-950/30 text-center">
-                    <p className="font-bold text-base text-green-600">{detailData.templateStats.delivered_count}</p>
+                  <div className="p-2 rounded bg-success/10 dark:bg-success/30 text-center">
+                    <p className="font-bold text-base text-success">{detailData.templateStats.delivered_count}</p>
                     <p className="text-muted-foreground">مُسلّم</p>
                   </div>
-                  <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 text-center">
-                    <p className="font-bold text-base text-amber-600">{detailData.templateStats.marketing_messages}</p>
+                  <div className="p-2 rounded bg-warning/10 dark:bg-warning/30 text-center">
+                    <p className="font-bold text-base text-warning">{detailData.templateStats.marketing_messages}</p>
                     <p className="text-muted-foreground">تسويقي</p>
                   </div>
                 </div>
@@ -326,7 +326,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                             {msg.message_type === 'broadcast' ? `بث: ${msg.broadcast_name || '—'}` : 'إرسال يدوي'}
                           </p>
                         </div>
-                        <div className="text-left mr-2 shrink-0">
+                        <div className="text-start me-2 shrink-0">
                           <Badge
                             variant={msg.status === 'delivered' || msg.status === 'read' ? 'default' : msg.status === 'sent' ? 'secondary' : 'destructive'}
                             className="text-[10px]"
@@ -352,12 +352,12 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   القوائم
                 </h3>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between p-2 rounded bg-blue-50 dark:bg-blue-950/20 text-sm">
+                  <div className="flex items-center justify-between p-2 rounded bg-primary/10 dark:bg-primary/30 text-sm">
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                       <span>{customer.recognized_list_name}</span>
                     </div>
-                    <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-300">معتمد</Badge>
+                    <Badge variant="outline" className="text-[10px] text-primary border-primary/30">معتمد</Badge>
                   </div>
                 </div>
               </div>
@@ -386,7 +386,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                       </div>
                       <Badge
                         variant={t.status === 'resolved' || t.status === 'closed' ? 'default' : t.status === 'open' ? 'destructive' : 'secondary'}
-                        className="text-[10px] mr-2"
+                        className="text-[10px] me-2"
                       >
                         {t.status === 'open' ? 'مفتوحة' : t.status === 'resolved' ? 'محلولة' : t.status === 'closed' ? 'مغلقة' : t.status}
                       </Badge>
@@ -443,25 +443,25 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
             <div className="grid grid-cols-2 gap-2">
               {customer.tier === 'anonymous' && customer.contact_id && customer.platform !== 'portal' && onRecognizeClick && (
                 <Button size="sm" variant="outline" onClick={onRecognizeClick} className="justify-start">
-                  <ShieldCheck className="h-4 w-4 ml-2" />
+                  <ShieldCheck className="h-4 w-4 ms-2" />
                   اعتماد العميل
                 </Button>
               )}
               {customer.tier === 'recognized' && customer.contact_id && onUnrecognizeClick && (
                 <Button size="sm" variant="outline" onClick={onUnrecognizeClick} className="justify-start">
-                  <ShieldAlert className="h-4 w-4 ml-2" />
+                  <ShieldAlert className="h-4 w-4 ms-2" />
                   إلغاء الاعتماد
                 </Button>
               )}
               {!customer.user_id && customer.tier !== 'authenticated' && onConvertClick && (
                 <Button size="sm" variant="outline" onClick={onConvertClick} className="justify-start">
-                  <UserPlus className="h-4 w-4 ml-2" />
+                  <UserPlus className="h-4 w-4 ms-2" />
                   تحويل لمستخدم
                 </Button>
               )}
               {onAddToListClick && (
                 <Button size="sm" variant="outline" onClick={onAddToListClick} className="justify-start">
-                  <ListPlus className="h-4 w-4 ml-2" />
+                  <ListPlus className="h-4 w-4 ms-2" />
                   إضافة لقائمة
                 </Button>
               )}
@@ -475,7 +475,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   }}
                   className="justify-start"
                 >
-                  <Bot className="h-4 w-4 ml-2" />
+                  <Bot className="h-4 w-4 ms-2" />
                   محادثات AI
                 </Button>
               )}
@@ -489,7 +489,7 @@ export function CustomerDetailPanel({ customer, open, onClose, onTierChanged, on
                   }}
                   className="justify-start"
                 >
-                  <Ticket className="h-4 w-4 ml-2" />
+                  <Ticket className="h-4 w-4 ms-2" />
                   التذاكر ({customer.total_tickets})
                 </Button>
               )}

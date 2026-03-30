@@ -154,7 +154,7 @@ export function FavoritesList({
                         {services.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-accent/50 transition-colors"
+                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
                                     {item.item_thumbnail_url ? (
@@ -185,7 +185,7 @@ export function FavoritesList({
                                             size="sm"
                                             onClick={() => handleView(item)}
                                         >
-                                            <ExternalLink className="h-4 w-4 ml-1" />
+                                            <ExternalLink className="h-4 w-4 ms-1" />
                                             عرض
                                         </Button>
                                     )}
@@ -221,7 +221,7 @@ export function FavoritesList({
                         {products.map((item) => (
                             <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-accent/50 transition-colors"
+                                className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
                                     {item.item_thumbnail_url ? (
@@ -252,7 +252,7 @@ export function FavoritesList({
                                             size="sm"
                                             onClick={() => handleView(item)}
                                         >
-                                            <ExternalLink className="h-4 w-4 ml-1" />
+                                            <ExternalLink className="h-4 w-4 ms-1" />
                                             عرض
                                         </Button>
                                     )}
@@ -291,7 +291,7 @@ export function FavoritesList({
                             className="bg-destructive hover:bg-destructive/90"
                         >
                             {deleting ? (
-                                <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                <Loader2 className="h-4 w-4 animate-spin ms-2" />
                             ) : null}
                             إزالة
                         </AlertDialogAction>

@@ -106,7 +106,7 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
         <div
             className={cn(
                 "flex gap-2 max-w-[85%]",
-                isOutgoing ? "mr-0 ml-auto flex-row-reverse" : "ml-0 mr-auto"
+                isOutgoing ? "me-0 ms-auto flex-row-reverse" : "ms-0 me-auto"
             )}
         >
             {/* Avatar */}
@@ -118,7 +118,7 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
                         </AvatarFallback>
                     </>
                 ) : isOutgoing ? (
-                    <AvatarFallback className="bg-green-600 text-white text-xs">
+                    <AvatarFallback className="bg-green-600 text-primary-foreground text-xs">
                         AI
                     </AvatarFallback>
                 ) : (
@@ -354,7 +354,7 @@ export function WhatsAppConversationPanel({
                 </CardHeader>
                 <CardContent className="flex-1 space-y-4">
                     <Skeleton className="h-12 w-3/4" />
-                    <Skeleton className="h-12 w-1/2 ml-auto" />
+                    <Skeleton className="h-12 w-1/2 ms-auto" />
                     <Skeleton className="h-12 w-2/3" />
                 </CardContent>
             </Card>
@@ -368,7 +368,7 @@ export function WhatsAppConversationPanel({
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-green-600 text-white">
+                            <AvatarFallback className="bg-green-600 text-primary-foreground">
                                 <MessageSquare className="h-5 w-5" />
                             </AvatarFallback>
                         </Avatar>
@@ -382,7 +382,7 @@ export function WhatsAppConversationPanel({
                                 >
                                     {contact?.auth_status === "authenticated" ? (
                                         <>
-                                            <LinkIcon className="h-3 w-3 mr-1" />
+                                            <LinkIcon className="h-3 w-3 me-1" />
                                             مرتبط
                                         </>
                                     ) : (

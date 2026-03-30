@@ -134,37 +134,37 @@ const platformConfig: Record<string, {
 }> = {
   whatsapp: {
     icon: Phone,
-    color: 'text-green-600',
-    bgColor: 'bg-green-50 dark:bg-green-950/30',
-    borderColor: 'border-green-200 dark:border-green-800',
+    color: 'text-success',
+    bgColor: 'bg-success/10 dark:bg-success/30',
+    borderColor: 'border-success/30 dark:border-success',
     label: 'واتساب',
   },
   messenger: {
     icon: MessageCircle,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50 dark:bg-blue-950/30',
-    borderColor: 'border-blue-200 dark:border-blue-800',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    borderColor: 'border-primary/30 dark:border-primary',
     label: 'ماسنجر',
   },
   instagram: {
     icon: Instagram,
-    color: 'text-pink-600',
-    bgColor: 'bg-pink-50 dark:bg-pink-950/30',
-    borderColor: 'border-pink-200 dark:border-pink-800',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    borderColor: 'border-primary/30 dark:border-primary',
     label: 'انستغرام',
   },
   telegram: {
     icon: Send,
-    color: 'text-sky-600',
-    bgColor: 'bg-sky-50 dark:bg-sky-950/30',
-    borderColor: 'border-sky-200 dark:border-sky-800',
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    borderColor: 'border-primary/30 dark:border-primary',
     label: 'تليجرام',
   },
   tiktok: {
     icon: Music2,
-    color: 'text-gray-900 dark:text-gray-100',
-    bgColor: 'bg-gray-50 dark:bg-gray-950/30',
-    borderColor: 'border-gray-200 dark:border-gray-700',
+    color: 'text-foreground dark:text-muted-foreground/50',
+    bgColor: 'bg-background /30',
+    borderColor: 'border-border dark:border-foreground/70',
     label: 'تيك توك',
   },
 }
@@ -193,7 +193,7 @@ function PlatformBadge({ channel }: { channel: string }) {
 function DeliveryStatusIcon({ status }: { status: string | null }) {
   switch (status) {
     case 'read':
-      return <CheckCheck className="h-3.5 w-3.5 text-blue-500" />
+      return <CheckCheck className="h-3.5 w-3.5 text-primary" />
     case 'delivered':
       return <CheckCheck className="h-3.5 w-3.5 text-muted-foreground" />
     case 'sent':
@@ -978,15 +978,15 @@ function AIConversationsPageContent() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+          <h1 className="text-3xl font-heading font-bold tracking-tight flex items-center gap-3">
             <Bot className="h-8 w-8 text-primary" />
             محادثات المساعد الذكي
             {/* Real-time connection indicator */}
             <span className={cn(
               'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
               isConnected
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400'
-                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'
+                ? 'bg-success/10 text-success dark:bg-success/30 dark:text-success'
+                : 'bg-warning/10 text-warning dark:bg-warning/30 dark:text-warning'
             )}>
               {isConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               {isConnected ? 'مباشر' : 'غير متصل'}
@@ -1064,7 +1064,7 @@ function AIConversationsPageContent() {
             <Card
               key={ch}
               className={cn(
-                'cursor-pointer transition-all hover:shadow-md',
+                'cursor-pointer transition-all hover:shadow-card-soft',
                 selectedChannel === ch && 'ring-2 ring-primary',
                 config.bgColor, config.borderColor
               )}
@@ -1075,7 +1075,7 @@ function AIConversationsPageContent() {
                   <PlatformIcon channel={ch} className="h-6 w-6" />
                   <div className={cn(
                     'h-2 w-2 rounded-full',
-                    isEnabled ? 'bg-emerald-500' : 'bg-gray-300'
+                    isEnabled ? 'bg-success' : 'bg-muted'
                   )} />
                 </div>
                 <p className="text-sm font-semibold">{config.label}</p>
@@ -1092,12 +1092,12 @@ function AIConversationsPageContent() {
         <CardContent className="p-4">
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative flex-1 min-w-[250px]">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="بحث بالاسم، المعرف، أو اسم المستخدم..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pr-10"
+                className="pe-10"
               />
             </div>
             <DropdownMenu>
@@ -1117,7 +1117,7 @@ function AIConversationsPageContent() {
                 <DropdownMenuSeparator />
                 {Object.entries(platformConfig).map(([key, cfg]) => (
                   <DropdownMenuItem key={key} onClick={() => setSelectedChannel(key)}>
-                    <PlatformIcon channel={key} className="ml-2 h-4 w-4" />
+                    <PlatformIcon channel={key} className="ms-2 h-4 w-4" />
                     {cfg.label}
                   </DropdownMenuItem>
                 ))}
@@ -1138,7 +1138,7 @@ function AIConversationsPageContent() {
                   <DropdownMenuSeparator />
                   {availableTags.map(tag => (
                     <DropdownMenuItem key={tag.id} onClick={() => setSelectedTagId(tag.id === selectedTagId ? null : tag.id)}>
-                      <span className="ml-2 h-2 w-2 rounded-full" style={{ backgroundColor: tag.color === 'gray' ? '#9ca3af' : tag.color }} />
+                      <span className="ms-2 h-2 w-2 rounded-full" style={{ backgroundColor: tag.color === 'gray' ? '#9ca3af' : tag.color }} />
                       {tag.name} ({tag.usage_count})
                     </DropdownMenuItem>
                   ))}
@@ -1184,8 +1184,8 @@ function AIConversationsPageContent() {
             <Card
               key={conv.session_id}
               className={cn(
-                'cursor-pointer transition-all hover:shadow-md hover:bg-accent/30',
-                conv.is_active && 'border-l-4 border-l-emerald-500'
+                'cursor-pointer transition-all hover:shadow-card-soft hover:bg-muted/30',
+                conv.is_active && 'border-s-4 border-s-success'
               )}
               onClick={() => bulkMode ? toggleSelect(conv.session_id) : openConversation(conv)}
             >
@@ -1209,8 +1209,8 @@ function AIConversationsPageContent() {
                       </AvatarFallback>
                     </Avatar>
                     <div className={cn(
-                      'absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center',
-                      platformConfig[conv.channel]?.bgColor || 'bg-gray-100'
+                      'absolute -bottom-1 -end-1 h-5 w-5 rounded-full border-2 border-background flex items-center justify-center',
+                      platformConfig[conv.channel]?.bgColor || 'bg-muted'
                     )}>
                       <PlatformIcon channel={conv.channel} className="h-3 w-3" />
                     </div>
@@ -1225,7 +1225,7 @@ function AIConversationsPageContent() {
                         </h3>
                         <ContactTierBadge tier={(conv.contact_tier as 'anonymous' | 'recognized' | 'authenticated') || (conv.linked_user_id ? 'authenticated' : 'anonymous')} showLabel={false} />
                       </div>
-                      <span className="text-xs text-muted-foreground shrink-0 mr-2">
+                      <span className="text-xs text-muted-foreground shrink-0 me-2">
                         {formatTime(conv.last_message_at)}
                       </span>
                     </div>
@@ -1240,10 +1240,10 @@ function AIConversationsPageContent() {
 
                     <p className="text-sm text-muted-foreground line-clamp-1">
                       {conv.last_message_role === 'assistant' && (
-                        <Bot className="inline h-3.5 w-3.5 ml-1 text-primary" />
+                        <Bot className="inline h-3.5 w-3.5 ms-1 text-primary" />
                       )}
                       {conv.last_message_role === 'user' && (
-                        <User className="inline h-3.5 w-3.5 ml-1" />
+                        <User className="inline h-3.5 w-3.5 ms-1" />
                       )}
                       {conv.last_message_content || 'لا توجد رسائل'}
                     </p>
@@ -1255,12 +1255,12 @@ function AIConversationsPageContent() {
                       <PlatformBadge channel={conv.channel} />
                       {/* Mode indicator */}
                       {conv.mode === 'human' && (
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] px-1.5 gap-0.5">
+                        <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 text-[10px] px-1.5 gap-0.5">
                           <User className="h-2.5 w-2.5" /> يدوي
                         </Badge>
                       )}
                       {conv.mode === 'paused' && (
-                        <Badge variant="outline" className="bg-gray-50 text-gray-500 border-gray-200 text-[10px] px-1.5">
+                        <Badge variant="outline" className="bg-background text-muted-foreground border-border text-[10px] px-1.5">
                           متوقف
                         </Badge>
                       )}
@@ -1279,7 +1279,7 @@ function AIConversationsPageContent() {
                         {conv.session_message_count}
                       </span>
                       {conv.is_active ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] px-1.5">
+                        <Badge variant="outline" className="bg-success/10 text-success border-success/30 text-[10px] px-1.5">
                           نشطة
                         </Badge>
                       ) : (
@@ -1292,7 +1292,7 @@ function AIConversationsPageContent() {
                     {conv.tags?.length > 0 && (
                       <div className="flex items-center gap-1 flex-wrap mt-1">
                         {conv.tags.slice(0, 3).map(tag => (
-                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                          <span key={tag.id} className="text-[9px] px-1.5 py-0.5 rounded-full bg-muted  text-muted-foreground dark:text-muted-foreground/70">
                             {tag.name}
                           </span>
                         ))}
@@ -1367,13 +1367,13 @@ function AIConversationsPageContent() {
                       <DialogTitle className="text-lg flex items-center gap-2">
                         {selectedConversation.contact_name || selectedConversation.platform_identifier || 'مجهول'}
                         {selectedConversation.auth_status === 'authenticated' && (
-                          <Shield className="h-4 w-4 text-emerald-500" />
+                          <Shield className="h-4 w-4 text-success" />
                         )}
                       </DialogTitle>
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <PlatformBadge channel={selectedConversation.channel} />
                         {selectedConversation.is_active ? (
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+                          <Badge variant="outline" className="bg-success/10 text-success border-success/30 text-xs">
                             نشطة
                           </Badge>
                         ) : (
@@ -1381,7 +1381,7 @@ function AIConversationsPageContent() {
                         )}
                         {/* Mode badge */}
                         {selectedConversation.mode === 'human' && (
-                          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs gap-1">
+                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 text-xs gap-1">
                             <User className="h-3 w-3" /> يدوي
                             {selectedConversation.mode_agent_name && (
                               <span className="font-normal">— {selectedConversation.mode_agent_name}</span>
@@ -1389,7 +1389,7 @@ function AIConversationsPageContent() {
                           </Badge>
                         )}
                         {selectedConversation.mode === 'paused' && (
-                          <Badge variant="outline" className="bg-gray-100 text-gray-500 text-xs">متوقف</Badge>
+                          <Badge variant="outline" className="bg-muted text-muted-foreground text-xs">متوقف</Badge>
                         )}
                         {/* Tags */}
                         {selectedConversation.tags?.length > 0 && selectedConversation.tags.map(tag => (
@@ -1415,7 +1415,7 @@ function AIConversationsPageContent() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                        className="gap-1.5 text-success border-success/30 hover:bg-success/10"
                         onClick={releaseTakeover}
                         disabled={takeoverLoading}
                       >
@@ -1426,7 +1426,7 @@ function AIConversationsPageContent() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-1.5 text-blue-700 border-blue-300 hover:bg-blue-50"
+                        className="gap-1.5 text-primary border-primary/30 hover:bg-primary/10"
                         onClick={initiateTakeover}
                         disabled={takeoverLoading || !selectedConversation.is_active}
                       >
@@ -1447,7 +1447,7 @@ function AIConversationsPageContent() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50"
+                      className="gap-1.5 text-warning border-warning/30 hover:bg-warning/10"
                       onClick={() => {
                         setEscalateSubject(`[${platformConfig[selectedConversation.channel]?.label || selectedConversation.channel}] محادثة تحتاج تصعيد`)
                         setEscalateOpen(true)
@@ -1460,7 +1460,7 @@ function AIConversationsPageContent() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                        className="gap-1.5 text-success border-success/30 hover:bg-success/10"
                         onClick={() => {
                           window.open(`/manager-customers?search=${encodeURIComponent(selectedConversation.platform_identifier || selectedConversation.contact_name || '')}`, '_blank')
                         }}
@@ -1476,22 +1476,22 @@ function AIConversationsPageContent() {
               {/* Linked Ticket Banner */}
               {linkedTicket && (
                 <div
-                  className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-950/50 transition-colors"
+                  className="px-4 py-2.5 bg-warning/10 dark:bg-warning/30 border-b border-warning/30 dark:border-warning flex items-center justify-between cursor-pointer hover:bg-warning/10 dark:hover:bg-warning/30 transition-colors"
                   onClick={() => {
                     setModalOpen(false)
                     router.push(`/manager-tickets?search=${linkedTicket.ticket_number}`)
                   }}
                 >
                   <div className="flex items-center gap-2">
-                    <Ticket className="h-4 w-4 text-amber-600" />
-                    <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                    <Ticket className="h-4 w-4 text-warning" />
+                    <span className="text-sm font-medium text-warning dark:text-warning">
                       تذكرة مرتبطة: #{linkedTicket.ticket_number}
                     </span>
-                    <span className="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]">
+                    <span className="text-xs text-warning dark:text-warning truncate max-w-[200px]">
                       {linkedTicket.subject}
                     </span>
                   </div>
-                  <span className="text-xs text-amber-500">عرض التذكرة ←</span>
+                  <span className="text-xs text-warning">عرض التذكرة ←</span>
                 </div>
               )}
 
@@ -1570,10 +1570,10 @@ function AIConversationsPageContent() {
                         if (isBroadcast) {
                           return (
                             <div key={msg.id} className="flex justify-center">
-                              <div className="bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 rounded-lg px-4 py-2.5 max-w-lg text-center">
+                              <div className="bg-primary/10 dark:bg-primary/30 border border-primary/30 dark:border-primary rounded-lg px-4 py-2.5 max-w-lg text-center">
                                 <div className="flex items-center justify-center gap-1.5 mb-1">
-                                  <Megaphone className="h-3 w-3 text-violet-600" />
-                                  <span className="text-[10px] font-medium text-violet-600">
+                                  <Megaphone className="h-3 w-3 text-primary" />
+                                  <span className="text-[10px] font-medium text-primary">
                                     رسالة حملة جماعية
                                     {!!msg.metadata?.broadcast_name && ` — ${String(msg.metadata.broadcast_name)}`}
                                   </span>
@@ -1590,10 +1590,10 @@ function AIConversationsPageContent() {
                         if (isSystem || isInternal) {
                           return (
                             <div key={msg.id} className="flex justify-center">
-                              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-2 max-w-md text-center">
+                              <div className="bg-warning/10 dark:bg-warning/30 border border-warning/30 dark:border-warning rounded-lg px-4 py-2 max-w-md text-center">
                                 <div className="flex items-center justify-center gap-1.5 mb-1">
-                                  <PenLine className="h-3 w-3 text-amber-600" />
-                                  <span className="text-[10px] font-medium text-amber-600">ملاحظة داخلية</span>
+                                  <PenLine className="h-3 w-3 text-warning" />
+                                  <span className="text-[10px] font-medium text-warning">ملاحظة داخلية</span>
                                 </div>
                                 <p className="text-sm">{msg.content}</p>
                                 <p className="text-[10px] text-muted-foreground mt-1">
@@ -1620,10 +1620,10 @@ function AIConversationsPageContent() {
                               className={cn(
                                 'max-w-[70%] rounded-2xl px-4 py-2.5',
                                 isUser
-                                  ? 'bg-primary text-primary-foreground rounded-br-md'
+                                  ? 'bg-primary text-primary-foreground rounded-ee-md'
                                   : isAssistant
-                                    ? 'bg-muted rounded-bl-md'
-                                    : 'bg-muted/50 rounded-bl-md'
+                                    ? 'bg-muted rounded-es-md'
+                                    : 'bg-muted/50 rounded-es-md'
                               )}
                             >
                               <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
@@ -1646,7 +1646,7 @@ function AIConversationsPageContent() {
                                 <div className="flex items-center gap-1 mt-1.5">
                                   {msg.feedback ? (
                                     <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                      {msg.feedback === 'positive' ? <ThumbsUp className="h-3 w-3 text-emerald-500" /> : <ThumbsDown className="h-3 w-3 text-amber-500" />}
+                                      {msg.feedback === 'positive' ? <ThumbsUp className="h-3 w-3 text-success" /> : <ThumbsDown className="h-3 w-3 text-warning" />}
                                       {msg.feedback === 'positive' ? 'جيد' : 'يحتاج تحسين'}
                                     </span>
                                   ) : (
@@ -1654,18 +1654,18 @@ function AIConversationsPageContent() {
                                       <button
                                         onClick={(e) => { e.stopPropagation(); scoreMessage(msg.id, 'positive') }}
                                         disabled={scoringMessageId === msg.id}
-                                        className="p-0.5 rounded hover:bg-emerald-100 dark:hover:bg-emerald-950 transition-colors"
+                                        className="p-0.5 rounded hover:bg-success/10 dark:hover:bg-success/30 transition-colors"
                                         title="رد جيد"
                                       >
-                                        <ThumbsUp className="h-3 w-3 text-muted-foreground hover:text-emerald-600" />
+                                        <ThumbsUp className="h-3 w-3 text-muted-foreground hover:text-success" />
                                       </button>
                                       <button
                                         onClick={(e) => { e.stopPropagation(); scoreMessage(msg.id, 'negative') }}
                                         disabled={scoringMessageId === msg.id}
-                                        className="p-0.5 rounded hover:bg-amber-100 dark:hover:bg-amber-950 transition-colors"
+                                        className="p-0.5 rounded hover:bg-warning/10 dark:hover:bg-warning/30 transition-colors"
                                         title="يحتاج تحسين"
                                       >
-                                        <ThumbsDown className="h-3 w-3 text-muted-foreground hover:text-amber-600" />
+                                        <ThumbsDown className="h-3 w-3 text-muted-foreground hover:text-warning" />
                                       </button>
                                     </>
                                   )}
@@ -1693,14 +1693,14 @@ function AIConversationsPageContent() {
                     {takeoverActive && (
                       <div>
                         <div className="flex items-center gap-2 mb-2">
-                          <User className="h-4 w-4 text-blue-600" />
-                          <span className="text-xs font-medium text-blue-600">رد مباشر للعميل (وضع التولي)</span>
+                          <User className="h-4 w-4 text-primary" />
+                          <span className="text-xs font-medium text-primary">رد مباشر للعميل (وضع التولي)</span>
                         </div>
                         {/* Window closed warning - template required */}
                         {!selectedConversation.window_open && selectedConversation.channel !== 'telegram' && (
-                          <div className="flex items-start gap-2 p-2.5 rounded-md bg-amber-50 dark:bg-amber-950/20 border border-amber-200 mb-2">
-                            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                            <div className="text-xs text-amber-700 dark:text-amber-400">
+                          <div className="flex items-start gap-2 p-2.5 rounded-md bg-warning/10 dark:bg-warning/30 border border-warning/30 mb-2">
+                            <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                            <div className="text-xs text-warning dark:text-warning">
                               <p className="font-medium">نافذة الرسائل المجانية منتهية</p>
                               <p className="mt-0.5">
                                 {selectedConversation.channel === 'whatsapp'
@@ -1721,13 +1721,13 @@ function AIConversationsPageContent() {
                           return (
                             <div className="space-y-1.5">
                               {needsWaTemplate && !hasTemplate && (
-                                <p className="text-[10px] text-red-600 font-medium flex items-center gap-1">
+                                <p className="text-[10px] text-destructive font-medium flex items-center gap-1">
                                   <AlertTriangle className="h-3 w-3" />
                                   اختر قالب واتساب أدناه أولاً — لا يمكن إرسال نص حر عندما تكون النافذة مغلقة
                                 </p>
                               )}
                               {needsWaTemplate && hasTemplate && (
-                                <p className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                                <p className="text-[10px] text-success font-medium flex items-center gap-1">
                                   <CheckCheck className="h-3 w-3" />
                                   قالب محدد: {pendingTemplateMeta?.template_name} — اضغط إرسال
                                 </p>
@@ -1748,10 +1748,10 @@ function AIConversationsPageContent() {
                                   className={cn(
                                     "min-h-[44px] max-h-[100px] resize-none",
                                     needsWaTemplate
-                                      ? "border-amber-300 bg-amber-50/30 cursor-not-allowed"
+                                      ? "border-warning/30 bg-warning/10 cursor-not-allowed"
                                       : !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
-                                        ? "border-amber-300 focus:border-amber-400"
-                                        : "border-blue-200 focus:border-blue-400"
+                                        ? "border-warning/30 focus:border-warning/30"
+                                        : "border-primary/30 focus:border-primary/30"
                                   )}
                                   rows={1}
                                   onKeyDown={(e) => {
@@ -1768,10 +1768,10 @@ function AIConversationsPageContent() {
                                   className={cn(
                                     "shrink-0",
                                     needsWaTemplate
-                                      ? hasTemplate ? "bg-green-600 hover:bg-green-700" : "bg-gray-400"
+                                      ? hasTemplate ? "bg-success hover:bg-success" : "bg-muted-foreground/20"
                                       : !selectedConversation.window_open && selectedConversation.channel !== 'telegram'
-                                        ? "bg-amber-600 hover:bg-amber-700"
-                                        : "bg-blue-600 hover:bg-blue-700"
+                                        ? "bg-warning hover:bg-warning"
+                                        : "bg-primary hover:bg-primary"
                                   )}
                                   title={needsWaTemplate
                                     ? hasTemplate ? "إرسال قالب واتساب" : "اختر قالب أولاً"
@@ -1788,8 +1788,8 @@ function AIConversationsPageContent() {
 
                     {/* Template Picker — auto-prominent when window is closed */}
                     {!selectedConversation.window_open && selectedConversation.channel !== 'telegram' ? (
-                      <div className="border border-amber-200 rounded-lg p-2 bg-amber-50/50 dark:bg-amber-950/10">
-                        <p className="text-[10px] text-amber-600 font-medium mb-1.5 flex items-center gap-1">
+                      <div className="border border-warning/30 rounded-lg p-2 bg-warning/10 dark:bg-warning/30">
+                        <p className="text-[10px] text-warning font-medium mb-1.5 flex items-center gap-1">
                           <FileText className="h-3 w-3" />
                           {selectedConversation.channel === 'whatsapp'
                             ? 'اختر قالب رسالة معتمد (مطلوب — نافذة منتهية)'
@@ -1852,8 +1852,8 @@ function AIConversationsPageContent() {
                     )}
 
                     <div className="flex items-center gap-2 mb-2">
-                      <PenLine className="h-4 w-4 text-amber-600" />
-                      <span className="text-xs font-medium text-amber-600">إضافة ملاحظة داخلية</span>
+                      <PenLine className="h-4 w-4 text-warning" />
+                      <span className="text-xs font-medium text-warning">إضافة ملاحظة داخلية</span>
                     </div>
                     <div className="flex gap-2">
                       <Textarea
@@ -1886,7 +1886,7 @@ function AIConversationsPageContent() {
                 </div>
 
                 {/* Contact Info Sidebar */}
-                <div className="w-72 border-r bg-muted/30 overflow-y-auto p-5 space-y-5 hidden lg:block">
+                <div className="w-72 border-e bg-muted/30 overflow-y-auto p-5 space-y-5 hidden lg:block">
                   <div>
                     <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
                       <User className="h-4 w-4" />
@@ -1981,20 +1981,20 @@ function AIConversationsPageContent() {
                         رسائل القوالب
                       </h3>
                       <div className="grid grid-cols-2 gap-2">
-                        <div className="bg-green-50 dark:bg-green-950/30 rounded-lg p-2 text-center">
-                          <p className="text-lg font-bold text-green-600">{contactTemplateStats.total_messages}</p>
+                        <div className="bg-success/10 dark:bg-success/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-success">{contactTemplateStats.total_messages}</p>
                           <p className="text-[10px] text-muted-foreground">إجمالي</p>
                         </div>
-                        <div className="bg-blue-50 dark:bg-blue-950/30 rounded-lg p-2 text-center">
-                          <p className="text-lg font-bold text-blue-600">{contactTemplateStats.delivered_count}</p>
+                        <div className="bg-primary/10 dark:bg-primary/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-primary">{contactTemplateStats.delivered_count}</p>
                           <p className="text-[10px] text-muted-foreground">مُسلّم</p>
                         </div>
-                        <div className="bg-amber-50 dark:bg-amber-950/30 rounded-lg p-2 text-center">
-                          <p className="text-lg font-bold text-amber-600">{contactTemplateStats.marketing_messages}</p>
+                        <div className="bg-warning/10 dark:bg-warning/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-warning">{contactTemplateStats.marketing_messages}</p>
                           <p className="text-[10px] text-muted-foreground">تسويقي</p>
                         </div>
-                        <div className="bg-violet-50 dark:bg-violet-950/30 rounded-lg p-2 text-center">
-                          <p className="text-lg font-bold text-violet-600">{contactTemplateStats.broadcast_messages}</p>
+                        <div className="bg-primary/10 dark:bg-primary/30 rounded-lg p-2 text-center">
+                          <p className="text-lg font-bold text-primary">{contactTemplateStats.broadcast_messages}</p>
                           <p className="text-[10px] text-muted-foreground">بث</p>
                         </div>
                       </div>
@@ -2038,7 +2038,7 @@ function AIConversationsPageContent() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Ticket className="h-5 w-5 text-amber-600" />
+              <Ticket className="h-5 w-5 text-warning" />
               تصعيد المحادثة إلى تذكرة
             </DialogTitle>
           </DialogHeader>

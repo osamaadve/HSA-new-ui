@@ -158,7 +158,7 @@ export default function AgentQueuePage() {
     if (loading) {
         return (
             <div className="flex justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                <div className="spinner" />
             </div>
         )
     }
@@ -168,7 +168,7 @@ export default function AgentQueuePage() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">طابور التذاكر</h1>
+                    <h1 className="text-3xl font-heading font-bold">طابور التذاكر</h1>
                     <p className="text-muted-foreground">
                         التذاكر غير المعينة في انتظار المطالبة
                     </p>
@@ -185,12 +185,12 @@ export default function AgentQueuePage() {
 
             {/* Search */}
             <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder="البحث بالموضوع أو رقم التذكرة..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pr-10 h-9 text-sm"
+                    className="pe-10 h-9 text-sm"
                 />
             </div>
 

@@ -91,7 +91,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   return (
     <aside
       className={cn(
-        "sticky top-0 h-screen overflow-y-auto hidden shrink-0 border-l border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
+        "sticky top-0 h-screen overflow-y-auto hidden shrink-0 border-s border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
         isCollapsed ? "w-20 px-2" : "w-64 px-4"
       )}
     >
@@ -185,14 +185,14 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
               )}
             </NavigationLink>
             {!isCollapsed && item.children ? (
-              <div className="ml-10 mt-1 space-y-1 border-l border-border/60 pl-4">
+              <div className="ms-10 mt-1 space-y-1 border-s border-border/60 ps-4">
                 {item.children.map((child) => (
                   <NavigationLink
                     key={child.href}
                     href={child.href}
                     className={cn(
                       "block text-sm text-muted-foreground transition hover:text-foreground",
-                      activeHref === child.href && "font-semibold text-primary-600",
+                      activeHref === child.href && "font-semibold text-primary",
                     )}
                   >
                     {child.label}
@@ -212,7 +212,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
           disabled={isLoggingOut}
           className={cn(
             "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-            "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+            "text-destructive hover:bg-destructive/10",
             isCollapsed && "justify-center",
             isLoggingOut && "opacity-50 cursor-not-allowed"
           )}
@@ -258,7 +258,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
     </Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
-      <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-72 flex-col border-l border-border bg-card px-4 py-6 shadow-xl data-[state=open]:animate-fade-in">
+      <Dialog.Content className="fixed inset-y-0 end-0 z-50 flex w-72 flex-col border-s border-border bg-card px-4 py-6 shadow-elevated data-[state=open]:animate-fade-in">
         <div className={cn(
           "mb-8 flex items-center px-2",
           "gap-4"
@@ -323,7 +323,7 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
             disabled={isLoggingOut}
             className={cn(
               "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-              "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20",
+              "text-destructive hover:bg-destructive/10",
               isLoggingOut && "opacity-50 cursor-not-allowed"
             )}
           >

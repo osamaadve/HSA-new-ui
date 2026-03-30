@@ -44,7 +44,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         <div
             className={cn(
                 'flex gap-3 max-w-[85%]',
-                isFromCustomer ? 'flex-row-reverse mr-auto' : 'flex-row ml-auto'
+                isFromCustomer ? 'flex-row-reverse me-auto' : 'flex-row ms-auto'
             )}
         >
             {/* Avatar */}
@@ -69,8 +69,8 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                     className={cn(
                         'inline-block rounded-2xl px-4 py-3 max-w-full',
                         isFromCustomer
-                            ? 'bg-primary text-primary-foreground rounded-tr-sm'
-                            : 'bg-muted text-foreground rounded-tl-sm'
+                            ? 'bg-primary text-primary-foreground rounded-se-sm'
+                            : 'bg-muted text-foreground rounded-ss-sm'
                     )}
                 >
                     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
@@ -107,7 +107,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                 {/* Metadata */}
                 <div className={cn(
                     'flex items-center gap-2 text-xs text-muted-foreground px-2',
-                    isFromCustomer ? 'flex-row-reverse text-left' : 'flex-row text-right'
+                    isFromCustomer ? 'flex-row-reverse text-start' : 'flex-row text-end'
                 )}>
                     <span className="font-medium">{message.sender.name}</span>
                     <span>•</span>

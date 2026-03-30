@@ -153,7 +153,7 @@ export function TelegramConfigDialog({
             <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
-                        <Send className="h-5 w-5 text-blue-500" />
+                        <Send className="h-5 w-5 text-primary" />
                         إعدادات تليجرام
                     </DialogTitle>
                     <DialogDescription>
@@ -185,13 +185,13 @@ export function TelegramConfigDialog({
                                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                                     <span className="text-sm font-medium">حالة التكامل:</span>
                                     {config.is_enabled && config.config.bot_token ? (
-                                        <Badge variant="default" className="bg-green-500">
-                                            <CheckCircle className="h-3 w-3 ml-1" />
+                                        <Badge variant="default" className="bg-success">
+                                            <CheckCircle className="h-3 w-3 ms-1" />
                                             مكون
                                         </Badge>
                                     ) : (
                                         <Badge variant="secondary">
-                                            <XCircle className="h-3 w-3 ml-1" />
+                                            <XCircle className="h-3 w-3 ms-1" />
                                             غير مكون
                                         </Badge>
                                     )}
@@ -256,7 +256,7 @@ export function TelegramConfigDialog({
                                 </div>
 
                                 <Button className="w-full" onClick={handleSave} disabled={saving}>
-                                    {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
                                     حفظ الإعدادات
                                 </Button>
                             </div>
@@ -315,7 +315,7 @@ export function TelegramConfigDialog({
                                                 href="https://t.me/BotFather"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                                                className="text-primary hover:underline inline-flex items-center gap-1"
                                             >
                                                 @BotFather
                                                 <ExternalLink className="h-3 w-3" />
@@ -335,12 +335,12 @@ export function TelegramConfigDialog({
 
                         {/* Status */}
                         {config.config.bot_token && (
-                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-green-50 dark:bg-green-950/20">
-                                <CheckCircle className="h-5 w-5 text-green-500" />
+                            <div className="flex items-center gap-3 p-4 border rounded-lg bg-success/5 border-success/20">
+                                <CheckCircle className="h-5 w-5 text-success" />
                                 <div>
-                                    <p className="font-medium text-green-900 dark:text-green-100">البوت مربوط</p>
+                                    <p className="font-medium text-success">البوت مربوط</p>
                                     {config.config.bot_username && (
-                                        <p className="text-sm text-green-700 dark:text-green-300" dir="ltr">
+                                        <p className="text-sm text-success/80" dir="ltr">
                                             @{config.config.bot_username}
                                         </p>
                                     )}

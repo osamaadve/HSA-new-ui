@@ -173,7 +173,7 @@ export function AdminPermissionsEditor({
                         return (
                             <AccordionItem key={category} value={category}>
                                 <AccordionTrigger className="hover:no-underline">
-                                    <div className="flex items-center justify-between w-full pr-4">
+                                    <div className="flex items-center justify-between w-full pe-4">
                                         <div className="flex items-center gap-3">
                                             <div className="p-2 rounded-md bg-muted">
                                                 {CATEGORY_ICONS[category] || <Shield className="h-4 w-4" />}
@@ -227,9 +227,9 @@ export function AdminPermissionsEditor({
                     })}
                 </Accordion>
 
-                <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                    <Shield className="h-4 w-4 text-amber-600" />
-                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                <div className="flex items-center gap-2 p-3 bg-warning/10 dark:bg-warning/30 rounded-lg border border-warning/30 dark:border-warning">
+                    <Shield className="h-4 w-4 text-warning" />
+                    <p className="text-xs text-warning dark:text-warning">
                         الصلاحيات المحددة تنطبق فقط على هذا المسؤول وقد تكون مقيدة بناءً على مستوى الدور.
                     </p>
                 </div>

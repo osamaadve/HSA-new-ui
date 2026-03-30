@@ -163,7 +163,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
                             setSelectedDistrict(row.original)
                             setEditModalOpen(true)
                         }}>
-                            <Pencil className="ml-2 h-4 w-4" />
+                            <Pencil className="ms-2 h-4 w-4" />
                             تعديل
                         </DropdownMenuItem>
                         {canDeleteDistricts && (
@@ -174,7 +174,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
                                     setDeleteDialogOpen(true)
                                 }}
                             >
-                                <Trash2 className="ml-2 h-4 w-4" />
+                                <Trash2 className="ms-2 h-4 w-4" />
                                 حذف
                             </DropdownMenuItem>
                         )}
@@ -200,7 +200,7 @@ export function DistrictsTab({ tenant }: DistrictsTabProps) {
                     className="max-w-sm"
                 />
                 <Button onClick={() => setCreateModalOpen(true)}>
-                    <Plus className="ml-2 h-4 w-4" />
+                    <Plus className="ms-2 h-4 w-4" />
                     إضافة منطقة
                 </Button>
             </div>

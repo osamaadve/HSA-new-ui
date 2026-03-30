@@ -124,13 +124,13 @@ export function ActivityFeed({
 
   const getActionColor = (action: string) => {
     const colors = {
-      INSERT: 'text-green-600',
-      UPDATE: 'text-blue-600',
-      DELETE: 'text-red-600',
-      SYSTEM: 'text-purple-600'
+      INSERT: 'text-success',
+      UPDATE: 'text-primary',
+      DELETE: 'text-destructive',
+      SYSTEM: 'text-secondary-foreground'
     }
 
-    return colors[action as keyof typeof colors] || 'text-gray-600'
+    return colors[action as keyof typeof colors] || 'text-muted-foreground'
   }
 
   const getActivityDescription = (activity: ActivityItem) => {
@@ -188,13 +188,13 @@ export function ActivityFeed({
         ) : (
           <div className="space-y-3">
             {activities.map((activity) => (
-              <div key={activity.id} className="flex items-start space-x-3 p-2 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800">
+              <div key={activity.id} className="flex items-start space-x-3 p-2 rounded-md hover:bg-muted/50">
                 <div className={`mt-0.5 ${getActionColor(activity.action)}`}>
                   {getActionIcon(activity.action, activity.table_name)}
                 </div>
                 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-900 dark:text-white">
+                  <p className="text-sm text-foreground">
                     {getActivityDescription(activity)}
                   </p>
                   
@@ -209,7 +209,7 @@ export function ActivityFeed({
                       </Badge>
                     )}
                     
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-muted-foreground">
                       {formatRelativeTime(activity.created_at)}
                     </span>
                   </div>

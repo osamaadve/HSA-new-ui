@@ -44,10 +44,10 @@ function ProgressRing({
     const offset = circumference - (value / 100) * circumference
 
     const colorClasses = {
-        blue: 'stroke-blue-500',
-        emerald: 'stroke-emerald-500',
-        amber: 'stroke-amber-500',
-        rose: 'stroke-rose-500'
+        blue: 'stroke-primary',
+        emerald: 'stroke-success',
+        amber: 'stroke-warning',
+        rose: 'stroke-destructive'
     }
 
     return (
@@ -109,10 +109,10 @@ function StatItem({
     return (
         <div className={cn(
             'flex items-center gap-2 rounded-lg px-3 py-2',
-            variant === 'success' ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-rose-50 dark:bg-rose-900/20'
+            variant === 'success' ? 'bg-success/10 dark:bg-success/30' : 'bg-destructive/10 dark:bg-destructive/30'
         )}>
             <div className={cn(
-                variant === 'success' ? 'text-emerald-600' : 'text-rose-600'
+                variant === 'success' ? 'text-success' : 'text-destructive'
             )}>
                 {icon}
             </div>
@@ -120,7 +120,7 @@ function StatItem({
                 <p className="text-xs text-muted-foreground">{label}</p>
                 <p className={cn(
                     'text-sm font-semibold',
-                    variant === 'success' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+                    variant === 'success' ? 'text-success dark:text-success' : 'text-destructive dark:text-destructive'
                 )}>{value}</p>
             </div>
         </div>
@@ -165,28 +165,28 @@ export const SLAComplianceCard = memo(function SLAComplianceCard({
             <Card className={cn(
                 'overflow-hidden',
                 overallCompliance >= 90 
-                    ? 'border-emerald-200/50 bg-gradient-to-br from-emerald-500/5 to-transparent'
+                    ? 'border-success/30 bg-gradient-to-br from-success/5 to-transparent'
                     : overallCompliance >= 70
-                    ? 'border-amber-200/50 bg-gradient-to-br from-amber-500/5 to-transparent'
-                    : 'border-rose-200/50 bg-gradient-to-br from-rose-500/5 to-transparent'
+                    ? 'border-warning/30 bg-gradient-to-br from-warning/5 to-transparent'
+                    : 'border-destructive/30 bg-gradient-to-br from-destructive/5 to-transparent'
             )}>
                 <CardHeader className="pb-2">
                     <div className="flex items-center gap-2">
                         <div className={cn(
                             'rounded-lg p-2',
                             overallCompliance >= 90 
-                                ? 'bg-emerald-100 dark:bg-emerald-900/30'
+                                ? 'bg-success/10 dark:bg-success/30'
                                 : overallCompliance >= 70
-                                ? 'bg-amber-100 dark:bg-amber-900/30'
-                                : 'bg-rose-100 dark:bg-rose-900/30'
+                                ? 'bg-warning/10 dark:bg-warning/30'
+                                : 'bg-destructive/10 dark:bg-destructive/30'
                         )}>
                             <Target className={cn(
                                 'h-4 w-4',
                                 overallCompliance >= 90 
-                                    ? 'text-emerald-600'
+                                    ? 'text-success'
                                     : overallCompliance >= 70
-                                    ? 'text-amber-600'
-                                    : 'text-rose-600'
+                                    ? 'text-warning'
+                                    : 'text-destructive'
                             )} />
                         </div>
                         <CardTitle className="text-base">التزام SLA</CardTitle>

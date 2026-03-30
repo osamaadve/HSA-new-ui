@@ -142,13 +142,13 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
 
     return (
         <>
-            <Card className="border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/30">
+            <Card className="border-warning/30 bg-warning/10 dark:border-warning dark:bg-warning/30">
                 <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                         <CardTitle className="flex items-center gap-2 text-base">
-                            <ArrowLeftRight className="h-5 w-5 text-orange-600" />
+                            <ArrowLeftRight className="h-5 w-5 text-warning" />
                             طلبات تحويل واردة
-                            <Badge variant="secondary" className="bg-orange-200 text-orange-700">
+                            <Badge variant="secondary" className="bg-warning/10 text-warning">
                                 {requests.length}
                             </Badge>
                         </CardTitle>
@@ -189,7 +189,7 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
                                     variant="default"
                                     onClick={() => handleApprove(request.id)}
                                     disabled={processingId === request.id}
-                                    className="bg-green-600 hover:bg-green-700"
+                                    className="bg-success hover:bg-success"
                                 >
                                     {processingId === request.id ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -244,7 +244,7 @@ export function PendingTransfersPanel({ onTransferProcessed }: PendingTransfersP
                             onClick={handleRejectConfirm}
                             disabled={!!processingId || !rejectReason.trim()}
                         >
-                            {processingId && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                            {processingId && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                             تأكيد الرفض
                         </Button>
                     </DialogFooter>

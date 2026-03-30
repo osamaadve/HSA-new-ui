@@ -175,7 +175,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         {...form.register("full_name")}
                                     />
                                     {form.formState.errors.full_name && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.full_name.message}
                                         </p>
                                     )}
@@ -213,7 +213,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         </SelectContent>
                                     </Select>
                                     {form.formState.errors.admin_level && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.admin_level.message}
                                         </p>
                                     )}
@@ -238,7 +238,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                         </SelectContent>
                                     </Select>
                                     {form.formState.errors.status && (
-                                        <p className="text-sm text-red-500">
+                                        <p className="text-sm text-destructive">
                                             {form.formState.errors.status.message}
                                         </p>
                                     )}
@@ -255,7 +255,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                     إلغاء
                                 </Button>
                                 <Button type="submit" disabled={loading}>
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                     حفظ التغييرات
                                 </Button>
                             </ModalFooter>
@@ -280,7 +280,7 @@ export function EditAdminModal({ admin, open, onOpenChange, onSuccess }: EditAdm
                                     إلغاء
                                 </Button>
                                 <Button onClick={onSavePermissions} disabled={loading}>
-                                    {loading && <Loader2 className="ml-2 h-4 w-4 animate-spin" />}
+                                    {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
                                     حفظ الصلاحيات
                                 </Button>
                             </ModalFooter>

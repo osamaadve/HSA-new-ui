@@ -132,12 +132,12 @@ export default function ResetPasswordPage() {
   // Show loading state while validating token
   if (validatingToken) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-background ">
         <Card className="w-full max-w-md">
           <CardContent className="flex items-center justify-center py-12">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <div className="spinner spinner-lg mx-auto mb-4"></div>
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                 جاري التحقق من رابط إعادة التعيين...
               </p>
             </div>
@@ -150,7 +150,7 @@ export default function ResetPasswordPage() {
   // Show success page after reset
   if (resetComplete) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           {/* Header */}
           <div className="text-center">
@@ -160,7 +160,7 @@ export default function ResetPasswordPage() {
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
-                <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
+                <h1 className="text-3xl font-heading font-bold leading-tight tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               تم إعادة تعيين كلمة المرور
             </h2>
           </div>
@@ -177,17 +177,17 @@ export default function ResetPasswordPage() {
           {/* Success Message */}
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                <svg className="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-success/10 mb-4">
+                <svg className="h-6 w-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 تم تحديث كلمة المرور بنجاح
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 تم تحديث كلمة المرور الخاصة بك. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
               </p>
 
@@ -201,11 +201,11 @@ export default function ResetPasswordPage() {
 
           {/* Footer */}
           <div className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {branding.powered_by_text}
             </p>
             {tenant && (
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Tenant: {tenant.name}
               </p>
             )}
@@ -218,7 +218,7 @@ export default function ResetPasswordPage() {
   // Show error if token is invalid
   if (!tokenValid) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
             <div className="flex flex-col items-center justify-center mb-2">
@@ -227,7 +227,7 @@ export default function ResetPasswordPage() {
                 <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-20 w-auto")} alt={branding.platform_name} />
               </div>
               <div className="text-center">
-                <h1 className="text-3xl font-bold leading-tight tracking-wide text-foreground font-sans">
+                <h1 className="text-3xl font-heading font-bold leading-tight tracking-wide text-foreground font-sans">
                   {branding.platform_name}
                 </h1>
                 <span className="text-base font-medium text-muted-foreground/90 tracking-wider mt-2 block">
@@ -236,24 +236,24 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+            <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
               رابط إعادة التعيين غير صالح
             </h2>
           </div>
 
           <Card>
             <CardContent className="text-center py-8">
-              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
-                <svg className="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-destructive/10 mb-4">
+                <svg className="h-6 w-6 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </div>
 
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+              <h3 className="text-lg font-medium text-foreground dark:text-primary-foreground mb-2">
                 انتهت صلاحية الرابط
               </h3>
 
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
                 رابط إعادة تعيين كلمة المرور غير صالح أو انتهت صلاحيته.
                 يرجى طلب رابط إعادة تعيين جديد.
               </p>
@@ -279,7 +279,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-background  py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -288,7 +288,7 @@ export default function ResetPasswordPage() {
               <img src={branding.logo_light_url || '/branding/logo-gradient-d.svg'} className={cn("block dark:hidden h-12 w-auto")} alt={branding.platform_name} />
               <img src={branding.logo_dark_url || '/branding/logo-gradient-w.svg'} className={cn("hidden dark:block h-12 w-auto")} alt={branding.platform_name} />
             </div>
-            <div className="flex flex-col items-start dark:items-start text-right">
+            <div className="flex flex-col items-start dark:items-start text-end">
               <h1 className="text-xl font-bold leading-none tracking-wide text-foreground font-sans">
                 {branding.platform_name}
               </h1>
@@ -298,11 +298,11 @@ export default function ResetPasswordPage() {
             </div>
           </div>
 
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+          <h2 className="mt-6 text-center text-3xl font-heading font-extrabold text-foreground dark:text-primary-foreground">
             إعادة تعيين كلمة المرور
           </h2>
 
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-2 text-center text-sm text-muted-foreground dark:text-muted-foreground">
             أدخل كلمة المرور الجديدة أدناه
           </p>
         </div>
@@ -340,24 +340,24 @@ export default function ResetPasswordPage() {
               {/* Password Strength Indicator */}
               {password && (
                 <div className="space-y-2">
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
+                  <div className="text-sm text-muted-foreground dark:text-muted-foreground">
                     متطلبات كلمة المرور:
                   </div>
                   <div className="space-y-1 text-xs">
-                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${password.length >= 8 ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${password.length >= 8 ? 'bg-success' : 'bg-muted'}`} />
                       <span>8 أحرف على الأقل</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[A-Z]/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[A-Z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>حرف كبير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/[a-z]/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/[a-z]/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>حرف صغير واحد</span>
                     </div>
-                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-green-600' : 'text-gray-400'}`}>
-                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-green-500' : 'bg-gray-300'}`} />
+                    <div className={`flex items-center space-x-2 ${/\d/.test(password) ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`w-2 h-2 rounded-full ${/\d/.test(password) ? 'bg-success' : 'bg-muted'}`} />
                       <span>رقم واحد</span>
                     </div>
                   </div>
@@ -389,11 +389,11 @@ export default function ResetPasswordPage() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             {branding.powered_by_text}
           </p>
           {tenant && (
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Tenant: {tenant.name}
             </p>
           )}

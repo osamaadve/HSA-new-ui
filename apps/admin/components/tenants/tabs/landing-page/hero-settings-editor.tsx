@@ -138,19 +138,19 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
         <Tabs defaultValue="content" className="w-full">
             <TabsList className="grid w-full grid-cols-4 mb-4">
                 <TabsTrigger value="content" className="text-xs">
-                    <Type className="h-3 w-3 ml-1" />
+                    <Type className="h-3 w-3 ms-1" />
                     المحتوى
                 </TabsTrigger>
                 <TabsTrigger value="layout" className="text-xs">
-                    <Layout className="h-3 w-3 ml-1" />
+                    <Layout className="h-3 w-3 ms-1" />
                     التخطيط
                 </TabsTrigger>
                 <TabsTrigger value="background" className="text-xs">
-                    <Image className="h-3 w-3 ml-1" />
+                    <Image className="h-3 w-3 ms-1" />
                     الخلفية
                 </TabsTrigger>
                 <TabsTrigger value="ctas" className="text-xs">
-                    <MousePointer className="h-3 w-3 ml-1" />
+                    <MousePointer className="h-3 w-3 ms-1" />
                     الأزرار
                 </TabsTrigger>
             </TabsList>
@@ -196,7 +196,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => update('headingSize', size.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{size.label}</div>
@@ -249,7 +249,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('variant', layout.value)}
                                     className={cn(
                                         "p-3 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{layout.label}</div>
@@ -267,7 +267,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('variant', layout.value)}
                                     className={cn(
                                         "p-3 rounded-lg border-2 transition-all text-center",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     <div className="text-sm font-medium">{layout.label}</div>
@@ -290,7 +290,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('height', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -312,7 +312,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateLayout('contentWidth', opt.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {opt.label}
@@ -374,7 +374,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                     onClick={() => updateBackground('type', type.value)}
                                     className={cn(
                                         "p-2 rounded-lg border-2 transition-all text-center text-sm",
-                                        isSelected ? "border-primary bg-primary/5" : "border-gray-200 hover:border-gray-300"
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
                                     )}
                                 >
                                     {type.label}
@@ -560,7 +560,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                     <div className="text-center py-6 border-2 border-dashed rounded-lg">
                         <p className="text-sm text-muted-foreground mb-2">لا توجد أزرار</p>
                         <Button type="button" variant="outline" size="sm" onClick={addCta}>
-                            <Plus className="h-4 w-4 ml-1" />
+                            <Plus className="h-4 w-4 ms-1" />
                             إضافة زر
                         </Button>
                     </div>
@@ -611,7 +611,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                                     className={cn(
                                                         "p-1 rounded text-xs transition-all",
                                                         cta.style === style.value 
-                                                            ? "bg-primary text-white" 
+                                                            ? "bg-primary text-primary-foreground" 
                                                             : "bg-muted hover:bg-muted/80"
                                                     )}
                                                 >
@@ -631,7 +631,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                                                     className={cn(
                                                         "p-1 rounded text-xs transition-all",
                                                         cta.size === size.value 
-                                                            ? "bg-primary text-white" 
+                                                            ? "bg-primary text-primary-foreground" 
                                                             : "bg-muted hover:bg-muted/80"
                                                     )}
                                                 >
@@ -648,7 +648,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
 
                 {(hero.ctas || []).length > 0 && (hero.ctas || []).length < 3 && (
                     <Button type="button" variant="outline" size="sm" onClick={addCta} className="w-full">
-                        <Plus className="h-4 w-4 ml-1" />
+                        <Plus className="h-4 w-4 ms-1" />
                         إضافة زر آخر
                     </Button>
                 )}

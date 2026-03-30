@@ -209,65 +209,65 @@ export function DualSLATimer({
             case 'met':
                 return { 
                     icon: CheckCircle2, 
-                    color: 'text-emerald-600', 
-                    bgColor: 'bg-emerald-50 dark:bg-emerald-950/20',
-                    borderColor: 'border-emerald-200',
-                    progressColor: 'bg-emerald-500',
+                    color: 'text-success', 
+                    bgColor: 'bg-success/5 dark:bg-success/10',
+                    borderColor: 'border-success/20',
+                    progressColor: 'bg-success',
                     label: 'تم' 
                 }
             case 'on_track':
                 return { 
                     icon: Clock, 
-                    color: 'text-blue-600', 
-                    bgColor: 'bg-blue-50 dark:bg-blue-950/20',
-                    borderColor: 'border-blue-200',
-                    progressColor: 'bg-blue-500',
+                    color: 'text-primary', 
+                    bgColor: 'bg-primary/5 dark:bg-primary/10',
+                    borderColor: 'border-primary/20',
+                    progressColor: 'bg-primary',
                     label: 'على المسار' 
                 }
             case 'warning':
                 return { 
                     icon: AlertTriangle, 
-                    color: 'text-amber-600', 
-                    bgColor: 'bg-amber-50 dark:bg-amber-950/20',
-                    borderColor: 'border-amber-200',
-                    progressColor: 'bg-amber-500',
+                    color: 'text-warning', 
+                    bgColor: 'bg-warning/10 dark:bg-warning/30',
+                    borderColor: 'border-warning/30',
+                    progressColor: 'bg-warning',
                     label: 'تحذير' 
                 }
             case 'critical':
                 return { 
                     icon: AlertTriangle, 
-                    color: 'text-orange-600', 
-                    bgColor: 'bg-orange-50 dark:bg-orange-950/20',
-                    borderColor: 'border-orange-200',
-                    progressColor: 'bg-orange-500',
+                    color: 'text-warning', 
+                    bgColor: 'bg-warning/10 dark:bg-warning/30',
+                    borderColor: 'border-warning/30',
+                    progressColor: 'bg-warning',
                     label: 'حرج' 
                 }
             case 'breached':
                 return { 
                     icon: XCircle, 
-                    color: 'text-red-600', 
-                    bgColor: 'bg-red-50 dark:bg-red-950/20',
-                    borderColor: 'border-red-200',
-                    progressColor: 'bg-red-500',
+                    color: 'text-destructive', 
+                    bgColor: 'bg-destructive/5 dark:bg-destructive/10',
+                    borderColor: 'border-destructive/20',
+                    progressColor: 'bg-destructive',
                     label: 'متجاوز' 
                 }
             case 'paused':
                 return { 
                     icon: Pause, 
-                    color: 'text-blue-600', 
-                    bgColor: 'bg-blue-50 dark:bg-blue-950/20',
-                    borderColor: 'border-blue-200',
-                    progressColor: 'bg-blue-400',
+                    color: 'text-primary', 
+                    bgColor: 'bg-primary/5 dark:bg-primary/10',
+                    borderColor: 'border-primary/20',
+                    progressColor: 'bg-primary/70',
                     label: 'متوقف' 
                 }
             case 'pending':
             default:
                 return { 
                     icon: Clock, 
-                    color: 'text-gray-500', 
-                    bgColor: 'bg-gray-50 dark:bg-gray-950/20',
-                    borderColor: 'border-gray-200',
-                    progressColor: 'bg-gray-400',
+                    color: 'text-muted-foreground', 
+                    bgColor: 'bg-muted',
+                    borderColor: 'border-border',
+                    progressColor: 'bg-muted-foreground',
                     label: 'غير محدد' 
                 }
         }
@@ -351,7 +351,7 @@ export function DualSLATimer({
                                 size="sm"
                                 onClick={() => setExtensionDialogOpen(true)}
                             >
-                                <Plus className="h-4 w-4 ml-1" />
+                                <Plus className="h-4 w-4 ms-1" />
                                 طلب تمديد
                             </Button>
                         )}
@@ -390,7 +390,7 @@ export function DualSLATimer({
                         
                         {responseSLA.status === 'met' && firstResponseAt && (
                             <div className="text-xs text-muted-foreground flex items-center gap-1">
-                                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                                <CheckCircle2 className="h-3 w-3 text-success" />
                                 تم الرد في {new Date(firstResponseAt).toLocaleString('ar-SA')}
                             </div>
                         )}
@@ -429,7 +429,7 @@ export function DualSLATimer({
                         
                         {resolutionSLA.status === 'met' && resolvedAt && (
                             <div className="text-xs text-muted-foreground flex items-center gap-1">
-                                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                                <CheckCircle2 className="h-3 w-3 text-success" />
                                 تم الحل في {new Date(resolvedAt).toLocaleString('ar-SA')}
                             </div>
                         )}

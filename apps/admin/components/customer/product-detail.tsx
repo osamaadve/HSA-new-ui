@@ -136,18 +136,18 @@ export function ProductDetail({
                     <div className="flex items-center gap-2 mb-2">
                         {product.category_name_ar && (
                             <Badge variant="outline">
-                                <Tag className="h-3 w-3 ml-1" />
+                                <Tag className="h-3 w-3 ms-1" />
                                 {product.category_name_ar}
                             </Badge>
                         )}
                         {product.is_featured && (
-                            <Badge className="bg-amber-500">
-                                <Star className="h-3 w-3 ml-1 fill-white" />
+                            <Badge className="bg-warning">
+                                <Star className="h-3 w-3 ms-1 fill-white" />
                                 مميز
                             </Badge>
                         )}
                         {hasDiscount && (
-                            <Badge className="bg-red-500">
+                            <Badge className="bg-destructive">
                                 خصم {discountPercentage}%
                             </Badge>
                         )}
@@ -169,7 +169,7 @@ export function ProductDetail({
                             <Heart
                                 className={cn(
                                     "h-4 w-4",
-                                    isFavorite && "fill-red-500 text-red-500"
+                                    isFavorite && "fill-destructive text-destructive"
                                 )}
                             />
                         </Button>
@@ -253,7 +253,7 @@ export function ProductDetail({
                     <div className="flex items-end gap-3 mb-4">
                         {displayPrice ? (
                             <>
-                                <span className="text-3xl font-bold text-primary">
+                                <span className="text-3xl font-heading font-bold text-primary">
                                     {displayPrice} {currency}
                                 </span>
                                 {hasDiscount && (
@@ -272,15 +272,15 @@ export function ProductDetail({
                         <div className="flex items-center gap-2 mb-4">
                             {product.stock_quantity && product.stock_quantity > 0 ? (
                                 <>
-                                    <Check className="h-4 w-4 text-green-500" />
-                                    <span className="text-green-600">
+                                    <Check className="h-4 w-4 text-success" />
+                                    <span className="text-success">
                                         متوفر ({product.stock_quantity} قطعة)
                                     </span>
                                 </>
                             ) : (
                                 <>
-                                    <X className="h-4 w-4 text-red-500" />
-                                    <span className="text-red-600">غير متوفر</span>
+                                    <X className="h-4 w-4 text-destructive" />
+                                    <span className="text-destructive">غير متوفر</span>
                                 </>
                             )}
                         </div>
@@ -316,7 +316,7 @@ export function ProductDetail({
                                 size="lg"
                                 onClick={() => onAddToCart(product, quantity)}
                             >
-                                <ShoppingCart className="h-5 w-5 ml-2" />
+                                <ShoppingCart className="h-5 w-5 ms-2" />
                                 أضف للسلة
                             </Button>
                         </div>
@@ -396,7 +396,7 @@ export function ProductDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                                    className="absolute start-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={prevImage}
                                 >
                                     <ChevronLeft className="h-6 w-6" />
@@ -404,12 +404,12 @@ export function ProductDetail({
                                 <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                                    className="absolute end-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-primary-foreground"
                                     onClick={nextImage}
                                 >
                                     <ChevronRight className="h-6 w-6" />
                                 </Button>
-                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-white text-sm">
+                                <div className="absolute bottom-4 start-1/2 -translate-x-1/2 bg-black/50 px-3 py-1 rounded-full text-primary-foreground text-sm">
                                     {lightboxIndex + 1} / {allImages.length}
                                 </div>
                             </>

@@ -318,7 +318,7 @@ export default function TikTokSettingsPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold flex items-center gap-2">
-                        <Music2 className="h-6 w-6 text-pink-500" />
+                        <Music2 className="h-6 w-6 text-primary" />
                         إعدادات تيك توك
                     </h1>
                     <p className="text-muted-foreground">
@@ -354,9 +354,9 @@ export default function TikTokSettingsPage() {
 
                     <Button onClick={handleSave} disabled={saving}>
                         {saving ? (
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            <Loader2 className="h-4 w-4 animate-spin me-2" />
                         ) : (
-                            <Save className="h-4 w-4 mr-2" />
+                            <Save className="h-4 w-4 me-2" />
                         )}
                         حفظ
                     </Button>
@@ -506,7 +506,7 @@ export default function TikTokSettingsPage() {
                                     className="w-full"
                                     onClick={handleStartOAuth}
                                 >
-                                    <ExternalLink className="h-4 w-4 ml-2" />
+                                    <ExternalLink className="h-4 w-4 ms-2" />
                                     ربط حساب TikTok
                                 </Button>
                             )}
@@ -514,7 +514,7 @@ export default function TikTokSettingsPage() {
                             {/* Access Token Status */}
                             {config.config.access_token && (
                                 <Alert>
-                                    <CheckCircle className="h-4 w-4 text-green-600" />
+                                    <CheckCircle className="h-4 w-4 text-success" />
                                     <AlertDescription>
                                         تم ربط الحساب بنجاح
                                         {config.config.token_expires_at && (
@@ -533,9 +533,9 @@ export default function TikTokSettingsPage() {
                                 disabled={testing || !config.config.access_token}
                             >
                                 {testing ? (
-                                    <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                                    <Loader2 className="h-4 w-4 animate-spin ms-2" />
                                 ) : (
-                                    <CheckCircle className="h-4 w-4 ml-2" />
+                                    <CheckCircle className="h-4 w-4 ms-2" />
                                 )}
                                 اختبار الاتصال
                             </Button>
@@ -819,7 +819,7 @@ export default function TikTokSettingsPage() {
                                                     href="https://developers.tiktok.com/"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                                                    className="text-primary hover:underline inline-flex items-center gap-1"
                                                 >
                                                     TikTok for Developers
                                                     <ExternalLink className="h-3 w-3" />
@@ -840,7 +840,7 @@ export default function TikTokSettingsPage() {
                             {/* Connection Status */}
                             {config.config.access_token && (
                                 <div className="flex items-center gap-3 p-4 border rounded-lg">
-                                    <CheckCircle className="h-6 w-6 text-green-500" />
+                                    <CheckCircle className="h-6 w-6 text-success" />
                                     <div>
                                         <p className="font-medium">الحساب مربوط</p>
                                         {config.config.open_id && (

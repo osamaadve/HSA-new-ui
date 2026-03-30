@@ -188,12 +188,12 @@ export function AddTeamMembersModal({
 
                 {/* Search */}
                 <div className="relative mb-4">
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder="البحث بالاسم أو البريد..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="pr-10"
+                        className="pe-10"
                     />
                 </div>
 
@@ -222,9 +222,9 @@ export function AddTeamMembersModal({
                     </div>
 
                     {roleInTeam === 'manager' && (
-                        <Alert variant="default" className="col-span-2 py-2 bg-amber-50 border-amber-200">
-                            <AlertTriangle className="h-4 w-4 text-amber-500" />
-                            <AlertDescription className="text-xs text-amber-700">
+                        <Alert variant="default" className="col-span-2 py-2 bg-warning/10 border-warning/30">
+                            <AlertTriangle className="h-4 w-4 text-warning" />
+                            <AlertDescription className="text-xs text-warning">
                                 فقط مستخدمي "مدير دعم" يمكنهم أن يكونوا مديرين للفريق.
                                 سيتم عرض مستخدمي "وكيل دعم" فقط عند اختيار دور آخر.
                             </AlertDescription>
@@ -235,10 +235,10 @@ export function AddTeamMembersModal({
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <Label htmlFor="primary-manager" className="flex items-center gap-2">
-                                    <Crown className="h-4 w-4 text-amber-500" />
+                                    <Crown className="h-4 w-4 text-warning" />
                                     مدير رئيسي للفريق
                                     {selectedUsers.size > 1 && (
-                                        <Badge variant="secondary" className="text-[10px] mr-1">معطل</Badge>
+                                        <Badge variant="secondary" className="text-[10px] me-1">معطل</Badge>
                                     )}
                                 </Label>
                                 <Switch
@@ -265,9 +265,9 @@ export function AddTeamMembersModal({
                                 </Alert>
                             )}
                             {selectedUsers.size > 1 && roleInTeam === 'manager' && (
-                                <Alert className="mt-2 py-2 bg-blue-50 border-blue-200">
-                                    <AlertTriangle className="h-4 w-4 text-blue-500" />
-                                    <AlertDescription className="text-xs text-blue-700">
+                                <Alert className="mt-2 py-2 bg-primary/10 border-primary/30">
+                                    <AlertTriangle className="h-4 w-4 text-primary" />
+                                    <AlertDescription className="text-xs text-primary">
                                         سيتم إضافة {selectedUsers.size} أعضاء كمديرين عاديين (بدون صلاحيات رئيسية)
                                     </AlertDescription>
                                 </Alert>
@@ -326,12 +326,12 @@ export function AddTeamMembersModal({
                                                     variant="default" 
                                                     className={`text-[10px] px-1 py-0 h-4 ${
                                                         roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
-                                                            ? 'bg-amber-500' 
+                                                            ? 'bg-warning' 
                                                             : roleInTeam === 'manager' 
-                                                                ? 'bg-amber-300' 
+                                                                ? 'bg-warning/10' 
                                                                 : roleInTeam === 'agent' 
-                                                                    ? 'bg-blue-500' 
-                                                                    : 'bg-gray-500'
+                                                                    ? 'bg-primary' 
+                                                                    : 'bg-muted-foreground/40'
                                                     }`}
                                                 >
                                                     {roleInTeam === 'manager' && selectedUsers.size === 1 && isPrimaryManager 
@@ -389,12 +389,12 @@ export function AddTeamMembersModal({
                     >
                         {adding ? (
                             <>
-                                <Loader2 className="h-4 w-4 ml-2 animate-spin" />
+                                <Loader2 className="h-4 w-4 ms-2 animate-spin" />
                                 جاري الإضافة...
                             </>
                         ) : (
                             <>
-                                <UserPlus className="h-4 w-4 ml-2" />
+                                <UserPlus className="h-4 w-4 ms-2" />
                                 إضافة {selectedUsers.size > 0 ? `(${selectedUsers.size})` : ''}
                             </>
                         )}

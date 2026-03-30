@@ -124,7 +124,7 @@ export default function LiveChatPage() {
           </p>
         </div>
         <Button variant="outline" onClick={fetchHandoffs} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-4 w-4 me-2 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
       </div>
@@ -149,10 +149,10 @@ export default function LiveChatPage() {
             <Card key={handoff.handoff_id} className="relative overflow-hidden">
               {/* Priority indicator */}
               {handoff.priority === "urgent" && (
-                <div className="absolute top-0 left-0 w-1 h-full bg-destructive" />
+                <div className="absolute top-0 start-0 w-1 h-full bg-destructive" />
               )}
               {handoff.priority === "high" && (
-                <div className="absolute top-0 left-0 w-1 h-full bg-orange-500" />
+                <div className="absolute top-0 start-0 w-1 h-full bg-warning" />
               )}
 
               <CardHeader className="pb-2">
@@ -207,9 +207,9 @@ export default function LiveChatPage() {
                       className="flex-1"
                     >
                       {processing === handoff.handoff_id ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        <Loader2 className="h-4 w-4 me-2 animate-spin" />
                       ) : (
-                        <UserCheck className="h-4 w-4 mr-2" />
+                        <UserCheck className="h-4 w-4 me-2" />
                       )}
                       Accept
                     </Button>
@@ -218,7 +218,7 @@ export default function LiveChatPage() {
                       onClick={() => handleAction(handoff.handoff_id, "decline")}
                       disabled={processing === handoff.handoff_id}
                     >
-                      <UserX className="h-4 w-4 mr-2" />
+                      <UserX className="h-4 w-4 me-2" />
                       Decline
                     </Button>
                   </div>

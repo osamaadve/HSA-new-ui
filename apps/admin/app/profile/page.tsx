@@ -113,11 +113,11 @@ function ProfileContent() {
       {/* Profile Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">إعدادات الملف الشخصي</h1>
+          <h1 className="text-3xl font-heading font-bold">إعدادات الملف الشخصي</h1>
           <p className="text-muted-foreground">إدارة إعدادات حسابك وتفضيلاتك</p>
         </div>
         {tenant && (
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-sm text-muted-foreground">المستأجر الحالي</p>
             <p className="font-medium">{tenant.name}</p>
           </div>
@@ -138,7 +138,7 @@ function ProfileContent() {
                   />
                 ) : (
                   <div
-                    className="h-24 w-24 rounded-full flex items-center justify-center text-white font-bold text-2xl mx-auto"
+                    className="h-24 w-24 rounded-full flex items-center justify-center text-primary-foreground font-bold text-2xl mx-auto"
                     style={{ backgroundColor: primaryColor }}
                   >
                     {getInitials(user.name, user.email)}

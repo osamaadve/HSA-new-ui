@@ -166,13 +166,13 @@ export function TenantSettingsSidebar({
 
     if (permissionsLoading) {
         return (
-            <div className={cn("w-64 border-l bg-muted/30", className)}>
+            <div className={cn("w-64 border-s bg-muted/30", className)}>
                 <div className="p-4 space-y-4">
                     {[1, 2, 3, 4].map(i => (
                         <div key={i} className="space-y-2">
-                            <div className="h-8 bg-muted animate-pulse rounded" />
-                            <div className="h-6 bg-muted animate-pulse rounded mr-4" />
-                            <div className="h-6 bg-muted animate-pulse rounded mr-4" />
+                            <div className="h-8 skeleton" />
+                            <div className="h-6 skeleton me-4" />
+                            <div className="h-6 skeleton me-4" />
                         </div>
                     ))}
                 </div>
@@ -181,7 +181,7 @@ export function TenantSettingsSidebar({
     }
 
     return (
-        <div className={cn("w-64 border-r bg-muted/30 flex flex-col", className)}>
+        <div className={cn("w-64 border-e bg-muted/30 flex flex-col", className)}>
             <div className="p-4 border-b">
                 <h3 className="font-semibold text-sm text-muted-foreground">إعدادات المستأجر</h3>
             </div>
@@ -199,10 +199,10 @@ export function TenantSettingsSidebar({
                             return (
                                 <Button
                                     key={category.id}
-                                    variant={activeTab === tab.id ? "secondary" : "ghost"}
+                                    variant="ghost"
                                     className={cn(
                                         "w-full justify-start gap-2 h-10",
-                                        activeTab === tab.id && "bg-primary/10 text-primary font-medium"
+                                        activeTab === tab.id && "bg-primary/10 text-primary font-medium hover:bg-primary/15"
                                     )}
                                     onClick={() => onTabChange(tab.id)}
                                 >
@@ -239,7 +239,7 @@ export function TenantSettingsSidebar({
                                         />
                                     </Button>
                                 </CollapsibleTrigger>
-                                <CollapsibleContent className="pr-4 space-y-0.5 mt-1">
+                                <CollapsibleContent className="pe-4 space-y-0.5 mt-1">
                                     {category.tabs.map((tab) => {
                                         const TabIcon = tab.icon
                                         const isActive = activeTab === tab.id
@@ -247,11 +247,11 @@ export function TenantSettingsSidebar({
                                         return (
                                             <Button
                                                 key={tab.id}
-                                                variant={isActive ? "secondary" : "ghost"}
+                                                variant="ghost"
                                                 size="sm"
                                                 className={cn(
                                                     "w-full justify-start gap-2 h-9",
-                                                    isActive && "bg-primary/10 text-primary font-medium"
+                                                    isActive && "bg-primary/10 text-primary font-medium hover:bg-primary/15"
                                                 )}
                                                 onClick={() => onTabChange(tab.id)}
                                             >
