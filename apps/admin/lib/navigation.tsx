@@ -145,6 +145,12 @@ export const supportManagerNavigation: NavigationItem[] = [
     icon: FileSpreadsheet,
     status: "new",
   },
+  {
+    label: "معلومات الشركة",
+    href: "/manager-company-profile",
+    icon: Building2,
+    status: "new",
+  },
   // {
   //   label: "التصعيدات",
   //   href: "/manager-escalations",
