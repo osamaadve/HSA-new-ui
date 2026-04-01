@@ -1,2 +1,5 @@
 .vercel
 .env*.local
+
+# QZ Tray private key (NEVER commit)
+private/
