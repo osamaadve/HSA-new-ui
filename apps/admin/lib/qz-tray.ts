@@ -149,44 +149,9 @@ export async function listPrinters(): Promise<string[]> {
   }
 }
 
-// ─── POS80 ESC/POS helpers ──────────────────────────────────────────────────
-
-const ESC = '\x1B'
-const GS = '\x1D'
-
-const CMD = {
-  INIT: ESC + '@',                    // Initialize printer
-  BOLD_ON: ESC + 'E' + '\x01',       // Bold on
-  BOLD_OFF: ESC + 'E' + '\x00',      // Bold off
-  ALIGN_CENTER: ESC + 'a' + '\x01',  // Center align
-  ALIGN_LEFT: ESC + 'a' + '\x00',    // Left align
-  ALIGN_RIGHT: ESC + 'a' + '\x02',   // Right align
-  FONT_NORMAL: ESC + '!' + '\x00',   // Normal size
-  FONT_DOUBLE_H: ESC + '!' + '\x10', // Double height
-  FONT_DOUBLE_W: ESC + '!' + '\x20', // Double width
-  FONT_DOUBLE: ESC + '!' + '\x30',   // Double width + height
-  CUT: GS + 'V' + '\x00',           // Full cut
-  PARTIAL_CUT: GS + 'V' + '\x01',   // Partial cut
-  FEED_3: ESC + 'd' + '\x03',       // Feed 3 lines
-}
-
-const LINE_WIDTH = 42 // POS80 standard character width
-
-function pad(text: string, width: number, align: 'left' | 'right' | 'center' = 'left'): string {
-  // Truncate if too long
-  if (text.length > width) return text.substring(0, width)
-  const diff = width - text.length
-  if (align === 'right') return ' '.repeat(diff) + text
-  if (align === 'center') {
-    const left = Math.floor(diff / 2)
-    return ' '.repeat(left) + text + ' '.repeat(diff - left)
-  }
-  return text + ' '.repeat(diff)
-}
-
-function separator(char = '-'): string {
-  return char.repeat(LINE_WIDTH)
-}
+// ─── HTML Pixel Printing (Arabic RTL support) ───────────────────────────────
+// POS80 thermal printers can't render Arabic in raw ESC/POS mode.
+// QZ Tray's "pixel" mode renders HTML as an image, supporting any language.
 
 interface TenantPrintData {
   name: string
@@ -197,88 +162,189 @@ interface TenantPrintData {
   created_at: string
 }
 
-/**
- * Format the tenants list as ESC/POS raw commands for a POS80 thermal printer.
- */
-export function formatTenantsReceipt(tenants: TenantPrintData[]): string[] {
-  const lines: string[] = []
+const STATUS_AR: Record<string, string> = {
+  active: 'نشط',
+  suspended: 'معلّق',
+  inactive: 'غير نشط',
+  archived: 'مؤرشف',
+}
 
-  // Initialize
-  lines.push(CMD.INIT)
+const STATUS_COLORS: Record<string, string> = {
+  active: '#16a34a',
+  suspended: '#dc2626',
+  inactive: '#6b7280',
+  archived: '#9333ea',
+}
 
-  // Header
-  lines.push(CMD.ALIGN_CENTER)
-  lines.push(CMD.FONT_DOUBLE)
-  lines.push('HSA Admin')
-  lines.push(CMD.FONT_NORMAL)
-  lines.push(CMD.BOLD_ON)
-  lines.push('Tenants Report')
-  lines.push(CMD.BOLD_OFF)
-  lines.push(new Date().toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' }))
-  lines.push(separator('='))
-
-  // Summary
-  lines.push(CMD.ALIGN_LEFT)
-  lines.push(CMD.BOLD_ON)
-  const activeCount = tenants.filter(t => t.status === 'active').length
-  const suspendedCount = tenants.filter(t => t.status === 'suspended').length
-  lines.push(`Total: ${tenants.length}  Active: ${activeCount}  Suspended: ${suspendedCount}`)
-  lines.push(CMD.BOLD_OFF)
-  lines.push(separator('='))
-
-  // Column header
-  lines.push(CMD.BOLD_ON)
-  lines.push(
-    pad('#', 3) +
-    pad('Name', 18) +
-    pad('Plan', 10) +
-    pad('Status', 11, 'right')
-  )
-  lines.push(CMD.BOLD_OFF)
-  lines.push(separator('-'))
-
-  // Rows
-  tenants.forEach((tenant, index) => {
-    const num = String(index + 1)
-    const name = tenant.name.length > 16 ? tenant.name.substring(0, 15) + '.' : tenant.name
-    const plan = (tenant.subscription_tier || '-').substring(0, 9)
-    const statusMap: Record<string, string> = {
-      active: 'Active',
-      suspended: 'Suspended',
-      inactive: 'Inactive',
-      archived: 'Archived',
-    }
-    const status = statusMap[tenant.status] || tenant.status
-
-    lines.push(
-      pad(num, 3) +
-      pad(name, 18) +
-      pad(plan, 10) +
-      pad(status, 11, 'right')
-    )
-
-    // Subdomain on second line
-    lines.push('   ' + tenant.subdomain)
-
-    if (index < tenants.length - 1) {
-      lines.push(separator('.'))
-    }
-  })
-
-  // Footer
-  lines.push(separator('='))
-  lines.push(CMD.ALIGN_CENTER)
-  lines.push(`Printed: ${new Date().toLocaleString()}`)
-  lines.push('HSA System - Admin Dashboard')
-  lines.push(CMD.FEED_3)
-  lines.push(CMD.PARTIAL_CUT)
-
-  return lines
+const TIER_AR: Record<string, string> = {
+  free: 'مجاني',
+  basic: 'أساسي',
+  premium: 'متقدم',
+  enterprise: 'مؤسسات',
 }
 
 /**
- * Print the tenants list on the default POS80 printer.
- * Connects to QZ Tray if not already connected.
+ * Build an HTML receipt for the tenants list, styled for POS80 (80mm ≈ 302px at 203dpi).
+ */
+export function formatTenantsHTML(tenants: TenantPrintData[]): string {
+  const now = new Date()
+  const dateStr = now.toLocaleDateString('ar-SA', { year: 'numeric', month: 'short', day: 'numeric' })
+  const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
+
+  const activeCount = tenants.filter(t => t.status === 'active').length
+  const suspendedCount = tenants.filter(t => t.status === 'suspended').length
+
+  const rows = tenants.map((t, i) => {
+    const statusAr = STATUS_AR[t.status] || t.status
+    const statusColor = STATUS_COLORS[t.status] || '#374151'
+    const tierAr = TIER_AR[t.subscription_tier] || t.subscription_tier || '-'
+
+    return `
+      <tr style="border-bottom: 1px dashed #d1d5db;">
+        <td style="padding: 4px 2px; text-align: center; color: #6b7280; font-size: 11px;">${i + 1}</td>
+        <td style="padding: 4px 4px;">
+          <div style="font-weight: 600; font-size: 12px; margin-bottom: 1px;">${escapeHtml(t.name)}</div>
+          <div style="font-size: 10px; color: #9ca3af; direction: ltr; text-align: right;">${escapeHtml(t.subdomain)}</div>
+        </td>
+        <td style="padding: 4px 2px; text-align: center; font-size: 11px;">${tierAr}</td>
+        <td style="padding: 4px 2px; text-align: center;">
+          <span style="font-size: 10px; font-weight: 600; color: ${statusColor};">${statusAr}</span>
+        </td>
+      </tr>`
+  }).join('')
+
+  return `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      width: 302px;
+      color: #1f2937;
+      direction: rtl;
+      padding: 8px;
+    }
+    .header {
+      text-align: center;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #000;
+      margin-bottom: 6px;
+    }
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .header h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+    .header .date {
+      font-size: 10px;
+      color: #6b7280;
+      margin-top: 3px;
+    }
+    .summary {
+      display: flex;
+      justify-content: space-around;
+      padding: 6px 0;
+      border-bottom: 1px solid #000;
+      margin-bottom: 4px;
+      font-size: 11px;
+    }
+    .summary .item {
+      text-align: center;
+    }
+    .summary .num {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .summary .label {
+      font-size: 9px;
+      color: #6b7280;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    thead th {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 2px;
+      border-bottom: 1px solid #000;
+      color: #374151;
+    }
+    .footer {
+      text-align: center;
+      border-top: 2px solid #000;
+      padding-top: 6px;
+      margin-top: 6px;
+      font-size: 10px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>HSA Admin</h1>
+    <h2>تقرير المستأجرين</h2>
+    <div class="date">${dateStr} - ${timeStr}</div>
+  </div>
+
+  <div class="summary">
+    <div class="item">
+      <div class="num">${tenants.length}</div>
+      <div class="label">الإجمالي</div>
+    </div>
+    <div class="item">
+      <div class="num" style="color: #16a34a;">${activeCount}</div>
+      <div class="label">نشط</div>
+    </div>
+    <div class="item">
+      <div class="num" style="color: #dc2626;">${suspendedCount}</div>
+      <div class="label">معلّق</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24px;">#</th>
+        <th style="text-align: right;">الاسم</th>
+        <th style="width: 54px;">الباقة</th>
+        <th style="width: 48px;">الحالة</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <div>طُبع: ${now.toLocaleString('ar-SA')}</div>
+    <div style="margin-top: 2px;">HSA System - لوحة التحكم</div>
+  </div>
+</body>
+</html>`
+}
+
+/**
+ * Escape HTML special characters.
+ */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/**
+ * Print the tenants list on the default POS80 printer using HTML pixel mode.
+ * Renders the HTML as an image — supports Arabic, RTL, and any Unicode text.
  */
 export async function printTenantsList(tenants: TenantPrintData[]): Promise<void> {
   // Ensure connection
@@ -292,20 +358,27 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
     throw new Error('No default printer found. Please set a default printer in your system settings.')
   }
 
-  // Build ESC/POS receipt data
-  const receiptLines = formatTenantsReceipt(tenants)
+  // Build HTML receipt
+  const html = formatTenantsHTML(tenants)
 
-  // Configure for raw printing (ESC/POS)
+  // Configure for pixel printing (renders HTML as image)
   const config = qz.configs.create(printer, {
-    encoding: 'UTF-8',
+    scaleContent: false,
+    rasterize: true,
+    size: {
+      width: 302,  // 80mm at 96dpi
+    },
+    units: 'px',
+    interpolation: 'nearest-neighbor',
+    margins: { top: 0, right: 0, bottom: 0, left: 0 },
   })
 
-  // Send raw data
-  const data = receiptLines.map((line: string) => ({
-    type: 'raw' as const,
-    format: 'plain' as const,
-    data: line + '\n',
-  }))
+  // Send HTML data as pixel type
+  const data = [{
+    type: 'pixel' as const,
+    format: 'html' as const,
+    data: html,
+  }]
 
   await qz.print(config, data)
 }
