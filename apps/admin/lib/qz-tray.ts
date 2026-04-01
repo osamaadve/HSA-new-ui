@@ -343,8 +343,100 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Print the tenants list on the default POS80 printer using HTML pixel mode.
- * Renders the HTML as an image — supports Arabic, RTL, and any Unicode text.
+ * Render HTML string to a base64 PNG image using a hidden iframe + canvas.
+ * This runs entirely in the browser and supports Arabic/RTL text.
+ */
+async function htmlToBase64Image(html: string, width: number = 384): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement('iframe')
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;'
+    iframe.width = String(width)
+    document.body.appendChild(iframe)
+
+    const cleanup = () => {
+      try { document.body.removeChild(iframe) } catch { /* noop */ }
+    }
+
+    // Timeout safety
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new Error('HTML to image render timed out'))
+    }, 10000)
+
+    iframe.onload = async () => {
+      try {
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document
+        if (!iframeDoc) throw new Error('Cannot access iframe document')
+
+        // Wait for fonts/rendering to settle
+        await new Promise(r => setTimeout(r, 500))
+
+        const body = iframeDoc.body
+        const scrollHeight = body.scrollHeight
+        const scrollWidth = width
+
+        // Use html2canvas-style approach: draw to canvas via SVG foreignObject
+        const svgData = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="${scrollWidth}" height="${scrollHeight}">
+            <foreignObject width="100%" height="100%">
+              ${new XMLSerializer().serializeToString(iframeDoc.documentElement)}
+            </foreignObject>
+          </svg>`
+
+        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' })
+        const url = URL.createObjectURL(svgBlob)
+
+        const img = new Image()
+        img.onload = () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = scrollWidth
+          canvas.height = scrollHeight
+
+          const ctx = canvas.getContext('2d')!
+          // White background (thermal printers invert otherwise)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(img, 0, 0)
+
+          URL.revokeObjectURL(url)
+          clearTimeout(timeout)
+          cleanup()
+
+          const base64 = canvas.toDataURL('image/png')
+          resolve(base64)
+        }
+        img.onerror = () => {
+          URL.revokeObjectURL(url)
+          clearTimeout(timeout)
+          cleanup()
+          reject(new Error('Failed to render SVG to image'))
+        }
+        img.src = url
+      } catch (err) {
+        clearTimeout(timeout)
+        cleanup()
+        reject(err)
+      }
+    }
+
+    // Write HTML content into iframe
+    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document
+    if (iframeDoc) {
+      iframeDoc.open()
+      iframeDoc.write(html)
+      iframeDoc.close()
+    } else {
+      clearTimeout(timeout)
+      cleanup()
+      reject(new Error('Cannot write to iframe'))
+    }
+  })
+}
+
+/**
+ * Print the tenants list on the default POS80 printer.
+ * Renders HTML as an image in the browser, then sends as raw ESC/POS raster data.
+ * Supports Arabic, RTL, and any Unicode text.
  */
 export async function printTenantsList(tenants: TenantPrintData[]): Promise<void> {
   // Ensure connection
@@ -358,26 +450,22 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
     throw new Error('No default printer found. Please set a default printer in your system settings.')
   }
 
-  // Build HTML receipt
+  // Build HTML receipt and render to image
   const html = formatTenantsHTML(tenants)
+  const base64Image = await htmlToBase64Image(html, 384)
 
-  // Configure for pixel printing (renders HTML as image)
-  const config = qz.configs.create(printer, {
-    scaleContent: false,
-    rasterize: true,
-    size: {
-      width: 302,  // 80mm at 96dpi
-    },
-    units: 'px',
-    interpolation: 'nearest-neighbor',
-    margins: { top: 0, right: 0, bottom: 0, left: 0 },
-  })
+  // Configure for raw printing
+  const config = qz.configs.create(printer)
 
-  // Send HTML data as pixel type
+  // Send image as raw ESC/POS raster
   const data = [{
-    type: 'pixel' as const,
-    format: 'html' as const,
-    data: html,
+    type: 'raw' as const,
+    format: 'image' as const,
+    data: base64Image,
+    options: {
+      language: 'ESCPOS',
+      dotDensity: 'double',
+    },
   }]
 
   await qz.print(config, data)
