@@ -221,7 +221,7 @@ export function formatTenantsHTML(tenants: TenantPrintData[]): string {
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-      width: 302px;
+      width: 365px;
       color: #1f2937;
       direction: rtl;
       padding: 8px;
@@ -346,7 +346,7 @@ function escapeHtml(text: string): string {
  * Render HTML string to a base64 PNG using html2canvas.
  * Creates an off-screen div, renders the HTML, captures with html2canvas.
  */
-async function htmlToBase64Image(html: string, width: number = 384): Promise<string> {
+async function htmlToBase64Image(html: string, width: number = 365): Promise<string> {
   const html2canvas = (await import('html2canvas')).default
 
   // Create off-screen container
@@ -396,7 +396,7 @@ async function htmlToBase64Image(html: string, width: number = 384): Promise<str
     const canvas = await html2canvas(wrapper, {
       width,
       backgroundColor: '#ffffff',
-      scale: 2, // Higher resolution for thermal printing
+      scale: 1,
       logging: false,
       useCORS: true,
     })
@@ -426,7 +426,7 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
 
   // Build HTML receipt and render to image
   const html = formatTenantsHTML(tenants)
-  const base64Image = await htmlToBase64Image(html, 384)
+  const base64Image = await htmlToBase64Image(html, 365)
 
   // Configure for raw printing
   const config = qz.configs.create(printer)
