@@ -149,9 +149,44 @@ export async function listPrinters(): Promise<string[]> {
   }
 }
 
-// ─── HTML Pixel Printing (Arabic RTL support) ───────────────────────────────
-// POS80 thermal printers can't render Arabic in raw ESC/POS mode.
-// QZ Tray's "pixel" mode renders HTML as an image, supporting any language.
+// ─── POS80 ESC/POS helpers ──────────────────────────────────────────────────
+
+const ESC = '\x1B'
+const GS = '\x1D'
+
+const CMD = {
+  INIT: ESC + '@',                    // Initialize printer
+  BOLD_ON: ESC + 'E' + '\x01',       // Bold on
+  BOLD_OFF: ESC + 'E' + '\x00',      // Bold off
+  ALIGN_CENTER: ESC + 'a' + '\x01',  // Center align
+  ALIGN_LEFT: ESC + 'a' + '\x00',    // Left align
+  ALIGN_RIGHT: ESC + 'a' + '\x02',   // Right align
+  FONT_NORMAL: ESC + '!' + '\x00',   // Normal size
+  FONT_DOUBLE_H: ESC + '!' + '\x10', // Double height
+  FONT_DOUBLE_W: ESC + '!' + '\x20', // Double width
+  FONT_DOUBLE: ESC + '!' + '\x30',   // Double width + height
+  CUT: GS + 'V' + '\x00',           // Full cut
+  PARTIAL_CUT: GS + 'V' + '\x01',   // Partial cut
+  FEED_3: ESC + 'd' + '\x03',       // Feed 3 lines
+}
+
+const LINE_WIDTH = 42 // POS80 standard character width
+
+function pad(text: string, width: number, align: 'left' | 'right' | 'center' = 'left'): string {
+  // Truncate if too long
+  if (text.length > width) return text.substring(0, width)
+  const diff = width - text.length
+  if (align === 'right') return ' '.repeat(diff) + text
+  if (align === 'center') {
+    const left = Math.floor(diff / 2)
+    return ' '.repeat(left) + text + ' '.repeat(diff - left)
+  }
+  return text + ' '.repeat(diff)
+}
+
+function separator(char = '-'): string {
+  return char.repeat(LINE_WIDTH)
+}
 
 interface TenantPrintData {
   name: string
@@ -162,6 +197,87 @@ interface TenantPrintData {
   created_at: string
 }
 
+/**
+ * Format the tenants list as ESC/POS raw commands for a POS80 thermal printer.
+ */
+export function formatTenantsReceipt(tenants: TenantPrintData[]): string[] {
+  const lines: string[] = []
+
+  // Initialize
+  lines.push(CMD.INIT)
+
+  // Header
+  lines.push(CMD.ALIGN_CENTER)
+  lines.push(CMD.FONT_DOUBLE)
+  lines.push('HSA Admin')
+  lines.push(CMD.FONT_NORMAL)
+  lines.push(CMD.BOLD_ON)
+  lines.push('Tenants Report')
+  lines.push(CMD.BOLD_OFF)
+  lines.push(new Date().toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' }))
+  lines.push(separator('='))
+
+  // Summary
+  lines.push(CMD.ALIGN_LEFT)
+  lines.push(CMD.BOLD_ON)
+  const activeCount = tenants.filter(t => t.status === 'active').length
+  const suspendedCount = tenants.filter(t => t.status === 'suspended').length
+  lines.push(`Total: ${tenants.length}  Active: ${activeCount}  Suspended: ${suspendedCount}`)
+  lines.push(CMD.BOLD_OFF)
+  lines.push(separator('='))
+
+  // Column header
+  lines.push(CMD.BOLD_ON)
+  lines.push(
+    pad('#', 3) +
+    pad('Name', 18) +
+    pad('Plan', 10) +
+    pad('Status', 11, 'right')
+  )
+  lines.push(CMD.BOLD_OFF)
+  lines.push(separator('-'))
+
+  // Rows
+  tenants.forEach((tenant, index) => {
+    const num = String(index + 1)
+    const name = tenant.name.length > 16 ? tenant.name.substring(0, 15) + '.' : tenant.name
+    const plan = (tenant.subscription_tier || '-').substring(0, 9)
+    const statusMap: Record<string, string> = {
+      active: 'Active',
+      suspended: 'Suspended',
+      inactive: 'Inactive',
+      archived: 'Archived',
+    }
+    const status = statusMap[tenant.status] || tenant.status
+
+    lines.push(
+      pad(num, 3) +
+      pad(name, 18) +
+      pad(plan, 10) +
+      pad(status, 11, 'right')
+    )
+
+    // Subdomain on second line
+    lines.push('   ' + tenant.subdomain)
+
+    if (index < tenants.length - 1) {
+      lines.push(separator('.'))
+    }
+  })
+
+  // Footer
+  lines.push(separator('='))
+  lines.push(CMD.ALIGN_CENTER)
+  lines.push(`Printed: ${new Date().toLocaleString()}`)
+  lines.push('HSA System - Admin Dashboard')
+  lines.push(CMD.FEED_3)
+  lines.push(CMD.PARTIAL_CUT)
+
+  return lines
+}
+
+// ─── Arabic Canvas Receipt (Raw Image Mode) ─────────────────────────────────
+
 const STATUS_AR: Record<string, string> = {
   active: 'نشط',
   suspended: 'معلّق',
@@ -169,248 +285,209 @@ const STATUS_AR: Record<string, string> = {
   archived: 'مؤرشف',
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  active: '#16a34a',
-  suspended: '#dc2626',
-  inactive: '#6b7280',
-  archived: '#9333ea',
-}
-
 const TIER_AR: Record<string, string> = {
   free: 'مجاني',
   basic: 'أساسي',
-  premium: 'متقدم',
+  premium: 'مميّز',
   enterprise: 'مؤسسات',
 }
 
-/**
- * Build an HTML receipt for the tenants list, styled for POS80 (80mm ≈ 302px at 203dpi).
- */
-export function formatTenantsHTML(tenants: TenantPrintData[]): string {
-  const now = new Date()
-  const dateStr = now.toLocaleDateString('ar-SA', { year: 'numeric', month: 'short', day: 'numeric' })
-  const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
+// POS80 at 203 DPI ≈ 576 dots printable width
+const IMG_W = 576
+const M = 24 // margin
+const F = '"Segoe UI", Tahoma, Arial, sans-serif'
 
+// ── Canvas drawing helpers ───────────────────────────────────────────────────
+
+function solidLine(ctx: CanvasRenderingContext2D, y: number, w = 2) {
+  ctx.beginPath()
+  ctx.lineWidth = w
+  ctx.setLineDash([])
+  ctx.moveTo(M, y)
+  ctx.lineTo(IMG_W - M, y)
+  ctx.stroke()
+}
+
+function dashedLine(ctx: CanvasRenderingContext2D, y: number) {
+  ctx.beginPath()
+  ctx.lineWidth = 1
+  ctx.setLineDash([6, 4])
+  ctx.moveTo(M, y)
+  ctx.lineTo(IMG_W - M, y)
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
+function doubleLine(ctx: CanvasRenderingContext2D, y: number) {
+  solidLine(ctx, y, 2)
+  solidLine(ctx, y + 4, 2)
+}
+
+// ── Table column positions (RTL: right → left) ─────────────────────────────
+// Columns: #  |  الاسم  |  الخطة  |  الحالة
+const COL_NUM   = IMG_W - M          // # (right edge)
+const COL_NAME  = IMG_W - M - 44     // الاسم
+const COL_PLAN  = 200                // الخطة (center area)
+const COL_STATE = M                  // الحالة (left edge)
+
+/**
+ * Render the tenants receipt to a base64 PNG using Canvas.
+ * Table layout with 4 columns: #, الاسم, الخطة, الحالة.
+ * Big bold Arabic text for maximum readability on thermal paper.
+ */
+export async function renderReceiptToImage(tenants: TenantPrintData[]): Promise<string> {
+  const canvas = document.createElement('canvas')
+  canvas.width = IMG_W
+  canvas.height = 400 + tenants.length * 80 // trimmed later
+  const ctx = canvas.getContext('2d')!
+
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#000000'
+
+  let y = 32
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  HEADER
+  // ══════════════════════════════════════════════════════════════════════════
+  doubleLine(ctx, y)
+  y += 28
+
+  ctx.textAlign = 'center'
+  ctx.font = `bold 32px ${F}`
+  ctx.fillText('HSA Admin', IMG_W / 2, y)
+  y += 40
+
+  ctx.direction = 'rtl'
+  ctx.font = `bold 26px ${F}`
+  ctx.fillText('تقرير المستأجرين', IMG_W / 2, y)
+  y += 34
+
+  ctx.font = `bold 18px ${F}`
+  const dateStr = new Date().toLocaleString('ar-SA', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  ctx.fillText(dateStr, IMG_W / 2, y)
+  y += 22
+
+  doubleLine(ctx, y)
+  y += 28
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  SUMMARY — single bold line
+  // ══════════════════════════════════════════════════════════════════════════
   const activeCount = tenants.filter(t => t.status === 'active').length
-  const suspendedCount = tenants.filter(t => t.status === 'suspended').length
+  const suspCount = tenants.filter(t => t.status === 'suspended').length
 
-  const rows = tenants.map((t, i) => {
-    const statusAr = STATUS_AR[t.status] || t.status
-    const statusColor = STATUS_COLORS[t.status] || '#374151'
-    const tierAr = TIER_AR[t.subscription_tier] || t.subscription_tier || '-'
+  ctx.textAlign = 'center'
+  ctx.direction = 'rtl'
+  ctx.font = `bold 20px ${F}`
+  ctx.fillText(
+    `الإجمالي: ${tenants.length}    |    نشط: ${activeCount}    |    معلّق: ${suspCount}`,
+    IMG_W / 2, y,
+  )
+  y += 22
 
-    return `
-      <tr style="border-bottom: 1px dashed #d1d5db;">
-        <td style="padding: 4px 2px; text-align: center; color: #6b7280; font-size: 11px;">${i + 1}</td>
-        <td style="padding: 4px 4px;">
-          <div style="font-weight: 600; font-size: 12px; margin-bottom: 1px;">${escapeHtml(t.name)}</div>
-          <div style="font-size: 10px; color: #9ca3af; direction: ltr; text-align: right;">${escapeHtml(t.subdomain)}</div>
-        </td>
-        <td style="padding: 4px 2px; text-align: center; font-size: 11px;">${tierAr}</td>
-        <td style="padding: 4px 2px; text-align: center;">
-          <span style="font-size: 10px; font-weight: 600; color: ${statusColor};">${statusAr}</span>
-        </td>
-      </tr>`
-  }).join('')
+  doubleLine(ctx, y)
+  y += 24
 
-  return `<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-  <meta charset="UTF-8">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-      width: 365px;
-      color: #1f2937;
-      direction: rtl;
-      padding: 8px;
-    }
-    .header {
-      text-align: center;
-      padding-bottom: 8px;
-      border-bottom: 2px solid #000;
-      margin-bottom: 6px;
-    }
-    .header h1 {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
-    .header h2 {
-      font-size: 13px;
-      font-weight: 600;
-      color: #4b5563;
-    }
-    .header .date {
-      font-size: 10px;
-      color: #6b7280;
-      margin-top: 3px;
-    }
-    .summary {
-      display: flex;
-      justify-content: space-around;
-      padding: 6px 0;
-      border-bottom: 1px solid #000;
-      margin-bottom: 4px;
-      font-size: 11px;
-    }
-    .summary .item {
-      text-align: center;
-    }
-    .summary .num {
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .summary .label {
-      font-size: 9px;
-      color: #6b7280;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    thead th {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 4px 2px;
-      border-bottom: 1px solid #000;
-      color: #374151;
-    }
-    .footer {
-      text-align: center;
-      border-top: 2px solid #000;
-      padding-top: 6px;
-      margin-top: 6px;
-      font-size: 10px;
-      color: #6b7280;
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>HSA Admin</h1>
-    <h2>تقرير المستأجرين</h2>
-    <div class="date">${dateStr} - ${timeStr}</div>
-  </div>
+  // ══════════════════════════════════════════════════════════════════════════
+  //  TABLE HEADER
+  // ══════════════════════════════════════════════════════════════════════════
+  ctx.direction = 'rtl'
+  ctx.font = `bold 20px ${F}`
+  ctx.fillStyle = '#000000'
 
-  <div class="summary">
-    <div class="item">
-      <div class="num">${tenants.length}</div>
-      <div class="label">الإجمالي</div>
-    </div>
-    <div class="item">
-      <div class="num" style="color: #16a34a;">${activeCount}</div>
-      <div class="label">نشط</div>
-    </div>
-    <div class="item">
-      <div class="num" style="color: #dc2626;">${suspendedCount}</div>
-      <div class="label">معلّق</div>
-    </div>
-  </div>
+  ctx.textAlign = 'right'
+  ctx.fillText('#', COL_NUM, y)
+  ctx.fillText('الاسم', COL_NAME, y)
 
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 24px;">#</th>
-        <th style="text-align: right;">الاسم</th>
-        <th style="width: 54px;">الباقة</th>
-        <th style="width: 48px;">الحالة</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
-  </table>
+  ctx.textAlign = 'center'
+  ctx.fillText('الخطة', COL_PLAN, y)
 
-  <div class="footer">
-    <div>طُبع: ${now.toLocaleString('ar-SA')}</div>
-    <div style="margin-top: 2px;">HSA System - لوحة التحكم</div>
-  </div>
-</body>
-</html>`
-}
+  ctx.textAlign = 'left'
+  ctx.fillText('الحالة', COL_STATE, y)
+  y += 8
 
-/**
- * Escape HTML special characters.
- */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
+  solidLine(ctx, y, 2)
+  y += 22
 
-/**
- * Render HTML string to a base64 PNG using html2canvas.
- * Creates an off-screen div, renders the HTML, captures with html2canvas.
- */
-async function htmlToBase64Image(html: string, width: number = 365): Promise<string> {
-  const html2canvas = (await import('html2canvas')).default
+  // ══════════════════════════════════════════════════════════════════════════
+  //  TABLE ROWS
+  // ══════════════════════════════════════════════════════════════════════════
+  ctx.font = `bold 19px ${F}`
+  tenants.forEach((t, i) => {
+    ctx.fillStyle = '#000000'
+    ctx.direction = 'rtl'
 
-  // Create off-screen container
-  const container = document.createElement('div')
-  container.style.cssText = `
-    position: fixed; left: -9999px; top: -9999px;
-    width: ${width}px; background: #fff;
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-  `
-  container.innerHTML = html
+    // # column
+    ctx.textAlign = 'right'
+    ctx.fillText(`${i + 1}`, COL_NUM, y)
 
-  // Strip <html>, <head>, <body> wrappers — html2canvas needs a plain DOM node
-  // The HTML we generate has inline styles, so we extract just the <body> content
-  const parser = new DOMParser()
-  const doc = parser.parseFromString(html, 'text/html')
-  container.innerHTML = ''
+    // Name — truncate if needed
+    const name = t.name.length > 14 ? t.name.substring(0, 13) + '…' : t.name
+    ctx.fillText(name, COL_NAME, y)
 
-  // Copy styles into container
-  const styles = doc.querySelectorAll('style')
-  styles.forEach(s => {
-    const style = document.createElement('style')
-    style.textContent = s.textContent
-    container.appendChild(style)
+    // Plan (Arabic)
+    const plan = TIER_AR[(t.subscription_tier || '').toLowerCase()] || t.subscription_tier || '-'
+    ctx.textAlign = 'center'
+    ctx.fillText(plan, COL_PLAN, y)
+
+    // Status (Arabic)
+    const status = STATUS_AR[t.status] || t.status
+    ctx.textAlign = 'left'
+    ctx.fillText(status, COL_STATE, y)
+
+    y += 10
+    dashedLine(ctx, y)
+    y += 24
   })
 
-  // Copy body content and attributes
-  const bodyContent = doc.body.innerHTML
-  const bodyDir = doc.body.parentElement?.getAttribute('dir') || doc.body.getAttribute('dir') || 'rtl'
-  const bodyLang = doc.body.parentElement?.getAttribute('lang') || doc.body.getAttribute('lang') || 'ar'
-  const wrapper = document.createElement('div')
-  wrapper.setAttribute('dir', bodyDir)
-  wrapper.setAttribute('lang', bodyLang)
-  wrapper.style.cssText = `
-    width: ${width}px; background: #fff; padding: 8px;
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-    color: #1f2937; direction: rtl;
-  `
-  wrapper.innerHTML = bodyContent
-  container.appendChild(wrapper)
+  // ══════════════════════════════════════════════════════════════════════════
+  //  FOOTER
+  // ══════════════════════════════════════════════════════════════════════════
+  doubleLine(ctx, y)
+  y += 26
 
-  document.body.appendChild(container)
+  ctx.textAlign = 'center'
+  ctx.direction = 'rtl'
+  ctx.font = `bold 16px ${F}`
+  ctx.fillText(
+    `طُبع بتاريخ: ${new Date().toLocaleString('ar-SA', {
+      year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    })}`,
+    IMG_W / 2, y,
+  )
+  y += 24
+  ctx.font = `bold 18px ${F}`
+  ctx.fillText('HSA System - لوحة الإدارة', IMG_W / 2, y)
+  y += 12
 
-  // Wait for rendering to settle
-  await new Promise(r => setTimeout(r, 300))
+  doubleLine(ctx, y)
+  y += 28
 
-  try {
-    const canvas = await html2canvas(wrapper, {
-      width,
-      backgroundColor: '#ffffff',
-      scale: 1,
-      logging: false,
-      useCORS: true,
-    })
+  // ── Trim canvas to actual content ──
+  const trimmed = document.createElement('canvas')
+  trimmed.width = IMG_W
+  trimmed.height = y
+  const tCtx = trimmed.getContext('2d')!
+  tCtx.fillStyle = '#ffffff'
+  tCtx.fillRect(0, 0, trimmed.width, trimmed.height)
+  tCtx.drawImage(canvas, 0, 0)
 
-    return canvas.toDataURL('image/png')
-  } finally {
-    document.body.removeChild(container)
-  }
+  return trimmed.toDataURL('image/png')
 }
 
 /**
  * Print the tenants list on the default POS80 printer.
- * Renders HTML as an image via html2canvas, then sends as raw ESC/POS raster.
- * Supports Arabic, RTL, and any Unicode text.
+ * Renders receipt as an image via Canvas (Arabic-safe), then sends it as
+ * raw ESC/POS raster data — fast and works on any thermal printer.
+ * Connects to QZ Tray if not already connected.
  */
 export async function printTenantsList(tenants: TenantPrintData[]): Promise<void> {
   // Ensure connection
@@ -424,23 +501,55 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
     throw new Error('No default printer found. Please set a default printer in your system settings.')
   }
 
-  // Build HTML receipt and render to image
-  const html = formatTenantsHTML(tenants)
-  const base64Image = await htmlToBase64Image(html, 365)
+  // Render receipt to PNG in the browser (instant)
+  const imageBase64 = await renderReceiptToImage(tenants)
 
-  // Configure for raw printing
+  // Raw config — no pixel/html overhead
   const config = qz.configs.create(printer)
 
-  // Send image as raw ESC/POS raster
-  const data = [{
-    type: 'raw' as const,
-    format: 'image' as const,
-    data: base64Image,
-    options: {
-      language: 'ESCPOS',
-      dotDensity: 'double',
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any[] = [
+    // Initialize printer (plain string = sent as raw bytes)
+    CMD.INIT,
+    // Print receipt image as ESC/POS raster
+    {
+      type: 'raw',
+      format: 'image',
+      data: imageBase64,
+      options: { language: 'ESCPOS', dotDensity: 'double' },
     },
-  }]
+    // Feed 3 lines + partial cut (plain strings)
+    CMD.FEED_3,
+    CMD.PARTIAL_CUT,
+  ]
+
+  await qz.print(config, data)
+}
+
+/**
+ * Print raw ESC/POS receipt (English-only, no Arabic support).
+ * Use printTenantsList() instead for Arabic-compatible output.
+ */
+export async function printTenantsListRaw(tenants: TenantPrintData[]): Promise<void> {
+  await connectQZ()
+  const qz = await getQZ()
+
+  const printer = await getDefaultPrinter()
+  if (!printer) {
+    throw new Error('No default printer found. Please set a default printer in your system settings.')
+  }
+
+  const receiptLines = formatTenantsReceipt(tenants)
+
+  const config = qz.configs.create(printer, {
+    encoding: 'UTF-8',
+  })
+
+  const data = receiptLines.map((line: string) => ({
+    type: 'raw' as const,
+    format: 'plain' as const,
+    data: line + '\n',
+  }))
 
   await qz.print(config, data)
 }
