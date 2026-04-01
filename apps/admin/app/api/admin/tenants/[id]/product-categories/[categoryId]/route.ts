@@ -11,7 +11,7 @@ const updateCategorySchema = z.object({
     parent_id: z.string().uuid().optional().nullable(),
     icon: z.string().max(50).optional().nullable(),
     color: z.string().max(20).optional().nullable(),
-    image_url: z.string().url().optional().nullable(),
+    image_media_id: z.string().uuid().optional().nullable(),
     display_order: z.number().int().optional(),
     is_featured: z.boolean().optional(),
     is_active: z.boolean().optional(),

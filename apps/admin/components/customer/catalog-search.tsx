@@ -12,7 +12,7 @@ interface SearchResult {
     name_ar: string
     section_name_ar?: string
     category_name_ar?: string
-    thumbnail_url?: string
+    primary_image_url?: string
     fees_text?: string
     price?: number
     currency?: string
@@ -212,9 +212,9 @@ export function CatalogSearch({
                                         onClick={() => handleSelect(item)}
                                     >
                                         <div className="w-10 h-10 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                                            {item.thumbnail_url ? (
+                                            {item.primary_image_url ? (
                                                 <img
-                                                    src={item.thumbnail_url}
+                                                    src={item.primary_image_url}
                                                     alt=""
                                                     className="w-full h-full object-cover"
                                                 />

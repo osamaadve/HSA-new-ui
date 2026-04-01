@@ -15,7 +15,7 @@ interface ServiceItem {
     fees_amount?: number
     duration_text?: string
     duration_hours?: number
-    thumbnail_url?: string
+    primary_image_url?: string
     is_featured?: boolean
 }
 
@@ -140,9 +140,9 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                 className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-end"
                 onClick={onClick}
             >
-                {service.thumbnail_url ? (
+                {service.primary_image_url ? (
                     <img
-                        src={service.thumbnail_url}
+                        src={service.primary_image_url}
                         alt={service.service_name_ar}
                         className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
                     />
@@ -178,10 +178,10 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
             )}
             onClick={onClick}
         >
-            {service.thumbnail_url ? (
+            {service.primary_image_url ? (
                 <div className="relative h-40">
                     <img
-                        src={service.thumbnail_url}
+                        src={service.primary_image_url}
                         alt={service.service_name_ar}
                         className="w-full h-full object-cover"
                     />

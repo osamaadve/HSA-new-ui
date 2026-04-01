@@ -45,10 +45,8 @@ export interface ServiceDetailData {
     duration_hours?: number
     workflow?: { step: number; text: string }[]
     legal_reference?: string
-    thumbnail_url?: string
-    images?: { url: string; alt_ar?: string }[]
-    video_url?: string
-    gallery_enabled?: boolean
+    primary_image_url?: string
+    media?: { id: string; file_path?: string; external_url?: string; source_type: string; file_name: string; mime_type: string; usage_type: string; display_order: number }[]
     is_featured?: boolean
 }
 
@@ -72,10 +70,22 @@ export function ServiceDetail({
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxIndex, setLightboxIndex] = useState(0)
 
-    const allImages = service.images?.length
-        ? service.images
-        : service.thumbnail_url
-        ? [{ url: service.thumbnail_url, alt_ar: service.service_name_ar }]
+    const getMediaUrl = (item: { source_type: string; external_url?: string; file_path?: string }) => {
+        if (item.source_type === 'external_url') return item.external_url || ''
+        if (item.file_path) {
+            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+            return `${supabaseUrl}/storage/v1/object/public/tenant-media/${item.file_path}`
+        }
+        return ''
+    }
+
+    const imageMedia = (service.media || []).filter(m => m.usage_type === 'thumbnail' || m.usage_type === 'gallery')
+    const videoMedia = (service.media || []).find(m => m.usage_type === 'video')
+
+    const allImages = imageMedia.length > 0
+        ? imageMedia.map(m => ({ url: getMediaUrl(m), alt_ar: m.file_name }))
+        : service.primary_image_url
+        ? [{ url: service.primary_image_url, alt_ar: service.service_name_ar }]
         : []
 
     const handleShare = async () => {
@@ -151,7 +161,7 @@ export function ServiceDetail({
             </div>
 
             {/* Media Gallery */}
-            {service.gallery_enabled !== false && allImages.length > 0 && (
+            {allImages.length > 0 && (
                 <div className="space-y-2">
                     {/* Main Image */}
                     <div
@@ -163,14 +173,14 @@ export function ServiceDetail({
                             alt={allImages[0].alt_ar || service.service_name_ar}
                             className="w-full h-full object-cover"
                         />
-                        {service.video_url && (
+                        {videoMedia && (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                                 <Button
                                     size="lg"
                                     className="rounded-full h-16 w-16"
                                     onClick={(e) => {
                                         e.stopPropagation()
-                                        window.open(service.video_url, "_blank")
+                                        window.open(getMediaUrl(videoMedia), "_blank")
                                     }}
                                 >
                                     <Play className="h-8 w-8" />

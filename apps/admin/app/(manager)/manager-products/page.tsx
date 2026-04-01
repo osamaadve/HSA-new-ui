@@ -52,7 +52,7 @@ interface Product {
     price: number | null
     sale_price: number | null
     currency: string
-    thumbnail_url: string | null
+    primary_image_url: string | null
     is_featured: boolean
     is_active: boolean
     stock_quantity: number
@@ -216,13 +216,13 @@ export default function ManagerProductsPage() {
 
     const productColumns: ColumnDef<Product>[] = [
         {
-            accessorKey: "thumbnail_url",
+            accessorKey: "primary_image_url",
             header: "",
             cell: ({ row }) => (
                 <div className="w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center">
-                    {row.original.thumbnail_url ? (
+                    {row.original.primary_image_url ? (
                         <img
-                            src={row.original.thumbnail_url}
+                            src={row.original.primary_image_url}
                             alt={row.original.name_ar}
                             className="w-full h-full object-cover"
                             onError={(e) => {

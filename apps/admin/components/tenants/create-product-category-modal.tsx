@@ -4,7 +4,9 @@ import { useState } from "react"
 import { useForm, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, Star } from "lucide-react"
+import { Loader2, Star, ImageIcon, X } from "lucide-react"
+import { MediaPickerDialog } from "@/components/media/media-picker-dialog"
+import { type MediaFileItem, getPublicUrl } from "@/components/media/media-card"
 
 import {
     Dialog,
@@ -44,7 +46,7 @@ const formSchema = z.object({
     parent_id: z.string().uuid().optional().nullable(),
     icon: z.string().max(50).optional().nullable(),
     color: z.string().max(20).optional().nullable(),
-    image_url: z.string().url().optional().nullable().or(z.literal("")),
+    image_media_id: z.string().uuid().optional().nullable(),
     display_order: z.coerce.number().int().default(0),
     is_featured: z.boolean().default(false),
     is_active: z.boolean().default(true),
@@ -74,6 +76,10 @@ export function CreateProductCategoryModal({
 }: CreateProductCategoryModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
+    const [mediaPickerOpen, setMediaPickerOpen] = useState(false)
+    const [selectedMedia, setSelectedMedia] = useState<MediaFileItem | null>(null)
+
+    const apiBasePath = `/api/admin/tenants/${tenantId}/media`
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema) as Resolver<FormValues>,
@@ -85,7 +91,7 @@ export function CreateProductCategoryModal({
             parent_id: null,
             icon: "",
             color: "#3b82f6",
-            image_url: "",
+            image_media_id: null,
             display_order: 0,
             is_featured: false,
             is_active: true,
@@ -98,7 +104,7 @@ export function CreateProductCategoryModal({
 
             const payload = {
                 ...values,
-                image_url: values.image_url || null,
+                image_media_id: values.image_media_id || null,
             }
 
             const response = await fetch(`/api/admin/tenants/${tenantId}/product-categories`, {
@@ -266,30 +272,62 @@ export function CreateProductCategoryModal({
 
                         <FormField
                             control={form.control}
-                            name="image_url"
+                            name="image_media_id"
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>صورة الفئة</FormLabel>
                                     <FormControl>
-                                        <div className="flex gap-2">
-                                            <Input
-                                                placeholder="https://example.com/image.jpg"
-                                                {...field}
-                                                value={field.value || ""}
-                                            />
-                                            {field.value && (
-                                                <img
-                                                    src={field.value}
-                                                    alt="Preview"
-                                                    className="h-10 w-10 rounded object-cover"
-                                                    onError={(e) => (e.currentTarget.style.display = 'none')}
-                                                />
+                                        <div className="flex items-center gap-3">
+                                            {selectedMedia ? (
+                                                <div className="relative h-16 w-16 overflow-hidden rounded-lg border">
+                                                    <img
+                                                        src={selectedMedia.source_type === 'external_url' ? (selectedMedia.external_url || '') : selectedMedia.file_path ? getPublicUrl(selectedMedia.file_path) : ''}
+                                                        alt={selectedMedia.alt_text_ar || selectedMedia.original_file_name}
+                                                        className="h-full w-full object-cover"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedMedia(null)
+                                                            field.onChange(null)
+                                                        }}
+                                                        className="absolute -end-1 -top-1 rounded-full bg-destructive p-0.5 text-destructive-foreground shadow-sm"
+                                                    >
+                                                        <X className="h-3 w-3" />
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed">
+                                                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                                                </div>
                                             )}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => setMediaPickerOpen(true)}
+                                            >
+                                                {selectedMedia ? "تغيير الصورة" : "اختيار صورة"}
+                                            </Button>
                                         </div>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
+                        />
+
+                        <MediaPickerDialog
+                            open={mediaPickerOpen}
+                            onOpenChange={setMediaPickerOpen}
+                            apiBasePath={apiBasePath}
+                            fileTypeFilter="image"
+                            maxSelect={1}
+                            onSelect={(files) => {
+                                if (files.length > 0) {
+                                    setSelectedMedia(files[0])
+                                    form.setValue('image_media_id', files[0].id)
+                                }
+                            }}
                         />
 
                         <FormField

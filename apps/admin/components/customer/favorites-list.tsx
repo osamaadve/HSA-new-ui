@@ -23,7 +23,7 @@ interface FavoriteItem {
     item_type: "service" | "product"
     item_id: string
     item_name_ar: string
-    item_thumbnail_url?: string
+    item_primary_image_url?: string
     section_name_ar?: string
     category_name_ar?: string
     price?: number
@@ -157,9 +157,9 @@ export function FavoritesList({
                                 className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                                    {item.item_thumbnail_url ? (
+                                    {item.item_primary_image_url ? (
                                         <img
-                                            src={item.item_thumbnail_url}
+                                            src={item.item_primary_image_url}
                                             alt={item.item_name_ar}
                                             className="w-full h-full object-cover"
                                         />
@@ -224,9 +224,9 @@ export function FavoritesList({
                                 className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors"
                             >
                                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                                    {item.item_thumbnail_url ? (
+                                    {item.item_primary_image_url ? (
                                         <img
-                                            src={item.item_thumbnail_url}
+                                            src={item.item_primary_image_url}
                                             alt={item.item_name_ar}
                                             className="w-full h-full object-cover"
                                         />

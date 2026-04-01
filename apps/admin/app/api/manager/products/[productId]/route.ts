@@ -21,13 +21,6 @@ const updateProductSchema = z.object({
     price: z.number().positive().optional().nullable(),
     sale_price: z.number().positive().optional().nullable(),
     currency: z.string().max(3).optional(),
-    thumbnail_url: z.string().url().optional().nullable(),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        order: z.number().optional()
-    })).optional(),
-    video_url: z.string().url().optional().nullable(),
     sku: z.string().max(50).optional().nullable(),
     stock_quantity: z.number().int().optional(),
     track_inventory: z.boolean().optional(),

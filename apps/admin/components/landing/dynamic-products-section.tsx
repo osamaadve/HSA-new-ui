@@ -14,7 +14,7 @@ interface ProductItem {
     price?: number
     sale_price?: number
     currency?: string
-    thumbnail_url?: string
+    primary_image_url?: string
     stock_quantity?: number
     is_featured?: boolean
 }
@@ -161,9 +161,9 @@ function ProductCard({
                 className="flex items-center gap-4 p-4 rounded-lg bg-background hover:shadow-card-soft transition-shadow cursor-pointer text-end"
                 onClick={onClick}
             >
-                {product.thumbnail_url ? (
+                {product.primary_image_url ? (
                     <img
-                        src={product.thumbnail_url}
+                        src={product.primary_image_url}
                         alt={product.name_ar}
                         className="w-20 h-20 rounded-lg object-cover flex-shrink-0"
                     />
@@ -217,9 +217,9 @@ function ProductCard({
             )}
         >
             <div className="relative cursor-pointer" onClick={onClick}>
-                {product.thumbnail_url ? (
+                {product.primary_image_url ? (
                     <img
-                        src={product.thumbnail_url}
+                        src={product.primary_image_url}
                         alt={product.name_ar}
                         className="w-full h-48 object-cover"
                     />

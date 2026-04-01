@@ -24,6 +24,7 @@ import {
     Key,
     Clock,
     Bell,
+    ImageIcon,
     LucideIcon,
 } from "lucide-react"
 
@@ -80,6 +81,7 @@ export const TENANT_SETTINGS_CATEGORIES: TenantSettingsCategory[] = [
             { id: "services", label: "كتالوج الخدمات", icon: FolderTree, permission: "tenant_settings.categories" },
             { id: "products", label: "المنتجات", icon: Package, permission: "tenant_settings.products" },
             { id: "knowledge", label: "قاعدة المعرفة", icon: BookOpen, permission: "tenant_settings.knowledge_base" },
+            { id: "media", label: "الوسائط", icon: ImageIcon, permission: "tenant_settings.media" },
             { id: "landing-page", label: "الموقع الإلكتروني", icon: Globe, permission: "tenant_settings.landing_pages" },
         ],
     },

@@ -40,9 +40,8 @@ export interface ProductDetailData {
     price?: number
     sale_price?: number
     currency?: string
-    thumbnail_url?: string
-    images?: { url: string; alt_ar?: string }[]
-    video_url?: string
+    primary_image_url?: string
+    media?: { id: string; file_path?: string; external_url?: string; source_type: string; file_name: string; mime_type: string; usage_type: string; display_order: number }[]
     sku?: string
     stock_quantity?: number
     track_inventory?: boolean
@@ -83,10 +82,22 @@ export function ProductDetail({
         ? Math.round(((product.price! - product.sale_price!) / product.price!) * 100)
         : 0
 
-    const allImages = product.images?.length
-        ? product.images
-        : product.thumbnail_url
-        ? [{ url: product.thumbnail_url, alt_ar: product.name_ar }]
+    const getMediaUrl = (item: { source_type: string; external_url?: string; file_path?: string }) => {
+        if (item.source_type === 'external_url') return item.external_url || ''
+        if (item.file_path) {
+            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+            return `${supabaseUrl}/storage/v1/object/public/tenant-media/${item.file_path}`
+        }
+        return ''
+    }
+
+    const imageMedia = (product.media || []).filter(m => m.usage_type === 'thumbnail' || m.usage_type === 'gallery')
+    const videoMedia = (product.media || []).find(m => m.usage_type === 'video')
+
+    const allImages = imageMedia.length > 0
+        ? imageMedia.map(m => ({ url: getMediaUrl(m), alt_ar: m.file_name }))
+        : product.primary_image_url
+        ? [{ url: product.primary_image_url, alt_ar: product.name_ar }]
         : []
 
     const handleShare = async () => {
@@ -198,14 +209,14 @@ export function ProductDetail({
                             alt={allImages[selectedImageIndex].alt_ar || product.name_ar}
                             className="w-full h-full object-contain"
                         />
-                        {product.video_url && selectedImageIndex === 0 && (
+                        {videoMedia && selectedImageIndex === 0 && (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                                 <Button
                                     size="lg"
                                     className="rounded-full h-16 w-16"
                                     onClick={(e) => {
                                         e.stopPropagation()
-                                        window.open(product.video_url, "_blank")
+                                        window.open(getMediaUrl(videoMedia), "_blank")
                                     }}
                                 >
                                     <Play className="h-8 w-8" />

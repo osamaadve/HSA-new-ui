@@ -15,7 +15,7 @@ export interface ServiceCardData {
     fees_text?: string
     fees_amount?: number
     duration_text?: string
-    thumbnail_url?: string
+    primary_image_url?: string
     is_featured?: boolean
     icon?: string
 }
@@ -48,9 +48,9 @@ export function ServiceCard({
             >
                 <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                        {service.thumbnail_url ? (
+                        {service.primary_image_url ? (
                             <img
-                                src={service.thumbnail_url}
+                                src={service.primary_image_url}
                                 alt={service.service_name_ar}
                                 className="w-full h-full object-cover"
                             />
@@ -84,9 +84,9 @@ export function ServiceCard({
             >
                 <div className="flex gap-4">
                     <div className="w-24 h-24 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                        {service.thumbnail_url ? (
+                        {service.primary_image_url ? (
                             <img
-                                src={service.thumbnail_url}
+                                src={service.primary_image_url}
                                 alt={service.service_name_ar}
                                 className="w-full h-full object-cover"
                             />
@@ -163,9 +163,9 @@ export function ServiceCard({
         >
             {/* Thumbnail */}
             <div className="relative h-36 mb-3 rounded-lg overflow-hidden bg-muted">
-                {service.thumbnail_url ? (
+                {service.primary_image_url ? (
                     <img
-                        src={service.thumbnail_url}
+                        src={service.primary_image_url}
                         alt={service.service_name_ar}
                         className="w-full h-full object-cover"
                     />
