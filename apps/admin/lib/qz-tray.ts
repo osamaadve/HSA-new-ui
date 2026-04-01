@@ -343,99 +343,73 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Render HTML string to a base64 PNG image using a hidden iframe + canvas.
- * This runs entirely in the browser and supports Arabic/RTL text.
+ * Render HTML string to a base64 PNG using html2canvas.
+ * Creates an off-screen div, renders the HTML, captures with html2canvas.
  */
 async function htmlToBase64Image(html: string, width: number = 384): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement('iframe')
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;'
-    iframe.width = String(width)
-    document.body.appendChild(iframe)
+  const html2canvas = (await import('html2canvas')).default
 
-    const cleanup = () => {
-      try { document.body.removeChild(iframe) } catch { /* noop */ }
-    }
+  // Create off-screen container
+  const container = document.createElement('div')
+  container.style.cssText = `
+    position: fixed; left: -9999px; top: -9999px;
+    width: ${width}px; background: #fff;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  `
+  container.innerHTML = html
 
-    // Timeout safety
-    const timeout = setTimeout(() => {
-      cleanup()
-      reject(new Error('HTML to image render timed out'))
-    }, 10000)
+  // Strip <html>, <head>, <body> wrappers — html2canvas needs a plain DOM node
+  // The HTML we generate has inline styles, so we extract just the <body> content
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(html, 'text/html')
+  container.innerHTML = ''
 
-    iframe.onload = async () => {
-      try {
-        const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document
-        if (!iframeDoc) throw new Error('Cannot access iframe document')
-
-        // Wait for fonts/rendering to settle
-        await new Promise(r => setTimeout(r, 500))
-
-        const body = iframeDoc.body
-        const scrollHeight = body.scrollHeight
-        const scrollWidth = width
-
-        // Use html2canvas-style approach: draw to canvas via SVG foreignObject
-        const svgData = `
-          <svg xmlns="http://www.w3.org/2000/svg" width="${scrollWidth}" height="${scrollHeight}">
-            <foreignObject width="100%" height="100%">
-              ${new XMLSerializer().serializeToString(iframeDoc.documentElement)}
-            </foreignObject>
-          </svg>`
-
-        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' })
-        const url = URL.createObjectURL(svgBlob)
-
-        const img = new Image()
-        img.onload = () => {
-          const canvas = document.createElement('canvas')
-          canvas.width = scrollWidth
-          canvas.height = scrollHeight
-
-          const ctx = canvas.getContext('2d')!
-          // White background (thermal printers invert otherwise)
-          ctx.fillStyle = '#ffffff'
-          ctx.fillRect(0, 0, canvas.width, canvas.height)
-          ctx.drawImage(img, 0, 0)
-
-          URL.revokeObjectURL(url)
-          clearTimeout(timeout)
-          cleanup()
-
-          const base64 = canvas.toDataURL('image/png')
-          resolve(base64)
-        }
-        img.onerror = () => {
-          URL.revokeObjectURL(url)
-          clearTimeout(timeout)
-          cleanup()
-          reject(new Error('Failed to render SVG to image'))
-        }
-        img.src = url
-      } catch (err) {
-        clearTimeout(timeout)
-        cleanup()
-        reject(err)
-      }
-    }
-
-    // Write HTML content into iframe
-    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document
-    if (iframeDoc) {
-      iframeDoc.open()
-      iframeDoc.write(html)
-      iframeDoc.close()
-    } else {
-      clearTimeout(timeout)
-      cleanup()
-      reject(new Error('Cannot write to iframe'))
-    }
+  // Copy styles into container
+  const styles = doc.querySelectorAll('style')
+  styles.forEach(s => {
+    const style = document.createElement('style')
+    style.textContent = s.textContent
+    container.appendChild(style)
   })
+
+  // Copy body content and attributes
+  const bodyContent = doc.body.innerHTML
+  const bodyDir = doc.body.parentElement?.getAttribute('dir') || doc.body.getAttribute('dir') || 'rtl'
+  const bodyLang = doc.body.parentElement?.getAttribute('lang') || doc.body.getAttribute('lang') || 'ar'
+  const wrapper = document.createElement('div')
+  wrapper.setAttribute('dir', bodyDir)
+  wrapper.setAttribute('lang', bodyLang)
+  wrapper.style.cssText = `
+    width: ${width}px; background: #fff; padding: 8px;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    color: #1f2937; direction: rtl;
+  `
+  wrapper.innerHTML = bodyContent
+  container.appendChild(wrapper)
+
+  document.body.appendChild(container)
+
+  // Wait for rendering to settle
+  await new Promise(r => setTimeout(r, 300))
+
+  try {
+    const canvas = await html2canvas(wrapper, {
+      width,
+      backgroundColor: '#ffffff',
+      scale: 2, // Higher resolution for thermal printing
+      logging: false,
+      useCORS: true,
+    })
+
+    return canvas.toDataURL('image/png')
+  } finally {
+    document.body.removeChild(container)
+  }
 }
 
 /**
  * Print the tenants list on the default POS80 printer.
- * Renders HTML as an image in the browser, then sends as raw ESC/POS raster data.
+ * Renders HTML as an image via html2canvas, then sends as raw ESC/POS raster.
  * Supports Arabic, RTL, and any Unicode text.
  */
 export async function printTenantsList(tenants: TenantPrintData[]): Promise<void> {
