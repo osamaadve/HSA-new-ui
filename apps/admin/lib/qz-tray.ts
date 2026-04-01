@@ -341,6 +341,9 @@ export async function renderReceiptToImage(tenants: TenantPrintData[]): Promise<
   canvas.height = 400 + tenants.length * 80 // trimmed later
   const ctx = canvas.getContext('2d')!
 
+  // Disable anti-aliasing — produces crisper edges for thermal printing
+  ctx.imageSmoothingEnabled = false
+
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.fillStyle = '#000000'
@@ -476,9 +479,27 @@ export async function renderReceiptToImage(tenants: TenantPrintData[]): Promise<
   trimmed.width = IMG_W
   trimmed.height = y
   const tCtx = trimmed.getContext('2d')!
+  tCtx.imageSmoothingEnabled = false
   tCtx.fillStyle = '#ffffff'
   tCtx.fillRect(0, 0, trimmed.width, trimmed.height)
   tCtx.drawImage(canvas, 0, 0)
+
+  // ── Convert to 1-bit monochrome ──
+  // Thermal printers are binary (black/white). Anti-aliased gray pixels
+  // look fuzzy on paper and bloat the PNG. Thresholding to pure B&W
+  // produces razor-sharp text and ~5-8× smaller file = faster transfer.
+  const imgData = tCtx.getImageData(0, 0, trimmed.width, trimmed.height)
+  const pixels = imgData.data
+  for (let p = 0; p < pixels.length; p += 4) {
+    // Luminance from RGB
+    const lum = pixels[p] * 0.299 + pixels[p + 1] * 0.587 + pixels[p + 2] * 0.114
+    const bw = lum > 160 ? 255 : 0 // threshold — 160 keeps bold text solid
+    pixels[p] = bw
+    pixels[p + 1] = bw
+    pixels[p + 2] = bw
+    // alpha stays 255
+  }
+  tCtx.putImageData(imgData, 0, 0)
 
   return trimmed.toDataURL('image/png')
 }
@@ -489,7 +510,17 @@ export async function renderReceiptToImage(tenants: TenantPrintData[]): Promise<
  * raw ESC/POS raster data — fast and works on any thermal printer.
  * Connects to QZ Tray if not already connected.
  */
-export async function printTenantsList(tenants: TenantPrintData[]): Promise<void> {
+interface PrintOptions {
+  /** 'double' = high quality (default), 'single' = faster printing */
+  quality?: 'double' | 'single'
+}
+
+export async function printTenantsList(
+  tenants: TenantPrintData[],
+  opts: PrintOptions = {},
+): Promise<void> {
+  const { quality = 'double' } = opts
+
   // Ensure connection
   await connectQZ()
 
@@ -501,7 +532,7 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
     throw new Error('No default printer found. Please set a default printer in your system settings.')
   }
 
-  // Render receipt to PNG in the browser (instant)
+  // Render receipt to monochrome PNG in the browser (instant)
   const imageBase64 = await renderReceiptToImage(tenants)
 
   // Raw config — no pixel/html overhead
@@ -516,7 +547,7 @@ export async function printTenantsList(tenants: TenantPrintData[]): Promise<void
       type: 'raw',
       format: 'image',
       data: imageBase64,
-      options: { language: 'ESCPOS', dotDensity: 'double' },
+      options: { language: 'ESCPOS', dotDensity: quality },
     },
     // Feed 3 lines + partial cut (plain strings)
     CMD.FEED_3,
