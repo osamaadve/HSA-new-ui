@@ -9,6 +9,7 @@ import {
   X,
   Save,
   SearchX,
+  Printer,
 } from 'lucide-react'
 
 import { StatCard } from '@/components/ui/card'
@@ -29,6 +30,7 @@ import { Tenant } from '@/lib/types/tenant'
 import { TenantsTable } from '@/components/tenants/tenants-table'
 import { TemplateSelector } from '@/components/tenants/template-selector'
 import { AdminPermissionButton } from '@/components/auth/admin-permission-button'
+import { printTenantsList } from '@/lib/qz-tray'
 
 interface TenantsContentProps {
   initialTenants: Tenant[]
@@ -58,6 +60,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
   const [initialLoading, setInitialLoading] = useState(!initialTenants.length)
   const [isCreating, setIsCreating] = useState(false)
   const [fetchError, setFetchError] = useState(false)
+  const [isPrinting, setIsPrinting] = useState(false)
 
   // Load dynamic tier list
   useEffect(() => {
@@ -387,6 +390,46 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              className="shadow-sm hover:bg-muted"
+              disabled={isPrinting || tenants.length === 0}
+              onClick={async () => {
+                try {
+                  setIsPrinting(true)
+                  await printTenantsList(
+                    tenants.map((t) => ({
+                      name: t.name,
+                      subdomain: t.subdomain,
+                      status: String(t.status),
+                      subscription_tier: String(t.subscription_tier || ''),
+                      user_count: t.user_count,
+                      created_at: t.created_at,
+                    }))
+                  )
+                  toast({
+                    title: 'تمت الطباعة',
+                    description: 'تم إرسال تقرير المستأجرين إلى الطابعة بنجاح',
+                    variant: 'success',
+                  })
+                } catch (error: unknown) {
+                  console.error('Print error:', error)
+                  toast({
+                    title: 'خطأ في الطباعة',
+                    description:
+                      error instanceof Error
+                        ? error.message
+                        : 'فشل في الطباعة. تأكد من تشغيل QZ Tray وتوصيل الطابعة.',
+                    variant: 'destructive',
+                  })
+                } finally {
+                  setIsPrinting(false)
+                }
+              }}
+            >
+              <Printer className={`h-4 w-4 ms-2 text-muted-foreground ${isPrinting ? 'animate-pulse' : ''}`} />
+              {isPrinting ? 'جاري الطباعة...' : 'طباعة القائمة'}
+            </Button>
             <Button variant="outline" className="shadow-sm hover:bg-muted" onClick={fetchTenants} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ms-2 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
               تحديث البيانات

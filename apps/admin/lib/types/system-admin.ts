@@ -117,6 +117,8 @@ export interface AdminPermissions {
   'tenant_settings.priorities': boolean
   'tenant_settings.priorities_delete': boolean
   'tenant_settings.business_settings': boolean
+  'tenant_settings.media': boolean
+  'tenant_settings.media_delete': boolean
   'tenant_settings.escalations': boolean
   // AI Settings (Per-Tenant)
   'tenant_settings.ai_limits': boolean
@@ -281,6 +283,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.districts': true, 'tenant_settings.districts_delete': true,
       'tenant_settings.priorities': true, 'tenant_settings.priorities_delete': true,
       'tenant_settings.business_settings': true,
+      'tenant_settings.media': true, 'tenant_settings.media_delete': true,
       'tenant_settings.escalations': true,
       'tenant_settings.ai_limits': true, 'tenant_settings.ai_limits_edit': true,
       'tenant_settings.ai_channels': true, 'tenant_settings.ai_channels_edit': true,
@@ -317,6 +320,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.districts': true, 'tenant_settings.districts_delete': false,
       'tenant_settings.priorities': true, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': true,
+      'tenant_settings.media': true, 'tenant_settings.media_delete': false,
       'tenant_settings.escalations': false,
       'tenant_settings.ai_limits': true, 'tenant_settings.ai_limits_edit': false,
       'tenant_settings.ai_channels': true, 'tenant_settings.ai_channels_edit': false,
@@ -353,6 +357,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.districts': false, 'tenant_settings.districts_delete': false,
       'tenant_settings.priorities': false, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': false,
+      'tenant_settings.media': false, 'tenant_settings.media_delete': false,
       'tenant_settings.escalations': false,
       'tenant_settings.ai_limits': false, 'tenant_settings.ai_limits_edit': false,
       'tenant_settings.ai_channels': false, 'tenant_settings.ai_channels_edit': false,
@@ -389,6 +394,7 @@ export const PERMISSION_PRESETS: PermissionPreset[] = [
       'tenant_settings.districts': false, 'tenant_settings.districts_delete': false,
       'tenant_settings.priorities': false, 'tenant_settings.priorities_delete': false,
       'tenant_settings.business_settings': false,
+      'tenant_settings.media': false, 'tenant_settings.media_delete': false,
       'tenant_settings.escalations': false,
       'tenant_settings.ai_limits': false, 'tenant_settings.ai_limits_edit': false,
       'tenant_settings.ai_channels': false, 'tenant_settings.ai_channels_edit': false,
@@ -477,6 +483,8 @@ export const PERMISSION_LABELS: Record<string, { en: string; ar: string; descrip
   'tenant_settings.priorities': { en: 'Priorities Settings', ar: 'إعدادات الأولويات', description: 'Manage ticket priorities in tenant', category: 'tenant_settings' },
   'tenant_settings.priorities_delete': { en: 'Delete Priorities', ar: 'حذف الأولويات', description: 'Delete ticket priorities', category: 'tenant_settings' },
   'tenant_settings.business_settings': { en: 'Business Settings Tab', ar: 'تبويب إعدادات العمل', description: 'Access business settings (holidays, working hours)', category: 'tenant_settings' },
+  'tenant_settings.media': { en: 'Media Tab', ar: 'تبويب الوسائط', description: 'Access media library in tenant settings', category: 'tenant_settings' },
+  'tenant_settings.media_delete': { en: 'Delete Media', ar: 'حذف الوسائط', description: 'Delete media files from tenant library', category: 'tenant_settings' },
   'tenant_settings.escalations': { en: 'Escalation Rules Tab', ar: 'تبويب قواعد التصعيد', description: 'Access escalation rules in tenant settings', category: 'tenant_settings' },
   // AI Settings (Per-Tenant)
   'tenant_settings.ai_limits': { en: 'AI Limits Tab', ar: 'تبويب حدود الذكاء الاصطناعي', description: 'View AI limits for tenant', category: 'tenant_settings' },

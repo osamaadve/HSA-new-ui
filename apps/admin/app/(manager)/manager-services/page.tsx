@@ -182,13 +182,13 @@ export default function ManagerServicesPage() {
 
     const columns: ColumnDef<ServiceCatalogEntry>[] = [
         {
-            accessorKey: "thumbnail_url",
+            accessorKey: "primary_image_url",
             header: "",
             cell: ({ row }) => (
                 <div className="w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center">
-                    {row.original.thumbnail_url ? (
+                    {row.original.primary_image_url ? (
                         <img
-                            src={row.original.thumbnail_url}
+                            src={row.original.primary_image_url}
                             alt={row.original.service_name_ar}
                             className="w-full h-full object-cover"
                             onError={(e) => {

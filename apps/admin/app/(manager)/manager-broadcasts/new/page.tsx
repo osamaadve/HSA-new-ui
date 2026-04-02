@@ -66,7 +66,7 @@ interface Product {
     price: number | null
     sale_price: number | null
     currency: string
-    thumbnail_url: string | null
+    primary_image_url: string | null
     short_description_ar: string | null
     is_featured: boolean
     category_name?: string
@@ -79,7 +79,7 @@ interface Service {
     fees_text: string | null
     fees_amount: number | null
     duration_text: string | null
-    thumbnail_url: string | null
+    primary_image_url: string | null
     is_featured: boolean
 }
 
@@ -252,7 +252,7 @@ export default function NewBroadcastPage() {
                         price: p.price,
                         sale_price: p.sale_price,
                         currency: p.currency || "SAR",
-                        thumbnail_url: p.thumbnail_url,
+                        primary_image_url: p.primary_image_url,
                         short_description_ar: p.short_description_ar,
                         is_featured: p.is_featured || false,
                     }))
@@ -274,7 +274,7 @@ export default function NewBroadcastPage() {
                         fees_text: s.fees_text,
                         fees_amount: s.fees_amount,
                         duration_text: s.duration_text,
-                        thumbnail_url: s.thumbnail_url,
+                        primary_image_url: s.primary_image_url,
                         is_featured: s.is_featured || false,
                     }))
                     setServices(serviceData)
@@ -884,8 +884,8 @@ export default function NewBroadcastPage() {
                                                             }
                                                         }}
                                                     />
-                                                    {product.thumbnail_url && (
-                                                        <img src={product.thumbnail_url} alt="" className="w-10 h-10 rounded object-cover" />
+                                                    {product.primary_image_url && (
+                                                        <img src={product.primary_image_url} alt="" className="w-10 h-10 rounded object-cover" />
                                                     )}
                                                     <div className="flex-1 min-w-0">
                                                         <p className="font-medium text-sm truncate">{product.name_ar}</p>

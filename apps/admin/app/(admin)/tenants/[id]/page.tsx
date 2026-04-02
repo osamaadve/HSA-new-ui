@@ -51,6 +51,7 @@ const LandingPageTab = lazy(() => import("@/components/tenants/tabs/landing-page
 const DistrictsTab = lazy(() => import("@/components/tenants/tabs/districts-tab").then(m => ({ default: m.DistrictsTab })))
 const ServiceCatalogTab = lazy(() => import("@/components/tenants/tabs/service-catalog-tab").then(m => ({ default: m.ServiceCatalogTab })))
 const ProductsTab = lazy(() => import("@/components/tenants/tabs/products-tab").then(m => ({ default: m.ProductsTab })))
+const MediaTab = lazy(() => import("@/components/tenants/tabs/media-tab").then(m => ({ default: m.MediaTab })))
 
 // Loading skeleton for tab content
 const TabLoadingSkeleton = () => (
@@ -71,7 +72,7 @@ export default function TenantDetailPage() {
     // Edit modal disabled - state removed
     const [activeTab, setActiveTab] = useState<string>("overview")
     const [tierDisplayName, setTierDisplayName] = useState<string>("")
-    const [tierColor, setTierColor] = useState<string>("")
+    const [_tierColor, setTierColor] = useState<string>("")
     
     // Permission-based tab filtering
     const { hasPermission, isLoading: permissionsLoading } = useAdminPermissions()
@@ -414,6 +415,12 @@ export default function TenantDetailPage() {
                 return (
                     <Suspense fallback={<TabLoadingSkeleton />}>
                         <KnowledgeBaseTab tenant={tenant} />
+                    </Suspense>
+                )
+            case "media":
+                return (
+                    <Suspense fallback={<TabLoadingSkeleton />}>
+                        <MediaTab tenant={tenant} />
                     </Suspense>
                 )
             case "landing-page":

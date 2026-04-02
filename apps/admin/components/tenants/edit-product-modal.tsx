@@ -4,7 +4,8 @@ import { useState, useEffect } from "react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, Plus, X, Image, Star, Video, Trash2 } from "lucide-react"
+import { Loader2, Plus, X, Star } from "lucide-react"
+import { MediaAssignmentPanel } from "@/components/media/media-assignment-panel"
 
 import {
     Dialog,
@@ -48,13 +49,6 @@ const formSchema = z.object({
     price: z.coerce.number().positive().optional().nullable(),
     sale_price: z.coerce.number().positive().optional().nullable(),
     currency: z.string().max(3).optional(),
-    thumbnail_url: z.string().url().optional().nullable().or(z.literal("")),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        order: z.coerce.number().optional()
-    })).optional(),
-    video_url: z.string().url().optional().nullable().or(z.literal("")),
     sku: z.string().max(50).optional().nullable(),
     stock_quantity: z.coerce.number().int().optional(),
     track_inventory: z.boolean().optional(),
@@ -81,9 +75,6 @@ interface Product {
     price?: number | null
     sale_price?: number | null
     currency?: string
-    thumbnail_url?: string | null
-    images?: { url: string; alt_ar?: string; order?: number }[]
-    video_url?: string | null
     sku?: string | null
     stock_quantity?: number
     track_inventory?: boolean
@@ -119,6 +110,8 @@ export function EditProductModal({
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
 
+    const apiBasePath = `/api/admin/tenants/${tenantId}/media`
+
     const transformToFormValues = (p: Product): FormValues => ({
         name_ar: p.name_ar,
         name_en: p.name_en || "",
@@ -129,9 +122,6 @@ export function EditProductModal({
         price: p.price,
         sale_price: p.sale_price,
         currency: p.currency || "SAR",
-        thumbnail_url: p.thumbnail_url || "",
-        images: (p.images || []).map((img, idx) => ({ ...img, order: img.order || idx + 1 })),
-        video_url: p.video_url || "",
         sku: p.sku || "",
         stock_quantity: p.stock_quantity || 0,
         track_inventory: p.track_inventory ?? false,
@@ -145,11 +135,6 @@ export function EditProductModal({
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
         defaultValues: transformToFormValues(product),
-    })
-
-    const { fields: imageFields, append: appendImage, remove: removeImage } = useFieldArray({
-        control: form.control,
-        name: "images"
     })
 
     const { fields: tagFields, append: appendTag, remove: removeTag } = useFieldArray({
@@ -173,8 +158,6 @@ export function EditProductModal({
             const payload = {
                 ...values,
                 tags: values.tags?.map(t => t.value).filter(v => v.trim()),
-                thumbnail_url: values.thumbnail_url || null,
-                video_url: values.video_url || null,
             }
 
             const response = await fetch(`/api/admin/tenants/${tenantId}/products/${product.id}`, {
@@ -513,61 +496,11 @@ export function EditProductModal({
                                 </TabsContent>
 
                                 <TabsContent value="media" className="space-y-4">
-                                    <FormField
-                                        control={form.control}
-                                        name="thumbnail_url"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>صورة مصغرة</FormLabel>
-                                                <FormControl>
-                                                    <div className="flex gap-2">
-                                                        <Input {...field} value={field.value || ""} />
-                                                        {field.value && (
-                                                            <img src={field.value} alt="" className="h-10 w-10 rounded object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                                                        )}
-                                                    </div>
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-
-                                    <div>
-                                        <FormLabel className="flex items-center gap-2">
-                                            <Image className="h-4 w-4" />
-                                            معرض الصور
-                                        </FormLabel>
-                                        {imageFields?.map((field, index) => (
-                                            <div key={field.id} className="flex items-center gap-2 mb-2 p-2 border rounded">
-                                                <span className="text-muted-foreground text-sm w-6">{index + 1}</span>
-                                                <Input {...form.register(`images.${index}.url`)} placeholder="رابط الصورة" className="flex-1" />
-                                                <Input {...form.register(`images.${index}.alt_ar`)} placeholder="وصف" className="w-32" />
-                                                <Button type="button" variant="ghost" size="icon" onClick={() => removeImage(index)}>
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            </div>
-                                        ))}
-                                        <Button type="button" variant="outline" size="sm" onClick={() => appendImage({ url: "", alt_ar: "", order: (imageFields?.length || 0) + 1 })}>
-                                            <Plus className="h-4 w-4 ms-2" />
-                                            إضافة صورة
-                                        </Button>
-                                    </div>
-
-                                    <FormField
-                                        control={form.control}
-                                        name="video_url"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel className="flex items-center gap-2">
-                                                    <Video className="h-4 w-4" />
-                                                    رابط الفيديو
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Input {...field} value={field.value || ""} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
+                                    <MediaAssignmentPanel
+                                        entityType="product"
+                                        entityId={product.id}
+                                        apiBasePath={apiBasePath}
+                                        usageTypes={["thumbnail", "gallery", "video"]}
                                     />
                                 </TabsContent>
                             </Tabs>

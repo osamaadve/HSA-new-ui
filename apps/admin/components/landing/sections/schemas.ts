@@ -187,7 +187,7 @@ export const contactContentSchema = z.object({
  */
 export const galleryItemSchema = z.object({
     image_url: z.string().min(1),
-    thumbnail_url: imageUrlSchema,
+    primary_image_url: imageUrlSchema,
     title: z.string().max(100).optional(),
     description: z.string().max(300).optional(),
     alt: z.string().max(200).optional(),

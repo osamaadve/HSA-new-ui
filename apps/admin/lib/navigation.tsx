@@ -29,6 +29,7 @@ import {
   Package,
   FileText,
   FileSpreadsheet,
+  ImageIcon,
 } from "lucide-react"
 import type { NavigationItem } from "@/components/layout/sidebar"
 
@@ -149,6 +150,12 @@ export const supportManagerNavigation: NavigationItem[] = [
     label: "معلومات الشركة",
     href: "/manager-company-profile",
     icon: Building2,
+    status: "new",
+  },
+  {
+    label: "مكتبة الوسائط",
+    href: "/manager-media",
+    icon: ImageIcon,
     status: "new",
   },
   // {

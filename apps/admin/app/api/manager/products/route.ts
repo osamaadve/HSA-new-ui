@@ -20,13 +20,6 @@ const createProductSchema = z.object({
     price: z.number().positive().optional().nullable(),
     sale_price: z.number().positive().optional().nullable(),
     currency: z.string().max(3).default("SAR"),
-    thumbnail_url: z.string().url().optional().nullable(),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        order: z.number().optional()
-    })).optional().default([]),
-    video_url: z.string().url().optional().nullable(),
     sku: z.string().max(50).optional().nullable(),
     stock_quantity: z.number().int().default(0),
     track_inventory: z.boolean().default(false),
@@ -134,9 +127,6 @@ export const POST = withManagerContext(async (request: NextRequest, context) => 
             p_price: validated.price,
             p_sale_price: validated.sale_price,
             p_currency: validated.currency,
-            p_thumbnail_url: validated.thumbnail_url,
-            p_images: validated.images,
-            p_video_url: validated.video_url,
             p_sku: validated.sku,
             p_stock_quantity: validated.stock_quantity,
             p_track_inventory: validated.track_inventory,

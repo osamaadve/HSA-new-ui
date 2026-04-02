@@ -287,6 +287,13 @@ export const routeConfig: RouteConfig[] = [
     redirectTo: '/manager-dashboard'
   },
 
+  {
+    path: '/manager-media',
+    allowedRoles: ['system_admin', 'support_manager'],
+    requiresTenant: true,
+    redirectTo: '/manager-dashboard'
+  },
+
   // ========== AGENT SPECIFIC ROUTES ==========
   {
     path: '/agent-dashboard',

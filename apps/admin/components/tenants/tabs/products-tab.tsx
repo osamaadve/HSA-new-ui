@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { ColumnDef } from "@tanstack/react-table"
 import { 
     Plus, MoreHorizontal, Pencil, Trash2, Filter, Star, 
-    Image, Package, Tag, FolderTree 
+    Package, Tag, FolderTree 
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -53,7 +53,7 @@ interface Product {
     price: number | null
     sale_price: number | null
     currency: string
-    thumbnail_url: string | null
+    primary_image_url: string | null
     is_featured: boolean
     is_active: boolean
     stock_quantity: number
@@ -223,13 +223,13 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
 
     const productColumns: ColumnDef<Product>[] = [
         {
-            accessorKey: "thumbnail_url",
+            accessorKey: "primary_image_url",
             header: "",
             cell: ({ row }) => (
                 <div className="w-10 h-10 rounded overflow-hidden bg-muted flex items-center justify-center">
-                    {row.original.thumbnail_url ? (
+                    {row.original.primary_image_url ? (
                         <img
-                            src={row.original.thumbnail_url}
+                            src={row.original.primary_image_url}
                             alt={row.original.name_ar}
                             className="w-full h-full object-cover"
                             onError={(e) => {
@@ -562,7 +562,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>حذف المنتج</AlertDialogTitle>
                         <AlertDialogDescription>
-                            هل أنت متأكد من حذف "{selectedProduct?.name_ar}"؟ لا يمكن التراجع عن هذا الإجراء.
+                            هل أنت متأكد من حذف &quot;{selectedProduct?.name_ar}&quot;؟ لا يمكن التراجع عن هذا الإجراء.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -579,7 +579,7 @@ export function ProductsTab({ tenant }: ProductsTabProps) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>حذف الفئة</AlertDialogTitle>
                         <AlertDialogDescription>
-                            هل أنت متأكد من حذف "{selectedCategory?.name_ar}"؟ سيتم إلغاء ربط جميع المنتجات المرتبطة بهذه الفئة.
+                            هل أنت متأكد من حذف &quot;{selectedCategory?.name_ar}&quot;؟ سيتم إلغاء ربط جميع المنتجات المرتبطة بهذه الفئة.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

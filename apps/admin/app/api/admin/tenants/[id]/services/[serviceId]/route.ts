@@ -23,22 +23,6 @@ const updateServiceSchema = z.object({
     category_id: z.string().uuid().optional().nullable(),
     display_order: z.number().int().nonnegative().optional().nullable(),
     is_active: z.boolean().optional(),
-    // Media fields for Product & Service Display
-    thumbnail_url: z.preprocess(
-        (v) => (v === '' ? null : v),
-        z.string().url().optional().nullable()
-    ),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        alt_en: z.string().optional(),
-        order: z.number().optional()
-    })).optional(),
-    video_url: z.preprocess(
-        (v) => (v === '' ? null : v),
-        z.string().url().optional().nullable()
-    ),
-    gallery_enabled: z.boolean().optional(),
     is_featured: z.boolean().optional(),
 })
 

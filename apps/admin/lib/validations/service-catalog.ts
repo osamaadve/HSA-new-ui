@@ -11,12 +11,6 @@ const messages = {
     invalidUuid: "معرف غير صالح",
 }
 
-// Helper to handle empty strings as null for optional URL fields
-const optionalUrl = z.preprocess(
-    (v) => (v === "" || v === undefined ? null : v),
-    z.string().url({ message: messages.invalidUrl }).nullable()
-)
-
 // Helper to handle empty strings as null for optional text fields
 const optionalText = (maxLength?: number) => {
     let schema = z.string()
@@ -46,14 +40,6 @@ const optionalPositiveInt = z.preprocess(
 const workflowStepSchema = z.object({
     step: z.coerce.number().int().positive(),
     text: z.string().min(1, { message: messages.required })
-})
-
-// Image schema
-const imageSchema = z.object({
-    url: z.string().url({ message: messages.invalidUrl }),
-    alt_ar: z.string().optional(),
-    alt_en: z.string().optional(),
-    order: z.coerce.number().int().nonnegative().optional()
 })
 
 // Condition/Document item schema (for form arrays)
@@ -99,13 +85,7 @@ export const createServiceSchema = z.object({
     
     // Boolean flags
     is_active: z.boolean().default(true),
-    gallery_enabled: z.boolean().default(true),
     is_featured: z.boolean().default(false),
-    
-    // Media fields
-    thumbnail_url: optionalUrl,
-    video_url: optionalUrl,
-    images: z.array(imageSchema).default([]),
 })
 
 // Update schema - all fields are optional for partial updates
@@ -149,13 +129,7 @@ export const updateServiceSchema = z.object({
     
     // Boolean flags
     is_active: z.boolean().optional(),
-    gallery_enabled: z.boolean().optional(),
     is_featured: z.boolean().optional(),
-    
-    // Media fields
-    thumbnail_url: optionalUrl,
-    video_url: optionalUrl,
-    images: z.array(imageSchema).default([]),
 })
 
 // Type exports
@@ -180,10 +154,6 @@ export const createServiceDefaults: CreateServiceFormValues = {
     category_id: null,
     display_order: null,
     is_active: true,
-    thumbnail_url: null,
-    images: [],
-    video_url: null,
-    gallery_enabled: true,
     is_featured: false,
 }
 
@@ -209,12 +179,10 @@ export interface ServiceCatalogEntry {
     display_order?: number | null
     created_at: string
     updated_at?: string
-    // Media fields
-    thumbnail_url?: string | null
-    images?: { url: string; alt_ar?: string; alt_en?: string; order?: number }[]
-    video_url?: string | null
-    gallery_enabled?: boolean
     is_featured?: boolean
+    primary_image_url?: string | null
+    // Media from junction table (returned by updated RPCs)
+    media?: { id: string; file_path?: string; external_url?: string; source_type: string; file_name: string; mime_type: string; usage_type: string; display_order: number }[]
 }
 
 // Transform service entry to form values (for edit form)
@@ -236,13 +204,6 @@ export function serviceToFormValues(service: ServiceCatalogEntry): UpdateService
         category_id: service.category_id,
         display_order: service.display_order ?? null,
         is_active: service.is_active,
-        thumbnail_url: service.thumbnail_url || null,
-        images: (service.images || []).map((img, idx) => ({
-            ...img,
-            order: img.order ?? idx + 1
-        })),
-        video_url: service.video_url || null,
-        gallery_enabled: service.gallery_enabled ?? true,
         is_featured: service.is_featured ?? false,
     }
 }

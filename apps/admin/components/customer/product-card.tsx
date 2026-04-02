@@ -16,7 +16,7 @@ export interface ProductCardData {
     price?: number
     sale_price?: number
     currency?: string
-    thumbnail_url?: string
+    primary_image_url?: string
     is_featured?: boolean
     is_active?: boolean
     stock_quantity?: number
@@ -63,9 +63,9 @@ export function ProductCard({
             >
                 <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                        {product.thumbnail_url ? (
+                        {product.primary_image_url ? (
                             <img
-                                src={product.thumbnail_url}
+                                src={product.primary_image_url}
                                 alt={product.name_ar}
                                 className="w-full h-full object-cover"
                             />
@@ -109,9 +109,9 @@ export function ProductCard({
             >
                 <div className="flex gap-4">
                     <div className="relative w-28 h-28 rounded-lg overflow-hidden bg-muted flex items-center justify-center flex-shrink-0">
-                        {product.thumbnail_url ? (
+                        {product.primary_image_url ? (
                             <img
-                                src={product.thumbnail_url}
+                                src={product.primary_image_url}
                                 alt={product.name_ar}
                                 className="w-full h-full object-cover"
                             />
@@ -213,9 +213,9 @@ export function ProductCard({
         >
             {/* Thumbnail */}
             <div className="relative h-40 mb-3 rounded-lg overflow-hidden bg-muted">
-                {product.thumbnail_url ? (
+                {product.primary_image_url ? (
                     <img
-                        src={product.thumbnail_url}
+                        src={product.primary_image_url}
                         alt={product.name_ar}
                         className="w-full h-full object-cover"
                     />

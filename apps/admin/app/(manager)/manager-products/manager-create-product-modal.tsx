@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useForm, useFieldArray, type Resolver } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Loader2, Plus, X, Image, Star, Video, Trash2 } from "lucide-react"
+import { Loader2, Plus, X, Star } from "lucide-react"
+import { MediaAssignmentPanel, type PendingMedia } from "@/components/media/media-assignment-panel"
 
 import {
     Dialog,
@@ -48,13 +49,6 @@ const formSchema = z.object({
     price: z.coerce.number().positive().optional().nullable(),
     sale_price: z.coerce.number().positive().optional().nullable(),
     currency: z.string().max(3).default("SAR"),
-    thumbnail_url: z.string().url().optional().nullable().or(z.literal("")),
-    images: z.array(z.object({
-        url: z.string().url(),
-        alt_ar: z.string().optional(),
-        order: z.coerce.number().optional()
-    })).default([]),
-    video_url: z.string().url().optional().nullable().or(z.literal("")),
     sku: z.string().max(50).optional().nullable(),
     stock_quantity: z.coerce.number().int().default(0),
     track_inventory: z.boolean().default(false),
@@ -90,7 +84,10 @@ export function ManagerCreateProductModal({
 }: ManagerCreateProductModalProps) {
     const { toast } = useToast()
     const [loading, setLoading] = useState(false)
-    const [activeTab, setActiveTab] = useState("basic")
+    const [setActiveTab] = useState("basic")
+    const [pendingMedia, setPendingMedia] = useState<PendingMedia[]>([])
+
+    const apiBasePath = "/api/manager/media"
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema) as Resolver<FormValues>,
@@ -104,9 +101,6 @@ export function ManagerCreateProductModal({
             price: null,
             sale_price: null,
             currency: "SAR",
-            thumbnail_url: "",
-            images: [],
-            video_url: "",
             sku: "",
             stock_quantity: 0,
             track_inventory: false,
@@ -116,11 +110,6 @@ export function ManagerCreateProductModal({
             is_featured: false,
             is_active: true,
         },
-    })
-
-    const { fields: imageFields, append: appendImage, remove: removeImage } = useFieldArray({
-        control: form.control,
-        name: "images"
     })
 
     const { fields: tagFields, append: appendTag, remove: removeTag } = useFieldArray({
@@ -194,8 +183,6 @@ export function ManagerCreateProductModal({
             const payload = {
                 ...values,
                 tags: values.tags.map(t => t.value).filter(v => v.trim()),
-                thumbnail_url: values.thumbnail_url || null,
-                video_url: values.video_url || null,
             }
 
             const response = await fetch(`/api/manager/products`, {
@@ -210,12 +197,34 @@ export function ManagerCreateProductModal({
                 throw new Error(data.error || "فشل في إنشاء المنتج")
             }
 
+            const productId = data.id
+
+            if (pendingMedia.length > 0 && productId) {
+                for (const item of pendingMedia) {
+                    try {
+                        await fetch(`${apiBasePath}/assign/product`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                product_id: productId,
+                                media_file_id: item.media_file.id,
+                                usage_type: item.usage_type,
+                                display_order: item.display_order,
+                            }),
+                        })
+                    } catch {
+                        // Continue with other assignments
+                    }
+                }
+            }
+
             toast({
                 title: "تم الإنشاء",
                 description: "تم إنشاء المنتج بنجاح",
             })
 
             form.reset()
+            setPendingMedia([])
             onSuccess()
         } catch (error: unknown) {
             toast({
@@ -610,97 +619,12 @@ export function ManagerCreateProductModal({
                                 </TabsContent>
 
                                 <TabsContent value="media" className="space-y-4">
-                                    <FormField
-                                        control={form.control}
-                                        name="thumbnail_url"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>صورة مصغرة</FormLabel>
-                                                <FormControl>
-                                                    <div className="flex gap-2">
-                                                        <Input
-                                                            placeholder="https://example.com/image.jpg"
-                                                            {...field}
-                                                            value={field.value || ""}
-                                                        />
-                                                        {field.value && (
-                                                            <img
-                                                                src={field.value}
-                                                                alt="Thumbnail preview"
-                                                                className="h-10 w-10 rounded object-cover"
-                                                                onError={(e) => (e.currentTarget.style.display = 'none')}
-                                                            />
-                                                        )}
-                                                    </div>
-                                                </FormControl>
-                                                <FormDescription>رابط الصورة المصغرة للعرض في القوائم</FormDescription>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-
-                                    <div>
-                                        <FormLabel className="flex items-center gap-2">
-                                            <Image className="h-4 w-4" />
-                                            معرض الصور
-                                        </FormLabel>
-                                        <FormDescription className="mb-2">
-                                            أضف صور إضافية للمنتج
-                                        </FormDescription>
-                                        {imageFields.map((field, index) => (
-                                            <div key={field.id} className="flex items-center gap-2 mb-2 p-2 border rounded">
-                                                <span className="text-muted-foreground text-sm w-6">{index + 1}</span>
-                                                <Input
-                                                    {...form.register(`images.${index}.url`)}
-                                                    placeholder="رابط الصورة"
-                                                    className="flex-1"
-                                                />
-                                                <Input
-                                                    {...form.register(`images.${index}.alt_ar`)}
-                                                    placeholder="وصف الصورة"
-                                                    className="w-32"
-                                                />
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() => removeImage(index)}
-                                                >
-                                                    <Trash2 className="h-4 w-4 text-destructive" />
-                                                </Button>
-                                            </div>
-                                        ))}
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => appendImage({ url: "", alt_ar: "", order: imageFields.length + 1 })}
-                                        >
-                                            <Plus className="h-4 w-4 ms-2" />
-                                            إضافة صورة
-                                        </Button>
-                                    </div>
-
-                                    <FormField
-                                        control={form.control}
-                                        name="video_url"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel className="flex items-center gap-2">
-                                                    <Video className="h-4 w-4" />
-                                                    رابط الفيديو
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        placeholder="https://youtube.com/watch?v=..."
-                                                        {...field}
-                                                        value={field.value || ""}
-                                                    />
-                                                </FormControl>
-                                                <FormDescription>رابط يوتيوب أو فيميو</FormDescription>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
+                                    <MediaAssignmentPanel
+                                        entityType="product"
+                                        entityId={null}
+                                        apiBasePath={apiBasePath}
+                                        onPendingChange={setPendingMedia}
+                                        usageTypes={["thumbnail", "gallery", "video"]}
                                     />
                                 </TabsContent>
                             </Tabs>

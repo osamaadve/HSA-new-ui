@@ -20,7 +20,7 @@ export interface ServiceForChat {
     conditions?: string[]
     required_documents?: string[]
     workflow?: { step: number; text: string }[]
-    thumbnail_url?: string
+    primary_image_url?: string
     is_featured?: boolean
 }
 
@@ -34,7 +34,7 @@ export interface ProductForChat {
     price?: number
     sale_price?: number
     currency?: string
-    thumbnail_url?: string
+    primary_image_url?: string
     stock_quantity?: number
     is_featured?: boolean
     specifications?: { key_ar: string; value_ar: string }[]
@@ -365,7 +365,7 @@ export function serviceToRichCard(service: ServiceForChat): RichCardData {
         title: service.service_name_ar,
         subtitle: service.section_name_ar,
         description: service.description_ar?.substring(0, 120),
-        imageUrl: service.thumbnail_url,
+        imageUrl: service.primary_image_url,
         price: service.fees_text || (service.fees_amount ? `${service.fees_amount} ريال` : 'مجاني'),
         badges,
         actions: [
@@ -408,7 +408,7 @@ export function productToRichCard(product: ProductForChat): RichCardData {
         title: product.name_ar,
         subtitle: product.category_name_ar,
         description: product.short_description_ar || product.description_ar?.substring(0, 120),
-        imageUrl: product.thumbnail_url,
+        imageUrl: product.primary_image_url,
         price: priceText,
         badges,
         actions: [

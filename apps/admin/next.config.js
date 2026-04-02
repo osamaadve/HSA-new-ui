@@ -23,7 +23,7 @@ function getCSPDirectives() {
     return [
       ...baseDirectives,
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* http://localhost:*",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:* wss://localhost:* http://localhost:*",
       "img-src 'self' data: https: http://localhost:* blob:",
     ].join('; ')
   }
@@ -31,7 +31,7 @@ function getCSPDirectives() {
   return [
     ...baseDirectives,
     "script-src 'self' 'unsafe-inline' blob:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co ws://localhost:8181 wss://localhost:8181",
     "img-src 'self' data: https: blob:",
   ].join('; ')
 }
