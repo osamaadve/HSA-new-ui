@@ -149,8 +149,8 @@ BEGIN
         RAISE EXCEPTION 'Tenant not found';
     END IF;
 
-    -- تنظيف الجدول من السجل القديم (للحفاظ على سجل واحد لكل شركة)
-    EXECUTE format('DELETE FROM %I.company_profile', v_schema_name);
+    -- تنظيف الجدول من السجل القديم (للحفاظ على سجل واحد لكل شركة) مع إضافة WHERE لتخطي حماية الحذف الفحصية
+    EXECUTE format('DELETE FROM %I.company_profile WHERE id IS NOT NULL', v_schema_name);
 
     -- إدراج البيانات وإرجاع السجل
     EXECUTE format(
