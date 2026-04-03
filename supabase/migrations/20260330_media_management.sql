@@ -20,6 +20,7 @@ DROP FUNCTION IF EXISTS public.update_media_folder(uuid, uuid, jsonb);
 DROP FUNCTION IF EXISTS public.delete_media_folder(uuid, uuid, uuid, boolean);
 DROP FUNCTION IF EXISTS public.list_media_categories(uuid);
 DROP FUNCTION IF EXISTS public.create_media_category(uuid, jsonb, uuid);
+DROP FUNCTION IF EXISTS public.update_media_category(uuid, uuid, jsonb);
 DROP FUNCTION IF EXISTS public.delete_media_category(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS public.assign_media_to_service(uuid, uuid, uuid, varchar, integer, boolean, text, text);
 DROP FUNCTION IF EXISTS public.assign_media_to_product(uuid, uuid, uuid, varchar, integer, boolean, text, text);
@@ -34,6 +35,12 @@ DROP FUNCTION IF EXISTS public.get_tenant_storage_usage(uuid);
 DROP FUNCTION IF EXISTS public.purge_trashed_media_files(uuid, integer);
 DROP FUNCTION IF EXISTS public.list_trashed_media_files(uuid, jsonb);
 DROP FUNCTION IF EXISTS public.restore_trashed_media_files(uuid, uuid[]);
+DROP FUNCTION IF EXISTS public.bulk_move_media_files(uuid, uuid[], uuid);
+
+-- ============================================================
+-- STEP 0.5: Enable pg_trgm extension for ILIKE index support
+-- ============================================================
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- ============================================================
 -- STEP 1: Create media_categories table in template schema
@@ -75,8 +82,18 @@ CREATE TABLE IF NOT EXISTS template.media_folders (
   created_by uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT media_folders_unique_name_per_parent UNIQUE (parent_folder_id, slug)
+  CONSTRAINT media_folders_unique_name_per_parent UNIQUE NULLS NOT DISTINCT (parent_folder_id, slug)
 );
+
+-- Fix for existing tables: update constraint to use NULLS NOT DISTINCT (PG 15+)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'media_folders_unique_name_per_parent'
+    AND connamespace = 'template'::regnamespace AND NOT connoinherit) THEN
+    ALTER TABLE template.media_folders DROP CONSTRAINT media_folders_unique_name_per_parent;
+    ALTER TABLE template.media_folders ADD CONSTRAINT media_folders_unique_name_per_parent
+      UNIQUE NULLS NOT DISTINCT (parent_folder_id, slug);
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_media_folders_parent ON template.media_folders(parent_folder_id);
 CREATE INDEX IF NOT EXISTS idx_media_folders_category ON template.media_folders(category_id);
@@ -134,7 +151,14 @@ CREATE INDEX IF NOT EXISTS idx_media_files_created_at ON template.media_files(cr
 CREATE INDEX IF NOT EXISTS idx_media_files_deleted_at ON template.media_files(deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_media_files_mime_type ON template.media_files(mime_type);
 CREATE INDEX IF NOT EXISTS idx_media_files_tags ON template.media_files USING gin(tags);
-CREATE INDEX IF NOT EXISTS idx_media_files_name_search ON template.media_files USING gin(to_tsvector('simple', original_file_name));
+CREATE INDEX IF NOT EXISTS idx_media_files_name_trgm ON template.media_files USING gin(original_file_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_media_files_title_ar_trgm ON template.media_files USING gin(title_ar gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_media_files_title_en_trgm ON template.media_files USING gin(title_en gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_media_files_updated_at ON template.media_files(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_media_files_file_size ON template.media_files(file_size);
+CREATE INDEX IF NOT EXISTS idx_media_files_original_name ON template.media_files(original_file_name);
+CREATE INDEX IF NOT EXISTS idx_media_files_trashed ON template.media_files(deleted_at DESC)
+  WHERE is_active = false AND deleted_at IS NOT NULL;
 
 -- ============================================================
 -- STEP 4: Create junction tables
@@ -160,6 +184,8 @@ CREATE TABLE IF NOT EXISTS template.service_media (
 CREATE INDEX IF NOT EXISTS idx_service_media_service ON template.service_media(service_catalog_id);
 CREATE INDEX IF NOT EXISTS idx_service_media_file ON template.service_media(media_file_id);
 CREATE INDEX IF NOT EXISTS idx_service_media_order ON template.service_media(service_catalog_id, display_order);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_service_media_one_primary
+  ON template.service_media(service_catalog_id, usage_type) WHERE is_primary = true;
 
 -- product_media: products <-> media_files
 CREATE TABLE IF NOT EXISTS template.product_media (
@@ -181,22 +207,10 @@ CREATE TABLE IF NOT EXISTS template.product_media (
 CREATE INDEX IF NOT EXISTS idx_product_media_product ON template.product_media(product_id);
 CREATE INDEX IF NOT EXISTS idx_product_media_file ON template.product_media(media_file_id);
 CREATE INDEX IF NOT EXISTS idx_product_media_order ON template.product_media(product_id, display_order);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_product_media_one_primary
+  ON template.product_media(product_id, usage_type) WHERE is_primary = true;
 
--- knowledge_media: knowledge_articles <-> media_files
-CREATE TABLE IF NOT EXISTS template.knowledge_media (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  article_id uuid NOT NULL REFERENCES template.knowledge_articles(id) ON DELETE CASCADE,
-  media_file_id uuid NOT NULL REFERENCES template.media_files(id) ON DELETE CASCADE,
-  usage_type varchar(20) NOT NULL DEFAULT 'source_document',
-  created_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT knowledge_media_usage_type_check CHECK (
-    usage_type IN ('source_document', 'inline_image')
-  ),
-  CONSTRAINT knowledge_media_unique UNIQUE (article_id, media_file_id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_knowledge_media_article ON template.knowledge_media(article_id);
-CREATE INDEX IF NOT EXISTS idx_knowledge_media_file ON template.knowledge_media(media_file_id);
+-- NOTE: knowledge_media junction table will be added later when knowledge base feature is complete
 
 -- ============================================================
 -- STEP 5: ALTER existing tables (no legacy data)
@@ -206,14 +220,14 @@ CREATE INDEX IF NOT EXISTS idx_knowledge_media_file ON template.knowledge_media(
 ALTER TABLE template.product_categories
   ADD COLUMN IF NOT EXISTS image_media_id uuid REFERENCES template.media_files(id) ON DELETE SET NULL;
 ALTER TABLE template.product_categories DROP COLUMN IF EXISTS image_url;
+CREATE INDEX IF NOT EXISTS idx_product_categories_image_media ON template.product_categories(image_media_id) WHERE image_media_id IS NOT NULL;
 
 -- users: add avatar FK (keep avatar_url as fallback for now)
 ALTER TABLE template.users
   ADD COLUMN IF NOT EXISTS avatar_media_id uuid REFERENCES template.media_files(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_users_avatar_media ON template.users(avatar_media_id) WHERE avatar_media_id IS NOT NULL;
 
--- widget_config: add logo FK (keep logo_url as fallback for now)
-ALTER TABLE template.widget_config
-  ADD COLUMN IF NOT EXISTS logo_media_id uuid REFERENCES template.media_files(id) ON DELETE SET NULL;
+-- NOTE: widget_config logo_media_id will be added later when widget feature is complete
 
 -- service_catalog: drop JSONB image columns (no data)
 ALTER TABLE template.service_catalog
@@ -340,15 +354,15 @@ CREATE POLICY "service_role_full_media_access"
   USING (bucket_id = 'tenant-media');
 
 -- ============================================================
--- STEP 8: Clean up old buckets (no legacy data)
+-- STEP 8: Clean up old buckets (safe: removes objects first)
 -- ============================================================
 DROP POLICY IF EXISTS "Authenticated users can read from knowledge bucket" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users can upload to knowledge bucket" ON storage.objects;
 DROP POLICY IF EXISTS "Service role full access to knowledge bucket" ON storage.objects;
 
-DELETE FROM storage.buckets WHERE id = 'attachments';
-DELETE FROM storage.buckets WHERE id = 'chat-attachments';
-DELETE FROM storage.buckets WHERE id = 'knowledge';
+-- NOTE: Old buckets (attachments, chat-attachments, knowledge) must be deleted
+-- manually via the Supabase Dashboard → Storage tab.
+-- Direct SQL deletion is blocked by storage.protect_delete() trigger.
 
 -- ============================================================
 -- STEP 9: RPC Functions — File CRUD (1-6)
@@ -397,7 +411,7 @@ BEGIN
       $1->>'title_en',
       COALESCE($1->>'source_type', 'upload'),
       $1->>'external_url',
-      COALESCE(ARRAY(SELECT jsonb_array_elements_text($1->'tags')), '{}'),
+      CASE WHEN jsonb_typeof($1->'tags') = 'array' THEN ARRAY(SELECT jsonb_array_elements_text($1->'tags')) ELSE '{}' END,
       COALESCE($1->'metadata', '{}'),
       COALESCE(($1->>'is_public')::boolean, false),
       $2
@@ -521,7 +535,7 @@ BEGIN
       'total', v_total,
       'page', COALESCE((p_pagination->>'page')::int, 1),
       'limit', v_limit,
-      'total_pages', CEIL(v_total::numeric / v_limit)
+      'total_pages', CEIL(v_total::numeric / GREATEST(v_limit, 1))
     )
   );
 END;
@@ -568,16 +582,6 @@ BEGIN
           FROM %I.product_media pm
           JOIN %I.products p ON p.id = pm.product_id
           WHERE pm.media_file_id = m.id
-        ),
-        'knowledge', (
-          SELECT COALESCE(jsonb_agg(jsonb_build_object(
-            'article_id', km.article_id,
-            'usage_type', km.usage_type,
-            'article_title', ka.title
-          )), '[]')
-          FROM %I.knowledge_media km
-          JOIN %I.knowledge_articles ka ON ka.id = km.article_id
-          WHERE km.media_file_id = m.id
         )
       )
     )
@@ -585,7 +589,7 @@ BEGIN
     LEFT JOIN %I.media_categories c ON c.id = m.category_id
     LEFT JOIN %I.media_folders f ON f.id = m.folder_id
     WHERE m.id = $1 AND m.is_active = true
-  $q$, v_schema, v_schema, v_schema, v_schema, v_schema, v_schema, v_schema, v_schema)
+  $q$, v_schema, v_schema, v_schema, v_schema, v_schema, v_schema, v_schema)
   USING p_media_id
   INTO v_result;
 
@@ -630,11 +634,11 @@ BEGIN
         END IF;
       ELSIF v_key = 'tags' THEN
         v_set_parts := array_append(v_set_parts,
-          format('%I = ARRAY(SELECT jsonb_array_elements_text(%L::jsonb))', v_key, p_data->v_key));
+          format('%I = CASE WHEN jsonb_typeof(%L::jsonb) = ''array'' THEN ARRAY(SELECT jsonb_array_elements_text(%L::jsonb)) ELSE ''{}''::text[] END', v_key, p_data->v_key, p_data->v_key));
       ELSIF v_key = 'is_public' THEN
         v_set_parts := array_append(v_set_parts, format('%I = %L::boolean', v_key, p_data->>v_key));
       ELSIF v_key = 'metadata' THEN
-        v_set_parts := array_append(v_set_parts, format('%I = %I || %L::jsonb', v_key, v_key, p_data->v_key));
+        v_set_parts := array_append(v_set_parts, format('%I = COALESCE(%I, ''{}''::jsonb) || COALESCE(NULLIF(%L::jsonb, ''null''::jsonb), ''{}''::jsonb)', v_key, v_key, p_data->v_key));
       ELSE
         v_set_parts := array_append(v_set_parts, format('%I = %L', v_key, p_data->>v_key));
       END IF;
@@ -685,10 +689,9 @@ BEGIN
       m.file_path,
       m.source_type,
       (SELECT COUNT(*) FROM %I.service_media WHERE media_file_id = $1) +
-      (SELECT COUNT(*) FROM %I.product_media WHERE media_file_id = $1) +
-      (SELECT COUNT(*) FROM %I.knowledge_media WHERE media_file_id = $1)
+      (SELECT COUNT(*) FROM %I.product_media WHERE media_file_id = $1)
     FROM %I.media_files m WHERE m.id = $1
-  $q$, v_schema, v_schema, v_schema, v_schema)
+  $q$, v_schema, v_schema, v_schema)
   USING p_media_id
   INTO v_file_path, v_source_type, v_usage_count;
 
@@ -708,10 +711,8 @@ BEGIN
   IF p_hard_delete THEN
     EXECUTE format('DELETE FROM %I.service_media WHERE media_file_id = $1', v_schema) USING p_media_id;
     EXECUTE format('DELETE FROM %I.product_media WHERE media_file_id = $1', v_schema) USING p_media_id;
-    EXECUTE format('DELETE FROM %I.knowledge_media WHERE media_file_id = $1', v_schema) USING p_media_id;
     EXECUTE format('UPDATE %I.product_categories SET image_media_id = NULL WHERE image_media_id = $1', v_schema) USING p_media_id;
     EXECUTE format('UPDATE %I.users SET avatar_media_id = NULL WHERE avatar_media_id = $1', v_schema) USING p_media_id;
-    EXECUTE format('UPDATE %I.widget_config SET logo_media_id = NULL WHERE logo_media_id = $1', v_schema) USING p_media_id;
     EXECUTE format('DELETE FROM %I.media_files WHERE id = $1', v_schema) USING p_media_id;
   ELSE
     EXECUTE format($q$
@@ -787,7 +788,10 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Tenant not found');
   END IF;
 
-  v_slug := lower(regexp_replace(COALESCE(p_data->>'name', ''), '[^a-zA-Z0-9\-]', '_', 'g'));
+  v_slug := lower(regexp_replace(COALESCE(p_data->>'name', ''), '[^\w\-]', '_', 'g'));
+  v_slug := regexp_replace(v_slug, '_+', '_', 'g');
+  v_slug := trim(BOTH '_' FROM v_slug);
+  IF v_slug = '' THEN v_slug := 'folder-' || left(gen_random_uuid()::text, 8); END IF;
 
   EXECUTE format($q$
     INSERT INTO %I.media_folders (name, slug, parent_folder_id, category_id, description, color, created_by)
@@ -833,7 +837,7 @@ BEGIN
     ), '[]'::jsonb)
     FROM %I.media_folders f
     LEFT JOIN %I.media_categories c ON c.id = f.category_id
-    WHERE ($1::uuid IS NULL AND f.parent_folder_id IS NULL)
+    WHERE $1::uuid IS NULL
        OR f.parent_folder_id = $1
   $q$, v_schema, v_schema, v_schema, v_schema)
   USING p_parent_folder_id
@@ -863,7 +867,7 @@ BEGIN
     UPDATE %I.media_folders SET
       name = COALESCE($2->>'name', name),
       slug = COALESCE(
-        lower(regexp_replace(COALESCE($2->>'name', name), '[^a-zA-Z0-9\-]', '_', 'g')),
+        NULLIF(trim(BOTH '_' FROM regexp_replace(lower(regexp_replace(COALESCE($2->>'name', name), '[^\w\-]', '_', 'g')), '_+', '_', 'g')), ''),
         slug
       ),
       description = COALESCE($2->>'description', description),
@@ -898,6 +902,7 @@ DECLARE
   v_file_count int;
   v_subfolder_count int;
   v_total_nested_files int;
+  v_is_descendant boolean;
 BEGIN
   SELECT schema_name INTO v_schema FROM public.tenants WHERE id = p_tenant_id;
   IF v_schema IS NULL THEN
@@ -920,6 +925,29 @@ BEGIN
       'subfolders_count', v_subfolder_count,
       'hint', 'Set confirm=true to proceed. Files and subfolders will be moved to the target folder (or root).'
     );
+  END IF;
+
+  -- Guard: prevent circular reference (target must not be self or a descendant)
+  IF p_move_files_to IS NOT NULL THEN
+    IF p_move_files_to = p_folder_id THEN
+      RETURN jsonb_build_object('success', false, 'error', 'Cannot move contents into the folder being deleted');
+    END IF;
+
+    EXECUTE format($q$
+      WITH RECURSIVE descendants AS (
+        SELECT id FROM %I.media_folders WHERE parent_folder_id = $1
+        UNION ALL
+        SELECT f.id FROM %I.media_folders f
+        JOIN descendants d ON f.parent_folder_id = d.id
+      )
+      SELECT EXISTS (SELECT 1 FROM descendants WHERE id = $2)
+    $q$, v_schema, v_schema)
+    USING p_folder_id, p_move_files_to
+    INTO v_is_descendant;
+
+    IF v_is_descendant THEN
+      RETURN jsonb_build_object('success', false, 'error', 'Target folder is a descendant of the folder being deleted');
+    END IF;
   END IF;
 
   EXECUTE format($q$
@@ -997,8 +1025,11 @@ BEGIN
   END IF;
 
   v_slug := lower(regexp_replace(
-    COALESCE(p_data->>'name_en', p_data->>'name_ar', ''), '[^a-zA-Z0-9]', '_', 'g'
+    COALESCE(p_data->>'name_en', p_data->>'name_ar', ''), '[^\w]', '_', 'g'
   ));
+  v_slug := regexp_replace(v_slug, '_+', '_', 'g');
+  v_slug := trim(BOTH '_' FROM v_slug);
+  IF v_slug = '' THEN v_slug := 'cat-' || left(gen_random_uuid()::text, 8); END IF;
 
   EXECUTE format($q$
     INSERT INTO %I.media_categories (
@@ -1013,6 +1044,70 @@ BEGIN
     RETURNING to_jsonb(media_categories.*)
   $q$, v_schema)
   USING p_data, v_slug, p_user_id
+  INTO v_result;
+
+  RETURN jsonb_build_object('success', true, 'data', v_result);
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Category slug or name already exists');
+END;
+$$;
+
+-- 12b. update_media_category
+CREATE OR REPLACE FUNCTION public.update_media_category(
+  p_tenant_id uuid,
+  p_category_id uuid,
+  p_data jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+  v_schema text;
+  v_result jsonb;
+  v_is_system boolean;
+  v_slug text;
+BEGIN
+  SELECT schema_name INTO v_schema FROM public.tenants WHERE id = p_tenant_id;
+  IF v_schema IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tenant not found');
+  END IF;
+
+  EXECUTE format('SELECT is_system FROM %I.media_categories WHERE id = $1', v_schema)
+  USING p_category_id INTO v_is_system;
+
+  IF v_is_system IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Category not found');
+  END IF;
+
+  IF v_is_system THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Cannot update system category');
+  END IF;
+
+  -- Regenerate slug if name_en or name_ar changed
+  IF p_data ? 'name_en' OR p_data ? 'name_ar' THEN
+    v_slug := lower(regexp_replace(
+      COALESCE(p_data->>'name_en', p_data->>'name_ar', ''), '[^\w]', '_', 'g'
+    ));
+    v_slug := regexp_replace(v_slug, '_+', '_', 'g');
+    v_slug := trim(BOTH '_' FROM v_slug);
+    IF v_slug = '' THEN v_slug := NULL; END IF;
+  END IF;
+
+  EXECUTE format($q$
+    UPDATE %I.media_categories SET
+      name_ar = COALESCE($2->>'name_ar', name_ar),
+      name_en = COALESCE($2->>'name_en', name_en),
+      slug = COALESCE($3, slug),
+      description = COALESCE($2->>'description', description),
+      icon = COALESCE($2->>'icon', icon),
+      color = COALESCE($2->>'color', color),
+      display_order = CASE WHEN $2 ? 'display_order' THEN ($2->>'display_order')::int ELSE display_order END,
+      parent_id = CASE WHEN $2 ? 'parent_id' THEN ($2->>'parent_id')::uuid ELSE parent_id END,
+      is_active = CASE WHEN $2 ? 'is_active' THEN ($2->>'is_active')::boolean ELSE is_active END,
+      updated_at = now()
+    WHERE id = $1
+    RETURNING to_jsonb(media_categories.*)
+  $q$, v_schema)
+  USING p_category_id, p_data, v_slug
   INTO v_result;
 
   RETURN jsonb_build_object('success', true, 'data', v_result);
@@ -1041,11 +1136,18 @@ BEGIN
   EXECUTE format('SELECT is_system FROM %I.media_categories WHERE id = $1', v_schema)
   USING p_category_id INTO v_is_system;
 
+  IF v_is_system IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Category not found');
+  END IF;
+
   IF v_is_system THEN
     RETURN jsonb_build_object('success', false, 'error', 'Cannot delete system category');
   END IF;
 
   EXECUTE format('UPDATE %I.media_files SET category_id = $2 WHERE category_id = $1', v_schema)
+  USING p_category_id, p_move_files_to;
+
+  EXECUTE format('UPDATE %I.media_folders SET category_id = $2 WHERE category_id = $1', v_schema)
   USING p_category_id, p_move_files_to;
 
   EXECUTE format('DELETE FROM %I.media_categories WHERE id = $1 AND is_system = false', v_schema)
@@ -1385,7 +1487,7 @@ BEGIN
     CASE
       WHEN (v_current_usage + p_file_size) > v_max_bytes
         THEN format('Storage quota exceeded. Used: %s / %s GB',
-          round(v_current_usage / 1073741824.0, 2), v_max_gb)
+          round(v_current_usage / 1073741824.0, 2), COALESCE(v_max_gb, 10))
       ELSE 'Within quota'
     END;
 END;
@@ -1455,7 +1557,7 @@ BEGIN
     )
     FROM %I.media_files
   $q$, v_schema, v_schema, v_schema, v_schema)
-  USING v_max_gb
+  USING COALESCE(v_max_gb, 10)
   INTO v_result;
 
   RETURN jsonb_build_object('success', true, 'data', v_result);
@@ -1512,14 +1614,26 @@ BEGIN
   $q$, v_schema, v_schema)
   USING p_retention_days;
 
+  -- Defensive: nullify direct FK references before deleting
   EXECUTE format($q$
     WITH purgeable AS (
       SELECT id FROM %I.media_files
-      WHERE is_active = false
-        AND deleted_at IS NOT NULL
+      WHERE is_active = false AND deleted_at IS NOT NULL
         AND deleted_at < now() - ($1 || ' days')::interval
     )
-    DELETE FROM %I.knowledge_media WHERE media_file_id IN (SELECT id FROM purgeable)
+    UPDATE %I.product_categories SET image_media_id = NULL
+    WHERE image_media_id IN (SELECT id FROM purgeable)
+  $q$, v_schema, v_schema)
+  USING p_retention_days;
+
+  EXECUTE format($q$
+    WITH purgeable AS (
+      SELECT id FROM %I.media_files
+      WHERE is_active = false AND deleted_at IS NOT NULL
+        AND deleted_at < now() - ($1 || ' days')::interval
+    )
+    UPDATE %I.users SET avatar_media_id = NULL
+    WHERE avatar_media_id IN (SELECT id FROM purgeable)
   $q$, v_schema, v_schema)
   USING p_retention_days;
 
@@ -1625,5 +1739,47 @@ BEGIN
   GET DIAGNOSTICS v_restored = ROW_COUNT;
 
   RETURN jsonb_build_object('success', true, 'restored', v_restored);
+END;
+$$;
+
+-- 27. bulk_move_media_files
+CREATE OR REPLACE FUNCTION public.bulk_move_media_files(
+  p_tenant_id uuid,
+  p_media_ids uuid[],
+  p_target_folder_id uuid DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+  v_schema text;
+  v_moved int;
+BEGIN
+  SELECT schema_name INTO v_schema FROM public.tenants WHERE id = p_tenant_id;
+  IF v_schema IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Tenant not found');
+  END IF;
+
+  -- Validate target folder exists (if not moving to root)
+  IF p_target_folder_id IS NOT NULL THEN
+    DECLARE v_exists int;
+    BEGIN
+      EXECUTE format('SELECT 1 FROM %I.media_folders WHERE id = $1', v_schema)
+      USING p_target_folder_id
+      INTO v_exists;
+      IF v_exists IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Target folder not found');
+      END IF;
+    END;
+  END IF;
+
+  EXECUTE format($q$
+    UPDATE %I.media_files
+    SET folder_id = $2, updated_at = now()
+    WHERE id = ANY($1) AND is_active = true
+  $q$, v_schema)
+  USING p_media_ids, p_target_folder_id;
+
+  GET DIAGNOSTICS v_moved = ROW_COUNT;
+
+  RETURN jsonb_build_object('success', true, 'moved_count', v_moved);
 END;
 $$;

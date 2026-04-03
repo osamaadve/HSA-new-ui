@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import NextImage from "next/image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Link2, Loader2, CheckCircle2, AlertCircle } from "lucide-react"
@@ -81,10 +82,13 @@ export function MediaUrlInput({
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
           {url && isValidUrl(url) && !previewError ? (
-            <img
+            <NextImage
               src={url}
               alt="preview"
+              width={40}
+              height={40}
               className="h-full w-full object-cover"
+              unoptimized
               onError={() => setPreviewError(true)}
             />
           ) : (

@@ -45,11 +45,6 @@ export interface MediaFileWithUsage extends MediaFile {
       usage_type: string;
       product_name: string;
     }>;
-    knowledge: Array<{
-      article_id: string;
-      usage_type: string;
-      article_title: string;
-    }>;
   };
 }
 

@@ -41,6 +41,8 @@ interface MediaFolderTreeProps {
 
 function FolderNode({
   folder,
+  allFolders,
+  activeFolderId,
   isActive,
   onSelect,
   onEdit,
@@ -48,6 +50,8 @@ function FolderNode({
   level = 0,
 }: {
   folder: MediaFolder
+  allFolders: MediaFolder[]
+  activeFolderId: string | null
   isActive: boolean
   onSelect: (id: string) => void
   onEdit?: (folder: MediaFolder) => void
@@ -55,6 +59,7 @@ function FolderNode({
   level?: number
 }) {
   const [expanded, setExpanded] = useState(false)
+  const children = allFolders.filter((f) => f.parent_folder_id === folder.id)
 
   return (
     <div>
@@ -67,7 +72,7 @@ function FolderNode({
         )}
         style={{ paddingInlineEnd: `${8 + level * 16}px` }}
       >
-        {folder.subfolder_count > 0 ? (
+        {children.length > 0 ? (
           <button
             onClick={(e) => { e.stopPropagation(); setExpanded(!expanded) }}
             className="shrink-0 rounded p-0.5 hover:bg-muted"
@@ -122,6 +127,19 @@ function FolderNode({
           </DropdownMenu>
         )}
       </div>
+      {expanded && children.map((child) => (
+        <FolderNode
+          key={child.id}
+          folder={child}
+          allFolders={allFolders}
+          activeFolderId={activeFolderId}
+          isActive={activeFolderId === child.id}
+          onSelect={onSelect}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          level={level + 1}
+        />
+      ))}
     </div>
   )
 }
@@ -171,10 +189,12 @@ export function MediaFolderTree({
         <span>كل الملفات</span>
       </button>
 
-      {folders.map((folder) => (
+      {folders.filter((f) => !f.parent_folder_id).map((folder) => (
         <FolderNode
           key={folder.id}
           folder={folder}
+          allFolders={folders}
+          activeFolderId={activeFolderId}
           isActive={activeFolderId === folder.id}
           onSelect={onFolderSelect}
           onEdit={onEditFolder}

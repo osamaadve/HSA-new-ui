@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/components/ui/use-toast"
@@ -16,6 +17,7 @@ import {
     ArrowUp,
     ArrowDown,
     Loader2,
+    Star,
 } from "lucide-react"
 
 interface AssignedMedia {
@@ -184,6 +186,32 @@ export function MediaAssignmentPanel({
         setPendingMedia(prev => prev.filter((_, i) => i !== index))
     }
 
+    const handleTogglePrimary = async (mediaFileId: string, currentPrimary: boolean) => {
+        if (!entityId) return
+        setActionLoading(mediaFileId)
+        try {
+            const res = await fetch(`${apiBasePath}/assign/${entityType}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    [`${entityType}_id`]: entityId,
+                    media_file_id: mediaFileId,
+                    is_primary: !currentPrimary,
+                }),
+            })
+            const data = await res.json()
+            if (!res.ok || !data.success) {
+                toast({ title: "خطأ", description: data.error || "فشل في تحديث الملف", variant: "destructive" })
+            } else {
+                fetchAssignedMedia()
+            }
+        } catch {
+            toast({ title: "خطأ", description: "فشل في تحديث الملف", variant: "destructive" })
+        } finally {
+            setActionLoading(null)
+        }
+    }
+
     const handleReorder = async (index: number, direction: "up" | "down") => {
         if (isEditMode) {
             const items = [...assignedMedia]
@@ -263,7 +291,7 @@ export function MediaAssignmentPanel({
 
             {/* Empty state */}
             {!loading && totalItems === 0 && (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-8 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-8 text-center">
                     <ImageIcon className="h-8 w-8 text-muted-foreground mb-2" />
                     <p className="text-sm text-muted-foreground">
                         لا توجد وسائط مرتبطة — اضغط &quot;إضافة وسائط&quot; لاختيار من المكتبة أو رفع ملفات جديدة
@@ -277,14 +305,17 @@ export function MediaAssignmentPanel({
                     {(isEditMode ? assignedMedia : []).map((item, index) => (
                         <div
                             key={`${item.media_file_id}-${item.usage_type}`}
-                            className="flex items-center gap-3 rounded-lg border p-2 bg-card"
+                            className="flex items-center gap-3 rounded-xl shadow-sm p-2 bg-card"
                         >
                             <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted">
-                                <img
-                                    src={getMediaThumbUrl(item)}
+                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted">
+                                <Image
+                                    src={getMediaThumbUrl(item) || "/placeholder.svg"}
                                     alt={item.file_name}
-                                    className="h-full w-full object-cover"
+                                    fill
+                                    className="object-cover"
+                                    sizes="48px"
+                                    unoptimized
                                     onError={(e) => { e.currentTarget.style.display = "none" }}
                                 />
                             </div>
@@ -298,6 +329,16 @@ export function MediaAssignmentPanel({
                                 </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    title={item.is_primary ? "إزالة كرئيسي" : "تعيين كرئيسي"}
+                                    onClick={() => handleTogglePrimary(item.media_file_id, !!item.is_primary)}
+                                >
+                                    <Star className={`h-3 w-3 ${item.is_primary ? "fill-warning text-warning" : "text-muted-foreground"}`} />
+                                </Button>
                                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={index === 0} onClick={() => handleReorder(index, "up")}>
                                     <ArrowUp className="h-3 w-3" />
                                 </Button>
@@ -325,14 +366,17 @@ export function MediaAssignmentPanel({
                     {(!isEditMode ? pendingMedia : []).map((item, index) => (
                         <div
                             key={`pending-${index}`}
-                            className="flex items-center gap-3 rounded-lg border p-2 bg-card border-dashed"
+                            className="flex items-center gap-3 rounded-xl shadow-sm p-2 bg-card border border-dashed border-border/50"
                         >
                             <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted">
-                                <img
-                                    src={getMediaThumbUrl(item.media_file)}
+                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border bg-muted">
+                                <Image
+                                    src={getMediaThumbUrl(item.media_file) || "/placeholder.svg"}
                                     alt={item.media_file.original_file_name}
-                                    className="h-full w-full object-cover"
+                                    fill
+                                    className="object-cover"
+                                    sizes="48px"
+                                    unoptimized
                                     onError={(e) => { e.currentTarget.style.display = "none" }}
                                 />
                             </div>

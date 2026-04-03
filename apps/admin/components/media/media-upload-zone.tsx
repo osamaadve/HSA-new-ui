@@ -56,7 +56,7 @@ export function MediaUploadZone({
     return null
   }
 
-  const uploadFile = async (uploadItem: UploadingFile) => {
+  const uploadFile = useCallback(async (uploadItem: UploadingFile) => {
     setUploads((prev) =>
       prev.map((u) => u.id === uploadItem.id ? { ...u, status: "uploading", progress: 10 } : u)
     )
@@ -99,7 +99,61 @@ export function MediaUploadZone({
         )
       )
     }
-  }
+  }, [apiBasePath, categorySlug, categoryId, folderId])
+
+  const bulkUpload = useCallback(async (items: UploadingFile[]) => {
+    // Mark all as uploading
+    const ids = items.map((u) => u.id)
+    setUploads((prev) =>
+      prev.map((u) => ids.includes(u.id) ? { ...u, status: "uploading", progress: 30 } : u)
+    )
+
+    try {
+      const formData = new FormData()
+      for (const item of items) {
+        formData.append("files", item.file)
+      }
+      if (categorySlug) formData.append("category_slug", categorySlug)
+      if (categoryId) formData.append("category_id", categoryId)
+      if (folderId) formData.append("folder_id", folderId)
+
+      setUploads((prev) =>
+        prev.map((u) => ids.includes(u.id) ? { ...u, progress: 60 } : u)
+      )
+
+      const response = await fetch(`${apiBasePath}/bulk`, {
+        method: "POST",
+        body: formData,
+      })
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "فشل في الرفع الجماعي")
+      }
+
+      // Match results back to items by index
+      const failedNames = new Set((data.errors || []).map((e: { file: string }) => e.file))
+
+      setUploads((prev) =>
+        prev.map((u) => {
+          if (!ids.includes(u.id)) return u
+          if (failedNames.has(u.file.name)) {
+            const err = (data.errors || []).find((e: { file: string }) => e.file === u.file.name)
+            return { ...u, status: "error", error: err?.error || "فشل في الرفع" }
+          }
+          return { ...u, status: "done", progress: 100 }
+        })
+      )
+    } catch (error) {
+      setUploads((prev) =>
+        prev.map((u) =>
+          ids.includes(u.id)
+            ? { ...u, status: "error", error: error instanceof Error ? error.message : "فشل في الرفع" }
+            : u
+        )
+      )
+    }
+  }, [apiBasePath, categorySlug, categoryId, folderId])
 
   const handleFiles = useCallback(async (fileList: FileList | File[]) => {
     const files = Array.from(fileList)
@@ -119,12 +173,19 @@ export function MediaUploadZone({
     setUploads((prev) => [...prev, ...newUploads])
 
     const toUpload = newUploads.filter((u) => u.status === "pending")
-    for (const item of toUpload) {
-      await uploadFile(item)
+
+    if (toUpload.length > 1) {
+      // Use bulk endpoint for multiple files
+      await bulkUpload(toUpload)
+    } else {
+      // Single file — use individual upload
+      for (const item of toUpload) {
+        await uploadFile(item)
+      }
     }
 
     onUploadComplete?.()
-  }, [categorySlug, categoryId, folderId, onUploadComplete])
+  }, [onUploadComplete, bulkUpload, uploadFile])
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()

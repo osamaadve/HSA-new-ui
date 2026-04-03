@@ -7,6 +7,42 @@ function getCategoryId(params: Record<string, unknown> | undefined): string | un
   return p?.params?.categoryId || p?.categoryId
 }
 
+// PATCH /api/manager/media/categories/[categoryId] — Update category
+export const PATCH = withManagerContext(async (request, context, params) => {
+  try {
+    const supabase = await createSupabaseServerClient()
+    const categoryId = getCategoryId(params)
+
+    if (!categoryId) {
+      return NextResponse.json({ error: 'Category ID is required' }, { status: 400 })
+    }
+
+    const body = await request.json()
+
+    const { data, error } = await supabase.rpc('update_media_category', {
+      p_tenant_id: context.tenantId,
+      p_category_id: categoryId,
+      p_data: body,
+    })
+
+    if (error) {
+      console.error('[Media Categories API] update error:', error)
+      return NextResponse.json({ error: 'Failed to update category' }, { status: 500 })
+    }
+
+    const result = data as { success: boolean; data?: unknown; error?: string }
+    if (!result?.success) {
+      const status = result?.error === 'Category not found' ? 404 : 400
+      return NextResponse.json({ error: result?.error || 'Failed to update category' }, { status })
+    }
+
+    return NextResponse.json({ success: true, data: result.data })
+  } catch (error) {
+    console.error('[Media Categories API] PATCH error:', error)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+})
+
 // DELETE /api/manager/media/categories/[categoryId] — Delete custom category
 export const DELETE = withManagerContext(async (request, context, params) => {
   try {

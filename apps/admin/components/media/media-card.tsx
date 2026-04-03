@@ -1,5 +1,6 @@
 "use client"
 
+import NextImage from "next/image"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -115,7 +116,7 @@ export function MediaCard({
     return (
       <div
         className={cn(
-          "group flex items-center gap-3 rounded-xl border border-border/50 bg-card p-3 transition-all hover:border-primary/30 hover:shadow-sm cursor-pointer animate-slide-up",
+          "group flex items-center gap-3 rounded-xl bg-card p-3 shadow-sm transition-all hover:shadow-md cursor-pointer animate-slide-up",
           selected && "border-primary bg-primary/5 ring-1 ring-primary/20",
         )}
         onClick={handleClick}
@@ -131,7 +132,7 @@ export function MediaCard({
 
         <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
           {file.file_type === "image" && thumbnailUrl ? (
-            <img src={thumbnailUrl} alt={file.alt_text_en || file.original_file_name} className="h-full w-full object-cover" />
+            <NextImage src={thumbnailUrl} alt={file.alt_text_en || file.original_file_name} width={40} height={40} className="h-full w-full object-cover" unoptimized />
           ) : (
             <Icon className={cn("h-5 w-5", getFileTypeColor(file.file_type))} />
           )}
@@ -189,7 +190,7 @@ export function MediaCard({
   return (
     <div
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-2xl border border-border/50 bg-card transition-all hover:border-primary/30 hover:shadow-card-soft cursor-pointer animate-slide-up",
+        "group relative flex flex-col overflow-hidden rounded-2xl bg-card shadow-card-soft transition-all cursor-pointer animate-slide-up",
         selected && "border-primary bg-primary/5 ring-2 ring-primary/20",
       )}
       onClick={handleClick}
@@ -213,11 +214,13 @@ export function MediaCard({
 
       <div className="relative aspect-square w-full overflow-hidden bg-muted">
         {file.file_type === "image" && thumbnailUrl ? (
-          <img
+          <NextImage
             src={thumbnailUrl}
             alt={file.alt_text_en || file.original_file_name}
-            className="h-full w-full object-cover transition-transform group-hover:scale-105"
-            loading="lazy"
+            fill
+            className="object-cover transition-transform group-hover:scale-105"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            unoptimized
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center">

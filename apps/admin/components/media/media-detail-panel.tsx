@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import NextImage from "next/image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -24,7 +25,6 @@ const FILE_TYPE_ICONS: Record<string, React.ElementType> = {
 interface MediaUsage {
   services: Array<{ service_id: string; usage_type: string; service_name: string }>
   products: Array<{ product_id: string; usage_type: string; product_name: string }>
-  knowledge: Array<{ article_id: string; usage_type: string; article_title: string }>
 }
 
 interface MediaFileDetail extends MediaFileItem {
@@ -152,7 +152,7 @@ export function MediaDetailPanel({
     : null
 
   return (
-    <div className="flex h-full w-80 flex-col border-e border-border bg-card lg:w-96">
+    <div className="flex h-full w-80 flex-col border-e border-border bg-card animate-slide-in-right lg:w-96">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h3 className="text-sm font-semibold">تفاصيل الملف</h3>
         <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted">
@@ -175,11 +175,14 @@ export function MediaDetailPanel({
         <div className="flex-1 overflow-y-auto">
           <div className="relative w-full overflow-hidden bg-muted">
             {file.file_type === "image" && fileUrl ? (
-              <img
+              <NextImage
                 src={fileUrl}
                 alt={file.alt_text_en || file.original_file_name}
+                width={400}
+                height={240}
                 className="w-full object-contain"
                 style={{ maxHeight: "240px" }}
+                unoptimized
               />
             ) : (
               <div className="flex items-center justify-center py-12">
@@ -333,19 +336,8 @@ export function MediaDetailPanel({
                     ))}
                   </div>
                 )}
-                {file.usage.knowledge.length > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium">قاعدة المعرفة</p>
-                    {file.usage.knowledge.map((k, i) => (
-                      <Badge key={i} variant="outline" size="sm">
-                        {k.article_title}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
                 {file.usage.services.length === 0 &&
-                  file.usage.products.length === 0 &&
-                  file.usage.knowledge.length === 0 && (
+                  file.usage.products.length === 0 && (
                   <p className="text-xs text-muted-foreground">لا يُستخدم حالياً</p>
                 )}
               </div>

@@ -69,7 +69,7 @@ export const POST = withManagerContext(async (request, context) => {
       return NextResponse.json({ error: result?.error || 'Failed to assign media' }, { status: 400 })
     }
 
-    return NextResponse.json({ data: result.data }, { status: 201 })
+    return NextResponse.json({ success: true, data: result.data }, { status: 201 })
   } catch (error) {
     console.error('[Media Assign Product API] POST error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

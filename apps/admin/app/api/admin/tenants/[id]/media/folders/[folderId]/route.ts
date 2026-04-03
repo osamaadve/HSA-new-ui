@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 function getFolderId(params: Record<string, unknown> | undefined): string | undefined {
   const p = params as { params?: { folderId?: string }; folderId?: string } | undefined
@@ -8,7 +9,10 @@ function getFolderId(params: Record<string, unknown> | undefined): string | unde
 }
 
 // PATCH /api/admin/tenants/[id]/media/folders/[folderId] — Update folder
-export const PATCH = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const PATCH = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -40,15 +44,18 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
       return NextResponse.json({ error: result?.error || 'Failed to update folder' }, { status })
     }
 
-    return NextResponse.json({ data: result.data })
+    return NextResponse.json({ success: true, data: result.data })
   } catch (error) {
     console.error('[Admin Media Folders API] PATCH error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // DELETE /api/admin/tenants/[id]/media/folders/[folderId] — Delete folder
-export const DELETE = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media_delete permission
+export const DELETE = withPermissionCheck(
+  'tenant_settings.media_delete',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -111,4 +118,4 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     console.error('[Admin Media Folders API] DELETE error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))

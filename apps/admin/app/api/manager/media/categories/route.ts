@@ -21,7 +21,7 @@ export const GET = withManagerContext(async (request, context) => {
       return NextResponse.json({ error: result?.error || 'Failed to list categories' }, { status: 400 })
     }
 
-    return NextResponse.json({ data: result.data })
+    return NextResponse.json({ success: true, data: result.data })
   } catch (error) {
     console.error('[Media Categories API] GET error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -62,7 +62,7 @@ export const POST = withManagerContext(async (request, context) => {
       return NextResponse.json({ error: result?.error || 'Failed to create category' }, { status: 400 })
     }
 
-    return NextResponse.json({ data: result.data }, { status: 201 })
+    return NextResponse.json({ success: true, data: result.data }, { status: 201 })
   } catch (error) {
     console.error('[Media Categories API] POST error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

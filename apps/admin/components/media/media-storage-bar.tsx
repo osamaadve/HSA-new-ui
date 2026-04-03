@@ -64,7 +64,7 @@ export function MediaStorageBar({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-4">
+    <div className="space-y-3 rounded-2xl bg-card shadow-card-soft p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <HardDrive className="h-4 w-4 text-muted-foreground" />

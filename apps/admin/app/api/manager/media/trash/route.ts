@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
-import { removeStorageFiles } from '@/lib/media/storage'
-import { TRASH_RETENTION_DAYS } from '@/lib/media/constants'
+import { edgePurgeServiceRole, edgeBulkDeleteServiceRole } from '@/lib/media/edge-functions'
 
 // GET /api/manager/media/trash — List trashed (soft-deleted) files
 export const GET = withManagerContext(async (request, context) => {
@@ -82,7 +81,6 @@ export const POST = withManagerContext(async (request, context) => {
 // DELETE /api/manager/media/trash — Hard-delete trashed files (purge) + remove from storage
 export const DELETE = withManagerContext(async (request, context) => {
   try {
-    const supabase = await createSupabaseServerClient()
     const { searchParams } = new URL(request.url)
     const purgeAll = searchParams.get('purge_all') === 'true'
 
@@ -99,63 +97,47 @@ export const DELETE = withManagerContext(async (request, context) => {
     }
 
     if (purgeAll) {
-      // Purge all trashed files using the RPC (retention_days = 0 to purge all)
-      const { data, error } = await supabase.rpc('purge_trashed_media_files', {
-        p_tenant_id: context.tenantId,
-        p_retention_days: 0,
+      // Delegate to media-purge edge function (handles DB purge + Storage batch removal)
+      const edgeResult = await edgePurgeServiceRole({
+        tenantId: context.tenantId,
+        retentionDays: 0,
       })
 
-      if (error) {
-        console.error('[Media Trash API] purge_all error:', error)
-        return NextResponse.json({ error: 'Failed to purge trash' }, { status: 500 })
+      if (!edgeResult.ok) {
+        const errData = edgeResult.data as Record<string, unknown>
+        console.error('[Media Trash API] edge purge error:', errData)
+        return NextResponse.json(
+          { error: errData.error || 'Failed to purge trash' },
+          { status: edgeResult.status }
+        )
       }
 
-      const result = data as { success: boolean; purged_count?: number; file_paths?: string[] }
-
-      // Remove physical files
-      if (result.file_paths && result.file_paths.length > 0) {
-        const { removed, failed } = await removeStorageFiles(supabase, result.file_paths)
-        return NextResponse.json({
-          success: true,
-          purged: result.purged_count,
-          storage_removed: removed,
-          storage_failed: failed.length,
-        })
-      }
-
-      return NextResponse.json({ success: true, purged: result.purged_count })
-    }
-
-    // Selective hard delete
-    const { data, error } = await supabase.rpc('bulk_delete_media_files', {
-      p_tenant_id: context.tenantId,
-      p_media_ids: mediaIds,
-      p_hard_delete: true,
-    })
-
-    if (error) {
-      console.error('[Media Trash API] selective purge error:', error)
-      return NextResponse.json({ error: 'Failed to purge selected files' }, { status: 500 })
-    }
-
-    const result = data as {
-      success: boolean
-      deleted?: number
-      skipped?: number
-      file_paths?: string[]
-    }
-
-    if (result.file_paths && result.file_paths.length > 0) {
-      const { removed, failed } = await removeStorageFiles(supabase, result.file_paths)
+      const result = edgeResult.data as Record<string, unknown>
       return NextResponse.json({
         success: true,
-        deleted: result.deleted,
-        skipped: result.skipped,
-        storage_removed: removed,
-        storage_failed: failed.length,
+        purged: result.purged_records,
+        storage_removed: result.storage_deleted,
+        storage_failed: result.storage_errors,
       })
     }
 
+    // Selective hard delete — delegate to media-files/bulk-delete edge function
+    const edgeResult = await edgeBulkDeleteServiceRole({
+      tenantId: context.tenantId,
+      mediaIds,
+      hardDelete: true,
+    })
+
+    if (!edgeResult.ok) {
+      const errData = edgeResult.data as Record<string, unknown>
+      console.error('[Media Trash API] edge selective purge error:', errData)
+      return NextResponse.json(
+        { error: errData.error || 'Failed to purge selected files' },
+        { status: edgeResult.status }
+      )
+    }
+
+    const result = edgeResult.data as Record<string, unknown>
     return NextResponse.json({
       success: true,
       deleted: result.deleted,

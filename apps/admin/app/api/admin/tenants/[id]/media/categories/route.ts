@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 // GET /api/admin/tenants/[id]/media/categories — List media categories
-export const GET = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const GET = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -31,10 +35,13 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     console.error('[Admin Media Categories API] GET error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // POST /api/admin/tenants/[id]/media/categories — Create custom category
-export const POST = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const POST = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -73,9 +80,9 @@ export const POST = withSystemAdminContext(async (request, context, params) => {
       return NextResponse.json({ error: result?.error || 'Failed to create category' }, { status: 400 })
     }
 
-    return NextResponse.json({ data: result.data }, { status: 201 })
+    return NextResponse.json({ success: true, data: result.data }, { status: 201 })
   } catch (error) {
     console.error('[Admin Media Categories API] POST error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))

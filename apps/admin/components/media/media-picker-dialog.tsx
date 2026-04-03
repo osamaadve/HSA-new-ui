@@ -3,6 +3,7 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -38,6 +39,7 @@ export function MediaPickerDialog({
       <DialogContent className="flex h-[80vh] max-w-4xl flex-col overflow-hidden p-0">
         <DialogHeader className="border-b border-border px-6 py-4">
           <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">اختيار ملف من مكتبة الوسائط</DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-hidden">
           <MediaLibrary

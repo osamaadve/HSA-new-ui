@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
-import { removeStorageFiles } from '@/lib/media/storage'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
+import { edgeDeleteServiceRole } from '@/lib/media/edge-functions'
 
 function getFileId(params: Record<string, unknown> | undefined): string | undefined {
   const p = params as { params?: { fileId?: string }; fileId?: string } | undefined
@@ -9,7 +10,10 @@ function getFileId(params: Record<string, unknown> | undefined): string | undefi
 }
 
 // GET /api/admin/tenants/[id]/media/[fileId] — Get single file detail
-export const GET = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const GET = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -38,15 +42,18 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
       return NextResponse.json({ error: result?.error || 'Failed to fetch media file' }, { status })
     }
 
-    return NextResponse.json({ data: result.data })
+    return NextResponse.json({ success: true, data: result.data })
   } catch (error) {
     console.error('[Admin Media API] GET [fileId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // PATCH /api/admin/tenants/[id]/media/[fileId] — Update metadata
-export const PATCH = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const PATCH = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -78,17 +85,19 @@ export const PATCH = withSystemAdminContext(async (request, context, params) => 
       return NextResponse.json({ error: result?.error || 'Failed to update media file' }, { status })
     }
 
-    return NextResponse.json({ data: result.data })
+    return NextResponse.json({ success: true, data: result.data })
   } catch (error) {
     console.error('[Admin Media API] PATCH [fileId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // DELETE /api/admin/tenants/[id]/media/[fileId] — Soft or hard delete
-export const DELETE = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media_delete permission
+export const DELETE = withPermissionCheck(
+  'tenant_settings.media_delete',
+  withSystemAdminContext(async (request, context, params) => {
   try {
-    const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
     const fileId = getFileId(params)
 
@@ -102,46 +111,27 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     const { searchParams } = new URL(request.url)
     const hardDelete = searchParams.get('hard_delete') === 'true'
 
-    const { data, error } = await supabase.rpc('delete_media_file', {
-      p_tenant_id: tenantId,
-      p_media_id: fileId,
-      p_hard_delete: hardDelete,
+    // Delegate to media-files edge function (handles DB + Storage atomically)
+    const edgeResult = await edgeDeleteServiceRole({
+      tenantId,
+      mediaId: fileId,
+      hardDelete,
     })
 
-    if (error) {
-      console.error('[Admin Media API] delete_media_file error:', error)
-      return NextResponse.json({ error: 'Failed to delete media file' }, { status: 500 })
-    }
-
-    const result = data as {
-      success: boolean
-      file_path?: string
-      hard_deleted?: boolean
-      source_type?: string
-      error?: string
-      usage_count?: number
-      hint?: string
-    }
-
-    if (!result?.success) {
+    if (!edgeResult.ok) {
+      const errData = edgeResult.data as Record<string, unknown>
+      console.error('[Admin Media API] edge delete error:', errData)
       return NextResponse.json(
         {
-          error: result?.error || 'Failed to delete media file',
-          usage_count: result?.usage_count,
-          hint: result?.hint,
+          error: errData.error || 'Failed to delete media file',
+          usage_count: errData.usage_count,
+          hint: errData.hint,
         },
-        { status: result?.error === 'Media file not found' ? 404 : 409 }
+        { status: edgeResult.status }
       )
     }
 
-    // Physical file removal for hard deletes of uploaded files
-    if (result.hard_deleted && result.source_type === 'upload' && result.file_path) {
-      const { failed } = await removeStorageFiles(supabase, [result.file_path])
-      if (failed.length > 0) {
-        console.error('[Admin Media API] Failed to remove physical file:', failed)
-      }
-    }
-
+    const result = edgeResult.data as Record<string, unknown>
     return NextResponse.json({
       success: true,
       hard_deleted: result.hard_deleted,
@@ -150,4 +140,4 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     console.error('[Admin Media API] DELETE [fileId] error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))

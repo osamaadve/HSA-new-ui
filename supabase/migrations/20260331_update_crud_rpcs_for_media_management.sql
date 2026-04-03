@@ -8,6 +8,48 @@
 -- =============================================================================
 
 -- =============================================================================
+-- PHASE 0: Safe cleanup — drop all functions being (re)created
+-- Required because CREATE OR REPLACE cannot change return types or add/remove
+-- parameters. Dropping first makes this migration fully idempotent.
+-- =============================================================================
+
+-- Template schema functions (RETURNS TABLE changed)
+DROP FUNCTION IF EXISTS template.get_product_categories(uuid, boolean, boolean);
+DROP FUNCTION IF EXISTS template.get_product_detail(uuid);
+DROP FUNCTION IF EXISTS template.search_products(text, uuid, boolean, numeric, numeric, integer);
+
+-- Public schema — Product Categories
+-- admin_create_product_category: old had p_image_url varchar, new has p_image_media_id uuid
+DROP FUNCTION IF EXISTS public.admin_create_product_category(uuid, character varying, character varying, text, text, uuid, character varying, character varying, character varying, integer, boolean, boolean, jsonb);
+DROP FUNCTION IF EXISTS public.admin_create_product_category(uuid, character varying, character varying, text, text, uuid, character varying, character varying, uuid, integer, boolean, boolean, jsonb);
+DROP FUNCTION IF EXISTS public.admin_update_product_category(uuid, uuid, jsonb);
+DROP FUNCTION IF EXISTS public.admin_get_product_category_by_id(uuid, uuid);
+DROP FUNCTION IF EXISTS public.get_tenant_product_categories(uuid, uuid, boolean, boolean);
+
+-- Public schema — Products (drop any existing overloads)
+DO $drop_products$
+DECLARE r RECORD;
+BEGIN
+  FOR r IN SELECT oid::regprocedure::text AS fn FROM pg_proc
+           WHERE proname = 'admin_create_product' AND pronamespace = 'public'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.fn; END LOOP;
+END $drop_products$;
+DROP FUNCTION IF EXISTS public.admin_update_product(uuid, uuid, jsonb);
+DROP FUNCTION IF EXISTS public.search_tenant_products(uuid, text, uuid, boolean, numeric, numeric, integer);
+
+-- Public schema — Services (drop any existing overloads)
+DO $drop_services$
+DECLARE r RECORD;
+BEGIN
+  FOR r IN SELECT oid::regprocedure::text AS fn FROM pg_proc
+           WHERE proname = 'create_service_catalog_entry' AND pronamespace = 'public'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.fn; END LOOP;
+END $drop_services$;
+DROP FUNCTION IF EXISTS public.admin_update_tenant_service(uuid, uuid, jsonb);
+DROP FUNCTION IF EXISTS public.admin_get_tenant_services(uuid, boolean, character varying, text);
+DROP FUNCTION IF EXISTS public.admin_get_tenant_service_by_id(uuid, uuid);
+
+-- =============================================================================
 -- PHASE 1: Template Schema Functions
 -- =============================================================================
 
@@ -57,7 +99,7 @@ BEGIN
         (SELECT COUNT(*) FROM template.products p WHERE p.category_id = c.id AND p.is_active = true) AS product_count,
         (SELECT COUNT(*) FROM template.product_categories cc WHERE cc.parent_id = c.id) AS children_count
     FROM template.product_categories c
-    LEFT JOIN template.media_files mf ON c.image_media_id = mf.id
+    LEFT JOIN template.media_files mf ON c.image_media_id = mf.id AND mf.is_active = true
     WHERE (p_include_inactive OR c.is_active = true)
     AND (
         p_fetch_all = true
@@ -116,10 +158,11 @@ BEGIN
                 'file_name', mf.file_name,
                 'mime_type', mf.mime_type,
                 'usage_type', pm.usage_type,
+                'is_primary', pm.is_primary,
                 'display_order', pm.display_order
-            ) ORDER BY pm.display_order), '[]'::jsonb)
+            ) ORDER BY pm.is_primary DESC, pm.display_order), '[]'::jsonb)
             FROM template.product_media pm
-            JOIN template.media_files mf ON pm.media_file_id = mf.id
+            JOIN template.media_files mf ON pm.media_file_id = mf.id AND mf.is_active = true
             WHERE pm.product_id = p.id
         )
     ) INTO v_result
@@ -178,9 +221,9 @@ BEGIN
         (
             SELECT CASE WHEN mf.source_type = 'external_url' THEN mf.external_url ELSE mf.file_path END
             FROM template.product_media pm
-            JOIN template.media_files mf ON pm.media_file_id = mf.id
-            WHERE pm.product_id = p.id
-            ORDER BY pm.display_order
+            JOIN template.media_files mf ON pm.media_file_id = mf.id AND mf.is_active = true
+            WHERE pm.product_id = p.id AND mf.file_type = 'image'
+            ORDER BY pm.is_primary DESC, pm.display_order
             LIMIT 1
         ) AS primary_image_url,
         p.is_featured,
@@ -418,7 +461,7 @@ BEGIN
             )
         )
         FROM %I.product_categories c
-        LEFT JOIN %I.media_files mf ON c.image_media_id = mf.id
+        LEFT JOIN %I.media_files mf ON c.image_media_id = mf.id AND mf.is_active = true
         WHERE c.id = $1
     $q$, v_schema_name, v_schema_name)
     INTO v_result
@@ -730,9 +773,7 @@ $function$;
 --     Note: Drop the old overload with 20 params, keep consolidated version
 -- -----------------------------------------------------------------------------
 
--- Drop both overloads first to avoid ambiguity
-DROP FUNCTION IF EXISTS public.create_service_catalog_entry(uuid, character varying, character varying, character varying, text, jsonb, jsonb, character varying, integer, character varying, integer, jsonb, character varying, text, uuid);
-DROP FUNCTION IF EXISTS public.create_service_catalog_entry(uuid, character varying, character varying, character varying, text, jsonb, jsonb, character varying, integer, character varying, integer, jsonb, character varying, text, uuid, text, jsonb, text, boolean, boolean);
+-- (old overloads already dropped in PHASE 0)
 
 CREATE OR REPLACE FUNCTION public.create_service_catalog_entry(
     p_tenant_id uuid,
@@ -975,9 +1016,9 @@ BEGIN
                     'primary_image_url', (
                         SELECT CASE WHEN mf2.source_type = 'external_url' THEN mf2.external_url ELSE mf2.file_path END
                         FROM %I.service_media sm2
-                        JOIN %I.media_files mf2 ON sm2.media_file_id = mf2.id
-                        WHERE sm2.service_catalog_id = s.id
-                        ORDER BY sm2.display_order
+                        JOIN %I.media_files mf2 ON sm2.media_file_id = mf2.id AND mf2.is_active = true
+                        WHERE sm2.service_catalog_id = s.id AND mf2.file_type = 'image'
+                        ORDER BY sm2.is_primary DESC, sm2.display_order
                         LIMIT 1
                     ),
                     'media', (
@@ -989,10 +1030,11 @@ BEGIN
                             'file_name', mf.file_name,
                             'mime_type', mf.mime_type,
                             'usage_type', sm.usage_type,
+                            'is_primary', sm.is_primary,
                             'display_order', sm.display_order
-                        ) ORDER BY sm.display_order), '[]'::jsonb)
+                        ) ORDER BY sm.is_primary DESC, sm.display_order), '[]'::jsonb)
                         FROM %I.service_media sm
-                        JOIN %I.media_files mf ON sm.media_file_id = mf.id
+                        JOIN %I.media_files mf ON sm.media_file_id = mf.id AND mf.is_active = true
                         WHERE sm.service_catalog_id = s.id
                     )
                 ) ORDER BY s.section_code, s.display_order, s.service_name_ar
@@ -1063,9 +1105,9 @@ BEGIN
                 'primary_image_url', (
                     SELECT CASE WHEN mf2.source_type = 'external_url' THEN mf2.external_url ELSE mf2.file_path END
                     FROM %I.service_media sm2
-                    JOIN %I.media_files mf2 ON sm2.media_file_id = mf2.id
-                    WHERE sm2.service_catalog_id = s.id
-                    ORDER BY sm2.display_order
+                    JOIN %I.media_files mf2 ON sm2.media_file_id = mf2.id AND mf2.is_active = true
+                    WHERE sm2.service_catalog_id = s.id AND mf2.file_type = 'image'
+                    ORDER BY sm2.is_primary DESC, sm2.display_order
                     LIMIT 1
                 ),
                 'media', (
@@ -1077,10 +1119,11 @@ BEGIN
                         'file_name', mf.file_name,
                         'mime_type', mf.mime_type,
                         'usage_type', sm.usage_type,
+                        'is_primary', sm.is_primary,
                         'display_order', sm.display_order
-                    ) ORDER BY sm.display_order), '[]'::jsonb)
+                    ) ORDER BY sm.is_primary DESC, sm.display_order), '[]'::jsonb)
                     FROM %I.service_media sm
-                    JOIN %I.media_files mf ON sm.media_file_id = mf.id
+                    JOIN %I.media_files mf ON sm.media_file_id = mf.id AND mf.is_active = true
                     WHERE sm.service_catalog_id = s.id
                 )
             )

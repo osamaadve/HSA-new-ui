@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
-import { removeStorageFiles } from '@/lib/media/storage'
-import { TRASH_RETENTION_DAYS } from '@/lib/media/constants'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
+import { edgePurgeServiceRole, edgeBulkDeleteServiceRole } from '@/lib/media/edge-functions'
 
 // GET /api/admin/tenants/[id]/media/trash — List trashed (soft-deleted) files
-export const GET = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media_delete permission
+export const GET = withPermissionCheck(
+  'tenant_settings.media_delete',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -38,10 +41,13 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     console.error('[Admin Media Trash API] GET error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // POST /api/admin/tenants/[id]/media/trash — Restore trashed files
-export const POST = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media_delete permission
+export const POST = withPermissionCheck(
+  'tenant_settings.media_delete',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -89,12 +95,14 @@ export const POST = withSystemAdminContext(async (request, context, params) => {
     console.error('[Admin Media Trash API] POST error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))
 
 // DELETE /api/admin/tenants/[id]/media/trash — Hard-delete trashed files (purge)
-export const DELETE = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media_delete permission
+export const DELETE = withPermissionCheck(
+  'tenant_settings.media_delete',
+  withSystemAdminContext(async (request, context, params) => {
   try {
-    const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
 
     if (!tenantId) {
@@ -117,61 +125,47 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     }
 
     if (purgeAll) {
-      const { data, error } = await supabase.rpc('purge_trashed_media_files', {
-        p_tenant_id: tenantId,
-        p_retention_days: 0,
+      // Delegate to media-purge edge function (handles DB purge + Storage batch removal)
+      const edgeResult = await edgePurgeServiceRole({
+        tenantId,
+        retentionDays: 0,
       })
 
-      if (error) {
-        console.error('[Admin Media Trash API] purge_all error:', error)
-        return NextResponse.json({ error: 'Failed to purge trash' }, { status: 500 })
+      if (!edgeResult.ok) {
+        const errData = edgeResult.data as Record<string, unknown>
+        console.error('[Admin Media Trash API] edge purge error:', errData)
+        return NextResponse.json(
+          { error: errData.error || 'Failed to purge trash' },
+          { status: edgeResult.status }
+        )
       }
 
-      const result = data as { success: boolean; purged_count?: number; file_paths?: string[] }
-
-      if (result.file_paths && result.file_paths.length > 0) {
-        const { removed, failed } = await removeStorageFiles(supabase, result.file_paths)
-        return NextResponse.json({
-          success: true,
-          purged: result.purged_count,
-          storage_removed: removed,
-          storage_failed: failed.length,
-        })
-      }
-
-      return NextResponse.json({ success: true, purged: result.purged_count })
-    }
-
-    // Selective hard delete
-    const { data, error } = await supabase.rpc('bulk_delete_media_files', {
-      p_tenant_id: tenantId,
-      p_media_ids: mediaIds,
-      p_hard_delete: true,
-    })
-
-    if (error) {
-      console.error('[Admin Media Trash API] selective purge error:', error)
-      return NextResponse.json({ error: 'Failed to purge selected files' }, { status: 500 })
-    }
-
-    const result = data as {
-      success: boolean
-      deleted?: number
-      skipped?: number
-      file_paths?: string[]
-    }
-
-    if (result.file_paths && result.file_paths.length > 0) {
-      const { removed, failed } = await removeStorageFiles(supabase, result.file_paths)
+      const result = edgeResult.data as Record<string, unknown>
       return NextResponse.json({
         success: true,
-        deleted: result.deleted,
-        skipped: result.skipped,
-        storage_removed: removed,
-        storage_failed: failed.length,
+        purged: result.purged_records,
+        storage_removed: result.storage_deleted,
+        storage_failed: result.storage_errors,
       })
     }
 
+    // Selective hard delete — delegate to media-files/bulk-delete edge function
+    const edgeResult = await edgeBulkDeleteServiceRole({
+      tenantId,
+      mediaIds,
+      hardDelete: true,
+    })
+
+    if (!edgeResult.ok) {
+      const errData = edgeResult.data as Record<string, unknown>
+      console.error('[Admin Media Trash API] edge selective purge error:', errData)
+      return NextResponse.json(
+        { error: errData.error || 'Failed to purge selected files' },
+        { status: edgeResult.status }
+      )
+    }
+
+    const result = edgeResult.data as Record<string, unknown>
     return NextResponse.json({
       success: true,
       deleted: result.deleted,
@@ -181,4 +175,4 @@ export const DELETE = withSystemAdminContext(async (request, context, params) =>
     console.error('[Admin Media Trash API] DELETE error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))

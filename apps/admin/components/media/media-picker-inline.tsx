@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import NextImage from "next/image"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,15 +46,19 @@ export function MediaPickerInline({
       )}
 
       {value ? (
-        <div className="group relative flex items-center gap-3 rounded-xl border border-border bg-card p-2.5 transition-colors hover:border-primary/30">
+        <div className="group relative flex items-center gap-3 rounded-xl bg-card shadow-sm p-2.5 transition-all hover:shadow-md">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
             {value.file_type === "image" && thumbnailUrl ? (
-              <img
+              <NextImage
                 src={thumbnailUrl}
                 alt={value.alt_text_en || value.original_file_name}
+                width={48}
+                height={48}
                 className="h-full w-full object-cover"
+                unoptimized
               />
             ) : (
+              /* eslint-disable-next-line jsx-a11y/alt-text */
               <Image className="h-5 w-5 text-muted-foreground" />
             )}
           </div>
@@ -92,6 +97,7 @@ export function MediaPickerInline({
           onClick={() => setPickerOpen(true)}
           className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-6 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
         >
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
           <Image className="h-5 w-5" />
           <span>{placeholder}</span>
         </button>

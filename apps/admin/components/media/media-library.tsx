@@ -17,12 +17,13 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
 import {
-  Search, Upload, Link2, RefreshCw, ChevronRight, ChevronLeft,
+  Search, Upload, Link2, RefreshCw, ChevronRight, ChevronLeft, Trash2, SlidersHorizontal,
 } from "lucide-react"
 import { MediaGrid } from "./media-grid"
 import { MediaCategoryFilter, type MediaCategory } from "./media-category-filter"
@@ -31,6 +32,9 @@ import { MediaUploadZone } from "./media-upload-zone"
 import { MediaUrlInput } from "./media-url-input"
 import { MediaDetailPanel } from "./media-detail-panel"
 import { MediaStorageBar, type StorageUsageData } from "./media-storage-bar"
+import { MediaMoveDialog } from "./media-move-dialog"
+import { MediaTrashPanel } from "./media-trash-panel"
+import { MediaCategoryManager } from "./media-category-manager"
 import { type MediaFileItem } from "./media-card"
 
 interface MediaLibraryProps {
@@ -39,6 +43,7 @@ interface MediaLibraryProps {
   onSelect?: (files: MediaFileItem[]) => void
   maxSelect?: number
   apiBasePath?: string
+  canDelete?: boolean
 }
 
 export function MediaLibrary({
@@ -47,6 +52,7 @@ export function MediaLibrary({
   onSelect,
   maxSelect,
   apiBasePath = "/api/manager/media",
+  canDelete = true,
 }: MediaLibraryProps) {
   const { toast } = useToast()
 
@@ -70,8 +76,11 @@ export function MediaLibrary({
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
   const [page, setPage] = useState(1)
-  const [sortBy] = useState("created_at")
-  const [sortOrder] = useState("desc")
+  const [sortBy, setSortBy] = useState("created_at")
+  const [sortOrder, setSortOrder] = useState("desc")
+  const [sourceTypeFilter, setSourceTypeFilter] = useState<string | null>(null)
+  const [fileTypeFilterLocal, setFileTypeFilterLocal] = useState<string | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
 
   // Selection state
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -91,6 +100,8 @@ export function MediaLibrary({
   const [folderName, setFolderName] = useState("")
   const [folderSaving, setFolderSaving] = useState(false)
   const [deletingFolder, setDeletingFolder] = useState<MediaFolder | null>(null)
+  const [moveTargetIds, setMoveTargetIds] = useState<string[] | null>(null)
+  const [showTrash, setShowTrash] = useState(false)
 
   // Fetch files
   const fetchFiles = useCallback(async () => {
@@ -101,6 +112,8 @@ export function MediaLibrary({
       if (activeCategory) params.set("category_slug", activeCategory)
       if (activeFolderId) params.set("folder_id", activeFolderId)
       if (fileTypeFilter) params.set("file_type", fileTypeFilter)
+      else if (fileTypeFilterLocal) params.set("file_type", fileTypeFilterLocal)
+      if (sourceTypeFilter) params.set("source_type", sourceTypeFilter)
       params.set("page", page.toString())
       params.set("limit", "40")
       params.set("sort_by", sortBy)
@@ -117,10 +130,10 @@ export function MediaLibrary({
     } finally {
       setLoadingFiles(false)
     }
-  }, [search, activeCategory, activeFolderId, fileTypeFilter, page, sortBy, sortOrder])
+  }, [search, activeCategory, activeFolderId, fileTypeFilter, fileTypeFilterLocal, sourceTypeFilter, page, sortBy, sortOrder, apiBasePath, toast])
 
   // Fetch categories
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     setLoadingCategories(true)
     try {
       const res = await fetch(`${apiBasePath}/categories`)
@@ -130,10 +143,10 @@ export function MediaLibrary({
     } catch { /* silent */ } finally {
       setLoadingCategories(false)
     }
-  }
+  }, [apiBasePath])
 
   // Fetch folders
-  const fetchFolders = async () => {
+  const fetchFolders = useCallback(async () => {
     setLoadingFolders(true)
     try {
       const res = await fetch(`${apiBasePath}/folders`)
@@ -143,10 +156,10 @@ export function MediaLibrary({
     } catch { /* silent */ } finally {
       setLoadingFolders(false)
     }
-  }
+  }, [apiBasePath])
 
   // Fetch storage usage
-  const fetchUsage = async () => {
+  const fetchUsage = useCallback(async () => {
     setLoadingUsage(true)
     try {
       const res = await fetch(`${apiBasePath}/usage`)
@@ -156,25 +169,26 @@ export function MediaLibrary({
     } catch { /* silent */ } finally {
       setLoadingUsage(false)
     }
-  }
+  }, [apiBasePath])
 
   // Initial fetch
   useEffect(() => {
     fetchCategories()
     fetchFolders()
     fetchUsage()
-  }, [])
+  }, [fetchCategories, fetchFolders, fetchUsage])
 
   // Fetch files on filter change
   useEffect(() => {
     const timer = setTimeout(() => fetchFiles(), search ? 300 : 0)
     return () => clearTimeout(timer)
-  }, [fetchFiles])
+  }, [fetchFiles, search])
 
   // Reset page when filters change
   useEffect(() => {
     setPage(1)
-  }, [search, activeCategory, activeFolderId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCategory, activeFolderId])
 
   const refreshAll = () => {
     fetchFiles()
@@ -366,20 +380,119 @@ export function MediaLibrary({
           <Button variant="outline" size="sm" className="h-9" onClick={() => setShowUrlInput(true)}>
             <Link2 className="me-1.5 h-3.5 w-3.5" /> رابط
           </Button>
+          {!isPicker && canDelete && (
+            <Button
+              variant={showTrash ? "default" : "ghost"}
+              size="sm"
+              className="h-9 w-9 p-0"
+              onClick={() => setShowTrash(!showTrash)}
+              title="سلة المحذوفات"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          <Button
+            variant={showFilters ? "default" : "ghost"}
+            size="sm"
+            className="h-9 w-9 p-0"
+            onClick={() => setShowFilters(!showFilters)}
+            title="فلاتر متقدمة"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </Button>
           <Button variant="ghost" size="sm" className="h-9 w-9 p-0" onClick={refreshAll}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* Category filter */}
-      <div className="border-b border-border px-4 py-2.5">
-        <MediaCategoryFilter
-          categories={categories}
-          loading={loadingCategories}
-          activeSlug={activeCategory}
-          onChange={(slug) => setActiveCategory(slug)}
+      {/* Advanced filters */}
+      {showFilters && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2">
+          {!fileTypeFilter && (
+            <select
+              className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+              value={fileTypeFilterLocal || ""}
+              onChange={(e) => { setFileTypeFilterLocal(e.target.value || null); setPage(1) }}
+            >
+              <option value="">كل الأنواع</option>
+              <option value="image">صور</option>
+              <option value="video">فيديو</option>
+              <option value="document">مستندات</option>
+              <option value="audio">صوتيات</option>
+            </select>
+          )}
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            value={sourceTypeFilter || ""}
+            onChange={(e) => { setSourceTypeFilter(e.target.value || null); setPage(1) }}
+          >
+            <option value="">كل المصادر</option>
+            <option value="upload">مرفوع</option>
+            <option value="external_url">رابط خارجي</option>
+          </select>
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            value={sortBy}
+            onChange={(e) => { setSortBy(e.target.value); setPage(1) }}
+          >
+            <option value="created_at">تاريخ الإنشاء</option>
+            <option value="file_size">الحجم</option>
+            <option value="original_file_name">الاسم</option>
+          </select>
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+            value={sortOrder}
+            onChange={(e) => { setSortOrder(e.target.value); setPage(1) }}
+          >
+            <option value="desc">تنازلي</option>
+            <option value="asc">تصاعدي</option>
+          </select>
+          {(sourceTypeFilter || fileTypeFilterLocal || sortBy !== "created_at" || sortOrder !== "desc") && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => {
+                setSourceTypeFilter(null)
+                setFileTypeFilterLocal(null)
+                setSortBy("created_at")
+                setSortOrder("desc")
+                setPage(1)
+              }}
+            >
+              مسح الفلاتر
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Trash view — replaces normal content */}
+      {showTrash && !isPicker ? (
+        <MediaTrashPanel
+          apiBasePath={apiBasePath}
+          onBack={() => setShowTrash(false)}
+          onRefreshLibrary={refreshAll}
         />
+      ) : (
+      <>
+      {/* Category filter */}
+      <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+        <div className="flex-1 overflow-hidden">
+          <MediaCategoryFilter
+            categories={categories}
+            loading={loadingCategories}
+            activeSlug={activeCategory}
+            onChange={(slug) => setActiveCategory(slug)}
+          />
+        </div>
+        {!isPicker && (
+          <MediaCategoryManager
+            categories={categories}
+            apiBasePath={apiBasePath}
+            onCategoriesChange={fetchCategories}
+          />
+        )}
       </div>
 
       {/* Main body */}
@@ -435,8 +548,9 @@ export function MediaLibrary({
                 setDetailFileId(file.id)
                 setShowDetailPanel(true)
               }}
-              onFileDelete={setDeleteTarget}
-              onBulkDelete={setBulkDeleteIds}
+              onFileDelete={canDelete ? setDeleteTarget : undefined}
+              onBulkDelete={canDelete ? setBulkDeleteIds : undefined}
+              onBulkMove={(ids) => setMoveTargetIds(ids)}
               emptyMessage={
                 search
                   ? "لا توجد نتائج للبحث"
@@ -474,7 +588,7 @@ export function MediaLibrary({
 
           {/* Picker footer */}
           {isPicker && selectedIds.length > 0 && (
-            <div className="flex items-center justify-between border-t border-border bg-muted/50 px-4 py-3">
+            <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-3">
               <span className="text-sm text-muted-foreground">
                 {selectedIds.length} ملف محدد
                 {maxSelect && ` (الحد الأقصى ${maxSelect})`}
@@ -495,17 +609,20 @@ export function MediaLibrary({
               setShowDetailPanel(false)
               setDetailFileId(null)
             }}
-            onDelete={setDeleteTarget}
+            onDelete={canDelete ? setDeleteTarget : undefined}
             onUpdate={fetchFiles}
           />
         )}
       </div>
+      </>
+      )}
 
       {/* Upload dialog */}
       <Dialog open={showUpload} onOpenChange={setShowUpload}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>رفع ملفات</DialogTitle>
+            <DialogDescription className="sr-only">رفع ملفات وسائط جديدة</DialogDescription>
           </DialogHeader>
           <MediaUploadZone
             categorySlug={activeCategory}
@@ -523,6 +640,7 @@ export function MediaLibrary({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>إضافة رابط خارجي</DialogTitle>
+            <DialogDescription className="sr-only">إضافة ملف وسائط من رابط خارجي</DialogDescription>
           </DialogHeader>
           <MediaUrlInput
             folderId={activeFolderId}
@@ -539,6 +657,7 @@ export function MediaLibrary({
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{editingFolder ? "تعديل المجلد" : "مجلد جديد"}</DialogTitle>
+            <DialogDescription className="sr-only">{editingFolder ? "تعديل اسم المجلد" : "إنشاء مجلد جديد"}</DialogDescription>
           </DialogHeader>
           <Input
             placeholder="اسم المجلد"
@@ -594,6 +713,21 @@ export function MediaLibrary({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Move to folder dialog */}
+      <MediaMoveDialog
+        open={!!moveTargetIds}
+        onOpenChange={(open) => { if (!open) setMoveTargetIds(null) }}
+        mediaIds={moveTargetIds || []}
+        folders={folders}
+        currentFolderId={activeFolderId}
+        apiBasePath={apiBasePath}
+        onMoveComplete={() => {
+          setSelectedIds([])
+          setMoveTargetIds(null)
+          refreshAll()
+        }}
+      />
 
       {/* Folder delete confirm */}
       <AlertDialog open={!!deletingFolder} onOpenChange={() => setDeletingFolder(null)}>

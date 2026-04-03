@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext, getRouteId } from '@/lib/api/with-schema-context'
+import { withPermissionCheck } from '@/lib/auth/api-permission-guard'
 
 // GET /api/admin/tenants/[id]/media/usage — Get storage usage stats
-export const GET = withSystemAdminContext(async (request, context, params) => {
+// Requires: tenant_settings.media permission
+export const GET = withPermissionCheck(
+  'tenant_settings.media',
+  withSystemAdminContext(async (request, context, params) => {
   try {
     const supabase = createSupabaseAdminClient()
     const tenantId = getRouteId(params)
@@ -31,4 +35,4 @@ export const GET = withSystemAdminContext(async (request, context, params) => {
     console.error('[Admin Media Usage API] GET error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-})
+}))

@@ -36,7 +36,7 @@ export const PATCH = withManagerContext(async (request, context, params) => {
       return NextResponse.json({ error: result?.error || 'Failed to update folder' }, { status })
     }
 
-    return NextResponse.json({ data: result.data })
+    return NextResponse.json({ success: true, data: result.data })
   } catch (error) {
     console.error('[Media Folders API] PATCH error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

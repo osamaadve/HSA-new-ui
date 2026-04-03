@@ -1,14 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase'
 import { withManagerContext } from '@/lib/api/with-schema-context'
-import {
-  getFileType,
-  getMaxFileSize,
-  sanitizeFileName,
-  buildStoragePath,
-  STORAGE_BUCKET,
-  ALL_ALLOWED_MIME_TYPES,
-} from '@/lib/media/constants'
+import { edgeUploadServiceRole } from '@/lib/media/edge-functions'
 
 // GET /api/manager/media — List media files with filters and pagination
 export const GET = withManagerContext(async (request, context) => {
@@ -107,7 +100,7 @@ export const POST = withManagerContext(async (request, context) => {
       return NextResponse.json({ data: result.data }, { status: 201 })
     }
 
-    // Handle file upload (multipart/form-data)
+    // Handle file upload — delegate to media-files edge function (two-phase commit)
     const formData = await request.formData()
     const file = formData.get('file') as File | null
 
@@ -115,97 +108,18 @@ export const POST = withManagerContext(async (request, context) => {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 })
     }
 
-    // Validate MIME type
-    if (!ALL_ALLOWED_MIME_TYPES.includes(file.type as typeof ALL_ALLOWED_MIME_TYPES[number])) {
-      return NextResponse.json(
-        { error: `File type ${file.type} is not allowed` },
-        { status: 400 }
-      )
-    }
-
-    // Validate file size per type
-    const maxSize = getMaxFileSize(file.type)
-    if (file.size > maxSize) {
-      return NextResponse.json(
-        {
-          error: `File size ${(file.size / 1024 / 1024).toFixed(1)}MB exceeds limit of ${(maxSize / 1024 / 1024).toFixed(0)}MB for ${getFileType(file.type)} files`,
-        },
-        { status: 400 }
-      )
-    }
-
-    // Check tenant storage quota
-    const { data: quotaData, error: quotaError } = await supabase.rpc('check_tenant_media_quota', {
-      p_tenant_id: context.tenantId,
-      p_file_size: file.size,
-    })
-
-    if (quotaError) {
-      console.error('[Media API] quota check error:', quotaError)
-      return NextResponse.json({ error: 'Failed to check storage quota' }, { status: 500 })
-    }
-
-    const quota = Array.isArray(quotaData) ? quotaData[0] : quotaData
-    if (quota && !quota.within_quota) {
-      return NextResponse.json(
-        {
-          error: 'Storage quota exceeded',
-          message: quota.message,
-          current_usage_bytes: quota.current_usage_bytes,
-          max_storage_bytes: quota.max_storage_bytes,
-          remaining_bytes: quota.remaining_bytes,
-        },
-        { status: 429 }
-      )
-    }
-
-    // Build storage path
-    const categorySlug = formData.get('category_slug') as string | null
-    const folderId = formData.get('folder_id') as string | null
-    const fileUuid = crypto.randomUUID()
-    const sanitized = sanitizeFileName(file.name)
-    const filePath = buildStoragePath(
-      context.tenantId,
-      categorySlug,
-      folderId,
-      fileUuid,
-      sanitized,
-    )
-
-    // Upload to storage
-    const arrayBuffer = await file.arrayBuffer()
-    const { error: uploadError } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, arrayBuffer, {
-        contentType: file.type,
-        upsert: false,
-      })
-
-    if (uploadError) {
-      console.error('[Media API] storage upload error:', uploadError)
-      return NextResponse.json({ error: 'Failed to upload file to storage' }, { status: 500 })
-    }
-
-    // Register in DB
-    const fileType = getFileType(file.type)
-    const categoryId = formData.get('category_id') as string | null
-
-    const { data, error } = await supabase.rpc('create_media_file', {
-      p_tenant_id: context.tenantId,
-      p_data: {
-        file_name: `${fileUuid}-${sanitized}`,
-        original_file_name: file.name,
-        file_path: filePath,
-        file_size: file.size,
-        mime_type: file.type,
-        file_type: fileType,
-        source_type: 'upload',
-        category_id: categoryId || null,
-        folder_id: folderId || null,
-        alt_text_ar: formData.get('alt_text_ar') as string | null,
-        alt_text_en: formData.get('alt_text_en') as string | null,
-        title_ar: formData.get('title_ar') as string | null,
-        title_en: formData.get('title_en') as string | null,
+    const edgeResult = await edgeUploadServiceRole({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      file,
+      categoryId: formData.get('category_id') as string | null,
+      categorySlug: formData.get('category_slug') as string | null,
+      folderId: formData.get('folder_id') as string | null,
+      metadata: {
+        alt_text_ar: formData.get('alt_text_ar') || null,
+        alt_text_en: formData.get('alt_text_en') || null,
+        title_ar: formData.get('title_ar') || null,
+        title_en: formData.get('title_en') || null,
         tags: formData.get('tags') ? JSON.parse(formData.get('tags') as string) : [],
         is_public: formData.get('is_public') === 'true',
         width: formData.get('width') ? parseInt(formData.get('width') as string) : null,
@@ -214,23 +128,17 @@ export const POST = withManagerContext(async (request, context) => {
           ? parseInt(formData.get('duration_seconds') as string)
           : null,
       },
-      p_user_id: context.userId,
     })
 
-    if (error) {
-      console.error('[Media API] create_media_file error:', error)
-      // Attempt cleanup of uploaded file
-      await supabase.storage.from(STORAGE_BUCKET).remove([filePath])
-      return NextResponse.json({ error: 'Failed to register media file' }, { status: 500 })
+    if (!edgeResult.ok) {
+      console.error('[Media API] edge upload error:', edgeResult.data)
+      return NextResponse.json(
+        { error: (edgeResult.data as Record<string, unknown>).error || 'Upload failed' },
+        { status: edgeResult.status }
+      )
     }
 
-    const result = data as { success: boolean; data?: unknown; error?: string }
-    if (!result?.success) {
-      await supabase.storage.from(STORAGE_BUCKET).remove([filePath])
-      return NextResponse.json({ error: result?.error || 'Failed to register media file' }, { status: 400 })
-    }
-
-    return NextResponse.json({ data: result.data }, { status: 201 })
+    return NextResponse.json(edgeResult.data, { status: 201 })
   } catch (error) {
     console.error('[Media API] POST error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
