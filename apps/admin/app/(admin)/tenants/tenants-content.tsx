@@ -677,7 +677,7 @@ export function TenantsContent({ initialTenants }: TenantsContentProps) {
                   <p className="text-xs text-destructive">{formErrors.subdomain}</p>
                 )}
                 {!formErrors.subdomain && createFormData.subdomain && (
-                  <p className="text-xs text-muted-foreground">سيكون الرابط: {createFormData.subdomain}.yourdomain.com</p>
+                    <p className="text-xs text-muted-foreground">سيكون الرابط: {process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}/{createFormData.subdomain}</p>
                 )}
               </div>
             </div>

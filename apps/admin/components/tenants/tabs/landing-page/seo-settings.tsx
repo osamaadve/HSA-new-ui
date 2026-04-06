@@ -158,7 +158,7 @@ export function SeoSettings({ form, onUpdate, tenantSubdomain }: Props) {
                         </p>
                         <p className="text-success text-sm">
                             {tenantSubdomain
-                                ? `https://${tenantSubdomain}.${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
+                                ? `https://${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}/${tenantSubdomain}`
                                 : `https://${process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}`
                             }
                         </p>

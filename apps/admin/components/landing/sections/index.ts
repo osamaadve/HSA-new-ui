@@ -16,10 +16,16 @@ export {
     getSectionAnimationDelay,
     getSectionVisibilityClass,
     getSectionOverlayStyles,
+    getSectionCardClass,
+    getSectionHeadingClass,
 } from './styles'
 
+// CSS Variable Bridge (Design System Alignment)
+export { generateLandingCssVariables, hexToHsl, generateColorScale, getForegroundForHex, getGradientForeground } from './landing-css-injector'
+export type { LandingCssConfig } from './landing-css-injector'
+
 // Utilities
-export { hexToRgb, getAnimationDelay, isSystemFont, getGoogleFontUrl, SYSTEM_FONTS } from './utils'
+export { hexToRgb, getAnimationDelay, isSystemFont, getGoogleFontUrl, SYSTEM_FONTS, useScrollReveal, useScrollPosition } from './utils'
 
 // Types
 export type {
@@ -35,6 +41,7 @@ export type {
     GalleryItem,
     PricingItem,
     ServiceItem,
+    ProductItem,
 } from './types'
 
 // Context

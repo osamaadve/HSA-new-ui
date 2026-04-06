@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Loader2, MessageCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { LandingTranslations } from './sections/i18n'
+import { arTranslations } from './sections/i18n'
 
 interface MessagingConfig {
     whatsapp?: { phone: string; enabled: boolean }
@@ -18,14 +20,17 @@ interface MessagingButtonsProps {
     size?: "sm" | "md" | "lg"
     showLabels?: boolean
     colorPrimary?: string
+    translations?: LandingTranslations
     className?: string
 }
 
-const CHANNEL_LABELS: Record<string, string> = {
-    whatsapp: "واتساب",
-    messenger: "ماسنجر",
-    instagram: "انستغرام",
-    telegram: "تيليجرام",
+function getChannelLabels(t: LandingTranslations): Record<string, string> {
+    return {
+        whatsapp: t.whatsapp,
+        messenger: t.messenger,
+        instagram: t.instagram,
+        telegram: t.telegram,
+    }
 }
 
 const CHANNEL_COLORS: Record<string, string> = {
@@ -68,8 +73,10 @@ export function MessagingButtons({
     size = "md",
     showLabels = true,
     colorPrimary,
+    translations: t = arTranslations,
     className,
 }: MessagingButtonsProps) {
+    const channelLabels = getChannelLabels(t)
     const [config, setConfig] = useState<MessagingConfig | null>(null)
     const [loading, setLoading] = useState(true)
 
@@ -142,7 +149,7 @@ export function MessagingButtons({
                         style={{ backgroundColor: bgColor }}
                     >
                         <MessageCircle className="w-5 h-5" />
-                        {showLabels && <span>{CHANNEL_LABELS[channel]}</span>}
+                        {showLabels && <span>{channelLabels[channel]}</span>}
                     </a>
                 )
             })}

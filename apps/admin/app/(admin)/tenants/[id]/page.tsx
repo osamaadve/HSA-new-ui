@@ -485,7 +485,7 @@ export default function TenantDetailPage() {
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-heading font-bold">{tenant.name}</h1>
-                        <p className="text-muted-foreground">{tenant.subdomain}.{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}</p>
+                        <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}/{tenant.subdomain}</p>
                     </div>
                     <div className="flex items-center gap-2">
                         <TenantActions tenant={tenant} onUpdate={fetchTenant} />

@@ -41,8 +41,8 @@ export const landingPageConfigSchema = z.object({
 export const themeTypographySchema = z.object({
     headingFont: z.string().max(100).nullable().optional(),
     bodyFont: z.string().max(100).nullable().optional(),
-    headingWeight: z.enum(['400', '500', '600', '700', '800']).or(z.number().int().min(400).max(800)).optional(),
-    baseFontSize: z.enum(['14', '16', '18']).or(z.number().int().min(12).max(24)).optional(),
+    headingWeight: z.enum(['400', '500', '600', '700', '800']).or(z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)])).optional(),
+    baseFontSize: z.enum(['14', '16', '18']).or(z.union([z.literal(14), z.literal(16), z.literal(18)])).optional(),
     lineHeight: z.enum(['tight', 'normal', 'relaxed']).optional(),
 })
 
@@ -63,6 +63,11 @@ export const themeStyleSchema = z.object({
     borderRadius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
     shadowIntensity: z.enum(['none', 'subtle', 'medium', 'strong']).optional(),
     cardStyle: z.enum(['flat', 'bordered', 'elevated']).optional(),
+    headingGradient: z.boolean().optional(),
+    glassEffect: z.boolean().optional(),
+    showDividers: z.boolean().optional(),
+    hoverLift: z.boolean().optional(),
+    scrollAnimations: z.boolean().optional(),
 })
 
 export const themeAnimationsSchema = z.object({
@@ -121,13 +126,13 @@ export const headerSettingsSchema = z.object({
 export const bannerSettingsSchema = z.object({
     enabled: z.boolean().optional(),
     text: z.string().max(200).optional(),
-    linkText: z.string().max(50).optional(),
-    linkUrl: z.string().max(500).optional(),
+    linkText: z.string().max(50).nullable().optional(),
+    linkUrl: z.string().max(500).nullable().optional(),
     backgroundColor: hexColorSchema.optional(),
     textColor: hexColorSchema.optional(),
     position: z.enum(['top', 'bottom']).optional(),
     dismissible: z.boolean().optional(),
-    icon: z.string().max(10).optional(),
+    icon: z.string().max(10).nullable().optional(),
 })
 
 export const footerLinkSchema = z.object({
@@ -202,6 +207,8 @@ export const sectionStyleOverridesSchema = z.object({
     animation: sectionAnimationSchema.optional(),
     visibility: sectionVisibilitySchema.optional(),
     customClass: z.string().max(200).optional(),
+    cardVariant: z.enum(['default', 'glass', 'flat', 'outlined']).optional(),
+    headingStyle: z.enum(['gradient', 'solid', 'underline']).optional(),
 })
 
 // ═══════════════════════════════════════════════════════════════════════

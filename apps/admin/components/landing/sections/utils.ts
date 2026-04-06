@@ -2,6 +2,64 @@
  * Landing Page Utility Functions
  */
 
+import { useState, useEffect, useRef } from 'react'
+
+/**
+ * Hook: Scroll-triggered reveal animation using IntersectionObserver
+ * Returns a ref to attach to the section element and a boolean `isRevealed`
+ */
+export function useScrollReveal(options?: { threshold?: number; rootMargin?: string; once?: boolean }) {
+    const ref = useRef<HTMLElement>(null)
+    const [isRevealed, setIsRevealed] = useState(false)
+    const { threshold = 0.15, rootMargin = '0px 0px -40px 0px', once = true } = options || {}
+
+    useEffect(() => {
+        const el = ref.current
+        if (!el) return
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsRevealed(true)
+                    if (once) observer.disconnect()
+                } else if (!once) {
+                    setIsRevealed(false)
+                }
+            },
+            { threshold, rootMargin }
+        )
+
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [threshold, rootMargin, once])
+
+    return { ref, isRevealed }
+}
+
+/**
+ * Hook: Track scroll position for header effects
+ */
+export function useScrollPosition() {
+    const [scrollY, setScrollY] = useState(0)
+
+    useEffect(() => {
+        let ticking = false
+        const handleScroll = () => {
+            if (!ticking) {
+                requestAnimationFrame(() => {
+                    setScrollY(window.scrollY)
+                    ticking = false
+                })
+                ticking = true
+            }
+        }
+        window.addEventListener('scroll', handleScroll, { passive: true })
+        return () => window.removeEventListener('scroll', handleScroll)
+    }, [])
+
+    return scrollY
+}
+
 /**
  * Convert hex color to RGB values string
  * @param hex - Hex color code (e.g., "#3B82F6")

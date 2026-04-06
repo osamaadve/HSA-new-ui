@@ -356,6 +356,11 @@ const publicRoutePaths = new Set<string>(
   routeConfig.filter(r => r.allowedRoles.length === 0).map(r => r.path)
 )
 
+// Create a Set of ALL known route prefixes (for tenant path-based routing detection)
+export const knownRoutePrefixes = new Set<string>(
+  routeConfig.map(r => r.path)
+)
+
 /**
  * Get the default redirect path for a role
  */

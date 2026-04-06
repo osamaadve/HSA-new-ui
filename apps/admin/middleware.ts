@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
-import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect } from '@/lib/auth/route-config'
+import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect, knownRoutePrefixes } from '@/lib/auth/route-config'
 
 // =====================================================
 // PERFORMANCE: Development-only logging
@@ -95,6 +95,31 @@ function hasSessionCookie(req: NextRequest): boolean {
     Array.from(req.cookies.getAll()).some(c => c.name.includes('supabase') || c.name.includes('sb-'))
 }
 
+// =====================================================
+// PATH-BASED TENANT LANDING PAGE DETECTION
+// =====================================================
+// Checks if a pathname could be a tenant landing page path (e.g., /acmecorp)
+// Must be a single-segment path that doesn't match any known admin route
+function isTenantLandingPath(pathname: string): string | null {
+  // Must start with / and have exactly one segment (no nested paths)
+  const segments = pathname.split('/').filter(Boolean)
+  if (segments.length !== 1) return null
+
+  const slug = segments[0]
+
+  // Skip known admin/system route prefixes
+  if (knownRoutePrefixes.has(`/${slug}`)) return null
+
+  // Skip paths that look like files or system paths
+  if (slug.includes('.') || slug.startsWith('_') || slug.startsWith('api')) return null
+
+  // Skip common system paths not in routeConfig
+  const systemPaths = ['error', 'tenant-not-found', 'suspended', 'public', 'favicon']
+  if (systemPaths.includes(slug)) return null
+
+  return slug
+}
+
 export async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname
   
@@ -106,6 +131,12 @@ export async function middleware(req: NextRequest) {
   
   // ✅ OPTIMIZATION 2: Early return for API routes - they handle their own auth
   if (isApiRoute(pathname)) {
+    return NextResponse.next()
+  }
+
+  // ✅ OPTIMIZATION 2b: Early return for landing pages - they are public
+  // Landing pages handle their own data fetching via API and don't need middleware auth
+  if (pathname.startsWith('/landing/')) {
     return NextResponse.next()
   }
   
@@ -157,9 +188,6 @@ export async function middleware(req: NextRequest) {
   const hostname = req.headers.get('host') || ''
   const url = req.nextUrl.clone()
 
-  // Extract subdomain
-  let subdomain = hostname.split('.')[0]
-
   // ✅ CUSTOM DOMAIN: Check if hostname is a custom domain (not platform domain)
   const platformDomain = process.env.NEXT_PUBLIC_DOMAIN || ''
   const isCustomDomain = !hostname.includes('localhost') 
@@ -184,10 +212,7 @@ export async function middleware(req: NextRequest) {
         const tenantSubdomain = domainResult[0].tenant_subdomain
         devLog(`[CUSTOM-DOMAIN] Resolved ${hostname} → tenant subdomain: ${tenantSubdomain}`)
         
-        // Override subdomain so tenant resolution works correctly for custom domains downstream
-        subdomain = tenantSubdomain
-        
-        // Only rewrite to the landing page if they are accessing the root path
+        // Rewrite to the landing page for root path or any landing-related path
         if (pathname === '/' || pathname === '' || pathname.startsWith('/landing')) {
           url.pathname = `/landing/${tenantSubdomain}`
           const rewriteRes = NextResponse.rewrite(url)
@@ -253,14 +278,37 @@ export async function middleware(req: NextRequest) {
       }
     }
 
-    // ✅ LOCALHOST/ADMIN: For localhost or admin subdomain, set admin headers and skip tenant checks
+    // ✅ PLATFORM DOMAIN: Detect if request is on the platform domain (localhost, main domain, or Vercel)
     const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1')
-    // Ensure custom domains are not mistakenly treated as the admin subdomain
-    const isAdminSubdomain = !isCustomDomain && (subdomain === 'admin' || subdomain === 'www' || !subdomain || hostname === platformDomain)
+    const isPlatformDomain = !isCustomDomain && (hostname === platformDomain || hostname.startsWith('www.'))
     // ✅ VERCEL: Detect Vercel deployment URLs (e.g., admin-rho-tan.vercel.app)
     const isVercelDeployment = hostname.includes('.vercel.app')
 
-    if (isLocalhost || isAdminSubdomain || isVercelDeployment) {
+    if (isLocalhost || isPlatformDomain || isVercelDeployment) {
+      // ✅ PATH-BASED TENANT LANDING PAGE: Check if path is /{tenantSlug} (public landing page)
+      // This must come BEFORE auth checks since landing pages are public
+      const tenantSlug = isTenantLandingPath(pathname)
+      if (tenantSlug) {
+        // Verify this slug is a real tenant subdomain via DB lookup
+        try {
+          const { data: tenantCheck, error: tenantCheckError } = await supabase
+            .from('tenants')
+            .select('id, subdomain')
+            .eq('subdomain', tenantSlug)
+            .eq('status', 'active')
+            .single()
+
+          if (!tenantCheckError && tenantCheck) {
+            devLog(`[LANDING-PATH] Resolved /${tenantSlug} → tenant landing page`)
+            url.pathname = `/landing/${tenantSlug}`
+            return NextResponse.rewrite(url)
+          }
+        } catch (lookupError) {
+          devWarn('[LANDING-PATH] Tenant lookup failed:', lookupError)
+        }
+        // If not a real tenant, fall through to normal admin routing
+      }
+
       // Set system admin headers if applicable
       if (isSystemAdmin && systemAdminData && session) {
         devLog(`✅ System admin access: ${session.user.email} (${(systemAdminData as Record<string, string>).admin_level})`)
@@ -420,239 +468,9 @@ export async function middleware(req: NextRequest) {
       return res
     }
 
-    // ✅ LANDING PAGE: For tenant subdomains, check if this is a public landing page request
-    // If user is NOT authenticated and accessing root "/", serve the tenant's landing page
-    const isRootPath = pathname === '/' || pathname === ''
-    if (isRootPath && !session) {
-      devLog(`[LANDING] Unauthenticated access to tenant subdomain: ${subdomain}, serving landing page`)
-      url.pathname = `/landing/${subdomain}`
-      return NextResponse.rewrite(url)
-    }
-
-    // For tenant subdomains, get tenant information with caching
-    const cacheKey = `tenant:subdomain:${subdomain}`
-    let tenant: TenantData | null | undefined
-    
-    if (requestCache.has(cacheKey)) {
-      tenant = requestCache.get<TenantData | null>(cacheKey)
-    } else {
-      // ✅ OPTIMIZATION 11: Fast-fail on tenant lookup errors
-      try {
-        const { data, error } = await supabase
-          .from('tenants')
-          .select(`
-            id,
-            name,
-            schema_name,
-            status,
-            mode,
-            subscription_tier,
-            settings,
-            features,
-            limits
-          `)
-          .eq('subdomain', subdomain)
-          .eq('status', 'active')
-          .single()
-        
-        // Fast-fail: If query fails, treat as tenant not found
-        if (!error && data) {
-          tenant = data
-          requestCache.set(cacheKey, tenant)
-        } else {
-          requestCache.set(cacheKey, null)
-        }
-      } catch (dbError) {
-        // Fast-fail: Log error and treat as tenant not found
-        devWarn('Tenant lookup failed:', dbError)
-        requestCache.set(cacheKey, null)
-      }
-    }
-
-    // Validate JWT claims against tenant if user is authenticated
-    // ✅ SYSTEM ADMIN: Skip validation for system admins
-    if (session && jwtClaims && tenant && !isSystemAdmin) {
-      // ✅ OPTIMIZATION 12: Fast-fail on JWT validation errors
-      try {
-        const isValidClaim = await validateTenantAccess(supabase, {
-          authUserId: session.user.id,
-          tenantId: tenant.id,
-          schemaName: tenant.schema_name,
-          claimedTenantId: jwtClaims?.tenant_id,
-          claimedSchemaName: jwtClaims?.schema_name
-        })
-
-        if (!isValidClaim) {
-          devWarn(`JWT claims validation failed for user ${session.user.id} on tenant ${tenant.id}`)
-
-          // Fast-fail: Redirect immediately without further processing
-          url.pathname = '/login'
-          url.searchParams.set('error', 'invalid_tenant_access')
-          return NextResponse.redirect(url)
-        }
-      } catch (validationError) {
-        // Fast-fail: Log error and redirect to login
-        devError('JWT validation error:', validationError)
-        url.pathname = '/login'
-        url.searchParams.set('error', 'validation_error')
-        return NextResponse.redirect(url)
-      }
-    }
-
-    // ✅ SYSTEM ADMIN: Log admin access for audit
-    if (isSystemAdmin && tenant) {
-      devLog(`System admin ${session?.user.email} accessing tenant: ${tenant.name} (${tenant.id})`)
-    }
-
-    // Handle tenant not found or inactive
-    if (!tenant) {
-      devLog(`Tenant not found for subdomain: ${subdomain}`)
-
-      // Fast-fail: Redirect immediately
-      url.hostname = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
-      url.pathname = '/tenant-not-found'
-      url.searchParams.set('subdomain', subdomain)
-      return NextResponse.redirect(url)
-    }
-
-    // Handle suspended tenants
-    if (tenant.status === 'suspended') {
-      // Fast-fail: Rewrite immediately
-      url.pathname = '/suspended'
-      return NextResponse.rewrite(url)
-    }
-
-    // ✅ OPTIMIZATION 13: Batch all tenant context headers
-    headerBatch.set('x-tenant-id', tenant.id)
-    headerBatch.set('x-tenant-name', encodeURIComponent(tenant.name || ''))
-    headerBatch.set('x-tenant-schema', tenant.schema_name)
-    headerBatch.set('x-tenant-mode', tenant.mode)
-    headerBatch.set('x-tenant-tier', tenant.subscription_tier)
-    headerBatch.set('x-tenant-settings', encodeURIComponent(JSON.stringify(tenant.settings || {})))
-    headerBatch.set('x-tenant-features', encodeURIComponent(JSON.stringify(tenant.features || {})))
-    headerBatch.set('x-tenant-limits', encodeURIComponent(JSON.stringify(tenant.limits || {})))
-
-    // Set JWT claims headers if available
-    if (jwtClaims) {
-      headerBatch.set('x-jwt-tenant-verified', String(jwtClaims.tenant_verified || false))
-      headerBatch.set('x-jwt-tenant-role', jwtClaims.tenant_role || '')
-      headerBatch.set('x-jwt-claims-valid', 'true')
-    } else {
-      headerBatch.set('x-jwt-claims-valid', 'false')
-    }
-
-    // Set tenant context in Supabase for this request
-    // ✅ OPTIMIZATION 14: Fast-fail on context setting errors
-    try {
-      await supabase.rpc('set_tenant_context', {
-        tenant_schema_name: tenant.schema_name
-      })
-    } catch (contextError) {
-      // Fast-fail: Log error but continue - context will be set by API calls
-      devWarn('Failed to set tenant context, continuing:', contextError)
-    }
-
-    // Handle authentication for protected routes
-    const isAuthRoute = req.nextUrl.pathname.startsWith('/auth/')
-    const isPublicRoute = ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
-
-    if (!session && !isAuthRoute && !isPublicRoute) {
-      // Redirect to landing page (/) which has its own login form
-      url.pathname = '/'
-      url.searchParams.set('returnUrl', req.nextUrl.pathname)
-      return NextResponse.redirect(url)
-    }
-
-    // If user is logged in but accessing auth routes, redirect to dashboard
-    if (session && isAuthRoute) {
-      url.pathname = '/dashboard'
-      return NextResponse.redirect(url)
-    }
-
-    // ✅ FIX: Redirect authenticated users away from login/signup pages
-    if (session && ['/login', '/signup'].includes(req.nextUrl.pathname)) {
-      url.pathname = '/dashboard'
-      return NextResponse.redirect(url)
-    }
-
-    // Check user permissions and set headers
-    if (session) {
-      // ✅ SYSTEM ADMIN: Set admin role in headers for API routes
-      if (isSystemAdmin && systemAdminData) {
-        headerBatch.set('x-user-id', session.user.id)
-        headerBatch.set('x-user-role', 'system_admin')
-        headerBatch.set('x-admin-level', (systemAdminData as Record<string, string>).admin_level)
-        headerBatch.set('x-admin-permissions', JSON.stringify((systemAdminData as Record<string, unknown>).permissions))
-
-        devLog(`System admin access: ${session.user.email} (${(systemAdminData as Record<string, string>).admin_level})`)
-      } else {
-        // Regular user: Verify tenant access with caching
-        // ✅ OPTIMIZATION 15: Fast-fail on user access check errors
-        try {
-          const cacheKey = `user_access:${session.user.id}`
-          let userAccess: UserAccess | null | undefined
-          
-          if (requestCache.has(cacheKey)) {
-            userAccess = requestCache.get<UserAccess | null>(cacheKey)
-          } else {
-            const { data, error } = await supabase
-              .from('users')
-              .select('id, role, status')
-              .eq('id', session.user.id)
-              .eq('status', 'active')
-              .single()
-            
-            // Fast-fail: If query fails, treat as no access
-            if (!error && data) {
-              userAccess = data
-              requestCache.set(cacheKey, userAccess)
-            } else {
-              requestCache.set(cacheKey, null)
-            }
-          }
-
-          if (!userAccess) {
-            devLog(`User ${session.user.id} does not have access to tenant ${tenant.id}`)
-
-            // Fast-fail: Redirect immediately
-            url.pathname = '/login'
-            url.searchParams.set('error', 'access_denied')
-            return NextResponse.redirect(url)
-          }
-
-          // Batch user context headers
-          headerBatch.set('x-user-id', userAccess.id)
-          headerBatch.set('x-user-role', userAccess.role)
-
-          // ✅ RBAC: Route-based access control for tenant users
-          if (!canAccessRoute(userAccess.role, req.nextUrl.pathname)) {
-            const redirectPath = getUnauthorizedRedirect(userAccess.role)
-            devWarn(`[RBAC] Access denied: ${userAccess.role} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
-            url.pathname = redirectPath
-            // Fast-fail: Return immediately
-            return NextResponse.redirect(url)
-          }
-
-        } catch (userError) {
-          // Fast-fail: Log error but continue - let the app handle authorization
-          devWarn('Error checking user access, continuing:', userError)
-        }
-      }
-    }
-
-    // Add tenant branding to the batch if available
-    if (tenant.settings?.branding) {
-      headerBatch.set('x-tenant-branding', JSON.stringify(tenant.settings.branding))
-    }
-
-    // ✅ OPTIMIZATION 16: Apply all batched headers at once
-    headerBatch.forEach((value, key) => {
-      res.headers.set(key, value)
-    })
-
-    // Log tenant access for analytics
-    devLog(`Tenant access: ${subdomain} (${tenant.name}) - User: ${session?.user?.id || 'anonymous'}`)
-
+    // ✅ FALLBACK: If we reach here, the hostname is not recognized as platform or custom domain
+    // This shouldn't happen in normal operation, but handle gracefully
+    devWarn(`[MIDDLEWARE] Unrecognized hostname: ${hostname}, pathname: ${pathname}`)
     return res
 
   } catch (error) {

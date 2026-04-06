@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Package, Star, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { LandingTranslations } from './sections/i18n'
+import { arTranslations } from './sections/i18n'
 
 interface ProductItem {
     id: string
@@ -30,21 +32,23 @@ interface DynamicProductsSectionProps {
     colorPrimary?: string
     colorSecondary?: string
     colorAccent?: string
+    translations?: LandingTranslations
     onProductClick?: (productId: string) => void
     onAddToCart?: (productId: string) => void
 }
 
 export function DynamicProductsSection({
     tenantSlug,
-    heading = "منتجاتنا",
+    heading,
     description,
     categoryId,
     featuredOnly = false,
     maxItems = 6,
     displayStyle = "grid",
-    colorPrimary = "#3B82F6",
-    colorSecondary = "#1E40AF",
-    colorAccent = "#F59E0B",
+    colorPrimary,
+    colorSecondary,
+    colorAccent,
+    translations: t = arTranslations,
     onProductClick,
     onAddToCart,
 }: DynamicProductsSectionProps) {
@@ -95,10 +99,15 @@ export function DynamicProductsSection({
         return null
     }
 
+    const effectiveHeading = heading || t.productsTitle
+    const effectivePrimary = colorPrimary || 'var(--lp-primary-hex)'
+    const effectiveSecondary = colorSecondary || 'var(--lp-secondary-hex)'
+    const effectiveAccent = colorAccent || 'var(--lp-accent-hex)'
+
     return (
         <div className="text-center">
-            <h2 className="text-3xl font-heading font-bold mb-4" style={{ color: colorPrimary }}>
-                {heading}
+            <h2 className="lp-section-title lp-heading-gradient lp-title-accent mb-4">
+                {effectiveHeading}
             </h2>
             {description && (
                 <p className="text-muted-foreground mb-12 max-w-2xl mx-auto">{description}</p>
@@ -106,7 +115,7 @@ export function DynamicProductsSection({
 
             <div
                 className={cn(
-                    displayStyle === "grid" && "grid md:grid-cols-3 gap-6",
+                    displayStyle === "grid" && "grid md:grid-cols-3 gap-6 lp-stagger-premium",
                     displayStyle === "list" && "space-y-4 max-w-2xl mx-auto",
                     displayStyle === "carousel" && "flex gap-6 overflow-x-auto pb-4 -mx-4 px-4"
                 )}
@@ -116,9 +125,10 @@ export function DynamicProductsSection({
                         key={product.id}
                         product={product}
                         displayStyle={displayStyle}
-                        colorPrimary={colorPrimary}
-                        colorSecondary={colorSecondary}
-                        colorAccent={colorAccent}
+                        colorPrimary={effectivePrimary}
+                        colorSecondary={effectiveSecondary}
+                        colorAccent={effectiveAccent}
+                        translations={t}
                         onClick={() => onProductClick?.(product.id)}
                         onAddToCart={() => onAddToCart?.(product.id)}
                     />
@@ -134,6 +144,7 @@ interface ProductCardProps {
     colorPrimary: string
     colorSecondary: string
     colorAccent: string
+    translations: LandingTranslations
     onClick?: () => void
     onAddToCart?: () => void
 }
@@ -144,10 +155,11 @@ function ProductCard({
     colorPrimary, 
     colorSecondary, 
     colorAccent,
+    translations: t,
     onClick, 
     onAddToCart 
 }: ProductCardProps) {
-    const currency = product.currency || "SAR"
+    const currency = product.currency || t.currency
     const hasDiscount = product.sale_price && product.price && product.sale_price < product.price
     const discountPercent = hasDiscount 
         ? Math.round(((product.price! - product.sale_price!) / product.price!) * 100)
@@ -202,7 +214,7 @@ function ProductCard({
                         )}
                     </div>
                     {isOutOfStock && (
-                        <span className="text-xs text-destructive">غير متوفر</span>
+                        <span className="text-xs text-destructive">{t.outOfStock}</span>
                     )}
                 </div>
             </div>
@@ -212,7 +224,7 @@ function ProductCard({
     return (
         <div
             className={cn(
-                "rounded-lg bg-background overflow-hidden hover:shadow-card-soft transition-shadow",
+                "lp-card-premium lp-card-spotlight overflow-hidden p-0",
                 displayStyle === "carousel" && "flex-shrink-0 w-72"
             )}
         >
@@ -235,24 +247,21 @@ function ProductCard({
                 {/* Badges */}
                 <div className="absolute top-2 end-2 flex flex-col gap-1">
                     {product.is_featured && (
-                        <span
-                            className="px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
-                            style={{ backgroundColor: colorAccent }}
-                        >
+                        <span className="lp-badge-premium text-xs flex items-center gap-1">
                             <Star className="h-3 w-3 fill-white" />
-                            مميز
+                            {t.featured}
                         </span>
                     )}
                     {hasDiscount && (
-                        <span className="px-2 py-1 rounded text-xs text-primary-foreground bg-destructive">
-                            خصم {discountPercent}%
+                        <span className="px-2 py-1 rounded-full text-xs text-primary-foreground bg-destructive font-semibold">
+                            {t.discount} {discountPercent}%
                         </span>
                     )}
                 </div>
 
                 {isOutOfStock && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                        <span className="text-primary-foreground font-semibold text-lg">نفذت الكمية</span>
+                        <span className="text-primary-foreground font-semibold text-lg">{t.soldOut}</span>
                     </div>
                 )}
             </div>
@@ -291,7 +300,7 @@ function ProductCard({
 
                 {/* Info badge — no action buttons since no cart/detail system exists (§12.5) */}
                 {isOutOfStock && (
-                    <p className="text-sm text-destructive font-medium">غير متوفر حالياً</p>
+                    <p className="text-sm text-destructive font-medium">{t.currentlyUnavailable}</p>
                 )}
             </div>
         </div>

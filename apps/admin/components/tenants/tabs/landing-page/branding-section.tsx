@@ -11,10 +11,12 @@ import { useToast } from '@/components/ui/use-toast'
 import type { LandingPageConfig, ColorTemplate } from '@/lib/types/landing-page'
 import { COLOR_TEMPLATE_PRESETS } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
+import { getForegroundForHex } from '@/components/landing/sections/landing-css-injector'
 
 // Use centralized color templates from types
 
 const FONT_OPTIONS = [
+    { value: 'Readex Pro', label: 'Readex Pro', preview: 'أب Aa' },
     { value: 'Inter', label: 'Inter', preview: 'Aa' },
     { value: 'Cairo', label: 'Cairo (عربي)', preview: 'أب' },
     { value: 'Tajawal', label: 'Tajawal (عربي)', preview: 'أب' },
@@ -40,10 +42,10 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
         control: form.control,
         name: ['color_primary', 'color_secondary', 'color_accent', 'color_background'],
     })
-    const colorPrimary = watchedColors[0] || '#3B82F6'
-    const colorSecondary = watchedColors[1] || '#1E40AF'
-    const colorAccent = watchedColors[2] || '#F59E0B'
-    const colorBackground = watchedColors[3] || '#FFFFFF'
+    const colorPrimary = watchedColors[0] || '#7038BE'
+    const colorSecondary = watchedColors[1] || '#42C4BE'
+    const colorAccent = watchedColors[2] || '#4F5BD5'
+    const colorBackground = watchedColors[3] || '#FAFAFA'
 
     const handleLogoUpload = async (file: File) => {
         setIsUploading(true)
@@ -182,65 +184,95 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                     <CardDescription>اختر قالب ألوان جاهز أو خصص ألوانك</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                        {COLOR_TEMPLATE_PRESETS.map((preset) => {
-                            const isSelected = 
-                                colorPrimary?.toLowerCase() === preset.primary.toLowerCase() &&
-                                colorSecondary?.toLowerCase() === preset.secondary.toLowerCase()
-                            return (
-                                <button
-                                    key={preset.id}
-                                    type="button"
-                                    onClick={() => {
-                                        form.setValue('color_primary', preset.primary)
-                                        form.setValue('color_secondary', preset.secondary)
-                                        form.setValue('color_accent', preset.accent)
-                                        form.setValue('color_background', preset.background)
-                                        onUpdate()
-                                    }}
-                                    className={cn(
-                                        "relative p-3 rounded-lg border-2 transition-all text-end hover:scale-105",
-                                        isSelected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-border/80"
-                                    )}
-                                >
-                                    {isSelected && (
-                                        <div className="absolute top-2 start-2 w-5 h-5 bg-primary rounded-full flex items-center justify-center">
-                                            <Check className="h-3 w-3 text-primary-foreground" />
-                                        </div>
-                                    )}
-                                    <div className="flex gap-1 mb-2 justify-center">
-                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.primary }} />
-                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.secondary }} />
-                                        <div className="w-6 h-6 rounded-full" style={{ backgroundColor: preset.accent }} />
+                    <div className="max-h-[480px] overflow-y-auto pe-1 space-y-4 mb-6">
+                        {(() => {
+                            const categories: { label: string; ids: string[] }[] = [
+                                { label: 'المنصة', ids: ['platform'] },
+                                { label: 'مؤسسي وأعمال', ids: ['corporate-blue', 'executive', 'trust'] },
+                                { label: 'تقنية وبرمجيات', ids: ['neon-tech', 'cyber', 'startup'] },
+                                { label: 'صحة وطب', ids: ['medical', 'wellness', 'pharma'] },
+                                { label: 'مطاعم وأغذية', ids: ['restaurant', 'cafe', 'fresh'] },
+                                { label: 'عقارات', ids: ['realestate', 'modern-home'] },
+                                { label: 'تعليم', ids: ['education', 'academy'] },
+                                { label: 'تجارة إلكترونية', ids: ['shop', 'luxury', 'minimal-store'] },
+                                { label: 'إبداع وتصميم', ids: ['creative', 'bold-art', 'minimal'] },
+                                { label: 'طبيعة وبيئة', ids: ['forest', 'ocean', 'earth'] },
+                                { label: 'أنيق ومميز', ids: ['royal', 'rose', 'gold'] },
+                                { label: 'جريء ونابض', ids: ['crimson', 'sunset', 'electric'] },
+                                { label: 'داكن', ids: ['midnight', 'dark-emerald', 'dark-amber'] },
+                                { label: 'هادئ وباستيل', ids: ['pastel-dream', 'soft-sky', 'lavender'] },
+                                { label: 'خدمات مهنية', ids: ['law', 'finance', 'consulting'] },
+                                { label: 'محايد ومتعدد', ids: ['slate', 'warm-neutral'] },
+                            ]
+                            const presetMap = Object.fromEntries(COLOR_TEMPLATE_PRESETS.map(p => [p.id, p]))
+                            return categories.map(cat => (
+                                <div key={cat.label}>
+                                    <p className="text-xs font-semibold text-muted-foreground mb-2">{cat.label}</p>
+                                    <div className="grid grid-cols-3 md:grid-cols-5 gap-2">
+                                        {cat.ids.map(id => {
+                                            const preset = presetMap[id]
+                                            if (!preset) return null
+                                            const isSelected =
+                                                colorPrimary?.toLowerCase() === preset.primary.toLowerCase() &&
+                                                colorSecondary?.toLowerCase() === preset.secondary.toLowerCase()
+                                            return (
+                                                <button
+                                                    key={preset.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        form.setValue('color_primary', preset.primary)
+                                                        form.setValue('color_secondary', preset.secondary)
+                                                        form.setValue('color_accent', preset.accent)
+                                                        form.setValue('color_background', preset.background)
+                                                        onUpdate()
+                                                    }}
+                                                    className={cn(
+                                                        "relative p-2.5 rounded-lg border-2 transition-all hover:scale-105",
+                                                        isSelected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-border/80"
+                                                    )}
+                                                >
+                                                    {isSelected && (
+                                                        <div className="absolute top-1.5 start-1.5 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
+                                                            <Check className="h-2.5 w-2.5 text-primary-foreground" />
+                                                        </div>
+                                                    )}
+                                                    <div className="flex gap-0.5 mb-1.5 justify-center">
+                                                        <div className="w-5 h-5 rounded-full border border-black/5" style={{ backgroundColor: preset.primary }} />
+                                                        <div className="w-5 h-5 rounded-full border border-black/5" style={{ backgroundColor: preset.secondary }} />
+                                                        <div className="w-5 h-5 rounded-full border border-black/5" style={{ backgroundColor: preset.accent }} />
+                                                    </div>
+                                                    <span className="text-[10px] font-medium text-center block leading-tight">{preset.name}</span>
+                                                    <div
+                                                        className="mt-1.5 h-1.5 rounded-full"
+                                                        style={{ background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})` }}
+                                                    />
+                                                </button>
+                                            )
+                                        })}
                                     </div>
-                                    <span className="text-xs font-medium text-center block">{preset.name}</span>
-                                    <div
-                                        className="mt-2 h-2 rounded-full"
-                                        style={{ background: `linear-gradient(135deg, ${preset.primary}, ${preset.secondary})` }}
-                                    />
-                                </button>
-                            )
-                        })}
+                                </div>
+                            ))
+                        })()}
                     </div>
 
                     {/* Color Preview Bar */}
                     <div className="mb-6 p-4 rounded-lg border" style={{ backgroundColor: colorBackground }}>
                         <div className="flex items-center gap-4 mb-3">
                             <div 
-                                className="px-4 py-2 rounded-lg text-primary-foreground font-medium"
-                                style={{ backgroundColor: colorPrimary }}
+                                className="px-4 py-2 rounded-lg font-medium"
+                                style={{ backgroundColor: colorPrimary, color: getForegroundForHex(colorPrimary) }}
                             >
                                 زر أساسي
                             </div>
                             <div 
-                                className="px-4 py-2 rounded-lg text-primary-foreground font-medium"
-                                style={{ backgroundColor: colorSecondary }}
+                                className="px-4 py-2 rounded-lg font-medium"
+                                style={{ backgroundColor: colorSecondary, color: getForegroundForHex(colorSecondary) }}
                             >
                                 زر ثانوي
                             </div>
                             <div 
-                                className="px-4 py-2 rounded-lg text-primary-foreground font-medium"
-                                style={{ backgroundColor: colorAccent }}
+                                className="px-4 py-2 rounded-lg font-medium"
+                                style={{ backgroundColor: colorAccent, color: getForegroundForHex(colorAccent) }}
                             >
                                 تمييز
                             </div>
@@ -274,7 +306,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                             <Input
                                                 type="color"
                                                 {...field}
-                                                value={field.value || '#3B82F6'}
+                                                value={field.value || '#7038BE'}
                                                 onChange={(e) => {
                                                     field.onChange(e.target.value)
                                                     onUpdate()
@@ -284,12 +316,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         </FormControl>
                                         <Input
                                             {...field}
-                                            value={field.value || '#3B82F6'}
+                                            value={field.value || '#7038BE'}
                                             onChange={(e) => {
                                                 field.onChange(e.target.value)
                                                 onUpdate()
                                             }}
-                                            placeholder="#3B82F6"
+                                            placeholder="#7038BE"
                                         />
                                     </div>
                                     <FormMessage />
@@ -308,7 +340,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                             <Input
                                                 type="color"
                                                 {...field}
-                                                value={field.value || '#1E40AF'}
+                                                value={field.value || '#42C4BE'}
                                                 onChange={(e) => {
                                                     field.onChange(e.target.value)
                                                     onUpdate()
@@ -318,12 +350,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         </FormControl>
                                         <Input
                                             {...field}
-                                            value={field.value || '#1E40AF'}
+                                            value={field.value || '#42C4BE'}
                                             onChange={(e) => {
                                                 field.onChange(e.target.value)
                                                 onUpdate()
                                             }}
-                                            placeholder="#1E40AF"
+                                            placeholder="#42C4BE"
                                         />
                                     </div>
                                     <FormMessage />
@@ -342,7 +374,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                             <Input
                                                 type="color"
                                                 {...field}
-                                                value={field.value || '#F59E0B'}
+                                                value={field.value || '#4F5BD5'}
                                                 onChange={(e) => {
                                                     field.onChange(e.target.value)
                                                     onUpdate()
@@ -352,12 +384,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         </FormControl>
                                         <Input
                                             {...field}
-                                            value={field.value || '#F59E0B'}
+                                            value={field.value || '#4F5BD5'}
                                             onChange={(e) => {
                                                 field.onChange(e.target.value)
                                                 onUpdate()
                                             }}
-                                            placeholder="#F59E0B"
+                                            placeholder="#4F5BD5"
                                         />
                                     </div>
                                     <FormMessage />
@@ -376,7 +408,7 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                             <Input
                                                 type="color"
                                                 {...field}
-                                                value={field.value || '#FFFFFF'}
+                                                value={field.value || '#FAFAFA'}
                                                 onChange={(e) => {
                                                     field.onChange(e.target.value)
                                                     onUpdate()
@@ -386,12 +418,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                                         </FormControl>
                                         <Input
                                             {...field}
-                                            value={field.value || '#FFFFFF'}
+                                            value={field.value || '#FAFAFA'}
                                             onChange={(e) => {
                                                 field.onChange(e.target.value)
                                                 onUpdate()
                                             }}
-                                            placeholder="#FFFFFF"
+                                            placeholder="#FAFAFA"
                                         />
                                     </div>
                                     <FormMessage />
@@ -454,12 +486,12 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                     {/* Font Preview */}
                     <div 
                         className="mt-4 p-4 rounded-lg border bg-background"
-                        style={{ fontFamily: form.watch('font_family') || 'Inter' }}
+                        style={{ fontFamily: form.watch('font_family') || 'Readex Pro' }}
                     >
-                        <p className="text-2xl font-bold mb-2" style={{ color: form.watch('color_primary') || '#3B82F6' }}>
+                        <p className="text-2xl font-bold mb-2" style={{ color: form.watch('color_primary') || '#7038BE' }}>
                             مرحباً بكم في موقعنا
                         </p>
-                        <p className="text-lg mb-2" style={{ color: form.watch('color_secondary') || '#1E40AF' }}>
+                        <p className="text-lg mb-2" style={{ color: form.watch('color_secondary') || '#42C4BE' }}>
                             Welcome to our website
                         </p>
                         <p className="text-sm text-muted-foreground">

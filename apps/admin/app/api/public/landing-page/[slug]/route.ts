@@ -106,7 +106,7 @@ async function handlePreviewMode(supabase: SupabaseClient, slug: string) {
     // Step 1: Look up tenant by subdomain
     const { data: tenant, error: tenantError } = await supabase
         .from('tenants')
-        .select('id, name, subdomain')
+        .select('id, name, subdomain, custom_domain')
         .eq('subdomain', slug)
         .eq('status', 'active')
         .single()
@@ -150,6 +150,7 @@ async function handlePreviewMode(supabase: SupabaseClient, slug: string) {
             ...config,
             tenant_name: tenant.name,
             tenant_subdomain: tenant.subdomain,
+            tenant_custom_domain: tenant.custom_domain,
         },
         sections: sections || [],
     }, {

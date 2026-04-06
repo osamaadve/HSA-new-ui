@@ -24,12 +24,21 @@ export interface LandingTranslations {
     readMore: string
     viewAll: string
     
+    // Section heading fallbacks
+    heroTitle: string
+    featuresTitle: string
+    servicesTitle: string
+    productsTitle: string
+    aboutTitle: string
+    pricingTitle: string
+    
     // FAQ
     faqTitle: string
     
     // Testimonials
     testimonialsTitle: string
     ratingLabel: string
+    testimonialFrom: string
     
     // Contact
     contactTitle: string
@@ -41,9 +50,23 @@ export interface LandingTranslations {
     sending: string
     messageSent: string
     messageError: string
+    connectionError: string
     required: string
+    nameRequired: string
+    emailRequired: string
+    messageRequired: string
+    messageTooShort: string
     invalidEmail: string
     invalidPhone: string
+    namePlaceholder: string
+    emailPlaceholder: string
+    phonePlaceholder: string
+    messagePlaceholder: string
+    sendMessage: string
+    sendUsMessage: string
+    emailLabel: string
+    phoneLabel: string
+    addressLabel: string
     
     // Gallery
     galleryTitle: string
@@ -54,25 +77,72 @@ export interface LandingTranslations {
     zoomIn: string
     zoomOut: string
     imageOf: string
+    imageView: string
+    imageNumber: string
     
     // Products/Services
     addToCart: string
     outOfStock: string
+    currentlyUnavailable: string
+    soldOut: string
+    featured: string
+    free: string
+    currency: string
+    hour: string
     price: string
     discount: string
+    discountPercent: string
+    
+    // Pricing
+    mostPopular: string
     
     // Statistics
     statisticsTitle: string
+    
+    // Messaging channels
+    whatsapp: string
+    messenger: string
+    instagram: string
+    telegram: string
     
     // Footer
     allRightsReserved: string
     poweredBy: string
     
+    // Navigation (auto-generated section labels)
+    navHome: string
+    navFeatures: string
+    navServices: string
+    navProducts: string
+    navAbout: string
+    navStatistics: string
+    navTestimonials: string
+    navFaq: string
+    navContact: string
+    navGallery: string
+    navPricing: string
+    
+    // Accessibility
+    mainNavigation: string
+    socialLinks: string
+    followUsOn: string
+    opensInNewWindow: string
+    navigationMenu: string
+    skipToContent: string
+    
     // Loading/Error states
     loading: string
     error: string
+    imageLoadError: string
     pageNotFound: string
     pageNotPublished: string
+    pageNotPublishedDesc: string
+    
+    // Misc UI
+    close: string
+    avatarFallback: string
+    languageArabic: string
+    languageEnglish: string
 }
 
 /**
@@ -92,26 +162,49 @@ export const arTranslations: LandingTranslations = {
     readMore: 'قراءة المزيد',
     viewAll: 'عرض الكل',
     
+    // Section heading fallbacks
+    heroTitle: 'مرحباً بك',
+    featuresTitle: 'مميزاتنا',
+    servicesTitle: 'خدماتنا',
+    productsTitle: 'منتجاتنا',
+    aboutTitle: 'من نحن',
+    pricingTitle: 'الأسعار',
+    
     // FAQ
     faqTitle: 'الأسئلة الشائعة',
     
     // Testimonials
     testimonialsTitle: 'آراء العملاء',
     ratingLabel: 'التقييم: {rating} من 5 نجوم',
+    testimonialFrom: 'شهادة من {name}',
     
     // Contact
     contactTitle: 'تواصل معنا',
     name: 'الاسم',
     email: 'البريد الإلكتروني',
-    phone: 'رقم الجوال',
+    phone: 'رقم الهاتف',
     message: 'الرسالة',
     send: 'إرسال',
     sending: 'جاري الإرسال...',
-    messageSent: 'تم إرسال رسالتك بنجاح!',
-    messageError: 'حدث خطأ، يرجى المحاولة مرة أخرى',
+    messageSent: 'تم إرسال رسالتك بنجاح! سنتواصل معك قريباً.',
+    messageError: 'حدث خطأ أثناء إرسال الرسالة. حاول مرة أخرى.',
+    connectionError: 'حدث خطأ في الاتصال. حاول مرة أخرى.',
     required: 'هذا الحقل مطلوب',
-    invalidEmail: 'البريد الإلكتروني غير صحيح',
-    invalidPhone: 'رقم الجوال غير صحيح',
+    nameRequired: 'الاسم مطلوب',
+    emailRequired: 'البريد الإلكتروني مطلوب',
+    messageRequired: 'الرسالة مطلوبة',
+    messageTooShort: 'الرسالة قصيرة جداً',
+    invalidEmail: 'البريد الإلكتروني غير صالح',
+    invalidPhone: 'رقم الهاتف غير صحيح',
+    namePlaceholder: 'أدخل اسمك',
+    emailPlaceholder: 'example@email.com',
+    phonePlaceholder: '+966 5XX XXX XXXX',
+    messagePlaceholder: 'اكتب رسالتك هنا...',
+    sendMessage: 'إرسال الرسالة',
+    sendUsMessage: 'أرسل لنا رسالة',
+    emailLabel: 'البريد الإلكتروني',
+    phoneLabel: 'الهاتف',
+    addressLabel: 'العنوان',
     
     // Gallery
     galleryTitle: 'معرض الصور',
@@ -122,25 +215,72 @@ export const arTranslations: LandingTranslations = {
     zoomIn: 'تكبير',
     zoomOut: 'تصغير',
     imageOf: 'صورة {current} من {total}',
+    imageView: 'عرض الصورة',
+    imageNumber: 'صورة {index}',
     
     // Products/Services
     addToCart: 'أضف للسلة',
-    outOfStock: 'نفذت الكمية',
+    outOfStock: 'غير متوفر',
+    currentlyUnavailable: 'غير متوفر حالياً',
+    soldOut: 'نفذت الكمية',
+    featured: 'مميز',
+    free: 'مجاني',
+    currency: 'ريال',
+    hour: 'ساعة',
     price: 'السعر',
     discount: 'خصم',
+    discountPercent: 'خصم {percent}%',
+    
+    // Pricing
+    mostPopular: 'الأكثر طلباً',
     
     // Statistics
     statisticsTitle: 'إحصائياتنا',
+    
+    // Messaging channels
+    whatsapp: 'واتساب',
+    messenger: 'ماسنجر',
+    instagram: 'انستغرام',
+    telegram: 'تيليجرام',
     
     // Footer
     allRightsReserved: 'جميع الحقوق محفوظة',
     poweredBy: 'مدعوم بواسطة',
     
+    // Navigation (auto-generated section labels)
+    navHome: 'الرئيسية',
+    navFeatures: 'المميزات',
+    navServices: 'الخدمات',
+    navProducts: 'المنتجات',
+    navAbout: 'من نحن',
+    navStatistics: 'الإحصائيات',
+    navTestimonials: 'آراء العملاء',
+    navFaq: 'الأسئلة الشائعة',
+    navContact: 'تواصل معنا',
+    navGallery: 'معرض الصور',
+    navPricing: 'الأسعار',
+    
+    // Accessibility
+    mainNavigation: 'التنقل الرئيسي',
+    socialLinks: 'روابط التواصل الاجتماعي',
+    followUsOn: 'تابعنا على {platform} (يفتح في نافذة جديدة)',
+    opensInNewWindow: '(يفتح في نافذة جديدة)',
+    navigationMenu: 'قائمة التنقل',
+    skipToContent: 'تخطي إلى المحتوى الرئيسي',
+    
     // Loading/Error
     loading: 'جاري التحميل...',
     error: 'حدث خطأ',
+    imageLoadError: 'فشل تحميل الصورة',
     pageNotFound: 'الصفحة غير متوفرة',
     pageNotPublished: 'لم يتم نشر الصفحة بعد',
+    pageNotPublishedDesc: 'الموقع الإلكتروني لم يتم نشرها بعد',
+    
+    // Misc UI
+    close: 'إغلاق',
+    avatarFallback: '؟',
+    languageArabic: 'العربية',
+    languageEnglish: 'English',
 }
 
 /**
@@ -160,12 +300,21 @@ export const enTranslations: LandingTranslations = {
     readMore: 'Read More',
     viewAll: 'View All',
     
+    // Section heading fallbacks
+    heroTitle: 'Welcome',
+    featuresTitle: 'Our Features',
+    servicesTitle: 'Our Services',
+    productsTitle: 'Our Products',
+    aboutTitle: 'About Us',
+    pricingTitle: 'Pricing',
+    
     // FAQ
     faqTitle: 'Frequently Asked Questions',
     
     // Testimonials
     testimonialsTitle: 'Customer Reviews',
     ratingLabel: 'Rating: {rating} out of 5 stars',
+    testimonialFrom: 'Testimonial from {name}',
     
     // Contact
     contactTitle: 'Contact Us',
@@ -175,11 +324,25 @@ export const enTranslations: LandingTranslations = {
     message: 'Message',
     send: 'Send',
     sending: 'Sending...',
-    messageSent: 'Your message has been sent successfully!',
-    messageError: 'An error occurred, please try again',
+    messageSent: 'Your message has been sent successfully! We will get back to you soon.',
+    messageError: 'An error occurred while sending your message. Please try again.',
+    connectionError: 'A connection error occurred. Please try again.',
     required: 'This field is required',
+    nameRequired: 'Name is required',
+    emailRequired: 'Email is required',
+    messageRequired: 'Message is required',
+    messageTooShort: 'Message is too short',
     invalidEmail: 'Invalid email address',
     invalidPhone: 'Invalid phone number',
+    namePlaceholder: 'Enter your name',
+    emailPlaceholder: 'example@email.com',
+    phonePlaceholder: '+966 5XX XXX XXXX',
+    messagePlaceholder: 'Write your message here...',
+    sendMessage: 'Send Message',
+    sendUsMessage: 'Send Us a Message',
+    emailLabel: 'Email',
+    phoneLabel: 'Phone',
+    addressLabel: 'Address',
     
     // Gallery
     galleryTitle: 'Gallery',
@@ -190,25 +353,72 @@ export const enTranslations: LandingTranslations = {
     zoomIn: 'Zoom In',
     zoomOut: 'Zoom Out',
     imageOf: 'Image {current} of {total}',
+    imageView: 'View Image',
+    imageNumber: 'Image {index}',
     
     // Products/Services
     addToCart: 'Add to Cart',
     outOfStock: 'Out of Stock',
+    currentlyUnavailable: 'Currently Unavailable',
+    soldOut: 'Sold Out',
+    featured: 'Featured',
+    free: 'Free',
+    currency: 'SAR',
+    hour: 'hour',
     price: 'Price',
     discount: 'Discount',
+    discountPercent: '{percent}% OFF',
+    
+    // Pricing
+    mostPopular: 'Most Popular',
     
     // Statistics
     statisticsTitle: 'Our Statistics',
+    
+    // Messaging channels
+    whatsapp: 'WhatsApp',
+    messenger: 'Messenger',
+    instagram: 'Instagram',
+    telegram: 'Telegram',
     
     // Footer
     allRightsReserved: 'All Rights Reserved',
     poweredBy: 'Powered by',
     
+    // Navigation (auto-generated section labels)
+    navHome: 'Home',
+    navFeatures: 'Features',
+    navServices: 'Services',
+    navProducts: 'Products',
+    navAbout: 'About',
+    navStatistics: 'Statistics',
+    navTestimonials: 'Testimonials',
+    navFaq: 'FAQ',
+    navContact: 'Contact',
+    navGallery: 'Gallery',
+    navPricing: 'Pricing',
+    
+    // Accessibility
+    mainNavigation: 'Main Navigation',
+    socialLinks: 'Social Media Links',
+    followUsOn: 'Follow us on {platform} (opens in new window)',
+    opensInNewWindow: '(opens in new window)',
+    navigationMenu: 'Navigation Menu',
+    skipToContent: 'Skip to main content',
+    
     // Loading/Error
     loading: 'Loading...',
     error: 'Error',
+    imageLoadError: 'Failed to load image',
     pageNotFound: 'Page Not Found',
     pageNotPublished: 'Page Not Published Yet',
+    pageNotPublishedDesc: 'This website has not been published yet',
+    
+    // Misc UI
+    close: 'Close',
+    avatarFallback: '?',
+    languageArabic: 'العربية',
+    languageEnglish: 'English',
 }
 
 /**

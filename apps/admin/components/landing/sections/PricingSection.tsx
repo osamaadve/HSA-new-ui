@@ -1,35 +1,44 @@
 'use client'
 
 import type { BaseSectionProps, PricingItem } from './types'
-import { getAnimationDelay } from './utils'
+import { getAnimationDelay, useScrollReveal } from './utils'
 import { sanitizeUrl } from './security'
+import { useLanguage } from './i18n'
+import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
 
 /**
  * Pricing Section Component
  * Glass cards with gradient headers for featured plans
  */
 export function PricingSection({ section, theme }: BaseSectionProps) {
-    const { primary, secondary, accent, background, primaryRgb } = theme
+    const {} = theme
     const items = section.content?.items as PricingItem[] | undefined
+    const { t } = useLanguage()
+
+    const { ref, isRevealed } = useScrollReveal()
+    const sectionStyles = getSectionStyles(section.style_overrides)
+    const containerStyles = getSectionContainerStyles(section.style_overrides)
+    const overlayStyles = getSectionOverlayStyles(section.style_overrides)
+    const visibilityClass = getSectionVisibilityClass(section.style_overrides)
 
     return (
         <section
-            className="lp-section py-24 px-6"
-            style={{
-                background: `linear-gradient(180deg, ${primary}05 0%, ${background} 100%)`,
-                ...section.style_overrides,
-            }}
+            ref={ref as React.RefObject<HTMLElement>}
+            className={`lp-section lp-section-bg-light lp-mesh-bg lp-grain px-6 relative lp-reveal ${isRevealed ? 'lp-revealed' : ''} ${visibilityClass} ${getSectionAnimationClass(section.style_overrides)}`}
+            style={{ ...sectionStyles, ...getSectionAnimationDelay(section.style_overrides) }}
         >
-            <div className="max-w-6xl mx-auto text-center">
+            {overlayStyles && <div style={overlayStyles as React.CSSProperties} />}
+
+            {/* Decorative elements */}
+            <div className="lp-decoration-ring lp-float-slow" style={{ width: 140, height: 140, top: '5%', right: '3%' }} />
+            <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '10%', left: '5%', width: 8, height: 8 }} />
+
+            <div className="lp-container text-center relative z-10" style={containerStyles}>
                 {/* Heading */}
                 {section.content?.heading && (
                     <h2
-                        className="lp-section-title lp-heading-gradient lp-animate"
-                        style={{
-                            fontSize: '2.25rem',
-                            fontWeight: 700,
-                            marginBottom: '1rem',
-                        }}
+                        className={`lp-section-title ${getSectionHeadingClass(section.style_overrides)} lp-title-accent lp-animate`}
+                        style={{ marginBottom: '1.5rem' }}
                     >
                         {section.content.heading}
                     </h2>
@@ -42,82 +51,57 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                     </p>
                 )}
 
-                {/* Pricing Cards */}
+                {/* Pricing Cards — Phase 2 redesign */}
                 {items && (
                     <div
-                        className={`grid gap-8 ${
-                            items.length === 1 ? 'md:grid-cols-1' :
-                            items.length === 2 ? 'md:grid-cols-2' :
+                        className={`grid gap-8 items-start ${
+                            items.length === 1 ? 'md:grid-cols-1 max-w-md mx-auto' :
+                            items.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' :
                             'md:grid-cols-3'
-                        }`}
+                        } lp-stagger-premium`}
                     >
                         {items.map((item, index) => (
                             <div
                                 key={index}
-                                className={`lp-card overflow-hidden lp-animate ${getAnimationDelay(index)} ${
-                                    item.recommended ? 'relative' : ''
+                                className={`lp-pricing-card lp-card-spotlight lp-animate ${getAnimationDelay(index)} ${
+                                    item.recommended ? 'lp-pricing-recommended' : ''
                                 }`}
-                                style={{
-                                    transform: item.recommended ? 'scale(1.05)' : 'none',
-                                    border: item.recommended
-                                        ? `2px solid ${primary}`
-                                        : '1px solid rgba(0,0,0,0.06)',
-                                    boxShadow: item.recommended
-                                        ? `0 20px 60px rgba(${primaryRgb}, 0.15)`
-                                        : undefined,
-                                }}
                             >
-                                {/* Gradient header for recommended */}
+                                {/* Recommended ribbon */}
                                 {item.recommended && (
-                                    <div
-                                        className="py-2 text-center text-primary-foreground text-sm font-bold"
-                                        style={{
-                                            background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                                        }}
-                                    >
-                                        الأكثر طلباً
+                                    <div className="lp-pricing-ribbon">
+                                        {t.mostPopular}
                                     </div>
                                 )}
 
                                 <div className="p-8">
                                     {/* Plan Name */}
-                                    <h3
-                                        className="text-xl font-bold mb-2 lp-text-secondary"
-                                    >
+                                    <h3 className="text-lg font-bold mb-4 lp-text-secondary">
                                         {item.name || item.title}
                                     </h3>
 
-                                    {/* Price */}
+                                    {/* Price with gradient */}
                                     <div className="mb-6">
-                                        <span
-                                            className="text-4xl font-heading font-extrabold lp-heading-gradient"
-                                        >
+                                        <span className="lp-pricing-amount">
                                             {item.price}
                                         </span>
                                         {item.period && (
-                                            <span className="text-muted-foreground text-sm me-1">
-                                                {' '}
-                                                / {item.period}
+                                            <span className="lp-pricing-period me-1">
+                                                {' '}/ {item.period}
                                             </span>
                                         )}
                                     </div>
 
-                                    {/* Features */}
+                                    {/* Features with check circles */}
                                     {item.features && (
                                         <ul className="space-y-3 text-end mb-8">
                                             {item.features.map((feature, fIndex) => (
                                                 <li
                                                     key={fIndex}
-                                                    className="flex items-center gap-2 text-muted-foreground text-sm"
+                                                    className="flex items-center gap-3 text-sm"
+                                                    style={{ color: 'var(--lp-text-muted, #737373)' }}
                                                 >
-                                                    <span
-                                                        className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs text-primary-foreground"
-                                                        style={{
-                                                            background: `linear-gradient(135deg, ${primary}, ${accent})`,
-                                                        }}
-                                                    >
-                                                        ✓
-                                                    </span>
+                                                    <span className="lp-pricing-feature-check">✓</span>
                                                     {feature}
                                                 </li>
                                             ))}
@@ -128,17 +112,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                     {item.cta_text && (
                                         <a
                                             href={sanitizeUrl(item.cta_url)}
-                                            className="lp-cta-btn block w-full py-3 rounded-xl font-semibold text-center transition-all"
-                                            style={{
-                                                background: item.recommended
-                                                    ? `linear-gradient(135deg, ${primary}, ${secondary})`
-                                                    : 'transparent',
-                                                color: item.recommended ? '#ffffff' : primary,
-                                                border: item.recommended
-                                                    ? 'none'
-                                                    : `2px solid ${primary}`,
-                                                textDecoration: 'none',
-                                            }}
+                                            className={`${item.recommended ? 'lp-btn-premium' : 'lp-btn-outline-premium'} block w-full text-center`}
                                         >
                                             {item.cta_text}
                                         </a>

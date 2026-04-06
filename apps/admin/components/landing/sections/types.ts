@@ -110,10 +110,21 @@ export interface PricingItem {
 }
 
 /**
- * Service/product item for static content
+ * Service item for static content
  */
 export interface ServiceItem {
     icon?: string
     title: string
     description?: string
+}
+
+/**
+ * Product item for static content
+ */
+export interface ProductItem {
+    icon?: string
+    title: string
+    description?: string
+    price?: string
+    badge?: string
 }

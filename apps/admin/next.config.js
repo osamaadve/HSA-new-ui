@@ -85,38 +85,57 @@ const nextConfig = {
   },
   // ✅ SECURITY FIX: Enhanced security headers
   async headers() {
+    const commonSecurityHeaders = [
+      {
+        key: 'X-Content-Type-Options',
+        value: 'nosniff',
+      },
+      {
+        key: 'Referrer-Policy',
+        value: 'strict-origin-when-cross-origin',
+      },
+      {
+        key: 'X-XSS-Protection',
+        value: '1; mode=block',
+      },
+      {
+        key: 'Strict-Transport-Security',
+        value: 'max-age=31536000; includeSubDomains; preload',
+      },
+      {
+        key: 'Permissions-Policy',
+        value: 'camera=(), microphone=(), geolocation=()',
+      },
+    ]
+
     return [
       {
-        // Apply headers to all routes
-        source: '/(.*)',
+        // Landing pages: allow same-origin framing for admin preview iframe
+        source: '/landing/:path*',
         headers: [
+          ...commonSecurityHeaders,
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+          {
+            key: 'Content-Security-Policy',
+            value: getCSPDirectives().replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+          },
+        ],
+      },
+      {
+        // All other routes (excluding landing pages): strict framing policy
+        source: '/((?!landing/).*)',
+        headers: [
+          ...commonSecurityHeaders,
           {
             key: 'X-Frame-Options',
             value: 'DENY',
           },
           {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
-          },
-          {
-            key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
-          },
-          {
-            key: 'X-XSS-Protection',
-            value: '1; mode=block',
-          },
-          {
-            key: 'Strict-Transport-Security',
-            value: 'max-age=31536000; includeSubDomains; preload',
-          },
-          {
             key: 'Content-Security-Policy',
             value: getCSPDirectives()
-          },
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
           },
         ],
       },

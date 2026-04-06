@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Menu, X } from 'lucide-react'
 import type { LandingHeaderProps } from './types'
 import type { HeaderSettings, NavItem, SocialLink, LandingPageSection } from '@/lib/types/landing-page'
 import { useFocusTrap } from './useFocusTrap'
-import { useLanguage, type Language } from './i18n'
+import { useLanguage, interpolate, type Language } from './i18n'
+import { useScrollPosition } from './utils'
 
 const SOCIAL_ICONS: Record<string, string> = {
     whatsapp: '📱',
@@ -24,18 +25,20 @@ const HEIGHT_MAP = {
     tall: 'py-5',
 }
 
-const SECTION_TYPE_LABELS: Record<string, string> = {
-    hero: 'الرئيسية',
-    features: 'المميزات',
-    services: 'الخدمات',
-    products: 'المنتجات',
-    about: 'من نحن',
-    statistics: 'الإحصائيات',
-    testimonials: 'آراء العملاء',
-    faq: 'الأسئلة الشائعة',
-    contact: 'تواصل معنا',
-    gallery: 'معرض الصور',
-    pricing: 'الأسعار',
+function getSectionTypeLabels(t: ReturnType<typeof useLanguage>['t']): Record<string, string> {
+    return {
+        hero: t.navHome,
+        features: t.navFeatures,
+        services: t.navServices,
+        products: t.navProducts,
+        about: t.navAbout,
+        statistics: t.navStatistics,
+        testimonials: t.navTestimonials,
+        faq: t.navFaq,
+        contact: t.navContact,
+        gallery: t.navGallery,
+        pricing: t.navPricing,
+    }
 }
 
 interface LandingHeaderExtendedProps extends LandingHeaderProps {
@@ -47,8 +50,10 @@ interface LandingHeaderExtendedProps extends LandingHeaderProps {
  * Customizable navbar with logo, navigation, social links, and CTA
  */
 export function LandingHeader({ config, theme, tenantSlug, sections = [], isDarkMode: propIsDarkMode, onToggleDarkMode }: LandingHeaderExtendedProps & { isDarkMode?: boolean; onToggleDarkMode?: () => void }) {
-    const { primary, secondary, primaryRgb, background } = theme
+    const { primary, secondary, primaryRgb } = theme
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+    const scrollY = useScrollPosition()
+    const isScrolled = scrollY > 60
     
     // Use language context
     const { language, setLanguage, t } = useLanguage()
@@ -108,17 +113,18 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
     } = headerSettings
 
     // Auto-generate section links from visible sections
+    const sectionTypeLabels = getSectionTypeLabels(t)
     const generatedNavItems: NavItem[] = autoGenerateSectionLinks && sections.length > 0
         ? sections
             .filter(s => s.is_visible && s.section_type !== 'hero')
             .map(s => ({
-                label: s.content?.heading || SECTION_TYPE_LABELS[s.section_type] || s.section_type,
+                label: s.content?.heading || sectionTypeLabels[s.section_type] || s.section_type,
                 href: `#${s.section_key}`,
                 type: 'section' as const,
             }))
         : []
 
-    const effectiveNavItems = navItems.length > 0 ? navItems : generatedNavItems
+    const effectiveNavItems = (navItems ?? []).length > 0 ? navItems! : generatedNavItems
 
     const getHeaderStyle = () => {
         switch (style) {
@@ -128,7 +134,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 return { background: `linear-gradient(135deg, ${primary}15, ${secondary}15)` }
             case 'solid':
             default:
-                return { background: 'rgba(255, 255, 255, 0.95)' }
+                return { background: 'var(--lp-card-bg, #FFFFFF)', opacity: 0.95 } as React.CSSProperties
         }
     }
 
@@ -158,7 +164,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
     const renderNavItems = () => {
         if (!effectiveNavItems || effectiveNavItems.length === 0) return null
         return (
-            <nav className="hidden md:flex items-center gap-6" aria-label="التنقل الرئيسي">
+            <nav className="hidden md:flex items-center gap-6" aria-label={t.mainNavigation}>
                 {effectiveNavItems.map((item: NavItem, index: number) => (
                     <a
                         key={index}
@@ -167,7 +173,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         rel={item.type === 'external' ? 'noopener noreferrer' : undefined}
                         className="text-sm font-medium hover:opacity-70 transition-opacity"
                         style={{ color: secondary }}
-                        aria-label={item.type === 'external' ? `${item.label} (يفتح في نافذة جديدة)` : undefined}
+                        aria-label={item.type === 'external' ? `${item.label} ${t.opensInNewWindow}` : undefined}
                     >
                         {item.label}
                     </a>
@@ -203,8 +209,8 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                     style={{ color: secondary }}
                     aria-label={t.selectLanguage}
                 >
-                    {availableLanguages.includes('ar') && <option value="ar">العربية</option>}
-                    {availableLanguages.includes('en') && <option value="en">English</option>}
+                    {availableLanguages.includes('ar') && <option value="ar">{t.languageArabic}</option>}
+                    {availableLanguages.includes('en') && <option value="en">{t.languageEnglish}</option>}
                 </select>
             </div>
         )
@@ -236,7 +242,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
     const renderSocialLinks = () => {
         if (!socialLinks || socialLinks.length === 0) return null
         return (
-            <div className="hidden md:flex items-center gap-2" role="list" aria-label="روابط التواصل الاجتماعي">
+            <div className="hidden md:flex items-center gap-2" role="list" aria-label={t.socialLinks}>
                 {socialLinks.map((link: SocialLink, index: number) => (
                     <a
                         key={index}
@@ -245,7 +251,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         rel="noopener noreferrer"
                         className="text-lg hover:scale-110 transition-transform"
                         title={link.platform}
-                        aria-label={`تابعنا على ${link.platform} (يفتح في نافذة جديدة)`}
+                        aria-label={interpolate(t.followUsOn, { platform: link.platform })}
                         role="listitem"
                     >
                         <span aria-hidden="true">{SOCIAL_ICONS[link.platform] || '🔗'}</span>
@@ -260,11 +266,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <a
                 href={config.cta_url || '#'}
-                className="lp-cta-btn px-5 py-2 rounded-full text-sm font-semibold text-primary-foreground"
-                style={{
-                    background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                    boxShadow: `0 4px 15px rgba(${primaryRgb}, 0.3)`,
-                }}
+                className="lp-btn-premium px-5 py-2 text-sm font-semibold"
             >
                 {config.cta_text}
             </a>
@@ -298,7 +300,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                 className="fixed inset-0 z-50 md:hidden"
                 role="dialog"
                 aria-modal="true"
-                aria-label="قائمة التنقل"
+                aria-label={t.navigationMenu}
             >
                 {/* Backdrop */}
                 <div
@@ -319,7 +321,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         <button
                             onClick={() => setIsMobileMenuOpen(false)}
                             className="p-2 rounded-lg hover:bg-muted transition-colors"
-                            aria-label="إغلاق القائمة"
+                            aria-label={t.closeMenu}
                         >
                             <X className="h-5 w-5" style={{ color: secondary }} />
                         </button>
@@ -369,8 +371,9 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                             <a
                                 href={config.cta_url || '#'}
                                 onClick={() => setIsMobileMenuOpen(false)}
-                                className="block w-full px-5 py-3 rounded-xl text-center font-semibold text-primary-foreground"
+                                className="block w-full px-5 py-3 rounded-xl text-center font-semibold"
                                 style={{
+                                    color: 'var(--lp-primary-foreground, #ffffff)',
                                     background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                                     boxShadow: `0 4px 15px rgba(${primaryRgb}, 0.3)`,
                                 }}
@@ -454,14 +457,15 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
     return (
         <>
             <header
-                className={`lp-glass z-50 ${sticky ? 'sticky top-0' : 'relative'}`}
+                className={`lp-glass z-50 ${sticky ? 'sticky top-0' : 'relative'} ${isScrolled ? 'lp-header-scrolled' : ''}`}
                 style={{
                     ...getHeaderStyle(),
-                    borderBottom: '1px solid rgba(0,0,0,0.06)',
-                    backdropFilter: style === 'transparent' ? 'none' : 'blur(12px)',
+                    borderBottom: isScrolled ? undefined : '1px solid var(--lp-border-hex, rgba(0,0,0,0.06))',
+                    backdropFilter: style === 'transparent' && !isScrolled ? 'none' : 'blur(12px)',
+                    transition: 'background 0.3s ease, box-shadow 0.3s ease, border-bottom 0.3s ease',
                 }}
             >
-                <div className={`max-w-7xl mx-auto px-6 ${HEIGHT_MAP[height]} flex items-center justify-between`}>
+                <div className={`lp-container px-6 ${HEIGHT_MAP[height ?? 'normal']} flex items-center justify-between`}>
                     {renderContent()}
                 </div>
             </header>

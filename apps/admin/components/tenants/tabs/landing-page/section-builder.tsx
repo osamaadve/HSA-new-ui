@@ -24,10 +24,12 @@ import {
     FaqItemsEditor,
     GalleryItemsEditor,
     PricingItemsEditor,
+    ServicesItemsEditor,
+    ProductsItemsEditor,
 } from './section-item-editors'
 import { SectionStyleEditor } from './section-style-editor'
 import { HeroSettingsEditor } from './hero-settings-editor'
-import { getTemplatesByCategory } from '@/components/landing/sections/templates'
+import { getTemplatesByCategory, type SectionTemplate } from '@/components/landing/sections/templates'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Paintbrush, FileText as ContentIcon } from 'lucide-react'
 
@@ -75,6 +77,27 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
         section_key: '',
         content: { heading: '', description: '' }
     })
+    const [productCategories, setProductCategories] = useState<{ id: string; name_ar: string; name_en?: string; product_count?: number }[]>([])
+    const [categoriesLoading, setCategoriesLoading] = useState(false)
+
+    // Fetch product categories when editing a products section in catalog mode
+    useEffect(() => {
+        if (
+            editingSection?.section_type === 'products' &&
+            editingSection?.content?.data_source === 'catalog'
+        ) {
+            setCategoriesLoading(true)
+            fetch(`/api/admin/tenants/${tenantId}/product-categories`)
+                .then(res => res.json())
+                .then(json => {
+                    if (json.success && Array.isArray(json.data)) {
+                        setProductCategories(json.data)
+                    }
+                })
+                .catch(() => { /* silent */ })
+                .finally(() => setCategoriesLoading(false))
+        }
+    }, [editingSection?.section_type, editingSection?.content?.data_source, tenantId])
 
     const handleAddSection = async () => {
         try {
@@ -569,6 +592,36 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                             </div>
                                         )}
 
+                                        {/* Services Static Items Editor */}
+                                        {editingSection.section_type === 'services' && editingSection.content?.data_source !== 'catalog' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <ServicesItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Products Static Items Editor */}
+                                        {editingSection.section_type === 'products' && editingSection.content?.data_source !== 'catalog' && (
+                                            <div className="border rounded-lg p-4 bg-muted/30">
+                                                <ProductsItemsEditor
+                                                    items={editingSection.content?.items || []}
+                                                    onChange={(items) => {
+                                                        setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, items }
+                                                        })
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
                                         {/* Services/Products Dynamic Data Source */}
                                         {(editingSection.section_type === 'services' || editingSection.section_type === 'products') && (
                                             <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
@@ -667,17 +720,28 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
 
                                                         {editingSection.section_type === 'products' && (
                                                             <div className="space-y-2">
-                                                                <Label>معرف الفئة (اختياري)</Label>
-                                                                <Input
-                                                                    value={editingSection.content?.category_id || ''}
-                                                                    onChange={(e) => {
+                                                                <Label>تصفية حسب الفئة (اختياري)</Label>
+                                                                <Select
+                                                                    value={editingSection.content?.category_id || '_all'}
+                                                                    onValueChange={(value) => {
                                                                         setEditingSection({
                                                                             ...editingSection,
-                                                                            content: { ...editingSection.content, category_id: e.target.value }
+                                                                            content: { ...editingSection.content, category_id: value === '_all' ? '' : value }
                                                                         })
                                                                     }}
-                                                                    placeholder="UUID للفئة"
-                                                                />
+                                                                >
+                                                                    <SelectTrigger>
+                                                                        <SelectValue placeholder={categoriesLoading ? 'جاري التحميل...' : 'جميع الفئات'} />
+                                                                    </SelectTrigger>
+                                                                    <SelectContent>
+                                                                        <SelectItem value="_all">جميع الفئات</SelectItem>
+                                                                        {productCategories.map(cat => (
+                                                                            <SelectItem key={cat.id} value={cat.id}>
+                                                                                {cat.name_ar}{cat.product_count != null ? ` (${cat.product_count})` : ''}
+                                                                            </SelectItem>
+                                                                        ))}
+                                                                    </SelectContent>
+                                                                </Select>
                                                             </div>
                                                         )}
                                                     </>

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { FileText, Clock, Coins, Loader2, Star } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { LandingTranslations } from './sections/i18n'
+import { arTranslations } from './sections/i18n'
 
 interface ServiceItem {
     id: string
@@ -29,19 +31,21 @@ interface DynamicServicesSectionProps {
     displayStyle?: "grid" | "list" | "carousel"
     colorPrimary?: string
     colorSecondary?: string
+    translations?: LandingTranslations
     onServiceClick?: (serviceId: string) => void
 }
 
 export function DynamicServicesSection({
     tenantSlug,
-    heading = "خدماتنا",
+    heading,
     description,
     sectionCode,
     featuredOnly = false,
     maxItems = 6,
     displayStyle = "grid",
-    colorPrimary = "#3B82F6",
-    colorSecondary = "#1E40AF",
+    colorPrimary,
+    colorSecondary,
+    translations: t = arTranslations,
     onServiceClick,
 }: DynamicServicesSectionProps) {
     const [services, setServices] = useState<ServiceItem[]>([])
@@ -91,10 +95,14 @@ export function DynamicServicesSection({
         return null
     }
 
+    const effectiveHeading = heading || t.servicesTitle
+    const effectivePrimary = colorPrimary || 'var(--lp-primary-hex)'
+    const effectiveSecondary = colorSecondary || 'var(--lp-secondary-hex)'
+
     return (
         <div className="text-center">
-            <h2 className="text-3xl font-heading font-bold mb-4" style={{ color: colorPrimary }}>
-                {heading}
+            <h2 className="lp-section-title lp-heading-gradient lp-title-accent mb-4">
+                {effectiveHeading}
             </h2>
             {description && (
                 <p className="text-muted-foreground mb-12 max-w-2xl mx-auto">{description}</p>
@@ -102,7 +110,7 @@ export function DynamicServicesSection({
 
             <div
                 className={cn(
-                    displayStyle === "grid" && "grid md:grid-cols-3 gap-6",
+                    displayStyle === "grid" && "grid md:grid-cols-3 gap-6 lp-stagger-premium",
                     displayStyle === "list" && "space-y-4 max-w-2xl mx-auto",
                     displayStyle === "carousel" && "flex gap-6 overflow-x-auto pb-4 -mx-4 px-4"
                 )}
@@ -112,8 +120,9 @@ export function DynamicServicesSection({
                         key={service.id}
                         service={service}
                         displayStyle={displayStyle}
-                        colorPrimary={colorPrimary}
-                        colorSecondary={colorSecondary}
+                        colorPrimary={effectivePrimary}
+                        colorSecondary={effectiveSecondary}
+                        translations={t}
                         onClick={() => onServiceClick?.(service.id)}
                     />
                 ))}
@@ -127,12 +136,13 @@ interface ServiceCardProps {
     displayStyle: "grid" | "list" | "carousel"
     colorPrimary: string
     colorSecondary: string
+    translations: LandingTranslations
     onClick?: () => void
 }
 
-function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onClick }: ServiceCardProps) {
-    const fees = service.fees_text || (service.fees_amount ? `${service.fees_amount} ريال` : "مجاني")
-    const duration = service.duration_text || (service.duration_hours ? `${service.duration_hours} ساعة` : null)
+function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, translations: t, onClick }: ServiceCardProps) {
+    const fees = service.fees_text || (service.fees_amount ? `${service.fees_amount} ${t.currency}` : t.free)
+    const duration = service.duration_text || (service.duration_hours ? `${service.duration_hours} ${t.hour}` : null)
 
     if (displayStyle === "list") {
         return (
@@ -173,7 +183,7 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
     return (
         <div
             className={cn(
-                "rounded-lg bg-background overflow-hidden hover:shadow-card-soft transition-shadow cursor-pointer",
+                "lp-card-premium lp-card-spotlight overflow-hidden p-0 cursor-pointer",
                 displayStyle === "carousel" && "flex-shrink-0 w-72"
             )}
             onClick={onClick}
@@ -186,12 +196,9 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                         className="w-full h-full object-cover"
                     />
                     {service.is_featured && (
-                        <span
-                            className="absolute top-2 end-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
-                            style={{ backgroundColor: colorPrimary }}
-                        >
+                        <span className="absolute top-2 end-2 lp-badge-premium text-xs flex items-center gap-1">
                             <Star className="h-3 w-3 fill-white" />
-                            مميز
+                            {t.featured}
                         </span>
                     )}
                 </div>
@@ -202,12 +209,9 @@ function ServiceCard({ service, displayStyle, colorPrimary, colorSecondary, onCl
                 >
                     <FileText className="h-12 w-12" style={{ color: colorSecondary }} />
                     {service.is_featured && (
-                        <span
-                            className="absolute top-2 end-2 px-2 py-1 rounded text-xs text-primary-foreground flex items-center gap-1"
-                            style={{ backgroundColor: colorPrimary }}
-                        >
+                        <span className="absolute top-2 end-2 lp-badge-premium text-xs flex items-center gap-1">
                             <Star className="h-3 w-3 fill-white" />
-                            مميز
+                            {t.featured}
                         </span>
                     )}
                 </div>

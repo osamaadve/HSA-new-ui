@@ -32,6 +32,20 @@ export interface ThemeStyle {
     borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'full'
     shadowIntensity?: 'none' | 'subtle' | 'medium' | 'strong'
     cardStyle?: 'flat' | 'bordered' | 'elevated'
+    headingGradient?: boolean
+    glassEffect?: boolean
+    showDividers?: boolean
+    hoverLift?: boolean
+    scrollAnimations?: boolean
+    // Phase 3: Premium effect toggles
+    premiumEffects?: boolean
+    meshBackground?: boolean
+    grainTexture?: boolean
+    spotlightCursor?: boolean
+    floatingDecorations?: boolean
+    glowDividers?: boolean
+    stepNumbers?: boolean
+    progressRings?: boolean
 }
 
 export interface ThemeAnimations {
@@ -61,22 +75,22 @@ export interface SocialLink {
 }
 
 export interface HeaderSettings {
-    style: 'transparent' | 'solid' | 'gradient'
-    sticky: boolean
-    showLogo: boolean
-    showTenantName: boolean
-    showCta: boolean
-    navItems: NavItem[]
-    autoGenerateSectionLinks: boolean // Auto-generate nav links from visible sections
-    showPhone: boolean
-    showEmail: boolean
-    socialLinks: SocialLink[]
-    layout: 'logo-left' | 'logo-center' | 'logo-right'
-    height: 'compact' | 'normal' | 'tall'
+    style?: 'transparent' | 'solid' | 'gradient'
+    sticky?: boolean
+    showLogo?: boolean
+    showTenantName?: boolean
+    showCta?: boolean
+    navItems?: NavItem[]
+    autoGenerateSectionLinks?: boolean // Auto-generate nav links from visible sections
+    showPhone?: boolean
+    showEmail?: boolean
+    socialLinks?: SocialLink[]
+    layout?: 'logo-left' | 'logo-center' | 'logo-right'
+    height?: 'compact' | 'normal' | 'tall'
     // Phase 5 additions
-    showThemeToggle: boolean // Dark/Light mode toggle
-    showLanguageSelector: boolean // Language selector dropdown
-    availableLanguages: Array<'ar' | 'en'>
+    showThemeToggle?: boolean // Dark/Light mode toggle
+    showLanguageSelector?: boolean // Language selector dropdown
+    availableLanguages?: Array<'ar' | 'en'>
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -84,14 +98,14 @@ export interface HeaderSettings {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export interface BannerSettings {
-    enabled: boolean
-    text: string
+    enabled?: boolean
+    text?: string
     linkText?: string
     linkUrl?: string
-    backgroundColor: string
-    textColor: string
-    position: 'top' | 'bottom'
-    dismissible: boolean
+    backgroundColor?: string
+    textColor?: string
+    position?: 'top' | 'bottom'
+    dismissible?: boolean
     icon?: string
 }
 
@@ -111,14 +125,80 @@ export interface ColorTemplate {
 }
 
 export const COLOR_TEMPLATE_PRESETS: ColorTemplate[] = [
-    { id: 'ocean', name: 'أزرق محيطي', primary: '#0EA5E9', secondary: '#0284C7', accent: '#38BDF8', background: '#FFFFFF' },
-    { id: 'forest', name: 'أخضر طبيعي', primary: '#22C55E', secondary: '#16A34A', accent: '#4ADE80', background: '#FFFFFF' },
-    { id: 'sunset', name: 'غروب دافئ', primary: '#F97316', secondary: '#EA580C', accent: '#FB923C', background: '#FFFFFF' },
-    { id: 'royal', name: 'بنفسجي ملكي', primary: '#8B5CF6', secondary: '#7C3AED', accent: '#A78BFA', background: '#FFFFFF' },
-    { id: 'rose', name: 'وردي أنيق', primary: '#EC4899', secondary: '#DB2777', accent: '#F472B6', background: '#FFFFFF' },
-    { id: 'slate', name: 'رمادي عصري', primary: '#64748B', secondary: '#475569', accent: '#94A3B8', background: '#FFFFFF' },
-    { id: 'gold', name: 'ذهبي فاخر', primary: '#F59E0B', secondary: '#D97706', accent: '#FBBF24', background: '#FFFFFF' },
-    { id: 'crimson', name: 'أحمر جريء', primary: '#DC2626', secondary: '#B91C1C', accent: '#EF4444', background: '#FFFFFF' },
+    // ── Platform Default ──
+    { id: 'platform', name: 'ألوان المنصة', primary: '#7038BE', secondary: '#42C4BE', accent: '#4F5BD5', background: '#FAFAFA' },
+
+    // ── Corporate & Business ──
+    { id: 'corporate-blue', name: 'أزرق مؤسسي', primary: '#1E40AF', secondary: '#3B82F6', accent: '#60A5FA', background: '#F8FAFC' },
+    { id: 'executive', name: 'تنفيذي أنيق', primary: '#1E293B', secondary: '#6366F1', accent: '#818CF8', background: '#F8FAFC' },
+    { id: 'trust', name: 'ثقة واحتراف', primary: '#0F4C81', secondary: '#2D8CFF', accent: '#7CB9FF', background: '#F0F4F8' },
+
+    // ── Technology & SaaS ──
+    { id: 'neon-tech', name: 'تقني حديث', primary: '#6D28D9', secondary: '#06B6D4', accent: '#A78BFA', background: '#FAFAFA' },
+    { id: 'cyber', name: 'سايبر', primary: '#0EA5E9', secondary: '#8B5CF6', accent: '#22D3EE', background: '#020617' },
+    { id: 'startup', name: 'شركات ناشئة', primary: '#4F46E5', secondary: '#EC4899', accent: '#F472B6', background: '#FAFAFA' },
+
+    // ── Healthcare & Wellness ──
+    { id: 'medical', name: 'طبي', primary: '#0891B2', secondary: '#14B8A6', accent: '#67E8F9', background: '#F0FDFA' },
+    { id: 'wellness', name: 'صحة وعافية', primary: '#059669', secondary: '#10B981', accent: '#6EE7B7', background: '#F0FDF4' },
+    { id: 'pharma', name: 'صيدلاني', primary: '#2563EB', secondary: '#38BDF8', accent: '#93C5FD', background: '#EFF6FF' },
+
+    // ── Food & Restaurant ──
+    { id: 'restaurant', name: 'مطعم كلاسيكي', primary: '#B91C1C', secondary: '#F59E0B', accent: '#FCD34D', background: '#FFFBEB' },
+    { id: 'cafe', name: 'مقهى عصري', primary: '#78350F', secondary: '#D97706', accent: '#FDE68A', background: '#FEF3C7' },
+    { id: 'fresh', name: 'طعام صحي', primary: '#15803D', secondary: '#84CC16', accent: '#A3E635', background: '#F7FEE7' },
+
+    // ── Real Estate & Property ──
+    { id: 'realestate', name: 'عقارات فاخرة', primary: '#1C1917', secondary: '#B45309', accent: '#F59E0B', background: '#FAF9F6' },
+    { id: 'modern-home', name: 'منازل عصرية', primary: '#334155', secondary: '#0EA5E9', accent: '#38BDF8', background: '#F8FAFC' },
+
+    // ── Education ──
+    { id: 'education', name: 'تعليمي', primary: '#1D4ED8', secondary: '#F59E0B', accent: '#FBBF24', background: '#FEFCE8' },
+    { id: 'academy', name: 'أكاديمي', primary: '#4338CA', secondary: '#7C3AED', accent: '#C084FC', background: '#FAF5FF' },
+
+    // ── E-Commerce & Retail ──
+    { id: 'shop', name: 'متجر إلكتروني', primary: '#7C3AED', secondary: '#EC4899', accent: '#FB7185', background: '#FDF2F8' },
+    { id: 'luxury', name: 'فاخر', primary: '#1C1917', secondary: '#A16207', accent: '#CA8A04', background: '#FEFDF5' },
+    { id: 'minimal-store', name: 'متجر بسيط', primary: '#18181B', secondary: '#3F3F46', accent: '#71717A', background: '#FFFFFF' },
+
+    // ── Creative & Portfolio ──
+    { id: 'creative', name: 'إبداعي', primary: '#DB2777', secondary: '#9333EA', accent: '#C084FC', background: '#FAFAFA' },
+    { id: 'bold-art', name: 'فني جريء', primary: '#E11D48', secondary: '#F97316', accent: '#FBBF24', background: '#FFF7ED' },
+    { id: 'minimal', name: 'مينمال', primary: '#0A0A0A', secondary: '#525252', accent: '#A3A3A3', background: '#FFFFFF' },
+
+    // ── Nature & Environment ──
+    { id: 'forest', name: 'أخضر طبيعي', primary: '#166534', secondary: '#22C55E', accent: '#4ADE80', background: '#F0FDF4' },
+    { id: 'ocean', name: 'أزرق محيطي', primary: '#0C4A6E', secondary: '#0EA5E9', accent: '#38BDF8', background: '#F0F9FF' },
+    { id: 'earth', name: 'ألوان الأرض', primary: '#78350F', secondary: '#92400E', accent: '#B45309', background: '#FEF3C7' },
+
+    // ── Elegant & Premium ──
+    { id: 'royal', name: 'بنفسجي ملكي', primary: '#5B21B6', secondary: '#7C3AED', accent: '#A78BFA', background: '#FAF5FF' },
+    { id: 'rose', name: 'وردي أنيق', primary: '#BE185D', secondary: '#EC4899', accent: '#F472B6', background: '#FDF2F8' },
+    { id: 'gold', name: 'ذهبي فاخر', primary: '#92400E', secondary: '#D97706', accent: '#FBBF24', background: '#FFFBEB' },
+
+    // ── Bold & Vibrant ──
+    { id: 'crimson', name: 'أحمر جريء', primary: '#991B1B', secondary: '#DC2626', accent: '#EF4444', background: '#FEF2F2' },
+    { id: 'sunset', name: 'غروب دافئ', primary: '#C2410C', secondary: '#F97316', accent: '#FB923C', background: '#FFF7ED' },
+    { id: 'electric', name: 'كهربائي', primary: '#7C3AED', secondary: '#06B6D4', accent: '#2DD4BF', background: '#FAFAFA' },
+
+    // ── Dark Themes ──
+    { id: 'midnight', name: 'منتصف الليل', primary: '#6366F1', secondary: '#8B5CF6', accent: '#A78BFA', background: '#0F172A' },
+    { id: 'dark-emerald', name: 'زمرد داكن', primary: '#10B981', secondary: '#34D399', accent: '#6EE7B7', background: '#022C22' },
+    { id: 'dark-amber', name: 'كهرماني داكن', primary: '#F59E0B', secondary: '#FBBF24', accent: '#FDE68A', background: '#1C1917' },
+
+    // ── Soft & Pastel ──
+    { id: 'pastel-dream', name: 'ألوان هادئة', primary: '#8B5CF6', secondary: '#EC4899', accent: '#F9A8D4', background: '#FFF1F2' },
+    { id: 'soft-sky', name: 'سماء ناعمة', primary: '#3B82F6', secondary: '#67E8F9', accent: '#BAE6FD', background: '#F0F9FF' },
+    { id: 'lavender', name: 'لافندر', primary: '#7C3AED', secondary: '#C084FC', accent: '#E9D5FF', background: '#FAF5FF' },
+
+    // ── Professional Services ──
+    { id: 'law', name: 'قانوني', primary: '#1E293B', secondary: '#7C2D12', accent: '#B45309', background: '#F8FAFC' },
+    { id: 'finance', name: 'مالي', primary: '#14532D', secondary: '#166534', accent: '#22C55E', background: '#F0FDF4' },
+    { id: 'consulting', name: 'استشاري', primary: '#1E3A5F', secondary: '#3B82F6', accent: '#60A5FA', background: '#F8FAFC' },
+
+    // ── Neutral & Versatile ──
+    { id: 'slate', name: 'رمادي عصري', primary: '#475569', secondary: '#64748B', accent: '#94A3B8', background: '#F8FAFC' },
+    { id: 'warm-neutral', name: 'محايد دافئ', primary: '#44403C', secondary: '#78716C', accent: '#A8A29E', background: '#FAF9F6' },
 ]
 
 export interface FooterLink {
@@ -132,16 +212,16 @@ export interface FooterColumn {
 }
 
 export interface FooterSettings {
-    style: 'simple' | 'columns' | 'centered'
-    showLogo: boolean
-    showCopyright: boolean
-    copyrightText: string | null
-    columns: FooterColumn[]
-    showSocialLinks: boolean
-    socialLinks: SocialLink[]
-    showContactInfo: boolean
-    backgroundColor: string | null
-    textColor: string | null
+    style?: 'simple' | 'columns' | 'centered'
+    showLogo?: boolean
+    showCopyright?: boolean
+    copyrightText?: string | null
+    columns?: FooterColumn[]
+    showSocialLinks?: boolean
+    socialLinks?: SocialLink[]
+    showContactInfo?: boolean
+    backgroundColor?: string | null
+    textColor?: string | null
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -193,6 +273,8 @@ export interface SectionStyleOverrides {
     animation?: SectionAnimation
     visibility?: SectionVisibility
     customClass?: string
+    cardVariant?: 'default' | 'premium' | 'glass' | 'flat' | 'outlined'
+    headingStyle?: 'gradient' | 'solid' | 'underline'
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

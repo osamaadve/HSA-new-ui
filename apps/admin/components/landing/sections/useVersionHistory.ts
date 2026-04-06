@@ -312,7 +312,7 @@ export function getRelativeTime(dateString: string, locale = 'ar-SA'): string {
 
     const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 
-    if (diffMins < 1) return locale === 'ar-SA' ? 'الآن' : 'Just now'
+    if (diffMins < 1) return locale.startsWith('ar') ? '\u0627\u0644\u0622\u0646' : 'Just now'
     if (diffMins < 60) return rtf.format(-diffMins, 'minute')
     if (diffHours < 24) return rtf.format(-diffHours, 'hour')
     if (diffDays < 30) return rtf.format(-diffDays, 'day')

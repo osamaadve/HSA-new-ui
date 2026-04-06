@@ -4,6 +4,7 @@ import type { BaseSectionProps } from './types'
 import type { LandingPageConfig, HeroEnhancedContent, HeroCta } from '@/lib/types/landing-page'
 import { OptimizedImage } from './OptimizedImage'
 import { sanitizeUrl } from './security'
+import { useLanguage } from './i18n'
 
 interface HeroSectionProps extends BaseSectionProps {
     config: LandingPageConfig
@@ -16,11 +17,6 @@ const HEIGHT_MAP = {
     screen: '100vh',
 }
 
-const HEADING_SIZE_MAP = {
-    default: '2.5rem',
-    large: '3.5rem',
-    xl: '4.5rem',
-}
 
 const CONTENT_WIDTH_MAP = {
     narrow: 'max-w-2xl',
@@ -41,13 +37,13 @@ const CTA_SIZE_MAP = {
 export function HeroSection({ section, theme, config }: HeroSectionProps) {
     const { primary, secondary, accent, background, primaryRgb } = theme
     const content = section.content as HeroEnhancedContent | undefined
+    const { t } = useLanguage()
 
     const layout = content?.layout || { variant: 'centered', height: 'large', contentWidth: 'default', verticalAlign: 'center' }
     const bgSettings = content?.background || { type: 'gradient' }
     const decoration = content?.decoration || { showPattern: true, showBlobs: true }
     const ctas = content?.ctas || []
     const textColor = content?.textColor || '#ffffff'
-    const headingSize = HEADING_SIZE_MAP[content?.headingSize || 'default']
 
     const getBackgroundStyles = (): React.CSSProperties => {
         switch (bgSettings.type) {
@@ -61,7 +57,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                     backgroundAttachment: bgSettings.image?.parallax ? 'fixed' : 'scroll',
                 }
             case 'video':
-                return { backgroundColor: '#000' }
+                return { backgroundColor: '#0A0A0A' }
             case 'gradient':
             default:
                 const from = bgSettings.gradient?.from || primary
@@ -113,21 +109,19 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
 
     const renderCta = (cta: HeroCta, index: number) => {
         const sizeClass = CTA_SIZE_MAP[cta.size || 'md']
-        const isSecondary = cta.style === 'secondary' || cta.style === 'outline' || cta.style === 'ghost'
-
-        const baseStyles: React.CSSProperties = {
-            backgroundColor: cta.style === 'primary' ? '#ffffff' : 'transparent',
-            color: cta.style === 'primary' ? primary : '#ffffff',
-            border: cta.style === 'outline' ? '2px solid #ffffff' : 'none',
-            boxShadow: cta.style === 'primary' ? '0 8px 30px rgba(0,0,0,0.2)' : 'none',
-        }
+        const isPrimary = cta.style === 'primary'
 
         return (
             <a
                 key={index}
                 href={sanitizeUrl(cta.url)}
-                className={`lp-cta-btn inline-block rounded-full font-bold transition-all ${sizeClass}`}
-                style={baseStyles}
+                className={`${isPrimary ? 'lp-btn-premium' : 'lp-btn-outline-premium'} ${sizeClass} font-bold`}
+                style={{
+                    ...(!isPrimary && {
+                        borderColor: `${textColor}88`,
+                        color: textColor,
+                    }),
+                }}
             >
                 {cta.icon && <span className="ms-2">{cta.icon}</span>}
                 {cta.text}
@@ -139,13 +133,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
         <div className={`relative z-10 px-6 flex flex-col ${getContentAlignment()} ${CONTENT_WIDTH_MAP[layout.contentWidth || 'default']} mx-auto`}>
             {/* Badge */}
             {content?.badge && (
-                <div 
-                    className="inline-block px-4 py-1 rounded-full text-sm font-medium mb-6 lp-animate"
-                    style={{ 
-                        backgroundColor: content.badgeColor || accent,
-                        color: '#ffffff',
-                    }}
-                >
+                <div className="lp-badge-premium mb-6 lp-animate">
                     {content.badge}
                 </div>
             )}
@@ -170,15 +158,13 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
             <h1
                 className="lp-hero-title lp-animate"
                 style={{
-                    fontSize: headingSize,
-                    fontWeight: 800,
                     color: textColor,
                     lineHeight: 1.2,
                     marginBottom: '1.5rem',
                     textShadow: '0 2px 30px rgba(0,0,0,0.15)',
                 }}
             >
-                {content?.heading || section.content?.heading || 'مرحباً بك'}
+                {content?.heading || section.content?.heading || t.heroTitle}
             </h1>
 
             {/* Subheading */}
@@ -206,12 +192,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                 <div className="lp-animate lp-animate-delay-2">
                     <a
                         href={sanitizeUrl(config.cta_url)}
-                        className="lp-cta-btn inline-block px-10 py-4 rounded-full font-bold text-lg transition-all"
-                        style={{
-                            backgroundColor: '#ffffff',
-                            color: primary,
-                            boxShadow: `0 8px 30px rgba(${primaryRgb}, 0.3)`,
-                        }}
+                        className="lp-btn-premium px-10 py-4 font-bold text-lg"
                     >
                         {config.cta_text}
                     </a>
@@ -222,7 +203,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
 
     return (
         <section
-            className="lp-section relative overflow-hidden"
+            className="lp-section lp-grain relative overflow-hidden"
             style={{
                 minHeight: HEIGHT_MAP[layout.height || 'large'],
                 display: 'flex',
@@ -271,7 +252,7 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
                             height: 400,
                             bottom: -80,
                             left: -80,
-                            background: '#ffffff',
+                            background: 'var(--lp-card-bg, #ffffff)',
                             animationDelay: '4s',
                         }}
                     />
@@ -280,8 +261,12 @@ export function HeroSection({ section, theme, config }: HeroSectionProps) {
 
             {/* Dot pattern */}
             {decoration.showPattern && (
-                <div className="lp-hero-bg-pattern" style={{ color: decoration.patternColor || '#ffffff' }} />
+                <div className="lp-hero-bg-pattern" style={{ color: decoration.patternColor || 'var(--lp-card-bg, #ffffff)' }} />
             )}
+
+            {/* Premium floating decorations */}
+            <div className="lp-decoration-ring lp-float-slow" style={{ width: 160, height: 160, top: '15%', right: '8%', borderColor: `${textColor}10` }} />
+            <div className="lp-decoration-ring lp-float-medium" style={{ width: 80, height: 80, bottom: '20%', left: '10%', borderColor: `${textColor}10` }} />
 
             {/* Split Layout */}
             {isSplitLayout ? (

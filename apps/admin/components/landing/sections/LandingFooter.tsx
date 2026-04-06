@@ -2,6 +2,7 @@
 
 import type { LandingFooterProps } from './types'
 import type { FooterSettings, FooterColumn, SocialLink } from '@/lib/types/landing-page'
+import { useLanguage } from './i18n'
 
 const SOCIAL_ICONS: Record<string, string> = {
     whatsapp: '📱',
@@ -20,6 +21,7 @@ const SOCIAL_ICONS: Record<string, string> = {
  */
 export function LandingFooter({ config, theme }: LandingFooterProps) {
     const { primary, secondary, accent } = theme
+    const { t } = useLanguage()
 
     const footerSettings: FooterSettings = {
         style: 'simple',
@@ -72,7 +74,7 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
 
     const renderCopyright = () => {
         if (!showCopyright) return null
-        const text = copyrightText || `© ${new Date().getFullYear()} ${config.page_title || ''} جميع الحقوق محفوظة`
+        const text = copyrightText || `© ${new Date().getFullYear()} ${config.page_title || ''} ${t.allRightsReserved}`
         return (
             <p style={{ color: `${txtColor}99` }} className="text-sm">
                 {text}
@@ -201,6 +203,7 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
 
     return (
         <footer
+            className="lp-grain relative"
             style={{
                 background: backgroundColor 
                     ? backgroundColor 
@@ -208,11 +211,13 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
                 color: txtColor,
             }}
         >
-            {/* Gradient top border */}
+            {/* Gradient top border with glow */}
             <div
                 style={{
                     height: 3,
-                    background: `linear-gradient(90deg, ${accent}, ${primary}, ${accent})`,
+                    background: `linear-gradient(90deg, ${accent}, ${primary}, ${secondary}, ${accent})`,
+                    backgroundSize: '200% 100%',
+                    animation: 'lp-btn-gradient-move 6s ease infinite',
                 }}
             />
 

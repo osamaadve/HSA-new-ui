@@ -43,10 +43,11 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
         const logoUrl = config.logo_url || ''
         
         // Use custom domain for canonical URL if available (§20.7)
+        // Path-based routing: platformdomain.com/{tenantSlug} for tenants without custom domain
         const customDomain = config.tenant_custom_domain
         const canonicalUrl = customDomain
             ? `https://${customDomain}`
-            : `${baseUrl}/landing/${tenantSlug}`
+            : `${baseUrl}/${tenantSlug}`
         
         return {
             title,
@@ -98,7 +99,7 @@ export default async function TenantLandingLayout({ children, params }: LayoutPr
             const sections = data?.sections || []
             if (config) {
                 const customDomain = config.tenant_custom_domain
-                const siteUrl = customDomain ? `https://${customDomain}` : `${baseUrl}/landing/${tenantSlug}`
+                const siteUrl = customDomain ? `https://${customDomain}` : `${baseUrl}/${tenantSlug}`
                 
                 // Organization/LocalBusiness schema
                 jsonLd = {

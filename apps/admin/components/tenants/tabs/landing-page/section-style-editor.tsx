@@ -1,13 +1,9 @@
 'use client'
-
-import { useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Paintbrush, Layout, Sparkles, Eye, Monitor, Tablet, Smartphone } from 'lucide-react'
+import { Paintbrush, Layout, Sparkles, Eye, Monitor, Tablet, Smartphone, Settings2 } from 'lucide-react'
 import type { SectionStyleOverrides, SectionBackground, SectionPadding, SectionLayout, SectionAnimation, SectionVisibility } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
 
@@ -101,7 +97,7 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
 
     return (
         <Tabs defaultValue="background" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
                 <TabsTrigger value="background" className="text-xs">
                     <Paintbrush className="h-3 w-3 ms-1" />
                     الخلفية
@@ -117,6 +113,10 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                 <TabsTrigger value="visibility" className="text-xs">
                     <Eye className="h-3 w-3 ms-1" />
                     الظهور
+                </TabsTrigger>
+                <TabsTrigger value="advanced" className="text-xs">
+                    <Settings2 className="h-3 w-3 ms-1" />
+                    متقدم
                 </TabsTrigger>
             </TabsList>
 
@@ -492,6 +492,86 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                             onCheckedChange={(checked) => updateStyle('visibility.mobile', checked)}
                         />
                     </div>
+                </div>
+            </TabsContent>
+
+            {/* Advanced Tab */}
+            <TabsContent value="advanced" className="space-y-4 mt-4">
+                <p className="text-sm text-muted-foreground">
+                    تجاوز الإعدادات العامة لهذا القسم فقط
+                </p>
+
+                {/* Card Variant Override */}
+                <div className="space-y-3">
+                    <Label>نمط البطاقات (لهذا القسم)</Label>
+                    <div className="grid grid-cols-5 gap-2">
+                        {[
+                            { value: 'default', label: 'افتراضي', desc: 'يتبع الإعدادات العامة' },
+                            { value: 'premium', label: 'متقدم', desc: 'تأثيرات متقدمة وتوهج' },
+                            { value: 'glass', label: 'زجاجي', desc: 'تأثير شفافية' },
+                            { value: 'flat', label: 'مسطح', desc: 'بدون ظل أو حدود' },
+                            { value: 'outlined', label: 'محدد', desc: 'حدود فقط' },
+                        ].map((variant) => {
+                            const isSelected = (style.cardVariant || 'default') === variant.value
+                            return (
+                                <button
+                                    key={variant.value}
+                                    type="button"
+                                    onClick={() => updateStyle('cardVariant', variant.value)}
+                                    className={cn(
+                                        "p-2 rounded-lg border-2 transition-all text-center",
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                    )}
+                                >
+                                    <div className="text-sm font-medium">{variant.label}</div>
+                                    <div className="text-[10px] text-muted-foreground">{variant.desc}</div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+
+                {/* Heading Style Override */}
+                <div className="space-y-3">
+                    <Label>نمط العنوان (لهذا القسم)</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                        {[
+                            { value: 'gradient', label: 'متدرج', desc: 'تدرج لوني' },
+                            { value: 'solid', label: 'لون واحد', desc: 'لون أساسي فقط' },
+                            { value: 'underline', label: 'مع خط سفلي', desc: 'خط تحت العنوان' },
+                        ].map((hs) => {
+                            const isSelected = (style.headingStyle || 'gradient') === hs.value
+                            return (
+                                <button
+                                    key={hs.value}
+                                    type="button"
+                                    onClick={() => updateStyle('headingStyle', hs.value)}
+                                    className={cn(
+                                        "p-3 rounded-lg border-2 transition-all text-center",
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                    )}
+                                >
+                                    <div className="text-sm font-medium">{hs.label}</div>
+                                    <div className="text-[10px] text-muted-foreground">{hs.desc}</div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+
+                {/* Custom CSS Class */}
+                <div className="space-y-2">
+                    <Label>فئة CSS مخصصة</Label>
+                    <Input
+                        value={style.customClass || ''}
+                        onChange={(e) => updateStyle('customClass', e.target.value)}
+                        placeholder="مثال: my-custom-section"
+                        dir="ltr"
+                        className="font-mono text-sm"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                        أضف فئة CSS مخصصة لتطبيق أنماط إضافية
+                    </p>
                 </div>
             </TabsContent>
         </Tabs>

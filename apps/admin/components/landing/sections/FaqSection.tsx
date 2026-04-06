@@ -1,28 +1,27 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import type { BaseSectionProps, FaqItem as FaqItemType } from './types'
-import { getAnimationDelay } from './utils'
+import { getAnimationDelay, useScrollReveal } from './utils'
+import { useLanguage } from './i18n'
+import { getSectionStyles, getSectionContainerStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
 
 /**
- * FAQ Item Component
- * Accordion item with smooth expand/collapse animation and keyboard navigation
+ * FAQ Item Component — Phase 2
+ * CSS-driven smooth height accordion with rotating icon and open/close state
  */
 function FaqItem({
     item,
     index,
-    colorSecondary,
     onNavigate,
     totalItems,
 }: {
     item: FaqItemType
     index: number
-    colorSecondary: string
     onNavigate: (index: number) => void
     totalItems: number
 }) {
     const [open, setOpen] = useState(false)
-    const buttonRef = useRef<HTMLButtonElement>(null)
     const headingId = `faq-heading-${index}`
     const panelId = `faq-panel-${index}`
 
@@ -47,58 +46,29 @@ function FaqItem({
         }
     }
 
-    // Expose focus method
-    const focus = useCallback(() => {
-        buttonRef.current?.focus()
-    }, [])
-
     return (
-        <div
-            className={`lp-animate ${getAnimationDelay(index)}`}
-            style={{
-                borderRadius: 12,
-                border: '1px solid rgba(0,0,0,0.06)',
-                overflow: 'hidden',
-                transition: 'all 0.3s ease',
-                borderRight: `4px solid ${open ? colorSecondary : 'transparent'}`,
-            }}
-        >
+        <div className={`lp-faq-item ${open ? 'lp-faq-open' : ''} lp-animate ${getAnimationDelay(index)}`}>
             <h3 id={headingId}>
                 <button
                     id={`faq-button-${index}`}
                     onClick={() => setOpen(!open)}
                     onKeyDown={handleKeyDown}
-                    className="w-full text-end px-6 py-5 flex justify-between items-center gap-4 hover:bg-background/50 transition-colors"
-                    style={{ cursor: 'pointer', background: 'transparent', border: 'none' }}
+                    className="lp-faq-trigger"
                     aria-expanded={open}
                     aria-controls={panelId}
                 >
-                    <span className="font-semibold text-lg" style={{ color: colorSecondary }}>
-                        {item.question}
-                    </span>
-                    <span
-                        className="text-sm flex-shrink-0 transition-transform duration-300"
-                        style={{
-                            transform: open ? 'rotate(180deg)' : 'rotate(0)',
-                            color: colorSecondary,
-                        }}
-                        aria-hidden="true"
-                    >
-                        ▼
-                    </span>
+                    <span>{item.question}</span>
+                    <span className="lp-faq-icon" aria-hidden="true">+</span>
                 </button>
             </h3>
             <div
                 id={panelId}
                 role="region"
                 aria-labelledby={headingId}
-                className={`lp-accordion-content ${open ? 'open' : ''}`}
-                hidden={!open}
+                className="lp-faq-content"
             >
-                <div className="lp-accordion-inner">
-                    <p className="px-6 pb-5 text-muted-foreground leading-relaxed">
-                        {item.answer}
-                    </p>
+                <div className="lp-faq-content-inner">
+                    {item.answer}
                 </div>
             </div>
         </div>
@@ -106,13 +76,18 @@ function FaqItem({
 }
 
 /**
- * FAQ Section Component
- * Modern accordion with smooth animations and keyboard navigation
+ * FAQ Section Component — Phase 2
+ * Modern accordion with smooth CSS height animation and keyboard navigation
  */
 export function FaqSection({ section, theme }: BaseSectionProps) {
-    const { primary, secondary, background } = theme
+    const {} = theme
     const items = section.content?.items as FaqItemType[] | undefined
-    const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+    const { t } = useLanguage()
+
+    const { ref, isRevealed } = useScrollReveal()
+    const sectionStyles = getSectionStyles(section.style_overrides)
+    const containerStyles = getSectionContainerStyles(section.style_overrides)
+    const visibilityClass = getSectionVisibilityClass(section.style_overrides)
 
     const handleNavigate = useCallback((targetIndex: number) => {
         const button = document.getElementById(`faq-button-${targetIndex}`)
@@ -121,34 +96,31 @@ export function FaqSection({ section, theme }: BaseSectionProps) {
 
     return (
         <section
-            className="lp-section py-24 px-6"
-            style={{
-                background: `linear-gradient(180deg, ${background} 0%, ${primary}05 100%)`,
-                ...section.style_overrides,
-            }}
+            ref={ref as React.RefObject<HTMLElement>}
+            className={`lp-section lp-section-bg-light lp-mesh-bg lp-grain px-6 relative lp-reveal ${isRevealed ? 'lp-revealed' : ''} ${visibilityClass} ${getSectionAnimationClass(section.style_overrides)}`}
+            style={{ ...sectionStyles, ...getSectionAnimationDelay(section.style_overrides) }}
         >
-            <div className="max-w-3xl mx-auto">
+            {/* Decorative elements */}
+            <div className="lp-decoration-ring lp-float-slow" style={{ width: 100, height: 100, top: '8%', left: '4%' }} />
+            <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '10%', right: '6%', width: 8, height: 8 }} />
+
+            <div className="lp-container relative z-10" style={{ ...containerStyles, maxWidth: containerStyles.maxWidth || '48rem' }}>
                 {/* Heading */}
                 <h2
-                    className="lp-section-title lp-heading-gradient lp-animate text-center"
-                    style={{
-                        fontSize: '2.25rem',
-                        fontWeight: 700,
-                        marginBottom: '3rem',
-                    }}
+                    className={`lp-section-title ${getSectionHeadingClass(section.style_overrides)} lp-title-accent lp-animate text-center`}
+                    style={{ marginBottom: '3rem' }}
                 >
-                    {section.content?.heading || 'الأسئلة الشائعة'}
+                    {section.content?.heading || t.faqTitle}
                 </h2>
 
-                {/* FAQ Items */}
+                {/* FAQ Items — Phase 2 smooth accordion */}
                 {items && (
-                    <div className="space-y-3" role="list">
+                    <div role="list">
                         {items.map((item, index) => (
                             <FaqItem
                                 key={index}
                                 item={item}
                                 index={index}
-                                colorSecondary={secondary}
                                 onNavigate={handleNavigate}
                                 totalItems={items.length}
                             />

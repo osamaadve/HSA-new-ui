@@ -4,6 +4,9 @@ import { useState } from 'react'
 import { Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react'
 import type { TenantSectionProps } from './types'
 import { MessagingButtons } from '../messaging-buttons'
+import { useScrollReveal } from './utils'
+import { useLanguage } from './i18n'
+import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
 
 interface ContactFormData {
     name: string
@@ -24,13 +27,12 @@ interface FormErrors {
  */
 function ContactForm({
     tenantSlug,
-    colorPrimary,
-    colorSecondary,
 }: {
     tenantSlug: string
     colorPrimary: string
     colorSecondary: string
 }) {
+    const { t } = useLanguage()
     const [formData, setFormData] = useState<ContactFormData>({
         name: '',
         email: '',
@@ -46,19 +48,19 @@ function ContactForm({
         const newErrors: FormErrors = {}
 
         if (!formData.name.trim()) {
-            newErrors.name = 'الاسم مطلوب'
+            newErrors.name = t.nameRequired
         }
 
         if (!formData.email.trim()) {
-            newErrors.email = 'البريد الإلكتروني مطلوب'
+            newErrors.email = t.emailRequired
         } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-            newErrors.email = 'البريد الإلكتروني غير صالح'
+            newErrors.email = t.invalidEmail
         }
 
         if (!formData.message.trim()) {
-            newErrors.message = 'الرسالة مطلوبة'
+            newErrors.message = t.messageRequired
         } else if (formData.message.trim().length < 10) {
-            newErrors.message = 'الرسالة قصيرة جداً'
+            newErrors.message = t.messageTooShort
         }
 
         setErrors(newErrors)
@@ -84,15 +86,15 @@ function ContactForm({
 
             if (res.ok && data.success) {
                 setSubmitStatus('success')
-                setSubmitMessage('تم إرسال رسالتك بنجاح! سنتواصل معك قريباً.')
+                setSubmitMessage(t.messageSent)
                 setFormData({ name: '', email: '', phone: '', message: '' })
             } else {
                 setSubmitStatus('error')
-                setSubmitMessage(data.error || 'حدث خطأ أثناء إرسال الرسالة. حاول مرة أخرى.')
+                setSubmitMessage(data.error || t.messageError)
             }
         } catch {
             setSubmitStatus('error')
-            setSubmitMessage('حدث خطأ في الاتصال. حاول مرة أخرى.')
+            setSubmitMessage(t.connectionError)
         } finally {
             setIsSubmitting(false)
         }
@@ -111,7 +113,7 @@ function ContactForm({
             {/* Name Field */}
             <div>
                 <label htmlFor="contact-name" className="block text-sm font-medium text-foreground mb-1">
-                    الاسم <span className="text-destructive">*</span>
+                    {t.name} <span className="text-destructive">*</span>
                 </label>
                 <input
                     type="text"
@@ -122,8 +124,8 @@ function ContactForm({
                     className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 ${
                         errors.name ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
                     }`}
-                    style={{ borderColor: errors.name ? undefined : `${colorPrimary}30` }}
-                    placeholder="أدخل اسمك"
+                    style={{ borderColor: errors.name ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    placeholder={t.namePlaceholder}
                 />
                 {errors.name && <p className="mt-1 text-sm text-destructive">{errors.name}</p>}
             </div>
@@ -131,7 +133,7 @@ function ContactForm({
             {/* Email Field */}
             <div>
                 <label htmlFor="contact-email" className="block text-sm font-medium text-foreground mb-1">
-                    البريد الإلكتروني <span className="text-destructive">*</span>
+                    {t.email} <span className="text-destructive">*</span>
                 </label>
                 <input
                     type="email"
@@ -142,8 +144,8 @@ function ContactForm({
                     className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 ${
                         errors.email ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
                     }`}
-                    style={{ borderColor: errors.email ? undefined : `${colorPrimary}30` }}
-                    placeholder="example@email.com"
+                    style={{ borderColor: errors.email ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    placeholder={t.emailPlaceholder}
                     dir="ltr"
                 />
                 {errors.email && <p className="mt-1 text-sm text-destructive">{errors.email}</p>}
@@ -152,7 +154,7 @@ function ContactForm({
             {/* Phone Field (Optional) */}
             <div>
                 <label htmlFor="contact-phone" className="block text-sm font-medium text-foreground mb-1">
-                    رقم الهاتف
+                    {t.phone}
                 </label>
                 <input
                     type="tel"
@@ -161,8 +163,8 @@ function ContactForm({
                     value={formData.phone}
                     onChange={handleChange}
                     className="w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 border-border focus:ring-primary/30"
-                    style={{ borderColor: `${colorPrimary}30` }}
-                    placeholder="+966 5XX XXX XXXX"
+                    style={{ borderColor: 'hsl(var(--lp-primary) / 0.19)' }}
+                    placeholder={t.phonePlaceholder}
                     dir="ltr"
                 />
             </div>
@@ -170,7 +172,7 @@ function ContactForm({
             {/* Message Field */}
             <div>
                 <label htmlFor="contact-message" className="block text-sm font-medium text-foreground mb-1">
-                    الرسالة <span className="text-destructive">*</span>
+                    {t.message} <span className="text-destructive">*</span>
                 </label>
                 <textarea
                     id="contact-message"
@@ -181,8 +183,8 @@ function ContactForm({
                     className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 resize-none ${
                         errors.message ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
                     }`}
-                    style={{ borderColor: errors.message ? undefined : `${colorPrimary}30` }}
-                    placeholder="اكتب رسالتك هنا..."
+                    style={{ borderColor: errors.message ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    placeholder={t.messagePlaceholder}
                 />
                 {errors.message && <p className="mt-1 text-sm text-destructive">{errors.message}</p>}
             </div>
@@ -207,20 +209,17 @@ function ContactForm({
             <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 px-6 rounded-xl font-semibold text-primary-foreground transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-                style={{
-                    background: `linear-gradient(135deg, ${colorPrimary}, ${colorSecondary})`,
-                }}
+                className="w-full lp-btn-premium font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
             >
                 {isSubmitting ? (
                     <>
                         <Loader2 className="h-5 w-5 animate-spin" />
-                        جاري الإرسال...
+                        {t.sending}
                     </>
                 ) : (
                     <>
                         <Send className="h-5 w-5" />
-                        إرسال الرسالة
+                        {t.sendMessage}
                     </>
                 )}
             </button>
@@ -236,111 +235,103 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
     const { primary, secondary } = theme
     const content = section.content
     const showForm = content?.show_form !== false // Default to true
+    const { t } = useLanguage()
+
+    const { ref, isRevealed } = useScrollReveal()
+    const sectionStyles = getSectionStyles(section.style_overrides)
+    const containerStyles = getSectionContainerStyles(section.style_overrides)
+    const overlayStyles = getSectionOverlayStyles(section.style_overrides)
+    const visibilityClass = getSectionVisibilityClass(section.style_overrides)
 
     return (
-        <section className="lp-section py-24 px-6" style={section.style_overrides || {}}>
-            <div className="max-w-4xl mx-auto text-center">
+        <section ref={ref as React.RefObject<HTMLElement>} className={`lp-section lp-mesh-bg lp-grain px-6 relative lp-reveal ${isRevealed ? 'lp-revealed' : ''} ${visibilityClass} ${getSectionAnimationClass(section.style_overrides)}`} style={{ ...sectionStyles, ...getSectionAnimationDelay(section.style_overrides) }}>
+            {overlayStyles && <div style={overlayStyles as React.CSSProperties} />}
+
+            {/* Decorative elements */}
+            <div className="lp-decoration-ring lp-float-slow" style={{ width: 110, height: 110, top: '6%', right: '5%' }} />
+            <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '8%', left: '4%', width: 8, height: 8 }} />
+
+            <div className="lp-container relative z-10" style={{ ...containerStyles, maxWidth: containerStyles.maxWidth || '64rem' }}>
                 {/* Heading */}
                 <h2
-                    className="lp-section-title lp-heading-gradient lp-animate"
-                    style={{
-                        fontSize: '2.25rem',
-                        fontWeight: 700,
-                        marginBottom: '1rem',
-                    }}
+                    className={`lp-section-title ${getSectionHeadingClass(section.style_overrides)} lp-title-accent lp-animate text-center`}
+                    style={{ marginBottom: '1.5rem' }}
                 >
-                    {content?.heading || 'تواصل معنا'}
+                    {content?.heading || t.contactTitle}
                 </h2>
 
                 {/* Description */}
                 {content?.description && (
                     <p
-                        className="text-muted-foreground mb-12 max-w-xl mx-auto lp-animate lp-animate-delay-1"
+                        className="text-muted-foreground mb-12 max-w-xl mx-auto lp-animate lp-animate-delay-1 text-center"
                         style={{ lineHeight: 1.8 }}
                     >
                         {content.description}
                     </p>
                 )}
 
-                {/* Contact Cards */}
-                <div className="grid md:grid-cols-3 gap-6 mb-10">
-                    {content?.email && (
-                        <div className="lp-card p-6 text-center lp-animate lp-animate-delay-1">
-                            <div
-                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                            >
-                                ✉️
-                            </div>
-                            <div className="text-sm text-muted-foreground mb-1">البريد الإلكتروني</div>
-                            <a
-                                href={`mailto:${content.email}`}
-                                className="font-semibold text-foreground hover:underline"
-                                style={{ textDecoration: 'none' }}
-                            >
-                                {content.email}
+                {/* Phase 2: Split layout — info left, form right */}
+                <div className="lp-contact-grid lp-animate lp-animate-delay-2">
+                    {/* Left side: Contact info cards */}
+                    <div className="space-y-4">
+                        {content?.email && (
+                            <a href={`mailto:${content.email}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
+                                <div className="lp-contact-info-icon">✉️</div>
+                                <div>
+                                    <div className="text-xs text-muted-foreground mb-0.5">{t.emailLabel}</div>
+                                    <div className="font-semibold text-sm">{content.email}</div>
+                                </div>
                             </a>
-                        </div>
-                    )}
+                        )}
 
-                    {content?.phone && (
-                        <div className="lp-card p-6 text-center lp-animate lp-animate-delay-2">
-                            <div
-                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                            >
-                                📞
-                            </div>
-                            <div className="text-sm text-muted-foreground mb-1">الهاتف</div>
-                            <a
-                                href={`tel:${content.phone}`}
-                                className="font-semibold text-foreground hover:underline"
-                                style={{ textDecoration: 'none' }}
-                            >
-                                {content.phone}
+                        {content?.phone && (
+                            <a href={`tel:${content.phone}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
+                                <div className="lp-contact-info-icon">📞</div>
+                                <div>
+                                    <div className="text-xs text-muted-foreground mb-0.5">{t.phoneLabel}</div>
+                                    <div className="font-semibold text-sm">{content.phone}</div>
+                                </div>
                             </a>
-                        </div>
-                    )}
+                        )}
 
-                    {content?.address && (
-                        <div className="lp-card p-6 text-center lp-animate lp-animate-delay-3">
-                            <div
-                                className="lp-icon-bg w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center text-xl"
-                            >
-                                📍
+                        {content?.address && (
+                            <div className="lp-contact-info-card">
+                                <div className="lp-contact-info-icon">📍</div>
+                                <div>
+                                    <div className="text-xs text-muted-foreground mb-0.5">{t.addressLabel}</div>
+                                    <div className="font-semibold text-sm">{content.address}</div>
+                                </div>
                             </div>
-                            <div className="text-sm text-muted-foreground mb-1">العنوان</div>
-                            <span className="font-semibold text-foreground">{content.address}</span>
+                        )}
+
+                        {/* Auto Messaging Channels */}
+                        {content?.auto_channels && (
+                            <div className="pt-4">
+                                <MessagingButtons
+                                    tenantSlug={tenantSlug}
+                                    channels={content?.channels}
+                                    layout="horizontal"
+                                    size="md"
+                                    showLabels={true}
+                                />
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Right side: Contact form */}
+                    {showForm && (
+                        <div className="lp-card-glass-premium p-8">
+                            <h3 className="text-xl font-bold mb-6 lp-text-secondary">
+                                {t.sendUsMessage}
+                            </h3>
+                            <ContactForm
+                                tenantSlug={tenantSlug}
+                                colorPrimary={primary}
+                                colorSecondary={secondary}
+                            />
                         </div>
                     )}
                 </div>
-
-                {/* Auto Messaging Channels */}
-                {content?.auto_channels && (
-                    <div className="lp-animate lp-animate-delay-4 mb-10">
-                        <MessagingButtons
-                            tenantSlug={tenantSlug}
-                            channels={content?.channels}
-                            layout="horizontal"
-                            size="md"
-                            showLabels={true}
-                        />
-                    </div>
-                )}
-
-                {/* Contact Form */}
-                {showForm && (
-                    <div className="lp-card p-8 max-w-xl mx-auto lp-animate lp-animate-delay-5">
-                        <h3
-                            className="text-xl font-bold mb-6 text-center lp-text-secondary"
-                        >
-                            أرسل لنا رسالة
-                        </h3>
-                        <ContactForm
-                            tenantSlug={tenantSlug}
-                            colorPrimary={primary}
-                            colorSecondary={secondary}
-                        />
-                    </div>
-                )}
             </div>
         </section>
     )

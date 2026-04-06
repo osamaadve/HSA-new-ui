@@ -2,21 +2,62 @@
 
 import { UseFormReturn } from 'react-hook-form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { FormField, FormItem, FormLabel, FormControl, FormDescription } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Slider } from '@/components/ui/slider'
-import { Type, Palette, Layout, Sparkles, Moon, Sun, Monitor, Check } from 'lucide-react'
+import { Type, Palette, Layout, Sparkles, Moon, Sun, Monitor, Check, Wand2 } from 'lucide-react'
 import type { LandingPageConfig, ThemeSettings as ThemeSettingsType } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
 
 interface Props {
     form: UseFormReturn<Partial<LandingPageConfig>>
     onUpdate: () => void
+    onPreviewScroll?: (target?: string, selector?: string) => void
+}
+
+// Map setting paths to the preview section/selector they affect
+const SETTING_SCROLL_MAP: Record<string, { target?: string; selector?: string }> = {
+    // Typography
+    'typography.headingFont': { target: 'hero' },
+    'typography.bodyFont': { target: 'features' },
+    'typography.headingWeight': { target: 'hero' },
+    'typography.baseFontSize': { target: 'features' },
+    'typography.lineHeight': { target: 'features' },
+    // Colors
+    'colors.textMuted': { target: 'features' },
+    'colors.border': { target: 'features' },
+    'colors.cardBackground': { target: 'features' },
+    // Spacing
+    'spacing.sectionPadding': { target: 'features' },
+    'spacing.containerWidth': { target: 'features' },
+    // Style — cards
+    'style.borderRadius': { target: 'features' },
+    'style.shadowIntensity': { target: 'features' },
+    'style.cardStyle': { target: 'features' },
+    'style.headingGradient': { target: 'features' },
+    'style.glassEffect': { target: 'testimonials' },
+    'style.showDividers': { selector: '.lp-divider-glow, .lp-section-divider' },
+    'style.hoverLift': { target: 'features' },
+    'style.scrollAnimations': { target: 'features' },
+    // Premium effects
+    'style.premiumEffects': { target: 'features' },
+    'style.meshBackground': { target: 'hero' },
+    'style.grainTexture': { target: 'hero' },
+    'style.spotlightCursor': { target: 'features' },
+    'style.floatingDecorations': { target: 'hero' },
+    'style.glowDividers': { selector: '.lp-divider-glow' },
+    'style.stepNumbers': { target: 'features' },
+    'style.progressRings': { target: 'statistics' },
+    // Animations
+    'animations.enabled': { target: 'features' },
+    'animations.speed': { target: 'features' },
+    'animations.type': { target: 'features' },
+    // Mode
+    'mode': { target: 'hero' },
 }
 
 const HEADING_FONTS = [
+    { value: 'Readex Pro', label: 'Readex Pro', preview: 'أب Aa' },
     { value: 'Cairo', label: 'Cairo', preview: 'أب ت' },
     { value: 'Tajawal', label: 'Tajawal', preview: 'أب ت' },
     { value: 'Almarai', label: 'Almarai', preview: 'أب ت' },
@@ -26,11 +67,13 @@ const HEADING_FONTS = [
 ]
 
 const BODY_FONTS = [
-    { value: 'Cairo', label: 'Cairo', preview: 'نص عربي' },
-    { value: 'Tajawal', label: 'Tajawal', preview: 'نص عربي' },
-    { value: 'Almarai', label: 'Almarai', preview: 'نص عربي' },
-    { value: 'Inter', label: 'Inter', preview: 'Body text' },
-    { value: 'Open Sans', label: 'Open Sans', preview: 'Body text' },
+    { value: '', label: 'مثل العناوين', preview: '—' },
+    { value: 'Readex Pro', label: 'Readex Pro', preview: 'أب Aa' },
+    { value: 'Cairo', label: 'Cairo', preview: 'أب ت' },
+    { value: 'Tajawal', label: 'Tajawal', preview: 'أب ت' },
+    { value: 'Almarai', label: 'Almarai', preview: 'أب ت' },
+    { value: 'Noto Sans Arabic', label: 'Noto Sans', preview: 'أب ت' },
+    { value: 'Inter', label: 'Inter', preview: 'Aa' },
 ]
 
 const HEADING_WEIGHTS = [
@@ -107,10 +150,8 @@ const DEFAULT_THEME: ThemeSettingsType = {
         lineHeight: 'normal',
     },
     colors: {
-        textPrimary: null,
-        textSecondary: null,
-        textMuted: '#6B7280',
-        border: '#E5E7EB',
+        textMuted: '#737373',
+        border: '#E5E5E5',
         cardBackground: '#FFFFFF',
     },
     spacing: {
@@ -121,6 +162,19 @@ const DEFAULT_THEME: ThemeSettingsType = {
         borderRadius: 'md',
         shadowIntensity: 'medium',
         cardStyle: 'elevated',
+        headingGradient: true,
+        glassEffect: true,
+        showDividers: true,
+        hoverLift: true,
+        scrollAnimations: true,
+        premiumEffects: true,
+        meshBackground: true,
+        grainTexture: true,
+        spotlightCursor: true,
+        floatingDecorations: true,
+        glowDividers: true,
+        stepNumbers: true,
+        progressRings: true,
     },
     animations: {
         enabled: true,
@@ -130,8 +184,10 @@ const DEFAULT_THEME: ThemeSettingsType = {
     mode: 'light',
 }
 
-export function ThemeSettingsSection({ form, onUpdate }: Props) {
-    const themeSettings: ThemeSettingsType = {
+type ResolvedTheme = Required<Pick<ThemeSettingsType, 'typography' | 'colors' | 'spacing' | 'style' | 'animations'>> & Pick<ThemeSettingsType, 'mode'>
+
+export function ThemeSettingsSection({ form, onUpdate, onPreviewScroll }: Props) {
+    const themeSettings: ResolvedTheme = {
         ...DEFAULT_THEME,
         ...form.watch('theme_settings'),
         typography: { ...DEFAULT_THEME.typography, ...form.watch('theme_settings')?.typography },
@@ -141,7 +197,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
         animations: { ...DEFAULT_THEME.animations, ...form.watch('theme_settings')?.animations },
     }
 
-    const updateTheme = (path: string, value: string | number | boolean) => {
+    const updateTheme = (path: string, value: string | number | boolean | null) => {
         const current = form.getValues('theme_settings') || {} as ThemeSettingsType
         const keys = path.split('.')
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -157,6 +213,13 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
 
         form.setValue('theme_settings', obj as unknown as ThemeSettingsType)
         onUpdate()
+
+        // Auto-scroll preview to the affected section
+        const scrollTarget = SETTING_SCROLL_MAP[path]
+        if (scrollTarget && onPreviewScroll) {
+            // Small delay so the preview update renders first
+            setTimeout(() => onPreviewScroll(scrollTarget.target, scrollTarget.selector), 150)
+        }
     }
 
     return (
@@ -195,6 +258,33 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                                         )}
                                         <div className="text-xl mb-1">{font.preview}</div>
                                         <div className="text-xs text-muted-foreground">{font.label}</div>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Body Font */}
+                    <div className="space-y-3">
+                        <Label>خط النصوص</Label>
+                        <p className="text-xs text-muted-foreground">الخط المستخدم للفقرات والأوصاف (افتراضياً يتبع خط العناوين)</p>
+                        <div className="grid grid-cols-4 gap-2">
+                            {BODY_FONTS.map((font) => {
+                                const currentBody = themeSettings.typography.bodyFont || ''
+                                const isSelected = currentBody === font.value
+                                return (
+                                    <button
+                                        key={font.value || '__same'}
+                                        type="button"
+                                        onClick={() => updateTheme('typography.bodyFont', font.value || null)}
+                                        className={cn(
+                                            "p-2 rounded-lg border-2 transition-all text-center",
+                                            isSelected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-border/80"
+                                        )}
+                                        style={font.value ? { fontFamily: font.value } : undefined}
+                                    >
+                                        <div className="text-sm mb-0.5">{font.preview}</div>
+                                        <div className="text-[10px] text-muted-foreground">{font.label}</div>
                                     </button>
                                 )
                             })}
@@ -348,7 +438,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                             backgroundColor: themeSettings.colors.cardBackground
                         }}
                     >
-                        <p className="text-sm font-medium mb-1" style={{ color: form.watch('color_primary') || '#3B82F6' }}>
+                        <p className="text-sm font-medium mb-1" style={{ color: form.watch('color_primary') || '#7038BE' }}>
                             عنوان بلون أساسي
                         </p>
                         <p className="text-sm" style={{ color: themeSettings.colors.textMuted }}>
@@ -517,7 +607,7 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                         >
                             <h3 className="font-semibold mb-2" style={{ 
                                 fontWeight: themeSettings.typography.headingWeight,
-                                color: form.watch('color_primary') || '#3B82F6'
+                                color: form.watch('color_primary') || '#7038BE'
                             }}>
                                 عنوان البطاقة
                             </h3>
@@ -526,6 +616,178 @@ export function ThemeSettingsSection({ form, onUpdate }: Props) {
                             </p>
                         </div>
                     </div>
+                    {/* Global Style Toggles */}
+                    <div className="mt-6 space-y-3">
+                        <Label className="text-base font-semibold">خيارات المظهر العامة</Label>
+
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                            <div className="space-y-0.5">
+                                <Label>عناوين متدرجة</Label>
+                                <p className="text-xs text-muted-foreground">تدرج لوني على عناوين الأقسام</p>
+                            </div>
+                            <Switch
+                                checked={themeSettings.style.headingGradient !== false}
+                                onCheckedChange={(checked) => updateTheme('style.headingGradient', checked)}
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                            <div className="space-y-0.5">
+                                <Label>تأثير الزجاج</Label>
+                                <p className="text-xs text-muted-foreground">تأثير شفافية ضبابية على العناصر</p>
+                            </div>
+                            <Switch
+                                checked={themeSettings.style.glassEffect !== false}
+                                onCheckedChange={(checked) => updateTheme('style.glassEffect', checked)}
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                            <div className="space-y-0.5">
+                                <Label>فواصل الأقسام</Label>
+                                <p className="text-xs text-muted-foreground">خط فاصل بين أقسام الصفحة</p>
+                            </div>
+                            <Switch
+                                checked={themeSettings.style.showDividers !== false}
+                                onCheckedChange={(checked) => updateTheme('style.showDividers', checked)}
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                            <div className="space-y-0.5">
+                                <Label>رفع البطاقات عند التمرير</Label>
+                                <p className="text-xs text-muted-foreground">تأثير ارتفاع عند تمرير المؤشر فوق البطاقات</p>
+                            </div>
+                            <Switch
+                                checked={themeSettings.style.hoverLift !== false}
+                                onCheckedChange={(checked) => updateTheme('style.hoverLift', checked)}
+                            />
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-lg border p-3">
+                            <div className="space-y-0.5">
+                                <Label>حركات عند التمرير</Label>
+                                <p className="text-xs text-muted-foreground">ظهور تدريجي للأقسام عند التمرير لأسفل</p>
+                            </div>
+                            <Switch
+                                checked={themeSettings.style.scrollAnimations !== false}
+                                onCheckedChange={(checked) => updateTheme('style.scrollAnimations', checked)}
+                            />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Premium Effects (Phase 3) */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Wand2 className="h-5 w-5" />
+                        التأثيرات المتقدمة
+                    </CardTitle>
+                    <CardDescription>تحكم في المؤثرات البصرية المتقدمة للصفحة</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    {/* Master Toggle */}
+                    <div className="flex items-center justify-between rounded-lg border-2 border-primary/20 bg-primary/5 p-4">
+                        <div className="space-y-0.5">
+                            <Label className="text-base font-semibold">تفعيل التأثيرات المتقدمة</Label>
+                            <p className="text-xs text-muted-foreground">تشغيل/إيقاف جميع المؤثرات البصرية المتقدمة دفعة واحدة</p>
+                        </div>
+                        <Switch
+                            checked={themeSettings.style.premiumEffects !== false}
+                            onCheckedChange={(checked) => updateTheme('style.premiumEffects', checked)}
+                        />
+                    </div>
+
+                    {themeSettings.style.premiumEffects !== false && (
+                        <div className="space-y-3 pt-2">
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>خلفية شبكية متدرجة</Label>
+                                    <p className="text-xs text-muted-foreground">تدرج لوني خفيف في خلفية الأقسام</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.meshBackground !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.meshBackground', checked)}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>نسيج حبيبي</Label>
+                                    <p className="text-xs text-muted-foreground">طبقة نسيج خفيفة تضيف عمقاً بصرياً</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.grainTexture !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.grainTexture', checked)}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>ضوء تتبع المؤشر</Label>
+                                    <p className="text-xs text-muted-foreground">توهج خفيف يتتبع حركة المؤشر على البطاقات</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.spotlightCursor !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.spotlightCursor', checked)}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>عناصر زخرفية عائمة</Label>
+                                    <p className="text-xs text-muted-foreground">حلقات ونقاط متحركة في خلفية الأقسام</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.floatingDecorations !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.floatingDecorations', checked)}
+                                />
+                            </div>
+
+                            <div className={cn(
+                                "flex items-center justify-between rounded-lg border p-3",
+                                themeSettings.style.showDividers === false && "opacity-50 pointer-events-none"
+                            )}>
+                                <div className="space-y-0.5">
+                                    <Label>فواصل متوهجة</Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        {themeSettings.style.showDividers === false
+                                            ? 'غير متاح — فواصل الأقسام معطلة'
+                                            : 'خطوط فاصلة متوهجة بين الأقسام بدلاً من العادية'}
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.glowDividers !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.glowDividers', checked)}
+                                    disabled={themeSettings.style.showDividers === false}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>أرقام الخطوات</Label>
+                                    <p className="text-xs text-muted-foreground">شارات أرقام متسلسلة على بطاقات المميزات</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.stepNumbers !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.stepNumbers', checked)}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                    <Label>حلقات التقدم</Label>
+                                    <p className="text-xs text-muted-foreground">حلقات دائرية متحركة في قسم الإحصائيات</p>
+                                </div>
+                                <Switch
+                                    checked={themeSettings.style.progressRings !== false}
+                                    onCheckedChange={(checked) => updateTheme('style.progressRings', checked)}
+                                />
+                            </div>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 

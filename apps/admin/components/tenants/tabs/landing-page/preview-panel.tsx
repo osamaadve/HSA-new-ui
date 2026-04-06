@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react'
 import { Monitor, Smartphone, Tablet, RefreshCw, ExternalLink, Maximize2, Minimize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -17,35 +17,67 @@ interface PreviewPanelProps {
     liveData?: { config?: Record<string, unknown>; sections?: any[] } | null
 }
 
+export interface PreviewPanelHandle {
+    scrollToSection: (target?: string, selector?: string) => void
+}
+
 const DEVICE_SIZES = {
     desktop: { width: '100%', height: '100%', label: 'سطح المكتب' },
     tablet: { width: '768px', height: '1024px', label: 'جهاز لوحي' },
     mobile: { width: '375px', height: '667px', label: 'هاتف محمول' }
 }
 
-export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liveData }: PreviewPanelProps) {
+export const PreviewPanel = forwardRef<PreviewPanelHandle, PreviewPanelProps>(function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liveData }, ref) {
     const [device, setDevice] = useState<DeviceType>('desktop')
     const [isFullscreen, setIsFullscreen] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const [refreshKey, setRefreshKey] = useState(0)
     const iframeRef = useRef<HTMLIFrameElement>(null)
+    const iframeReady = useRef(false)
+    const pendingData = useRef<typeof liveData>(null)
 
     const previewUrl = tenantSlug 
         ? `/landing/${tenantSlug}?preview=true` 
         : `/landing/${tenantId}?preview=true`
 
-    // Live preview: send data to iframe via postMessage when liveData changes (§7.1)
-    useEffect(() => {
-        if (!liveData || !iframeRef.current?.contentWindow) return
+    // Send data to iframe via postMessage
+    const sendToIframe = useCallback((data: typeof liveData) => {
+        if (!data || !iframeRef.current?.contentWindow) return
         try {
             iframeRef.current.contentWindow.postMessage(
-                { type: 'LANDING_PAGE_PREVIEW_UPDATE', payload: liveData },
-                '*'
+                { type: 'LANDING_PAGE_PREVIEW_UPDATE', payload: data },
+                window.location.origin
             )
         } catch {
             // Silently fail — iframe may not be ready
         }
-    }, [liveData])
+    }, [])
+
+    // Scroll preview iframe to a specific section
+    const scrollToSection = useCallback((target?: string, selector?: string) => {
+        if (!iframeRef.current?.contentWindow || !iframeReady.current) return
+        try {
+            iframeRef.current.contentWindow.postMessage(
+                { type: 'LANDING_PAGE_SCROLL_TO', payload: { target, selector } },
+                window.location.origin
+            )
+        } catch {
+            // Silently fail
+        }
+    }, [])
+
+    useImperativeHandle(ref, () => ({ scrollToSection }), [scrollToSection])
+
+    // Live preview: send data to iframe via postMessage when liveData changes (§7.1)
+    useEffect(() => {
+        if (!liveData) return
+        if (iframeReady.current) {
+            sendToIframe(liveData)
+        } else {
+            // Store for sending after iframe loads
+            pendingData.current = liveData
+        }
+    }, [liveData, sendToIframe])
 
     const handleRefresh = () => {
         setIsLoading(true)
@@ -59,12 +91,21 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
 
     const handleIframeLoad = () => {
         setIsLoading(false)
+        iframeReady.current = true
+        // Send any pending live data that arrived before iframe was ready
+        if (pendingData.current) {
+            // Small delay to let the iframe JS initialize
+            setTimeout(() => {
+                sendToIframe(pendingData.current)
+                pendingData.current = null
+            }, 300)
+        }
     }
 
     return (
         <div className={cn(
             "flex flex-col bg-muted rounded-lg overflow-hidden border",
-            isFullscreen && "fixed inset-0 z-50 rounded-none"
+            isFullscreen ? "fixed inset-0 z-50 rounded-none" : "h-full"
         )}>
             {/* Toolbar */}
             <div className="flex items-center justify-between px-4 py-2 bg-card text-card-foreground border-b">
@@ -155,17 +196,16 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
             </div>
 
             {/* Preview Container */}
-            <div className="flex-1 flex items-center justify-center p-4 min-h-[500px]">
+            <div className="flex-1 flex items-center justify-center p-2 overflow-hidden">
                 <div 
                     className={cn(
-                        "bg-card text-card-foreground rounded-lg shadow-card-soft overflow-hidden transition-all duration-300",
-                        device === 'desktop' && "w-full h-full",
-                        device !== 'desktop' && "border-8 border-foreground/80 rounded-3xl"
+                        "bg-card text-card-foreground overflow-hidden transition-all duration-300",
+                        device === 'desktop' && "w-full h-full rounded-lg shadow-card-soft",
+                        device !== 'desktop' && "border-8 border-foreground/80 rounded-3xl shadow-lg"
                     )}
                     style={{
                         width: device !== 'desktop' ? DEVICE_SIZES[device].width : '100%',
                         height: device !== 'desktop' ? DEVICE_SIZES[device].height : '100%',
-                        maxHeight: isFullscreen ? 'calc(100vh - 60px)' : '600px'
                     }}
                 >
                     {/* Device Notch for Mobile */}
@@ -206,4 +246,4 @@ export function PreviewPanel({ tenantSlug, tenantId, isPublished, onRefresh, liv
             </div>
         </div>
     )
-}
+})

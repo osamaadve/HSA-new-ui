@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import type { BannerSettings } from '@/lib/types/landing-page'
+import { useLanguage } from './i18n'
 
 interface LandingBannerProps {
     settings: BannerSettings
@@ -12,6 +13,7 @@ interface LandingBannerProps {
 const DISMISS_DURATION_MS = 24 * 60 * 60 * 1000 // 24 hours
 
 export function LandingBanner({ settings, tenantSlug = 'default' }: LandingBannerProps) {
+    const { t } = useLanguage()
     const [dismissed, setDismissed] = useState(false)
     const [mounted, setMounted] = useState(false)
 
@@ -78,7 +80,7 @@ export function LandingBanner({ settings, tenantSlug = 'default' }: LandingBanne
                 <button
                     onClick={handleDismiss}
                     className="absolute start-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-card text-card-foreground/20 transition-colors"
-                    aria-label="إغلاق"
+                    aria-label={t.close}
                 >
                     <X className="h-4 w-4" />
                 </button>

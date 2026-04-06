@@ -7,7 +7,6 @@ import type { LandingPageData, LandingPageSection, BannerSettings } from '@/lib/
 // Import section components and utilities
 import {
     landingStyles,
-    generateCssVariables,
     generateThemeStyles,
     extractTheme,
     isSystemFont,
@@ -29,6 +28,7 @@ import {
     CustomSection,
     type LandingTheme,
 } from '@/components/landing/sections'
+import { generateLandingCssVariables } from '@/components/landing/sections/landing-css-injector'
 import { LanguageProvider } from '@/components/landing/sections/LanguageProvider'
 import type { Language } from '@/components/landing/sections/i18n'
 import type { LandingPageConfig } from '@/lib/types/landing-page'
@@ -130,7 +130,7 @@ function LoadingState() {
             </div>
             
             {/* Hero skeleton */}
-            <div className="min-h-[85vh] flex items-center justify-center px-6 bg-gradient-to-br from-gray-100 to-gray-200">
+            <div className="min-h-[85vh] flex items-center justify-center px-6 bg-background">
                 <div className="text-center max-w-4xl mx-auto">
                     <div className="h-8 w-32 mx-auto mb-6 bg-muted rounded-full animate-pulse" />
                     <div className="h-12 w-3/4 mx-auto mb-4 bg-muted rounded animate-pulse" />
@@ -292,9 +292,41 @@ function useLandingPageData(tenantSlug: string) {
             
             // Handle live preview data updates
             if (event.data?.type === 'LANDING_PAGE_PREVIEW_UPDATE') {
-                const previewData = event.data.payload as LandingPageData
+                const previewData = event.data.payload as Partial<LandingPageData>
                 if (previewData) {
-                    setData(previewData)
+                    setData(prev => {
+                        if (!prev) return previewData as LandingPageData
+                        return {
+                            ...prev,
+                            config: { ...prev.config, ...previewData.config } as LandingPageConfig,
+                            sections: previewData.sections ?? prev.sections,
+                        }
+                    })
+                }
+            }
+
+            // Handle scroll-to-section from admin panel
+            if (event.data?.type === 'LANDING_PAGE_SCROLL_TO') {
+                const { target, selector } = event.data.payload as { target?: string; selector?: string }
+                let el: Element | null = null
+
+                // Try by section type first (e.g. "features", "statistics")
+                if (target) {
+                    el = document.querySelector(`[data-section-type="${target}"]`)
+                        || document.getElementById(`section-${target}`)
+                }
+                // Fallback to CSS selector
+                if (!el && selector) {
+                    el = document.querySelector(selector)
+                }
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    // Add focus highlight
+                    el.classList.remove('lp-preview-focus')
+                    // Force reflow to restart animation
+                    void (el as HTMLElement).offsetWidth
+                    el.classList.add('lp-preview-focus')
+                    setTimeout(() => el?.classList.remove('lp-preview-focus'), 1500)
                 }
             }
         }
@@ -409,6 +441,26 @@ function useGoogleFonts(config: LandingPageConfig | null | undefined) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Spotlight Cursor Tracking for Premium Cards
+// ─────────────────────────────────────────────────────────────
+function useSpotlightTracking() {
+    useEffect(() => {
+        const handleMouseMove = (e: MouseEvent) => {
+            const cards = document.querySelectorAll('.lp-card-spotlight')
+            cards.forEach((card) => {
+                const rect = (card as HTMLElement).getBoundingClientRect()
+                const x = e.clientX - rect.left
+                const y = e.clientY - rect.top
+                ;(card as HTMLElement).style.setProperty('--lp-mouse-x', `${x}px`)
+                ;(card as HTMLElement).style.setProperty('--lp-mouse-y', `${y}px`)
+            })
+        }
+        document.addEventListener('mousemove', handleMouseMove)
+        return () => document.removeEventListener('mousemove', handleMouseMove)
+    }, [])
+}
+
+// ─────────────────────────────────────────────────────────────
 // Main Landing Page Component
 // ─────────────────────────────────────────────────────────────
 export default function LandingPagePreview() {
@@ -421,6 +473,9 @@ export default function LandingPagePreview() {
     // Load Google Fonts dynamically (main font + theme typography fonts)
     useGoogleFonts(data?.config)
 
+    // Enable spotlight cursor tracking for premium cards
+    useSpotlightTracking()
+
     // Handle loading/error/not-published states
     if (loading) return <LoadingState />
     if (error) return <ErrorState message={error} />
@@ -429,11 +484,14 @@ export default function LandingPagePreview() {
     const { config, sections } = data
     const theme = extractTheme(config)
 
-    // Generate CSS variables from theme
-    const cssVars = generateCssVariables(theme)
+    // Generate CSS variables from theme (HSL + 10-step scales + 3-layer depth)
+    const cssVars = generateLandingCssVariables({
+        colors: theme,
+        themeSettings: config.theme_settings,
+    })
     
     // Generate theme styles from theme_settings
-    const themeStyles = generateThemeStyles(config.theme_settings, config.font_family || 'Cairo')
+    const themeStyles = generateThemeStyles(config.theme_settings, config.font_family || 'Readex Pro')
 
     // Extract i18n settings from header config (§7.4)
     const headerSettings = config.header_settings
@@ -449,9 +507,11 @@ export default function LandingPagePreview() {
         >
             <div
                 className={`lp-root min-h-screen ${isDarkMode ? 'lp-dark' : ''}`}
+                dir="rtl"
+                lang="ar"
                 style={{
-                    backgroundColor: isDarkMode ? 'var(--lp-bg)' : theme.background,
-                    color: isDarkMode ? 'var(--lp-text)' : '#1f2937',
+                    backgroundColor: 'var(--lp-bg)',
+                    color: 'var(--lp-text)',
                 }}
             >
                 <style>{landingStyles}</style>
@@ -489,10 +549,10 @@ export default function LandingPagePreview() {
                 {/* ═══════════════ SECTIONS ═══════════════ */}
                 <main id="main-content">
                     {sections.map((section, sectionIndex) => (
-                        <div key={section.id} id={section.section_key || `section-${section.id}`}>
+                        <div key={section.id} id={section.section_key || `section-${section.id}`} data-section-type={section.section_type} className={section.style_overrides?.customClass || undefined}>
                             {/* Divider between sections (skip before first) */}
-                            {sectionIndex > 0 && section.section_type !== 'hero' && (
-                                <div className="lp-section-divider" />
+                            {sectionIndex > 0 && section.section_type !== 'hero' && config.theme_settings?.style?.showDividers !== false && (
+                                <div className={config.theme_settings?.style?.glowDividers !== false ? 'lp-divider-glow' : 'lp-section-divider'} />
                             )}
 
                             {/* Render section based on type */}

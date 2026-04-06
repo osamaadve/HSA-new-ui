@@ -59,6 +59,20 @@ export interface PricingItem {
     recommended?: boolean
 }
 
+export interface ServiceItemStatic {
+    icon?: string
+    title: string
+    description: string
+}
+
+export interface ProductItemStatic {
+    icon?: string
+    title: string
+    description: string
+    price?: string
+    badge?: string
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Icon Picker Component
 // ═══════════════════════════════════════════════════════════════════════════
@@ -674,6 +688,182 @@ export function PricingItemsEditor({ items = [], onChange }: PricingItemsEditorP
                                     </div>
                                 ))}
                             </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Services Items Editor (Static Mode)
+// ═══════════════════════════════════════════════════════════════════════════
+interface ServicesItemsEditorProps {
+    items: ServiceItemStatic[]
+    onChange: (items: ServiceItemStatic[]) => void
+}
+
+export function ServicesItemsEditor({ items = [], onChange }: ServicesItemsEditorProps) {
+    const addItem = () => {
+        onChange([...items, { icon: '📋', title: '', description: '' }])
+    }
+
+    const updateItem = (index: number, field: keyof ServiceItemStatic, value: string) => {
+        const newItems = [...items]
+        newItems[index] = { ...newItems[index], [field]: value }
+        onChange(newItems)
+    }
+
+    const removeItem = (index: number) => {
+        onChange(items.filter((_, i) => i !== index))
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <Label className="font-semibold">عناصر الخدمات ({items.length})</Label>
+                <Button type="button" size="sm" variant="outline" onClick={addItem}>
+                    <Plus className="h-4 w-4 ms-1" />
+                    إضافة خدمة
+                </Button>
+            </div>
+            
+            {items.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
+                    لا توجد خدمات. اضغط &quot;إضافة خدمة&quot; لإضافة عنصر جديد.
+                </p>
+            ) : (
+                <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                    {items.map((item, index) => (
+                        <div key={index} className="border rounded-lg p-3 space-y-2 bg-muted/30">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium">خدمة {index + 1}</span>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-6 w-6 text-destructive"
+                                    onClick={() => removeItem(index)}
+                                >
+                                    <Trash2 className="h-3 w-3" />
+                                </Button>
+                            </div>
+                            <div className="grid grid-cols-[60px_1fr] gap-2">
+                                <div>
+                                    <Input
+                                        value={item.icon || ''}
+                                        onChange={(e) => updateItem(index, 'icon', e.target.value)}
+                                        placeholder="📋"
+                                        className="text-center text-lg"
+                                    />
+                                </div>
+                                <Input
+                                    value={item.title}
+                                    onChange={(e) => updateItem(index, 'title', e.target.value)}
+                                    placeholder="اسم الخدمة"
+                                />
+                            </div>
+                            <Textarea
+                                value={item.description}
+                                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                                placeholder="وصف الخدمة"
+                                rows={2}
+                            />
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Products Items Editor (Static Mode)
+// ═══════════════════════════════════════════════════════════════════════════
+interface ProductsItemsEditorProps {
+    items: ProductItemStatic[]
+    onChange: (items: ProductItemStatic[]) => void
+}
+
+export function ProductsItemsEditor({ items = [], onChange }: ProductsItemsEditorProps) {
+    const addItem = () => {
+        onChange([...items, { icon: '📦', title: '', description: '', price: '', badge: '' }])
+    }
+
+    const updateItem = (index: number, field: keyof ProductItemStatic, value: string) => {
+        const newItems = [...items]
+        newItems[index] = { ...newItems[index], [field]: value }
+        onChange(newItems)
+    }
+
+    const removeItem = (index: number) => {
+        onChange(items.filter((_, i) => i !== index))
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <Label className="font-semibold">عناصر المنتجات ({items.length})</Label>
+                <Button type="button" size="sm" variant="outline" onClick={addItem}>
+                    <Plus className="h-4 w-4 ms-1" />
+                    إضافة منتج
+                </Button>
+            </div>
+            
+            {items.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4 border rounded-md">
+                    لا توجد منتجات. اضغط &quot;إضافة منتج&quot; لإضافة عنصر جديد.
+                </p>
+            ) : (
+                <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                    {items.map((item, index) => (
+                        <div key={index} className="border rounded-lg p-3 space-y-2 bg-muted/30">
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium">منتج {index + 1}</span>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-6 w-6 text-destructive"
+                                    onClick={() => removeItem(index)}
+                                >
+                                    <Trash2 className="h-3 w-3" />
+                                </Button>
+                            </div>
+                            <div className="grid grid-cols-[60px_1fr] gap-2">
+                                <div>
+                                    <Input
+                                        value={item.icon || ''}
+                                        onChange={(e) => updateItem(index, 'icon', e.target.value)}
+                                        placeholder="📦"
+                                        className="text-center text-lg"
+                                    />
+                                </div>
+                                <Input
+                                    value={item.title}
+                                    onChange={(e) => updateItem(index, 'title', e.target.value)}
+                                    placeholder="اسم المنتج"
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Input
+                                    value={item.price || ''}
+                                    onChange={(e) => updateItem(index, 'price', e.target.value)}
+                                    placeholder="السعر (مثل: 99 ر.س)"
+                                />
+                                <Input
+                                    value={item.badge || ''}
+                                    onChange={(e) => updateItem(index, 'badge', e.target.value)}
+                                    placeholder="شارة (مثل: جديد)"
+                                />
+                            </div>
+                            <Textarea
+                                value={item.description}
+                                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                                placeholder="وصف المنتج"
+                                rows={2}
+                            />
                         </div>
                     ))}
                 </div>

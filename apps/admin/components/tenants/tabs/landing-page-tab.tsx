@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
@@ -15,7 +15,7 @@ import { BrandingSection } from './landing-page/branding-section'
 import { SectionBuilder } from './landing-page/section-builder'
 import { CtaConfiguration } from './landing-page/cta-configuration'
 import { SeoSettings } from './landing-page/seo-settings'
-import { PreviewPanel } from './landing-page/preview-panel'
+import { PreviewPanel, type PreviewPanelHandle } from './landing-page/preview-panel'
 import { ThemeSettingsSection } from './landing-page/theme-settings'
 import { HeaderSettingsSection } from './landing-page/header-settings'
 import { FooterSettingsSection } from './landing-page/footer-settings'
@@ -44,33 +44,13 @@ export function LandingPageTab({ tenant }: Props) {
     const [hasChanges, setHasChanges] = useState(false)
     const [showPreview, setShowPreview] = useState(true)
     const [previewKey, setPreviewKey] = useState(0)
+    const [livePreviewVersion, setLivePreviewVersion] = useState(0)
+    const previewRef = useRef<PreviewPanelHandle>(null)
 
     const form = useForm<Partial<LandingPageConfig>>({
-        resolver: zodResolver(landingPageConfigSchema)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        resolver: zodResolver(landingPageConfigSchema) as any
     })
-
-    // Auto-save with debounce (§7.2) — saves draft after 30s of inactivity
-    const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
-    const autoSave = useCallback(() => {
-        if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
-        autoSaveTimerRef.current = setTimeout(() => {
-            if (hasChanges && !isSaving && canEdit) {
-                const values = form.getValues()
-                handleSave(values).catch(() => {
-                    // Silent fail for auto-save — user can manually save
-                })
-            }
-        }, 30000) // 30 seconds debounce
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hasChanges, isSaving, canEdit])
-
-    // Trigger auto-save when changes occur
-    useEffect(() => {
-        if (hasChanges) autoSave()
-        return () => {
-            if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
-        }
-    }, [hasChanges, autoSave])
 
     // Warn before leaving with unsaved changes (§7.1)
     useEffect(() => {
@@ -85,10 +65,24 @@ export function LandingPageTab({ tenant }: Props) {
     }, [hasChanges])
 
     // Fetch landing page config
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => {
         fetchLandingPage()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tenant.id])
+
+    // Refresh only sections data (preserves unsaved form config)
+    const fetchSectionsOnly = async () => {
+        try {
+            const res = await fetch(`/api/admin/tenants/${tenant.id}/landing-page`)
+            if (!res.ok) return
+            const landingPageData = await res.json()
+            if (landingPageData.config && landingPageData.sections) {
+                setData(prev => prev ? { ...prev, sections: landingPageData.sections } : landingPageData)
+            }
+        } catch {
+            // Silent fail — sections refresh is non-critical
+        }
+    }
 
     const fetchLandingPage = async () => {
         setIsLoading(true)
@@ -259,15 +253,14 @@ export function LandingPageTab({ tenant }: Props) {
 
     const handlePreview = () => {
         if (tenant.subdomain) {
-            const domain = process.env.NEXT_PUBLIC_DOMAIN || 'localhost:3000'
             const isDev = process.env.NODE_ENV === 'development' || window.location.hostname === 'localhost'
             const previewUrl = isDev
-                ? `http://localhost:3000/landing/${tenant.subdomain}`
-                : `https://${tenant.subdomain}.${domain}`
+                ? `http://localhost:3000/${tenant.subdomain}`
+                : `${window.location.origin}/${tenant.subdomain}`
             window.open(previewUrl, '_blank')
         } else {
-            // Fallback: use tenant ID for preview
-            window.open(`http://localhost:3000/landing/${tenant.id}`, '_blank')
+            // Fallback: use tenant ID for preview via internal route
+            window.open(`/landing/${tenant.id}?preview=true`, '_blank')
         }
     }
 
@@ -279,14 +272,20 @@ export function LandingPageTab({ tenant }: Props) {
         )
     }
 
+    // Full iframe reload — use only for save, section reorder, or explicit refresh
     const refreshPreview = () => {
         setPreviewKey(prev => prev + 1)
     }
 
+    // Live update via postMessage — use for settings changes (no iframe reload)
+    const notifyPreview = () => {
+        setLivePreviewVersion(v => v + 1)
+    }
+
     return (
-        <div className="space-y-4" dir="rtl">
+        <div className="flex flex-col h-[calc(100vh-120px)]" dir="rtl">
             {/* Header */}
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center flex-shrink-0 pb-3">
                 <div>
                     <h2 className="text-2xl font-bold">الموقع الإلكتروني</h2>
                     <p className="text-sm text-muted-foreground mt-1">
@@ -382,7 +381,7 @@ export function LandingPageTab({ tenant }: Props) {
 
             {/* Status Badge */}
             {data?.config && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0 pb-3">
                     <span className="text-sm text-muted-foreground">الحالة:</span>
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${data.config.status === 'published'
                         ? 'bg-success/10 text-success'
@@ -398,10 +397,10 @@ export function LandingPageTab({ tenant }: Props) {
                 </div>
             )}
 
-            {/* Main Content - Split View */}
-            <div className={`grid gap-4 ${showPreview ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
-                {/* Settings Panel */}
-                <div className="min-w-0">
+            {/* Main Content - Page Builder Layout */}
+            <div className={`flex-1 min-h-0 flex gap-4 ${showPreview ? '' : ''}`}>
+                {/* Settings Panel - independently scrollable */}
+                <div className={`overflow-y-auto min-w-0 ${showPreview ? 'w-1/2 lg:w-[45%]' : 'w-full'}`}>
                     <Form {...form}>
                         <Tabs defaultValue="branding" className="w-full">
                             <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
@@ -421,7 +420,7 @@ export function LandingPageTab({ tenant }: Props) {
                                     tenantId={tenant.id}
                                     onUpdate={() => {
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -431,8 +430,9 @@ export function LandingPageTab({ tenant }: Props) {
                                     form={form}
                                     onUpdate={() => {
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
+                                    onPreviewScroll={(target, selector) => previewRef.current?.scrollToSection(target, selector)}
                                 />
                             </TabsContent>
 
@@ -441,7 +441,7 @@ export function LandingPageTab({ tenant }: Props) {
                                     form={form}
                                     onUpdate={() => {
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -452,7 +452,7 @@ export function LandingPageTab({ tenant }: Props) {
                                     onChange={(settings: BannerSettings) => {
                                         form.setValue('banner_settings', settings)
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -462,7 +462,7 @@ export function LandingPageTab({ tenant }: Props) {
                                     form={form}
                                     onUpdate={() => {
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -473,8 +473,8 @@ export function LandingPageTab({ tenant }: Props) {
                                     configId={data?.config?.id}
                                     tenantId={tenant.id}
                                     onUpdate={() => {
-                                        fetchLandingPage()
-                                        refreshPreview()
+                                        fetchSectionsOnly()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -484,7 +484,7 @@ export function LandingPageTab({ tenant }: Props) {
                                     form={form}
                                     onUpdate={() => {
                                         setHasChanges(true)
-                                        refreshPreview()
+                                        notifyPreview()
                                     }}
                                 />
                             </TabsContent>
@@ -502,16 +502,17 @@ export function LandingPageTab({ tenant }: Props) {
                     </Form>
                 </div>
 
-                {/* Preview Panel */}
+                {/* Preview Panel - fills remaining height, always visible */}
                 {showPreview && (
-                    <div className="min-w-0 sticky top-4">
+                    <div className="w-1/2 lg:w-[55%] min-w-0">
                         <PreviewPanel
+                            ref={previewRef}
                             key={previewKey}
                             tenantSlug={tenant.subdomain}
                             tenantId={tenant.id}
                             isPublished={data?.config?.status === 'published'}
                             onRefresh={refreshPreview}
-                            liveData={hasChanges ? { config: form.getValues() as Record<string, unknown>, sections: data?.sections as unknown as Record<string, unknown>[] } : null}
+                            liveData={livePreviewVersion > 0 ? { config: { ...form.getValues(), tenant_name: data?.config?.tenant_name, tenant_subdomain: data?.config?.tenant_subdomain } as Record<string, unknown>, sections: data?.sections as unknown as Record<string, unknown>[] } : null}
                         />
                     </div>
                 )}

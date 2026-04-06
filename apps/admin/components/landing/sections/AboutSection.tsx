@@ -1,45 +1,72 @@
 'use client'
 
 import type { BaseSectionProps } from './types'
+import { useScrollReveal } from './utils'
+import { useLanguage } from './i18n'
+import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
 
 /**
- * About Section Component
- * Centered text with gradient accent bar
+ * About Section Component — Phase 2
+ * Centered text with mission/vision boxes and gradient accents
  */
 export function AboutSection({ section, theme }: BaseSectionProps) {
-    const { primary, accent } = theme
+    const {} = theme
+    const { ref, isRevealed } = useScrollReveal()
+    const { t } = useLanguage()
+    const content = section.content
+    const items = content?.items as Array<{ icon?: string; title?: string; description?: string }> | undefined
+
+    const sectionStyles = getSectionStyles(section.style_overrides)
+    const containerStyles = getSectionContainerStyles(section.style_overrides)
+    const overlayStyles = getSectionOverlayStyles(section.style_overrides)
+    const visibilityClass = getSectionVisibilityClass(section.style_overrides)
 
     return (
-        <section className="lp-section py-24 px-6" style={section.style_overrides || {}}>
-            <div className="max-w-4xl mx-auto text-center">
-                <div className="lp-animate">
-                    {/* Gradient accent bar */}
-                    <div
-                        className="mx-auto mb-6 w-20 h-1 rounded-full"
-                        style={{ background: `linear-gradient(90deg, ${primary}, ${accent})` }}
-                    />
+        <section ref={ref as React.RefObject<HTMLElement>} className={`lp-section lp-mesh-bg lp-grain px-6 relative lp-reveal ${isRevealed ? 'lp-revealed' : ''} ${visibilityClass} ${getSectionAnimationClass(section.style_overrides)}`} style={{ ...sectionStyles, ...getSectionAnimationDelay(section.style_overrides) }}>
+            {overlayStyles && <div style={overlayStyles as React.CSSProperties} />}
 
+            {/* Decorative elements */}
+            <div className="lp-decoration-ring lp-float-slow" style={{ width: 90, height: 90, top: '12%', right: '8%' }} />
+            <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '18%', left: '6%', width: 8, height: 8 }} />
+
+            <div className="lp-container text-center relative z-10" style={{ ...containerStyles, maxWidth: containerStyles.maxWidth || '56rem' }}>
+                <div className="lp-animate">
                     {/* Heading */}
                     <h2
-                        className="lp-section-title lp-heading-gradient"
-                        style={{
-                            fontSize: '2.25rem',
-                            fontWeight: 700,
-                            marginBottom: '1.5rem',
-                        }}
+                        className={`lp-section-title ${getSectionHeadingClass(section.style_overrides)} lp-title-accent`}
+                        style={{ marginBottom: '1.5rem' }}
                     >
-                        {section.content?.heading || 'من نحن'}
+                        {content?.heading || t.aboutTitle}
                     </h2>
                 </div>
 
                 {/* Description */}
-                {section.content?.description && (
+                {content?.description && (
                     <p
-                        className="text-muted-foreground leading-loose text-lg lp-animate lp-animate-delay-1"
+                        className="text-muted-foreground leading-loose text-lg lp-animate lp-animate-delay-1 mb-12"
                         style={{ lineHeight: 2 }}
                     >
-                        {section.content.description}
+                        {content.description}
                     </p>
+                )}
+
+                {/* Mission / Vision boxes (if items provided) */}
+                {items && items.length > 0 && (
+                    <div className={`grid gap-6 lp-stagger-premium ${items.length === 1 ? 'max-w-lg mx-auto' : items.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+                        {items.map((item, index) => (
+                            <div key={index} className="lp-about-box lp-animate text-start">
+                                {item.icon && (
+                                    <div className="lp-about-box-icon">{item.icon}</div>
+                                )}
+                                {item.title && (
+                                    <h3 className="text-lg font-bold mb-2 lp-text-secondary">{item.title}</h3>
+                                )}
+                                {item.description && (
+                                    <p className="text-muted-foreground text-sm leading-relaxed">{item.description}</p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
         </section>

@@ -34,10 +34,10 @@ export function useLandingContext(): LandingContextValue {
  * Extract theme colors from landing page config
  */
 export function extractTheme(config: LandingPageConfig): LandingTheme {
-    const primary = config.color_primary || '#3B82F6'
-    const secondary = config.color_secondary || '#1E40AF'
-    const accent = config.color_accent || '#F59E0B'
-    const background = config.color_background || '#FFFFFF'
+    const primary = config.color_primary || '#7038BE'
+    const secondary = config.color_secondary || '#42C4BE'
+    const accent = config.color_accent || '#4F5BD5'
+    const background = config.color_background || '#FAFAFA'
     
     return {
         primary,
