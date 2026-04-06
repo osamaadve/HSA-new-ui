@@ -416,7 +416,27 @@ export const landingStyles = `
   /* FAQ accordion in dark mode */
   .lp-dark .lp-accordion-content p { color: var(--lp-text-muted); }
 
-  /* Contact form inputs in dark mode */
+  /* Contact form — tenant-isolated styles (override platform theme) */
+  .lp-root input,
+  .lp-root textarea {
+    background-color: var(--lp-card-bg, #FFFFFF);
+    color: var(--lp-text, #0A0A0A);
+    border-color: var(--lp-border-hex, #E5E5E5);
+  }
+  .lp-root input::placeholder,
+  .lp-root textarea::placeholder {
+    color: var(--lp-text-muted, #737373);
+  }
+  .lp-root label {
+    color: var(--lp-text, #0A0A0A);
+  }
+  .lp-root input:focus,
+  .lp-root textarea:focus {
+    border-color: var(--lp-primary-hex);
+    box-shadow: 0 0 0 3px hsl(var(--lp-primary) / 0.15);
+  }
+
+  /* Contact form — dark mode overrides */
   .lp-dark input, .lp-dark textarea {
     background-color: var(--lp-card-bg);
     color: var(--lp-text);

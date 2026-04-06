@@ -112,8 +112,8 @@ function ContactForm({
         <form onSubmit={handleSubmit} className="space-y-4 text-end">
             {/* Name Field */}
             <div>
-                <label htmlFor="contact-name" className="block text-sm font-medium text-foreground mb-1">
-                    {t.name} <span className="text-destructive">*</span>
+                <label htmlFor="contact-name" className="block text-sm font-medium mb-1" style={{ color: 'var(--lp-text, #0A0A0A)' }}>
+                    {t.name} <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <input
                     type="text"
@@ -121,19 +121,17 @@ function ContactForm({
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 ${
-                        errors.name ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
-                    }`}
-                    style={{ borderColor: errors.name ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
+                    style={{ borderColor: errors.name ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.namePlaceholder}
                 />
-                {errors.name && <p className="mt-1 text-sm text-destructive">{errors.name}</p>}
+                {errors.name && <p className="mt-1 text-sm" style={{ color: '#DC2626' }}>{errors.name}</p>}
             </div>
 
             {/* Email Field */}
             <div>
-                <label htmlFor="contact-email" className="block text-sm font-medium text-foreground mb-1">
-                    {t.email} <span className="text-destructive">*</span>
+                <label htmlFor="contact-email" className="block text-sm font-medium mb-1" style={{ color: 'var(--lp-text, #0A0A0A)' }}>
+                    {t.email} <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <input
                     type="email"
@@ -141,19 +139,17 @@ function ContactForm({
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 ${
-                        errors.email ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
-                    }`}
-                    style={{ borderColor: errors.email ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
+                    style={{ borderColor: errors.email ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.emailPlaceholder}
                     dir="ltr"
                 />
-                {errors.email && <p className="mt-1 text-sm text-destructive">{errors.email}</p>}
+                {errors.email && <p className="mt-1 text-sm" style={{ color: '#DC2626' }}>{errors.email}</p>}
             </div>
 
             {/* Phone Field (Optional) */}
             <div>
-                <label htmlFor="contact-phone" className="block text-sm font-medium text-foreground mb-1">
+                <label htmlFor="contact-phone" className="block text-sm font-medium mb-1" style={{ color: 'var(--lp-text, #0A0A0A)' }}>
                     {t.phone}
                 </label>
                 <input
@@ -162,7 +158,7 @@ function ContactForm({
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 border-border focus:ring-primary/30"
+                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
                     style={{ borderColor: 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.phonePlaceholder}
                     dir="ltr"
@@ -171,8 +167,8 @@ function ContactForm({
 
             {/* Message Field */}
             <div>
-                <label htmlFor="contact-message" className="block text-sm font-medium text-foreground mb-1">
-                    {t.message} <span className="text-destructive">*</span>
+                <label htmlFor="contact-message" className="block text-sm font-medium mb-1" style={{ color: 'var(--lp-text, #0A0A0A)' }}>
+                    {t.message} <span style={{ color: '#DC2626' }}>*</span>
                 </label>
                 <textarea
                     id="contact-message"
@@ -180,21 +176,21 @@ function ContactForm({
                     value={formData.message}
                     onChange={handleChange}
                     rows={4}
-                    className={`w-full px-4 py-3 rounded-xl border bg-card text-card-foreground transition-colors focus:outline-none focus:ring-2 resize-none ${
-                        errors.message ? 'border-destructive/30 focus:ring-destructive/30' : 'border-border focus:ring-primary/30'
-                    }`}
-                    style={{ borderColor: errors.message ? undefined : 'hsl(var(--lp-primary) / 0.19)' }}
+                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none resize-none"
+                    style={{ borderColor: errors.message ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.messagePlaceholder}
                 />
-                {errors.message && <p className="mt-1 text-sm text-destructive">{errors.message}</p>}
+                {errors.message && <p className="mt-1 text-sm" style={{ color: '#DC2626' }}>{errors.message}</p>}
             </div>
 
             {/* Submit Status */}
             {submitStatus !== 'idle' && (
                 <div
-                    className={`flex items-center gap-2 p-4 rounded-xl ${
-                        submitStatus === 'success' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
-                    }`}
+                    className="flex items-center gap-2 p-4 rounded-xl"
+                    style={{
+                        backgroundColor: submitStatus === 'success' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(220, 38, 38, 0.1)',
+                        color: submitStatus === 'success' ? '#16A34A' : '#DC2626',
+                    }}
                 >
                     {submitStatus === 'success' ? (
                         <CheckCircle className="h-5 w-5 flex-shrink-0" />
@@ -263,8 +259,8 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                 {/* Description */}
                 {content?.description && (
                     <p
-                        className="text-muted-foreground mb-12 max-w-xl mx-auto lp-animate lp-animate-delay-1 text-center"
-                        style={{ lineHeight: 1.8 }}
+                        className="mb-12 max-w-xl mx-auto lp-animate lp-animate-delay-1 text-center"
+                        style={{ color: 'var(--lp-text-muted, #737373)', lineHeight: 1.8 }}
                     >
                         {content.description}
                     </p>
@@ -278,7 +274,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             <a href={`mailto:${content.email}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                                 <div className="lp-contact-info-icon">✉️</div>
                                 <div>
-                                    <div className="text-xs text-muted-foreground mb-0.5">{t.emailLabel}</div>
+                                    <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.emailLabel}</div>
                                     <div className="font-semibold text-sm">{content.email}</div>
                                 </div>
                             </a>
@@ -288,7 +284,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             <a href={`tel:${content.phone}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                                 <div className="lp-contact-info-icon">📞</div>
                                 <div>
-                                    <div className="text-xs text-muted-foreground mb-0.5">{t.phoneLabel}</div>
+                                    <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.phoneLabel}</div>
                                     <div className="font-semibold text-sm">{content.phone}</div>
                                 </div>
                             </a>
@@ -298,7 +294,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                             <div className="lp-contact-info-card">
                                 <div className="lp-contact-info-icon">📍</div>
                                 <div>
-                                    <div className="text-xs text-muted-foreground mb-0.5">{t.addressLabel}</div>
+                                    <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.addressLabel}</div>
                                     <div className="font-semibold text-sm">{content.address}</div>
                                 </div>
                             </div>
