@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, lazy, Suspense, useCallback } from "react"
+import { useEffect, useState, lazy, Suspense, useCallback, useRef } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
     Building2,
@@ -11,6 +11,8 @@ import {
     ArrowLeft,
     Shield,
     SearchX,
+    Maximize2,
+    Minimize2,
 } from "lucide-react"
 import { format } from "date-fns"
 import { LucideIcon } from "lucide-react"
@@ -32,8 +34,9 @@ import { Tenant } from "@/lib/types/tenant"
 import { TenantStatusBadge } from "@/components/tenants/tenant-status-badge"
 import { TenantActions } from "@/components/tenants/tenant-actions"
 // EditTenantModal disabled - import removed
-import { TenantSettingsSidebar, getVisibleTabs } from "@/components/tenants/tenant-settings-sidebar"
+import { TenantSettingsSidebar, getVisibleTabs, TENANT_SETTINGS_CATEGORIES } from "@/components/tenants/tenant-settings-sidebar"
 import { TenantSettingsMobileNav } from "@/components/tenants/tenant-settings-mobile-nav"
+import { TenantQuickNav, type TenantSummary } from "@/components/tenants/tenant-quick-nav"
 
 // Lazy load tab components for better performance
 const UserManagementTab = lazy(() => import("@/components/tenants/tabs/user-management-tab").then(m => ({ default: m.UserManagementTab })))
@@ -71,8 +74,14 @@ export default function TenantDetailPage() {
     const [loading, setLoading] = useState(true)
     // Edit modal disabled - state removed
     const [activeTab, setActiveTab] = useState<string>("overview")
+    const [isExpanded, setIsExpanded] = useState(false)
     const [tierDisplayName, setTierDisplayName] = useState<string>("")
     const [_tierColor, setTierColor] = useState<string>("")
+
+    // Tenant switch transition
+    const [switchingTo, setSwitchingTo] = useState<TenantSummary | null>(null)
+    const [contentVisible, setContentVisible] = useState(true)
+    const switchTimerRef = useRef<NodeJS.Timeout | null>(null)
     
     // Permission-based tab filtering
     const { hasPermission, isLoading: permissionsLoading } = useAdminPermissions()
@@ -126,7 +135,9 @@ export default function TenantDetailPage() {
         const tab = searchParams.get("tab")
         if (tab) {
             setActiveTab(tab)
+            setIsExpanded(TABS_DEFAULT_EXPANDED.has(tab))
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams])
 
     // Load tier metadata for colored badge
@@ -144,12 +155,48 @@ export default function TenantDetailPage() {
             .catch(() => {})
     }, [tenant?.subscription_tier])
 
+    // Tabs that default to expanded (full-width) mode
+    const TABS_DEFAULT_EXPANDED = new Set(['landing-page'])
+
+    // Get active tab label from sidebar categories
+    const getActiveTabLabel = () => {
+        for (const cat of TENANT_SETTINGS_CATEGORIES) {
+            const tab = cat.tabs.find(t => t.id === activeTab)
+            if (tab) return tab.label
+        }
+        return activeTab
+    }
+
+    // Smooth tenant switch with animated takeover
+    const handleTenantSwitch = useCallback((target: TenantSummary) => {
+        if (switchTimerRef.current) return // prevent double-click
+        setSwitchingTo(target)
+        setContentVisible(false)
+
+        // After content fades out, navigate
+        switchTimerRef.current = setTimeout(() => {
+            const tabParam = activeTab !== 'overview' ? `?tab=${activeTab}` : ''
+            router.push(`/tenants/${target.id}${tabParam}`)
+            switchTimerRef.current = null
+        }, 400)
+    }, [activeTab, router])
+
+    // Fade content in on mount / after navigation
+    useEffect(() => {
+        setSwitchingTo(null)
+        setContentVisible(false)
+        const t = setTimeout(() => setContentVisible(true), 50)
+        return () => clearTimeout(t)
+    }, [params.id])
+
     // Update URL when tab changes
     const handleTabChange = useCallback((tabId: string) => {
         setActiveTab(tabId)
+        setIsExpanded(TABS_DEFAULT_EXPANDED.has(tabId))
         const newSearchParams = new URLSearchParams(searchParams.toString())
         newSearchParams.set("tab", tabId)
         router.replace(`/tenants/${params.id}?${newSearchParams.toString()}`, { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams, router, params.id])
 
     if (loading || permissionsLoading) {
@@ -480,18 +527,78 @@ export default function TenantDetailPage() {
 
     return (
         <>
-            {/* Header */}
-            <div className="mb-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-heading font-bold">{tenant.name}</h1>
-                        <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}/{tenant.subdomain}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <TenantActions tenant={tenant} onUpdate={fetchTenant} />
+            {/* ═══ Tenant Switch Transition Overlay ═══ */}
+            {switchingTo && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+                     style={{ animation: 'tenant-overlay-in 400ms cubic-bezier(0.16,1,0.3,1) forwards' }}>
+                    <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" />
+                    <div className="relative flex flex-col items-center gap-3"
+                         style={{ animation: 'tenant-name-in 400ms cubic-bezier(0.16,1,0.3,1) forwards' }}>
+                        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
+                            <Building2 className="h-6 w-6 text-primary" />
+                        </div>
+                        <span className="text-lg font-bold text-foreground">{switchingTo.name}</span>
+                        <span className="text-xs text-muted-foreground">{switchingTo.subdomain}</span>
                     </div>
                 </div>
-            </div>
+            )}
+
+            {/* ═══ Page Content with transition ═══ */}
+            <div
+                className="transition-all duration-300 ease-out"
+                style={{
+                    opacity: contentVisible ? 1 : 0,
+                    transform: contentVisible ? 'translateY(0)' : 'translateY(6px)',
+                }}
+            >
+
+            {/* Header — compact when expanded, full when normal */}
+            {isExpanded ? (
+                <div className="mb-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setIsExpanded(false)}
+                                className="gap-1.5"
+                                title="تصغير"
+                            >
+                                <Minimize2 className="h-4 w-4" />
+                                {tenant.name}
+                            </Button>
+                            <div className="h-5 w-px bg-border" />
+                            <span className="text-sm font-semibold text-muted-foreground">{getActiveTabLabel()}</span>
+                        </div>
+                    </div>
+                    <TenantQuickNav currentTenantId={tenant.id} activeTab={activeTab} onSwitch={handleTenantSwitch} />
+                </div>
+            ) : (
+                <div className="mb-6 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <h1 className="text-3xl font-heading font-bold">{tenant.name}</h1>
+                            <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_DOMAIN || 'yourdomain.com'}/{tenant.subdomain}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {activeTab !== 'overview' && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsExpanded(true)}
+                                    className="gap-1.5 hidden md:flex"
+                                    title="توسيع العرض"
+                                >
+                                    <Maximize2 className="h-3.5 w-3.5" />
+                                    توسيع
+                                </Button>
+                            )}
+                            <TenantActions tenant={tenant} onUpdate={fetchTenant} />
+                        </div>
+                    </div>
+                    <TenantQuickNav currentTenantId={tenant.id} activeTab={activeTab} onSwitch={handleTenantSwitch} />
+                </div>
+            )}
 
             {/* Limited Access Message */}
             {showLimitedAccessMessage && (
@@ -519,19 +626,23 @@ export default function TenantDetailPage() {
             </div>
 
             {/* Main Layout with Sidebar - RTL: sidebar on right */}
-            <div className="flex flex-row-reverse gap-6 min-h-[calc(100vh-200px)]">
-                {/* Sidebar Navigation (hidden on mobile) - appears on right for RTL */}
-                <TenantSettingsSidebar
-                    activeTab={activeTab}
-                    onTabChange={handleTabChange}
-                    className="hidden md:flex flex-shrink-0 rounded-lg border"
-                />
+            <div className={`flex flex-row-reverse min-h-[calc(100vh-200px)] ${isExpanded ? '' : 'gap-6'}`}>
+                {/* Sidebar Navigation (hidden on mobile or expanded mode) */}
+                {!isExpanded && (
+                    <TenantSettingsSidebar
+                        activeTab={activeTab}
+                        onTabChange={handleTabChange}
+                        className="hidden md:flex flex-shrink-0 rounded-lg border"
+                    />
+                )}
 
                 {/* Content Area */}
                 <div className="flex-1 min-w-0">
                     {renderContent()}
                 </div>
             </div>
+
+            </div>{/* end transition wrapper */}
 
             {/* Edit Tenant Modal - Disabled */}
         </>

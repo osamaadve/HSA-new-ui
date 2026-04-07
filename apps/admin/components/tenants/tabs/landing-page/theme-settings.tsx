@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Type, Palette, Layout, Sparkles, Moon, Sun, Monitor, Check, Wand2 } from 'lucide-react'
 import type { LandingPageConfig, ThemeSettings as ThemeSettingsType } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
+import { DIVIDER_SHAPES, SectionDivider } from '@/components/landing/sections/section-dividers'
 
 interface Props {
     form: UseFormReturn<Partial<LandingPageConfig>>
@@ -30,8 +31,11 @@ const SETTING_SCROLL_MAP: Record<string, { target?: string; selector?: string }>
     // Spacing
     'spacing.sectionPadding': { target: 'features' },
     'spacing.containerWidth': { target: 'features' },
-    // Style — cards
-    'style.borderRadius': { target: 'features' },
+    // Style — shapes & cards
+    'style.borderRadius': { target: 'contact' },
+    'style.buttonRadius': { target: 'hero' },
+    'style.cardRadius': { target: 'features' },
+    'style.dividerShape': { selector: '.lp-divider-glow, .lp-section-divider, svg[preserveAspectRatio]' },
     'style.shadowIntensity': { target: 'features' },
     'style.cardStyle': { target: 'features' },
     'style.headingGradient': { target: 'features' },
@@ -141,6 +145,20 @@ const ANIMATION_TYPES = [
     { value: 'scale', label: 'تكبير', desc: 'تكبير من الصغر' },
 ]
 
+const BUTTON_RADII = [
+    { value: 'sharp', label: 'حاد', preview: 'rounded-none' },
+    { value: 'rounded', label: 'مستدير', preview: 'rounded-md' },
+    { value: 'pill', label: 'كبسولة', preview: 'rounded-full' },
+]
+
+const CARD_RADII = [
+    { value: 'none', label: 'حاد', preview: 'rounded-none' },
+    { value: 'sm', label: 'صغير', preview: 'rounded-sm' },
+    { value: 'md', label: 'متوسط', preview: 'rounded-md' },
+    { value: 'lg', label: 'كبير', preview: 'rounded-lg' },
+    { value: 'xl', label: 'كبير جداً', preview: 'rounded-2xl' },
+]
+
 const DEFAULT_THEME: ThemeSettingsType = {
     typography: {
         headingFont: null,
@@ -160,6 +178,9 @@ const DEFAULT_THEME: ThemeSettingsType = {
     },
     style: {
         borderRadius: 'md',
+        buttonRadius: 'rounded',
+        cardRadius: 'md',
+        dividerShape: 'none',
         shadowIntensity: 'medium',
         cardStyle: 'elevated',
         headingGradient: true,
@@ -516,9 +537,10 @@ export function ThemeSettingsSection({ form, onUpdate, onPreviewScroll }: Props)
                     <CardDescription>تخصيص مظهر البطاقات والأزرار</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {/* Border Radius */}
+                    {/* Border Radius (General) */}
                     <div className="space-y-3">
-                        <Label>استدارة الحواف</Label>
+                        <Label>استدارة عامة</Label>
+                        <p className="text-xs text-muted-foreground -mt-1">تؤثر على حقول الإدخال والعناصر العامة (الأزرار والبطاقات لها إعدادات منفصلة)</p>
                         <div className="grid grid-cols-5 gap-2">
                             {BORDER_RADII.map((radius) => {
                                 const isSelected = themeSettings.style.borderRadius === radius.value
@@ -534,6 +556,88 @@ export function ThemeSettingsSection({ form, onUpdate, onPreviewScroll }: Props)
                                         )}
                                     >
                                         <span className="text-sm">{radius.label}</span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Button Radius */}
+                    <div className="space-y-3">
+                        <Label>شكل الأزرار</Label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {BUTTON_RADII.map((radius) => {
+                                const isSelected = themeSettings.style.buttonRadius === radius.value
+                                return (
+                                    <button
+                                        key={radius.value}
+                                        type="button"
+                                        onClick={() => updateTheme('style.buttonRadius', radius.value)}
+                                        className={cn(
+                                            "p-3 transition-all text-center border-2",
+                                            radius.preview,
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                        )}
+                                    >
+                                        <span className="text-sm">{radius.label}</span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Card Radius */}
+                    <div className="space-y-3">
+                        <Label>استدارة البطاقات</Label>
+                        <div className="grid grid-cols-5 gap-2">
+                            {CARD_RADII.map((radius) => {
+                                const isSelected = themeSettings.style.cardRadius === radius.value
+                                return (
+                                    <button
+                                        key={radius.value}
+                                        type="button"
+                                        onClick={() => updateTheme('style.cardRadius', radius.value)}
+                                        className={cn(
+                                            "p-3 transition-all text-center border-2",
+                                            radius.preview,
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                        )}
+                                    >
+                                        <span className="text-sm">{radius.label}</span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Divider Shape */}
+                    <div className={cn("space-y-3", themeSettings.style.showDividers === false && "opacity-50 pointer-events-none")}>
+                        <Label>شكل فاصل الأقسام</Label>
+                        {themeSettings.style.showDividers === false && (
+                            <p className="text-xs text-destructive -mt-1">غير متاح — فواصل الأقسام معطلة</p>
+                        )}
+                        <div className="grid grid-cols-4 gap-2">
+                            {DIVIDER_SHAPES.map((shape) => {
+                                const isSelected = themeSettings.style.dividerShape === shape.value
+                                return (
+                                    <button
+                                        key={shape.value}
+                                        type="button"
+                                        disabled={themeSettings.style.showDividers === false}
+                                        onClick={() => updateTheme('style.dividerShape', shape.value)}
+                                        className={cn(
+                                            "p-3 rounded-lg border-2 transition-all text-center flex flex-col items-center gap-1",
+                                            isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                        )}
+                                    >
+                                        {shape.value !== 'none' ? (
+                                            <div className="w-full h-6 overflow-hidden">
+                                                <SectionDivider shape={shape.value} position="bottom" color="currentColor" />
+                                            </div>
+                                        ) : (
+                                            <span className="text-lg leading-6">{shape.preview}</span>
+                                        )}
+                                        <span className="text-xs">{shape.label}</span>
                                     </button>
                                 )
                             })}
@@ -594,7 +698,7 @@ export function ThemeSettingsSection({ form, onUpdate, onPreviewScroll }: Props)
                         <div 
                             className={cn(
                                 "p-4 transition-all",
-                                BORDER_RADII.find(r => r.value === themeSettings.style.borderRadius)?.preview,
+                                CARD_RADII.find(r => r.value === themeSettings.style.cardRadius)?.preview,
                                 SHADOW_INTENSITIES.find(s => s.value === themeSettings.style.shadowIntensity)?.shadow,
                                 themeSettings.style.cardStyle === 'flat' && "bg-background",
                                 themeSettings.style.cardStyle === 'bordered' && "border-2",
@@ -748,20 +852,22 @@ export function ThemeSettingsSection({ form, onUpdate, onPreviewScroll }: Props)
 
                             <div className={cn(
                                 "flex items-center justify-between rounded-lg border p-3",
-                                themeSettings.style.showDividers === false && "opacity-50 pointer-events-none"
+                                (themeSettings.style.showDividers === false || (themeSettings.style.dividerShape && themeSettings.style.dividerShape !== 'none')) && "opacity-50 pointer-events-none"
                             )}>
                                 <div className="space-y-0.5">
                                     <Label>فواصل متوهجة</Label>
                                     <p className="text-xs text-muted-foreground">
                                         {themeSettings.style.showDividers === false
                                             ? 'غير متاح — فواصل الأقسام معطلة'
-                                            : 'خطوط فاصلة متوهجة بين الأقسام بدلاً من العادية'}
+                                            : themeSettings.style.dividerShape && themeSettings.style.dividerShape !== 'none'
+                                                ? 'غير متاح — تم اختيار شكل SVG للفواصل'
+                                                : 'خطوط فاصلة متوهجة بين الأقسام بدلاً من العادية'}
                                     </p>
                                 </div>
                                 <Switch
                                     checked={themeSettings.style.glowDividers !== false}
                                     onCheckedChange={(checked) => updateTheme('style.glowDividers', checked)}
-                                    disabled={themeSettings.style.showDividers === false}
+                                    disabled={themeSettings.style.showDividers === false || (!!themeSettings.style.dividerShape && themeSettings.style.dividerShape !== 'none')}
                                 />
                             </div>
 

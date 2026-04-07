@@ -1,10 +1,11 @@
 'use client'
 
 import type { TenantSectionProps, ServiceItem } from './types'
-import { getAnimationDelay, useScrollReveal } from './utils'
+import { useScrollReveal } from './utils'
 import { DynamicServicesSection } from '../dynamic-services-section'
 import { useLanguage } from './i18n'
 import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionCardClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
+import { LandingIcon } from './landing-icons'
 
 /**
  * Services Section Component
@@ -25,6 +26,24 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
     const headingClass = getSectionHeadingClass(section.style_overrides)
     const animClass = getSectionAnimationClass(section.style_overrides)
     const animDelay = getSectionAnimationDelay(section.style_overrides)
+
+    // Display settings from content
+    const displayLayout = section.content?.display_layout || 'grid'
+    const columns = section.content?.columns || 3
+    const gap = section.content?.gap || 'normal'
+    const hoverEffect = section.content?.hover_effect || 'default'
+    const iconStyle = section.content?.icon_style || 'default'
+
+    const cardAnimation = section.content?.card_animation || 'fade-up'
+    const staggerSpeed = section.content?.stagger_speed || 'normal'
+
+    const hoverClass = hoverEffect === 'default' ? '' : hoverEffect === 'none' ? '' : `lp-hover-${hoverEffect}`
+    const iconExtraClass = iconStyle === 'default' ? '' : `lp-icon-${iconStyle}`
+    const gapClass = `lp-gap-${gap}`
+    const isListLayout = displayLayout === 'list'
+    const colsClass = columns === 2 ? 'md:grid-cols-2' : columns === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'
+    const entranceClass = cardAnimation !== 'none' ? `lp-card-entrance-${cardAnimation}` : ''
+    const staggerClass = `lp-stagger-${staggerSpeed}`
 
     return (
         <section
@@ -53,6 +72,14 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
                     />
                 ) : (
                     <div className="text-center">
+                        {/* Intro */}
+                        {section.content?.badge_text && (
+                            <div className="lp-section-badge lp-animate">{section.content.badge_text}</div>
+                        )}
+                        {section.content?.subtitle && (
+                            <div className="lp-section-subtitle lp-animate">{section.content.subtitle}</div>
+                        )}
+
                         {/* Heading */}
                         <h2
                             className={`lp-section-title ${headingClass} lp-title-accent lp-animate`}
@@ -73,28 +100,38 @@ export function ServicesSection({ section, theme, tenantSlug }: TenantSectionPro
 
                         {/* Service Cards */}
                         {items && (
-                            <div className="grid md:grid-cols-3 gap-8 lp-stagger-premium">
+                            <div className={`${isListLayout ? 'lp-list-layout' : `grid ${colsClass}`} ${gapClass} ${entranceClass} ${staggerClass}`}>
                                 {items.map((item, index) => (
                                     <div
                                         key={index}
-                                        className={`lp-card-premium lp-card-spotlight text-center lp-animate ${getAnimationDelay(index)} ${cardClass}`}
+                                        className={`lp-card-premium lp-card-spotlight ${isListLayout ? 'text-start' : 'text-center'} ${cardClass} ${hoverClass}`}
                                     >
                                         {item.icon && (
-                                            <div className="lp-icon-premium mx-auto mb-5">
-                                                {item.icon}
+                                            <div className={`lp-icon-premium ${isListLayout ? '' : 'mx-auto'} mb-5 ${iconExtraClass}`}>
+                                                <LandingIcon name={item.icon} size={28} />
                                             </div>
                                         )}
-                                        <h3
-                                            className="text-lg font-bold mb-2 lp-text-secondary"
-                                        >
-                                            {item.title}
-                                        </h3>
-                                        <p className="text-muted-foreground text-sm leading-relaxed">
-                                            {item.description}
-                                        </p>
+                                        <div>
+                                            <h3 className="text-lg font-bold mb-2 lp-text-secondary">
+                                                {item.title}
+                                            </h3>
+                                            <p className="text-muted-foreground text-sm leading-relaxed">
+                                                {item.description}
+                                            </p>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
+                        )}
+
+                        {/* Outro */}
+                        {section.content?.cta_text && section.content?.cta_url && (
+                            <a href={section.content.cta_url} className="lp-section-cta lp-animate">
+                                {section.content.cta_text}
+                            </a>
+                        )}
+                        {section.content?.footer_note && (
+                            <p className="lp-section-footer-note lp-animate">{section.content.footer_note}</p>
                         )}
                     </div>
                 )}

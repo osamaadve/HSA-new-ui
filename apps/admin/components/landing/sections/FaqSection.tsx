@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react'
 import type { BaseSectionProps, FaqItem as FaqItemType } from './types'
 import { getAnimationDelay, useScrollReveal } from './utils'
 import { useLanguage } from './i18n'
-import { getSectionStyles, getSectionContainerStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
+import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
 
 /**
  * FAQ Item Component — Phase 2
@@ -88,6 +88,7 @@ export function FaqSection({ section, theme }: BaseSectionProps) {
     const sectionStyles = getSectionStyles(section.style_overrides)
     const containerStyles = getSectionContainerStyles(section.style_overrides)
     const visibilityClass = getSectionVisibilityClass(section.style_overrides)
+    const overlayStyles = getSectionOverlayStyles(section.style_overrides)
 
     const handleNavigate = useCallback((targetIndex: number) => {
         const button = document.getElementById(`faq-button-${targetIndex}`)
@@ -100,6 +101,8 @@ export function FaqSection({ section, theme }: BaseSectionProps) {
             className={`lp-section lp-section-bg-light lp-mesh-bg lp-grain px-6 relative lp-reveal ${isRevealed ? 'lp-revealed' : ''} ${visibilityClass} ${getSectionAnimationClass(section.style_overrides)}`}
             style={{ ...sectionStyles, ...getSectionAnimationDelay(section.style_overrides) }}
         >
+            {overlayStyles && <div style={overlayStyles as React.CSSProperties} />}
+
             {/* Decorative elements */}
             <div className="lp-decoration-ring lp-float-slow" style={{ width: 100, height: 100, top: '8%', left: '4%' }} />
             <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '10%', right: '6%', width: 8, height: 8 }} />

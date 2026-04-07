@@ -1,20 +1,20 @@
 'use client'
 
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
-import { Plus, Trash2, Star } from 'lucide-react'
+import { Plus, Trash2, Star, Search } from 'lucide-react'
+import { ICON_REGISTRY, ICON_GROUPS, LandingIcon } from '@/components/landing/sections/landing-icons'
+import { MediaPickerInline } from '@/components/media/media-picker-inline'
+import { getMediaFileUrl, urlToMediaStub } from '@/lib/media/media-url-helpers'
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Common Icons for selection
+// Icon keys derived from the Lucide registry for quick access
 // ═══════════════════════════════════════════════════════════════════════════
-export const COMMON_ICONS = [
-    '⚡', '🎯', '💬', '🔒', '💰', '🌟', '🚀', '✅', '📱', '🛡️',
-    '⏱️', '🎨', '📊', '🔧', '💡', '🏆', '❤️', '👥', '📋', '🕐',
-    '⭐', '🌍', '📞', '✉️', '📍', '🏠', '🚗', '✈️', '🎓', '💼'
-]
+const ALL_ICON_KEYS = Object.keys(ICON_REGISTRY)
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Type Definitions
@@ -74,7 +74,7 @@ export interface ProductItemStatic {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Icon Picker Component
+// Icon Picker Component — Lucide-based with grouped icons and search
 // ═══════════════════════════════════════════════════════════════════════════
 interface IconPickerProps {
     value?: string
@@ -82,28 +82,106 @@ interface IconPickerProps {
 }
 
 export function IconPicker({ value, onChange }: IconPickerProps) {
+    const [search, setSearch] = useState('')
+    const [expandedGroup, setExpandedGroup] = useState<string | null>(null)
+
+    const filteredKeys = search.trim()
+        ? ALL_ICON_KEYS.filter(k => k.includes(search.trim().toLowerCase()))
+        : null
+
     return (
         <div className="space-y-2">
             <Label>الأيقونة</Label>
-            <div className="flex flex-wrap gap-2 p-2 border rounded-md max-h-24 overflow-y-auto">
-                {COMMON_ICONS.map((icon) => (
+
+            {/* Selected icon preview */}
+            {value && (
+                <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/30">
+                    <div className="w-8 h-8 flex items-center justify-center rounded bg-primary/10">
+                        <LandingIcon name={value} size={20} />
+                    </div>
+                    <span className="text-sm text-muted-foreground font-mono">{value}</span>
                     <button
-                        key={icon}
                         type="button"
-                        onClick={() => onChange(icon)}
-                        className={`w-8 h-8 flex items-center justify-center text-lg rounded hover:bg-muted transition-colors ${
-                            value === icon ? 'bg-primary/20 ring-2 ring-primary' : ''
-                        }`}
+                        onClick={() => onChange('')}
+                        className="ms-auto text-xs text-destructive hover:underline"
                     >
-                        {icon}
+                        مسح
                     </button>
-                ))}
+                </div>
+            )}
+
+            {/* Search */}
+            <div className="relative">
+                <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="ابحث عن أيقونة..."
+                    className="ps-9 text-sm"
+                />
             </div>
+
+            {/* Search results */}
+            {filteredKeys ? (
+                <div className="flex flex-wrap gap-1.5 p-2 border rounded-md max-h-32 overflow-y-auto">
+                    {filteredKeys.length === 0 && (
+                        <p className="text-xs text-muted-foreground w-full text-center py-2">لا توجد نتائج</p>
+                    )}
+                    {filteredKeys.map((key) => (
+                        <button
+                            key={key}
+                            type="button"
+                            onClick={() => { onChange(key); setSearch('') }}
+                            title={key}
+                            className={`w-9 h-9 flex items-center justify-center rounded-md hover:bg-muted transition-colors ${
+                                value === key ? 'bg-primary/20 ring-2 ring-primary' : 'bg-background'
+                            }`}
+                        >
+                            <LandingIcon name={key} size={18} />
+                        </button>
+                    ))}
+                </div>
+            ) : (
+                /* Grouped icon grid */
+                <div className="border rounded-md max-h-48 overflow-y-auto">
+                    {ICON_GROUPS.map((group) => (
+                        <div key={group.label}>
+                            <button
+                                type="button"
+                                onClick={() => setExpandedGroup(expandedGroup === group.label ? null : group.label)}
+                                className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/50 transition-colors sticky top-0 bg-background/95 backdrop-blur-sm z-10"
+                            >
+                                {group.label}
+                                <span className="text-[10px]">{expandedGroup === group.label ? '▲' : '▼'}</span>
+                            </button>
+                            {expandedGroup === group.label && (
+                                <div className="flex flex-wrap gap-1.5 px-2 pb-2">
+                                    {group.icons.map((key) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => onChange(key)}
+                                            title={key}
+                                            className={`w-9 h-9 flex items-center justify-center rounded-md hover:bg-muted transition-colors ${
+                                                value === key ? 'bg-primary/20 ring-2 ring-primary' : ''
+                                            }`}
+                                        >
+                                            <LandingIcon name={key} size={18} />
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Manual input fallback */}
             <Input
                 value={value || ''}
                 onChange={(e) => onChange(e.target.value)}
-                placeholder="أو اكتب إيموجي مخصص"
-                className="text-center"
+                placeholder="أو اكتب اسم الأيقونة يدوياً"
+                className="text-sm font-mono"
             />
         </div>
     )
@@ -119,7 +197,7 @@ interface FeaturesItemsEditorProps {
 
 export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEditorProps) {
     const addItem = () => {
-        onChange([...items, { icon: '⭐', title: '', description: '' }])
+        onChange([...items, { icon: 'star', title: '', description: '' }])
     }
 
     const updateItem = (index: number, field: keyof FeatureItem, value: string) => {
@@ -162,14 +240,9 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
-                            <div className="grid grid-cols-[60px_1fr] gap-2">
-                                <div>
-                                    <Input
-                                        value={item.icon || ''}
-                                        onChange={(e) => updateItem(index, 'icon', e.target.value)}
-                                        placeholder="🌟"
-                                        className="text-center text-lg"
-                                    />
+                            <div className="grid grid-cols-[48px_1fr] gap-2 items-center">
+                                <div className="w-10 h-10 flex items-center justify-center rounded-md border bg-muted/50" title={item.icon || 'بدون أيقونة'}>
+                                    <LandingIcon name={item.icon || 'star'} size={20} />
                                 </div>
                                 <Input
                                     value={item.title}
@@ -177,6 +250,7 @@ export function FeaturesItemsEditor({ items = [], onChange }: FeaturesItemsEdito
                                     placeholder="عنوان الميزة"
                                 />
                             </div>
+                            <IconPicker value={item.icon} onChange={(v) => updateItem(index, 'icon', v)} />
                             <Textarea
                                 value={item.description}
                                 onChange={(e) => updateItem(index, 'description', e.target.value)}
@@ -201,7 +275,7 @@ interface StatisticsItemsEditorProps {
 
 export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsEditorProps) {
     const addItem = () => {
-        onChange([...items, { icon: '📊', value: '', label: '' }])
+        onChange([...items, { icon: 'bar-chart', value: '', label: '' }])
     }
 
     const updateItem = (index: number, field: keyof StatisticItem, value: string) => {
@@ -244,12 +318,7 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
-                            <Input
-                                value={item.icon || ''}
-                                onChange={(e) => updateItem(index, 'icon', e.target.value)}
-                                placeholder="🏆"
-                                className="text-center text-lg"
-                            />
+                            <IconPicker value={item.icon} onChange={(v) => updateItem(index, 'icon', v)} />
                             <Input
                                 value={item.value}
                                 onChange={(e) => updateItem(index, 'value', e.target.value)}
@@ -274,9 +343,10 @@ export function StatisticsItemsEditor({ items = [], onChange }: StatisticsItemsE
 interface TestimonialsItemsEditorProps {
     items: TestimonialItem[]
     onChange: (items: TestimonialItem[]) => void
+    apiBasePath?: string
 }
 
-export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsItemsEditorProps) {
+export function TestimonialsItemsEditor({ items = [], onChange, apiBasePath }: TestimonialsItemsEditorProps) {
     const addItem = () => {
         onChange([...items, { name: '', role: '', content: '', rating: 5 }])
     }
@@ -360,10 +430,12 @@ export function TestimonialsItemsEditor({ items = [], onChange }: TestimonialsIt
                                     ))}
                                 </div>
                             </div>
-                            <Input
-                                value={item.avatar_url || ''}
-                                onChange={(e) => updateItem(index, 'avatar_url', e.target.value)}
-                                placeholder="رابط صورة العميل (اختياري)"
+                            <MediaPickerInline
+                                value={urlToMediaStub(item.avatar_url)}
+                                onChange={(file) => updateItem(index, 'avatar_url', getMediaFileUrl(file))}
+                                fileTypeFilter="image"
+                                placeholder="اختر صورة العميل (اختياري)"
+                                apiBasePath={apiBasePath}
                             />
                         </div>
                     ))}
@@ -451,9 +523,10 @@ export function FaqItemsEditor({ items = [], onChange }: FaqItemsEditorProps) {
 interface GalleryItemsEditorProps {
     items: GalleryItem[]
     onChange: (items: GalleryItem[]) => void
+    apiBasePath?: string
 }
 
-export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorProps) {
+export function GalleryItemsEditor({ items = [], onChange, apiBasePath }: GalleryItemsEditorProps) {
     const addItem = () => {
         onChange([...items, { image_url: '', caption: '' }])
     }
@@ -498,22 +571,12 @@ export function GalleryItemsEditor({ items = [], onChange }: GalleryItemsEditorP
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
-                            {item.image_url && (
-                                <div className="aspect-square rounded overflow-hidden bg-muted">
-                                    <img
-                                        src={item.image_url}
-                                        alt={item.caption || ''}
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                            (e.target as HTMLImageElement).style.display = 'none'
-                                        }}
-                                    />
-                                </div>
-                            )}
-                            <Input
-                                value={item.image_url}
-                                onChange={(e) => updateItem(index, 'image_url', e.target.value)}
-                                placeholder="رابط الصورة"
+                            <MediaPickerInline
+                                value={urlToMediaStub(item.image_url)}
+                                onChange={(file) => updateItem(index, 'image_url', getMediaFileUrl(file))}
+                                fileTypeFilter="image"
+                                placeholder="اختر صورة"
+                                apiBasePath={apiBasePath}
                             />
                             <Input
                                 value={item.caption || ''}
@@ -706,7 +769,7 @@ interface ServicesItemsEditorProps {
 
 export function ServicesItemsEditor({ items = [], onChange }: ServicesItemsEditorProps) {
     const addItem = () => {
-        onChange([...items, { icon: '📋', title: '', description: '' }])
+        onChange([...items, { icon: 'clipboard-list', title: '', description: '' }])
     }
 
     const updateItem = (index: number, field: keyof ServiceItemStatic, value: string) => {
@@ -749,14 +812,9 @@ export function ServicesItemsEditor({ items = [], onChange }: ServicesItemsEdito
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
-                            <div className="grid grid-cols-[60px_1fr] gap-2">
-                                <div>
-                                    <Input
-                                        value={item.icon || ''}
-                                        onChange={(e) => updateItem(index, 'icon', e.target.value)}
-                                        placeholder="📋"
-                                        className="text-center text-lg"
-                                    />
+                            <div className="grid grid-cols-[48px_1fr] gap-2 items-center">
+                                <div className="w-10 h-10 flex items-center justify-center rounded-md border bg-muted/50" title={item.icon || 'بدون أيقونة'}>
+                                    <LandingIcon name={item.icon || 'clipboard-list'} size={20} />
                                 </div>
                                 <Input
                                     value={item.title}
@@ -764,6 +822,7 @@ export function ServicesItemsEditor({ items = [], onChange }: ServicesItemsEdito
                                     placeholder="اسم الخدمة"
                                 />
                             </div>
+                            <IconPicker value={item.icon} onChange={(v) => updateItem(index, 'icon', v)} />
                             <Textarea
                                 value={item.description}
                                 onChange={(e) => updateItem(index, 'description', e.target.value)}
@@ -788,7 +847,7 @@ interface ProductsItemsEditorProps {
 
 export function ProductsItemsEditor({ items = [], onChange }: ProductsItemsEditorProps) {
     const addItem = () => {
-        onChange([...items, { icon: '📦', title: '', description: '', price: '', badge: '' }])
+        onChange([...items, { icon: 'package', title: '', description: '', price: '', badge: '' }])
     }
 
     const updateItem = (index: number, field: keyof ProductItemStatic, value: string) => {
@@ -831,14 +890,9 @@ export function ProductsItemsEditor({ items = [], onChange }: ProductsItemsEdito
                                     <Trash2 className="h-3 w-3" />
                                 </Button>
                             </div>
-                            <div className="grid grid-cols-[60px_1fr] gap-2">
-                                <div>
-                                    <Input
-                                        value={item.icon || ''}
-                                        onChange={(e) => updateItem(index, 'icon', e.target.value)}
-                                        placeholder="📦"
-                                        className="text-center text-lg"
-                                    />
+                            <div className="grid grid-cols-[48px_1fr] gap-2 items-center">
+                                <div className="w-10 h-10 flex items-center justify-center rounded-md border bg-muted/50" title={item.icon || 'بدون أيقونة'}>
+                                    <LandingIcon name={item.icon || 'package'} size={20} />
                                 </div>
                                 <Input
                                     value={item.title}
@@ -846,6 +900,7 @@ export function ProductsItemsEditor({ items = [], onChange }: ProductsItemsEdito
                                     placeholder="اسم المنتج"
                                 />
                             </div>
+                            <IconPicker value={item.icon} onChange={(v) => updateItem(index, 'icon', v)} />
                             <div className="grid grid-cols-2 gap-2">
                                 <Input
                                     value={item.price || ''}

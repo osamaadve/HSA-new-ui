@@ -24,6 +24,10 @@ export {
 export { generateLandingCssVariables, hexToHsl, generateColorScale, getForegroundForHex, getGradientForeground } from './landing-css-injector'
 export type { LandingCssConfig } from './landing-css-injector'
 
+// Icons — Theme-aware icon system
+export { LandingIcon, SocialBrandIcon, ChannelBrandIcon, ICON_REGISTRY, ICON_GROUPS, EMOJI_FALLBACK } from './landing-icons'
+export { WhatsAppIcon, InstagramIcon, TwitterIcon, FacebookIcon, LinkedInIcon, TikTokIcon, YouTubeIcon, SnapchatIcon, TelegramIcon, MessengerIcon } from './landing-icons'
+
 // Utilities
 export { hexToRgb, getAnimationDelay, isSystemFont, getGoogleFontUrl, SYSTEM_FONTS, useScrollReveal, useScrollPosition } from './utils'
 
@@ -114,6 +118,10 @@ export {
 // TODO: Delete sections/schemas.ts once confirmed no external consumers exist.
 
 // Skeleton Loaders — REMOVED: Dead code, landing page uses inline LoadingState (§18.2)
+
+// Section Dividers
+export { SectionDivider, DIVIDER_SHAPES } from './section-dividers'
+export type { DividerShape } from './section-dividers'
 
 // Section Components
 export { HeroSection } from './HeroSection'

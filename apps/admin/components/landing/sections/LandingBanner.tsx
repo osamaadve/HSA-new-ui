@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import type { BannerSettings } from '@/lib/types/landing-page'
 import { useLanguage } from './i18n'
+import { LandingIcon } from './landing-icons'
 
 interface LandingBannerProps {
     settings: BannerSettings
@@ -63,7 +64,7 @@ export function LandingBanner({ settings, tenantSlug = 'default' }: LandingBanne
             }}
         >
             <div className="flex items-center justify-center gap-2 max-w-7xl mx-auto">
-                {icon && <span className="text-base">{icon}</span>}
+                {icon && <span className="text-base inline-flex"><LandingIcon name={icon} size={18} /></span>}
                 <span>{text}</span>
                 {linkText && linkUrl && (
                     <a

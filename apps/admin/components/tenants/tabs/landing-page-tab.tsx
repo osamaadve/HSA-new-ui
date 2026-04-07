@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { landingPageConfigSchema } from '@/lib/validations/landing-page'
@@ -11,6 +11,14 @@ import { useToast } from '@/components/ui/use-toast'
 import { Loader2, Save, Eye, EyeOff, RotateCcw, Rocket, PanelRightClose, PanelRight } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Form } from '@/components/ui/form'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
 import { BrandingSection } from './landing-page/branding-section'
 import { SectionBuilder } from './landing-page/section-builder'
 import { CtaConfiguration } from './landing-page/cta-configuration'
@@ -46,6 +54,18 @@ export function LandingPageTab({ tenant }: Props) {
     const [previewKey, setPreviewKey] = useState(0)
     const [livePreviewVersion, setLivePreviewVersion] = useState(0)
     const previewRef = useRef<PreviewPanelHandle>(null)
+    const [activeTab, setActiveTab] = useState('branding')
+    const [sectionsDirty, setSectionsDirty] = useState(false)
+    const [pendingTab, setPendingTab] = useState<string | null>(null)
+    const [showRefreshDialog, setShowRefreshDialog] = useState(false)
+
+    const handleTabChange = useCallback((newTab: string) => {
+        if (activeTab === 'sections' && sectionsDirty) {
+            setPendingTab(newTab)
+            return
+        }
+        setActiveTab(newTab)
+    }, [activeTab, sectionsDirty])
 
     const form = useForm<Partial<LandingPageConfig>>({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -55,14 +75,26 @@ export function LandingPageTab({ tenant }: Props) {
     // Warn before leaving with unsaved changes (§7.1)
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (hasChanges) {
+            if (hasChanges || sectionsDirty) {
                 e.preventDefault()
                 e.returnValue = ''
             }
         }
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (!(hasChanges || sectionsDirty)) return
+            const isRefresh = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key === 'r')
+            if (isRefresh) {
+                e.preventDefault()
+                setShowRefreshDialog(true)
+            }
+        }
         window.addEventListener('beforeunload', handleBeforeUnload)
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-    }, [hasChanges])
+        window.addEventListener('keydown', handleKeyDown)
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload)
+            window.removeEventListener('keydown', handleKeyDown)
+        }
+    }, [hasChanges, sectionsDirty])
 
     // Fetch landing page config
     useEffect(() => {
@@ -402,7 +434,7 @@ export function LandingPageTab({ tenant }: Props) {
                 {/* Settings Panel - independently scrollable */}
                 <div className={`overflow-y-auto min-w-0 ${showPreview ? 'w-1/2 lg:w-[45%]' : 'w-full'}`}>
                     <Form {...form}>
-                        <Tabs defaultValue="branding" className="w-full">
+                        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
                             <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
                                 <TabsTrigger value="branding">العلامة</TabsTrigger>
                                 <TabsTrigger value="theme">المظهر</TabsTrigger>
@@ -476,6 +508,17 @@ export function LandingPageTab({ tenant }: Props) {
                                         fetchSectionsOnly()
                                         notifyPreview()
                                     }}
+                                    onLiveChange={(updatedSection) => {
+                                        if (data) {
+                                            const updatedSections = data.sections.map(s =>
+                                                s.id === updatedSection.id ? updatedSection : s
+                                            )
+                                            setData({ ...data, sections: updatedSections })
+                                        }
+                                        notifyPreview()
+                                    }}
+                                    onPreviewScroll={(target, selector) => previewRef.current?.scrollToSection(target, selector)}
+                                    onDirtyChange={setSectionsDirty}
                                 />
                             </TabsContent>
 
@@ -512,11 +555,57 @@ export function LandingPageTab({ tenant }: Props) {
                             tenantId={tenant.id}
                             isPublished={data?.config?.status === 'published'}
                             onRefresh={refreshPreview}
-                            liveData={livePreviewVersion > 0 ? { config: { ...form.getValues(), tenant_name: data?.config?.tenant_name, tenant_subdomain: data?.config?.tenant_subdomain } as Record<string, unknown>, sections: data?.sections as unknown as Record<string, unknown>[] } : null}
+                            liveData={livePreviewVersion > 0 ? { config: { ...form.getValues(), tenant_name: (data?.config as unknown as Record<string, unknown>)?.tenant_name, tenant_subdomain: (data?.config as unknown as Record<string, unknown>)?.tenant_subdomain } as Record<string, unknown>, sections: data?.sections as unknown as Record<string, unknown>[] } : null}
                         />
                     </div>
                 )}
             </div>
+
+            {/* ═══ Unsaved Changes — Refresh Guard ═══ */}
+            <Dialog open={showRefreshDialog} onOpenChange={setShowRefreshDialog}>
+                <DialogContent dir="rtl" className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>تغييرات غير محفوظة</DialogTitle>
+                        <DialogDescription>
+                            لديك تغييرات لم يتم حفظها. إعادة تحميل الصفحة سيؤدي إلى فقدان جميع التغييرات.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setShowRefreshDialog(false)}>
+                            البقاء في الصفحة
+                        </Button>
+                        <Button variant="destructive" onClick={() => {
+                            setShowRefreshDialog(false)
+                            window.location.reload()
+                        }}>
+                            إعادة التحميل
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* ═══ Unsaved Section Changes Dialog (tab navigation guard) ═══ */}
+            <Dialog open={pendingTab !== null} onOpenChange={(open) => { if (!open) setPendingTab(null) }}>
+                <DialogContent dir="rtl" className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>تغييرات غير محفوظة</DialogTitle>
+                        <DialogDescription>
+                            لديك تغييرات غير محفوظة في الأقسام. هل تريد المتابعة بدون حفظ؟
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setPendingTab(null)}>
+                            العودة للتعديل
+                        </Button>
+                        <Button variant="destructive" onClick={() => {
+                            if (pendingTab) setActiveTab(pendingTab)
+                            setPendingTab(null)
+                        }}>
+                            تجاهل والمتابعة
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

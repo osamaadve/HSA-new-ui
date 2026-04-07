@@ -24,7 +24,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
 // Restrict CORS to known domains (§3.3)
 const ALLOWED_ORIGINS = [
-    Deno.env.get('ALLOWED_ORIGIN') || 'https://admin-ammar-it7s-projects.vercel.app',
+    Deno.env.get('ALLOWED_ORIGIN') || 'https://enovasupra.com',
     'http://localhost:3000',
     'http://localhost:3001',
 ].filter(Boolean)

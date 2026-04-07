@@ -32,7 +32,7 @@ const STORAGE_BATCH_SIZE = 1000
 // =====================================================
 
 const ALLOWED_ORIGINS = [
-  Deno.env.get('ALLOWED_ORIGIN') || 'https://admin-ammar-it7s-projects.vercel.app',
+  Deno.env.get('ALLOWED_ORIGIN') || 'https://enovasupra.com',
   'http://localhost:3000',
   'http://localhost:3001',
 ].filter(Boolean)

@@ -1,19 +1,10 @@
 'use client'
 
+import { Phone, Mail, MapPin } from 'lucide-react'
 import type { LandingFooterProps } from './types'
 import type { FooterSettings, FooterColumn, SocialLink } from '@/lib/types/landing-page'
 import { useLanguage } from './i18n'
-
-const SOCIAL_ICONS: Record<string, string> = {
-    whatsapp: '📱',
-    instagram: '📸',
-    twitter: '🐦',
-    facebook: '👤',
-    linkedin: '💼',
-    tiktok: '🎵',
-    youtube: '🎬',
-    snapchat: '👻',
-}
+import { SocialBrandIcon } from './landing-icons'
 
 /**
  * Landing Page Footer Component
@@ -92,10 +83,10 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xl hover:scale-110 transition-transform"
+                        className="hover:scale-110 transition-transform lp-icon-interactive"
                         title={link.platform}
                     >
-                        {SOCIAL_ICONS[link.platform] || '🔗'}
+                        <SocialBrandIcon platform={link.platform} size={20} />
                     </a>
                 ))}
             </div>
@@ -113,18 +104,18 @@ export function LandingFooter({ config, theme }: LandingFooterProps) {
         return (
             <div className="flex flex-wrap items-center gap-4 text-sm" style={{ color: `${txtColor}cc` }}>
                 {phone && (
-                    <a href={`tel:${phone}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
-                        <span aria-hidden="true">📞</span> {phone}
+                    <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:opacity-70 transition-opacity" dir="ltr">
+                        <Phone className="h-4 w-4 flex-shrink-0" aria-hidden="true" /> {phone}
                     </a>
                 )}
                 {email && (
-                    <a href={`mailto:${email}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
-                        <span aria-hidden="true">✉️</span> {email}
+                    <a href={`mailto:${email}`} className="flex items-center gap-1.5 hover:opacity-70 transition-opacity" dir="ltr">
+                        <Mail className="h-4 w-4 flex-shrink-0" aria-hidden="true" /> {email}
                     </a>
                 )}
                 {address && (
-                    <span className="flex items-center gap-1">
-                        <span aria-hidden="true">📍</span> {address}
+                    <span className="flex items-center gap-1.5">
+                        <MapPin className="h-4 w-4 flex-shrink-0" aria-hidden="true" /> {address}
                     </span>
                 )}
             </div>

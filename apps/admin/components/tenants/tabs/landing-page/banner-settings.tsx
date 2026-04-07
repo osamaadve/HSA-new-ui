@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Megaphone, Link, Palette } from 'lucide-react'
+import { LandingIcon } from '@/components/landing/sections/landing-icons'
 import type { BannerSettings } from '@/lib/types/landing-page'
 
 const bannerSettingsSchema = z.object({
@@ -40,20 +41,20 @@ const DEFAULT_BANNER: BannerSettings = {
     textColor: '#FFFFFF',
     position: 'top',
     dismissible: true,
-    icon: '📢',
+    icon: 'megaphone',
 }
 
 const BANNER_ICONS = [
-    { value: '📢', label: 'مكبر صوت' },
-    { value: '🎉', label: 'احتفال' },
-    { value: '⚡', label: 'برق' },
-    { value: '🔥', label: 'نار' },
-    { value: '✨', label: 'نجوم' },
-    { value: '🎁', label: 'هدية' },
-    { value: '🚀', label: 'صاروخ' },
-    { value: '💡', label: 'فكرة' },
-    { value: '⏰', label: 'ساعة' },
-    { value: '🏷️', label: 'تخفيض' },
+    { value: 'megaphone', label: 'مكبر صوت' },
+    { value: 'party-popper', label: 'احتفال' },
+    { value: 'zap', label: 'برق' },
+    { value: 'flame', label: 'نار' },
+    { value: 'sparkles', label: 'نجوم' },
+    { value: 'gift', label: 'هدية' },
+    { value: 'rocket', label: 'صاروخ' },
+    { value: 'lightbulb', label: 'فكرة' },
+    { value: 'clock', label: 'ساعة' },
+    { value: 'tag', label: 'تخفيض' },
 ]
 
 export function BannerSettingsEditor({ settings, onChange }: BannerSettingsEditorProps) {
@@ -117,7 +118,7 @@ export function BannerSettingsEditor({ settings, onChange }: BannerSettingsEdito
                         <div className="space-y-2">
                             <Label>أيقونة</Label>
                             <Select
-                                value={formValues.icon || '📢'}
+                                value={formValues.icon || 'megaphone'}
                                 onValueChange={(value) => setValue('icon', value)}
                             >
                                 <SelectTrigger>
@@ -127,7 +128,7 @@ export function BannerSettingsEditor({ settings, onChange }: BannerSettingsEdito
                                     {BANNER_ICONS.map((icon) => (
                                         <SelectItem key={icon.value} value={icon.value}>
                                             <span className="flex items-center gap-2">
-                                                <span className="text-lg">{icon.value}</span>
+                                                <LandingIcon name={icon.value} size={18} />
                                                 <span>{icon.label}</span>
                                             </span>
                                         </SelectItem>
@@ -249,7 +250,7 @@ export function BannerSettingsEditor({ settings, onChange }: BannerSettingsEdito
                                         color: formValues.textColor,
                                     }}
                                 >
-                                    {formValues.icon && <span>{formValues.icon}</span>}
+                                    {formValues.icon && <span className="inline-flex"><LandingIcon name={formValues.icon} size={16} /></span>}
                                     <span>{formValues.text}</span>
                                     {formValues.linkText && (
                                         <span className="underline cursor-pointer">{formValues.linkText}</span>

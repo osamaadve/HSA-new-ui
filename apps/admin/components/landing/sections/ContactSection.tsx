@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react'
+import { Loader2, CheckCircle, AlertCircle, Send, Mail, Phone, MapPin } from 'lucide-react'
 import type { TenantSectionProps } from './types'
 import { MessagingButtons } from '../messaging-buttons'
 import { useScrollReveal } from './utils'
@@ -121,7 +121,7 @@ function ContactForm({
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
+                    className="w-full px-4 py-3 lp-rounded border transition-colors focus:outline-none"
                     style={{ borderColor: errors.name ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.namePlaceholder}
                 />
@@ -139,7 +139,7 @@ function ContactForm({
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
+                    className="w-full px-4 py-3 lp-rounded border transition-colors focus:outline-none"
                     style={{ borderColor: errors.email ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.emailPlaceholder}
                     dir="ltr"
@@ -158,7 +158,7 @@ function ContactForm({
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none"
+                    className="w-full px-4 py-3 lp-rounded border transition-colors focus:outline-none"
                     style={{ borderColor: 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.phonePlaceholder}
                     dir="ltr"
@@ -176,7 +176,7 @@ function ContactForm({
                     value={formData.message}
                     onChange={handleChange}
                     rows={4}
-                    className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none resize-none"
+                    className="w-full px-4 py-3 lp-rounded border transition-colors focus:outline-none resize-none"
                     style={{ borderColor: errors.message ? '#DC2626' : 'hsl(var(--lp-primary) / 0.19)' }}
                     placeholder={t.messagePlaceholder}
                 />
@@ -186,7 +186,7 @@ function ContactForm({
             {/* Submit Status */}
             {submitStatus !== 'idle' && (
                 <div
-                    className="flex items-center gap-2 p-4 rounded-xl"
+                    className="flex items-center gap-2 p-4 lp-rounded"
                     style={{
                         backgroundColor: submitStatus === 'success' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(220, 38, 38, 0.1)',
                         color: submitStatus === 'success' ? '#16A34A' : '#DC2626',
@@ -272,7 +272,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
                     <div className="space-y-4">
                         {content?.email && (
                             <a href={`mailto:${content.email}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
-                                <div className="lp-contact-info-icon">✉️</div>
+                                <div className="lp-contact-info-icon"><Mail size={20} /></div>
                                 <div>
                                     <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.emailLabel}</div>
                                     <div className="font-semibold text-sm">{content.email}</div>
@@ -282,7 +282,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
 
                         {content?.phone && (
                             <a href={`tel:${content.phone}`} className="lp-contact-info-card" style={{ textDecoration: 'none', color: 'inherit' }}>
-                                <div className="lp-contact-info-icon">📞</div>
+                                <div className="lp-contact-info-icon"><Phone size={20} /></div>
                                 <div>
                                     <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.phoneLabel}</div>
                                     <div className="font-semibold text-sm">{content.phone}</div>
@@ -292,7 +292,7 @@ export function ContactSection({ section, theme, tenantSlug }: TenantSectionProp
 
                         {content?.address && (
                             <div className="lp-contact-info-card">
-                                <div className="lp-contact-info-icon">📍</div>
+                                <div className="lp-contact-info-icon"><MapPin size={20} /></div>
                                 <div>
                                     <div className="text-xs mb-0.5" style={{ color: 'var(--lp-text-muted, #737373)' }}>{t.addressLabel}</div>
                                     <div className="font-semibold text-sm">{content.address}</div>

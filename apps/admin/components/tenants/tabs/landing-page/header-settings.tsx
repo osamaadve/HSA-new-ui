@@ -22,9 +22,9 @@ const HEADER_STYLES = [
 ] as const
 
 const HEADER_LAYOUTS = [
-    { value: 'logo-right', label: 'الشعار يمين', preview: '🔲 ━━━━ ☰' },
-    { value: 'logo-center', label: 'الشعار وسط', preview: '☰ ━ 🔲 ━ ☰' },
-    { value: 'logo-left', label: 'الشعار يسار', preview: '☰ ━━━━ 🔲' },
+    { value: 'logo-right', label: 'الشعار يمين', preview: '[Logo] ━━━ ☰' },
+    { value: 'logo-center', label: 'الشعار وسط', preview: '☰ ━ [Logo] ━ ☰' },
+    { value: 'logo-left', label: 'الشعار يسار', preview: '☰ ━━━ [Logo]' },
 ] as const
 
 const HEADER_HEIGHTS = [

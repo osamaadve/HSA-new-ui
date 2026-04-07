@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import type { LandingPageSection, HeroEnhancedContent } from '@/lib/types/landing-page'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Plus, GripVertical, Eye, EyeOff, Edit, Trash2, Database, FileText, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, GripVertical, Eye, EyeOff, Edit, Trash2, Database, FileText, ChevronUp, ChevronDown, LayoutGrid, Sparkles, ArrowRight, Save, X } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import {
     Dialog,
@@ -38,6 +38,9 @@ interface Props {
     configId?: string
     tenantId: string
     onUpdate: () => void
+    onLiveChange?: (updatedSection: LandingPageSection) => void
+    onPreviewScroll?: (target?: string, selector?: string) => void
+    onDirtyChange?: (dirty: boolean) => void
 }
 
 const SECTION_TYPE_LABELS: Record<string, string> = {
@@ -68,10 +71,39 @@ const MESSAGING_CHANNELS = [
     { value: 'instagram', label: 'انستغرام' }
 ]
 
-export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props) {
+export function SectionBuilder({ sections, configId, tenantId, onUpdate, onLiveChange, onPreviewScroll, onDirtyChange }: Props) {
+    void configId // used by parent for reference
     const { toast } = useToast()
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
     const [editingSection, setEditingSection] = useState<LandingPageSection | null>(null)
+    const originalSectionRef = useRef<string | null>(null)
+    const [showDiscardDialog, setShowDiscardDialog] = useState(false)
+
+    const isDirty = editingSection !== null && originalSectionRef.current !== null
+        && JSON.stringify({ content: editingSection.content, style_overrides: editingSection.style_overrides })
+           !== originalSectionRef.current
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty)
+    }, [isDirty, onDirtyChange])
+
+    const openEditor = useCallback((section: LandingPageSection) => {
+        setEditingSection(section)
+        originalSectionRef.current = JSON.stringify({ content: section.content, style_overrides: section.style_overrides })
+    }, [])
+
+    const closeEditor = useCallback(() => {
+        setEditingSection(null)
+        originalSectionRef.current = null
+    }, [])
+
+    const tryCloseEditor = useCallback(() => {
+        if (isDirty) {
+            setShowDiscardDialog(true)
+        } else {
+            closeEditor()
+        }
+    }, [isDirty, closeEditor])
     const [newSection, setNewSection] = useState({
         section_type: 'custom' as LandingPageSection['section_type'],
         section_key: '',
@@ -144,7 +176,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                 title: "نجاح",
                 description: "تم تحديث القسم بنجاح"
             })
-            setEditingSection(null)
+            closeEditor()
             onUpdate()
         } catch (error) {
             console.error('Update section error:', error)
@@ -224,6 +256,98 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
 
     return (
         <div className="space-y-4">
+            {/* ═══ Section Editor Mode ═══ */}
+            {editingSection && (
+                <div className="border rounded-xl bg-card overflow-hidden" dir="rtl">
+                    {/* Top toolbar */}
+                    <div className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-muted/40">
+                        <div className="flex items-center gap-3">
+                            <Button variant="ghost" size="sm" onClick={tryCloseEditor} className="gap-1.5">
+                                <ArrowRight className="h-4 w-4" />
+                                رجوع
+                            </Button>
+                            <div className="h-5 w-px bg-border" />
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold">{SECTION_TYPE_LABELS[editingSection.section_type]}</span>
+                                <span className="text-xs text-muted-foreground">— {editingSection.section_key}</span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={tryCloseEditor} className="gap-1.5">
+                                <X className="h-3.5 w-3.5" />
+                                إلغاء
+                            </Button>
+                            <Button size="sm" onClick={() => {
+                                handleUpdateSection(editingSection.id, {
+                                    content: editingSection.content,
+                                    style_overrides: editingSection.style_overrides,
+                                })
+                            }} className={`gap-1.5 ${isDirty ? 'ring-2 ring-primary ring-offset-1' : ''}`}>
+                                <Save className="h-3.5 w-3.5" />
+                                حفظ
+                                {isDirty && <span className="h-2 w-2 rounded-full bg-orange-400 animate-pulse" />}
+                            </Button>
+                        </div>
+                    </div>
+
+                    {/* Editor Panel */}
+                    <div className="p-4 space-y-4 overflow-auto" style={{ maxHeight: 'calc(100vh - 220px)' }}>
+                        <Tabs defaultValue="content" className="w-full">
+                            <TabsList className="grid w-full grid-cols-2 mb-4">
+                                <TabsTrigger value="content" className="flex items-center gap-2">
+                                    <ContentIcon className="h-4 w-4" />
+                                    المحتوى
+                                </TabsTrigger>
+                                <TabsTrigger value="style" className="flex items-center gap-2">
+                                    <Paintbrush className="h-4 w-4" />
+                                    التنسيق
+                                </TabsTrigger>
+                            </TabsList>
+
+                            <TabsContent value="content" className="space-y-4">
+                                {/* Hero Section - Enhanced Editor */}
+                                {editingSection.section_type === 'hero' ? (
+                                    <HeroSettingsEditor
+                                        content={(editingSection.content as HeroEnhancedContent) || { heading: '' }}
+                                        onChange={(content) => {
+                                            const updated = { ...editingSection, content }
+                                            setEditingSection(updated)
+                                            onLiveChange?.(updated)
+                                        }}
+                                        tenantId={tenantId}
+                                    />
+                                ) : (
+                                    <SectionContentEditor
+                                        editingSection={editingSection}
+                                        setEditingSection={(s) => {
+                                            setEditingSection(s)
+                                            onLiveChange?.(s)
+                                        }}
+                                        productCategories={productCategories}
+                                        categoriesLoading={categoriesLoading}
+                                        tenantId={tenantId}
+                                    />
+                                )}
+                            </TabsContent>
+
+                            <TabsContent value="style" className="space-y-4">
+                                <SectionStyleEditor
+                                    styleOverrides={editingSection.style_overrides || {}}
+                                    onChange={(overrides) => {
+                                        const updated = { ...editingSection, style_overrides: overrides }
+                                        setEditingSection(updated)
+                                        onLiveChange?.(updated)
+                                    }}
+                                    tenantId={tenantId}
+                                />
+                            </TabsContent>
+                        </Tabs>
+                    </div>
+                </div>
+            )}
+
+            {/* ═══ Section List Mode (hidden when editing) ═══ */}
+            {!editingSection && (<>
             <div className="flex justify-between items-center">
                 <div>
                     <h3 className="text-lg font-semibold">أقسام الصفحة</h3>
@@ -315,7 +439,10 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            onClick={() => setEditingSection(section)}
+                                            onClick={() => {
+                                                openEditor(section)
+                                                onPreviewScroll?.(section.section_type)
+                                            }}
                                             title="تعديل"
                                         >
                                             <Edit className="h-4 w-4" />
@@ -441,40 +568,54 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            </>)}
 
-            {/* Edit Section Dialog */}
-            <Dialog open={!!editingSection} onOpenChange={() => setEditingSection(null)}>
-                <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto" dir="rtl">
+            {/* ═══ Discard Changes Confirmation Dialog ═══ */}
+            <Dialog open={showDiscardDialog} onOpenChange={setShowDiscardDialog}>
+                <DialogContent dir="rtl" className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>تعديل القسم - {editingSection ? SECTION_TYPE_LABELS[editingSection.section_type] : ''}</DialogTitle>
+                        <DialogTitle>تغييرات غير محفوظة</DialogTitle>
+                        <DialogDescription>
+                            لديك تغييرات لم يتم حفظها. هل تريد تجاهل هذه التغييرات؟
+                        </DialogDescription>
                     </DialogHeader>
-                    {editingSection && (
-                        <Tabs defaultValue="content" className="w-full">
-                            <TabsList className="grid w-full grid-cols-2 mb-4">
-                                <TabsTrigger value="content" className="flex items-center gap-2">
-                                    <ContentIcon className="h-4 w-4" />
-                                    المحتوى
-                                </TabsTrigger>
-                                <TabsTrigger value="style" className="flex items-center gap-2">
-                                    <Paintbrush className="h-4 w-4" />
-                                    التنسيق
-                                </TabsTrigger>
-                            </TabsList>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setShowDiscardDialog(false)}>
+                            متابعة التعديل
+                        </Button>
+                        <Button variant="destructive" onClick={() => {
+                            setShowDiscardDialog(false)
+                            closeEditor()
+                        }}>
+                            تجاهل التغييرات
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </div>
+    )
+}
 
-                            <TabsContent value="content" className="space-y-4">
-                                {/* Hero Section - Enhanced Editor */}
-                                {editingSection.section_type === 'hero' ? (
-                                    <HeroSettingsEditor
-                                        content={(editingSection.content as HeroEnhancedContent) || { heading: '' }}
-                                        onChange={(content) => {
-                                            setEditingSection({
-                                                ...editingSection,
-                                                content
-                                            })
-                                        }}
-                                    />
-                                ) : (
-                                    <>
+/**
+ * SectionContentEditor — Extracted content editor for non-hero sections.
+ * Used inside the split-view editor panel.
+ */
+function SectionContentEditor({
+    editingSection,
+    setEditingSection,
+    productCategories,
+    categoriesLoading,
+    tenantId,
+}: {
+    editingSection: LandingPageSection
+    setEditingSection: (s: LandingPageSection) => void
+    productCategories: { id: string; name_ar: string; name_en?: string; product_count?: number }[]
+    categoriesLoading: boolean
+    tenantId: string
+}) {
+    const mediaApiBasePath = `/api/admin/tenants/${tenantId}/media`
+    return (
+        <>
                                         {/* Common Fields */}
                                         <div className="space-y-2">
                                             <Label>العنوان</Label>
@@ -500,6 +641,78 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                 }}
                                                 rows={3}
                                             />
+                                        </div>
+
+                                        {/* Section Intro/Outro Settings */}
+                                        <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+                                                <Label className="font-semibold text-xs">مقدمة وخاتمة القسم</Label>
+                                                
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">شارة علوية</Label>
+                                                        <Input
+                                                            value={editingSection.content?.badge_text || ''}
+                                                            onChange={(e) => setEditingSection({
+                                                                ...editingSection,
+                                                                content: { ...editingSection.content, badge_text: e.target.value }
+                                                            })}
+                                                            placeholder="مثال: جديد، الأكثر طلباً"
+                                                            className="text-sm"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">عنوان فرعي</Label>
+                                                        <Input
+                                                            value={editingSection.content?.subtitle || ''}
+                                                            onChange={(e) => setEditingSection({
+                                                                ...editingSection,
+                                                                content: { ...editingSection.content, subtitle: e.target.value }
+                                                            })}
+                                                            placeholder="نص صغير فوق العنوان"
+                                                            className="text-sm"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div className="border-t pt-3 mt-2 grid grid-cols-2 gap-3">
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">نص زر الإجراء</Label>
+                                                        <Input
+                                                            value={editingSection.content?.cta_text || ''}
+                                                            onChange={(e) => setEditingSection({
+                                                                ...editingSection,
+                                                                content: { ...editingSection.content, cta_text: e.target.value }
+                                                            })}
+                                                            placeholder="مثال: عرض الكل"
+                                                            className="text-sm"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-xs text-muted-foreground">رابط الزر</Label>
+                                                        <Input
+                                                            value={editingSection.content?.cta_url || ''}
+                                                            onChange={(e) => setEditingSection({
+                                                                ...editingSection,
+                                                                content: { ...editingSection.content, cta_url: e.target.value }
+                                                            })}
+                                                            placeholder="https://..."
+                                                            className="text-sm"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div className="space-y-1">
+                                                    <Label className="text-xs text-muted-foreground">ملاحظة ختامية</Label>
+                                                    <Input
+                                                        value={editingSection.content?.footer_note || ''}
+                                                        onChange={(e) => setEditingSection({
+                                                            ...editingSection,
+                                                            content: { ...editingSection.content, footer_note: e.target.value }
+                                                        })}
+                                                        placeholder="نص صغير أسفل القسم (اختياري)"
+                                                        className="text-sm"
+                                                    />
+                                                </div>
                                         </div>
 
                                         {/* Features Items Editor */}
@@ -543,6 +756,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                             content: { ...editingSection.content, items }
                                                         })
                                                     }}
+                                                    apiBasePath={mediaApiBasePath}
                                                 />
                                             </div>
                                         )}
@@ -573,6 +787,7 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                             content: { ...editingSection.content, items }
                                                         })
                                                     }}
+                                                    apiBasePath={mediaApiBasePath}
                                                 />
                                             </div>
                                         )}
@@ -749,6 +964,227 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                             </div>
                                         )}
 
+                                        {/* Card Display Settings for grid-based sections */}
+                                        {(editingSection.section_type === 'services' || editingSection.section_type === 'products' || editingSection.section_type === 'features') && (
+                                            <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <LayoutGrid className="h-4 w-4" />
+                                                    <Label className="font-semibold">إعدادات العرض</Label>
+                                                </div>
+
+                                                {/* Display Layout */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">تخطيط البطاقات</Label>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        {[
+                                                            { value: 'grid', label: 'شبكة' },
+                                                            { value: 'list', label: 'قائمة' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, display_layout: opt.value }
+                                                                })}
+                                                                className={`p-2 rounded-lg border-2 transition-all text-center text-sm ${
+                                                                    (editingSection.content?.display_layout || 'grid') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Columns (only for grid) */}
+                                                {(editingSection.content?.display_layout || 'grid') === 'grid' && (
+                                                    <div className="space-y-2">
+                                                        <Label className="text-xs">عدد الأعمدة</Label>
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {[
+                                                                { value: 2, label: '2' },
+                                                                { value: 3, label: '3' },
+                                                                { value: 4, label: '4' },
+                                                            ].map((opt) => (
+                                                                <button
+                                                                    key={opt.value}
+                                                                    type="button"
+                                                                    onClick={() => setEditingSection({
+                                                                        ...editingSection,
+                                                                        content: { ...editingSection.content, columns: opt.value }
+                                                                    })}
+                                                                    className={`p-2 rounded-lg border-2 transition-all text-center text-sm ${
+                                                                        (editingSection.content?.columns || 3) === opt.value
+                                                                            ? 'border-primary bg-primary/5'
+                                                                            : 'border-border hover:border-border/80'
+                                                                    }`}
+                                                                >
+                                                                    {opt.label}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Gap Size */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">المسافة بين البطاقات</Label>
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        {[
+                                                            { value: 'tight', label: 'ضيق' },
+                                                            { value: 'normal', label: 'عادي' },
+                                                            { value: 'loose', label: 'واسع' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, gap: opt.value }
+                                                                })}
+                                                                className={`p-2 rounded-lg border-2 transition-all text-center text-sm ${
+                                                                    (editingSection.content?.gap || 'normal') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 mt-4 pt-3 border-t">
+                                                    <Sparkles className="h-4 w-4" />
+                                                    <Label className="font-semibold">تأثيرات متقدمة</Label>
+                                                </div>
+
+                                                {/* Hover Effect */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">تأثير التحويم</Label>
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        {[
+                                                            { value: 'default', label: 'افتراضي' },
+                                                            { value: 'lift', label: 'رفع' },
+                                                            { value: 'glow', label: 'توهج' },
+                                                            { value: 'tilt', label: 'ميلان' },
+                                                            { value: 'border-glow', label: 'إطار متوهج' },
+                                                            { value: 'none', label: 'بدون' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, hover_effect: opt.value }
+                                                                })}
+                                                                className={`p-1.5 rounded-lg border-2 transition-all text-center text-xs ${
+                                                                    (editingSection.content?.hover_effect || 'default') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Icon Style */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">نمط الأيقونة</Label>
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        {[
+                                                            { value: 'default', label: 'افتراضي' },
+                                                            { value: 'circle', label: 'دائري' },
+                                                            { value: 'square', label: 'مربع' },
+                                                            { value: 'gradient', label: 'ملون' },
+                                                            { value: 'glow', label: 'متوهج' },
+                                                            { value: 'outlined', label: 'محدد' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, icon_style: opt.value }
+                                                                })}
+                                                                className={`p-1.5 rounded-lg border-2 transition-all text-center text-xs ${
+                                                                    (editingSection.content?.icon_style || 'default') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Card Entrance Animation */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">حركة ظهور البطاقات</Label>
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        {[
+                                                            { value: 'fade-up', label: 'من الأسفل' },
+                                                            { value: 'fade-left', label: 'من اليسار' },
+                                                            { value: 'fade-right', label: 'من اليمين' },
+                                                            { value: 'scale', label: 'تكبير' },
+                                                            { value: 'flip', label: 'قلب' },
+                                                            { value: 'none', label: 'بدون' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, card_animation: opt.value }
+                                                                })}
+                                                                className={`p-1.5 rounded-lg border-2 transition-all text-center text-xs ${
+                                                                    (editingSection.content?.card_animation || 'fade-up') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                {/* Stagger Speed */}
+                                                <div className="space-y-2">
+                                                    <Label className="text-xs">سرعة التتابع</Label>
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        {[
+                                                            { value: 'fast', label: 'سريع' },
+                                                            { value: 'normal', label: 'عادي' },
+                                                            { value: 'slow', label: 'بطيء' },
+                                                        ].map((opt) => (
+                                                            <button
+                                                                key={opt.value}
+                                                                type="button"
+                                                                onClick={() => setEditingSection({
+                                                                    ...editingSection,
+                                                                    content: { ...editingSection.content, stagger_speed: opt.value }
+                                                                })}
+                                                                className={`p-2 rounded-lg border-2 transition-all text-center text-sm ${
+                                                                    (editingSection.content?.stagger_speed || 'normal') === opt.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-border hover:border-border/80'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
                                         {/* Contact Section - Messaging Channels */}
                                         {editingSection.section_type === 'contact' && (
                                             <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
@@ -850,40 +1286,6 @@ export function SectionBuilder({ sections, configId, tenantId, onUpdate }: Props
                                                 </div>
                                             </div>
                                         )}
-                                    </>
-                                )}
-                            </TabsContent>
-
-                            <TabsContent value="style" className="space-y-4">
-                                <SectionStyleEditor
-                                    styleOverrides={editingSection.style_overrides || {}}
-                                    onChange={(overrides) => {
-                                        setEditingSection({
-                                            ...editingSection,
-                                            style_overrides: overrides
-                                        })
-                                    }}
-                                />
-                            </TabsContent>
-                        </Tabs>
-                    )}
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setEditingSection(null)}>
-                            إلغاء
-                        </Button>
-                        <Button onClick={() => {
-                            if (editingSection) {
-                                handleUpdateSection(editingSection.id, {
-                                    content: editingSection.content,
-                                    style_overrides: editingSection.style_overrides,
-                                })
-                            }
-                        }}>
-                            حفظ
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </div>
+        </>
     )
 }

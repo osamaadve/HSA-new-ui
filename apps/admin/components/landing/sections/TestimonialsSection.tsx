@@ -1,5 +1,6 @@
 'use client'
 
+import { Star, Quote } from 'lucide-react'
 import type { BaseSectionProps, TestimonialItem } from './types'
 import { getAnimationDelay, useScrollReveal } from './utils'
 import { sanitizeImageUrl } from './security'
@@ -48,7 +49,9 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                 aria-label={interpolate(t.testimonialFrom, { name: item.name || '' })}
                             >
                                 {/* Floating quote badge */}
-                                <div className="lp-testimonial-quote" aria-hidden="true">❝</div>
+                                <div className="lp-testimonial-quote" aria-hidden="true">
+                                    <Quote size={24} />
+                                </div>
 
                                 {/* Star Rating — top */}
                                 {item.rating && (
@@ -58,14 +61,12 @@ export function TestimonialsSection({ section, theme }: BaseSectionProps) {
                                         aria-label={interpolate(t.ratingLabel, { rating: item.rating || 0 })}
                                     >
                                         {Array.from({ length: 5 }).map((_, i) => (
-                                            <span
+                                            <Star
                                                 key={i}
+                                                size={16}
                                                 className={i < item.rating! ? 'lp-star-filled' : 'lp-star-empty'}
                                                 aria-hidden="true"
-                                                style={{ fontSize: '1rem' }}
-                                            >
-                                                ★
-                                            </span>
+                                            />
                                         ))}
                                     </div>
                                 )}

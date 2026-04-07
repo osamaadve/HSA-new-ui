@@ -503,6 +503,16 @@
   100% { background-position: 0% 50%; }
 }
 
+@keyframes tenant-overlay-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes tenant-name-in {
+  from { opacity: 0; transform: scale(0.9) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    ENTRANCE ANIMATION UTILITIES
    ═══════════════════════════════════════════════════════════════════════════ */

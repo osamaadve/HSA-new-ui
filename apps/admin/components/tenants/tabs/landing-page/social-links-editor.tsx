@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Plus, Trash2, GripVertical } from 'lucide-react'
+import { SocialBrandIcon } from '@/components/landing/sections/landing-icons'
 import type { SocialLink } from '@/lib/types/landing-page'
 
 interface Props {
@@ -14,14 +15,14 @@ interface Props {
 }
 
 const SOCIAL_PLATFORMS = [
-    { value: 'whatsapp', label: 'واتساب', icon: '📱', placeholder: 'https://wa.me/966500000000' },
-    { value: 'instagram', label: 'انستغرام', icon: '📸', placeholder: 'https://instagram.com/username' },
-    { value: 'twitter', label: 'تويتر/X', icon: '🐦', placeholder: 'https://twitter.com/username' },
-    { value: 'facebook', label: 'فيسبوك', icon: '👤', placeholder: 'https://facebook.com/page' },
-    { value: 'linkedin', label: 'لينكدإن', icon: '💼', placeholder: 'https://linkedin.com/company/name' },
-    { value: 'tiktok', label: 'تيك توك', icon: '🎵', placeholder: 'https://tiktok.com/@username' },
-    { value: 'youtube', label: 'يوتيوب', icon: '🎬', placeholder: 'https://youtube.com/@channel' },
-    { value: 'snapchat', label: 'سناب شات', icon: '👻', placeholder: 'https://snapchat.com/add/username' },
+    { value: 'whatsapp', label: 'واتساب', placeholder: 'https://wa.me/966500000000' },
+    { value: 'instagram', label: 'انستغرام', placeholder: 'https://instagram.com/username' },
+    { value: 'twitter', label: 'تويتر/X', placeholder: 'https://twitter.com/username' },
+    { value: 'facebook', label: 'فيسبوك', placeholder: 'https://facebook.com/page' },
+    { value: 'linkedin', label: 'لينكدإن', placeholder: 'https://linkedin.com/company/name' },
+    { value: 'tiktok', label: 'تيك توك', placeholder: 'https://tiktok.com/@username' },
+    { value: 'youtube', label: 'يوتيوب', placeholder: 'https://youtube.com/@channel' },
+    { value: 'snapchat', label: 'سناب شات', placeholder: 'https://snapchat.com/add/username' },
 ] as const
 
 export function SocialLinksEditor({ links, onChange, maxLinks = 10 }: Props) {
@@ -101,7 +102,7 @@ export function SocialLinksEditor({ links, onChange, maxLinks = 10 }: Props) {
                                             {SOCIAL_PLATFORMS.map((platform) => (
                                                 <SelectItem key={platform.value} value={platform.value}>
                                                     <span className="flex items-center gap-2">
-                                                        <span>{platform.icon}</span>
+                                                        <SocialBrandIcon platform={platform.value} size={16} />
                                                         <span>{platform.label}</span>
                                                     </span>
                                                 </SelectItem>

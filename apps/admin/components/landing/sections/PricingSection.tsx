@@ -1,5 +1,6 @@
 'use client'
 
+import { Check } from 'lucide-react'
 import type { BaseSectionProps, PricingItem } from './types'
 import { getAnimationDelay, useScrollReveal } from './utils'
 import { sanitizeUrl } from './security'
@@ -101,7 +102,7 @@ export function PricingSection({ section, theme }: BaseSectionProps) {
                                                     className="flex items-center gap-3 text-sm"
                                                     style={{ color: 'var(--lp-text-muted, #737373)' }}
                                                 >
-                                                    <span className="lp-pricing-feature-check">✓</span>
+                                                    <span className="lp-pricing-feature-check"><Check size={14} strokeWidth={2.5} /></span>
                                                     {feature}
                                                 </li>
                                             ))}

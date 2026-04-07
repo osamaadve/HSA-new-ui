@@ -18,6 +18,7 @@ import {
     FeaturesSection,
     ServicesSection,
     ProductsSection,
+    SectionDivider,
     AboutSection,
     StatisticsSection,
     TestimonialsSection,
@@ -552,7 +553,9 @@ export default function LandingPagePreview() {
                         <div key={section.id} id={section.section_key || `section-${section.id}`} data-section-type={section.section_type} className={section.style_overrides?.customClass || undefined}>
                             {/* Divider between sections (skip before first) */}
                             {sectionIndex > 0 && section.section_type !== 'hero' && config.theme_settings?.style?.showDividers !== false && (
-                                <div className={config.theme_settings?.style?.glowDividers !== false ? 'lp-divider-glow' : 'lp-section-divider'} />
+                                config.theme_settings?.style?.dividerShape && config.theme_settings.style.dividerShape !== 'none'
+                                    ? <SectionDivider shape={config.theme_settings.style.dividerShape} position="top" color="var(--lp-primary-hex, hsl(var(--lp-primary)))" />
+                                    : <div className={config.theme_settings?.style?.glowDividers !== false ? 'lp-divider-glow' : 'lp-section-divider'} />
                             )}
 
                             {/* Render section based on type */}

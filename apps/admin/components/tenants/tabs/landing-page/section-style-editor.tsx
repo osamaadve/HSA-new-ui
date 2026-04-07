@@ -6,10 +6,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Paintbrush, Layout, Sparkles, Eye, Monitor, Tablet, Smartphone, Settings2 } from 'lucide-react'
 import type { SectionStyleOverrides, SectionBackground, SectionPadding, SectionLayout, SectionAnimation, SectionVisibility } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
+import { MediaPickerInline } from '@/components/media/media-picker-inline'
+import { getMediaFileUrl, urlToMediaStub } from '@/lib/media/media-url-helpers'
 
 interface Props {
     styleOverrides: SectionStyleOverrides
     onChange: (overrides: SectionStyleOverrides) => void
+    tenantId?: string
 }
 
 const BACKGROUND_TYPES = [
@@ -70,7 +73,8 @@ const DEFAULT_STYLE: SectionStyleOverrides = {
     visibility: { desktop: true, tablet: true, mobile: true },
 }
 
-export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
+export function SectionStyleEditor({ styleOverrides, onChange, tenantId }: Props) {
+    const mediaApiBasePath = tenantId ? `/api/admin/tenants/${tenantId}/media` : undefined
     const style: SectionStyleOverrides = {
         ...DEFAULT_STYLE,
         ...styleOverrides,
@@ -234,12 +238,13 @@ export function SectionStyleEditor({ styleOverrides, onChange }: Props) {
                 {style.background?.type === 'image' && (
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <Label>رابط الصورة</Label>
-                            <Input
-                                value={style.background?.image?.url || ''}
-                                onChange={(e) => updateStyle('background.image.url', e.target.value)}
-                                placeholder="https://example.com/image.jpg"
-                                dir="ltr"
+                            <Label>صورة الخلفية</Label>
+                            <MediaPickerInline
+                                value={urlToMediaStub(style.background?.image?.url)}
+                                onChange={(file) => updateStyle('background.image.url', getMediaFileUrl(file))}
+                                fileTypeFilter="image"
+                                placeholder="اختر صورة الخلفية"
+                                apiBasePath={mediaApiBasePath}
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-4">

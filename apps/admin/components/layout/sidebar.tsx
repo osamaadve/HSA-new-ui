@@ -9,6 +9,7 @@ import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useBranding } from "@/lib/branding/branding-context"
 import { useAuth } from "@/app/providers"
 
@@ -75,6 +76,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   const { branding } = useBranding()
   const { signOut } = useAuth()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const tooltipSide = branding.default_direction === 'rtl' ? 'right' as const : 'left' as const
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
@@ -89,10 +91,11 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   }
 
   return (
+    <TooltipProvider delayDuration={150}>
     <aside
       className={cn(
         "sticky top-0 h-screen overflow-y-auto hidden shrink-0 border-s border-border bg-card/70 py-6 lg:flex lg:flex-col transition-all duration-300",
-        isCollapsed ? "w-20 px-2" : "w-64 px-4"
+        isCollapsed ? "w-[4.5rem] px-2" : "w-64 px-4"
       )}
     >
       <div className={cn(
@@ -150,21 +153,19 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
           // Check if current path starts with this item's href (for sub-pages)
           const isActive = activeHref === item.href || 
             (item.href !== '/' && activeHref?.startsWith(item.href + '/'))
-          
-          return (
-          <div key={item.href}>
+
+          const linkContent = (
             <NavigationLink
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                 isActive
                   ? "bg-primary text-primary-foreground shadow"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                isCollapsed && "justify-center"
+                isCollapsed && "justify-center px-2"
               )}
-              title={isCollapsed ? item.label : undefined}
             >
-              <item.icon className="h-4 w-4" />
+              <item.icon className={cn("shrink-0", isCollapsed ? "h-5 w-5" : "h-4 w-4")} />
               {!isCollapsed && (
                 <>
                   <span className="flex-1">{item.label}</span>
@@ -184,6 +185,22 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
                 </>
               )}
             </NavigationLink>
+          )
+
+          return (
+          <div key={item.href}>
+            {isCollapsed ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {linkContent}
+                </TooltipTrigger>
+                <TooltipContent side={tooltipSide} sideOffset={8}>
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              linkContent
+            )}
             {!isCollapsed && item.children ? (
               <div className="ms-10 mt-1 space-y-1 border-s border-border/60 ps-4">
                 {item.children.map((child) => (
@@ -207,28 +224,50 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
 
       {/* Logout Button */}
       <div className="mt-6 pt-4 border-t border-border/60">
-        <button
-          onClick={handleLogout}
-          disabled={isLoggingOut}
-          className={cn(
-            "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
-            "text-destructive hover:bg-destructive/10",
-            isCollapsed && "justify-center",
-            isLoggingOut && "opacity-50 cursor-not-allowed"
-          )}
-          title={isCollapsed ? "تسجيل الخروج" : undefined}
-        >
-          {isLoggingOut ? (
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          ) : (
-            <LogOut className="h-4 w-4" />
-          )}
-          {!isCollapsed && (
+        {isCollapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className={cn(
+                  "flex w-full items-center justify-center rounded-xl px-2 py-2.5 text-sm font-medium transition",
+                  "text-destructive hover:bg-destructive/10",
+                  isLoggingOut && "opacity-50 cursor-not-allowed"
+                )}
+              >
+                {isLoggingOut ? (
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                  <LogOut className="h-5 w-5" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side={tooltipSide} sideOffset={8}>
+              تسجيل الخروج
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <button
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+              "text-destructive hover:bg-destructive/10",
+              isLoggingOut && "opacity-50 cursor-not-allowed"
+            )}
+          >
+            {isLoggingOut ? (
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : (
+              <LogOut className="h-4 w-4" />
+            )}
             <span>{isLoggingOut ? "جاري الخروج..." : "تسجيل الخروج"}</span>
-          )}
-        </button>
+          </button>
+        )}
       </div>
     </aside>
+    </TooltipProvider>
   )
 }
 

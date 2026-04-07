@@ -4,11 +4,10 @@ import { UseFormReturn, useWatch } from 'react-hook-form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Upload, X, Palette, Check } from 'lucide-react'
-import { useState } from 'react'
-import { useToast } from '@/components/ui/use-toast'
-import type { LandingPageConfig, ColorTemplate } from '@/lib/types/landing-page'
+import { Palette, Check } from 'lucide-react'
+import { MediaPickerInline } from '@/components/media/media-picker-inline'
+import { getMediaFileUrl, urlToMediaStub } from '@/lib/media/media-url-helpers'
+import type { LandingPageConfig } from '@/lib/types/landing-page'
 import { COLOR_TEMPLATE_PRESETS } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
 import { getForegroundForHex } from '@/components/landing/sections/landing-css-injector'
@@ -34,8 +33,7 @@ interface Props {
 }
 
 export function BrandingSection({ form, tenantId, onUpdate }: Props) {
-    const { toast } = useToast()
-    const [isUploading, setIsUploading] = useState(false)
+    const mediaApiBasePath = `/api/admin/tenants/${tenantId}/media`
 
     // Batch watch all color fields at once instead of 11 inline form.watch() calls (§6.8)
     const watchedColors = useWatch({
@@ -46,43 +44,6 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
     const colorSecondary = watchedColors[1] || '#42C4BE'
     const colorAccent = watchedColors[2] || '#4F5BD5'
     const colorBackground = watchedColors[3] || '#FAFAFA'
-
-    const handleLogoUpload = async (file: File) => {
-        setIsUploading(true)
-        try {
-            const formData = new FormData()
-            formData.append('file', file)
-            formData.append('asset_type', 'logo')
-            formData.append('usage_context', 'logo_header')
-
-            const res = await fetch(`/api/admin/tenants/${tenantId}/landing-page/assets/upload`, {
-                method: 'POST',
-                body: formData
-            })
-
-            if (!res.ok) {
-                const error = await res.json()
-                throw new Error(error.error || 'فشل في رفع الملف')
-            }
-
-            const { publicUrl } = await res.json()
-            form.setValue('logo_url', publicUrl)
-            onUpdate()
-            toast({
-                title: "نجاح",
-                description: "تم رفع الشعار بنجاح"
-            })
-        } catch (error: unknown) {
-            console.error('Upload error:', error)
-            toast({
-                title: "خطأ",
-                description: error instanceof Error ? error.message : "فشل في رفع الشعار",
-                variant: "destructive"
-            })
-        } finally {
-            setIsUploading(false)
-        }
-    }
 
     return (
         <div className="space-y-6">
@@ -98,48 +59,21 @@ export function BrandingSection({ form, tenantId, onUpdate }: Props) {
                         name="logo_url"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>رابط الشعار</FormLabel>
-                                <div className="flex gap-2">
-                                    <FormControl>
-                                        <Input {...field} value={field.value || ''} placeholder="https://..." />
-                                    </FormControl>
-                                    <input
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp,image/svg+xml"
-                                        className="hidden"
-                                        id="logo-upload"
-                                        onChange={(e) => {
-                                            const file = e.target.files?.[0]
-                                            if (file) handleLogoUpload(file)
+                                <FormLabel>الشعار</FormLabel>
+                                <FormControl>
+                                    <MediaPickerInline
+                                        value={urlToMediaStub(field.value)}
+                                        onChange={(file) => {
+                                            const url = getMediaFileUrl(file)
+                                            form.setValue('logo_url', url || null)
+                                            onUpdate()
                                         }}
+                                        fileTypeFilter="image"
+                                        placeholder="اختر أو ارفع شعار"
+                                        apiBasePath={mediaApiBasePath}
                                     />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => document.getElementById('logo-upload')?.click()}
-                                        disabled={isUploading}
-                                    >
-                                        <Upload className="h-4 w-4" />
-                                    </Button>
-                                    {field.value && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="icon"
-                                            onClick={() => {
-                                                form.setValue('logo_url', null)
-                                                onUpdate()
-                                            }}
-                                        >
-                                            <X className="h-4 w-4" />
-                                        </Button>
-                                    )}
-                                </div>
-                                {field.value && (
-                                    <div className="mt-2">
-                                        <img src={field.value} alt="Logo preview" className="h-16 object-contain" />
-                                    </div>
-                                )}
+                                </FormControl>
+                                <FormDescription>اختر من مكتبة الوسائط أو ارفع شعار جديد</FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}

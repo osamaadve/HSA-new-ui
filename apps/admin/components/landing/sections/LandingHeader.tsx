@@ -1,23 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Menu, X } from 'lucide-react'
+import { Menu, X, Phone, Mail, Sun, Moon } from 'lucide-react'
 import type { LandingHeaderProps } from './types'
 import type { HeaderSettings, NavItem, SocialLink, LandingPageSection } from '@/lib/types/landing-page'
 import { useFocusTrap } from './useFocusTrap'
 import { useLanguage, interpolate, type Language } from './i18n'
 import { useScrollPosition } from './utils'
+import { SocialBrandIcon } from './landing-icons'
 
-const SOCIAL_ICONS: Record<string, string> = {
-    whatsapp: '📱',
-    instagram: '📸',
-    twitter: '🐦',
-    facebook: '👤',
-    linkedin: '💼',
-    tiktok: '🎵',
-    youtube: '🎬',
-    snapchat: '👻',
-}
 
 const HEIGHT_MAP = {
     compact: 'py-2',
@@ -187,11 +178,11 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <button
                 onClick={onToggleDarkMode}
-                className="p-2 rounded-full hover:bg-muted transition-colors"
+                className="p-2 rounded-full hover:bg-muted transition-colors lp-icon-interactive"
                 title={propIsDarkMode ? t.switchToLight : t.switchToDark}
                 aria-label={propIsDarkMode ? t.switchToLight : t.switchToDark}
             >
-                {propIsDarkMode ? '☀️' : '🌙'}
+                {propIsDarkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
         )
     }
@@ -226,13 +217,13 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         return (
             <div className="hidden md:flex items-center gap-3 text-sm" style={{ color: secondary }}>
                 {showPhone && phone && (
-                    <a href={`tel:${phone}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
-                        <span aria-hidden="true">📞</span> {phone}
+                    <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:opacity-70 transition-opacity" dir="ltr">
+                        <Phone className="h-4 w-4" aria-hidden="true" /> {phone}
                     </a>
                 )}
                 {showEmail && email && (
-                    <a href={`mailto:${email}`} className="flex items-center gap-1 hover:opacity-70 transition-opacity" dir="ltr">
-                        <span aria-hidden="true">✉️</span> {email}
+                    <a href={`mailto:${email}`} className="flex items-center gap-1.5 hover:opacity-70 transition-opacity" dir="ltr">
+                        <Mail className="h-4 w-4" aria-hidden="true" /> {email}
                     </a>
                 )}
             </div>
@@ -254,7 +245,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         aria-label={interpolate(t.followUsOn, { platform: link.platform })}
                         role="listitem"
                     >
-                        <span aria-hidden="true">{SOCIAL_ICONS[link.platform] || '🔗'}</span>
+                        <span aria-hidden="true"><SocialBrandIcon platform={link.platform} size={18} /></span>
                     </a>
                 ))}
             </div>
@@ -358,7 +349,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                                         title={link.platform}
                                         aria-label={link.platform}
                                     >
-                                        {SOCIAL_ICONS[link.platform] || '🔗'}
+                                        <SocialBrandIcon platform={link.platform} size={20} />
                                     </a>
                                 ))}
                             </div>
@@ -371,8 +362,9 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                             <a
                                 href={config.cta_url || '#'}
                                 onClick={() => setIsMobileMenuOpen(false)}
-                                className="block w-full px-5 py-3 rounded-xl text-center font-semibold"
+                                className="block w-full px-5 py-3 text-center font-semibold"
                                 style={{
+                                    borderRadius: 'var(--lp-button-radius, 0.75rem)',
                                     color: 'var(--lp-primary-foreground, #ffffff)',
                                     background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                                     boxShadow: `0 4px 15px rgba(${primaryRgb}, 0.3)`,

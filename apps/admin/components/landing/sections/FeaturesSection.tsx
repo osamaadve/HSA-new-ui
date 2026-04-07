@@ -1,8 +1,9 @@
 'use client'
 
 import type { BaseSectionProps, FeatureItem } from './types'
-import { getAnimationDelay, useScrollReveal } from './utils'
+import { useScrollReveal } from './utils'
 import { useLanguage } from './i18n'
+import { LandingIcon } from './landing-icons'
 import { 
     getSectionStyles, 
     getSectionContainerStyles, 
@@ -34,6 +35,24 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
     const animClass = getSectionAnimationClass(styleOverrides)
     const animDelay = getSectionAnimationDelay(styleOverrides)
 
+    // Display settings from content
+    const displayLayout = section.content?.display_layout || 'grid'
+    const columns = section.content?.columns || 3
+    const gap = section.content?.gap || 'normal'
+    const hoverEffect = section.content?.hover_effect || 'default'
+    const iconStyle = section.content?.icon_style || 'default'
+
+    const cardAnimation = section.content?.card_animation || 'fade-up'
+    const staggerSpeed = section.content?.stagger_speed || 'normal'
+
+    const hoverClass = hoverEffect === 'default' ? '' : hoverEffect === 'none' ? '' : `lp-hover-${hoverEffect}`
+    const iconExtraClass = iconStyle === 'default' ? '' : `lp-icon-${iconStyle}`
+    const gapClass = `lp-gap-${gap}`
+    const isListLayout = displayLayout === 'list'
+    const colsClass = columns === 2 ? 'md:grid-cols-2' : columns === 4 ? 'md:grid-cols-4' : 'md:grid-cols-2 lg:grid-cols-3'
+    const entranceClass = cardAnimation !== 'none' ? `lp-card-entrance-${cardAnimation}` : ''
+    const staggerClass = `lp-stagger-${staggerSpeed}`
+
     return (
         <section 
             ref={ref as React.RefObject<HTMLElement>}
@@ -48,6 +67,14 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
             <div className="lp-decoration-dot lp-float-slow" style={{ bottom: '15%', right: '12%', width: 8, height: 8 }} />
 
             <div className="lp-container text-center relative z-10" style={containerStyles}>
+                {/* Intro */}
+                {section.content?.badge_text && (
+                    <div className="lp-section-badge lp-animate">{section.content.badge_text}</div>
+                )}
+                {section.content?.subtitle && (
+                    <div className="lp-section-subtitle lp-animate">{section.content.subtitle}</div>
+                )}
+
                 {/* Heading */}
                 <h2
                     className={`lp-section-title ${headingClass} lp-title-accent lp-animate`}
@@ -68,11 +95,11 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
 
                 {/* Feature Cards — Phase 2 redesign with step numbers */}
                 {items && (
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-10 lp-stagger-premium" style={{ marginTop: '1.5rem' }}>
+                    <div className={`${isListLayout ? 'lp-list-layout' : `grid ${colsClass}`} ${gapClass} ${entranceClass} ${staggerClass}`} style={{ marginTop: '1.5rem' }}>
                         {items.map((item, index) => (
                             <div
                                 key={index}
-                                className={`lp-feature-card lp-card-spotlight lp-animate ${getAnimationDelay(index)} ${cardClass}`}
+                                className={`lp-feature-card lp-card-spotlight ${cardClass} ${hoverClass}`}
                             >
                                 {/* Step number badge */}
                                 <div className="lp-feature-number">
@@ -81,8 +108,8 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
 
                                 {/* Icon with hover glow */}
                                 {item.icon && (
-                                    <div className="lp-feature-icon">
-                                        {item.icon}
+                                    <div className={`lp-feature-icon ${iconExtraClass}`}>
+                                        <LandingIcon name={item.icon} size={28} />
                                     </div>
                                 )}
 
@@ -94,12 +121,22 @@ export function FeaturesSection({ section, theme }: BaseSectionProps) {
                                 </p>
 
                                 {/* Connector line (hidden on last column) */}
-                                {index % 3 !== 2 && index < items.length - 1 && (
+                                {!isListLayout && index % 3 !== 2 && index < items.length - 1 && (
                                     <div className="lp-feature-connector hidden lg:block" />
                                 )}
                             </div>
                         ))}
                     </div>
+                )}
+
+                {/* Outro */}
+                {section.content?.cta_text && section.content?.cta_url && (
+                    <a href={section.content.cta_url} className="lp-section-cta lp-animate">
+                        {section.content.cta_text}
+                    </a>
+                )}
+                {section.content?.footer_note && (
+                    <p className="lp-section-footer-note lp-animate">{section.content.footer_note}</p>
                 )}
             </div>
         </section>

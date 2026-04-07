@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, type ReactNode } from "react"
+import { useState, useMemo, useEffect, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { AppHeader } from "@/components/layout/header"
 import { AppSidebar, MobileSidebar } from "@/components/layout/sidebar"
@@ -80,7 +80,16 @@ const pageMetadata: Record<string, { title: string; description: string; breadcr
  * across page navigations, preventing full re-renders of sidebar/header.
  */
 export function AdminShell({ children }: AdminShellProps) {
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('sidebar-collapsed') === 'true'
+    }
+    return false
+  })
+
+  useEffect(() => {
+    localStorage.setItem('sidebar-collapsed', String(isSidebarCollapsed))
+  }, [isSidebarCollapsed])
   const pathname = usePathname()
   const { hasPermission, isLoading } = useAdminPermissions()
   const { branding } = useBranding()

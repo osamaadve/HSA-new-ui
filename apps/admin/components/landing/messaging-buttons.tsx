@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Loader2, MessageCircle } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { ChannelBrandIcon } from './sections/landing-icons'
 import { cn } from "@/lib/utils"
 import type { LandingTranslations } from './sections/i18n'
 import { arTranslations } from './sections/i18n'
@@ -148,7 +149,7 @@ export function MessagingButtons({
                         )}
                         style={{ backgroundColor: bgColor }}
                     >
-                        <MessageCircle className="w-5 h-5" />
+                        <ChannelBrandIcon platform={channel} size={20} />
                         {showLabels && <span>{channelLabels[channel]}</span>}
                     </a>
                 )

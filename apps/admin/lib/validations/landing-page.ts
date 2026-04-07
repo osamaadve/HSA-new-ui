@@ -61,6 +61,9 @@ export const themeSpacingSchema = z.object({
 
 export const themeStyleSchema = z.object({
     borderRadius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+    buttonRadius: z.enum(['sharp', 'rounded', 'pill']).optional(),
+    cardRadius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
+    dividerShape: z.enum(['none', 'wave', 'curve', 'triangle', 'zigzag', 'arrow', 'tilt', 'waves-layered']).optional(),
     shadowIntensity: z.enum(['none', 'subtle', 'medium', 'strong']).optional(),
     cardStyle: z.enum(['flat', 'bordered', 'elevated']).optional(),
     headingGradient: z.boolean().optional(),
@@ -68,6 +71,14 @@ export const themeStyleSchema = z.object({
     showDividers: z.boolean().optional(),
     hoverLift: z.boolean().optional(),
     scrollAnimations: z.boolean().optional(),
+    premiumEffects: z.boolean().optional(),
+    meshBackground: z.boolean().optional(),
+    grainTexture: z.boolean().optional(),
+    spotlightCursor: z.boolean().optional(),
+    floatingDecorations: z.boolean().optional(),
+    glowDividers: z.boolean().optional(),
+    stepNumbers: z.boolean().optional(),
+    progressRings: z.boolean().optional(),
 })
 
 export const themeAnimationsSchema = z.object({
@@ -215,8 +226,30 @@ export const sectionStyleOverridesSchema = z.object({
 // Hero Enhanced Content Validation Schemas (Phase 4)
 // ═══════════════════════════════════════════════════════════════════════
 
+export const heroSlideshowSchema = z.object({
+    images: z.array(z.object({
+        url: z.string().url(),
+        alt: z.string().max(200).optional(),
+    })).min(1).max(10),
+    interval: z.number().min(3).max(15).optional(),
+    transition: z.enum(['fade', 'slide', 'zoom', 'blur', 'flip', 'kenburns']).optional(),
+    transitionDuration: z.number().min(300).max(2000).optional(),
+    autoPlay: z.boolean().optional(),
+    pauseOnHover: z.boolean().optional(),
+    showIndicators: z.boolean().optional(),
+    showArrows: z.boolean().optional(),
+    overlay: hexColorSchema.optional(),
+    overlayOpacity: z.number().min(0).max(100).optional(),
+})
+
+export const heroContentAnimationSchema = z.object({
+    intro: z.enum(['none', 'fade-up', 'fade-down', 'slide-right', 'slide-left', 'zoom-in', 'blur-in', 'typewriter']).optional(),
+    stagger: z.boolean().optional(),
+    staggerDelay: z.number().min(50).max(300).optional(),
+})
+
 export const heroBackgroundSchema = z.object({
-    type: z.enum(['color', 'gradient', 'image', 'video']),
+    type: z.enum(['color', 'gradient', 'image', 'video', 'slideshow']),
     color: hexColorSchema.optional(),
     gradient: z.object({
         from: hexColorSchema,
@@ -236,6 +269,7 @@ export const heroBackgroundSchema = z.object({
         overlay: hexColorSchema.optional(),
         overlayOpacity: z.number().min(0).max(100).optional(),
     }).optional(),
+    slideshow: heroSlideshowSchema.optional(),
 })
 
 export const heroCtaSchema = z.object({
@@ -267,6 +301,23 @@ export const heroDecorationSchema = z.object({
     showParticles: z.boolean().optional(),
     patternColor: hexColorSchema.optional(),
     blobColors: z.array(hexColorSchema).max(3).optional(),
+    bgShape: z.enum(['none', 'shatter', 'paint-splash', 'geometric', 'liquid', 'waves-abstract', 'dots-grid', 'circles']).optional(),
+    bgShapeColor: hexColorSchema.optional(),
+    bgShapeOpacity: z.number().min(0).max(100).optional(),
+    maskStyle: z.enum(['none', 'brush-stroke', 'torn-paper', 'distressed', 'deckle-edge', 'painted', 'diagonal-rough', 'wave-rough', 'custom']).optional(),
+    maskWidth: z.number().min(80).max(120).optional(),
+    maskHeight: z.number().min(80).max(120).optional(),
+    customMask: z.object({
+        noiseType: z.enum(['turbulence', 'fractalNoise']).optional(),
+        frequencyX: z.number().min(0.005).max(0.1).optional(),
+        frequencyY: z.number().min(0.005).max(0.1).optional(),
+        octaves: z.number().int().min(1).max(6).optional(),
+        scale: z.number().min(10).max(80).optional(),
+        seed: z.number().int().min(1).max(100).optional(),
+        blur: z.number().min(0).max(5).optional(),
+        inset: z.number().min(0).max(80).optional(),
+        borderRadius: z.number().min(0).max(40).optional(),
+    }).optional(),
 })
 
 export const heroEnhancedContentSchema = z.object({
@@ -279,6 +330,7 @@ export const heroEnhancedContentSchema = z.object({
     layout: heroLayoutSchema.optional(),
     background: heroBackgroundSchema.optional(),
     decoration: heroDecorationSchema.optional(),
+    contentAnimation: heroContentAnimationSchema.optional(),
     textColor: hexColorSchema.optional(),
     headingSize: z.enum(['default', 'large', 'xl']).optional(),
 })

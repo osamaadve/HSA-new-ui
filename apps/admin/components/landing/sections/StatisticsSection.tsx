@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import type { BaseSectionProps, StatisticItem } from './types'
 import { getAnimationDelay } from './utils'
 import { useLanguage } from './i18n'
-import { getSectionStyles, getSectionContainerStyles, getSectionVisibilityClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
+import { getSectionStyles, getSectionContainerStyles, getSectionOverlayStyles, getSectionVisibilityClass, getSectionHeadingClass, getSectionAnimationClass, getSectionAnimationDelay } from './styles'
+import { LandingIcon } from './landing-icons'
 
 /**
  * Parse numeric value from string (handles "1000+", "50%", "$999", etc.)
@@ -98,6 +99,8 @@ export function StatisticsSection({ section, theme }: BaseSectionProps) {
     const sectionStyles = getSectionStyles(section.style_overrides)
     const containerStyles = getSectionContainerStyles(section.style_overrides)
     const visibilityClass = getSectionVisibilityClass(section.style_overrides)
+    const overlayStyles = getSectionOverlayStyles(section.style_overrides)
+    const headingClass = getSectionHeadingClass(section.style_overrides)
 
     // Intersection Observer to trigger animation when section is visible
     useEffect(() => {
@@ -128,6 +131,8 @@ export function StatisticsSection({ section, theme }: BaseSectionProps) {
                 ...getSectionAnimationDelay(section.style_overrides),
             }}
         >
+            {overlayStyles && <div style={overlayStyles as React.CSSProperties} />}
+
             {/* Decorative elements */}
             <div className="lp-decoration-ring lp-float-slow" style={{ width: 120, height: 120, top: '8%', left: '5%', borderColor: 'hsla(0,0%,100%,0.08)' }} />
             <div className="lp-decoration-dot lp-float-medium" style={{ bottom: '12%', right: '8%', width: 10, height: 10, background: 'hsla(0,0%,100%,0.1)' }} />
@@ -136,7 +141,7 @@ export function StatisticsSection({ section, theme }: BaseSectionProps) {
                 {/* Heading */}
                 {section.content?.heading && (
                     <h2
-                        className="lp-section-title lp-title-accent lp-animate"
+                        className={`lp-section-title ${headingClass} lp-title-accent lp-animate`}
                         style={{
                             marginBottom: '3rem',
                             color: 'var(--lp-primary-foreground, #ffffff)',
@@ -173,7 +178,9 @@ export function StatisticsSection({ section, theme }: BaseSectionProps) {
                                             />
                                         </svg>
                                         <div className="lp-stat-value">
-                                            {item.icon || (
+                                            {item.icon ? (
+                                                <LandingIcon name={item.icon} size={32} style={{ color: 'var(--lp-primary-foreground, #ffffff)' }} />
+                                            ) : (
                                                 <AnimatedCounter
                                                     value={String(item.value)}
                                                     isVisible={isVisible}

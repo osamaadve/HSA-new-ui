@@ -30,6 +30,9 @@ export interface ThemeSpacing {
 
 export interface ThemeStyle {
     borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'full'
+    buttonRadius?: 'sharp' | 'rounded' | 'pill'
+    cardRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl'
+    dividerShape?: 'none' | 'wave' | 'curve' | 'triangle' | 'zigzag' | 'arrow' | 'tilt' | 'waves-layered'
     shadowIntensity?: 'none' | 'subtle' | 'medium' | 'strong'
     cardStyle?: 'flat' | 'bordered' | 'elevated'
     headingGradient?: boolean
@@ -281,8 +284,53 @@ export interface SectionStyleOverrides {
 // Hero Section Enhanced Settings (Phase 4)
 // ═══════════════════════════════════════════════════════════════════════════
 
+export type HeroTransitionStyle = 'fade' | 'slide' | 'zoom' | 'blur' | 'flip' | 'kenburns'
+
+export interface HeroSlideshowImage {
+    url: string
+    alt?: string
+}
+
+export interface HeroSlideshow {
+    images: HeroSlideshowImage[]
+    interval?: number        // seconds between slides (3-15, default 5)
+    transition?: HeroTransitionStyle
+    transitionDuration?: number  // ms (300-2000, default 800)
+    autoPlay?: boolean
+    pauseOnHover?: boolean
+    showIndicators?: boolean
+    showArrows?: boolean
+    overlay?: string
+    overlayOpacity?: number
+}
+
+export type HeroIntroAnimation = 'none' | 'fade-up' | 'fade-down' | 'slide-right' | 'slide-left' | 'zoom-in' | 'blur-in' | 'typewriter'
+export type HeroOutroAnimation = 'none' | 'fade-out' | 'slide-up' | 'zoom-out' | 'blur-out'
+
+export interface HeroContentAnimation {
+    intro?: HeroIntroAnimation
+    stagger?: boolean          // stagger children elements
+    staggerDelay?: number      // ms between children (50-300, default 120)
+}
+
+export type HeroBgShape = 'none' | 'shatter' | 'paint-splash' | 'geometric' | 'liquid' | 'waves-abstract' | 'dots-grid' | 'circles'
+
+export type HeroMaskStyle = 'none' | 'brush-stroke' | 'torn-paper' | 'distressed' | 'deckle-edge' | 'painted' | 'diagonal-rough' | 'wave-rough' | 'custom'
+
+export interface HeroCustomMask {
+    noiseType?: 'turbulence' | 'fractalNoise'
+    frequencyX?: number    // 0.005–0.1 (roughness horizontal)
+    frequencyY?: number    // 0.005–0.1 (roughness vertical)
+    octaves?: number       // 1–6 (detail level)
+    scale?: number         // 10–80 (displacement intensity)
+    seed?: number          // 1–100 (randomisation)
+    blur?: number          // 0–5 (edge softness)
+    inset?: number         // 0–80 (px inset from edges in viewBox)
+    borderRadius?: number  // 0–40 (corner rounding in viewBox)
+}
+
 export interface HeroBackground {
-    type: 'color' | 'gradient' | 'image' | 'video'
+    type: 'color' | 'gradient' | 'image' | 'video' | 'slideshow'
     color?: string
     gradient?: {
         from: string
@@ -302,6 +350,7 @@ export interface HeroBackground {
         overlay?: string
         overlayOpacity?: number
     }
+    slideshow?: HeroSlideshow
 }
 
 export interface HeroCta {
@@ -333,6 +382,13 @@ export interface HeroDecoration {
     showParticles?: boolean
     patternColor?: string
     blobColors?: string[]
+    bgShape?: HeroBgShape
+    bgShapeColor?: string
+    bgShapeOpacity?: number  // 0-100
+    maskStyle?: HeroMaskStyle
+    maskWidth?: number   // 80-120, default 100 (percentage)
+    maskHeight?: number  // 80-120, default 100 (percentage)
+    customMask?: HeroCustomMask
 }
 
 export interface HeroEnhancedContent {
@@ -345,6 +401,7 @@ export interface HeroEnhancedContent {
     layout?: HeroLayout
     background?: HeroBackground
     decoration?: HeroDecoration
+    contentAnimation?: HeroContentAnimation
     textColor?: string
     headingSize?: 'default' | 'large' | 'xl'
 }

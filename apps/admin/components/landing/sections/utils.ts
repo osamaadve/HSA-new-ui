@@ -10,10 +10,12 @@ import { useState, useEffect, useRef } from 'react'
  */
 export function useScrollReveal(options?: { threshold?: number; rootMargin?: string; once?: boolean }) {
     const ref = useRef<HTMLElement>(null)
-    const [isRevealed, setIsRevealed] = useState(false)
+    const isPreview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'true'
+    const [isRevealed, setIsRevealed] = useState(isPreview)
     const { threshold = 0.15, rootMargin = '0px 0px -40px 0px', once = true } = options || {}
 
     useEffect(() => {
+        if (isPreview) return // Already revealed — skip observer in preview mode
         const el = ref.current
         if (!el) return
 
@@ -31,7 +33,7 @@ export function useScrollReveal(options?: { threshold?: number; rootMargin?: str
 
         observer.observe(el)
         return () => observer.disconnect()
-    }, [threshold, rootMargin, once])
+    }, [threshold, rootMargin, once, isPreview])
 
     return { ref, isRevealed }
 }

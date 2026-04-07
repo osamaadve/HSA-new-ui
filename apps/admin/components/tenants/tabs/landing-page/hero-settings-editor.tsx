@@ -6,21 +6,24 @@ import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Plus, Trash2, Image, Layout, Sparkles, Type, MousePointer } from 'lucide-react'
-import type { HeroEnhancedContent, HeroCta, HeroLayout, HeroBackground, HeroDecoration } from '@/lib/types/landing-page'
+import { Plus, Trash2, Image, Layout, Sparkles, Type, MousePointer, Play, ChevronUp, ChevronDown } from 'lucide-react'
+import type { HeroEnhancedContent, HeroCta, HeroLayout, HeroBackground, HeroDecoration, HeroContentAnimation, HeroTransitionStyle, HeroBgShape, HeroIntroAnimation, HeroMaskStyle, HeroCustomMask } from '@/lib/types/landing-page'
 import { cn } from '@/lib/utils'
+import { MediaPickerInline } from '@/components/media/media-picker-inline'
+import { getMediaFileUrl, urlToMediaStub } from '@/lib/media/media-url-helpers'
 
 interface Props {
     content: HeroEnhancedContent
     onChange: (content: HeroEnhancedContent) => void
+    tenantId?: string
 }
 
 const LAYOUT_VARIANTS = [
     { value: 'centered', label: 'مركزي', preview: '═══\n░░░\n═══' },
     { value: 'left-aligned', label: 'يسار', preview: '═══\n░░░░░░\n═══' },
     { value: 'right-aligned', label: 'يمين', preview: '     ═══\n░░░░░░\n     ═══' },
-    { value: 'split-image-right', label: 'صورة يمين', preview: '░░░ | 🖼️' },
-    { value: 'split-image-left', label: 'صورة يسار', preview: '🖼️ | ░░░' },
+    { value: 'split-image-right', label: 'صورة يمين', preview: '░░░ | [IMG]' },
+    { value: 'split-image-left', label: 'صورة يسار', preview: '[IMG] | ░░░' },
 ] as const
 
 const HEIGHT_OPTIONS = [
@@ -47,6 +50,49 @@ const BACKGROUND_TYPES = [
     { value: 'color', label: 'لون' },
     { value: 'image', label: 'صورة' },
     { value: 'video', label: 'فيديو' },
+    { value: 'slideshow', label: 'شرائح' },
+]
+
+const TRANSITION_STYLES: { value: HeroTransitionStyle; label: string }[] = [
+    { value: 'fade', label: 'تلاشي' },
+    { value: 'slide', label: 'انزلاق' },
+    { value: 'zoom', label: 'تكبير' },
+    { value: 'blur', label: 'ضبابي' },
+    { value: 'flip', label: 'انقلاب' },
+    { value: 'kenburns', label: 'Ken Burns' },
+]
+
+const INTRO_ANIMATIONS: { value: HeroIntroAnimation; label: string }[] = [
+    { value: 'none', label: 'بدون' },
+    { value: 'fade-up', label: 'ظهور للأعلى' },
+    { value: 'fade-down', label: 'ظهور للأسفل' },
+    { value: 'slide-right', label: 'انزلاق يمين' },
+    { value: 'slide-left', label: 'انزلاق يسار' },
+    { value: 'zoom-in', label: 'تكبير' },
+    { value: 'blur-in', label: 'ظهور ضبابي' },
+]
+
+const BG_SHAPES: { value: HeroBgShape; label: string }[] = [
+    { value: 'none', label: 'بدون' },
+    { value: 'shatter', label: 'تكسير' },
+    { value: 'paint-splash', label: 'رشّة طلاء' },
+    { value: 'geometric', label: 'هندسي' },
+    { value: 'liquid', label: 'سائل' },
+    { value: 'waves-abstract', label: 'موجات' },
+    { value: 'dots-grid', label: 'شبكة نقاط' },
+    { value: 'circles', label: 'دوائر' },
+]
+
+const MASK_STYLES: { value: HeroMaskStyle; label: string; desc: string }[] = [
+    { value: 'none', label: 'بدون', desc: 'بدون قناع' },
+    { value: 'brush-stroke', label: 'فرشاة', desc: 'حواف ضربة فرشاة' },
+    { value: 'torn-paper', label: 'ورق ممزق', desc: 'حواف ممزقة' },
+    { value: 'distressed', label: 'متهالك', desc: 'حدود متآكلة' },
+    { value: 'deckle-edge', label: 'حافة ناعمة', desc: 'ورق يدوي' },
+    { value: 'painted', label: 'مطلي', desc: 'حواف طلاء عريضة' },
+    { value: 'diagonal-rough', label: 'قطع مائل', desc: 'قص مائل خشن' },
+    { value: 'wave-rough', label: 'موجة خشنة', desc: 'حواف موجية' },
+    { value: 'custom', label: 'مخصص', desc: 'تحكم متقدم' },
 ]
 
 const CTA_STYLES = [
@@ -82,7 +128,8 @@ const DEFAULT_CONTENT: HeroEnhancedContent = {
     headingSize: 'default',
 }
 
-export function HeroSettingsEditor({ content, onChange }: Props) {
+export function HeroSettingsEditor({ content, onChange, tenantId }: Props) {
+    const mediaApiBasePath = tenantId ? `/api/admin/tenants/${tenantId}/media` : undefined
     const hero: HeroEnhancedContent = {
         ...DEFAULT_CONTENT,
         ...content,
@@ -115,6 +162,40 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
         onChange({ ...hero, decoration: { ...hero.decoration, [field]: value } })
     }
 
+    const updateContentAnimation = (field: keyof HeroContentAnimation, value: HeroContentAnimation[keyof HeroContentAnimation]) => {
+        onChange({ ...hero, contentAnimation: { ...hero.contentAnimation, [field]: value } })
+    }
+
+    const updateCustomMask = (field: keyof HeroCustomMask, value: HeroCustomMask[keyof HeroCustomMask]) => {
+        onChange({ ...hero, decoration: { ...hero.decoration, customMask: { ...hero.decoration?.customMask, [field]: value } } })
+    }
+
+    // ── Slideshow helpers ──
+    const slideshowImages = hero.background?.slideshow?.images || []
+
+    const addSlideshowImage = (url: string) => {
+        if (slideshowImages.length >= 10) return
+        const images = [...slideshowImages, { url }]
+        onChange({ ...hero, background: { ...hero.background!, slideshow: { ...hero.background?.slideshow, images } } })
+    }
+
+    const removeSlideshowImage = (index: number) => {
+        const images = slideshowImages.filter((_, i) => i !== index)
+        onChange({ ...hero, background: { ...hero.background!, slideshow: { ...hero.background?.slideshow, images } } })
+    }
+
+    const moveSlideshowImage = (index: number, direction: 'up' | 'down') => {
+        const images = [...slideshowImages]
+        const target = direction === 'up' ? index - 1 : index + 1
+        if (target < 0 || target >= images.length) return
+        ;[images[index], images[target]] = [images[target], images[index]]
+        onChange({ ...hero, background: { ...hero.background!, slideshow: { ...hero.background?.slideshow, images } } })
+    }
+
+    const updateSlideshow = (field: string, value: string | number | boolean) => {
+        onChange({ ...hero, background: { ...hero.background!, slideshow: { ...hero.background?.slideshow, images: slideshowImages, [field]: value } } })
+    }
+
     const addCta = () => {
         const ctas = hero.ctas || []
         if (ctas.length >= 3) return
@@ -136,7 +217,7 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
 
     return (
         <Tabs defaultValue="content" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 mb-4">
+            <TabsList className="grid w-full grid-cols-5 mb-4">
                 <TabsTrigger value="content" className="text-xs">
                     <Type className="h-3 w-3 ms-1" />
                     المحتوى
@@ -148,6 +229,10 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                 <TabsTrigger value="background" className="text-xs">
                     <Image className="h-3 w-3 ms-1" />
                     الخلفية
+                </TabsTrigger>
+                <TabsTrigger value="effects" className="text-xs">
+                    <Play className="h-3 w-3 ms-1" />
+                    التأثيرات
                 </TabsTrigger>
                 <TabsTrigger value="ctas" className="text-xs">
                     <MousePointer className="h-3 w-3 ms-1" />
@@ -326,11 +411,12 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                 {(hero.layout?.variant === 'split-image-right' || hero.layout?.variant === 'split-image-left') && (
                     <div className="space-y-2 border rounded-lg p-4 bg-muted/30">
                         <Label>صورة القسم المنقسم</Label>
-                        <Input
-                            value={hero.media?.url || ''}
-                            onChange={(e) => update('media', { ...hero.media, type: 'image', url: e.target.value, position: 'side' })}
-                            placeholder="https://example.com/image.jpg"
-                            dir="ltr"
+                        <MediaPickerInline
+                            value={urlToMediaStub(hero.media?.url)}
+                            onChange={(file) => update('media', { ...hero.media, type: 'image', url: getMediaFileUrl(file), position: 'side' })}
+                            fileTypeFilter="image"
+                            placeholder="اختر صورة القسم المنقسم"
+                            apiBasePath={mediaApiBasePath}
                         />
                     </div>
                 )}
@@ -449,12 +535,13 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                 {hero.background?.type === 'image' && (
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <Label>رابط الصورة</Label>
-                            <Input
-                                value={hero.background?.image?.url || ''}
-                                onChange={(e) => updateBackground('image.url', e.target.value)}
-                                placeholder="https://example.com/hero-bg.jpg"
-                                dir="ltr"
+                            <Label>صورة الخلفية</Label>
+                            <MediaPickerInline
+                                value={urlToMediaStub(hero.background?.image?.url)}
+                                onChange={(file) => updateBackground('image.url', getMediaFileUrl(file))}
+                                fileTypeFilter="image"
+                                placeholder="اختر صورة الخلفية"
+                                apiBasePath={mediaApiBasePath}
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -499,21 +586,23 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                 {hero.background?.type === 'video' && (
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <Label>رابط الفيديو (MP4)</Label>
-                            <Input
-                                value={hero.background?.video?.url || ''}
-                                onChange={(e) => updateBackground('video.url', e.target.value)}
-                                placeholder="https://example.com/hero-video.mp4"
-                                dir="ltr"
+                            <Label>فيديو الخلفية (MP4)</Label>
+                            <MediaPickerInline
+                                value={urlToMediaStub(hero.background?.video?.url)}
+                                onChange={(file) => updateBackground('video.url', getMediaFileUrl(file))}
+                                fileTypeFilter="video"
+                                placeholder="اختر فيديو الخلفية"
+                                apiBasePath={mediaApiBasePath}
                             />
                         </div>
                         <div className="space-y-2">
                             <Label>صورة البوستر (اختياري)</Label>
-                            <Input
-                                value={hero.background?.video?.poster || ''}
-                                onChange={(e) => updateBackground('video.poster', e.target.value)}
-                                placeholder="https://example.com/poster.jpg"
-                                dir="ltr"
+                            <MediaPickerInline
+                                value={urlToMediaStub(hero.background?.video?.poster)}
+                                onChange={(file) => updateBackground('video.poster', getMediaFileUrl(file))}
+                                fileTypeFilter="image"
+                                placeholder="اختر صورة البوستر"
+                                apiBasePath={mediaApiBasePath}
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -547,6 +636,349 @@ export function HeroSettingsEditor({ content, onChange }: Props) {
                         </div>
                     </div>
                 )}
+
+                {/* ── Slideshow Settings ── */}
+                {hero.background?.type === 'slideshow' && (
+                    <div className="space-y-4">
+                        {/* Slideshow Images */}
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label className="font-semibold">صور الشرائح</Label>
+                                <span className="text-xs text-muted-foreground">{slideshowImages.length}/10</span>
+                            </div>
+                            {slideshowImages.length > 0 && (
+                                <div className="space-y-2">
+                                    {slideshowImages.map((img, idx) => (
+                                        <div key={idx} className="flex items-center gap-2 border rounded-lg p-2 bg-muted/30">
+                                            <div className="w-16 h-10 rounded bg-cover bg-center flex-shrink-0 border" style={{ backgroundImage: `url(${img.url})` }} />
+                                            <span className="text-xs text-muted-foreground flex-1 truncate" dir="ltr">{img.url.split('/').pop()}</span>
+                                            <div className="flex items-center gap-1">
+                                                <button type="button" onClick={() => moveSlideshowImage(idx, 'up')} disabled={idx === 0} className="p-1 rounded hover:bg-muted disabled:opacity-30">
+                                                    <ChevronUp className="h-3 w-3" />
+                                                </button>
+                                                <button type="button" onClick={() => moveSlideshowImage(idx, 'down')} disabled={idx === slideshowImages.length - 1} className="p-1 rounded hover:bg-muted disabled:opacity-30">
+                                                    <ChevronDown className="h-3 w-3" />
+                                                </button>
+                                                <button type="button" onClick={() => removeSlideshowImage(idx)} className="p-1 rounded hover:bg-destructive/10 text-destructive">
+                                                    <Trash2 className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {slideshowImages.length < 10 && (
+                                <MediaPickerInline
+                                    value={null}
+                                    onChange={(file) => addSlideshowImage(getMediaFileUrl(file))}
+                                    fileTypeFilter="image"
+                                    placeholder="إضافة صورة للشرائح"
+                                    apiBasePath={mediaApiBasePath}
+                                />
+                            )}
+                        </div>
+
+                        {/* Transition Style */}
+                        <div className="space-y-2">
+                            <Label>نمط الانتقال</Label>
+                            <div className="grid grid-cols-3 gap-2">
+                                {TRANSITION_STYLES.map((ts) => (
+                                    <button
+                                        key={ts.value}
+                                        type="button"
+                                        onClick={() => updateSlideshow('transition', ts.value)}
+                                        className={cn(
+                                            "p-2 rounded-lg border-2 transition-all text-center text-sm",
+                                            (hero.background?.slideshow?.transition || 'fade') === ts.value ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                        )}
+                                    >
+                                        {ts.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Interval & Duration */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>المدة بين الشرائح ({hero.background?.slideshow?.interval || 5}ث)</Label>
+                                <input type="range" min="3" max="15" value={hero.background?.slideshow?.interval || 5} onChange={(e) => updateSlideshow('interval', parseInt(e.target.value))} className="w-full" />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>مدة الانتقال ({hero.background?.slideshow?.transitionDuration || 800}ms)</Label>
+                                <input type="range" min="300" max="2000" step="100" value={hero.background?.slideshow?.transitionDuration || 800} onChange={(e) => updateSlideshow('transitionDuration', parseInt(e.target.value))} className="w-full" />
+                            </div>
+                        </div>
+
+                        {/* Controls */}
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label className="text-sm">تشغيل تلقائي</Label>
+                                <Switch checked={hero.background?.slideshow?.autoPlay !== false} onCheckedChange={(v) => updateSlideshow('autoPlay', v)} />
+                            </div>
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label className="text-sm">إيقاف عند التمرير</Label>
+                                <Switch checked={hero.background?.slideshow?.pauseOnHover !== false} onCheckedChange={(v) => updateSlideshow('pauseOnHover', v)} />
+                            </div>
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label className="text-sm">أسهم التنقل</Label>
+                                <Switch checked={hero.background?.slideshow?.showArrows !== false} onCheckedChange={(v) => updateSlideshow('showArrows', v)} />
+                            </div>
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label className="text-sm">مؤشرات النقاط</Label>
+                                <Switch checked={hero.background?.slideshow?.showIndicators !== false} onCheckedChange={(v) => updateSlideshow('showIndicators', v)} />
+                            </div>
+                        </div>
+
+                        {/* Overlay */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>لون التغطية</Label>
+                                <div className="flex gap-2">
+                                    <Input type="color" value={hero.background?.slideshow?.overlay || '#000000'} onChange={(e) => updateSlideshow('overlay', e.target.value)} className="w-16" />
+                                    <Input value={hero.background?.slideshow?.overlay || ''} onChange={(e) => updateSlideshow('overlay', e.target.value)} placeholder="بدون" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>الشفافية ({hero.background?.slideshow?.overlayOpacity ?? 40}%)</Label>
+                                <input type="range" min="0" max="100" value={hero.background?.slideshow?.overlayOpacity ?? 40} onChange={(e) => updateSlideshow('overlayOpacity', parseInt(e.target.value))} className="w-full mt-2" />
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </TabsContent>
+
+            {/* Effects Tab */}
+            <TabsContent value="effects" className="space-y-4">
+                {/* Content Intro Animation */}
+                <div className="space-y-3 border rounded-lg p-4">
+                    <Label className="font-semibold">حركة ظهور المحتوى</Label>
+                    <div className="grid grid-cols-4 gap-2">
+                        {INTRO_ANIMATIONS.map((anim) => {
+                            const isSelected = (hero.contentAnimation?.intro || 'none') === anim.value
+                            return (
+                                <button
+                                    key={anim.value}
+                                    type="button"
+                                    onClick={() => updateContentAnimation('intro', anim.value)}
+                                    className={cn(
+                                        "p-2 rounded-lg border-2 transition-all text-center text-xs",
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                    )}
+                                >
+                                    {anim.label}
+                                </button>
+                            )
+                        })}
+                    </div>
+                    {hero.contentAnimation?.intro && hero.contentAnimation.intro !== 'none' && (
+                        <div className="space-y-3 pt-2">
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label className="text-sm">حركة متتابعة للعناصر</Label>
+                                <Switch
+                                    checked={hero.contentAnimation?.stagger !== false}
+                                    onCheckedChange={(v) => updateContentAnimation('stagger', v)}
+                                />
+                            </div>
+                            {hero.contentAnimation?.stagger !== false && (
+                                <div className="space-y-2">
+                                    <Label className="text-sm">التأخير بين العناصر ({hero.contentAnimation?.staggerDelay || 120}ms)</Label>
+                                    <input
+                                        type="range"
+                                        min="50"
+                                        max="300"
+                                        step="10"
+                                        value={hero.contentAnimation?.staggerDelay || 120}
+                                        onChange={(e) => updateContentAnimation('staggerDelay', parseInt(e.target.value))}
+                                        className="w-full"
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Background Shape */}
+                <div className="space-y-3 border rounded-lg p-4">
+                    <Label className="font-semibold">شكل الخلفية الزخرفي</Label>
+                    <div className="grid grid-cols-4 gap-2">
+                        {BG_SHAPES.map((shape) => {
+                            const isSelected = (hero.decoration?.bgShape || 'none') === shape.value
+                            return (
+                                <button
+                                    key={shape.value}
+                                    type="button"
+                                    onClick={() => updateDecoration('bgShape', shape.value)}
+                                    className={cn(
+                                        "p-2 rounded-lg border-2 transition-all text-center text-xs",
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                    )}
+                                >
+                                    {shape.label}
+                                </button>
+                            )
+                        })}
+                    </div>
+                    {hero.decoration?.bgShape && hero.decoration.bgShape !== 'none' && (
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                            <div className="space-y-2">
+                                <Label className="text-sm">لون الشكل</Label>
+                                <div className="flex gap-2">
+                                    <Input
+                                        type="color"
+                                        value={hero.decoration?.bgShapeColor || '#ffffff'}
+                                        onChange={(e) => updateDecoration('bgShapeColor', e.target.value)}
+                                        className="w-16"
+                                    />
+                                    <Input
+                                        value={hero.decoration?.bgShapeColor || '#ffffff'}
+                                        onChange={(e) => updateDecoration('bgShapeColor', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-sm">الشفافية ({hero.decoration?.bgShapeOpacity ?? 30}%)</Label>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    value={hero.decoration?.bgShapeOpacity ?? 30}
+                                    onChange={(e) => updateDecoration('bgShapeOpacity', parseInt(e.target.value))}
+                                    className="w-full mt-2"
+                                />
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Mask Style */}
+                <div className="space-y-3 border rounded-lg p-4">
+                    <Label className="font-semibold">قناع الحواف (Mask)</Label>
+                    <p className="text-xs text-muted-foreground">تأثير CSS mask-image لحواف فنية على الخلفية</p>
+                    <div className="grid grid-cols-4 gap-2">
+                        {MASK_STYLES.map((mask) => {
+                            const isSelected = (hero.decoration?.maskStyle || 'none') === mask.value
+                            return (
+                                <button
+                                    key={mask.value}
+                                    type="button"
+                                    onClick={() => updateDecoration('maskStyle', mask.value)}
+                                    className={cn(
+                                        "p-2 rounded-lg border-2 transition-all text-center",
+                                        isSelected ? "border-primary bg-primary/5" : "border-border hover:border-border/80"
+                                    )}
+                                >
+                                    <div className="text-xs font-medium">{mask.label}</div>
+                                    <div className="text-[10px] text-muted-foreground">{mask.desc}</div>
+                                </button>
+                            )
+                        })}
+                    </div>
+                    {hero.decoration?.maskStyle && hero.decoration.maskStyle !== 'none' && (
+                        <div className="grid grid-cols-2 gap-4 pt-2">
+                            <div className="space-y-2">
+                                <Label className="text-sm">عرض القناع ({hero.decoration?.maskWidth ?? 100}%)</Label>
+                                <input
+                                    type="range"
+                                    min="80"
+                                    max="120"
+                                    value={hero.decoration?.maskWidth ?? 100}
+                                    onChange={(e) => updateDecoration('maskWidth', parseInt(e.target.value))}
+                                    className="w-full"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-sm">ارتفاع القناع ({hero.decoration?.maskHeight ?? 100}%)</Label>
+                                <input
+                                    type="range"
+                                    min="80"
+                                    max="120"
+                                    value={hero.decoration?.maskHeight ?? 100}
+                                    onChange={(e) => updateDecoration('maskHeight', parseInt(e.target.value))}
+                                    className="w-full"
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Advanced Custom Mask Controls */}
+                    {hero.decoration?.maskStyle === 'custom' && (() => {
+                        const cm = hero.decoration?.customMask || {}
+                        return (
+                            <div className="space-y-3 border-t pt-3 mt-2">
+                                <Label className="text-sm font-semibold">تحكم متقدم</Label>
+
+                                {/* Noise Type */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">نوع التشويش</Label>
+                                    <div className="flex gap-2">
+                                        {(['turbulence', 'fractalNoise'] as const).map((nt) => (
+                                            <button
+                                                key={nt}
+                                                type="button"
+                                                onClick={() => updateCustomMask('noiseType', nt)}
+                                                className={cn(
+                                                    "flex-1 px-3 py-1.5 rounded-md border text-xs transition-all",
+                                                    (cm.noiseType || 'turbulence') === nt ? "border-primary bg-primary/10 font-medium" : "border-border"
+                                                )}
+                                            >
+                                                {nt === 'turbulence' ? 'اضطراب' : 'كسري'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Frequency X */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">خشونة أفقية ({(cm.frequencyX ?? 0.02).toFixed(3)})</Label>
+                                    <input type="range" min="5" max="100" value={Math.round((cm.frequencyX ?? 0.02) * 1000)} onChange={(e) => updateCustomMask('frequencyX', parseInt(e.target.value) / 1000)} className="w-full" />
+                                </div>
+
+                                {/* Frequency Y */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">خشونة عمودية ({(cm.frequencyY ?? 0.04).toFixed(3)})</Label>
+                                    <input type="range" min="5" max="100" value={Math.round((cm.frequencyY ?? 0.04) * 1000)} onChange={(e) => updateCustomMask('frequencyY', parseInt(e.target.value) / 1000)} className="w-full" />
+                                </div>
+
+                                {/* Octaves */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">مستوى التفاصيل ({cm.octaves ?? 4})</Label>
+                                    <input type="range" min="1" max="6" value={cm.octaves ?? 4} onChange={(e) => updateCustomMask('octaves', parseInt(e.target.value))} className="w-full" />
+                                </div>
+
+                                {/* Scale */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">شدة التشويه ({cm.scale ?? 35})</Label>
+                                    <input type="range" min="10" max="80" value={cm.scale ?? 35} onChange={(e) => updateCustomMask('scale', parseInt(e.target.value))} className="w-full" />
+                                </div>
+
+                                {/* Seed */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">بذرة العشوائية ({cm.seed ?? 2})</Label>
+                                    <input type="range" min="1" max="100" value={cm.seed ?? 2} onChange={(e) => updateCustomMask('seed', parseInt(e.target.value))} className="w-full" />
+                                </div>
+
+                                {/* Blur */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">نعومة الحواف ({(cm.blur ?? 0).toFixed(1)})</Label>
+                                    <input type="range" min="0" max="50" value={Math.round((cm.blur ?? 0) * 10)} onChange={(e) => updateCustomMask('blur', parseInt(e.target.value) / 10)} className="w-full" />
+                                </div>
+
+                                {/* Inset */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">هامش داخلي ({cm.inset ?? 30}px)</Label>
+                                    <input type="range" min="0" max="80" value={cm.inset ?? 30} onChange={(e) => updateCustomMask('inset', parseInt(e.target.value))} className="w-full" />
+                                </div>
+
+                                {/* Border Radius */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs">استدارة الزوايا ({cm.borderRadius ?? 8})</Label>
+                                    <input type="range" min="0" max="40" value={cm.borderRadius ?? 8} onChange={(e) => updateCustomMask('borderRadius', parseInt(e.target.value))} className="w-full" />
+                                </div>
+                            </div>
+                        )
+                    })()}
+                </div>
             </TabsContent>
 
             {/* CTAs Tab */}
