@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { LandingPageSection, HeroEnhancedContent } from '@/lib/types/landing-page'
+import { WHATSAPP_FORWARDING_DEFAULTS } from '@/lib/types/landing-page'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Plus, GripVertical, Eye, EyeOff, Edit, Trash2, Database, FileText, ChevronUp, ChevronDown, LayoutGrid, Sparkles, ArrowRight, Save, X } from 'lucide-react'
+import { Plus, GripVertical, Eye, EyeOff, Edit, Trash2, Database, FileText, ChevronUp, ChevronDown, LayoutGrid, Sparkles, ArrowRight, Save, X, MessageCircle } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import {
     Dialog,
@@ -834,6 +835,99 @@ function SectionContentEditor({
                                                         })
                                                     }}
                                                 />
+                                            </div>
+                                        )}
+
+                                        {/* WhatsApp Forwarding Settings (Products Only) */}
+                                        {editingSection.section_type === 'products' && (
+                                            <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <MessageCircle className="h-4 w-4 text-green-600" />
+                                                    <Label className="font-semibold">تحويل واتساب عند النقر على المنتج</Label>
+                                                </div>
+
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-sm">تفعيل التحويل لواتساب</span>
+                                                    <Switch
+                                                        checked={editingSection.content?.whatsapp_forwarding?.enabled || false}
+                                                        onCheckedChange={(checked) => {
+                                                            const current = editingSection.content?.whatsapp_forwarding || WHATSAPP_FORWARDING_DEFAULTS
+                                                            setEditingSection({
+                                                                ...editingSection,
+                                                                content: {
+                                                                    ...editingSection.content,
+                                                                    whatsapp_forwarding: { ...current, enabled: checked }
+                                                                }
+                                                            })
+                                                        }}
+                                                    />
+                                                </div>
+
+                                                {editingSection.content?.whatsapp_forwarding?.enabled && (
+                                                    <>
+                                                        <div className="space-y-2">
+                                                            <Label>رقم الواتساب (مع رمز الدولة)</Label>
+                                                            <Input
+                                                                value={editingSection.content?.whatsapp_forwarding?.phone_number || ''}
+                                                                onChange={(e) => {
+                                                                    const current = editingSection.content?.whatsapp_forwarding || WHATSAPP_FORWARDING_DEFAULTS
+                                                                    setEditingSection({
+                                                                        ...editingSection,
+                                                                        content: {
+                                                                            ...editingSection.content,
+                                                                            whatsapp_forwarding: { ...current, phone_number: e.target.value }
+                                                                        }
+                                                                    })
+                                                                }}
+                                                                placeholder="+966501234567"
+                                                                dir="ltr"
+                                                                className="text-sm font-mono"
+                                                            />
+                                                            <p className="text-xs text-muted-foreground">
+                                                                أدخل الرقم مع رمز الدولة بدون مسافات (مثال: +966501234567)
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="space-y-2">
+                                                            <Label>قالب الرسالة</Label>
+                                                            <Textarea
+                                                                value={editingSection.content?.whatsapp_forwarding?.message_template || WHATSAPP_FORWARDING_DEFAULTS.message_template}
+                                                                onChange={(e) => {
+                                                                    const current = editingSection.content?.whatsapp_forwarding || WHATSAPP_FORWARDING_DEFAULTS
+                                                                    setEditingSection({
+                                                                        ...editingSection,
+                                                                        content: {
+                                                                            ...editingSection.content,
+                                                                            whatsapp_forwarding: { ...current, message_template: e.target.value }
+                                                                        }
+                                                                    })
+                                                                }}
+                                                                rows={3}
+                                                                placeholder="مرحباً، أرغب بالاستفسار عن المنتج: {product_name}"
+                                                            />
+                                                            <p className="text-xs text-muted-foreground">
+                                                                المتغيرات المتاحة: <code className="bg-muted px-1 rounded">{'{product_name}'}</code> <code className="bg-muted px-1 rounded">{'{product_price}'}</code> <code className="bg-muted px-1 rounded">{'{product_badge}'}</code>
+                                                            </p>
+                                                        </div>
+
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-sm">فتح في تبويب جديد</span>
+                                                            <Switch
+                                                                checked={editingSection.content?.whatsapp_forwarding?.open_in_new_tab ?? true}
+                                                                onCheckedChange={(checked) => {
+                                                                    const current = editingSection.content?.whatsapp_forwarding || WHATSAPP_FORWARDING_DEFAULTS
+                                                                    setEditingSection({
+                                                                        ...editingSection,
+                                                                        content: {
+                                                                            ...editingSection.content,
+                                                                            whatsapp_forwarding: { ...current, open_in_new_tab: checked }
+                                                                        }
+                                                                    })
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    </>
+                                                )}
                                             </div>
                                         )}
 

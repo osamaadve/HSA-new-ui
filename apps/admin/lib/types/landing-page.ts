@@ -737,8 +737,31 @@ export interface ServicesSectionContent extends DynamicSectionContent {
     heading: string
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// WhatsApp Forwarding Settings (Products Section)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface WhatsAppForwarding {
+    /** Enable WhatsApp forwarding when clicking a product */
+    enabled: boolean
+    /** WhatsApp phone number with country code (e.g. "+966501234567") */
+    phone_number: string
+    /** Message template — supports placeholders: {product_name}, {product_price}, {product_badge} */
+    message_template: string
+    /** Open WhatsApp in a new tab (default: true) */
+    open_in_new_tab: boolean
+}
+
+export const WHATSAPP_FORWARDING_DEFAULTS: WhatsAppForwarding = {
+    enabled: false,
+    phone_number: '',
+    message_template: 'مرحباً، أرغب بالاستفسار عن المنتج: {product_name}',
+    open_in_new_tab: true,
+}
+
 export interface ProductsSectionContent extends DynamicSectionContent {
     heading: string
+    whatsapp_forwarding?: WhatsAppForwarding
 }
 
 

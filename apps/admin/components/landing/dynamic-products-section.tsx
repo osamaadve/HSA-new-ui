@@ -5,6 +5,7 @@ import { Package, Star, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { LandingTranslations } from './sections/i18n'
 import { arTranslations } from './sections/i18n'
+import type { WhatsAppForwarding } from '@/lib/types/landing-page'
 
 interface ProductItem {
     id: string
@@ -35,6 +36,7 @@ interface DynamicProductsSectionProps {
     translations?: LandingTranslations
     onProductClick?: (productId: string) => void
     onAddToCart?: (productId: string) => void
+    whatsappForwarding?: WhatsAppForwarding
 }
 
 export function DynamicProductsSection({
@@ -51,6 +53,7 @@ export function DynamicProductsSection({
     translations: t = arTranslations,
     onProductClick,
     onAddToCart,
+    whatsappForwarding,
 }: DynamicProductsSectionProps) {
     const [products, setProducts] = useState<ProductItem[]>([])
     const [loading, setLoading] = useState(true)
@@ -129,8 +132,25 @@ export function DynamicProductsSection({
                         colorSecondary={effectiveSecondary}
                         colorAccent={effectiveAccent}
                         translations={t}
-                        onClick={() => onProductClick?.(product.id)}
+                        onClick={() => {
+                            if (whatsappForwarding?.enabled && whatsappForwarding?.phone_number) {
+                                const phone = whatsappForwarding.phone_number.replace(/[^0-9+]/g, '').replace('+', '')
+                                const message = (whatsappForwarding.message_template || '')
+                                    .replace(/{product_name}/g, product.name_ar || '')
+                                    .replace(/{product_price}/g, product.price != null ? `${product.sale_price || product.price} ${product.currency || ''}` : '')
+                                    .replace(/{product_badge}/g, product.is_featured ? 'مميز' : '')
+                                const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+                                if (whatsappForwarding.open_in_new_tab !== false) {
+                                    window.open(url, '_blank', 'noopener')
+                                } else {
+                                    window.location.href = url
+                                }
+                            } else {
+                                onProductClick?.(product.id)
+                            }
+                        }}
                         onAddToCart={() => onAddToCart?.(product.id)}
+                        whatsappEnabled={!!whatsappForwarding?.enabled && !!whatsappForwarding?.phone_number}
                     />
                 ))}
             </div>
@@ -147,6 +167,7 @@ interface ProductCardProps {
     translations: LandingTranslations
     onClick?: () => void
     onAddToCart?: () => void
+    whatsappEnabled?: boolean
 }
 
 function ProductCard({ 
@@ -157,7 +178,8 @@ function ProductCard({
     colorAccent,
     translations: t,
     onClick, 
-    onAddToCart 
+    onAddToCart,
+    whatsappEnabled,
 }: ProductCardProps) {
     const currency = product.currency || t.currency
     const hasDiscount = product.sale_price && product.price && product.sale_price < product.price
@@ -215,6 +237,14 @@ function ProductCard({
                     </div>
                     {isOutOfStock && (
                         <span className="text-xs text-destructive">{t.outOfStock}</span>
+                    )}
+                    {whatsappEnabled && !isOutOfStock && (
+                        <span className="inline-flex items-center gap-1 text-xs opacity-70 mt-0.5" style={{ color: colorPrimary }}>
+                            <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden="true">
+                                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                            </svg>
+                            واتساب
+                        </span>
                     )}
                 </div>
             </div>
@@ -301,6 +331,14 @@ function ProductCard({
                 {/* Info badge — no action buttons since no cart/detail system exists (§12.5) */}
                 {isOutOfStock && (
                     <p className="text-sm text-destructive font-medium">{t.currentlyUnavailable}</p>
+                )}
+                {whatsappEnabled && !isOutOfStock && (
+                    <div className="inline-flex items-center gap-1.5 text-xs font-medium opacity-70 mt-1" style={{ color: colorPrimary }}>
+                        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                        </svg>
+                        استفسر عبر واتساب
+                    </div>
                 )}
             </div>
         </div>
