@@ -8,6 +8,7 @@ import { Badge, RoleBadge } from '@/components/ui/badge'
 import { useAuth } from '@/app/providers'
 import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useBranding } from '@/lib/branding/branding-context'
+import { useTenantSlug, tenantHref } from '@/lib/hooks/use-tenant-slug'
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +23,7 @@ export function UserMenu() {
   const { tenant } = useTenant()
   const { primaryColor } = useTenantBranding()
   const { branding } = useBranding()
+  const { tenantSlug } = useTenantSlug()
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
 
@@ -31,8 +33,8 @@ export function UserMenu() {
     setIsLoading(true)
     try {
       await signOut()
-      // Use full page navigation to ensure cookies are cleared before redirect
-      window.location.href = '/'
+      // Redirect to tenant landing page if tenant-scoped, otherwise root
+      window.location.href = tenantSlug ? `/${tenantSlug}` : '/'
     } catch (error) {
       console.error('Sign out error:', error)
       setIsLoading(false)
@@ -40,11 +42,11 @@ export function UserMenu() {
   }
 
   const handleProfileClick = () => {
-    router.push('/profile')
+    router.push(tenantHref('/profile', tenantSlug))
   }
 
   const handleSettingsClick = () => {
-    router.push('/settings')
+    router.push(tenantHref('/settings', tenantSlug))
   }
 
   const getInitials = (name?: string, email?: string) => {
@@ -167,7 +169,7 @@ export function UserMenu() {
 
           <DropdownMenuItem 
             className="flex items-center px-3 py-2 text-sm cursor-pointer hover:bg-muted dark:hover:bg-foreground/80 rounded-md"
-            onClick={() => router.push('/help')}
+            onClick={() => router.push(tenantHref('/help', tenantSlug))}
           >
             <svg className="me-3 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
