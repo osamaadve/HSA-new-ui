@@ -1481,12 +1481,15 @@ NEXT PHASE: Wait for customer's response. If they describe a problem → move to
     general_inquiry: `[PHASE: GENERAL INQUIRY — Turn ${state.turnCount}]
 The customer is asking an informational question (services, prices, FAQ).
 YOU MUST:
-- Answer ONLY from the knowledge base, services catalog, or products catalog provided.
+- Answer DIRECTLY from the knowledge base, services catalog, or products catalog provided.
+- When the customer asks about available services or products, LIST them clearly (use bullet points or numbered list). Do NOT ask "which service?" — show what is available.
+- Provide INFORMATIVE and HELPFUL answers. Include relevant details (descriptions, prices, conditions) from the context.
 - If the answer is not in your context, say so and offer to create a ticket.
-- Keep answers concise and relevant.
 YOU MUST NOT:
+- Ask unnecessary clarifying questions when the information is available in your context.
 - Assume the customer has a problem or needs a ticket.
 - Invent information not in the context.
+- Give one-line answers when the customer clearly wants to learn about your offerings.
 NEXT PHASE: If customer describes a problem → advance to problem_discovery. Otherwise stay here.`,
 
     problem_discovery: `[PHASE: PROBLEM DISCOVERY — Turn ${state.turnCount}, discovery turn ${state.problemDiscoveryTurns}]
@@ -3036,7 +3039,7 @@ function getStructuredOutputPrompt(): string {
 You MUST wrap your response in a JSON object with this exact structure:
 \`\`\`json
 {
-  "response_text": "Your complete response to the customer in their language",
+  "response_text": "Your COMPLETE and FULL response to the customer in their language",
   "suggested_action": "create_ticket|escalate|provide_info|ask_question|none",
   "action_confidence": 0.0-1.0,
   "needs_clarification": true|false,
@@ -3051,6 +3054,7 @@ Action meanings:
 - ask_question: You need more information from customer
 - none: General greeting or simple acknowledgment
 
+CRITICAL: The "response_text" field is the ONLY thing the customer sees. It must contain your COMPLETE answer — do NOT abbreviate or shorten it. If the customer asks about services/products, list them IN FULL inside response_text. The JSON metadata fields are for internal use only and do NOT count toward your response length.
 IMPORTANT: Return ONLY the JSON object, no additional text outside the JSON.
 `
 }

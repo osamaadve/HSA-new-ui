@@ -69,7 +69,7 @@ serve(async (req) => {
         const token = url.searchParams.get('hub.verify_token')
         const challenge = url.searchParams.get('hub.challenge')
 
-        console.log('Webhook verification attempt:', { mode, token: token ? 'provided' : 'missing' })
+        console.log('Webhook GET request:', { mode, token: token ? 'provided' : 'missing', hasChallenge: !!challenge })
 
         // Meta sends hub.mode=subscribe, hub.verify_token=<your token>, hub.challenge=<random>
         if (mode === 'subscribe' && challenge) {
@@ -116,7 +116,8 @@ serve(async (req) => {
             return new Response('Forbidden', { status: 403 })
         }
 
-        return new Response('Bad Request', { status: 400 })
+        // Non-Meta GET (e.g. WAHA health check or browser ping) — just acknowledge
+        return new Response('OK', { status: 200 })
     }
 
     // Only accept POST requests for webhook events
@@ -439,7 +440,7 @@ async function handleMessageEventAsync(
         }
 
         // Validate AI response
-        const responseText = aiResponse.response || aiResponse.message || aiResponse.text || ''
+        const responseText = aiResponse.message || aiResponse.response || aiResponse.text || ''
         if (!responseText) {
             console.error('AI response empty or missing:', JSON.stringify(aiResponse))
             await sendFallbackMessage(provider, replyAddress, 'ai_error')
@@ -880,7 +881,9 @@ async function buildAIContext(
 }
 
 interface AIResponse {
-    response: string
+    message: string
+    response?: string
+    text?: string
     sources?: Array<{ title: string; url?: string }>
     ticket_suggestion?: {
         should_create_ticket: boolean

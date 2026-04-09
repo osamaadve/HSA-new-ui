@@ -1088,7 +1088,7 @@ export function buildChannelPromptAddition(channel: ChannelSettings): string {
   
   // Response style
   if (channel.responseStyle === 'concise') {
-    parts.push('Keep responses SHORT and DIRECT. Users on this channel expect quick answers.')
+    parts.push('Be concise but INFORMATIVE. When users ask about services, products, or information, provide relevant details — do not give one-line answers. Avoid unnecessary filler, but always answer the question fully.')
   } else if (channel.responseStyle === 'detailed') {
     parts.push('Provide DETAILED and COMPREHENSIVE responses. Users expect thorough explanations.')
   }
