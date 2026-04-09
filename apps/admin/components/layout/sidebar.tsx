@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useBranding } from "@/lib/branding/branding-context"
 import { useAuth } from "@/app/providers"
+import { tenantHref } from "@/lib/hooks/use-tenant-slug"
 
 // Icon component type for tree-shakeable navigation
 export type IconComponent = React.ComponentType<{ className?: string }>
@@ -70,20 +71,22 @@ interface SidebarProps {
   activeHref?: string
   isCollapsed?: boolean
   onToggle?: () => void
+  tenantSlug?: string | null
 }
 
-export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }: SidebarProps) => {
+export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle, tenantSlug }: SidebarProps) => {
   const { branding } = useBranding()
   const { signOut } = useAuth()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const tooltipSide = branding.default_direction === 'rtl' ? 'right' as const : 'left' as const
+  const slug = tenantSlug ?? null
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
     try {
       await signOut()
-      // Use full page navigation to ensure cookies are cleared before redirect
-      window.location.href = '/'
+      // Redirect to tenant landing page if tenant-scoped, otherwise root
+      window.location.href = slug ? `/${slug}` : '/'
     } catch (error) {
       console.error('Logout error:', error)
       setIsLoggingOut(false)
@@ -150,13 +153,14 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
 
       <nav className="flex-1 space-y-1">
         {items.map((item) => {
+          const prefixedHref = tenantHref(item.href, slug)
           // Check if current path starts with this item's href (for sub-pages)
-          const isActive = activeHref === item.href || 
-            (item.href !== '/' && activeHref?.startsWith(item.href + '/'))
+          const isActive = activeHref === prefixedHref || activeHref === item.href ||
+            (item.href !== '/' && (activeHref?.startsWith(prefixedHref + '/') || activeHref?.startsWith(item.href + '/')))
 
           const linkContent = (
             <NavigationLink
-              href={item.href}
+              href={prefixedHref}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                 isActive
@@ -188,7 +192,7 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
           )
 
           return (
-          <div key={item.href}>
+          <div key={prefixedHref}>
             {isCollapsed ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -203,18 +207,21 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
             )}
             {!isCollapsed && item.children ? (
               <div className="ms-10 mt-1 space-y-1 border-s border-border/60 ps-4">
-                {item.children.map((child) => (
-                  <NavigationLink
-                    key={child.href}
-                    href={child.href}
-                    className={cn(
-                      "block text-sm text-muted-foreground transition hover:text-foreground",
-                      activeHref === child.href && "font-semibold text-primary",
-                    )}
-                  >
-                    {child.label}
-                  </NavigationLink>
-                ))}
+                {item.children.map((child) => {
+                  const prefixedChildHref = tenantHref(child.href, slug)
+                  return (
+                    <NavigationLink
+                      key={prefixedChildHref}
+                      href={prefixedChildHref}
+                      className={cn(
+                        "block text-sm text-muted-foreground transition hover:text-foreground",
+                        (activeHref === prefixedChildHref || activeHref === child.href) && "font-semibold text-primary",
+                      )}
+                    >
+                      {child.label}
+                    </NavigationLink>
+                  )
+                })}
               </div>
             ) : null}
           </div>
@@ -271,17 +278,18 @@ export const AppSidebar = ({ items, activeHref, isCollapsed = false, onToggle }:
   )
 }
 
-export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
+export const MobileSidebar = ({ items, activeHref, tenantSlug }: SidebarProps) => {
   const { branding } = useBranding()
   const { signOut } = useAuth()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const slug = tenantSlug ?? null
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
     try {
       await signOut()
-      // Use full page navigation to ensure cookies are cleared before redirect
-      window.location.href = '/'
+      // Redirect to tenant landing page if tenant-scoped, otherwise root
+      window.location.href = slug ? `/${slug}` : '/'
     } catch (error) {
       console.error('Logout error:', error)
       setIsLoggingOut(false)
@@ -333,14 +341,15 @@ export const MobileSidebar = ({ items, activeHref }: SidebarProps) => {
         </div>
         <nav className="space-y-1">
           {items.map((item) => {
+            const prefixedHref = tenantHref(item.href, slug)
             // Check if current path starts with this item's href (for sub-pages)
-            const isActive = activeHref === item.href || 
-              (item.href !== '/' && activeHref?.startsWith(item.href + '/'))
+            const isActive = activeHref === prefixedHref || activeHref === item.href ||
+              (item.href !== '/' && (activeHref?.startsWith(prefixedHref + '/') || activeHref?.startsWith(item.href + '/')))
             
             return (
               <NavigationLink
-                key={item.href}
-                href={item.href}
+                key={prefixedHref}
+                href={prefixedHref}
                 className={cn(
                   "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium",
                   isActive

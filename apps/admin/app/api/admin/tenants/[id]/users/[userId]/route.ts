@@ -8,11 +8,12 @@ import { z } from 'zod'
 const updateUserSchema = z.object({
     email: z.string().email('Invalid email address').optional(),
     full_name: z.string().min(1).max(255).optional(),
-    role: z.enum(['customer', 'support_agent', 'support_manager', 'system_admin']).optional(),
+    phone: z.string().max(20, 'Phone number too long').nullable().optional(),
+    role: z.enum(['customer', 'support_agent', 'support_manager']).optional(),
     team_id: z.string().uuid('Invalid team ID').nullable().optional(),
     avatar_url: z.string().url('Invalid avatar URL').nullable().optional(),
     is_active: z.boolean().optional(),
-    password: z.string().min(6, 'Password must be at least 6 characters').optional(),
+    password: z.string().min(8, 'Password must be at least 8 characters').optional(),
     // Phase 2: District support
     district_id: z.string().uuid('Invalid district ID').nullable().optional(),
 })
@@ -98,7 +99,7 @@ export const PATCH = withPermissionCheck(
         const supabase = createSupabaseAdminClient()
 
         // Handle password update separately using auth.admin API
-        const hasPasswordUpdate = validated.password && validated.password.trim().length >= 6
+        const hasPasswordUpdate = validated.password && validated.password.trim().length >= 8
         if (hasPasswordUpdate) {
             // First, get the user's auth_user_id from the tenant schema
             const { data: tenantUser } = await supabase.rpc('admin_get_tenant_user_by_id', {
@@ -138,6 +139,26 @@ export const PATCH = withPermissionCheck(
             })
         }
 
+        // Fetch current user data BEFORE update (needed for junction table diff)
+        const teamOrRoleChanging = validated.team_id !== undefined || validated.role !== undefined
+        let oldTeamId: string | null = null
+        let oldRole: string | null = null
+        if (teamOrRoleChanging) {
+            const { data: beforeUser } = await supabase.rpc('admin_get_tenant_user_by_id', {
+                tenant_id_param: tenantId,
+                user_id_param: userId
+            })
+            if (beforeUser?.success && beforeUser.user) {
+                oldTeamId = beforeUser.user.team_id || null
+                oldRole = beforeUser.user.role || null
+            }
+        }
+
+        // If role is changing to customer, auto-clear team_id (customers don't belong to teams)
+        if (validated.role === 'customer' && oldTeamId && validated.team_id === undefined) {
+            userDataWithoutPassword.team_id = null
+        }
+
         // Update other user fields if present
         const { data, error } = await supabase.rpc('admin_update_tenant_user', {
             tenant_id_param: tenantId,
@@ -145,40 +166,20 @@ export const PATCH = withPermissionCheck(
             user_data: userDataWithoutPassword
         })
 
-        // NEW: If team_id was updated, sync with team_members junction table
-        if (data?.success && validated.team_id !== undefined) {
-            // Get current team_id to check if it changed
-            const { data: currentUser } = await supabase.rpc('admin_get_tenant_user_by_id', {
-                tenant_id_param: tenantId,
-                user_id_param: userId
-            })
-            
-            const oldTeamId = currentUser?.user?.team_id
-            const newTeamId = validated.team_id
+        // Sync team_members junction table if team or role changed
+        if (data?.success && teamOrRoleChanging) {
+            const newTeamId = validated.team_id !== undefined ? validated.team_id : oldTeamId
+            const newRole = validated.role || oldRole
+            const isNewRoleTeamRole = newRole === 'support_agent' || newRole === 'support_manager'
+            const isOldRoleTeamRole = oldRole === 'support_agent' || oldRole === 'support_manager'
 
-            // If team changed, update junction table
-            if (newTeamId && newTeamId !== oldTeamId) {
-                // Add to new team
-                const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
-                    tenant_id_param: tenantId,
-                    team_id_param: newTeamId,
-                    user_id_param: userId,
-                    role_in_team_param: validated.role === 'support_manager' ? 'manager' : 
-                                       validated.role === 'support_agent' ? 'agent' : 'member'
-                })
+            // Determine role_in_team for junction table
+            const roleInTeam = newRole === 'support_manager' ? 'manager' : 'agent'
 
-                if (addError) {
-                    console.error('❌ Error adding user to new team in junction table:', addError)
-                } else if (addResult?.success) {
-                    console.log('✅ User added to new team in junction table:', { 
-                        user_id: userId, 
-                        team_id: newTeamId 
-                    })
-                }
-            }
-
-            // If removed from old team, handle removal from junction table
-            if (oldTeamId && (!newTeamId || newTeamId !== oldTeamId)) {
+            // Remove from old team if:
+            // - team changed (old team is different from new team)
+            // - OR role changed to customer (no longer belongs in any team's junction)
+            if (oldTeamId && (oldTeamId !== newTeamId || (isOldRoleTeamRole && !isNewRoleTeamRole))) {
                 const { data: removeResult, error: removeError } = await supabase.rpc('admin_remove_team_member', {
                     tenant_id_param: tenantId,
                     team_id_param: oldTeamId,
@@ -188,9 +189,52 @@ export const PATCH = withPermissionCheck(
                 if (removeError) {
                     console.error('❌ Error removing user from old team in junction table:', removeError)
                 } else if (removeResult?.success) {
-                    console.log('✅ User removed from old team in junction table:', { 
-                        user_id: userId, 
-                        team_id: oldTeamId 
+                    console.log('✅ User removed from old team in junction table:', {
+                        user_id: userId,
+                        team_id: oldTeamId
+                    })
+                }
+            }
+
+            // Add to new team if:
+            // - there IS a new team
+            // - AND role is agent or manager (customers don't go in junction table)
+            // - AND it's a different team than old (or was just removed above)
+            if (newTeamId && isNewRoleTeamRole && newTeamId !== oldTeamId) {
+                const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
+                    tenant_id_param: tenantId,
+                    team_id_param: newTeamId,
+                    user_id_param: userId,
+                    role_in_team_param: roleInTeam
+                })
+
+                if (addError) {
+                    console.error('❌ Error adding user to new team in junction table:', addError)
+                } else if (addResult?.success) {
+                    console.log('✅ User added to new team in junction table:', {
+                        user_id: userId,
+                        team_id: newTeamId,
+                        role_in_team: roleInTeam
+                    })
+                }
+            }
+
+            // If only role changed (same team), update the role_in_team in junction table
+            if (newTeamId && newTeamId === oldTeamId && isNewRoleTeamRole && newRole !== oldRole) {
+                const { data: updateResult, error: updateError } = await supabase.rpc('admin_add_team_member', {
+                    tenant_id_param: tenantId,
+                    team_id_param: newTeamId,
+                    user_id_param: userId,
+                    role_in_team_param: roleInTeam
+                })
+
+                if (updateError) {
+                    console.error('❌ Error updating role in junction table:', updateError)
+                } else if (updateResult?.success) {
+                    console.log('✅ Updated role_in_team in junction table:', {
+                        user_id: userId,
+                        team_id: newTeamId,
+                        role_in_team: roleInTeam
                     })
                 }
             }

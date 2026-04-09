@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
 import { checkRateLimit, getRateLimitIdentifier, getRateLimitConfig, getRateLimitHeaders } from '@/lib/security/rate-limiter'
-import { canAccessRoute, isPublicRoute as checkPublicRoute, getDefaultPathForRole, getUnauthorizedRedirect, knownRoutePrefixes } from '@/lib/auth/route-config'
+import { canAccessRoute, isPublicRoute as checkPublicRoute, knownRoutePrefixes, parseTenantScopedPath, getTenantAwareDefaultPath } from '@/lib/auth/route-config'
 
 // =====================================================
 // PERFORMANCE: Development-only logging
@@ -210,6 +210,8 @@ export async function middleware(req: NextRequest) {
 
       if (!domainError && domainResult && domainResult.length > 0 && domainResult[0].domain_verified) {
         const tenantSubdomain = domainResult[0].tenant_subdomain
+        const tenantId = domainResult[0].tenant_id
+        const tenantName = domainResult[0].tenant_name
         devLog(`[CUSTOM-DOMAIN] Resolved ${hostname} → tenant subdomain: ${tenantSubdomain}`)
         
         // Rewrite to the landing page for root path or any landing-related path
@@ -220,6 +222,16 @@ export async function middleware(req: NextRequest) {
           rewriteRes.headers.set('x-custom-domain', hostname)
           return rewriteRes
         }
+        
+        // ✅ CUSTOM DOMAIN NON-LANDING: Handle all other paths on custom domain
+        // e.g. customdomain.com/manager-dashboard, customdomain.com/login
+        // Inject tenant context headers so downstream components know which tenant this is
+        devLog(`[CUSTOM-DOMAIN] Non-landing path ${pathname} on ${hostname}, injecting tenant context`)
+        headerBatch.set('x-tenant-id', tenantId)
+        headerBatch.set('x-tenant-slug', tenantSubdomain)
+        headerBatch.set('x-tenant-name', encodeURIComponent(tenantName || ''))
+        headerBatch.set('x-custom-domain', hostname)
+        // Don't return here — fall through to auth/RBAC checks below
       } else {
         devLog(`[CUSTOM-DOMAIN] No verified domain found for: ${hostname}`)
       }
@@ -284,29 +296,82 @@ export async function middleware(req: NextRequest) {
     // ✅ VERCEL: Detect Vercel deployment URLs (e.g., admin-rho-tan.vercel.app)
     const isVercelDeployment = hostname.includes('.vercel.app')
 
+    // Track the effective path (after tenant prefix stripping) and resolved tenant slug
+    // These are used by downstream auth/RBAC checks instead of raw req.nextUrl.pathname
+    let effectivePath = pathname
+    let resolvedTenantSlug: string | null = headerBatch.get('x-tenant-slug') || null
+
     if (isLocalhost || isPlatformDomain || isVercelDeployment) {
       // ✅ PATH-BASED TENANT LANDING PAGE: Check if path is /{tenantSlug} (public landing page)
       // This must come BEFORE auth checks since landing pages are public
       const tenantSlug = isTenantLandingPath(pathname)
       if (tenantSlug) {
-        // Verify this slug is a real tenant subdomain via DB lookup
+        // Rewrite directly to the landing page route — the landing page component
+        // handles invalid slugs gracefully via its own public API call.
+        // No DB lookup here to avoid RLS issues for unauthenticated visitors.
+        devLog(`[LANDING-PATH] Rewriting /${tenantSlug} → /landing/${tenantSlug}`)
+        url.pathname = `/landing/${tenantSlug}`
+        return NextResponse.rewrite(url)
+      }
+
+      // ✅ TENANT-SCOPED PATH: Check for /{tenantSlug}/{subpath} patterns
+      // e.g. /acmecorp/manager-dashboard, /acmecorp/login, /acmecorp/my-tickets
+      const tenantScoped = parseTenantScopedPath(pathname)
+      if (tenantScoped) {
+        const isTenantAuthPage = ['/login', '/signup', '/register', '/forgot-password'].some(
+          p => tenantScoped.cleanPath === p || tenantScoped.cleanPath.startsWith(p + '/')
+        )
+
+        // For public auth pages without a session, skip DB lookup to avoid RLS issues
+        // and rewrite directly — the auth page fetches tenant context via its own API.
+        if (isTenantAuthPage && !hasSessionCookie(req)) {
+          devLog(`[TENANT-SCOPED] Public auth page /${tenantScoped.tenantSlug}${tenantScoped.cleanPath} → rewrite to ${tenantScoped.cleanPath}`)
+          url.pathname = tenantScoped.cleanPath
+          headerBatch.set('x-tenant-slug', tenantScoped.tenantSlug)
+          const rewriteRes = NextResponse.rewrite(url)
+          headerBatch.forEach((value, key) => {
+            rewriteRes.headers.set(key, value)
+          })
+          return rewriteRes
+        }
+
+        // For authenticated/protected routes, do the DB lookup (user has session → RLS works)
         try {
           const { data: tenantCheck, error: tenantCheckError } = await supabase
             .from('tenants')
-            .select('id, subdomain')
-            .eq('subdomain', tenantSlug)
+            .select('id, subdomain, name')
+            .eq('subdomain', tenantScoped.tenantSlug)
             .eq('status', 'active')
             .single()
 
           if (!tenantCheckError && tenantCheck) {
-            devLog(`[LANDING-PATH] Resolved /${tenantSlug} → tenant landing page`)
-            url.pathname = `/landing/${tenantSlug}`
-            return NextResponse.rewrite(url)
+            devLog(`[TENANT-SCOPED] Resolved /${tenantScoped.tenantSlug}${tenantScoped.cleanPath} → rewrite to ${tenantScoped.cleanPath}`)
+            
+            // Update effective path and tenant slug for downstream checks
+            effectivePath = tenantScoped.cleanPath
+            resolvedTenantSlug = tenantScoped.tenantSlug
+            
+            // Inject tenant context headers
+            headerBatch.set('x-tenant-id', tenantCheck.id)
+            headerBatch.set('x-tenant-slug', tenantCheck.subdomain)
+            headerBatch.set('x-tenant-name', encodeURIComponent(tenantCheck.name || ''))
+            
+            // Rewrite the URL to the clean path (strip tenant prefix)
+            url.pathname = tenantScoped.cleanPath
+            
+            // For auth pages with a session, redirect to their dashboard
+            if (isTenantAuthPage) {
+              const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
+              url.pathname = getTenantAwareDefaultPath(userRole, resolvedTenantSlug)
+              return NextResponse.redirect(url)
+            }
+            
+            // For other paths, fall through to auth/RBAC checks below
+            // The URL is already rewritten, headers will be applied at the end
           }
         } catch (lookupError) {
-          devWarn('[LANDING-PATH] Tenant lookup failed:', lookupError)
+          devWarn('[TENANT-SCOPED] Tenant lookup failed:', lookupError)
         }
-        // If not a real tenant, fall through to normal admin routing
       }
 
       // Set system admin headers if applicable
@@ -337,7 +402,7 @@ export async function middleware(req: NextRequest) {
       }
 
       // For API routes without admin, apply batched headers and return early
-      if (req.nextUrl.pathname.startsWith('/api/')) {
+      if (effectivePath.startsWith('/api/')) {
         // Apply batched headers to response
         headerBatch.forEach((value, key) => {
           res.headers.set(key, value)
@@ -346,34 +411,40 @@ export async function middleware(req: NextRequest) {
       }
 
       // Handle authentication for protected routes
-      const isAuthRoute = req.nextUrl.pathname.startsWith('/auth/')
-      const isPublicRoute = checkPublicRoute(req.nextUrl.pathname) || ['/login', '/signup', '/forgot-password'].includes(req.nextUrl.pathname)
+      // Use effectivePath (clean path after tenant prefix stripping) for all checks
+      const isAuthRoute = effectivePath.startsWith('/auth/')
+      const isPublicRoute = checkPublicRoute(effectivePath) || ['/login', '/signup', '/forgot-password'].includes(effectivePath)
 
       if (!session && !isAuthRoute && !isPublicRoute) {
-        // Redirect to landing page (/) which has its own login form
-        url.pathname = '/'
-        url.searchParams.set('returnUrl', req.nextUrl.pathname)
+        // Redirect to tenant-scoped login if we have a tenant slug, otherwise root
+        if (resolvedTenantSlug) {
+          url.pathname = `/${resolvedTenantSlug}/login`
+          url.searchParams.set('returnUrl', effectivePath)
+        } else {
+          url.pathname = '/'
+          url.searchParams.set('returnUrl', effectivePath)
+        }
         return NextResponse.redirect(url)
       }
 
       if (session && isAuthRoute) {
-        // Redirect to role-appropriate default path
+        // Redirect to role-appropriate default path (tenant-aware)
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
-        url.pathname = getDefaultPathForRole(userRole)
+        url.pathname = getTenantAwareDefaultPath(userRole, resolvedTenantSlug)
         return NextResponse.redirect(url)
       }
 
       // ✅ FIX: Redirect authenticated users away from login/signup pages
-      if (session && ['/login', '/signup'].includes(req.nextUrl.pathname)) {
+      if (session && ['/login', '/signup'].includes(effectivePath)) {
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
-        url.pathname = getDefaultPathForRole(userRole)
+        url.pathname = getTenantAwareDefaultPath(userRole, resolvedTenantSlug)
         return NextResponse.redirect(url)
       }
 
       // ✅ FIX: Redirect authenticated users from root path to their dashboard
-      if (session && req.nextUrl.pathname === '/') {
+      if (session && effectivePath === '/') {
         const userRole = getUserRole(isSystemAdmin, jwtClaims, session)
-        url.pathname = getDefaultPathForRole(userRole)
+        url.pathname = getTenantAwareDefaultPath(userRole, resolvedTenantSlug)
         return NextResponse.redirect(url)
       }
 
@@ -391,10 +462,10 @@ export async function middleware(req: NextRequest) {
           headerBatch.set('x-user-role', userRole)
         }
 
-        // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access
-        if (!canAccessRoute(userRole, req.nextUrl.pathname)) {
-          const redirectPath = getUnauthorizedRedirect(userRole)
-          devWarn(`[RBAC] Access denied: ${userRole} cannot access ${req.nextUrl.pathname}, redirecting to ${redirectPath}`)
+        // ✅ OPTIMIZATION 7: Fast-fail on unauthorized access (use effectivePath for RBAC)
+        if (!canAccessRoute(userRole, effectivePath)) {
+          const redirectPath = getTenantAwareDefaultPath(userRole, resolvedTenantSlug)
+          devWarn(`[RBAC] Access denied: ${userRole} cannot access ${effectivePath}, redirecting to ${redirectPath}`)
           url.pathname = redirectPath
           // Fast-fail: Return immediately without further processing
           return NextResponse.redirect(url)
@@ -461,6 +532,15 @@ export async function middleware(req: NextRequest) {
       }
 
       // ✅ OPTIMIZATION 10: Apply all batched headers at once
+      // If the path was rewritten (tenant prefix stripped), use a rewrite response
+      if (effectivePath !== pathname) {
+        const rewriteRes = NextResponse.rewrite(url)
+        headerBatch.forEach((value, key) => {
+          rewriteRes.headers.set(key, value)
+        })
+        return rewriteRes
+      }
+
       headerBatch.forEach((value, key) => {
         res.headers.set(key, value)
       })

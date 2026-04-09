@@ -407,6 +407,173 @@ export interface HeroEnhancedContent {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Auth Style Settings (Visual Customization for Auth UI)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface AuthStyleSettings {
+    // ─── Modal Layout ─────────────────────────────────────
+    /** Modal visual style */
+    modal_style: 'glass' | 'solid' | 'gradient' | 'minimal'
+    /** Modal position on screen */
+    modal_position: 'center' | 'right' | 'left'
+    /** Modal max width */
+    modal_size: 'sm' | 'md' | 'lg'
+    /** Show decorative background pattern behind modal */
+    show_backdrop_pattern: boolean
+
+    // ─── Form Style ───────────────────────────────────────
+    /** Input field visual style */
+    input_style: 'default' | 'filled' | 'underline' | 'pill'
+    /** Input border radius */
+    input_radius: 'none' | 'sm' | 'md' | 'lg' | 'full'
+    /** Show floating labels on inputs */
+    floating_labels: boolean
+    /** Show input icons (email, lock, phone icons) */
+    show_input_icons: boolean
+
+    // ─── Button Style ─────────────────────────────────────
+    /** Primary button visual style */
+    button_style: 'solid' | 'gradient' | 'outline' | 'glass'
+    /** Button border radius */
+    button_radius: 'none' | 'sm' | 'md' | 'lg' | 'full'
+    /** Button size */
+    button_size: 'sm' | 'md' | 'lg'
+    /** Show shimmer effect on primary button */
+    button_shimmer: boolean
+
+    // ─── Header Auth Buttons ──────────────────────────────
+    /** Header login button style */
+    header_login_style: 'text' | 'outline' | 'ghost' | 'pill'
+    /** Header signup button style */
+    header_signup_style: 'solid' | 'gradient' | 'pill' | 'glow'
+
+    // ─── Animation ────────────────────────────────────────
+    /** Modal entrance animation */
+    modal_animation: 'fade' | 'slide-up' | 'scale' | 'none'
+    /** Form field entrance animation */
+    field_animation: 'fade' | 'slide' | 'none'
+    /** Tab switch animation */
+    tab_animation: 'slide' | 'fade' | 'none'
+
+    // ─── Branding in Modal ────────────────────────────────
+    /** Show logo in modal header */
+    show_logo: boolean
+    /** Show tenant name in modal header */
+    show_tenant_name: boolean
+    /** Modal header style */
+    header_style: 'gradient' | 'solid' | 'minimal' | 'none'
+    /** Show decorative divider between header and form */
+    show_header_divider: boolean
+}
+
+export const AUTH_STYLE_DEFAULTS: AuthStyleSettings = {
+    // Modal
+    modal_style: 'glass',
+    modal_position: 'center',
+    modal_size: 'md',
+    show_backdrop_pattern: true,
+    // Form
+    input_style: 'default',
+    input_radius: 'lg',
+    floating_labels: false,
+    show_input_icons: true,
+    // Button
+    button_style: 'gradient',
+    button_radius: 'lg',
+    button_size: 'md',
+    button_shimmer: true,
+    // Header buttons
+    header_login_style: 'ghost',
+    header_signup_style: 'gradient',
+    // Animation
+    modal_animation: 'scale',
+    field_animation: 'fade',
+    tab_animation: 'slide',
+    // Branding
+    show_logo: true,
+    show_tenant_name: true,
+    header_style: 'gradient',
+    show_header_divider: true,
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Auth Settings (Tenant Landing Page Authentication)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface AuthSettings {
+    /** Allow login from the tenant landing page */
+    allow_login: boolean
+    /** Allow self-signup (customer registration) from the tenant landing page */
+    allow_signup: boolean
+    /** Enabled login/signup methods */
+    login_methods: ('email' | 'phone')[]
+    /** Allowed phone country codes for phone auth (e.g. ["+966", "+971"]) */
+    phone_country_codes: string[]
+    /** Whether new signups require manager approval before activation */
+    signup_requires_approval: boolean
+    /** Where to redirect after login: 'auto' = role-based default, or a specific path */
+    redirect_after_login: 'auto' | string
+    /** Default role for self-signup users */
+    signup_default_role: 'customer' | 'support_agent'
+    /** Custom login button text (defaults to "تسجيل الدخول") */
+    login_button_text?: string | null
+    /** Custom signup button text (defaults to "إنشاء حساب") */
+    signup_button_text?: string | null
+
+    // ─── Phone OTP Settings ───────────────────────────────────
+    /** OTP delivery method: 'whatsapp' uses tenant's WhatsApp channel, 'sms' uses Supabase SMS, 'both' tries WhatsApp first then falls back to SMS */
+    otp_method: 'whatsapp' | 'sms' | 'both'
+    /** WhatsApp template name for OTP delivery (must be Meta-approved AUTHENTICATION category) */
+    otp_whatsapp_template_name?: string | null
+    /** WhatsApp template language code (default: 'ar') */
+    otp_whatsapp_template_language?: string | null
+    /** OTP code expiry in seconds (default: 300 = 5 minutes) */
+    otp_expiry_seconds: number
+    /** Maximum OTP verification attempts before code is invalidated (default: 5) */
+    otp_max_attempts: number
+    /** Cooldown in seconds before a new OTP can be sent to the same phone (default: 60) */
+    otp_cooldown_seconds: number
+    /** SMS provider: 'supabase' uses Supabase built-in phone auth, 'twilio_direct' calls Twilio API directly */
+    sms_provider: 'supabase' | 'twilio_direct'
+
+    // ─── Session / Remember Me Settings ─────────────────────
+    /** Whether to show "Remember Me" checkbox on login forms */
+    remember_me_enabled: boolean
+    /** Session duration in hours when "Remember Me" is checked (default: 168 = 7 days) */
+    remember_me_hours: number
+    /** Default session duration in hours when "Remember Me" is NOT checked (default: 24) */
+    default_session_hours: number
+
+    // ─── Visual Style Overrides ──────────────────────────
+    /** Auth UI visual customization settings */
+    auth_style?: Partial<AuthStyleSettings>
+}
+
+export const AUTH_SETTINGS_DEFAULTS: AuthSettings = {
+    allow_login: true,
+    allow_signup: false,
+    login_methods: ['email'],
+    phone_country_codes: ['+966', '+967', '+971'],
+    signup_requires_approval: false,
+    redirect_after_login: 'auto',
+    signup_default_role: 'customer',
+    login_button_text: null,
+    signup_button_text: null,
+    // Phone OTP defaults
+    otp_method: 'whatsapp',
+    otp_whatsapp_template_name: null,
+    otp_whatsapp_template_language: null,
+    otp_expiry_seconds: 300,
+    otp_max_attempts: 5,
+    otp_cooldown_seconds: 60,
+    sms_provider: 'supabase',
+    // Session / Remember Me defaults
+    remember_me_enabled: true,
+    remember_me_hours: 168,
+    default_session_hours: 24,
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Landing Page Config
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -436,6 +603,7 @@ export interface LandingPageConfig {
     header_settings?: HeaderSettings
     footer_settings?: FooterSettings
     banner_settings?: BannerSettings
+    auth_settings?: AuthSettings
 }
 
 export type SectionType =

@@ -13,7 +13,8 @@ import { useTenant, useTenantBranding } from '@/lib/tenant-context'
 import { useBranding } from '@/lib/branding/branding-context'
 import { useToast } from '@/app/providers'
 import { formatLockoutTime } from '@/lib/security/account-lockout'
-import { getDefaultPathForRole } from '@/lib/auth/route-config'
+import { getTenantAwareDefaultPath } from '@/lib/auth/route-config'
+import { useTenantSlug } from '@/lib/hooks/use-tenant-slug'
 import { cn } from '@/lib/utils'
 
 export default function LoginPage() {
@@ -37,6 +38,7 @@ export default function LoginPage() {
   const { companyName, primaryColor } = useTenantBranding()
   const { branding } = useBranding()
   const { showToast } = useToast()
+  const { tenantSlug } = useTenantSlug()
 
   // ✅ AUTH GUARD: Redirect authenticated users away from login page
   useEffect(() => {
@@ -44,11 +46,11 @@ export default function LoginPage() {
       setIsRedirecting(true)
       const userRole = user.role
       const redirectTo = !searchParams.get('returnUrl') && userRole
-        ? getDefaultPathForRole(userRole)
+        ? getTenantAwareDefaultPath(userRole, tenantSlug)
         : returnUrl
       router.replace(redirectTo)
     }
-  }, [user, authLoading, isRedirecting, router, returnUrl, searchParams])
+  }, [user, authLoading, isRedirecting, router, returnUrl, searchParams, tenantSlug])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,7 +107,7 @@ export default function LoginPage() {
 
         // Only use role-based redirect if no specific returnUrl was provided
         const redirectTo = !searchParams.get('returnUrl') && userRole
-          ? getDefaultPathForRole(userRole)
+          ? getTenantAwareDefaultPath(userRole, tenantSlug)
           : returnUrl
 
         // ✅ FIX: Use router.refresh() to sync session cookies before navigation

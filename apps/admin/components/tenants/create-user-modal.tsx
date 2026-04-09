@@ -45,6 +45,7 @@ const assignUserSchema = z.object({
     auth_user_id: z.string().uuid("يجب أن يكون معرفاً صالحاً"),
     email: z.string().email("البريد الإلكتروني غير صالح"),
     full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").optional(),
+    phone: z.string().max(20, "رقم الهاتف طويل جداً").optional().nullable(),
     role: z.enum(["customer", "support_agent", "support_manager"]),
     team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
     avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
@@ -63,6 +64,7 @@ const assignUserSchema = z.object({
 const createNewUserSchema = z.object({
     email: z.string().email("البريد الإلكتروني غير صالح"),
     full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل"),
+    phone: z.string().max(20, "رقم الهاتف طويل جداً").optional().nullable(),
     role: z.enum(["customer", "support_agent", "support_manager"]),
     team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
     password: z.string().min(8, "يجب أن تكون كلمة المرور 8 أحرف على الأقل").optional().or(z.literal("")),
@@ -114,6 +116,7 @@ export function CreateUserModal({
         defaultValues: {
             email: "",
             full_name: "",
+            phone: null,
             role: "customer",
             team_id: null,
             password: "",
@@ -129,6 +132,7 @@ export function CreateUserModal({
             auth_user_id: "",
             email: "",
             full_name: "",
+            phone: null,
             role: "customer",
             team_id: null,
             avatar_url: null,
@@ -253,6 +257,7 @@ export function CreateUserModal({
                 body: JSON.stringify({
                     email: values.email,
                     full_name: values.full_name,
+                    phone: values.phone || null,
                     role: values.role,
                     team_id: values.team_id,
                     password: values.password || undefined,
@@ -370,6 +375,25 @@ export function CreateUserModal({
                                             <FormLabel>الاسم الكامل *</FormLabel>
                                             <FormControl>
                                                 <Input placeholder="محمد أحمد" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={createForm.control}
+                                    name="phone"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>رقم الهاتف (اختياري)</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    placeholder="+966512345678"
+                                                    {...field}
+                                                    value={field.value || ""}
+                                                    dir="ltr"
+                                                />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -568,6 +592,25 @@ export function CreateUserModal({
                                             <FormLabel>الاسم الكامل (اختياري)</FormLabel>
                                             <FormControl>
                                                 <Input placeholder="محمد أحمد" {...field} value={field.value || ""} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={assignForm.control}
+                                    name="phone"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>رقم الهاتف (اختياري)</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    placeholder="+966512345678"
+                                                    {...field}
+                                                    value={field.value || ""}
+                                                    dir="ltr"
+                                                />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

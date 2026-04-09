@@ -8,6 +8,7 @@
 // Styles
 export { 
     landingStyles, 
+    authStyles,
     generateCssVariables, 
     generateThemeStyles,
     getSectionStyles,
@@ -55,6 +56,12 @@ export { LandingProvider, useLandingContext, extractTheme } from './context'
 export { LandingHeader } from './LandingHeader'
 export { LandingFooter } from './LandingFooter'
 export { LandingBanner } from './LandingBanner'
+
+// Auth Components (Tenant Landing Page Login/Signup)
+export { LandingAuthModal } from './LandingAuthModal'
+export { EmailLoginForm } from './EmailLoginForm'
+export { EmailSignupForm } from './EmailSignupForm'
+export { PhoneOtpForm } from './PhoneOtpForm'
 
 // Image Optimization
 export { OptimizedImage, generateSrcSet, getOptimalImageSize } from './OptimizedImage'

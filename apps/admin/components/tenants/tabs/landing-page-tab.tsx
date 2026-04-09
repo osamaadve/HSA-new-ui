@@ -28,10 +28,11 @@ import { ThemeSettingsSection } from './landing-page/theme-settings'
 import { HeaderSettingsSection } from './landing-page/header-settings'
 import { FooterSettingsSection } from './landing-page/footer-settings'
 import { BannerSettingsEditor } from './landing-page/banner-settings'
+import { AuthSettingsEditor } from './landing-page/auth-settings'
 import { VersionHistory } from './landing-page/version-history'
 import { ExportImport } from './landing-page/export-import'
 import { CustomDomainSettings } from './landing-page/custom-domain-settings'
-import type { BannerSettings } from '@/lib/types/landing-page'
+import type { BannerSettings, AuthSettings } from '@/lib/types/landing-page'
 
 interface Props {
     tenant: {
@@ -435,7 +436,7 @@ export function LandingPageTab({ tenant }: Props) {
                 <div className={`overflow-y-auto min-w-0 ${showPreview ? 'w-1/2 lg:w-[45%]' : 'w-full'}`}>
                     <Form {...form}>
                         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-                            <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
+                            <TabsList className="inline-flex h-10 w-full justify-start overflow-x-auto">
                                 <TabsTrigger value="branding">العلامة</TabsTrigger>
                                 <TabsTrigger value="theme">المظهر</TabsTrigger>
                                 <TabsTrigger value="header">الترويسة</TabsTrigger>
@@ -444,6 +445,7 @@ export function LandingPageTab({ tenant }: Props) {
                                 <TabsTrigger value="sections">الأقسام</TabsTrigger>
                                 <TabsTrigger value="cta">CTA</TabsTrigger>
                                 <TabsTrigger value="seo">SEO</TabsTrigger>
+                                <TabsTrigger value="auth">تسجيل الدخول</TabsTrigger>
                             </TabsList>
 
                             <TabsContent value="branding" className="space-y-6 mt-4">
@@ -486,6 +488,21 @@ export function LandingPageTab({ tenant }: Props) {
                                         setHasChanges(true)
                                         notifyPreview()
                                     }}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="auth" className="space-y-6 mt-4">
+                                <AuthSettingsEditor
+                                    settings={form.watch('auth_settings') || {}}
+                                    onChange={(settings: AuthSettings) => {
+                                        form.setValue('auth_settings', settings)
+                                        setHasChanges(true)
+                                        notifyPreview()
+                                    }}
+                                    tenantId={tenant.id}
+                                    onPreviewScroll={(target, selector) => previewRef.current?.scrollToSection(target, selector)}
+                                    onOpenAuthModal={(tab) => previewRef.current?.openAuthModal(tab)}
+                                    onCloseAuthModal={() => previewRef.current?.closeAuthModal()}
                                 />
                             </TabsContent>
 

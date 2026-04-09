@@ -19,6 +19,8 @@ interface PreviewPanelProps {
 
 export interface PreviewPanelHandle {
     scrollToSection: (target?: string, selector?: string) => void
+    openAuthModal: (tab?: 'login' | 'signup') => void
+    closeAuthModal: () => void
 }
 
 const DEVICE_SIZES = {
@@ -66,7 +68,31 @@ export const PreviewPanel = forwardRef<PreviewPanelHandle, PreviewPanelProps>(fu
         }
     }, [])
 
-    useImperativeHandle(ref, () => ({ scrollToSection }), [scrollToSection])
+    const openAuthModal = useCallback((tab?: 'login' | 'signup') => {
+        if (!iframeRef.current?.contentWindow || !iframeReady.current) return
+        try {
+            iframeRef.current.contentWindow.postMessage(
+                { type: 'LANDING_PAGE_OPEN_AUTH_MODAL', payload: { tab: tab || 'login' } },
+                window.location.origin
+            )
+        } catch {
+            // Silently fail
+        }
+    }, [])
+
+    const closeAuthModal = useCallback(() => {
+        if (!iframeRef.current?.contentWindow || !iframeReady.current) return
+        try {
+            iframeRef.current.contentWindow.postMessage(
+                { type: 'LANDING_PAGE_CLOSE_AUTH_MODAL' },
+                window.location.origin
+            )
+        } catch {
+            // Silently fail
+        }
+    }, [])
+
+    useImperativeHandle(ref, () => ({ scrollToSection, openAuthModal, closeAuthModal }), [scrollToSection, openAuthModal, closeAuthModal])
 
     // Live preview: send data to iframe via postMessage when liveData changes (§7.1)
     useEffect(() => {

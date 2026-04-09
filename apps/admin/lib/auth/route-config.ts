@@ -439,3 +439,71 @@ export function getUnauthorizedRedirect(role: UserRole | string): string {
   // Always redirect to the user's role-appropriate default page
   return getDefaultPathForRole(role)
 }
+
+// =====================================================
+// TENANT-SCOPED PATH UTILITIES
+// =====================================================
+
+/**
+ * Parse a tenant-scoped path like /{tenantSlug}/manager-dashboard
+ * Returns { tenantSlug, cleanPath } if the path matches a tenant-scoped pattern,
+ * or null if it's a regular (non-tenant-scoped) path.
+ * 
+ * Examples:
+ *   /acmecorp/manager-dashboard → { tenantSlug: 'acmecorp', cleanPath: '/manager-dashboard' }
+ *   /acmecorp/my-tickets/new    → { tenantSlug: 'acmecorp', cleanPath: '/my-tickets/new' }
+ *   /acmecorp/login             → { tenantSlug: 'acmecorp', cleanPath: '/login' }
+ *   /manager-dashboard          → null (no tenant prefix)
+ *   /acmecorp                   → null (single segment = landing page, handled separately)
+ */
+export function parseTenantScopedPath(pathname: string): { tenantSlug: string; cleanPath: string } | null {
+  const segments = pathname.split('/').filter(Boolean)
+  
+  // Need at least 2 segments: /{tenantSlug}/{something}
+  if (segments.length < 2) return null
+  
+  const possibleSlug = segments[0]
+  const restPath = '/' + segments.slice(1).join('/')
+  
+  // The slug must NOT be a known route prefix (otherwise /dashboard/sub would wrongly match)
+  if (knownRoutePrefixes.has(`/${possibleSlug}`)) return null
+  
+  // The slug must not look like a file or system path
+  if (possibleSlug.includes('.') || possibleSlug.startsWith('_') || possibleSlug.startsWith('api')) return null
+  
+  // Skip common system paths
+  const systemPaths = ['error', 'tenant-not-found', 'suspended', 'public', 'favicon', 'landing']
+  if (systemPaths.includes(possibleSlug)) return null
+  
+  // The rest path must start with a known route OR be a public auth page
+  const isKnownRoute = knownRoutePrefixes.has(restPath) || 
+    Array.from(knownRoutePrefixes).some(prefix => restPath.startsWith(prefix + '/'))
+  const isAuthPage = ['/login', '/signup', '/register', '/forgot-password'].some(
+    p => restPath === p || restPath.startsWith(p + '/')
+  )
+  
+  if (!isKnownRoute && !isAuthPage) return null
+  
+  return { tenantSlug: possibleSlug, cleanPath: restPath }
+}
+
+/**
+ * Generate a tenant-aware path.
+ * - If tenantSlug is provided and NOT on a custom domain: prepends /{tenantSlug}
+ * - If on a custom domain (no slug needed): returns the path as-is
+ * 
+ * @param path - The base path (e.g., '/manager-dashboard')
+ * @param tenantSlug - The tenant slug (e.g., 'acmecorp'), or null if on custom domain
+ */
+export function getTenantAwarePath(path: string, tenantSlug: string | null): string {
+  if (!tenantSlug) return path
+  return `/${tenantSlug}${path}`
+}
+
+/**
+ * Get the default redirect path for a role, with tenant prefix if applicable.
+ */
+export function getTenantAwareDefaultPath(role: UserRole | string, tenantSlug: string | null): string {
+  const basePath = getDefaultPathForRole(role)
+  return getTenantAwarePath(basePath, tenantSlug)
+}

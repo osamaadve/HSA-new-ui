@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react'
 import { Menu, X, Phone, Mail, Sun, Moon } from 'lucide-react'
 import type { LandingHeaderProps } from './types'
-import type { HeaderSettings, NavItem, SocialLink, LandingPageSection } from '@/lib/types/landing-page'
+import type { HeaderSettings, NavItem, SocialLink, LandingPageSection, AuthSettings, AuthStyleSettings } from '@/lib/types/landing-page'
+import { AUTH_SETTINGS_DEFAULTS, AUTH_STYLE_DEFAULTS } from '@/lib/types/landing-page'
 import { useFocusTrap } from './useFocusTrap'
 import { useLanguage, interpolate, type Language } from './i18n'
 import { useScrollPosition } from './utils'
 import { SocialBrandIcon } from './landing-icons'
+import { LogIn, UserPlus } from 'lucide-react'
 
 
 const HEIGHT_MAP = {
@@ -34,13 +36,14 @@ function getSectionTypeLabels(t: ReturnType<typeof useLanguage>['t']): Record<st
 
 interface LandingHeaderExtendedProps extends LandingHeaderProps {
     sections?: LandingPageSection[]
+    onAuthClick?: (tab: 'login' | 'signup') => void
 }
 
 /**
  * Landing Page Header Component
  * Customizable navbar with logo, navigation, social links, and CTA
  */
-export function LandingHeader({ config, theme, tenantSlug, sections = [], isDarkMode: propIsDarkMode, onToggleDarkMode }: LandingHeaderExtendedProps & { isDarkMode?: boolean; onToggleDarkMode?: () => void }) {
+export function LandingHeader({ config, theme, tenantSlug, sections = [], isDarkMode: propIsDarkMode, onToggleDarkMode, onAuthClick }: LandingHeaderExtendedProps & { isDarkMode?: boolean; onToggleDarkMode?: () => void }) {
     const { primary, secondary, primaryRgb } = theme
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
     const scrollY = useScrollPosition()
@@ -252,6 +255,43 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
         )
     }
 
+    // Auth settings for login/signup buttons
+    const authSettings: AuthSettings = {
+        ...AUTH_SETTINGS_DEFAULTS,
+        ...(config.auth_settings || {})
+    }
+    const authStyle: AuthStyleSettings = {
+        ...AUTH_STYLE_DEFAULTS,
+        ...(authSettings.auth_style || {})
+    }
+    const showAuthButtons = authSettings.allow_login && onAuthClick
+
+    const renderAuthButtons = () => {
+        if (!showAuthButtons) return null
+        const loginCls = `lp-auth-hdr-btn lp-auth-hdr-${authStyle.header_login_style}`
+        const signupCls = `lp-auth-hdr-btn lp-auth-hdr-${authStyle.header_signup_style}`
+        return (
+            <div className="hidden md:flex items-center gap-2">
+                <button
+                    onClick={() => onAuthClick('login')}
+                    className={loginCls}
+                >
+                    <LogIn className="h-4 w-4" />
+                    {authSettings.login_button_text || t.login || 'تسجيل الدخول'}
+                </button>
+                {authSettings.allow_signup && (
+                    <button
+                        onClick={() => onAuthClick('signup')}
+                        className={signupCls}
+                    >
+                        <UserPlus className="h-4 w-4" />
+                        {authSettings.signup_button_text || t.signup || 'إنشاء حساب'}
+                    </button>
+                )}
+            </div>
+        )
+    }
+
     const renderCta = () => {
         if (!showCta || !config.cta_enabled || !config.cta_text) return null
         return (
@@ -356,6 +396,30 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         </div>
                     )}
                     
+                    {/* Auth Buttons (Mobile) */}
+                    {showAuthButtons && (
+                        <div className="p-4 border-t border-border-subtle space-y-2">
+                            <button
+                                onClick={() => { setIsMobileMenuOpen(false); onAuthClick!('login') }}
+                                className={`lp-auth-hdr-btn lp-auth-hdr-${authStyle.header_login_style}`}
+                                style={{ width: '100%', justifyContent: 'center' }}
+                            >
+                                <LogIn className="h-4 w-4" />
+                                {authSettings.login_button_text || t.login}
+                            </button>
+                            {authSettings.allow_signup && (
+                                <button
+                                    onClick={() => { setIsMobileMenuOpen(false); onAuthClick!('signup') }}
+                                    className={`lp-auth-hdr-btn lp-auth-hdr-${authStyle.header_signup_style}`}
+                                    style={{ width: '100%', justifyContent: 'center' }}
+                                >
+                                    <UserPlus className="h-4 w-4" />
+                                    {authSettings.signup_button_text || t.signup}
+                                </button>
+                            )}
+                        </div>
+                    )}
+
                     {/* CTA Button */}
                     {showCta && config.cta_enabled && config.cta_text && (
                         <div className="p-4 border-t border-border-subtle">
@@ -403,6 +467,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         <div className="flex-1 flex items-center justify-end gap-4">
                             {renderThemeToggle()}
                             {renderLanguageSelector()}
+                            {renderAuthButtons()}
                             {renderCta()}
                             {renderMobileMenuButton()}
                         </div>
@@ -419,6 +484,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                         <div className="flex items-center gap-4">
                             {renderThemeToggle()}
                             {renderLanguageSelector()}
+                            {renderAuthButtons()}
                             {renderCta()}
                             {renderLogo()}
                             {renderMobileMenuButton()}
@@ -438,6 +504,7 @@ export function LandingHeader({ config, theme, tenantSlug, sections = [], isDark
                             {renderSocialLinks()}
                             {renderThemeToggle()}
                             {renderLanguageSelector()}
+                            {renderAuthButtons()}
                             {renderCta()}
                             {renderMobileMenuButton()}
                         </div>

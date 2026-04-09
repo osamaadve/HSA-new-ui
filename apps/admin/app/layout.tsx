@@ -34,6 +34,7 @@ export default function RootLayout({
   const headersList = headers()
   const tenantId = headersList.get('x-tenant-id')
   const tenantName = headersList.get('x-tenant-name')
+  const tenantSlug = headersList.get('x-tenant-slug')
   const tenantSchema = headersList.get('x-tenant-schema')
   const tenantMode = headersList.get('x-tenant-mode')
   const tenantTier = headersList.get('x-tenant-tier')
@@ -45,6 +46,7 @@ export default function RootLayout({
   const tenantData = tenantId ? {
     id: tenantId,
     name: tenantName ? decodeURIComponent(tenantName) : '',
+    slug: tenantSlug || '',
     schema_name: tenantSchema || '',
     mode: tenantMode as 'single' | 'multi' || 'single',
     subscription_tier: tenantTier || 'basic',

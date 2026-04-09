@@ -15,6 +15,7 @@ const createUserSchema = z.object({
     errorMap: () => ({ message: 'Role must be customer, support_agent, or support_manager' })
   }).default('customer'),
   team_id: z.string().uuid('Invalid team ID').optional().nullable(),
+  phone: z.string().max(20, 'Phone number too long').optional().nullable(),
   avatar_url: z.string().url('Invalid avatar URL').optional().nullable(),
   is_active: z.boolean().default(true),
   // New fields for creating new users
@@ -233,6 +234,7 @@ export const POST = withPermissionCheck(
       auth_user_id: authUserId,
       email: validated.email,
       full_name: validated.full_name || '',
+      phone: validated.phone || null,
       role: validated.role,
       team_id: validated.team_id || null,
       avatar_url: validated.avatar_url || null,
@@ -276,13 +278,14 @@ export const POST = withPermissionCheck(
     }
     
     // NEW: If user was created with a team_id, also add to team_members junction table
-    if (data?.success && validated.team_id) {
+    // Only for agent/manager roles — customers don't belong in team_members
+    const isTeamRole = validated.role === 'support_agent' || validated.role === 'support_manager'
+    if (data?.success && validated.team_id && isTeamRole) {
       const { data: addResult, error: addError } = await supabase.rpc('admin_add_team_member', {
         tenant_id_param: tenantId,
         team_id_param: validated.team_id,
         user_id_param: data.user?.id,
-        role_in_team_param: validated.role === 'support_manager' ? 'manager' : 
-                           validated.role === 'support_agent' ? 'agent' : 'member'
+        role_in_team_param: validated.role === 'support_manager' ? 'manager' : 'agent'
       })
 
       if (addError) {
@@ -291,7 +294,8 @@ export const POST = withPermissionCheck(
       } else if (addResult?.success) {
         console.log('✅ User added to team_members junction table:', {
           user_id: data.user?.id,
-          team_id: validated.team_id
+          team_id: validated.team_id,
+          role_in_team: validated.role === 'support_manager' ? 'manager' : 'agent'
         })
       }
     }

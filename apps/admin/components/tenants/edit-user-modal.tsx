@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Loader2, Eye, EyeOff } from "lucide-react"
+import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -40,13 +41,20 @@ import { DistrictSelect } from "./district-select"
 const formSchema = z.object({
     email: z.string().email("البريد الإلكتروني غير صالح").optional(),
     full_name: z.string().min(2, "يجب أن يكون الاسم حرفين على الأقل").optional(),
-    role: z.enum(["customer", "support_agent", "support_manager", "system_admin"]).optional(),
+    phone: z.string().max(20, "رقم الهاتف طويل جداً").nullable().optional(),
+    role: z.enum(["customer", "support_agent", "support_manager"]).optional(),
     team_id: z.string().uuid("يجب أن يكون معرفاً صالحاً").optional().nullable(),
     avatar_url: z.string().url("يجب أن يكون رابطاً صالحاً").optional().nullable(),
     is_active: z.boolean().optional(),
-    password: z.string().min(6, "يجب أن تكون كلمة المرور 6 أحرف على الأقل").optional().or(z.literal('')),
+    password: z.string().min(8, "يجب أن تكون كلمة المرور 8 أحرف على الأقل").optional().or(z.literal('')),
     district_id: z.string().uuid().optional().nullable(),
-})
+}).refine(
+    (data) => data.role !== "support_agent" || (data.team_id && data.team_id.length > 0),
+    {
+        message: "يجب تعيين الوكيل إلى فريق",
+        path: ["team_id"],
+    }
+)
 
 interface EditUserModalProps {
     tenant: Tenant
@@ -67,11 +75,17 @@ export function EditUserModal({
     const [loading, setLoading] = useState(false)
     const [showPassword, setShowPassword] = useState(false)
 
+    // Teams search
+    const [teams, setTeams] = useState<ComboboxOption[]>([])
+    const [teamsLoading, setTeamsLoading] = useState(false)
+    const [teamQuery, setTeamQuery] = useState("")
+
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             email: "",
             full_name: "",
+            phone: null,
             role: "customer",
             team_id: null,
             avatar_url: null,
@@ -81,13 +95,62 @@ export function EditUserModal({
         },
     })
 
+    // Search teams by name
+    const searchTeams = async (query: string) => {
+        try {
+            setTeamsLoading(true)
+            const params = new URLSearchParams({ limit: '20' })
+            if (query) {
+                params.set('search', query)
+            }
+
+            const response = await fetch(
+                `/api/admin/tenants/${tenant.id}/teams?${params}`
+            )
+            if (!response.ok) throw new Error("Failed to search teams")
+
+            const data = await response.json()
+            if (data.success && data.teams) {
+                setTeams(
+                    data.teams.map((team: { id: string; name: string; description?: string }) => ({
+                        value: team.id,
+                        label: team.name,
+                        subtitle: team.description || undefined
+                    }))
+                )
+            }
+        } catch (error) {
+            console.error("Error searching teams:", error)
+        } finally {
+            setTeamsLoading(false)
+        }
+    }
+
+    // Debounce team search
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (teamQuery) {
+                searchTeams(teamQuery)
+            }
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [teamQuery])
+
+    // Load initial teams when modal opens
+    useEffect(() => {
+        if (open) {
+            searchTeams("")
+        }
+    }, [open])
+
     // Update form when user changes
     useEffect(() => {
         if (user && open) {
             form.reset({
                 email: user.email || "",
                 full_name: user.full_name || "",
-                role: user.role,
+                phone: user.phone || null,
+                role: user.role as "customer" | "support_agent" | "support_manager",
                 team_id: user.team_id || null,
                 avatar_url: user.avatar_url || null,
                 is_active: user.status === 'active' || user.is_active === true,
@@ -107,6 +170,7 @@ export function EditUserModal({
             const updates: Record<string, unknown> = {}
             if (values.email && values.email !== user.email) updates.email = values.email
             if (values.full_name && values.full_name !== user.full_name) updates.full_name = values.full_name
+            if ((values.phone || null) !== (user.phone || null)) updates.phone = values.phone || null
             if (values.role && values.role !== user.role) updates.role = values.role
             if (values.team_id !== user.team_id) updates.team_id = values.team_id
             if (values.avatar_url !== user.avatar_url) updates.avatar_url = values.avatar_url
@@ -157,7 +221,7 @@ export function EditUserModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>تعديل المستخدم</DialogTitle>
                     <DialogDescription>
@@ -197,11 +261,36 @@ export function EditUserModal({
 
                         <FormField
                             control={form.control}
+                            name="phone"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>رقم الهاتف (اختياري)</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            placeholder="+966512345678"
+                                            {...field}
+                                            value={field.value || ""}
+                                            dir="ltr"
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
                             name="role"
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>الدور</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={(val) => {
+                                        field.onChange(val)
+                                        // Auto-clear team when switching to customer
+                                        if (val === "customer") {
+                                            form.setValue("team_id", null)
+                                        }
+                                    }} value={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="اختر الدور" />
@@ -222,22 +311,36 @@ export function EditUserModal({
                             <FormField
                                 control={form.control}
                                 name="team_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>معرف الفريق (اختياري)</FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                placeholder="معرف الفريق"
-                                                {...field}
-                                                value={field.value || ""}
-                                            />
-                                        </FormControl>
-                                        <FormDescription>
-                                            اتركه فارغاً لإزالة تعيين الفريق
-                                        </FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
+                                render={({ field }) => {
+                                    const selectedRole = form.watch("role")
+                                    const isAgentRole = selectedRole === "support_agent"
+
+                                    return (
+                                        <FormItem>
+                                            <FormLabel>
+                                                الفريق {isAgentRole ? "*" : "(اختياري)"}
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Combobox
+                                                    options={teams}
+                                                    value={field.value || ""}
+                                                    onValueChange={field.onChange}
+                                                    onSearch={setTeamQuery}
+                                                    placeholder="اختر الفريق..."
+                                                    searchPlaceholder="ابحث عن الفرق..."
+                                                    emptyText="لا توجد فرق"
+                                                    loading={teamsLoading}
+                                                />
+                                            </FormControl>
+                                            {isAgentRole && (
+                                                <FormDescription className="text-warning">
+                                                    يجب تعيين الوكيل إلى فريق
+                                                </FormDescription>
+                                            )}
+                                            <FormMessage />
+                                        </FormItem>
+                                    )
+                                }}
                             />
                         )}
 

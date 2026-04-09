@@ -9,6 +9,8 @@ import { BookOpen, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useBranding } from '@/lib/branding/branding-context'
+import { useTenantSlug } from '@/lib/hooks/use-tenant-slug'
+import { TenantBrandingOverride } from '@/lib/branding/tenant-branding-override'
 import { UserMenu } from '@/components/auth/user-menu'
 import { Badge } from '@/components/ui/badge'
 import { NotificationBell } from '@/components/realtime/notification-bell'
@@ -23,6 +25,7 @@ export function AgentShell({ children }: AgentShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [showKbSearch, setShowKbSearch] = useState(false)
   const { branding } = useBranding()
+  const { tenantSlug } = useTenantSlug()
 
   const navigation = supportAgentNavigation
 
@@ -30,6 +33,7 @@ export function AgentShell({ children }: AgentShellProps) {
     <div className={`flex min-h-screen bg-background text-foreground ${
       branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
     }`}>
+      <TenantBrandingOverride />
       {branding.default_direction === 'rtl' ? (
         // RTL: Main content first, sidebar second (reversed by flex-row-reverse)
         <>
@@ -37,7 +41,7 @@ export function AgentShell({ children }: AgentShellProps) {
             <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden ${
               branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
             }`}>
-              <MobileSidebar items={navigation} activeHref={pathname} />
+              <MobileSidebar items={navigation} activeHref={pathname} tenantSlug={tenantSlug} />
               <div className={branding.default_direction === 'rtl' ? 'text-end' : 'text-start'}>
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>
@@ -63,6 +67,7 @@ export function AgentShell({ children }: AgentShellProps) {
             activeHref={pathname}
             isCollapsed={isSidebarCollapsed}
             onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            tenantSlug={tenantSlug}
           />
         </>
       ) : (
@@ -73,10 +78,11 @@ export function AgentShell({ children }: AgentShellProps) {
             activeHref={pathname}
             isCollapsed={isSidebarCollapsed}
             onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            tenantSlug={tenantSlug}
           />
           <div className="flex flex-1 flex-col">
             <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
-              <MobileSidebar items={navigation} activeHref={pathname} />
+              <MobileSidebar items={navigation} activeHref={pathname} tenantSlug={tenantSlug} />
               <div className="text-start">
                 <p className="text-sm font-semibold">{branding.platform_name}</p>
                 <p className="text-xs text-muted-foreground">{branding.tagline}</p>

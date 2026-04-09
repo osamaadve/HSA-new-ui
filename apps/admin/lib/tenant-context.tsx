@@ -6,6 +6,7 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 export interface TenantData {
   id: string
   name: string
+  slug?: string
   schema_name: string
   mode: 'single' | 'multi'
   subscription_tier: string

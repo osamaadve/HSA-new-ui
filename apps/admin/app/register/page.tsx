@@ -11,6 +11,7 @@ import { useTenantBranding } from '@/lib/tenant-context'
 import { useToast } from '@/app/providers'
 import { cn } from '@/lib/utils'
 import { useBranding } from '@/lib/branding/branding-context'
+import { useTenantSlug, tenantHref } from '@/lib/hooks/use-tenant-slug'
 
 interface InvitationInfo {
   valid: boolean
@@ -40,6 +41,7 @@ export default function RegisterPage() {
   const { branding } = useBranding()
   const { companyName, primaryColor } = useTenantBranding()
   const { showToast } = useToast()
+  const { tenantSlug } = useTenantSlug()
 
   // Validate invitation code on mount
   useEffect(() => {
@@ -141,10 +143,10 @@ export default function RegisterPage() {
         // ✅ AUTO-LOGIN: If session returned, set it and redirect to dashboard
         if (result.autoLogin && result.session) {
           // Session will be set automatically by Supabase auth state change
-          router.push('/dashboard?welcome=true')
+          router.push(tenantHref('/dashboard?welcome=true', tenantSlug))
         } else {
           // Redirect to login if auto-login failed
-          router.push(`/login?message=registration_success&email=${encodeURIComponent(email)}`)
+          router.push(tenantHref(`/login?message=registration_success&email=${encodeURIComponent(email)}`, tenantSlug))
         }
       } else {
         showToast(result.error || 'An error occurred during registration', 'error')

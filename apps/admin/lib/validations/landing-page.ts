@@ -32,6 +32,7 @@ export const landingPageConfigSchema = z.object({
     header_settings: z.lazy(() => headerSettingsSchema).optional(),
     footer_settings: z.lazy(() => footerSettingsSchema).optional(),
     banner_settings: z.lazy(() => bannerSettingsSchema).optional(),
+    auth_settings: z.lazy(() => authSettingsSchema).optional(),
 })
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -144,6 +145,58 @@ export const bannerSettingsSchema = z.object({
     position: z.enum(['top', 'bottom']).optional(),
     dismissible: z.boolean().optional(),
     icon: z.string().max(10).nullable().optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Auth Settings Validation Schema (Tenant Landing Page Auth)
+// ═══════════════════════════════════════════════════════════════════════
+
+export const authSettingsSchema = z.object({
+    allow_login: z.boolean().optional(),
+    allow_signup: z.boolean().optional(),
+    login_methods: z.array(z.enum(['email', 'phone'])).optional(),
+    phone_country_codes: z.array(z.string().max(10)).optional(),
+    signup_requires_approval: z.boolean().optional(),
+    redirect_after_login: z.string().max(200).optional(),
+    signup_default_role: z.enum(['customer', 'support_agent']).optional(),
+    login_button_text: z.string().max(50).nullable().optional(),
+    signup_button_text: z.string().max(50).nullable().optional(),
+    // Phone OTP
+    otp_method: z.enum(['whatsapp', 'sms', 'both']).optional(),
+    otp_whatsapp_template_name: z.string().max(100).nullable().optional(),
+    otp_whatsapp_template_language: z.string().max(10).nullable().optional(),
+    otp_expiry_seconds: z.number().int().min(60).max(600).optional(),
+    otp_max_attempts: z.number().int().min(1).max(10).optional(),
+    otp_cooldown_seconds: z.number().int().min(30).max(300).optional(),
+    sms_provider: z.enum(['supabase', 'twilio_direct']).optional(),
+    // Session / Remember Me
+    remember_me_enabled: z.boolean().optional(),
+    remember_me_hours: z.number().int().min(1).max(720).optional(),
+    default_session_hours: z.number().int().min(1).max(720).optional(),
+    // Auth Style overrides
+    auth_style: z.object({
+        modal_style: z.enum(['glass', 'solid', 'gradient', 'minimal']).optional(),
+        modal_position: z.enum(['center', 'right', 'left']).optional(),
+        modal_size: z.enum(['sm', 'md', 'lg']).optional(),
+        show_backdrop_pattern: z.boolean().optional(),
+        input_style: z.enum(['default', 'filled', 'underline', 'pill']).optional(),
+        input_radius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+        floating_labels: z.boolean().optional(),
+        show_input_icons: z.boolean().optional(),
+        button_style: z.enum(['solid', 'gradient', 'outline', 'glass']).optional(),
+        button_radius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+        button_size: z.enum(['sm', 'md', 'lg']).optional(),
+        button_shimmer: z.boolean().optional(),
+        header_login_style: z.enum(['text', 'outline', 'ghost', 'pill']).optional(),
+        header_signup_style: z.enum(['solid', 'gradient', 'pill', 'glow']).optional(),
+        modal_animation: z.enum(['fade', 'slide-up', 'scale', 'none']).optional(),
+        field_animation: z.enum(['fade', 'slide', 'none']).optional(),
+        tab_animation: z.enum(['slide', 'fade', 'none']).optional(),
+        show_logo: z.boolean().optional(),
+        show_tenant_name: z.boolean().optional(),
+        header_style: z.enum(['gradient', 'solid', 'minimal', 'none']).optional(),
+        show_header_divider: z.boolean().optional(),
+    }).optional(),
 })
 
 export const footerLinkSchema = z.object({

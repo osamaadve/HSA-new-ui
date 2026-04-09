@@ -138,6 +138,25 @@ export interface LandingTranslations {
     pageNotPublished: string
     pageNotPublishedDesc: string
     
+    // Auth
+    login: string
+    signup: string
+    phoneNumber: string
+    sendOtp: string
+    verifyOtp: string
+    otpCode: string
+    otpSending: string
+    otpVerifying: string
+    otpSentWhatsApp: string
+    otpSentSms: string
+    otpResend: string
+    otpWait: string
+    otpChangeNumber: string
+    otpInvalid: string
+    otpExpired: string
+    emailMethod: string
+    phoneMethod: string
+    
     // Misc UI
     close: string
     avatarFallback: string
@@ -276,6 +295,25 @@ export const arTranslations: LandingTranslations = {
     pageNotPublished: 'لم يتم نشر الصفحة بعد',
     pageNotPublishedDesc: 'الموقع الإلكتروني لم يتم نشرها بعد',
     
+    // Auth
+    login: 'تسجيل الدخول',
+    signup: 'إنشاء حساب',
+    phoneNumber: 'رقم الهاتف',
+    sendOtp: 'إرسال رمز التحقق',
+    verifyOtp: 'تأكيد',
+    otpCode: 'رمز التحقق',
+    otpSending: 'جاري الإرسال...',
+    otpVerifying: 'جاري التحقق...',
+    otpSentWhatsApp: 'تم إرسال الرمز عبر واتساب',
+    otpSentSms: 'تم إرسال الرمز عبر SMS',
+    otpResend: 'إعادة إرسال الرمز',
+    otpWait: 'إعادة الإرسال بعد {seconds} ثانية',
+    otpChangeNumber: 'تغيير الرقم',
+    otpInvalid: 'رمز التحقق غير صحيح',
+    otpExpired: 'انتهت صلاحية الرمز. يرجى طلب رمز جديد.',
+    emailMethod: 'البريد الإلكتروني',
+    phoneMethod: 'رقم الهاتف',
+    
     // Misc UI
     close: 'إغلاق',
     avatarFallback: '؟',
@@ -413,6 +451,25 @@ export const enTranslations: LandingTranslations = {
     pageNotFound: 'Page Not Found',
     pageNotPublished: 'Page Not Published Yet',
     pageNotPublishedDesc: 'This website has not been published yet',
+    
+    // Auth
+    login: 'Log In',
+    signup: 'Sign Up',
+    phoneNumber: 'Phone Number',
+    sendOtp: 'Send Verification Code',
+    verifyOtp: 'Verify',
+    otpCode: 'Verification Code',
+    otpSending: 'Sending...',
+    otpVerifying: 'Verifying...',
+    otpSentWhatsApp: 'Code sent via WhatsApp',
+    otpSentSms: 'Code sent via SMS',
+    otpResend: 'Resend Code',
+    otpWait: 'Resend in {seconds} seconds',
+    otpChangeNumber: 'Change Number',
+    otpInvalid: 'Invalid verification code',
+    otpExpired: 'Code expired. Please request a new one.',
+    emailMethod: 'Email',
+    phoneMethod: 'Phone',
     
     // Misc UI
     close: 'Close',

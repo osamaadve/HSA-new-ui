@@ -142,6 +142,13 @@ export function UserManagementTab({ tenant }: UserManagementTabProps) {
             ),
         },
         {
+            accessorKey: "phone",
+            header: "الهاتف",
+            cell: ({ row }) => row.original.phone || (
+                <span className="text-muted-foreground">-</span>
+            ),
+        },
+        {
             accessorKey: "role",
             header: "الدور",
             cell: ({ row }) => {

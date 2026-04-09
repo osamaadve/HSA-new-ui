@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import type { LandingPageData, LandingPageSection, BannerSettings } from '@/lib/types/landing-page'
 
 // Import section components and utilities
 import {
     landingStyles,
+    authStyles,
     generateThemeStyles,
     extractTheme,
     isSystemFont,
@@ -31,6 +32,7 @@ import {
 } from '@/components/landing/sections'
 import { generateLandingCssVariables } from '@/components/landing/sections/landing-css-injector'
 import { LanguageProvider } from '@/components/landing/sections/LanguageProvider'
+import { LandingAuthModal } from '@/components/landing/sections/LandingAuthModal'
 import type { Language } from '@/components/landing/sections/i18n'
 import type { LandingPageConfig } from '@/lib/types/landing-page'
 
@@ -471,6 +473,33 @@ export default function LandingPagePreview() {
     const { data, loading, error } = useLandingPageData(tenantSlug)
     const { isDarkMode, toggleDarkMode } = useDarkMode(data?.config, tenantSlug)
 
+    // Auth modal state
+    const [authModalOpen, setAuthModalOpen] = useState(false)
+    const [authModalTab, setAuthModalTab] = useState<'login' | 'signup'>('login')
+
+    const handleAuthClick = useCallback((tab: 'login' | 'signup') => {
+        setAuthModalTab(tab)
+        setAuthModalOpen(true)
+    }, [])
+
+    // Listen for admin panel command to open auth modal in preview
+    useEffect(() => {
+        const handleAuthMsg = (event: MessageEvent) => {
+            // Handle open/close auth modal from admin panel
+            if (event.data?.type === 'LANDING_PAGE_OPEN_AUTH_MODAL') {
+                const { tab } = event.data.payload as { tab?: 'login' | 'signup' }
+                setAuthModalTab(tab || 'login')
+                setAuthModalOpen(true)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+            if (event.data?.type === 'LANDING_PAGE_CLOSE_AUTH_MODAL') {
+                setAuthModalOpen(false)
+            }
+        }
+        window.addEventListener('message', handleAuthMsg)
+        return () => window.removeEventListener('message', handleAuthMsg)
+    }, [])
+
     // Load Google Fonts dynamically (main font + theme typography fonts)
     useGoogleFonts(data?.config)
 
@@ -516,6 +545,7 @@ export default function LandingPagePreview() {
                 }}
             >
                 <style>{landingStyles}</style>
+                <style>{authStyles}</style>
                 <style>{cssVars}</style>
                 <style>{themeStyles}</style>
                 {/* Reduced-motion: disable animations for users who prefer it (§8.7) */}
@@ -545,7 +575,16 @@ export default function LandingPagePreview() {
                 )}
 
                 {/* ═══════════════ HEADER ═══════════════ */}
-                <LandingHeader config={config} theme={theme} tenantSlug={tenantSlug} sections={sections} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} />
+                <LandingHeader config={config} theme={theme} tenantSlug={tenantSlug} sections={sections} isDarkMode={isDarkMode} onToggleDarkMode={toggleDarkMode} onAuthClick={handleAuthClick} />
+
+                {/* ═══════════════ AUTH MODAL ═══════════════ */}
+                <LandingAuthModal
+                    isOpen={authModalOpen}
+                    onClose={() => setAuthModalOpen(false)}
+                    tenantSlug={tenantSlug}
+                    config={config}
+                    initialTab={authModalTab}
+                />
 
                 {/* ═══════════════ SECTIONS ═══════════════ */}
                 <main id="main-content">

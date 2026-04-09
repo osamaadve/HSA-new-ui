@@ -6,6 +6,8 @@ import { AppSidebar, MobileSidebar } from '@/components/layout/sidebar'
 import { customerNavigation } from '@/lib/navigation'
 import { ChatWidget } from '@/components/chat/chat-widget'
 import { useBranding } from '@/lib/branding/branding-context'
+import { useTenantSlug } from '@/lib/hooks/use-tenant-slug'
+import { TenantBrandingOverride } from '@/lib/branding/tenant-branding-override'
 import { UserMenu } from '@/components/auth/user-menu'
 
 interface CustomerShellProps {
@@ -17,6 +19,7 @@ export function CustomerShell({ children }: CustomerShellProps) {
   const pathname = usePathname()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const { branding } = useBranding()
+  const { tenantSlug } = useTenantSlug()
 
   const navigation = customerNavigation
 
@@ -25,6 +28,7 @@ export function CustomerShell({ children }: CustomerShellProps) {
       <div className={`flex min-h-screen bg-background text-foreground ${
         branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
       }`}>
+        <TenantBrandingOverride />
         {branding.default_direction === 'rtl' ? (
           // RTL: Main content first, sidebar second (reversed by flex-row-reverse)
           <>
@@ -32,7 +36,7 @@ export function CustomerShell({ children }: CustomerShellProps) {
               <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden ${
                 branding.default_direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'
               }`}>
-                <MobileSidebar items={navigation} activeHref={pathname} />
+                <MobileSidebar items={navigation} activeHref={pathname} tenantSlug={tenantSlug} />
                 <div className={branding.default_direction === 'rtl' ? 'text-end' : 'text-start'}>
                   <p className="text-sm font-semibold">{branding.platform_name}</p>
                   <p className="text-xs text-muted-foreground">{branding.tagline}</p>
@@ -56,6 +60,7 @@ export function CustomerShell({ children }: CustomerShellProps) {
               activeHref={pathname}
               isCollapsed={isSidebarCollapsed}
               onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              tenantSlug={tenantSlug}
             />
           </>
         ) : (
@@ -66,10 +71,11 @@ export function CustomerShell({ children }: CustomerShellProps) {
               activeHref={pathname}
               isCollapsed={isSidebarCollapsed}
               onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              tenantSlug={tenantSlug}
             />
             <div className="flex flex-1 flex-col">
               <div className={`flex items-center justify-between border-b border-border/60 px-4 py-2 lg:hidden flex-row`}>
-                <MobileSidebar items={navigation} activeHref={pathname} />
+                <MobileSidebar items={navigation} activeHref={pathname} tenantSlug={tenantSlug} />
                 <div className="text-start">
                   <p className="text-sm font-semibold">{branding.platform_name}</p>
                   <p className="text-xs text-muted-foreground">{branding.tagline}</p>
