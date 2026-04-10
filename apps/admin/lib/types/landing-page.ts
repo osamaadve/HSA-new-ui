@@ -574,6 +574,57 @@ export const AUTH_SETTINGS_DEFAULTS: AuthSettings = {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Web Chat Widget Settings
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface WebChatSettings {
+    enabled?: boolean
+    position?: 'bottom-right' | 'bottom-left'
+    welcome_message?: string
+    placeholder_text?: string
+    offline_message?: string
+    primary_color?: string  // Override from tenant primary if set
+    icon_style?: 'bot' | 'chat' | 'headset' | 'custom'
+    icon_size?: 'sm' | 'md' | 'lg'
+    window_height?: 'compact' | 'default' | 'tall'
+    show_branding?: boolean
+    show_suggestions?: boolean
+    show_sound_toggle?: boolean
+    show_handoff_button?: boolean
+    show_ticket_button?: boolean
+    show_new_conversation_button?: boolean
+    auto_open_delay_seconds?: number | null  // null = don't auto open
+    require_name_for_visitor?: boolean
+    header_title?: string
+    header_subtitle?: string
+    border_radius?: 'none' | 'sm' | 'md' | 'lg' | 'full'
+    animation?: 'slide-up' | 'fade' | 'scale' | 'none'
+}
+
+export const WEB_CHAT_SETTINGS_DEFAULTS: WebChatSettings = {
+    enabled: false,
+    position: 'bottom-right',
+    welcome_message: 'مرحباً! كيف يمكنني مساعدتك؟',
+    placeholder_text: 'اكتب رسالتك هنا...',
+    offline_message: 'نحن غير متاحين حالياً. يرجى ترك رسالة وسنعود إليك.',
+    icon_style: 'chat',
+    icon_size: 'md',
+    window_height: 'default',
+    show_branding: true,
+    show_suggestions: true,
+    show_sound_toggle: true,
+    show_handoff_button: true,
+    show_ticket_button: true,
+    show_new_conversation_button: true,
+    auto_open_delay_seconds: null,
+    require_name_for_visitor: false,
+    header_title: 'المساعد الذكي',
+    header_subtitle: 'مدعوم بالذكاء الاصطناعي',
+    border_radius: 'lg',
+    animation: 'slide-up',
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Landing Page Config
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -604,6 +655,7 @@ export interface LandingPageConfig {
     footer_settings?: FooterSettings
     banner_settings?: BannerSettings
     auth_settings?: AuthSettings
+    web_chat_settings?: WebChatSettings
 }
 
 export type SectionType =

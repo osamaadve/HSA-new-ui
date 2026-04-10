@@ -47,10 +47,15 @@ export const POST = withSchemaContext(async (request, context) => {
           session_id,
           ticket_id,
           user_id: context.userId,
+          channel: 'web',
           stream: true, // Request streaming response
           analyze_for_ticket, // NEW: Enable ticket analysis
           context: {
+            channel: 'web',
             user_role: context.userRole,
+            platform: 'web',
+            auth_status: 'authenticated',
+            contact_tier: 'authenticated',
           },
         },
       })

@@ -14,12 +14,13 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import { MessageSquare, Loader2, Facebook, Send, Instagram, Music2 } from "lucide-react"
+import { MessageSquare, Loader2, Facebook, Send, Instagram, Music2, MessageCircle } from "lucide-react"
 import { WhatsAppConfigDialog } from "@/components/whatsapp/whatsapp-config-dialog"
 import { MessengerConfigDialog } from "@/components/messenger/messenger-config-dialog"
 import { TelegramConfigDialog } from "@/components/telegram/telegram-config-dialog"
 import { InstagramConfigDialog } from "@/components/instagram/instagram-config-dialog"
 import { TikTokConfigDialog } from "@/components/tiktok/tiktok-config-dialog"
+import { WebChatConfigDialog } from "@/components/web-chat/web-chat-config-dialog"
 
 interface IntegrationsTabProps {
     tenant: Tenant
@@ -43,7 +44,17 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
     const [telegramDialogOpen, setTelegramDialogOpen] = useState(false)
     const [instagramDialogOpen, setInstagramDialogOpen] = useState(false)
     const [tiktokDialogOpen, setTiktokDialogOpen] = useState(false)
+    const [webChatDialogOpen, setWebChatDialogOpen] = useState(false)
     const [integrations, setIntegrations] = useState<Integration[]>([
+        {
+            id: "web",
+            name: "المحادثة على الويب",
+            description: "المحادثة الذكية على صفحة الموقع الالكتروني وبوابة العملاء.",
+            icon: <MessageCircle className="h-6 w-6 text-primary" />,
+            status: "disconnected",
+            enabled: false,
+            loading: true,
+        },
         {
             id: "whatsapp",
             name: "WhatsApp Business",
@@ -231,13 +242,46 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         }
     }, [tenant.id])
 
+    // Fetch Web Chat status
+    const fetchWebChatStatus = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/manager/channel-status?tenantId=${tenant.id}`)
+            const data = await response.json()
+
+            const webChannel = Array.isArray(data)
+                ? data.find((c: { channel_type: string }) => c.channel_type === "web")
+                : null
+
+            let status: "connected" | "disconnected" | "configured" = "disconnected"
+            if (webChannel?.is_enabled) {
+                status = "connected"
+            } else if (webChannel) {
+                status = "configured"
+            }
+
+            setIntegrations(prev => prev.map(int =>
+                int.id === "web"
+                    ? { ...int, status, enabled: webChannel?.is_enabled || false, loading: false }
+                    : int
+            ))
+        } catch (error) {
+            console.error("Failed to fetch Web Chat status:", error)
+            setIntegrations(prev => prev.map(int =>
+                int.id === "web"
+                    ? { ...int, loading: false }
+                    : int
+            ))
+        }
+    }, [tenant.id])
+
     useEffect(() => {
+        fetchWebChatStatus()
         fetchWhatsAppStatus()
         fetchMessengerStatus()
         fetchTelegramStatus()
         fetchInstagramStatus()
         fetchTikTokStatus()
-    }, [fetchWhatsAppStatus, fetchMessengerStatus, fetchTelegramStatus, fetchInstagramStatus, fetchTikTokStatus])
+    }, [fetchWebChatStatus, fetchWhatsAppStatus, fetchMessengerStatus, fetchTelegramStatus, fetchInstagramStatus, fetchTikTokStatus])
 
     // Refresh status when dialog closes
     const handleWhatsAppDialogChange = (open: boolean) => {
@@ -275,6 +319,13 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
         }
     }
 
+    const handleWebChatDialogChange = (open: boolean) => {
+        setWebChatDialogOpen(open)
+        if (!open) {
+            fetchWebChatStatus()
+        }
+    }
+
     const toggleIntegration = (id: string) => {
         setIntegrations(integrations.map(int =>
             int.id === id ? { ...int, enabled: !int.enabled } : int
@@ -292,6 +343,8 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             setInstagramDialogOpen(true)
         } else if (integrationId === "tiktok") {
             setTiktokDialogOpen(true)
+        } else if (integrationId === "web") {
+            setWebChatDialogOpen(true)
         }
     }
 
@@ -390,6 +443,13 @@ export function IntegrationsTab({ tenant }: IntegrationsTabProps) {
             <TikTokConfigDialog
                 open={tiktokDialogOpen}
                 onOpenChange={handleTiktokDialogChange}
+                tenantId={tenant.id}
+            />
+
+            {/* Web Chat Config Dialog */}
+            <WebChatConfigDialog
+                open={webChatDialogOpen}
+                onOpenChange={handleWebChatDialogChange}
                 tenantId={tenant.id}
             />
         </>

@@ -33,6 +33,7 @@ export const landingPageConfigSchema = z.object({
     footer_settings: z.lazy(() => footerSettingsSchema).optional(),
     banner_settings: z.lazy(() => bannerSettingsSchema).optional(),
     auth_settings: z.lazy(() => authSettingsSchema).optional(),
+    web_chat_settings: z.lazy(() => webChatSettingsSchema).optional(),
 })
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -197,6 +198,34 @@ export const authSettingsSchema = z.object({
         header_style: z.enum(['gradient', 'solid', 'minimal', 'none']).optional(),
         show_header_divider: z.boolean().optional(),
     }).optional(),
+})
+
+// ═══════════════════════════════════════════════════════════════════════
+// Web Chat Settings Validation Schema
+// ═══════════════════════════════════════════════════════════════════════
+
+export const webChatSettingsSchema = z.object({
+    enabled: z.boolean().optional(),
+    position: z.enum(['bottom-right', 'bottom-left']).optional(),
+    welcome_message: z.string().max(500).optional(),
+    placeholder_text: z.string().max(200).optional(),
+    offline_message: z.string().max(500).optional(),
+    primary_color: hexColorSchema.nullable().optional(),
+    icon_style: z.enum(['bot', 'chat', 'headset', 'custom']).optional(),
+    icon_size: z.enum(['sm', 'md', 'lg']).optional(),
+    window_height: z.enum(['compact', 'default', 'tall']).optional(),
+    show_branding: z.boolean().optional(),
+    show_suggestions: z.boolean().optional(),
+    show_sound_toggle: z.boolean().optional(),
+    show_handoff_button: z.boolean().optional(),
+    show_ticket_button: z.boolean().optional(),
+    show_new_conversation_button: z.boolean().optional(),
+    auto_open_delay_seconds: z.number().int().min(0).max(120).nullable().optional(),
+    require_name_for_visitor: z.boolean().optional(),
+    header_title: z.string().max(100).optional(),
+    header_subtitle: z.string().max(200).optional(),
+    border_radius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+    animation: z.enum(['slide-up', 'fade', 'scale', 'none']).optional(),
 })
 
 export const footerLinkSchema = z.object({

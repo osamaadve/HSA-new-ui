@@ -28,6 +28,7 @@ import {
     GallerySection,
     PricingSection,
     CustomSection,
+    LandingChatWidget,
     type LandingTheme,
 } from '@/components/landing/sections'
 import { generateLandingCssVariables } from '@/components/landing/sections/landing-css-injector'
@@ -610,6 +611,9 @@ export default function LandingPagePreview() {
 
                 {/* ═══════════════ FOOTER ═══════════════ */}
                 <LandingFooter config={config} theme={theme} />
+
+                {/* ═══════════════ WEB CHAT WIDGET ═══════════════ */}
+                <LandingChatWidget config={config} theme={theme} tenantSlug={tenantSlug} />
 
                 {/* ═══════════════ BANNER (Bottom Position) ═══════════════ */}
                 {config.banner_settings?.enabled && config.banner_settings?.position === 'bottom' && (

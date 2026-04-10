@@ -29,10 +29,11 @@ import { HeaderSettingsSection } from './landing-page/header-settings'
 import { FooterSettingsSection } from './landing-page/footer-settings'
 import { BannerSettingsEditor } from './landing-page/banner-settings'
 import { AuthSettingsEditor } from './landing-page/auth-settings'
+import { WebChatSettingsEditor } from './landing-page/web-chat-settings'
 import { VersionHistory } from './landing-page/version-history'
 import { ExportImport } from './landing-page/export-import'
 import { CustomDomainSettings } from './landing-page/custom-domain-settings'
-import type { BannerSettings, AuthSettings } from '@/lib/types/landing-page'
+import type { BannerSettings, AuthSettings, WebChatSettings } from '@/lib/types/landing-page'
 
 interface Props {
     tenant: {
@@ -446,6 +447,7 @@ export function LandingPageTab({ tenant }: Props) {
                                 <TabsTrigger value="cta">CTA</TabsTrigger>
                                 <TabsTrigger value="seo">SEO</TabsTrigger>
                                 <TabsTrigger value="auth">تسجيل الدخول</TabsTrigger>
+                                <TabsTrigger value="chat">المحادثة</TabsTrigger>
                             </TabsList>
 
                             <TabsContent value="branding" className="space-y-6 mt-4">
@@ -503,6 +505,17 @@ export function LandingPageTab({ tenant }: Props) {
                                     onPreviewScroll={(target, selector) => previewRef.current?.scrollToSection(target, selector)}
                                     onOpenAuthModal={(tab) => previewRef.current?.openAuthModal(tab)}
                                     onCloseAuthModal={() => previewRef.current?.closeAuthModal()}
+                                />
+                            </TabsContent>
+
+                            <TabsContent value="chat" className="space-y-6 mt-4">
+                                <WebChatSettingsEditor
+                                    settings={form.watch('web_chat_settings') || {}}
+                                    onChange={(settings: WebChatSettings) => {
+                                        form.setValue('web_chat_settings', settings)
+                                        setHasChanges(true)
+                                        notifyPreview()
+                                    }}
                                 />
                             </TabsContent>
 

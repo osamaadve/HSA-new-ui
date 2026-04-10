@@ -6,7 +6,7 @@ import {
   MessageSquare, Search, RefreshCw, ChevronDown, ChevronLeft, ChevronRight,
   Clock, Bot, User, Shield, Send, X, AlertTriangle, Download, Ticket,
   // Shield kept for linked account section icon
-  Eye, PenLine, Filter, MessageCircle, Phone, Hash,
+  Eye, PenLine, Filter, MessageCircle, Phone, Hash, Globe,
   Instagram, Music2, ArrowLeft, Loader2, CheckCheck, Check,
   ThumbsUp, ThumbsDown, FileText, Wifi, WifiOff, Megaphone,
 } from 'lucide-react'
@@ -44,6 +44,7 @@ import {
 import TemplatePicker from './components/TemplatePicker'
 import type { TemplateSelectMeta } from './components/TemplatePicker'
 import MessagingWindowIndicator from './components/MessagingWindowIndicator'
+import { useTenant } from '@/lib/tenant-context'
 import WhatsAppTemplatePreview from '@/components/whatsapp/WhatsAppTemplatePreview'
 
 // =====================================================
@@ -167,6 +168,13 @@ const platformConfig: Record<string, {
     borderColor: 'border-border dark:border-foreground/70',
     label: 'تيك توك',
   },
+  web: {
+    icon: Globe,
+    color: 'text-primary',
+    bgColor: 'bg-primary/10 dark:bg-primary/30',
+    borderColor: 'border-primary/30 dark:border-primary',
+    label: 'محادثة الويب',
+  },
 }
 
 function PlatformIcon({ channel, className }: { channel: string; className?: string }) {
@@ -215,6 +223,7 @@ function AIConversationsPageContent() {
   const searchParams = useSearchParams()
   const initialSessionId = searchParams.get('session')
   const [initialSessionHandled, setInitialSessionHandled] = useState(false)
+  const { tenant } = useTenant()
   
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [loading, setLoading] = useState(true)
@@ -482,11 +491,13 @@ function AIConversationsPageContent() {
   // Load channel statuses + tags
   useEffect(() => {
     async function loadStatuses() {
+      if (!tenant?.id) return
       try {
-        const response = await fetch('/api/manager/channel-status')
+        const response = await fetch(`/api/manager/channel-status?tenantId=${tenant.id}`)
         if (response.ok) {
           const data = await response.json()
-          setChannelStatuses(data.data || [])
+          // API returns flat array of channel objects
+          setChannelStatuses(Array.isArray(data) ? data : data.data || [])
         }
       } catch { /* Non-critical */ }
     }
@@ -501,7 +512,7 @@ function AIConversationsPageContent() {
     }
     loadStatuses()
     loadTags()
-  }, [])
+  }, [tenant?.id])
 
   // Auto-open conversation from URL session parameter (e.g., from ticket detail modal link)
   useEffect(() => {
@@ -1054,8 +1065,8 @@ function AIConversationsPageContent() {
       </div>
 
       {/* Channel Status Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {(['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok'] as const).map((ch) => {
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {(['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok', 'web'] as const).map((ch) => {
           const config = platformConfig[ch]
           const status = channelStatuses.find((s) => s.channel_type === ch)
           const count = platformStats[ch] || 0

@@ -57,6 +57,9 @@ export { LandingHeader } from './LandingHeader'
 export { LandingFooter } from './LandingFooter'
 export { LandingBanner } from './LandingBanner'
 
+// Chat Widget (Web Channel for Visitors)
+export { LandingChatWidget } from './LandingChatWidget'
+
 // Auth Components (Tenant Landing Page Login/Signup)
 export { LandingAuthModal } from './LandingAuthModal'
 export { EmailLoginForm } from './EmailLoginForm'

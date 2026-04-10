@@ -35,8 +35,14 @@ export const POST = withSchemaContext(async (request, context) => {
         session_id,
         ticket_id,
         user_id: context.userId,
+        channel: 'web',
+        analyze_for_ticket: true,
         context: {
+          channel: 'web',
           user_role: context.userRole,
+          platform: 'web',
+          auth_status: 'authenticated',
+          contact_tier: 'authenticated',
         },
       },
     })
