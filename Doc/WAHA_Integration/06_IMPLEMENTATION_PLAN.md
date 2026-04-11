@@ -297,12 +297,16 @@ const delay = Math.max(800, Math.min(jitter, 5000)); // Clamp 0.8s – 5s
 - **Health Check cron:** Mock WAHA server down → verify alert triggered + auto-restart attempted
 - **Alert delivery:** Verify in-app, email, and webhook alert channels
 
-### Monitoring Dashboard Tests
+### Monitoring Dashboard Tests (Doc 12)
 
-- Verify all 15 API routes return correct data
-- Test real-time subscriptions (insert compliance_alert → toast appears)
-- Test alert acknowledge flow
-- Test warmup override (admin skips warmup)
+- Verify all 3 cross-tenant admin API routes (Level 1) return correct data
+- Verify all 16 per-tenant admin API routes (Level 2) return correct data
+- Verify all 5 manager API routes return correct data (read-only subset)
+- Test Level 1 polling (30s refresh of cross-tenant overview)
+- Test Level 2 real-time subscriptions (insert compliance_alert → toast appears)
+- Test alert acknowledge flow (admin and manager)
+- Test warmup override (admin only — requires `whatsapp_monitoring.manage`)
+- Test `isReadOnly` prop hides action buttons for manager view
 
 ---
 
@@ -313,3 +317,4 @@ const delay = Math.max(800, Math.min(jitter, 5000)); // Clamp 0.8s – 5s
 3. **Single tenant pilot** — One real tenant on WAHA, **monitoring dashboard active**, observe compliance score for 1 week
 4. **Gradual rollout** — Enable for more tenants. Monitor ban risk scores and delivery rates via dashboard. Tune warm-up schedule based on real data.
 5. **Full availability** — Make WAHA the default option for new tenants. Compliance engine enforces warm-up automatically for every new account.
+6. **Admin compliance settings** — Deploy per-tenant compliance configuration UI (`13_ADMIN_COMPLIANCE_SETTINGS.md`). Admins can customize guard thresholds, warmup phases, alert channels, and auto-remediation per tenant. ~5 developer days, can overlap with Phase 4.
