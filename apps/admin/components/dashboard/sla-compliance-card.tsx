@@ -1,0 +1,248 @@
+/**
+ * SLA Compliance Card Component
+ * 
+ * Displays SLA compliance metrics with dual progress rings
+ * for Response and Resolution SLA tracking.
+ */
+
+'use client'
+
+import { memo } from 'react'
+import { MotionDiv } from '@/components/lazy'
+import { Clock, CheckCircle2, AlertTriangle, Target } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+
+interface SLAComplianceCardProps {
+    responseCompliance: number
+    resolutionCompliance: number
+    responseMet: number
+    responseBreached: number
+    resolutionMet: number
+    resolutionBreached: number
+    loading?: boolean
+    delay?: number
+}
+
+// Animated progress ring component
+function ProgressRing({ 
+    value, 
+    label, 
+    color, 
+    size = 80,
+    delay = 0 
+}: { 
+    value: number
+    label: string
+    color: 'blue' | 'emerald' | 'amber' | 'rose'
+    size?: number
+    delay?: number
+}) {
+    const strokeWidth = 8
+    const radius = (size - strokeWidth) / 2
+    const circumference = radius * 2 * Math.PI
+    const offset = circumference - (value / 100) * circumference
+
+    const colorClasses = {
+        blue: 'stroke-primary',
+        emerald: 'stroke-success',
+        amber: 'stroke-warning',
+        rose: 'stroke-destructive'
+    }
+
+    return (
+        <div className="flex flex-col items-center gap-2">
+            <div className="relative" style={{ width: size, height: size }}>
+                {/* Background ring */}
+                <svg className="absolute" width={size} height={size}>
+                    <circle
+                        className="stroke-muted"
+                        fill="none"
+                        strokeWidth={strokeWidth}
+                        r={radius}
+                        cx={size / 2}
+                        cy={size / 2}
+                    />
+                </svg>
+                {/* Progress ring */}
+                <svg 
+                    className="absolute -rotate-90"
+                    width={size} 
+                    height={size}
+                >
+                    <circle
+                        className={cn('fill-none', colorClasses[color])}
+                        strokeWidth={strokeWidth}
+                        strokeLinecap="round"
+                        r={radius}
+                        cx={size / 2}
+                        cy={size / 2}
+                        strokeDasharray={circumference}
+                        strokeDashoffset={offset}
+                        style={{ transition: `stroke-dashoffset 1s ease-out ${delay / 1000}s` }}
+                    />
+                </svg>
+                {/* Center text */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-lg font-bold">
+                        {Math.round(value)}%
+                    </span>
+                </div>
+            </div>
+            <span className="text-xs text-muted-foreground font-medium">{label}</span>
+        </div>
+    )
+}
+
+// Stats item component
+function StatItem({ 
+    icon, 
+    label, 
+    value, 
+    variant 
+}: { 
+    icon: React.ReactNode
+    label: string
+    value: number
+    variant: 'success' | 'danger'
+}) {
+    return (
+        <div className={cn(
+            'flex items-center gap-2 rounded-lg px-3 py-2',
+            variant === 'success' ? 'bg-success/10 dark:bg-success/30' : 'bg-destructive/10 dark:bg-destructive/30'
+        )}>
+            <div className={cn(
+                variant === 'success' ? 'text-success' : 'text-destructive'
+            )}>
+                {icon}
+            </div>
+            <div>
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className={cn(
+                    'text-sm font-semibold',
+                    variant === 'success' ? 'text-success dark:text-success' : 'text-destructive dark:text-destructive'
+                )}>{value}</p>
+            </div>
+        </div>
+    )
+}
+
+// PERFORMANCE: Memoized to prevent re-renders when parent updates
+export const SLAComplianceCard = memo(function SLAComplianceCard({
+    responseCompliance,
+    resolutionCompliance,
+    responseMet,
+    responseBreached,
+    resolutionMet,
+    resolutionBreached,
+    loading = false,
+    delay = 0
+}: SLAComplianceCardProps) {
+    if (loading) {
+        return (
+            <Card className="animate-pulse">
+                <CardHeader>
+                    <div className="h-6 w-40 rounded bg-muted" />
+                </CardHeader>
+                <CardContent>
+                    <div className="flex justify-around">
+                        <div className="h-20 w-20 rounded-full bg-muted" />
+                        <div className="h-20 w-20 rounded-full bg-muted" />
+                    </div>
+                </CardContent>
+            </Card>
+        )
+    }
+
+    const overallCompliance = (responseCompliance + resolutionCompliance) / 2
+
+    return (
+        <MotionDiv
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: delay / 1000 }}
+        >
+            <Card className={cn(
+                'overflow-hidden',
+                overallCompliance >= 90 
+                    ? 'border-success/30 bg-gradient-to-br from-success/5 to-transparent'
+                    : overallCompliance >= 70
+                    ? 'border-warning/30 bg-gradient-to-br from-warning/5 to-transparent'
+                    : 'border-destructive/30 bg-gradient-to-br from-destructive/5 to-transparent'
+            )}>
+                <CardHeader className="pb-2">
+                    <div className="flex items-center gap-2">
+                        <div className={cn(
+                            'rounded-lg p-2',
+                            overallCompliance >= 90 
+                                ? 'bg-success/10 dark:bg-success/30'
+                                : overallCompliance >= 70
+                                ? 'bg-warning/10 dark:bg-warning/30'
+                                : 'bg-destructive/10 dark:bg-destructive/30'
+                        )}>
+                            <Target className={cn(
+                                'h-4 w-4',
+                                overallCompliance >= 90 
+                                    ? 'text-success'
+                                    : overallCompliance >= 70
+                                    ? 'text-warning'
+                                    : 'text-destructive'
+                            )} />
+                        </div>
+                        <CardTitle className="text-base">التزام SLA</CardTitle>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {/* Progress Rings */}
+                    <div className="flex justify-around py-2">
+                        <ProgressRing
+                            value={responseCompliance}
+                            label="وقت الاستجابة"
+                            color={responseCompliance >= 90 ? 'emerald' : responseCompliance >= 70 ? 'amber' : 'rose'}
+                            delay={delay}
+                        />
+                        <ProgressRing
+                            value={resolutionCompliance}
+                            label="وقت الحل"
+                            color={resolutionCompliance >= 90 ? 'emerald' : resolutionCompliance >= 70 ? 'amber' : 'rose'}
+                            delay={delay + 200}
+                        />
+                    </div>
+
+                    {/* Stats Grid */}
+                    <div className="grid grid-cols-2 gap-2">
+                        <StatItem
+                            icon={<CheckCircle2 className="h-4 w-4" />}
+                            label="استجابة ناجحة"
+                            value={responseMet}
+                            variant="success"
+                        />
+                        <StatItem
+                            icon={<AlertTriangle className="h-4 w-4" />}
+                            label="استجابة متأخرة"
+                            value={responseBreached}
+                            variant="danger"
+                        />
+                        <StatItem
+                            icon={<CheckCircle2 className="h-4 w-4" />}
+                            label="حل ناجح"
+                            value={resolutionMet}
+                            variant="success"
+                        />
+                        <StatItem
+                            icon={<AlertTriangle className="h-4 w-4" />}
+                            label="حل متأخر"
+                            value={resolutionBreached}
+                            variant="danger"
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+        </MotionDiv>
+    )
+})
+
+// Display name for debugging
+SLAComplianceCard.displayName = 'SLAComplianceCard'
+
+export default SLAComplianceCard

@@ -1,0 +1,182 @@
+/**
+ * API Route: Manager Products
+ * 
+ * GET - List all products in tenant
+ * POST - Create a new product
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { createSupabaseServerClient } from '@/lib/supabase'
+import { withManagerContext } from '@/lib/api/with-schema-context'
+import { z } from 'zod'
+
+const createProductSchema = z.object({
+    name_ar: z.string().min(2, 'Product name must be at least 2 characters').max(200),
+    name_en: z.string().max(200).optional().nullable(),
+    description_ar: z.string().optional().nullable(),
+    description_en: z.string().optional().nullable(),
+    short_description_ar: z.string().max(500).optional().nullable(),
+    category_id: z.string().uuid().optional().nullable(),
+    price: z.number().positive().optional().nullable(),
+    sale_price: z.number().positive().optional().nullable(),
+    currency: z.string().max(3).default("SAR"),
+    sku: z.string().max(50).optional().nullable(),
+    stock_quantity: z.number().int().default(0),
+    track_inventory: z.boolean().default(false),
+    low_stock_threshold: z.number().int().default(5),
+    tags: z.array(z.string()).optional().default([]),
+    specifications: z.array(z.object({
+        key_ar: z.string(),
+        value_ar: z.string()
+    })).optional().default([]),
+    is_featured: z.boolean().default(false),
+    is_active: z.boolean().default(true),
+    display_order: z.number().int().default(0),
+})
+
+/**
+ * GET /api/manager/products
+ * List all products in tenant
+ */
+export const GET = withManagerContext(async (request: NextRequest, context) => {
+    try {
+        if (!context.tenantId) {
+            return NextResponse.json(
+                { error: 'Tenant context required' },
+                { status: 400 }
+            )
+        }
+
+        const searchParams = request.nextUrl.searchParams
+
+        console.log('📦 Manager: Fetching products:', {
+            tenantId: context.tenantId,
+            categoryId: searchParams.get('category_id'),
+            search: searchParams.get('search'),
+            userId: context.userId
+        })
+
+        const supabase = await createSupabaseServerClient()
+
+        const { data, error } = await supabase.rpc('search_tenant_products', {
+            p_tenant_id: context.tenantId,
+            p_query: searchParams.get('search') || null,
+            p_category_id: searchParams.get('category_id') || null,
+            p_featured_only: searchParams.get('featured_only') === 'true',
+            p_min_price: searchParams.get('min_price') ? parseFloat(searchParams.get('min_price')!) : null,
+            p_max_price: searchParams.get('max_price') ? parseFloat(searchParams.get('max_price')!) : null,
+            p_max_results: parseInt(searchParams.get('limit') || '50'),
+        })
+
+        if (error) {
+            console.error('❌ Error fetching products:', error)
+            return NextResponse.json(
+                { error: 'Failed to fetch products', details: error.message },
+                { status: 500 }
+            )
+        }
+
+        console.log('✅ Fetched products:', { count: data?.length || 0 })
+
+        return NextResponse.json({
+            success: true,
+            data: data || []
+        })
+
+    } catch (error) {
+        console.error('❌ Unexpected error in GET /api/manager/products:', error)
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})
+
+/**
+ * POST /api/manager/products
+ * Create a new product
+ */
+export const POST = withManagerContext(async (request: NextRequest, context) => {
+    try {
+        if (!context.tenantId) {
+            return NextResponse.json(
+                { error: 'Tenant context required' },
+                { status: 400 }
+            )
+        }
+
+        const body = await request.json()
+        const validated = createProductSchema.parse(body)
+
+        console.log('➕ Manager: Creating product:', {
+            tenantId: context.tenantId,
+            productName: validated.name_ar,
+            userId: context.userId
+        })
+
+        const supabase = await createSupabaseServerClient()
+
+        const { data, error } = await supabase.rpc('admin_create_product', {
+            p_tenant_id: context.tenantId,
+            p_name_ar: validated.name_ar,
+            p_name_en: validated.name_en,
+            p_description_ar: validated.description_ar,
+            p_description_en: validated.description_en,
+            p_short_description_ar: validated.short_description_ar,
+            p_category_id: validated.category_id,
+            p_price: validated.price,
+            p_sale_price: validated.sale_price,
+            p_currency: validated.currency,
+            p_sku: validated.sku,
+            p_stock_quantity: validated.stock_quantity,
+            p_track_inventory: validated.track_inventory,
+            p_low_stock_threshold: validated.low_stock_threshold,
+            p_tags: validated.tags,
+            p_specifications: validated.specifications,
+            p_is_featured: validated.is_featured,
+            p_is_active: validated.is_active,
+            p_display_order: validated.display_order,
+        })
+
+        if (error) {
+            console.error('❌ Error creating product:', error)
+            return NextResponse.json(
+                { error: 'Failed to create product', details: error.message },
+                { status: 500 }
+            )
+        }
+
+        if (!data || !data.success) {
+            return NextResponse.json(
+                { error: data?.error || 'Failed to create product' },
+                { status: 400 }
+            )
+        }
+
+        console.log('✅ Created product:', { id: data.id })
+
+        return NextResponse.json(data, { status: 201 })
+
+    } catch (error) {
+        console.error('❌ Unexpected error in POST /api/manager/products:', error)
+
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { error: 'Validation failed', details: error.errors },
+                { status: 400 }
+            )
+        }
+
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { error: 'Invalid JSON in request body' },
+                { status: 400 }
+            )
+        }
+
+        return NextResponse.json(
+            { error: 'Internal server error' },
+            { status: 500 }
+        )
+    }
+})

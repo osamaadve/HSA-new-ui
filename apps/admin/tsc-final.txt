@@ -1,0 +1,35 @@
+﻿app/(admin)/analytics/agents/page.tsx(36,28): error TS2339: Property 'app_metadata' does not exist on type 'User'.
+app/(admin)/analytics/agents/page.tsx(36,61): error TS2339: Property 'user_metadata' does not exist on type 'User'.
+app/(admin)/analytics/page.tsx(57,26): error TS2339: Property 'app_metadata' does not exist on type 'User'.
+app/(admin)/analytics/page.tsx(57,59): error TS2339: Property 'user_metadata' does not exist on type 'User'.
+app/(admin)/analytics/page.tsx(274,11): error TS2322: Type '"yellow"' is not assignable to type '"blue" | "orange" | "green" | "violet" | undefined'.
+app/(admin)/analytics/page.tsx(282,11): error TS2322: Type '"purple"' is not assignable to type '"blue" | "orange" | "green" | "violet" | undefined'.
+app/(admin)/analytics/tickets/page.tsx(31,28): error TS2339: Property 'app_metadata' does not exist on type 'User'.
+app/(admin)/analytics/tickets/page.tsx(31,61): error TS2339: Property 'user_metadata' does not exist on type 'User'.
+components/shared/conversation/conversation-panel.tsx(102,17): error TS2322: Type '{ children: (false | Element)[]; ref: RefObject<HTMLDivElement>; onScroll: () => void; className: string; }' is not assignable to type 'IntrinsicAttributes & HTMLAttributes<HTMLDivElement>'.
+  Property 'ref' does not exist on type 'IntrinsicAttributes & HTMLAttributes<HTMLDivElement>'.
+components/system-admins/system-admins-table.tsx(196,17): error TS2322: Type 'TableColumn<SystemAdmin>[]' is not assignable to type 'TableColumn<Record<string, unknown>>[]'.
+  Type 'TableColumn<SystemAdmin>' is not assignable to type 'TableColumn<Record<string, unknown>>'.
+    Types of property 'render' are incompatible.
+      Type '((value: string | number | boolean | AdminPermissions | AdminPreferences | NotificationSettings | undefined, row: SystemAdmin) => ReactNode) | undefined' is not assignable to type '((value: unknown, row: Record<string, unknown>) => ReactNode) | undefined'.
+        Type '(value: string | number | boolean | AdminPermissions | AdminPreferences | NotificationSettings | undefined, row: SystemAdmin) => ReactNode' is not assignable to type '(value: unknown, row: Record<string, unknown>) => ReactNode'.
+          Types of parameters 'value' and 'value' are incompatible.
+            Type 'unknown' is not assignable to type 'string | number | boolean | AdminPermissions | AdminPreferences | NotificationSettings | undefined'.
+components/system-admins/system-admins-table.tsx(197,17): error TS2322: Type 'SystemAdmin[]' is not assignable to type 'Record<string, unknown>[]'.
+  Type 'SystemAdmin' is not assignable to type 'Record<string, unknown>'.
+    Index signature for type 'string' is missing in type 'SystemAdmin'.
+components/tenants/tabs/landing-page/section-builder.tsx(400,41): error TS2741: Property 'heading' is missing in type 'Record<string, any>' but required in type 'HeroEnhancedContent'.
+components/tenants/tabs/ticket-management-tab.tsx(471,17): error TS2719: Type 'TenantTicket | null' is not assignable to type 'TenantTicket | null'. Two different types with this name exist, but they are unrelated.
+  Type 'TenantTicket' is not assignable to type 'TenantTicket'. Two different types with this name exist, but they are unrelated.
+    Types of property 'status' are incompatible.
+      Type 'string' is not assignable to type '"open" | "in_progress" | "pending" | "resolved" | "closed"'.
+components/tickets/ticket-priority-badge.tsx(11,9): error TS2344: Type 'TicketPriority' does not satisfy the constraint 'string | number | symbol'.
+components/tickets/ticket-priority-badge.tsx(40,29): error TS2538: Type 'TicketPriority' cannot be used as an index type.
+components/tickets/ticket-status-badge.tsx(9,11): error TS2741: Property 'solved' is missing in type '{ open: { label: string; variant: "default"; className: string; }; in_progress: { label: string; variant: "default"; className: string; }; pending: { label: string; variant: "default"; className: string; }; resolved: { ...; }; closed: { ...; }; }' but required in type 'Record<TicketStatus, { label: string; variant: "default" | "destructive" | "secondary" | "outline"; className: string; }>'.
+components/tickets/tickets-table.tsx(93,47): error TS2551: Property 'assigned_to_name' does not exist on type 'Ticket'. Did you mean 'assignee_name'?
+components/ui/calendar.tsx(57,9): error TS2353: Object literal may only specify known properties, and 'IconLeft' does not exist in type 'Partial<CustomComponents>'.
+components/ui/card.tsx(88,26): error TS2344: Type 'string | undefined' does not satisfy the constraint 'string | number | symbol'.
+  Type 'undefined' is not assignable to type 'string | number | symbol'.
+components/ui/use-toast.ts(5,3): error TS2305: Module '"@/components/ui/toast"' has no exported member 'ToastActionElement'.
+lib/supabase/client.ts(2,31): error TS2307: Cannot find module '@/types/supabase' or its corresponding type declarations.
+lib/supabase/server.ts(3,31): error TS2307: Cannot find module '@/types/supabase' or its corresponding type declarations.

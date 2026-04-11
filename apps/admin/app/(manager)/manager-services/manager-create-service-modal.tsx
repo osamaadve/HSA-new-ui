@@ -1,0 +1,598 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useForm, useFieldArray, type Resolver } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Loader2, Plus, X, Star } from "lucide-react"
+import { MediaAssignmentPanel, type PendingMedia } from "@/components/media/media-assignment-panel"
+
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import {
+    Form,
+    FormControl,
+    FormDescription,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from "@/components/ui/form"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { SectionSelector } from "@/components/ui/section-selector"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import { useToast } from "@/components/ui/use-toast"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+    createServiceSchema,
+    createServiceDefaults,
+    formValuesToPayload,
+    type CreateServiceFormValues,
+    type SectionOption,
+    type Category,
+} from "@/lib/validations/service-catalog"
+
+interface ManagerCreateServiceModalProps {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onSuccess: () => void
+}
+
+export function ManagerCreateServiceModal({
+    open,
+    onOpenChange,
+    onSuccess,
+}: ManagerCreateServiceModalProps) {
+    const { toast } = useToast()
+    const [loading, setLoading] = useState(false)
+    const [pendingMedia, setPendingMedia] = useState<PendingMedia[]>([])
+    const [categories, setCategories] = useState<Category[]>([])
+    const [availableSections, setAvailableSections] = useState<SectionOption[]>([])
+
+    const apiBasePath = "/api/manager/media"
+    const form = useForm<CreateServiceFormValues>({
+        resolver: zodResolver(createServiceSchema) as Resolver<CreateServiceFormValues>,
+        defaultValues: createServiceDefaults,
+    })
+
+    const { fields: conditionFields, append: appendCondition, remove: removeCondition } = useFieldArray({
+        control: form.control,
+        name: "conditions"
+    })
+
+    const { fields: documentFields, append: appendDocument, remove: removeDocument } = useFieldArray({
+        control: form.control,
+        name: "required_documents"
+    })
+
+    const { fields: workflowFields, append: appendWorkflow, remove: removeWorkflow } = useFieldArray({
+        control: form.control,
+        name: "workflow"
+    })
+
+    useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const response = await fetch(`/api/manager/categories`)
+                if (response.ok) {
+                    const data = await response.json()
+                    if (data.data) {
+                        setCategories(data.data)
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to fetch categories:", error)
+            }
+        }
+        
+        const fetchSections = async () => {
+            try {
+                const response = await fetch(`/api/manager/services`)
+                if (response.ok) {
+                    const data = await response.json()
+                    if (data.success && data.data) {
+                        const sectionsMap = new Map<string, string>()
+                        data.data.forEach((svc: { section_code: string; section_name_ar: string }) => {
+                            if (!sectionsMap.has(svc.section_code)) {
+                                sectionsMap.set(svc.section_code, svc.section_name_ar)
+                            }
+                        })
+                        setAvailableSections(
+                            Array.from(sectionsMap.entries()).map(([value, label]) => ({ value, label }))
+                        )
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to fetch sections:", error)
+            }
+        }
+        
+        if (open) {
+            fetchCategories()
+            fetchSections()
+        }
+    }, [open])
+
+    // Handle section selection (existing or new)
+    const handleSectionChange = (code: string, name: string) => {
+        form.setValue("section_code", code)
+        form.setValue("section_name_ar", name)
+    }
+
+    const onSubmit = async (values: CreateServiceFormValues) => {
+        try {
+            setLoading(true)
+
+            const payload = formValuesToPayload(values)
+
+            const response = await fetch(`/api/manager/services`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            })
+
+            const data = await response.json()
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || "فشل في إنشاء الخدمة")
+            }
+
+            const serviceId = data.id
+
+            if (pendingMedia.length > 0 && serviceId) {
+                for (const item of pendingMedia) {
+                    try {
+                        await fetch(`${apiBasePath}/assign/service`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                service_id: serviceId,
+                                media_file_id: item.media_file.id,
+                                usage_type: item.usage_type,
+                                display_order: item.display_order,
+                            }),
+                        })
+                    } catch {
+                        // Continue with other assignments
+                    }
+                }
+            }
+
+            toast({
+                title: "تم الإنشاء",
+                description: "تم إنشاء الخدمة بنجاح",
+            })
+
+            form.reset()
+            setPendingMedia([])
+            onOpenChange(false)
+            onSuccess()
+        } catch (error: unknown) {
+            toast({
+                title: "خطأ",
+                description: error instanceof Error ? error.message : "Operation failed",
+                variant: "destructive",
+            })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    return (<>
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-[700px] max-h-[90vh]">
+                <DialogHeader>
+                    <DialogTitle>إضافة خدمة جديدة</DialogTitle>
+                    <DialogDescription>
+                        أضف خدمة جديدة إلى كتالوج الخدمات.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)}>
+                        <ScrollArea className="h-[60vh] ps-4">
+                            <Tabs defaultValue="basic" className="w-full">
+                                <TabsList className="grid w-full grid-cols-5 mb-4">
+                                    <TabsTrigger value="basic">أساسي</TabsTrigger>
+                                    <TabsTrigger value="requirements">المتطلبات</TabsTrigger>
+                                    <TabsTrigger value="fees">الرسوم والمدة</TabsTrigger>
+                                    <TabsTrigger value="workflow">الإجراءات</TabsTrigger>
+                                    <TabsTrigger value="media">الوسائط</TabsTrigger>
+                                </TabsList>
+
+                                <TabsContent value="basic" className="space-y-4">
+                                    <FormField
+                                        control={form.control}
+                                        name="section_code"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>القسم</FormLabel>
+                                                <FormControl>
+                                                    <SectionSelector
+                                                        sections={availableSections}
+                                                        value={field.value}
+                                                        sectionName={form.watch("section_name_ar") || ""}
+                                                        onValueChange={handleSectionChange}
+                                                        placeholder="اختر أو أضف قسم جديد..."
+                                                    />
+                                                </FormControl>
+                                                <FormDescription>
+                                                    اختر قسم موجود أو أضف قسم جديد
+                                                </FormDescription>
+                                                <FormMessage />
+                                                {form.formState.errors.section_name_ar && (
+                                                    <p className="text-sm font-medium text-destructive">
+                                                        {form.formState.errors.section_name_ar.message}
+                                                    </p>
+                                                )}
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="service_name_ar"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>اسم الخدمة</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="أدخل اسم الخدمة" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="description_ar"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>الوصف</FormLabel>
+                                                <FormControl>
+                                                    <Textarea
+                                                        placeholder="أدخل وصف الخدمة"
+                                                        className="min-h-[100px]"
+                                                        {...field}
+                                                        value={field.value || ""}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="agency_name_ar"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>الجهة المسؤولة (اختياري)</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="أدخل اسم الجهة المسؤولة" {...field} value={field.value || ""} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="category_id"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>الفئة المرتبطة (اختياري)</FormLabel>
+                                                <Select 
+                                                    onValueChange={(val) => field.onChange(val === "none" ? null : val)} 
+                                                    value={field.value ?? "none"}
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger>
+                                                            <SelectValue placeholder="اختر الفئة" />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">بدون فئة</SelectItem>
+                                                        {categories.map(cat => (
+                                                            <SelectItem key={cat.id} value={cat.id}>
+                                                                {cat.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormDescription>
+                                                    ربط الخدمة بفئة تذاكر للتوجيه التلقائي
+                                                </FormDescription>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+
+                                <TabsContent value="requirements" className="space-y-4">
+                                    <div>
+                                        <FormLabel>الشروط</FormLabel>
+                                        <FormDescription className="mb-2">
+                                            شروط الحصول على الخدمة
+                                        </FormDescription>
+                                        {conditionFields.map((field, index) => (
+                                            <div key={field.id} className="flex items-center gap-2 mb-2">
+                                                <Input
+                                                    {...form.register(`conditions.${index}.value`)}
+                                                    placeholder="أدخل الشرط"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => removeCondition(index)}
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => appendCondition({ value: "" })}
+                                        >
+                                            <Plus className="h-4 w-4 ms-2" />
+                                            إضافة شرط
+                                        </Button>
+                                    </div>
+
+                                    <div>
+                                        <FormLabel>الوثائق المطلوبة</FormLabel>
+                                        <FormDescription className="mb-2">
+                                            المستندات اللازمة لتقديم الطلب
+                                        </FormDescription>
+                                        {documentFields.map((field, index) => (
+                                            <div key={field.id} className="flex items-center gap-2 mb-2">
+                                                <Input
+                                                    {...form.register(`required_documents.${index}.value`)}
+                                                    placeholder="أدخل المستند المطلوب"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => removeDocument(index)}
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => appendDocument({ value: "" })}
+                                        >
+                                            <Plus className="h-4 w-4 ms-2" />
+                                            إضافة وثيقة
+                                        </Button>
+                                    </div>
+                                </TabsContent>
+
+                                <TabsContent value="fees" className="space-y-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <FormField
+                                            control={form.control}
+                                            name="fees_text"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>الرسوم (نص)</FormLabel>
+                                                    <FormControl>
+                                                        <Input placeholder="أدخل نص الرسوم" {...field} value={field.value || ""} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+
+                                        <FormField
+                                            control={form.control}
+                                            name="fees_amount"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>المبلغ (رقمي)</FormLabel>
+                                                    <FormControl>
+                                                        <Input
+                                                            type="number"
+                                                            min={0}
+                                                            placeholder="0"
+                                                            {...field}
+                                                            value={field.value || ""}
+                                                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                                        />
+                                                    </FormControl>
+                                                    <FormDescription>للفلترة والتقارير</FormDescription>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <FormField
+                                            control={form.control}
+                                            name="duration_text"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>المدة (نص)</FormLabel>
+                                                    <FormControl>
+                                                        <Input placeholder="أدخل مدة التنفيذ" {...field} value={field.value || ""} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+
+                                        <FormField
+                                            control={form.control}
+                                            name="duration_hours"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>المدة (ساعات)</FormLabel>
+                                                    <FormControl>
+                                                        <Input
+                                                            type="number"
+                                                            min={0}
+                                                            placeholder="0"
+                                                            {...field}
+                                                            value={field.value || ""}
+                                                            onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
+                                                        />
+                                                    </FormControl>
+                                                    <FormDescription>لحساب SLA</FormDescription>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+
+                                    <FormField
+                                        control={form.control}
+                                        name="legal_reference"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>المرجع القانوني</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="أدخل المرجع القانوني" {...field} value={field.value || ""} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+
+                                <TabsContent value="workflow" className="space-y-4">
+                                    <div>
+                                        <FormLabel>خطوات الإجراء</FormLabel>
+                                        <FormDescription className="mb-2">
+                                            الخطوات المطلوبة لإتمام الخدمة بالترتيب
+                                        </FormDescription>
+                                        {workflowFields.map((field, index) => (
+                                            <div key={field.id} className="flex items-center gap-2 mb-2">
+                                                <span className="w-8 text-center text-muted-foreground">
+                                                    {index + 1}
+                                                </span>
+                                                <Input
+                                                    {...form.register(`workflow.${index}.text`)}
+                                                    placeholder="أدخل وصف الخطوة"
+                                                />
+                                                <input
+                                                    type="hidden"
+                                                    {...form.register(`workflow.${index}.step`, { valueAsNumber: true })}
+                                                    value={index + 1}
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => removeWorkflow(index)}
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => appendWorkflow({ step: workflowFields.length + 1, text: "" })}
+                                        >
+                                            <Plus className="h-4 w-4 ms-2" />
+                                            إضافة خطوة
+                                        </Button>
+                                    </div>
+
+                                    <FormField
+                                        control={form.control}
+                                        name="is_active"
+                                        render={({ field }) => (
+                                            <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                                                <div className="space-y-0.5">
+                                                    <FormLabel>نشط</FormLabel>
+                                                    <FormDescription>
+                                                        هل هذه الخدمة متاحة للعرض؟
+                                                    </FormDescription>
+                                                </div>
+                                                <FormControl>
+                                                    <Switch
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+
+                                <TabsContent value="media" className="space-y-4">
+                                    <MediaAssignmentPanel
+                                        entityType="service"
+                                        entityId={null}
+                                        apiBasePath={apiBasePath}
+                                        onPendingChange={setPendingMedia}
+                                        usageTypes={["thumbnail", "gallery", "video", "document"]}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="is_featured"
+                                        render={({ field }) => (
+                                            <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                                                <div className="space-y-0.5">
+                                                    <FormLabel className="flex items-center gap-2">
+                                                        <Star className="h-4 w-4 text-warning" />
+                                                        خدمة مميزة
+                                                    </FormLabel>
+                                                    <FormDescription>
+                                                        عرض هذه الخدمة في قسم الخدمات المميزة
+                                                    </FormDescription>
+                                                </div>
+                                                <FormControl>
+                                                    <Switch
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </TabsContent>
+                            </Tabs>
+                        </ScrollArea>
+
+                        <DialogFooter className="mt-4">
+                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                                إلغاء
+                            </Button>
+                            <Button type="submit" disabled={loading}>
+                                {loading && <Loader2 className="ms-2 h-4 w-4 animate-spin" />}
+                                إنشاء الخدمة
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    </>)
+}
