@@ -231,6 +231,7 @@ function ChatWidgetInner({
             const decoder = new TextDecoder()
             let fullText = ''
             let newSessionId: string | undefined
+            let ticketWasCreated = false
 
             if (reader) {
                 while (true) {
@@ -255,6 +256,10 @@ function ChatWidgetInner({
                             if (data.session_id) {
                                 newSessionId = data.session_id
                             }
+                            // Track if a ticket was created server-side
+                            if (data.ticket_created) {
+                                ticketWasCreated = true
+                            }
                         } catch {
                             // Skip malformed JSON
                         }
@@ -265,6 +270,14 @@ function ChatWidgetInner({
             // Update session if needed
             if (newSessionId && newSessionId !== sessionId) {
                 setSessionId(newSessionId)
+            }
+
+            // If a ticket was created, reset session so next conversation starts fresh
+            if (ticketWasCreated) {
+                setTimeout(() => {
+                    setSessionId(undefined)
+                    localStorage.removeItem(`${SESSION_ID_KEY}-${tenantSlug}`)
+                }, 2000)
             }
 
             // Add assistant message
@@ -297,7 +310,7 @@ function ChatWidgetInner({
             setStreaming(false)
             setStreamingContent('')
         }
-    }, [input, loading, streaming, checkRateLimit, config.tenant_id, visitorId, sessionId, soundEnabled])
+    }, [input, loading, streaming, checkRateLimit, config.tenant_id, visitorId, sessionId, soundEnabled, tenantSlug])
 
     // Handle Enter key
     const handleKeyDown = (e: React.KeyboardEvent) => {

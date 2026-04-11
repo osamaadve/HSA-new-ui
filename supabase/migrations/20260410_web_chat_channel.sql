@@ -71,14 +71,11 @@ BEGIN
     USING 'web';
 
     -- Check if AI is enabled for web channel
-    EXECUTE format(
-        'SELECT tacs.ai_enabled
-         FROM %I.tenant_ai_channel_settings tacs
-         WHERE tacs.channel_type = $1
-         LIMIT 1',
-        v_schema
-    ) INTO v_ai_enabled
-    USING 'web';
+    -- NOTE: tenant_ai_channel_settings is in the PUBLIC schema, not tenant schemas
+    SELECT tacs.ai_enabled INTO v_ai_enabled
+    FROM public.tenant_ai_channel_settings tacs
+    WHERE tacs.tenant_id = p_tenant_id AND tacs.channel_type = 'web'
+    LIMIT 1;
 
     -- Get chat widget settings from public.landing_page_configs (NOT tenant schema)
     SELECT COALESCE(lpc.web_chat_settings, '{}'::jsonb)

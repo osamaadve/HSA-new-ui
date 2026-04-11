@@ -53,6 +53,32 @@ export const POST = withManagerContext(async (request, context, params) => {
 
     const conv = Array.isArray(detail) ? detail[0] : detail
 
+    // Web channel: insert directly via RPC (no external platform)
+    if (conv.channel === 'web') {
+      const { data: webResult, error: webError } = await supabase.rpc('send_web_takeover_message', {
+        p_tenant_id: context.tenantId,
+        p_session_id: sessionId,
+        p_agent_id: context.userId,
+        p_content: message.trim(),
+      })
+
+      if (webError) {
+        console.error('Web send RPC error:', webError)
+        return NextResponse.json({ error: 'Failed to send web message', details: webError.message }, { status: 500 })
+      }
+
+      const result = typeof webResult === 'object' ? webResult : {}
+      if (!result.success) {
+        return NextResponse.json({ error: result.error || 'Failed to send web message' }, { status: 400 })
+      }
+
+      return NextResponse.json({
+        success: true,
+        message_id: result.message_id,
+        channel: 'web',
+      })
+    }
+
     // Verify channel has a send function
     const sendFunction = channelSendFunctions[conv.channel]
     if (!sendFunction) {

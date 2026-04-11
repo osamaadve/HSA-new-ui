@@ -83,6 +83,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   instagram: 'انستغرام',
   telegram: 'تليجرام',
   tiktok: 'تيك توك',
+  web: 'ويب',
 }
 
 // =====================================================
@@ -302,7 +303,7 @@ export function useAIConversationRealtime(
       if (sessionId && message.session_id !== sessionId) return
 
       // Social channels for toast notifications
-      const socialChannels = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok']
+      const socialChannels = ['whatsapp', 'messenger', 'instagram', 'telegram', 'tiktok', 'web']
       const isSocialChannel = message.channel && socialChannels.includes(message.channel)
 
       switch (payload.eventType) {

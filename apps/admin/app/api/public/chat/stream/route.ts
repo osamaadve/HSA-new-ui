@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createSupabaseAdminClient } from '@/lib/supabase'
+import { withRateLimit } from '@/lib/security/api-helpers'
 
 /**
  * POST /api/public/chat/stream
@@ -10,7 +11,7 @@ import { createClient } from '@supabase/supabase-js'
  * Body: { tenant_id, visitor_id, message, session_id? }
  * Returns: SSE stream with progressive AI response chunks
  */
-export async function POST(request: NextRequest) {
+async function handleChatStream(request: NextRequest) {
     try {
         const { tenant_id, visitor_id, message, session_id } = await request.json()
 
@@ -27,17 +28,28 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Message too long (max 2000 chars)' }, { status: 400 })
         }
 
-        const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-        )
+        const supabase = createSupabaseAdminClient()
 
         // 1. Check if web chat is enabled for this tenant
         const { data: config, error: configError } = await supabase.rpc('get_web_chat_config', {
             p_tenant_id: tenant_id,
         })
 
-        if (configError || !config?.enabled) {
+        if (configError) {
+            console.error('get_web_chat_config RPC error:', configError)
+            return NextResponse.json(
+                { error: 'Failed to check chat configuration' },
+                { status: 500 }
+            )
+        }
+
+        if (!config?.enabled) {
+            console.warn('Web chat not enabled for tenant:', {
+                tenant_id,
+                config_enabled: config?.enabled,
+                channel_enabled: config?.channel_enabled,
+                ai_enabled: config?.ai_enabled,
+            })
             return NextResponse.json(
                 { error: 'Web chat is not enabled for this tenant' },
                 { status: 403 }
@@ -126,13 +138,93 @@ export async function POST(request: NextRequest) {
                         await new Promise(resolve => setTimeout(resolve, 30))
                     }
 
+                    // ===== DIRECT TICKET CREATION (mirrors WhatsApp webhook pattern) =====
+                    let ticketCreated: { ticket_id: string; ticket_number: number } | null = null
+
+                    if (aiData.ticket_suggestion?.should_create_ticket) {
+                        const suggestion = aiData.ticket_suggestion
+                        console.log('Web chat: Creating ticket from AI suggestion', {
+                            subject: suggestion.subject,
+                            category_id: suggestion.category_id || suggestion.subcategory_id,
+                            confidence: suggestion.confidence,
+                        })
+
+                        try {
+                            // Validate required fields
+                            if (suggestion.subject && suggestion.description) {
+                                const ticketData = {
+                                    subject: (suggestion.subject as string).substring(0, 255),
+                                    description: `${suggestion.description}\n\n---\n_تم إنشاء هذه التذكرة تلقائياً من محادثة الموقع الإلكتروني_`,
+                                    category_id: suggestion.subcategory_id || suggestion.category_id || null,
+                                    priority_id: suggestion.priority_id || null,
+                                    source: 'web',
+                                    chat_session_id: effectiveSessionId,
+                                    metadata: {
+                                        ai_suggested: true,
+                                        visitor_id,
+                                        confidence: suggestion.confidence,
+                                        problem_summary: suggestion.problem_summary || null,
+                                        channel: 'web_landing',
+                                    },
+                                }
+
+                                const { data: ticketResult, error: ticketError } = await supabase.rpc('create_ticket', {
+                                    p_tenant_id: tenant_id,
+                                    p_ticket_data: ticketData,
+                                    p_user_id: null,
+                                })
+
+                                if (ticketError) {
+                                    console.error('Web chat: Failed to create ticket:', ticketError)
+                                } else if (ticketResult?.success) {
+                                    ticketCreated = {
+                                        ticket_id: ticketResult.ticket_id,
+                                        ticket_number: ticketResult.ticket_number,
+                                    }
+                                    console.log('Web chat: Ticket created successfully:', ticketCreated)
+
+                                    // Update chat session with ticket reference
+                                    try {
+                                        // Get tenant schema name
+                                        const { data: tenantData } = await supabase
+                                            .from('tenants')
+                                            .select('schema_name')
+                                            .eq('id', tenant_id)
+                                            .single()
+                                        if (tenantData?.schema_name) {
+                                            await supabase.rpc('execute_sql', {
+                                                sql: `UPDATE ${tenantData.schema_name}.chat_sessions SET ticket_id = $1, updated_at = NOW() WHERE id = $2`,
+                                                params: [ticketResult.ticket_id, effectiveSessionId],
+                                            })
+                                        }
+                                    } catch (updateErr) {
+                                        console.warn('Web chat: Failed to update session with ticket_id:', updateErr)
+                                    }
+                                } else {
+                                    console.error('Web chat: create_ticket returned error:', ticketResult?.error)
+                                }
+                            } else {
+                                console.warn('Web chat: Ticket suggestion missing subject/description')
+                            }
+                        } catch (ticketErr) {
+                            console.error('Web chat: Error during ticket creation:', ticketErr)
+                        }
+                    }
+
+                    // Build final message text — append ticket confirmation if created
+                    let finalMessage = aiData.message
+                    if (ticketCreated) {
+                        finalMessage += `\n\n✅ تم إنشاء تذكرة دعم برقم: ${ticketCreated.ticket_number}\nسنتواصل معك قريباً. شكراً لتواصلك معنا.`
+                    }
+
                     // Send final event with full data
                     await sendEvent({
-                        text: aiData.message,
+                        text: finalMessage,
                         sources: aiData.sources,
                         session_id: effectiveSessionId,
                         is_new_session: isNewSession,
                         ticket_suggestion: aiData.ticket_suggestion,
+                        ticket_created: ticketCreated,
                         done: true,
                     })
                 } else {
@@ -172,3 +264,9 @@ export async function POST(request: NextRequest) {
         )
     }
 }
+
+// Rate limit: 20 messages per minute per IP (no CSRF — anonymous visitors)
+export const POST = withRateLimit(handleChatStream, {
+    limit: 20,
+    windowMs: 60 * 1000,
+})

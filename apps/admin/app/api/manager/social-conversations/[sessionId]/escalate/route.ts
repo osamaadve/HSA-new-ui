@@ -63,6 +63,7 @@ export const POST = withManagerContext(async (request, context, params) => {
       instagram: 'انستغرام',
       telegram: 'تليجرام',
       tiktok: 'تيك توك',
+      web: 'ويب',
     }
     const channelLabel = channelLabels[conv.channel] || conv.channel
 
@@ -83,8 +84,8 @@ export const POST = withManagerContext(async (request, context, params) => {
       chat_session_id: sessionId,
     }
 
-    // Map platform contact_id based on channel
-    if (conv.contact_id) {
+    // Map platform contact_id based on channel (web has no contact table)
+    if (conv.contact_id && conv.channel !== 'web') {
       const contactIdField = `${conv.channel}_contact_id`
       ticketData[contactIdField] = conv.contact_id
     }
