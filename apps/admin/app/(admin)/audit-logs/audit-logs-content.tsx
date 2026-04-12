@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -19,7 +18,7 @@ import {
 } from '@/components/ui/sheet'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
+} from '@/components/ui/table-primitives'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
@@ -79,24 +78,24 @@ function actionCategory(action: string): string {
 }
 
 const CATEGORY_LABELS: Record<string, { label: string; color: string }> = {
-  auth:           { label: 'تسجيل الدخول',    color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-  tickets:        { label: 'التذاكر',          color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
-  users:          { label: 'المستخدمون',       color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
-  team:           { label: 'الفرق',            color: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300' },
-  settings:       { label: 'الإعدادات',        color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' },
-  communications: { label: 'التواصل',          color: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300' },
-  content:        { label: 'المحتوى',          color: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300' },
-  system:         { label: 'النظام',           color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
-  access:         { label: 'رفض الوصول',       color: 'bg-red-200 text-red-800 dark:bg-red-900/50 dark:text-red-200' },
-  other:          { label: 'أخرى',             color: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' },
+  auth: { label: 'تسجيل الدخول', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
+  tickets: { label: 'التذاكر', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
+  users: { label: 'المستخدمون', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
+  team: { label: 'الفرق', color: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300' },
+  settings: { label: 'الإعدادات', color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' },
+  communications: { label: 'التواصل', color: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300' },
+  content: { label: 'المحتوى', color: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300' },
+  system: { label: 'النظام', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
+  access: { label: 'رفض الوصول', color: 'bg-red-200 text-red-800 dark:bg-red-900/50 dark:text-red-200' },
+  other: { label: 'أخرى', color: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' },
 }
 
 const ROLE_LABELS: Record<string, { label: string; color: string }> = {
-  customer:        { label: 'عميل',       color: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300' },
-  support_agent:   { label: 'موظف دعم',  color: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300' },
-  support_manager: { label: 'مدير دعم',  color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
-  system_admin:    { label: 'مسؤول نظام', color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' },
-  unknown:         { label: 'غير محدد',   color: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' },
+  customer: { label: 'عميل', color: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300' },
+  support_agent: { label: 'موظف دعم', color: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300' },
+  support_manager: { label: 'مدير دعم', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+  system_admin: { label: 'مسؤول نظام', color: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' },
+  unknown: { label: 'غير محدد', color: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' },
 }
 
 function roleFromChanges(changes: Record<string, unknown> | null): string {
@@ -152,13 +151,13 @@ const DEFAULT_FILTERS: Filters = {
 }
 
 export default function AuditLogsContent() {
-  const [logs, setLogs]         = useState<AuditLogRow[]>([])
-  const [stats, setStats]       = useState<AuditStats | null>(null)
-  const [total, setTotal]       = useState(0)
-  const [page, setPage]         = useState(1)
-  const [loading, setLoading]   = useState(true)
+  const [logs, setLogs] = useState<AuditLogRow[]>([])
+  const [stats, setStats] = useState<AuditStats | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
   const [statsLoading, setStatsLoading] = useState(true)
-  const [filters, setFilters]   = useState<Filters>(DEFAULT_FILTERS)
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
   const [selected, setSelected] = useState<AuditLogRow | null>(null)
   const [showFilters, setShowFilters] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout>>()
@@ -184,12 +183,12 @@ export default function AuditLogsContent() {
       const params = new URLSearchParams()
       params.set('page', String(p))
       params.set('limit', String(PAGE_SIZE))
-      if (f.search)    params.set('search',    f.search)
-      if (f.role)      params.set('role',      f.role)
-      if (f.category)  params.set('category',  f.category)
-      if (f.status)    params.set('status',    f.status)
+      if (f.search) params.set('search', f.search)
+      if (f.role) params.set('role', f.role)
+      if (f.category) params.set('category', f.category)
+      if (f.status) params.set('status', f.status)
       if (f.date_from) params.set('date_from', f.date_from)
-      if (f.date_to)   params.set('date_to',   f.date_to)
+      if (f.date_to) params.set('date_to', f.date_to)
       if (f.tenant_id) params.set('tenant_id', f.tenant_id)
 
       const res = await fetch(`/api/admin/audit-logs?${params.toString()}`)
@@ -473,11 +472,11 @@ export default function AuditLogsContent() {
                   </TableRow>
                 ) : (
                   logs.map(log => {
-                    const role    = roleFromChanges(log.changes)
-                    const status  = statusFromChanges(log.changes)
-                    const cat     = actionCategory(log.action)
+                    const role = roleFromChanges(log.changes)
+                    const status = statusFromChanges(log.changes)
+                    const cat = actionCategory(log.action)
                     const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.unknown
-                    const catInfo  = CATEGORY_LABELS[cat] || CATEGORY_LABELS.other
+                    const catInfo = CATEGORY_LABELS[cat] || CATEGORY_LABELS.other
 
                     return (
                       <TableRow
@@ -528,11 +527,10 @@ export default function AuditLogsContent() {
 
                         {/* Status */}
                         <TableCell>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                            status === 'failed'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                          }`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${status === 'failed'
+                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                            }`}>
                             {status === 'failed' ? 'فاشل' : 'ناجح'}
                           </span>
                         </TableCell>
@@ -622,11 +620,10 @@ export default function AuditLogsContent() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">الحالة</p>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                          statusFromChanges(selected.changes) === 'failed'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                        }`}>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusFromChanges(selected.changes) === 'failed'
+                          ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                          }`}>
                           {statusFromChanges(selected.changes) === 'failed' ? 'فاشل' : 'ناجح'}
                         </span>
                       </div>

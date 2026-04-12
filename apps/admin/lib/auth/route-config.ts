@@ -54,6 +54,12 @@ export const routeConfig: RouteConfig[] = [
     requiresTenant: false,
     redirectTo: '/dashboard'
   },
+  {
+    path: '/audit-logs',
+    allowedRoles: ['system_admin'],
+    requiresTenant: false,
+    redirectTo: '/dashboard'
+  },
 
   // ========== MANAGER + ADMIN ROUTES ==========
   {
@@ -425,7 +431,7 @@ export function isPublicRoute(pathname: string): boolean {
   if (publicRoutePaths.has(pathname)) {
     return true
   }
-  
+
   // Fall back to config lookup
   const config = findRouteConfig(pathname)
   return config?.allowedRoles.length === 0
@@ -458,32 +464,32 @@ export function getUnauthorizedRedirect(role: UserRole | string): string {
  */
 export function parseTenantScopedPath(pathname: string): { tenantSlug: string; cleanPath: string } | null {
   const segments = pathname.split('/').filter(Boolean)
-  
+
   // Need at least 2 segments: /{tenantSlug}/{something}
   if (segments.length < 2) return null
-  
+
   const possibleSlug = segments[0]
   const restPath = '/' + segments.slice(1).join('/')
-  
+
   // The slug must NOT be a known route prefix (otherwise /dashboard/sub would wrongly match)
   if (knownRoutePrefixes.has(`/${possibleSlug}`)) return null
-  
+
   // The slug must not look like a file or system path
   if (possibleSlug.includes('.') || possibleSlug.startsWith('_') || possibleSlug.startsWith('api')) return null
-  
+
   // Skip common system paths
   const systemPaths = ['error', 'tenant-not-found', 'suspended', 'public', 'favicon', 'landing']
   if (systemPaths.includes(possibleSlug)) return null
-  
+
   // The rest path must start with a known route OR be a public auth page
-  const isKnownRoute = knownRoutePrefixes.has(restPath) || 
+  const isKnownRoute = knownRoutePrefixes.has(restPath) ||
     Array.from(knownRoutePrefixes).some(prefix => restPath.startsWith(prefix + '/'))
   const isAuthPage = ['/login', '/signup', '/register', '/forgot-password'].some(
     p => restPath === p || restPath.startsWith(p + '/')
   )
-  
+
   if (!isKnownRoute && !isAuthPage) return null
-  
+
   return { tenantSlug: possibleSlug, cleanPath: restPath }
 }
 
