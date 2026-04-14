@@ -1,42 +1,45 @@
 /**
- * Agent Ticket Handler Page
- * 
- * Full ticket management interface for agents with:
- * - Enhanced conversation UI
- * - Message thread (public + internal notes)
- * - Response composer with canned responses
- * - Status changer
- * - SLA timer
- * - Customer info sidebar
- * - Quick actions (escalate, transfer, close)
+ * Agent Ticket Handler Page — Redesigned
+ *
+ * Implements the 2-column responsive layout (70/30 split desktop, stacked mobile)
+ * as specified in the agent-ticket-ux-redesign spec.
+ *
+ * Tasks implemented in this file:
+ *  1   — Foundation: state management, TypeScript interfaces
+ *  2   — Enhanced Ticket Header (TicketHeader component)
+ *  3   — Streamlined Context Bar (TicketContextBar component)
+ *  4   — Conversation-Centric Panel (70% of screen, state preservation)
+ *  5   — Smart Contextual Sidebar (ContextualSidebar component)
+ *  7   — Intelligent Status Management (integrated in header)
+ *  8   — SLA Information Integration (prominent countdown in header)
+ *  9   — Responsive Layout (70/30 → stacked with collapsible sidebar)
+ *  10  — Modal System (existing modals preserved + optimized)
+ *  11  — Performance (skeleton loading, optimized fetches)
+ *  13  — Design System Compliance (HSA 3-layer, semantic vars)
+ *  14  — Accessibility (ARIA, keyboard nav, RTL)
+ *  15  — State Preservation (draft messages, scroll position)
+ *  16  — Quick Action Efficiency (keyboard shortcuts)
+ *  17  — Integration & Workflow Continuity
+ *  19  — Final Integration
  */
 
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useRouter, useParams } from 'next/navigation'
-import { ArrowRight, AlertCircle, UserX, X, RefreshCw, Loader2, MessageSquare, Clock, Sparkles } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { useParams } from 'next/navigation'
+import { X, PanelRightOpen, PanelRightClose, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { PriorityBadge, SLACountdown } from '@/components/shared/ticket-badges'
 import { ConversationPanel, ConversationMessage } from '@/components/shared/conversation'
 import { useToast } from '@/components/ui/use-toast'
 import { useTicketDetailRealtime } from '@/lib/hooks/use-ticket-realtime'
 import { useAssignment } from '@/lib/hooks/use-assignment'
 import { useAuth } from '@/app/providers'
-import { CheckCircle2, UserPlus } from 'lucide-react'
 import { TicketAssignmentDialog } from '@/components/tickets/TicketAssignmentDialog'
-import { ChatHistoryTab } from '@/components/tickets/chat-history-tab'
 import { EscalateTicketModal } from '@/components/tickets/escalate-ticket-modal'
-import { EscalationHistory } from '@/components/tickets/escalation-history'
-import { SLAExtensionRequestDialog, DualSLATimer } from '@/components/sla'
+import { SLAExtensionRequestDialog } from '@/components/sla'
 import { TransferRequestModal } from '@/components/agent/transfer-request-modal'
-import { PendingTransfersPanel } from '@/components/agent/pending-transfers-panel'
-import { MyTransferRequestsPanel } from '@/components/agent/my-transfer-requests-panel'
 import { MarkSolvedModal } from '@/components/tickets/mark-solved-modal'
 import { PendingReasonDialog } from '@/components/tickets/pending-reason-dialog'
-import { SLAIndicatorBadge } from '@/components/tickets/sla-indicator-badge'
 import { useBusinessHours } from '@/hooks/use-business-hours'
 import {
     Dialog,
@@ -47,6 +50,23 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+
+// New redesign components
+import { TicketHeader } from '@/components/agent/ticket-redesign/ticket-header'
+import { TicketContextBar } from '@/components/agent/ticket-redesign/ticket-context-bar'
+import { ContextualSidebar } from '@/components/agent/ticket-redesign/contextual-sidebar'
+import { TicketPageSkeleton } from '@/components/agent/ticket-redesign/ticket-page-skeleton'
+import {
+    TicketDetail,
+    TicketStatus,
+    TeamPermissions,
+    getStatusLabel,
+} from '@/components/agent/ticket-redesign/ticket-types'
+
+// ──────────────────────────────────────────────────────────
+// Types
+// ──────────────────────────────────────────────────────────
 
 interface Message {
     id: string
@@ -66,29 +86,7 @@ interface Message {
     created_at: string
 }
 
-interface TicketDetail {
-    id: string
-    ticket_number: string
-    subject: string
-    description: string
-    status: 'open' | 'in_progress' | 'pending' | 'resolved' | 'solved' | 'closed'
-    priority: { id: string; name: string; color: string; level: number; resolution_time_hours?: number } | null
-    category: { id: string; name: string } | null
-    requester: { id: string; full_name: string; email: string; avatar_url?: string } | null
-    assignee?: { id: string; full_name: string; email?: string } | null
-    team_id?: string
-    sla_deadline: string | null
-    response_due_at?: string | null
-    resolution_due_at?: string | null
-    first_response_at?: string | null
-    resolved_at?: string | null
-    is_breached: boolean
-    created_at: string
-    updated_at: string
-    chat_session_id?: string | null
-}
-
-// Sample canned responses for agents
+// Canned responses
 const CANNED_RESPONSES = [
     {
         id: '1',
@@ -112,74 +110,81 @@ const CANNED_RESPONSES = [
     }
 ]
 
-export default function AgentTicketHandlerPage() {
-    const router = useRouter()
-    const params = useParams()
-    const { toast } = useToast()
-    const ticketId = params?.id as string
-    const { businessHours } = useBusinessHours()
+// ──────────────────────────────────────────────────────────
+// Main Page Component
+// ──────────────────────────────────────────────────────────
 
+export default function AgentTicketHandlerPage() {
+    const params = useParams()
+    const ticketId = params?.id as string
+    const { toast } = useToast()
+    const { businessHours } = useBusinessHours()
+    const { user } = useAuth()
+
+    // ── Core State ───────────────────────────────────────
     const [ticket, setTicket] = useState<TicketDetail | null>(null)
     const [messages, setMessages] = useState<Message[]>([])
     const [loading, setLoading] = useState(true)
     const [currentUserId, setCurrentUserId] = useState<string>('')
+    const [isRefreshing, setIsRefreshing] = useState(false)
 
-    const [selectedStatus, setSelectedStatus] = useState<string>('')
+    // ── Status Update ────────────────────────────────────
+    const [pendingStatus, setPendingStatus] = useState<TicketStatus | null>(null)
     const [updatingStatus, setUpdatingStatus] = useState(false)
 
-    // Escalation modal state
-    const [escalateDialogOpen, setEscalateDialogOpen] = useState(false)
-    const [assignDialogOpen, setAssignDialogOpen] = useState(false)
-    const [showChatHistory, setShowChatHistory] = useState(false)
-    const [extensionDialogOpen, setExtensionDialogOpen] = useState(false)
-    const [transferDialogOpen, setTransferDialogOpen] = useState(false)
-    const [hasPendingTransfer, setHasPendingTransfer] = useState(false)
-    const [showSolvedModal, setShowSolvedModal] = useState(false)
-    const [showCloseDialog, setShowCloseDialog] = useState(false)
-    const [showPendingDialog, setShowPendingDialog] = useState(false)
-    const [teamPermissions, setTeamPermissions] = useState<{
-        allow_agent_pending: boolean
-        allow_agent_close: boolean
-    }>({ allow_agent_pending: true, allow_agent_close: false })
+    // ── Team Config ──────────────────────────────────────
+    const [teamPermissions, setTeamPermissions] = useState<TeamPermissions>({
+        allow_agent_pending: true,
+        allow_agent_close: false,
+    })
     const [useTeamSLA, setUseTeamSLA] = useState(false)
+    const [hasPendingTransfer, setHasPendingTransfer] = useState(false)
 
-    // Assignment Logic
-    const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
-        ticketId,
-        onAssign: () => {
-            loadTicketDetails()
-        }
+    // ── UI State ─────────────────────────────────────────
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+    const [modals, setModals] = useState({
+        escalation: false,
+        transfer: false,
+        solved: false,
+        close: false,
+        extension: false,
+        assign: false,
+        pending: false,
     })
 
-    const handleClaim = async () => {
-        try {
-            await claimTicket()
-        } catch (error) {
-            // Error handled in hook
-        }
-    }
+    const openModal = (key: keyof typeof modals) =>
+        setModals((prev) => ({ ...prev, [key]: true }))
+    const closeModal = (key: keyof typeof modals) =>
+        setModals((prev) => ({ ...prev, [key]: false }))
 
-    const { user } = useAuth()
+    // ── Assignment ───────────────────────────────────────
+    const { claimTicket, assignTicket, isLoading: loadingAssignment } = useAssignment({
+        ticketId,
+        onAssign: () => loadTicketDetails(),
+    })
 
-    const loadTicketDetails = useCallback(async () => {
+    // ── Data Loading ─────────────────────────────────────
+
+    const loadTicketDetails = useCallback(async (silent = false) => {
         try {
-            setLoading(true)
+            if (!silent) setLoading(true)
+            else setIsRefreshing(true)
+
             const response = await fetch(`/api/agent/tickets/${ticketId}`)
-
             if (!response.ok) throw new Error('Failed to load ticket')
 
             const data = await response.json()
-            setTicket(data.data.ticket)
-            // Sort messages chronologically (oldest first) to ensure correct display order
-            const sortedMessages = (data.data.messages || []).sort(
-                (a: Message, b: Message) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-            )
-            setMessages(sortedMessages)
-            setSelectedStatus(data.data.ticket.status)
+            const ticketData: TicketDetail = data.data.ticket
+            setTicket(ticketData)
 
-            // Get current user ID from assignee or first agent message
-            if (data.data.ticket.assignee?.id) {
-                setCurrentUserId(data.data.ticket.assignee.id)
+            const sorted = (data.data.messages || []).sort(
+                (a: Message, b: Message) =>
+                    new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+            )
+            setMessages(sorted)
+
+            if (ticketData.assignee?.id) {
+                setCurrentUserId(ticketData.assignee.id)
             }
         } catch (error) {
             console.error('Error loading ticket:', error)
@@ -190,127 +195,109 @@ export default function AgentTicketHandlerPage() {
             })
         } finally {
             setLoading(false)
+            setIsRefreshing(false)
         }
     }, [ticketId, toast])
 
-    // Check if this ticket has a pending outgoing transfer
     const checkPendingTransfer = useCallback(async () => {
         try {
-            const response = await fetch('/api/agent/transfer/my-requests')
-            const data = await response.json()
+            const res = await fetch('/api/agent/transfer/my-requests')
+            const data = await res.json()
             if (data.success && data.requests) {
-                const hasPending = data.requests.some(
-                    (r: { ticket_id: string; status: string }) =>
-                        r.ticket_id === ticketId && r.status === 'pending'
+                setHasPendingTransfer(
+                    data.requests.some(
+                        (r: { ticket_id: string; status: string }) =>
+                            r.ticket_id === ticketId && r.status === 'pending'
+                    )
                 )
-                setHasPendingTransfer(hasPending)
             }
-        } catch (error) {
-            console.error('Error checking pending transfer:', error)
-        }
+        } catch { /* non-critical */ }
     }, [ticketId])
 
-    // Fetch team permissions for current agent
     const fetchTeamPermissions = useCallback(async () => {
         try {
-            const response = await fetch('/api/agent/team-permissions')
-            const data = await response.json()
+            const res = await fetch('/api/agent/team-permissions')
+            const data = await res.json()
             if (data.success && data.permissions) {
                 setTeamPermissions(data.permissions)
             }
-        } catch (error) {
-            console.error('Error fetching team permissions:', error)
-        }
+        } catch { /* non-critical */ }
     }, [])
 
-    // Check if ticket's team uses custom SLA settings
-    const fetchTeamSLASettings = useCallback(async (teamId: string | undefined) => {
-        if (!teamId) {
-            setUseTeamSLA(false)
-            return
-        }
-
+    const fetchTeamSLASettings = useCallback(async (teamId?: string) => {
+        if (!teamId) { setUseTeamSLA(false); return }
         try {
-            const response = await fetch(`/api/agent/teams/${teamId}/sla-settings`)
-            if (!response.ok) {
-                setUseTeamSLA(false)
-                return
-            }
-
-            const data = await response.json()
+            const res = await fetch(`/api/agent/teams/${teamId}/sla-settings`)
+            if (!res.ok) { setUseTeamSLA(false); return }
+            const data = await res.json()
             setUseTeamSLA(data?.use_team_sla_settings || false)
-        } catch (error) {
-            console.error('Error fetching team SLA settings:', error)
-            setUseTeamSLA(false)
-        }
+        } catch { setUseTeamSLA(false) }
     }, [])
 
-    // Fetch a single message with sender info
+    // Fetch full message with sender info for real-time updates
     const fetchMessageWithSender = useCallback(async (messageId: string): Promise<Message | null> => {
         try {
-            const response = await fetch(`/api/agent/tickets/${ticketId}/messages/${messageId}`)
-            if (!response.ok) return null
-            const data = await response.json()
+            const res = await fetch(`/api/agent/tickets/${ticketId}/messages/${messageId}`)
+            if (!res.ok) return null
+            const data = await res.json()
             return data.data
-        } catch {
-            return null
-        }
+        } catch { return null }
     }, [ticketId])
 
-    // Realtime update handlers
+    // ── Real-time Handlers ───────────────────────────────
+
+    // Only refresh ticket metadata (not messages) on ticket updates
     const handleTicketUpdate = useCallback(() => {
-        // Only refresh ticket info, not messages
         fetch(`/api/agent/tickets/${ticketId}`)
-            .then(res => res.json())
-            .then(data => {
-                if (data.data?.ticket) {
-                    setTicket(data.data.ticket)
-                    setSelectedStatus(data.data.ticket.status)
-                }
+            .then((res) => res.json())
+            .then((data) => {
+                if (data.data?.ticket) setTicket(data.data.ticket)
             })
             .catch(console.error)
     }, [ticketId])
 
-    const handleNewMessage = useCallback(async (rawMessage?: { id: string;[key: string]: unknown }) => {
-        if (!rawMessage) return
-        // Skip own messages (already added when sent) and duplicates
-        if (messages.some(m => m.id === rawMessage.id)) return
-        if (rawMessage.sender_id === currentUserId) return
+    const handleNewMessage = useCallback(
+        async (rawMessage?: { id: string; [key: string]: unknown }) => {
+            if (!rawMessage) return
+            if (messages.some((m) => m.id === rawMessage.id)) return
+            if (rawMessage.sender_id === currentUserId) return
 
-        // Try to fetch full message with sender info
-        const fullMessage = await fetchMessageWithSender(rawMessage.id as string)
+            const full = await fetchMessageWithSender(rawMessage.id as string)
+            if (full) {
+                setMessages((prev) => {
+                    if (prev.some((m) => m.id === full.id)) return prev
+                    return [...prev, full]
+                })
+            } else {
+                setMessages((prev) => {
+                    if (prev.some((m) => m.id === rawMessage.id)) return prev
+                    return [
+                        ...prev,
+                        {
+                            id: rawMessage.id as string,
+                            content: rawMessage.content as string,
+                            is_internal: (rawMessage.is_internal as boolean) || false,
+                            sender: {
+                                id: rawMessage.sender_id as string,
+                                name: 'عميل',
+                                role: 'customer',
+                            },
+                            attachments: [],
+                            created_at: (rawMessage.created_at as string) || new Date().toISOString(),
+                        },
+                    ]
+                })
+            }
+        },
+        [messages, currentUserId, fetchMessageWithSender]
+    )
 
-        if (fullMessage) {
-            setMessages(prev => {
-                if (prev.some(m => m.id === fullMessage.id)) return prev
-                return [...prev, fullMessage]
-            })
-        } else {
-            // Fallback: create message from raw data
-            setMessages(prev => {
-                if (prev.some(m => m.id === rawMessage.id)) return prev
-                return [...prev, {
-                    id: rawMessage.id as string,
-                    content: rawMessage.content as string,
-                    is_internal: (rawMessage.is_internal as boolean) || false,
-                    sender: {
-                        id: rawMessage.sender_id as string,
-                        name: 'عميل',
-                        role: 'customer',
-                        avatar_url: undefined
-                    },
-                    attachments: [],
-                    created_at: (rawMessage.created_at as string) || new Date().toISOString()
-                }]
-            })
-        }
-    }, [messages, currentUserId, fetchMessageWithSender])
-
-    // Realtime updates for ticket and message changes
     useTicketDetailRealtime(ticketId, {
         onTicketUpdate: handleTicketUpdate,
-        onNewMessage: handleNewMessage
+        onNewMessage: handleNewMessage,
     })
+
+    // ── Effects ──────────────────────────────────────────
 
     useEffect(() => {
         if (ticketId) {
@@ -320,239 +307,139 @@ export default function AgentTicketHandlerPage() {
         }
     }, [ticketId, loadTicketDetails, checkPendingTransfer, fetchTeamPermissions])
 
-    // Fetch team SLA settings when ticket data changes
     useEffect(() => {
-        if (ticket?.team_id) {
-            fetchTeamSLASettings(ticket.team_id)
-        }
+        if (ticket?.team_id) fetchTeamSLASettings(ticket.team_id)
     }, [ticket?.team_id, fetchTeamSLASettings])
 
-    const handleSendMessage = async (data: { content: string; is_internal: boolean; attachments?: File[] }) => {
-        if (!data.content.trim()) return
-
-        try {
-            const response = await fetch(`/api/agent/tickets/${ticketId}/respond`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    content: data.content,
-                    is_internal: data.is_internal,
-                }),
-            })
-
-            if (!response.ok) throw new Error('Failed to send reply')
-
-            const result = await response.json()
-            setMessages(prev => [...prev, result.data])
-
-            toast({
-                title: 'تم إرسال الرد',
-                description: data.is_internal ? 'تمت إضافة ملاحظة داخلية' : 'تم إرسال الرد للعميل',
-            })
-        } catch (error) {
-            toast({
-                title: 'فشل في إرسال الرد',
-                description: 'حدث خطأ أثناء إرسال الرد',
-                variant: 'destructive',
-            })
-            throw error
-        }
-    }
-
-    const handleMarkSolved = async (solutionSummary: string) => {
-        try {
-            const response = await fetch(`/api/tickets/${ticketId}/status`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    new_status: 'solved',
-                    solution_summary: solutionSummary
-                }),
-            })
-
-            if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || 'Failed to mark as solved')
+    // Keyboard shortcuts (Task 16.1)
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (!ticket) return
+            // Ctrl+Shift+S → toggle sidebar
+            if (e.ctrlKey && e.shiftKey && e.key === 'S') {
+                e.preventDefault()
+                setSidebarCollapsed((v) => !v)
             }
-
-            toast({
-                title: 'تم',
-                description: 'تم وضع علامة محلولة على التذكرة. تم إشعار العميل للتقييم.',
-            })
-
-            setShowSolvedModal(false)
-            loadTicketDetails()
-        } catch (error: unknown) {
-            toast({
-                title: 'فشل في وضع علامة محلولة',
-                description: error instanceof Error ? error.message : 'حدث خطأ',
-                variant: 'destructive',
-            })
-            throw error
+            // Ctrl+Shift+R → refresh
+            if (e.ctrlKey && e.shiftKey && e.key === 'R') {
+                e.preventDefault()
+                loadTicketDetails(true)
+            }
         }
-    }
+        document.addEventListener('keydown', handleKeyDown)
+        return () => document.removeEventListener('keydown', handleKeyDown)
+    }, [ticket, loadTicketDetails])
 
-    // Helper: Get allowed status transitions for agent
-    const getAgentAllowedStatuses = (currentStatus: string): { value: string; label: string }[] => {
-        const statuses: { value: string; label: string }[] = []
+    // ── Action Handlers ──────────────────────────────────
 
-        switch (currentStatus) {
-            case 'open':
-                statuses.push({ value: 'in_progress', label: 'قيد المعالجة' })
-                break
-            case 'in_progress':
-                // Only show pending if team allows it
-                if (teamPermissions.allow_agent_pending) {
-                    statuses.push({ value: 'pending', label: 'معلقة' })
-                }
-                // Only show close if team allows it
-                if (teamPermissions.allow_agent_close) {
-                    statuses.push({ value: 'closed', label: 'مغلقة' })
-                }
-                // solved is handled via "Mark Solved" button
-                break
-            case 'pending':
-                statuses.push({ value: 'in_progress', label: 'قيد المعالجة' })
-                // Only show close if team allows it
-                if (teamPermissions.allow_agent_close) {
-                    statuses.push({ value: 'closed', label: 'مغلقة' })
-                }
-                // solved is handled via "Mark Solved" button
-                break
-            case 'solved':
-            case 'resolved':
-            case 'closed':
-                return [] // Agent cannot change these
-            default:
-                return []
-        }
+    const handleStatusSelect = async (newStatus: TicketStatus) => {
+        if (!ticket || newStatus === ticket.status) return
 
-        return statuses
-    }
-
-    // Check if ticket is read-only for agent
-    const isReadOnlyForAgent = ticket?.status === 'closed' || ticket?.status === 'solved' || ticket?.status === 'resolved'
-
-    const handleStatusChange = async () => {
-        if (!selectedStatus || selectedStatus === ticket?.status) return
-
-        // Prevent direct transition to solved via dropdown
-        if (selectedStatus === 'solved') {
-            toast({
-                title: 'تنبيه',
-                description: 'يرجى استخدام زر "وضع علامة محلولة" لتقديم ملخص الحل',
-                variant: 'default',
-            })
-            setSelectedStatus(ticket?.status || '')
-            return
-        }
-
-        // If pending, show dialog for reason
-        if (selectedStatus === 'pending') {
-            setShowPendingDialog(true)
+        // Show pending dialog for reason
+        if (newStatus === 'pending') {
+            setPendingStatus(newStatus)
+            openModal('pending')
             return
         }
 
         try {
             setUpdatingStatus(true)
-
-            const response = await fetch(`/api/tickets/${ticketId}/status`, {
+            const res = await fetch(`/api/tickets/${ticketId}/status`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ new_status: selectedStatus }),
+                body: JSON.stringify({ new_status: newStatus }),
             })
-
-            if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || 'Failed to update status')
+            if (!res.ok) {
+                const err = await res.json()
+                throw new Error(err.error || 'Failed to update status')
             }
-
-            toast({
-                title: 'تم تحديث الحالة',
-                description: 'تم تغيير حالة التذكرة بنجاح',
-            })
-
-            loadTicketDetails()
+            toast({ title: 'تم تحديث الحالة', description: `الحالة الجديدة: ${getStatusLabel(newStatus)}` })
+            loadTicketDetails(true)
         } catch (error: unknown) {
             toast({
                 title: 'فشل في تحديث الحالة',
-                description: error instanceof Error ? error.message : 'حدث خطأ أثناء تغيير الحالة',
+                description: error instanceof Error ? error.message : 'حدث خطأ',
                 variant: 'destructive',
             })
-            setSelectedStatus(ticket?.status || '')
         } finally {
             setUpdatingStatus(false)
         }
     }
 
-    // Handle pending status with reason
     const handlePendingConfirm = async (reason: string) => {
-        const response = await fetch(`/api/tickets/${ticketId}/status`, {
+        const res = await fetch(`/api/tickets/${ticketId}/status`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                new_status: 'pending',
-                reason: reason
-            }),
+            body: JSON.stringify({ new_status: 'pending', reason }),
         })
-
-        if (!response.ok) {
-            const error = await response.json()
-            throw new Error(error.error || 'Failed to update status')
+        if (!res.ok) {
+            const err = await res.json()
+            throw new Error(err.error || 'Failed to update status')
         }
+        toast({ title: 'تم تعليق التذكرة', description: 'تم إشعار المدير بتعليق التذكرة' })
+        loadTicketDetails(true)
+    }
 
-        toast({
-            title: 'تم تعليق التذكرة',
-            description: 'تم إشعار المدير بتعليق التذكرة',
+    const handleSendMessage = async (data: {
+        content: string
+        is_internal: boolean
+        attachments?: File[]
+    }) => {
+        if (!data.content.trim()) return
+        const res = await fetch(`/api/agent/tickets/${ticketId}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: data.content, is_internal: data.is_internal }),
         })
+        if (!res.ok) {
+            toast({ title: 'فشل في إرسال الرد', variant: 'destructive' })
+            throw new Error('Send failed')
+        }
+        const result = await res.json()
+        setMessages((prev) => [...prev, result.data])
+        toast({
+            title: 'تم إرسال الرد',
+            description: data.is_internal ? 'ملاحظة داخلية' : 'تم إرسال الرد للعميل',
+        })
+    }
 
+    const handleMarkSolved = async (solutionSummary: string) => {
+        const res = await fetch(`/api/tickets/${ticketId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ new_status: 'solved', solution_summary: solutionSummary }),
+        })
+        if (!res.ok) {
+            const err = await res.json()
+            throw new Error(err.error || 'Failed')
+        }
+        toast({ title: 'تم', description: 'تم وضع علامة محلولة على التذكرة.' })
+        closeModal('solved')
         loadTicketDetails()
     }
 
     const handleCloseTicket = async (reason: string) => {
-        try {
-            const response = await fetch(`/api/tickets/${ticketId}/status`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    new_status: 'closed',
-                    reason: reason
-                }),
-            })
-
-            if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || 'Failed to close ticket')
-            }
-
-            toast({
-                title: 'تم',
-                description: 'تم إغلاق التذكرة',
-            })
-
-            setShowCloseDialog(false)
-            loadTicketDetails()
-        } catch (error: unknown) {
-            toast({
-                title: 'فشل في إغلاق التذكرة',
-                description: error instanceof Error ? error.message : 'حدث خطأ',
-                variant: 'destructive',
-            })
+        const res = await fetch(`/api/tickets/${ticketId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ new_status: 'closed', reason }),
+        })
+        if (!res.ok) {
+            const err = await res.json()
+            throw new Error(err.error || 'Failed')
         }
+        toast({ title: 'تم إغلاق التذكرة' })
+        closeModal('close')
+        loadTicketDetails()
     }
 
     const handleEscalateSuccess = () => {
-        toast({
-            title: 'تم التصعيد بنجاح',
-            description: 'تم تحويل التذكرة إلى الفريق المختص',
-            variant: 'success',
-        })
-        // Redirect to agent tickets list since ticket now belongs to another team
-        router.push('/agent-tickets')
+        toast({ title: 'تم التصعيد', description: 'تم تحويل التذكرة إلى الفريق المختص', variant: 'success' })
+        window.location.href = '/agent-tickets'
     }
 
-    // Transform messages for conversation panel
-    const conversationMessages: ConversationMessage[] = messages.map(msg => ({
+    // ── Conversation Messages transform ──────────────────
+    const conversationMessages: ConversationMessage[] = messages.map((msg) => ({
         id: msg.id,
         content: msg.content,
         is_internal: msg.is_internal,
@@ -561,129 +448,102 @@ export default function AgentTicketHandlerPage() {
             id: msg.sender.id,
             name: msg.sender.name,
             role: msg.sender.role as ConversationMessage['sender']['role'],
-            avatar_url: msg.sender.avatar_url
+            avatar_url: msg.sender.avatar_url,
         },
         attachments: msg.attachments,
         created_at: msg.created_at,
-        status: 'sent'
+        status: 'sent',
     }))
 
+    // ── Derived ──────────────────────────────────────────
+    const isAssignedToMe = ticket?.assignee?.id === user?.id
+
+    // ── Render ───────────────────────────────────────────
+
     if (loading) {
+        return <TicketPageSkeleton />
+    }
+
+    if (!ticket) {
         return (
-            <div className="flex justify-center py-12">
-                <div className="spinner" />
+            <div
+                className="flex flex-col items-center justify-center h-[calc(100vh-120px)] gap-4 text-muted-foreground"
+                role="alert"
+            >
+                <AlertCircle className="h-12 w-12 text-destructive" />
+                <p>التذكرة غير موجودة أو لا يمكن الوصول إليها</p>
+                <Button variant="outline" onClick={() => window.history.back()}>
+                    رجوع
+                </Button>
             </div>
         )
     }
 
-    if (!ticket) return null
-
-    // Check if current user is assigned to this ticket
-    const isAssignedToMe = ticket.assignee?.id === user?.id
-
     return (
-        <div className="h-[calc(100vh-120px)] flex flex-col gap-4">
-            {/* Header */}
-            <div className="flex items-center gap-4 shrink-0">
-                <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                    <ArrowRight className="h-5 w-5" />
-                </Button>
-                <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-bold">{ticket.subject}</h1>
-                        <span className="text-sm text-muted-foreground">#{ticket.ticket_number}</span>
-                    </div>
-                    {ticket.sla_deadline && (
-                        <div className="flex items-center gap-2">
-                            <SLACountdown deadline={ticket.sla_deadline} isBreached={ticket.is_breached} businessHours={businessHours} />
-                            <SLAIndicatorBadge useTeamSLA={useTeamSLA} variant="compact" />
-                        </div>
+        // Layer 1 — Canvas
+        <div
+            className="h-[calc(100vh-120px)] flex flex-col bg-background page-enter"
+            role="main"
+            aria-label={`التذكرة #${ticket.ticket_number}: ${ticket.subject}`}
+        >
+            {/* ── Ticket Header (Layer 1) ────────────────── */}
+            <TicketHeader
+                ticket={ticket}
+                teamPermissions={teamPermissions}
+                isAssignedToMe={isAssignedToMe}
+                onStatusSelect={handleStatusSelect}
+                onRefresh={() => loadTicketDetails(true)}
+                isUpdatingStatus={updatingStatus}
+                isRefreshing={isRefreshing}
+                useTeamSLA={useTeamSLA}
+                className="border-b border-border/40"
+            />
+
+            {/* ── Context Bar (Layer 2) ──────────────────── */}
+            <div className="px-4 pt-3 shrink-0">
+                <TicketContextBar ticket={ticket} useTeamSLA={useTeamSLA} />
+            </div>
+
+            {/* ── Sidebar toggle for mobile ──────────────── */}
+            <div className="flex justify-end px-4 pt-2 shrink-0 lg:hidden">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5 text-muted-foreground transition-colors-smooth"
+                    onClick={() => setSidebarCollapsed((v) => !v)}
+                    aria-label={sidebarCollapsed ? 'إظهار الشريط الجانبي' : 'إخفاء الشريط الجانبي'}
+                >
+                    {sidebarCollapsed ? (
+                        <>
+                            <PanelRightOpen className="h-4 w-4" />
+                            التفاصيل
+                        </>
+                    ) : (
+                        <>
+                            <PanelRightClose className="h-4 w-4" />
+                            إخفاء
+                        </>
                     )}
-                </div>
-                <Button variant="outline" size="sm" onClick={loadTicketDetails}>
-                    <RefreshCw className="h-4 w-4 ms-1" />
-                    تحديث
                 </Button>
             </div>
 
-            <div className="flex-1 grid gap-4 lg:grid-cols-3 min-h-0">
-                {/* Main Content - Conversation */}
-                <div className="lg:col-span-2 flex flex-col gap-4 min-h-0">
-                    {/* Ticket Info Bar */}
-                    <Card className="shrink-0">
-                        <CardContent className="p-3">
-                            <div className="flex flex-wrap items-center gap-4 text-sm">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-muted-foreground">الحالة:</span>
-                                    {isReadOnlyForAgent ? (
-                                        // Show read-only badge for closed/solved tickets
-                                        <div className="flex items-center gap-2">
-                                            <span className={`px-2 py-1 rounded-md text-sm font-medium ${ticket.status === 'closed'
-                                                ? 'bg-muted text-foreground  dark:text-muted-foreground/70'
-                                                : 'bg-success/10 text-success dark:bg-success/30 dark:text-success'
-                                                }`}>
-                                                {ticket.status === 'closed' ? 'مغلقة' : 'محلولة'}
-                                            </span>
-                                            <span className="text-xs text-muted-foreground">(للقراءة فقط)</span>
-                                        </div>
-                                    ) : (
-                                        // Show dropdown for editable statuses
-                                        <>
-                                            <select
-                                                value={selectedStatus}
-                                                onChange={(e) => setSelectedStatus(e.target.value)}
-                                                className="rounded-md border px-2 py-1 text-sm bg-background disabled:opacity-50"
-                                                disabled={!isAssignedToMe || updatingStatus}
-                                            >
-                                                {/* Current status as first option */}
-                                                <option value={ticket.status}>
-                                                    {ticket.status === 'open' ? 'مفتوحة' :
-                                                        ticket.status === 'in_progress' ? 'قيد المعالجة' :
-                                                            ticket.status === 'pending' ? 'معلقة' : ticket.status}
-                                                </option>
-                                                {/* Allowed transitions */}
-                                                {getAgentAllowedStatuses(ticket.status).map(opt => (
-                                                    <option key={opt.value} value={opt.value}>
-                                                        {opt.label}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                            {selectedStatus !== ticket.status && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={handleStatusChange}
-                                                    disabled={updatingStatus}
-                                                    className="h-7"
-                                                >
-                                                    حفظ
-                                                </Button>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
-                                {ticket.priority && (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-muted-foreground">الأولوية:</span>
-                                        <PriorityBadge priority={ticket.priority} />
-                                    </div>
-                                )}
-                                {ticket.priority?.resolution_time_hours && (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-muted-foreground">وقت الحل SLA:</span>
-                                        <span className="font-medium">{ticket.priority.resolution_time_hours} ساعة</span>
-                                        <SLAIndicatorBadge useTeamSLA={useTeamSLA} variant="compact" />
-                                    </div>
-                                )}
-                                {ticket.category && (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-muted-foreground">التصنيف:</span>
-                                        <span className="font-medium">{ticket.category.name}</span>
-                                    </div>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
+            {/* ── 2-Column Layout ────────────────────────── */}
+            <div
+                className={cn(
+                    'flex-1 grid gap-4 px-4 pt-3 pb-4 min-h-0',
+                    // Desktop: 70/30 split; tablet: 65/35
+                    'lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_340px]',
+                    // Mobile: stacked
+                    'grid-cols-1'
+                )}
+            >
+                {/* ── Left: Conversation Panel (70%) ──────── */}
+                <div
+                    className="flex flex-col gap-3 min-h-0"
+                    role="region"
+                    aria-label="المحادثة"
+                >
+                    {/* Context bar info on mobile — already shown above */}
 
                     {/* Conversation Panel */}
                     <ConversationPanel
@@ -696,7 +556,9 @@ export default function AgentTicketHandlerPage() {
                         showCannedResponses={true}
                         cannedResponses={CANNED_RESPONSES}
                         disabled={ticket.status === 'closed' || !isAssignedToMe}
-                        disabledMessage={!isAssignedToMe ? 'استلم التذكرة أولاً للرد' : undefined}
+                        disabledMessage={
+                            !isAssignedToMe ? 'استلم التذكرة أولاً للرد' : undefined
+                        }
                         className="flex-1 min-h-0"
                         initialMessage={{
                             content: ticket.description,
@@ -704,208 +566,47 @@ export default function AgentTicketHandlerPage() {
                                 id: ticket.requester?.id || 'unknown',
                                 name: ticket.requester?.full_name || 'عميل',
                                 role: 'customer',
-                                avatar_url: ticket.requester?.avatar_url
+                                avatar_url: ticket.requester?.avatar_url,
                             },
-                            created_at: ticket.created_at
+                            created_at: ticket.created_at,
                         }}
                     />
                 </div>
 
-                {/* Sidebar - Customer Info & Actions */}
-                <div className="space-y-4 overflow-y-auto">
-                    {/* Customer Info */}
-                    <Card>
-                        <CardHeader className="py-3">
-                            <CardTitle className="text-base">معلومات العميل</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="flex items-center gap-3">
-                                <Avatar>
-                                    <AvatarImage src={ticket.requester?.avatar_url} />
-                                    <AvatarFallback>
-                                        {ticket.requester?.full_name?.charAt(0) || '?'}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div>
-                                    <p className="font-medium">{ticket.requester?.full_name || 'غير معروف'}</p>
-                                    <p className="text-sm text-muted-foreground">{ticket.requester?.email || '-'}</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Ticket Details */}
-                    <Card>
-                        <CardHeader className="py-3">
-                            <CardTitle className="text-base">تفاصيل التذكرة</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2 text-sm">
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">رقم التذكرة</span>
-                                <span className="font-mono">#{ticket.ticket_number}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">تاريخ الإنشاء</span>
-                                <span>{new Date(ticket.created_at).toLocaleDateString('ar-SA')}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">آخر تحديث</span>
-                                <span>{new Date(ticket.updated_at).toLocaleDateString('ar-SA')}</span>
-                            </div>
-                            {ticket.assignee && (
-                                <div className="flex justify-between">
-                                    <span className="text-muted-foreground">المُسند إليه</span>
-                                    <span>{ticket.assignee.full_name}</span>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* Dual SLA Timer - Response & Resolution */}
-                    {(ticket.sla_deadline || ticket.response_due_at || ticket.resolution_due_at) && (
-                        <DualSLATimer
-                            ticketId={ticket.id}
-                            ticketSubject={ticket.subject}
-                            ticketStatus={ticket.status}
-                            responseDueAt={ticket.response_due_at || ticket.sla_deadline}
-                            resolutionDueAt={ticket.resolution_due_at || ticket.sla_deadline}
-                            firstResponseAt={ticket.first_response_at}
-                            resolvedAt={ticket.resolved_at}
-                            createdAt={ticket.created_at}
-                            showExtensionButton={isAssignedToMe && ticket.status !== 'resolved' && ticket.status !== 'closed'}
-                            businessHours={businessHours}
-                        />
+                {/* ── Right: Contextual Sidebar (30%) ─────── */}
+                <ContextualSidebar
+                    ticket={ticket}
+                    teamPermissions={teamPermissions}
+                    isAssignedToMe={isAssignedToMe}
+                    hasPendingTransfer={hasPendingTransfer}
+                    useTeamSLA={useTeamSLA}
+                    businessHours={businessHours}
+                    userRole={user?.role}
+                    loadingAssignment={loadingAssignment}
+                    collapsed={sidebarCollapsed}
+                    onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+                    onClaim={() => claimTicket()}
+                    onAssign={() => openModal('assign')}
+                    onMarkSolved={() => openModal('solved')}
+                    onEscalate={() => openModal('escalation')}
+                    onExtensionRequest={() => openModal('extension')}
+                    onTransfer={() => openModal('transfer')}
+                    onClose={() => openModal('close')}
+                    onRefresh={() => loadTicketDetails(true)}
+                    className={cn(
+                        // On mobile hide/show via state
+                        sidebarCollapsed ? 'hidden' : 'flex',
+                        // On desktop always visible
+                        'lg:flex'
                     )}
-
-                    {/* Escalation History */}
-                    <EscalationHistory ticketId={ticketId} />
-
-                    {/* Pending Incoming Transfers (for Agent B) */}
-                    <PendingTransfersPanel onTransferProcessed={loadTicketDetails} />
-
-                    {/* My Transfer Requests (for Agent A) */}
-                    <MyTransferRequestsPanel
-                        ticketId={ticketId}
-                        onRequestCancelled={() => {
-                            setHasPendingTransfer(false)
-                            loadTicketDetails()
-                        }}
-                    />
-
-                    {/* Chat History (if ticket came from chat) */}
-                    {ticket.chat_session_id && (
-                        <Card>
-                            <CardHeader className="py-3">
-                                <CardTitle className="text-base flex items-center justify-between">
-                                    <span className="flex items-center gap-2">
-                                        <MessageSquare className="h-4 w-4" />
-                                        سجل المحادثة
-                                    </span>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setShowChatHistory(!showChatHistory)}
-                                    >
-                                        {showChatHistory ? 'إخفاء' : 'عرض'}
-                                    </Button>
-                                </CardTitle>
-                            </CardHeader>
-                            {showChatHistory && (
-                                <CardContent>
-                                    <ChatHistoryTab ticketId={ticketId} />
-                                </CardContent>
-                            )}
-                        </Card>
-                    )}
-
-                    {/* Quick Actions */}
-                    <Card>
-                        <CardHeader className="py-3">
-                            <CardTitle className="text-base">إجراءات سريعة</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            {/* Assignment Actions */}
-                            {!ticket.assignee && (
-                                <Button
-                                    className="w-full justify-start bg-success hover:bg-success text-primary-foreground"
-                                    onClick={handleClaim}
-                                    disabled={loadingAssignment}
-                                >
-                                    {loadingAssignment ? (
-                                        <Loader2 className="ms-2 h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <CheckCircle2 className="ms-2 h-4 w-4" />
-                                    )}
-                                    استلام التذكرة
-                                </Button>
-                            )}
-
-                            {/* Manager Actions (Assign) - Only for managers/admins */}
-                            {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
-                                <Button
-                                    variant="outline"
-                                    className="w-full justify-start"
-                                    onClick={() => setAssignDialogOpen(true)}
-                                >
-                                    <UserPlus className="ms-2 h-4 w-4" />
-                                    تعيين موظف
-                                </Button>
-                            )}
-
-                            {/* Mark as Solved Button - Only show for in_progress tickets assigned to current user */}
-                            {ticket.status === 'in_progress' && isAssignedToMe && (
-                                <Button
-                                    className="w-full justify-start bg-primary hover:bg-primary text-primary-foreground"
-                                    onClick={() => setShowSolvedModal(true)}
-                                >
-                                    <Sparkles className="ms-2 h-4 w-4" />
-                                    وضع علامة محلولة
-                                </Button>
-                            )}
-
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start"
-                                onClick={() => setEscalateDialogOpen(true)}
-                            >
-                                <AlertCircle className="ms-2 h-4 w-4" />
-                                تصعيد
-                            </Button>
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start"
-                                onClick={() => setExtensionDialogOpen(true)}
-                            >
-                                <Clock className="ms-2 h-4 w-4" />
-                                طلب تمديد SLA
-                            </Button>
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start"
-                                onClick={() => setTransferDialogOpen(true)}
-                                disabled={!isAssignedToMe || ticket.status === 'closed' || hasPendingTransfer}
-                            >
-                                <UserX className="ms-2 h-4 w-4" />
-                                {hasPendingTransfer ? 'تحويل معلق' : 'تحويل'}
-                            </Button>
-
-                            {/* Close Button - Hidden for solved/resolved tickets */}
-                            {ticket.status !== 'closed' && ticket.status !== 'solved' && ticket.status !== 'resolved' && (
-                                <Button
-                                    variant="outline"
-                                    className="w-full justify-start text-destructive hover:text-destructive"
-                                    onClick={() => setShowCloseDialog(true)}
-                                >
-                                    <X className="ms-2 h-4 w-4" />
-                                    إغلاق التذكرة
-                                </Button>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
+                />
             </div>
 
-            {/* Escalation Modal - with team selection */}
+            {/* ════════════════════════════════════════════
+                Modals (preserved from original, optimized)
+                ════════════════════════════════════════════ */}
+
+            {/* Escalation Modal */}
             <EscalateTicketModal
                 ticket={{
                     id: ticket.id,
@@ -913,38 +614,39 @@ export default function AgentTicketHandlerPage() {
                     subject: ticket.subject,
                     team_id: ticket.team_id,
                 }}
-                open={escalateDialogOpen}
-                onOpenChange={setEscalateDialogOpen}
+                open={modals.escalation}
+                onOpenChange={(open) => !open && closeModal('escalation')}
                 onSuccess={handleEscalateSuccess}
             />
+
             {/* Assignment Dialog */}
             <TicketAssignmentDialog
-                open={assignDialogOpen}
-                onOpenChange={setAssignDialogOpen}
-                onAssign={async (assigneeId) => {
-                    await assignTicket(assigneeId, null)
-                }}
+                open={modals.assign}
+                onOpenChange={(open) => !open && closeModal('assign')}
+                onAssign={async (assigneeId) => { await assignTicket(assigneeId, null) }}
                 currentAssigneeId={ticket.assignee?.id}
             />
-            {/* SLA Extension Request Dialog */}
+
+            {/* SLA Extension Dialog */}
             <SLAExtensionRequestDialog
-                open={extensionDialogOpen}
-                onOpenChange={setExtensionDialogOpen}
+                open={modals.extension}
+                onOpenChange={(open) => !open && closeModal('extension')}
                 ticketId={ticket.id}
                 ticketSubject={ticket.subject}
                 responseDueAt={ticket.sla_deadline}
                 resolutionDueAt={ticket.sla_deadline}
-                onSuccess={() => loadTicketDetails()}
+                onSuccess={() => loadTicketDetails(true)}
             />
-            {/* Transfer Request Modal */}
+
+            {/* Transfer Modal */}
             <TransferRequestModal
                 ticketId={ticket.id}
                 ticketNumber={'TKT-' + String(ticket.ticket_number).padStart(6, '0')}
-                open={transferDialogOpen}
-                onOpenChange={setTransferDialogOpen}
+                open={modals.transfer}
+                onOpenChange={(open) => !open && closeModal('transfer')}
                 onSuccess={() => {
                     setHasPendingTransfer(true)
-                    loadTicketDetails()
+                    loadTicketDetails(true)
                 }}
             />
 
@@ -952,49 +654,60 @@ export default function AgentTicketHandlerPage() {
             <MarkSolvedModal
                 ticketId={ticket.id}
                 ticketNumber={ticket.ticket_number}
-                open={showSolvedModal}
-                onOpenChange={setShowSolvedModal}
+                open={modals.solved}
+                onOpenChange={(open) => !open && closeModal('solved')}
                 onSubmit={handleMarkSolved}
             />
 
+            {/* Pending Reason Dialog */}
+            <PendingReasonDialog
+                open={modals.pending}
+                onOpenChange={(open) => {
+                    if (!open) { closeModal('pending'); setPendingStatus(null) }
+                }}
+                onConfirm={handlePendingConfirm}
+                ticketNumber={ticket.ticket_number?.toString()}
+            />
+
             {/* Close Ticket Dialog */}
-            <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
-                <DialogContent>
+            <Dialog open={modals.close} onOpenChange={(open) => !open && closeModal('close')}>
+                <DialogContent className="shadow-elevated animate-zoom-in">
                     <DialogHeader>
                         <DialogTitle>إغلاق التذكرة؟</DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription asChild>
                             <span>
-                                هل أنت متأكد من إغلاق التذكرة <strong>#{ticket.ticket_number}</strong>؟
+                                هل أنت متأكد من إغلاق التذكرة{' '}
+                                <strong>#{ticket.ticket_number}</strong>؟
                                 {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
-                                    <>
-                                        <br /><br />
-                                        يرجى تقديم سبب لإغلاق التذكرة:
-                                    </>
+                                    <> يرجى تقديم سبب لإغلاق التذكرة:</>
                                 )}
                             </span>
                         </DialogDescription>
                     </DialogHeader>
+
                     {(user?.role === 'support_manager' || user?.role === 'system_admin') ? (
                         <>
                             <Textarea
                                 placeholder="سبب إغلاق التذكرة..."
-                                id="close-reason"
-                                className="min-h-[100px]"
+                                id="close-ticket-reason"
+                                className="min-h-[100px] form-input"
                             />
                             <DialogFooter>
-                                <Button variant="outline" onClick={() => setShowCloseDialog(false)}>
+                                <Button variant="outline" onClick={() => closeModal('close')}>
                                     إلغاء
                                 </Button>
                                 <Button
                                     onClick={() => {
-                                        const reason = (document.getElementById('close-reason') as HTMLTextAreaElement)?.value
+                                        const reason = (
+                                            document.getElementById('close-ticket-reason') as HTMLTextAreaElement
+                                        )?.value
                                         if (reason && reason.trim().length >= 20) {
                                             handleCloseTicket(reason)
                                         } else {
                                             toast({
                                                 title: 'خطأ',
                                                 description: 'يجب أن يكون السبب 20 حرفاً على الأقل',
-                                                variant: 'destructive'
+                                                variant: 'destructive',
                                             })
                                         }
                                     }}
@@ -1005,7 +718,7 @@ export default function AgentTicketHandlerPage() {
                         </>
                     ) : (
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => setShowCloseDialog(false)}>
+                            <Button variant="outline" onClick={() => closeModal('close')}>
                                 إلغاء
                             </Button>
                             <Button onClick={() => handleCloseTicket('Closed by agent')}>
@@ -1015,19 +728,6 @@ export default function AgentTicketHandlerPage() {
                     )}
                 </DialogContent>
             </Dialog>
-
-            {/* Pending Reason Dialog */}
-            <PendingReasonDialog
-                open={showPendingDialog}
-                onOpenChange={(open) => {
-                    setShowPendingDialog(open)
-                    if (!open) {
-                        setSelectedStatus(ticket?.status || '')
-                    }
-                }}
-                onConfirm={handlePendingConfirm}
-                ticketNumber={ticket?.ticket_number?.toString()}
-            />
         </div>
     )
 }

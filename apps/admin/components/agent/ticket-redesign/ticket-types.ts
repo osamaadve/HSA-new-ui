@@ -1,0 +1,167 @@
+/**
+ * Enhanced TypeScript interfaces for the redesigned Agent Ticket Page.
+ * Extends the base TicketDetail with additional computed properties and context.
+ */
+
+export type TicketStatus = 'open' | 'in_progress' | 'pending' | 'resolved' | 'solved' | 'closed'
+
+export interface TicketPriority {
+    id: string
+    name: string
+    color: string
+    level: number
+    resolution_time_hours?: number
+}
+
+export interface TicketCategory {
+    id: string
+    name: string
+}
+
+export interface TicketRequester {
+    id: string
+    full_name: string
+    email: string
+    avatar_url?: string
+}
+
+export interface TicketAssignee {
+    id: string
+    full_name: string
+    email?: string
+}
+
+export interface TicketDetail {
+    id: string
+    ticket_number: string
+    subject: string
+    description: string
+    status: TicketStatus
+    priority: TicketPriority | null
+    category: TicketCategory | null
+    requester: TicketRequester | null
+    assignee?: TicketAssignee | null
+    team_id?: string
+    sla_deadline: string | null
+    response_due_at?: string | null
+    resolution_due_at?: string | null
+    first_response_at?: string | null
+    resolved_at?: string | null
+    is_breached: boolean
+    created_at: string
+    updated_at: string
+    chat_session_id?: string | null
+}
+
+export type UrgencyLevel = 'low' | 'medium' | 'high' | 'critical'
+
+export interface ComputedTicketProps {
+    time_to_breach: number // milliseconds remaining; negative if breached
+    urgency_level: UrgencyLevel
+    can_be_solved: boolean
+    is_read_only: boolean
+    sla_percentage_remaining: number // 0–100
+}
+
+export interface EnhancedTicketDetail extends TicketDetail {
+    computed?: ComputedTicketProps
+}
+
+// ──────────────────────────────────────────────────────────
+// State management
+// ──────────────────────────────────────────────────────────
+
+export interface TicketPageUIState {
+    loading: boolean
+    sidebarCollapsed: boolean
+    modals: {
+        escalation: boolean
+        transfer: boolean
+        solved: boolean
+        close: boolean
+        extension: boolean
+        assign: boolean
+        pending: boolean
+    }
+}
+
+export interface TeamPermissions {
+    allow_agent_pending: boolean
+    allow_agent_close: boolean
+}
+
+// ──────────────────────────────────────────────────────────
+// Status transitions
+// ──────────────────────────────────────────────────────────
+
+export interface StatusOption {
+    value: TicketStatus
+    label: string
+}
+
+export const STATUS_TRANSITIONS: Record<TicketStatus, StatusOption[]> = {
+    open: [{ value: 'in_progress', label: 'قيد المعالجة' }],
+    in_progress: [
+        { value: 'pending', label: 'معلقة' },
+        { value: 'closed', label: 'مغلقة' },
+    ],
+    pending: [
+        { value: 'in_progress', label: 'قيد المعالجة' },
+        { value: 'closed', label: 'مغلقة' },
+    ],
+    resolved: [],
+    solved: [],
+    closed: [],
+}
+
+export function getStatusLabel(status: TicketStatus): string {
+    const labels: Record<TicketStatus, string> = {
+        open: 'مفتوحة',
+        in_progress: 'قيد المعالجة',
+        pending: 'معلقة',
+        resolved: 'محلولة',
+        solved: 'محلولة',
+        closed: 'مغلقة',
+    }
+    return labels[status] ?? status
+}
+
+// ──────────────────────────────────────────────────────────
+// SLA urgency helpers
+// ──────────────────────────────────────────────────────────
+
+export function computeUrgencyLevel(
+    deadline: string | null | undefined,
+    createdAt: string
+): UrgencyLevel {
+    if (!deadline) return 'low'
+    const now = Date.now()
+    const end = new Date(deadline).getTime()
+    const start = new Date(createdAt).getTime()
+    const total = end - start
+    const remaining = end - now
+    if (remaining <= 0) return 'critical'
+    const pct = remaining / total
+    if (pct < 0.05) return 'critical'
+    if (pct < 0.1) return 'high'
+    if (pct < 0.25) return 'medium'
+    return 'low'
+}
+
+export function urgencyToColor(level: UrgencyLevel): string {
+    switch (level) {
+        case 'critical': return 'text-destructive'
+        case 'high': return 'text-warning'
+        case 'medium': return 'text-warning'
+        case 'low': return 'text-success'
+    }
+}
+
+export function urgencyToBg(level: UrgencyLevel): string {
+    switch (level) {
+        case 'critical': return 'bg-destructive/10 border-destructive/20'
+        case 'high': return 'bg-warning/10 border-warning/20'
+        case 'medium': return 'bg-warning/10 border-warning/20'
+        case 'low': return 'bg-success/10 border-success/20'
+    }
+}
