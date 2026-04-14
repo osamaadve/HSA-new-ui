@@ -96,25 +96,7 @@ export function EscalateTicketModal({
         },
     })
 
-    // Fetch escalation targets and status when modal opens
-    useEffect(() => {
-        if (open && ticket.id) {
-            fetchEscalationTargets()
-            fetchEscalationStatus()
-        }
-    }, [open, ticket.id, fetchEscalationTargets, fetchEscalationStatus])
-
-    // Auto-refresh targets every 30 seconds
-    useEffect(() => {
-        if (!open || !autoRefresh) return
-
-        const interval = setInterval(() => {
-            fetchEscalationTargets()
-        }, 30000) // 30 seconds
-
-        return () => clearInterval(interval)
-    }, [open, autoRefresh, fetchEscalationTargets])
-
+    // Define callbacks BEFORE useEffect hooks that reference them
     const fetchEscalationTargets = useCallback(async () => {
         try {
             setTargetsLoading(true)
@@ -166,6 +148,25 @@ export function EscalateTicketModal({
             console.error("Error fetching escalation status:", error)
         }
     }, [ticket.id])
+
+    // Fetch escalation targets and status when modal opens
+    useEffect(() => {
+        if (open && ticket.id) {
+            fetchEscalationTargets()
+            fetchEscalationStatus()
+        }
+    }, [open, ticket.id, fetchEscalationTargets, fetchEscalationStatus])
+
+    // Auto-refresh targets every 30 seconds
+    useEffect(() => {
+        if (!open || !autoRefresh) return
+
+        const interval = setInterval(() => {
+            fetchEscalationTargets()
+        }, 30000) // 30 seconds
+
+        return () => clearInterval(interval)
+    }, [open, autoRefresh, fetchEscalationTargets])
 
     const onSubmit = async (values: z.infer<typeof formSchema>) => {
         try {

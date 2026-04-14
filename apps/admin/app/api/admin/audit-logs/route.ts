@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseAdminClient } from '@/lib/supabase'
 import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 // =====================================================
 // Audit Logs API
 // =====================================================
@@ -10,17 +13,18 @@ import { withSystemAdminContext } from '@/lib/api/with-schema-context'
 // Queries audit_logs table directly (no migration required)
 // =====================================================
 
-// Category → action prefix map (used for ILIKE filtering)
+// Category → action prefix map (used for ILIKE filtering — ILIKE is case-insensitive)
+// Includes both TypeScript AuditAction values AND SQL stored-procedure action values
 const CATEGORY_PREFIXES: Record<string, string> = {
-  auth: 'LOGIN_,LOGOUT_,ACCOUNT_,OTP_,PASSWORD_,TENANT_LOGIN,EMAIL_',
-  tickets: 'ADMIN_TICKET_,AGENT_TICKET_,CUSTOMER_TICKET_,MANAGER_TICKET_,MANAGER_SLA_',
-  users: 'ADMIN_USER_,MANAGER_CUSTOMER_,CUSTOMER_PROFILE_,CUSTOMER_AVATAR_',
-  team: 'MANAGER_TEAM_,MANAGER_ESCALATION_,AGENT_TICKET_TRANSFER',
-  settings: 'ADMIN_AI_,ADMIN_BRANDING_,ADMIN_PERMISSION_,ADMIN_ROLE_,MANAGER_CATEGORY_,MANAGER_PRIORITY_',
+  auth: 'LOGIN_,LOGOUT_,ACCOUNT_,OTP_,PASSWORD_,TENANT_LOGIN,TENANT_USER_,EMAIL_,SYSTEM_ADMIN_LOG,USER_LOG',
+  tickets: 'ADMIN_TICKET_,AGENT_TICKET_,AGENT_MESSAGE_,CUSTOMER_TICKET_,CUSTOMER_MESSAGE_,MANAGER_TICKET_,MANAGER_SLA_,CREATE_TICKET,UPDATE_TICKET,FORCE_REASSIGN',
+  users: 'ADMIN_USER_,ADMIN_PASSWORD_,MANAGER_CUSTOMER_,CUSTOMER_PROFILE_,CUSTOMER_AVATAR_,CUSTOMER_FAVORITE_,admin_create_tenant_user,admin_update_tenant_user,admin_soft_delete_tenant_user',
+  team: 'MANAGER_TEAM_,MANAGER_ESCALATION_,AGENT_TICKET_TRANSFER,CREATE_TEAM,UPDATE_TEAM,ADD_TEAM,REMOVE_TEAM,admin_hard_delete_tenant_team,admin_soft_delete_tenant_team,admin_create_tenant_team,admin_update_tenant_team',
+  settings: 'ADMIN_AI_,ADMIN_BRANDING_,ADMIN_PERMISSION_,ADMIN_ROLE_,MANAGER_CATEGORY_,MANAGER_PRIORITY_,admin_create_tenant_category,admin_update_tenant_category,admin_delete_tenant_category,admin_create_tenant_priority,admin_update_tenant_priority,admin_delete_tenant_priority',
   communications: 'MANAGER_BROADCAST_,MANAGER_TEMPLATE_,MANAGER_WHATSAPP_,AGENT_WHATSAPP_',
-  content: 'MANAGER_KNOWLEDGE_,MANAGER_MEDIA_,MANAGER_SERVICE_,MANAGER_COMPANY_,MANAGER_CONTACT_',
-  system: 'ADMIN_TENANT_,ADMIN_SYSADMIN_,ADMIN_GLOBAL_,ADMIN_TEMPLATE_',
-  access: 'ACCESS_DENIED,UNAUTHORIZED_ACCESS_ATTEMPT,PRIVILEGE_ESCALATION_ATTEMPT,UNAUTHORIZED_OPERATION',
+  content: 'MANAGER_KNOWLEDGE_,MANAGER_MEDIA_,MANAGER_SERVICE_,MANAGER_COMPANY_,MANAGER_CONTACT_,ATTACHMENT_',
+  system: 'ADMIN_TENANT_,ADMIN_SYSADMIN_,ADMIN_GLOBAL_,ADMIN_TEMPLATE_,tenant_update,tenant_creat,tenant_delet,tenant_owner,SYSTEM_ADMIN_CREAT,SYSTEM_ADMIN_REVOK,SYSTEM_ADMIN_UPDAT,CREATE_GLOBAL,UPDATE_GLOBAL,DELETE_GLOBAL',
+  access: 'ACCESS_DENIED,UNAUTHORIZED_ACCESS_ATTEMPT,PRIVILEGE_ESCALATION_ATTEMPT,UNAUTHORIZED_OPERATION,AGENT_INVALID',
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,21 +76,39 @@ export const GET = withSystemAdminContext(async (request: NextRequest) => {
         if (prefixList.length === 1) {
           query = query.ilike('action', `${prefixList[0]}%`)
         } else if (prefixList.length > 1) {
-          // OR across prefixes using PostgREST's or() filter
           query = query.or(prefixList.map(p => `action.ilike.${p}%`).join(','))
         }
       }
     }
 
     // Status filter — stored inside changes->>'status'
+    // SQL-written records omit 'status' in changes → treat them as implicit success
     const effectiveStatus = (category === 'failed') ? 'failed' : status
-    if (effectiveStatus) {
-      query = query.filter('changes->>status', 'eq', effectiveStatus)
+    if (effectiveStatus === 'failed') {
+      query = query.filter('changes->>status', 'eq', 'failed')
+    } else if (effectiveStatus === 'success') {
+      query = query.or('changes->>status.eq.success,changes->>status.is.null')
     }
 
     // Role filter — stored inside changes->>'role'
+    // SQL-written records omit role, so also match by action prefix when role is NULL
     if (role) {
-      query = query.filter('changes->>role', 'eq', role)
+      const ROLE_ACTION_PREFIXES: Record<string, string> = {
+        system_admin: 'admin_%,ADMIN_%,SYSTEM_ADMIN_%,tenant_%,TENANT_%,CREATE_GLOBAL%,UPDATE_GLOBAL%,DELETE_GLOBAL%,CREATE_TICKET%,UPDATE_TICKET%,FORCE_REASSIGN%',
+        support_manager: 'MANAGER_%',
+        support_agent: 'AGENT_%',
+        customer: 'CUSTOMER_%',
+      }
+      const actionPrefixes = ROLE_ACTION_PREFIXES[role]
+      if (actionPrefixes) {
+        const orParts = [`changes->>role.eq.${role}`]
+        actionPrefixes.split(',').forEach(p => {
+          orParts.push(`and(changes->>role.is.null,action.ilike.${p})`)
+        })
+        query = query.or(orParts.join(','))
+      } else {
+        query = query.filter('changes->>role', 'eq', role)
+      }
     }
 
     // Free-text search across action + table_name

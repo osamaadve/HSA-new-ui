@@ -229,14 +229,14 @@ export default function AgentTicketHandlerPage() {
             setUseTeamSLA(false)
             return
         }
-        
+
         try {
             const response = await fetch(`/api/agent/teams/${teamId}/sla-settings`)
             if (!response.ok) {
                 setUseTeamSLA(false)
                 return
             }
-            
+
             const data = await response.json()
             setUseTeamSLA(data?.use_team_sla_settings || false)
         } catch (error) {
@@ -271,7 +271,7 @@ export default function AgentTicketHandlerPage() {
             .catch(console.error)
     }, [ticketId])
 
-    const handleNewMessage = useCallback(async (rawMessage?: { id: string; [key: string]: unknown }) => {
+    const handleNewMessage = useCallback(async (rawMessage?: { id: string;[key: string]: unknown }) => {
         if (!rawMessage) return
         // Skip own messages (already added when sent) and duplicates
         if (messages.some(m => m.id === rawMessage.id)) return
@@ -963,13 +963,15 @@ export default function AgentTicketHandlerPage() {
                     <DialogHeader>
                         <DialogTitle>إغلاق التذكرة؟</DialogTitle>
                         <DialogDescription>
-                            هل أنت متأكد من إغلاق التذكرة <strong>#{ticket.ticket_number}</strong>؟
-                            {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
-                                <>
-                                    <br /><br />
-                                    يرجى تقديم سبب لإغلاق التذكرة:
-                                </>
-                            )}
+                            <span>
+                                هل أنت متأكد من إغلاق التذكرة <strong>#{ticket.ticket_number}</strong>؟
+                                {(user?.role === 'support_manager' || user?.role === 'system_admin') && (
+                                    <>
+                                        <br /><br />
+                                        يرجى تقديم سبب لإغلاق التذكرة:
+                                    </>
+                                )}
+                            </span>
                         </DialogDescription>
                     </DialogHeader>
                     {(user?.role === 'support_manager' || user?.role === 'system_admin') ? (

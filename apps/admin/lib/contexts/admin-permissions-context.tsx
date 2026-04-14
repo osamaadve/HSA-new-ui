@@ -38,7 +38,7 @@ interface AdminPermissionsProviderProps {
 export function AdminPermissionsProvider({ children }: AdminPermissionsProviderProps) {
   const { user, loading: authLoading } = useAuth()
   const supabase = useSupabase()
-  
+
   const [currentAdmin, setCurrentAdmin] = useState<SystemAdmin | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
@@ -62,7 +62,7 @@ export function AdminPermissionsProvider({ children }: AdminPermissionsProviderP
     try {
       setIsLoading(true)
       setError(null)
-      
+
       const { data, error: fetchError } = await supabase
         .from('system_admins')
         .select('*')

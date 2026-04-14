@@ -113,7 +113,7 @@ export const AuditAction = {
 
   // Uploads
   ATTACHMENT_UPLOAD:           'ATTACHMENT_UPLOAD',
-  ATTACHMENT_DELETE:           'ATTACHMENT_DELETE',
+  ATTACHMENT_DELETE:           'ATTACHMENT_DELETE', 
 } as const
 
 export type AuditActionType = typeof AuditAction[keyof typeof AuditAction]

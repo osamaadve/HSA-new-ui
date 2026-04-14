@@ -65,15 +65,17 @@ interface Filters {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function actionCategory(action: string): string {
-  if (/^(LOGIN_|LOGOUT_|ACCOUNT_|OTP_|PASSWORD_|TENANT_LOGIN|EMAIL_)/.test(action)) return 'auth'
-  if (/^(ADMIN_TICKET_|AGENT_TICKET_|CUSTOMER_TICKET_|MANAGER_TICKET_|MANAGER_SLA_)/.test(action)) return 'tickets'
-  if (/^(ADMIN_USER_|MANAGER_CUSTOMER_|CUSTOMER_PROFILE_|CUSTOMER_AVATAR_)/.test(action)) return 'users'
-  if (/^(MANAGER_TEAM_|MANAGER_ESCALATION_|AGENT_TICKET_TRANSFER)/.test(action)) return 'team'
-  if (/^(ADMIN_AI_|ADMIN_BRANDING_|ADMIN_PERMISSION_|ADMIN_ROLE_|MANAGER_CATEGORY_|MANAGER_PRIORITY_)/.test(action)) return 'settings'
-  if (/^(MANAGER_BROADCAST_|MANAGER_TEMPLATE_|MANAGER_WHATSAPP_|AGENT_WHATSAPP_)/.test(action)) return 'communications'
-  if (/^(MANAGER_KNOWLEDGE_|MANAGER_MEDIA_|MANAGER_SERVICE_|MANAGER_COMPANY_|MANAGER_CONTACT_)/.test(action)) return 'content'
-  if (/^(ADMIN_TENANT_|ADMIN_SYSADMIN_|ADMIN_GLOBAL_|ADMIN_TEMPLATE_)/.test(action)) return 'system'
-  if (/^(ACCESS_DENIED|UNAUTHORIZED|PRIVILEGE_ESCALATION)/.test(action)) return 'access'
+  // Normalize to uppercase so SQL-written actions (mixed case) match the same patterns
+  const a = (action || '').toUpperCase()
+  if (/^(LOGIN_|LOGOUT_|ACCOUNT_|OTP_|PASSWORD_|TENANT_LOGIN|TENANT_USER_|EMAIL_|SYSTEM_ADMIN_LOG|USER_LOG)/.test(a)) return 'auth'
+  if (/^(ADMIN_TICKET_|AGENT_TICKET_|AGENT_MESSAGE_|CUSTOMER_TICKET_|CUSTOMER_MESSAGE_|MANAGER_TICKET_|MANAGER_SLA_|CREATE_TICKET|UPDATE_TICKET|FORCE_REASSIGN)/.test(a)) return 'tickets'
+  if (/^(ADMIN_USER_|ADMIN_PASSWORD_|MANAGER_CUSTOMER_|CUSTOMER_PROFILE_|CUSTOMER_AVATAR_|CUSTOMER_FAVORITE_|ADMIN_CREATE_TENANT_USER|ADMIN_UPDATE_TENANT_USER|ADMIN_SOFT_DELETE_TENANT_USER)/.test(a)) return 'users'
+  if (/^(MANAGER_TEAM_|MANAGER_ESCALATION_|AGENT_TICKET_TRANSFER|CREATE_TEAM|UPDATE_TEAM|ADD_TEAM|REMOVE_TEAM|ADMIN_HARD_DELETE_TENANT_TEAM|ADMIN_SOFT_DELETE_TENANT_TEAM|ADMIN_CREATE_TENANT_TEAM|ADMIN_UPDATE_TENANT_TEAM)/.test(a)) return 'team'
+  if (/^(ADMIN_AI_|ADMIN_BRANDING_|ADMIN_PERMISSION_|ADMIN_ROLE_|MANAGER_CATEGORY_|MANAGER_PRIORITY_|ADMIN_CREATE_TENANT_CATEGOR|ADMIN_UPDATE_TENANT_CATEGOR|ADMIN_DELETE_TENANT_CATEGOR|ADMIN_CREATE_TENANT_PRIORIT|ADMIN_UPDATE_TENANT_PRIORIT|ADMIN_DELETE_TENANT_PRIORIT)/.test(a)) return 'settings'
+  if (/^(MANAGER_BROADCAST_|MANAGER_TEMPLATE_|MANAGER_WHATSAPP_|AGENT_WHATSAPP_)/.test(a)) return 'communications'
+  if (/^(MANAGER_KNOWLEDGE_|MANAGER_MEDIA_|MANAGER_SERVICE_|MANAGER_COMPANY_|MANAGER_CONTACT_|ATTACHMENT_)/.test(a)) return 'content'
+  if (/^(ADMIN_TENANT_|ADMIN_SYSADMIN_|ADMIN_GLOBAL_|ADMIN_TEMPLATE_|TENANT_UPDATE|TENANT_CREAT|TENANT_DELET|TENANT_OWNER|SYSTEM_ADMIN_CREAT|SYSTEM_ADMIN_REVOK|SYSTEM_ADMIN_UPDAT|CREATE_GLOBAL|UPDATE_GLOBAL|DELETE_GLOBAL)/.test(a)) return 'system'
+  if (/^(ACCESS_DENIED|UNAUTHORIZED|PRIVILEGE_ESCALATION|AGENT_INVALID)/.test(a)) return 'access'
   return 'other'
 }
 
@@ -98,8 +100,17 @@ const ROLE_LABELS: Record<string, { label: string; color: string }> = {
   unknown: { label: 'غير محدد', color: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' },
 }
 
-function roleFromChanges(changes: Record<string, unknown> | null): string {
-  return (changes?.role as string) || 'unknown'
+function roleFromChanges(changes: Record<string, unknown> | null, action?: string): string {
+  if (changes?.role) return changes.role as string
+  // SQL-written records omit role — infer from action prefix
+  if (action) {
+    const a = action.toUpperCase()
+    if (/^(ADMIN_|SYSTEM_ADMIN_|TENANT_|CREATE_GLOBAL|UPDATE_GLOBAL|DELETE_GLOBAL|CREATE_TICKET|UPDATE_TICKET|FORCE_REASSIGN)/.test(a)) return 'system_admin'
+    if (/^MANAGER_/.test(a)) return 'support_manager'
+    if (/^AGENT_/.test(a)) return 'support_agent'
+    if (/^CUSTOMER_/.test(a)) return 'customer'
+  }
+  return 'unknown'
 }
 
 function statusFromChanges(changes: Record<string, unknown> | null): 'success' | 'failed' {
@@ -236,7 +247,7 @@ export default function AuditLogsContent() {
       r.created_at,
       r.user_name || '',
       r.user_email || '',
-      roleFromChanges(r.changes),
+      roleFromChanges(r.changes, r.action),
       r.action,
       r.table_name || '',
       statusFromChanges(r.changes),
@@ -472,7 +483,7 @@ export default function AuditLogsContent() {
                   </TableRow>
                 ) : (
                   logs.map(log => {
-                    const role = roleFromChanges(log.changes)
+                    const role = roleFromChanges(log.changes, log.action)
                     const status = statusFromChanges(log.changes)
                     const cat = actionCategory(log.action)
                     const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.unknown
@@ -570,19 +581,22 @@ export default function AuditLogsContent() {
                 >
                   <ChevronRight className="h-4 w-4" />
                 </Button>
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  const pageNum = Math.min(Math.max(page - 2 + i, 1), totalPages - 4 + i)
-                  return (
+                {(() => {
+                  const start = Math.max(1, Math.min(page - 2, totalPages - 4))
+                  const end = Math.min(totalPages, start + 4)
+                  const pages: number[] = []
+                  for (let p = start; p <= end; p++) pages.push(p)
+                  return pages.map(p => (
                     <Button
-                      key={pageNum}
-                      variant={page === pageNum ? 'default' : 'outline'}
+                      key={p}
+                      variant={page === p ? 'default' : 'outline'}
                       size="icon" className="h-8 w-8 text-xs"
-                      onClick={() => setPage(pageNum)}
+                      onClick={() => setPage(p)}
                     >
-                      {pageNum}
+                      {p}
                     </Button>
-                  )
-                })}
+                  ))
+                })()}
                 <Button
                   variant="outline" size="icon" className="h-8 w-8"
                   disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}
@@ -635,7 +649,7 @@ export default function AuditLogsContent() {
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">الدور</p>
                         {(() => {
-                          const role = roleFromChanges(selected.changes)
+                          const role = roleFromChanges(selected.changes, selected.action)
                           const r = ROLE_LABELS[role] || ROLE_LABELS.unknown
                           return (
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${r.color}`}>
