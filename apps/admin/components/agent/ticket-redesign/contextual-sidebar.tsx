@@ -125,9 +125,7 @@ export function ContextualSidebar({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {/* ── Customer Summary ─────────────────────────── */}
                 <section
-                    // Layer 3 Component: recessed divider inside sidebar
                     className="bg-muted/40 rounded-xl p-3 space-y-2.5"
                     aria-label="معلومات العميل"
                     data-testid="customer-summary"
@@ -135,27 +133,49 @@ export function ContextualSidebar({
                     <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                         العميل
                     </h2>
+
+                    {/* AI Failure warning */}
+                    {ticket.metadata?.ai_failure && (
+                        <div className="flex items-start gap-2 px-2 py-1.5 rounded-lg bg-warning/10 border border-warning/20 text-warning text-xs">
+                            <span className="shrink-0 mt-0.5">⚠️</span>
+                            <span>فشل المساعد الذكي في معالجة الرسالة</span>
+                        </div>
+                    )}
+
                     <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10 shrink-0">
                             <AvatarImage
-                                src={ticket.requester?.avatar_url}
+                                src={ticket.requester?.avatar_url ?? undefined}
                                 alt={ticket.requester?.full_name ?? ''}
                             />
                             <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                                {ticket.requester?.full_name?.charAt(0) ?? '?'}
+                                {ticket.requester?.full_name?.charAt(0) ?? '؟'}
                             </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
                             <p className="font-medium text-sm text-foreground truncate">
-                                {ticket.requester?.full_name ?? 'غير معروف'}
+                                {ticket.requester?.full_name ?? 'مستخدم مجهول'}
                             </p>
-                            <a
-                                href={`mailto:${ticket.requester?.email}`}
-                                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors-smooth truncate"
-                            >
-                                <Mail className="h-3 w-3 shrink-0" />
-                                {ticket.requester?.email ?? '-'}
-                            </a>
+                            {ticket.requester?.email ? (
+                                <a
+                                    href={`mailto:${ticket.requester.email}`}
+                                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors-smooth truncate"
+                                >
+                                    <Mail className="h-3 w-3 shrink-0" />
+                                    {ticket.requester.email}
+                                </a>
+                            ) : (
+                                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Mail className="h-3 w-3 shrink-0" />
+                                    لا يوجد بريد إلكتروني
+                                </span>
+                            )}
+                            {/* WhatsApp contact ID from metadata */}
+                            {ticket.metadata?.whatsapp_contact_id && (
+                                <p className="text-xs text-muted-foreground mt-0.5 truncate font-mono">
+                                    WA: {String(ticket.metadata.whatsapp_contact_id).slice(0,12)}…
+                                </p>
+                            )}
                         </div>
                     </div>
                 </section>
@@ -203,7 +223,8 @@ export function ContextualSidebar({
                 )}
 
                 {/* ── Ticket Details (collapsible) ─────────────── */}
-                <TicketDetailsSection ticket={ticket} />
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                <TicketDetailsSection ticket={ticket as any} />
 
                 {/* ── Escalation History ───────────────────────── */}
                 <CollapsibleSection

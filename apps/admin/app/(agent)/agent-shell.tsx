@@ -14,6 +14,7 @@ import { TenantBrandingOverride } from '@/lib/branding/tenant-branding-override'
 import { UserMenu } from '@/components/auth/user-menu'
 import { Badge } from '@/components/ui/badge'
 import { NotificationBell } from '@/components/realtime/notification-bell'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 
 interface AgentShellProps {
   children: React.ReactNode
@@ -55,6 +56,7 @@ export function AgentShell({ children }: AgentShellProps) {
                 <Badge variant="outline">موظف دعم</Badge>
               </div>
               <div className="flex items-center gap-4">
+                <ThemeToggle />
                 <NotificationBell />
                 <UserMenu />
               </div>
@@ -96,6 +98,7 @@ export function AgentShell({ children }: AgentShellProps) {
                 <Badge variant="outline">موظف دعم</Badge>
               </div>
               <div className="flex items-center gap-4">
+                <ThemeToggle />
                 <NotificationBell />
                 <UserMenu />
               </div>

@@ -57,6 +57,7 @@ import { TicketHeader } from '@/components/agent/ticket-redesign/ticket-header'
 import { TicketContextBar } from '@/components/agent/ticket-redesign/ticket-context-bar'
 import { ContextualSidebar } from '@/components/agent/ticket-redesign/contextual-sidebar'
 import { TicketPageSkeleton } from '@/components/agent/ticket-redesign/ticket-page-skeleton'
+import { ResizablePanels } from '@/components/agent/ticket-redesign/resizable-panels'
 import {
     TicketDetail,
     TicketStatus,
@@ -257,7 +258,7 @@ export default function AgentTicketHandlerPage() {
     }, [ticketId])
 
     const handleNewMessage = useCallback(
-        async (rawMessage?: { id: string; [key: string]: unknown }) => {
+        async (rawMessage?: { id: string;[key: string]: unknown }) => {
             if (!rawMessage) return
             if (messages.some((m) => m.id === rawMessage.id)) return
             if (rawMessage.sender_id === currentUserId) return
@@ -499,108 +500,96 @@ export default function AgentTicketHandlerPage() {
                 className="border-b border-border/40"
             />
 
-            {/* ── Context Bar (Layer 2) ──────────────────── */}
-            <div className="px-4 pt-3 shrink-0">
-                <TicketContextBar ticket={ticket} useTeamSLA={useTeamSLA} />
-            </div>
+            {/* ── 2-Column Resizable Layout ──────────────── */}
+            <ResizablePanels
+                rightVisible={!sidebarCollapsed}
+                className="flex-1 min-h-0 px-4 pt-3 pb-4 gap-0"
+                left={
+                    <div
+                        className="flex flex-col gap-2 min-h-0 pe-2"
+                        role="region"
+                        aria-label="المحادثة"
+                    >
+                        {/* ── Merged header: title + scrollable context bar ── */}
+                        <div className="flex items-center gap-2 shrink-0 min-w-0 bg-card shadow-card-soft rounded-xl px-3 py-1.5">
+                            {/* Title — fixed start */}
+                            <h2 className="text-sm font-semibold text-foreground whitespace-nowrap shrink-0">
+                                المحادثة
+                            </h2>
+                            {/* Thin separator */}
+                            <span className="h-4 w-px bg-border/60 shrink-0" aria-hidden />
+                            {/* Scrollable context items — fills remaining space */}
+                            <div className="flex-1 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                <TicketContextBar
+                                    ticket={ticket}
+                                    useTeamSLA={useTeamSLA}
+                                    compact
+                                />
+                            </div>
+                            {/* Sidebar toggle — end, mobile only */}
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="shrink-0 gap-1 text-muted-foreground transition-colors-smooth h-7 px-2 lg:hidden"
+                                onClick={() => setSidebarCollapsed((v) => !v)}
+                                aria-label={sidebarCollapsed ? 'إظهار الشريط الجانبي' : 'إخفاء الشريط الجانبي'}
+                            >
+                                {sidebarCollapsed
+                                    ? <PanelRightOpen className="h-3.5 w-3.5" />
+                                    : <PanelRightClose className="h-3.5 w-3.5" />}
+                            </Button>
+                        </div>
 
-            {/* ── Sidebar toggle for mobile ──────────────── */}
-            <div className="flex justify-end px-4 pt-2 shrink-0 lg:hidden">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 text-muted-foreground transition-colors-smooth"
-                    onClick={() => setSidebarCollapsed((v) => !v)}
-                    aria-label={sidebarCollapsed ? 'إظهار الشريط الجانبي' : 'إخفاء الشريط الجانبي'}
-                >
-                    {sidebarCollapsed ? (
-                        <>
-                            <PanelRightOpen className="h-4 w-4" />
-                            التفاصيل
-                        </>
-                    ) : (
-                        <>
-                            <PanelRightClose className="h-4 w-4" />
-                            إخفاء
-                        </>
-                    )}
-                </Button>
-            </div>
-
-            {/* ── 2-Column Layout ────────────────────────── */}
-            <div
-                className={cn(
-                    'flex-1 grid gap-4 px-4 pt-3 pb-4 min-h-0',
-                    // Desktop: 70/30 split; tablet: 65/35
-                    'lg:grid-cols-[1fr_300px] xl:grid-cols-[1fr_340px]',
-                    // Mobile: stacked
-                    'grid-cols-1'
-                )}
-            >
-                {/* ── Left: Conversation Panel (70%) ──────── */}
-                <div
-                    className="flex flex-col gap-3 min-h-0"
-                    role="region"
-                    aria-label="المحادثة"
-                >
-                    {/* Context bar info on mobile — already shown above */}
-
-                    {/* Conversation Panel */}
-                    <ConversationPanel
-                        messages={conversationMessages}
-                        currentUserId={currentUserId}
-                        onSendMessage={handleSendMessage}
-                        loading={loading}
-                        title="المحادثة"
-                        showInternalToggle={true}
-                        showCannedResponses={true}
-                        cannedResponses={CANNED_RESPONSES}
-                        disabled={ticket.status === 'closed' || !isAssignedToMe}
-                        disabledMessage={
-                            !isAssignedToMe ? 'استلم التذكرة أولاً للرد' : undefined
-                        }
-                        className="flex-1 min-h-0"
-                        initialMessage={{
-                            content: ticket.description,
-                            sender: {
-                                id: ticket.requester?.id || 'unknown',
-                                name: ticket.requester?.full_name || 'عميل',
-                                role: 'customer',
-                                avatar_url: ticket.requester?.avatar_url,
-                            },
-                            created_at: ticket.created_at,
-                        }}
+                        <ConversationPanel
+                            messages={conversationMessages}
+                            currentUserId={currentUserId}
+                            onSendMessage={handleSendMessage}
+                            loading={loading}
+                            showInternalToggle={true}
+                            showCannedResponses={true}
+                            cannedResponses={CANNED_RESPONSES}
+                            disabled={ticket.status === 'closed' || !isAssignedToMe}
+                            disabledMessage={
+                                !isAssignedToMe ? 'استلم التذكرة أولاً للرد' : undefined
+                            }
+                            className="flex-1 min-h-0"
+                            initialMessage={{
+                                content: ticket.description,
+                                sender: {
+                                    id: ticket.requester?.id || 'unknown',
+                                    name: ticket.requester?.full_name || 'عميل',
+                                    role: 'customer',
+                                    avatar_url: ticket.requester?.avatar_url ?? undefined,
+                                },
+                                created_at: ticket.created_at,
+                            }}
+                        />
+                    </div>
+                }
+                right={
+                    <ContextualSidebar
+                        ticket={ticket}
+                        teamPermissions={teamPermissions}
+                        isAssignedToMe={isAssignedToMe}
+                        hasPendingTransfer={hasPendingTransfer}
+                        useTeamSLA={useTeamSLA}
+                        businessHours={businessHours}
+                        userRole={user?.role}
+                        loadingAssignment={loadingAssignment}
+                        collapsed={false}
+                        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+                        onClaim={() => claimTicket()}
+                        onAssign={() => openModal('assign')}
+                        onMarkSolved={() => openModal('solved')}
+                        onEscalate={() => openModal('escalation')}
+                        onExtensionRequest={() => openModal('extension')}
+                        onTransfer={() => openModal('transfer')}
+                        onClose={() => openModal('close')}
+                        onRefresh={() => loadTicketDetails(true)}
+                        className="flex"
                     />
-                </div>
-
-                {/* ── Right: Contextual Sidebar (30%) ─────── */}
-                <ContextualSidebar
-                    ticket={ticket}
-                    teamPermissions={teamPermissions}
-                    isAssignedToMe={isAssignedToMe}
-                    hasPendingTransfer={hasPendingTransfer}
-                    useTeamSLA={useTeamSLA}
-                    businessHours={businessHours}
-                    userRole={user?.role}
-                    loadingAssignment={loadingAssignment}
-                    collapsed={sidebarCollapsed}
-                    onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
-                    onClaim={() => claimTicket()}
-                    onAssign={() => openModal('assign')}
-                    onMarkSolved={() => openModal('solved')}
-                    onEscalate={() => openModal('escalation')}
-                    onExtensionRequest={() => openModal('extension')}
-                    onTransfer={() => openModal('transfer')}
-                    onClose={() => openModal('close')}
-                    onRefresh={() => loadTicketDetails(true)}
-                    className={cn(
-                        // On mobile hide/show via state
-                        sidebarCollapsed ? 'hidden' : 'flex',
-                        // On desktop always visible
-                        'lg:flex'
-                    )}
-                />
-            </div>
+                }
+            />
 
             {/* ════════════════════════════════════════════
                 Modals (preserved from original, optimized)

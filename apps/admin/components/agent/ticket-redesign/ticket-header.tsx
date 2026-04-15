@@ -20,6 +20,9 @@ import {
     CheckCircle2,
     ChevronDown,
     Zap,
+    Bot,
+    TrendingUp,
+    Eye,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -322,13 +325,43 @@ export function TicketHeader({
                     )}
 
                     {/* Assignment info */}
-                    {ticket.assignee && (
+                    {ticket.assignee ? (
                         <span
                             className="flex items-center gap-1 text-xs text-muted-foreground"
                             data-testid="assignment-info"
                         >
                             <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                             {ticket.assignee.full_name}
+                        </span>
+                    ) : null}
+
+                    {/* Bot / anonymous requester indicator */}
+                    {!ticket.requester?.full_name && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Bot className="h-3.5 w-3.5" />
+                            مستخدم مجهول
+                        </span>
+                    )}
+
+                    {/* Escalation badge */}
+                    {ticket.is_escalated && (
+                        <span
+                            className="flex items-center gap-1 text-xs text-destructive font-semibold"
+                            title={ticket.escalation_reason ?? 'تم التصعيد'}
+                        >
+                            <TrendingUp className="h-3.5 w-3.5" />
+                            مُصعَّد
+                        </span>
+                    )}
+
+                    {/* Manager review needed */}
+                    {ticket.needs_manager_review && (
+                        <span
+                            className="flex items-center gap-1 text-xs text-warning font-semibold"
+                            title={ticket.manager_review_reason ?? 'يحتاج مراجعة المدير'}
+                        >
+                            <Eye className="h-3.5 w-3.5" />
+                            مراجعة مدير
                         </span>
                     )}
                 </div>
