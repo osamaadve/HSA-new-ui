@@ -78,17 +78,13 @@ export default function SystemAdminsPage() {
           </TabsList>
 
           <TabsContent value="admins" className="mt-4">
-            <div className="rounded-md border bg-card shadow-sm">
-              <div className="p-6">
-                {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="spinner" />
-                  </div>
-                ) : (
-                  <SystemAdminsTable data={admins} onRefresh={handleRefresh} />
-                )}
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="spinner" />
               </div>
-            </div>
+            ) : (
+              <SystemAdminsTable data={admins} onRefresh={handleRefresh} />
+            )}
           </TabsContent>
 
           <TabsContent value="activity" className="mt-4">

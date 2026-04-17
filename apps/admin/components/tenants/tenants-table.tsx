@@ -38,16 +38,18 @@ interface TenantsTableProps {
 
 export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProps) {
     const router = useRouter()
-    
+
     const handleRowClick = (tenant: Tenant) => {
         router.push(`/tenants/${tenant.id}`)
     }
-    
+
     const columns: TableColumn<Tenant>[] = [
         {
             key: "name",
             label: "المستأجر",
             sortable: true,
+            minWidth: 180,
+            maxWidth: 400,
             render: (_, row): React.ReactNode => (
                 <div>
                     <p className="font-semibold">{row.name}</p>
@@ -58,6 +60,8 @@ export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProp
         {
             key: "subscription_tier",
             label: "الخطة",
+            minWidth: 80,
+            maxWidth: 200,
             render: (value): React.ReactNode => {
                 const tierKey = String(value || '')
                 const meta = tierList.find(t => t.tier === tierKey)
@@ -72,24 +76,31 @@ export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProp
         {
             key: "status",
             label: "الحالة",
+            minWidth: 80,
+            maxWidth: 160,
             render: (value): React.ReactNode => <TenantStatusBadge status={String(value || '')} />,
         },
         {
             key: "user_count",
             label: "المستخدمين",
             sortable: true,
+            minWidth: 80,
+            maxWidth: 160,
             render: (value): React.ReactNode => <span>{Number(value) || 0}</span>,
         },
         {
             key: "created_at",
             label: "تاريخ الإنشاء",
             sortable: true,
+            minWidth: 100,
+            maxWidth: 200,
             render: (value): React.ReactNode => <span>{format(new Date(String(value)), "PP")}</span>,
         },
         {
             key: "actions",
             label: "إجراءات",
             align: "right",
+            resizable: false,
             render: (_, row): React.ReactNode => <TenantActions tenant={row} onUpdate={onUpdate} />,
         },
     ]
@@ -99,6 +110,8 @@ export function TenantsTable({ data, onUpdate, tierList = [] }: TenantsTableProp
             columns={columns}
             data={data}
             onRowClick={handleRowClick}
+            resizable
+            resizeStorageKey="admin-tenants-col-widths"
             pagination={{
                 page: 1,
                 limit: data.length,

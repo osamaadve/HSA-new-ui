@@ -4,24 +4,22 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
 import {
-  Search, RefreshCw, Filter, X, ChevronLeft, ChevronRight,
+  Search, RefreshCw, Filter, X,
   AlertTriangle, Users, Activity, ShieldAlert, Eye, Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '@/components/ui/sheet'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table-primitives'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
+import { DataTable, type TableColumn } from '@/components/ui/table'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -65,7 +63,6 @@ interface Filters {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function actionCategory(action: string): string {
-  // Normalize to uppercase so SQL-written actions (mixed case) match the same patterns
   const a = (action || '').toUpperCase()
   if (/^(LOGIN_|LOGOUT_|ACCOUNT_|OTP_|PASSWORD_|TENANT_LOGIN|TENANT_USER_|EMAIL_|SYSTEM_ADMIN_LOG|USER_LOG)/.test(a)) return 'auth'
   if (/^(ADMIN_TICKET_|AGENT_TICKET_|AGENT_MESSAGE_|CUSTOMER_TICKET_|CUSTOMER_MESSAGE_|MANAGER_TICKET_|MANAGER_SLA_|CREATE_TICKET|UPDATE_TICKET|FORCE_REASSIGN)/.test(a)) return 'tickets'
@@ -102,7 +99,6 @@ const ROLE_LABELS: Record<string, { label: string; color: string }> = {
 
 function roleFromChanges(changes: Record<string, unknown> | null, action?: string): string {
   if (changes?.role) return changes.role as string
-  // SQL-written records omit role — infer from action prefix
   if (action) {
     const a = action.toUpperCase()
     if (/^(ADMIN_|SYSTEM_ADMIN_|TENANT_|CREATE_GLOBAL|UPDATE_GLOBAL|DELETE_GLOBAL|CREATE_TICKET|UPDATE_TICKET|FORCE_REASSIGN)/.test(a)) return 'system_admin'
@@ -149,6 +145,143 @@ function StatCard({ title, value, icon, colorClass, loading }: StatCardProps) {
       </CardContent>
     </Card>
   )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Row type for DataTable (extends Record<string, unknown>)
+// ─────────────────────────────────────────────────────────────────────────────
+
+type AuditLogTableRow = AuditLogRow & Record<string, unknown>
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Column definitions
+// ─────────────────────────────────────────────────────────────────────────────
+
+function buildColumns(
+  onView: (log: AuditLogRow) => void,
+): TableColumn<AuditLogTableRow>[] {
+  return [
+    {
+      key: 'created_at',
+      label: 'التاريخ والوقت',
+      minWidth: 160,
+      maxWidth: 220,
+      render: (value) => (
+        <span className="text-xs text-muted-foreground whitespace-nowrap">
+          {format(new Date(value as string), 'yyyy/MM/dd HH:mm:ss', { locale: ar })}
+        </span>
+      ),
+    },
+    {
+      key: 'user_name',
+      label: 'المستخدم',
+      minWidth: 160,
+      maxWidth: 300,
+      render: (_, row) => (
+        <div className="flex flex-col">
+          <span className="text-sm font-medium text-foreground leading-tight">
+            {row.user_name || '—'}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {row.user_email || (row.user_id as string | null)?.slice(0, 8) || '—'}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      label: 'الدور',
+      minWidth: 100,
+      maxWidth: 160,
+      render: (_, row) => {
+        const role = roleFromChanges(row.changes as Record<string, unknown> | null, row.action as string)
+        const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.unknown
+        return (
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
+            {roleInfo.label}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'action',
+      label: 'الإجراء',
+      minWidth: 180,
+      maxWidth: 360,
+      render: (value, row) => (
+        <div>
+          <span className="text-sm font-mono text-foreground">
+            {actionLabel(value as string)}
+          </span>
+          {row.table_name && (
+            <span className="block text-xs text-muted-foreground">{row.table_name as string}</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      label: 'الفئة',
+      minWidth: 110,
+      maxWidth: 170,
+      render: (_, row) => {
+        const cat = actionCategory(row.action as string)
+        const catInfo = CATEGORY_LABELS[cat] || CATEGORY_LABELS.other
+        return (
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${catInfo.color}`}>
+            {catInfo.label}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'status',
+      label: 'الحالة',
+      minWidth: 80,
+      maxWidth: 120,
+      render: (_, row) => {
+        const status = statusFromChanges(row.changes as Record<string, unknown> | null)
+        return (
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+            status === 'failed'
+              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+              : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+          }`}>
+            {status === 'failed' ? 'فاشل' : 'ناجح'}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'ip_address',
+      label: 'عنوان IP',
+      minWidth: 110,
+      maxWidth: 180,
+      render: (value) => (
+        <span className="text-xs text-muted-foreground font-mono">
+          {(value as string | null) || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: '',
+      resizable: false,
+      width: '48',
+      minWidth: 40,
+      maxWidth: 56,
+      render: (_, row) => (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 opacity-60 hover:opacity-100"
+          onClick={(e) => { e.stopPropagation(); onView(row as unknown as AuditLogRow) }}
+        >
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
+  ]
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -238,7 +371,6 @@ export default function AuditLogsContent() {
   }
 
   const hasActiveFilters = Object.values(filters).some(v => v !== '')
-  const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // ── CSV Export ───────────────────────────────────────────────────────────────
   const exportCsv = () => {
@@ -262,6 +394,9 @@ export default function AuditLogsContent() {
     a.click()
     URL.revokeObjectURL(url)
   }
+
+  // ── Column definitions (stable via useMemo equivalent — inline fn is fine here) ──
+  const columns = buildColumns(setSelected)
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Render
@@ -441,173 +576,27 @@ export default function AuditLogsContent() {
       </Card>
 
       {/* ── Table ─────────────────────────────────────────────────────────── */}
-      <Card className="surface-component border-border/50">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center justify-between">
-            <span>السجلات</span>
-            <span className="text-sm font-normal text-muted-foreground">
-              {loading ? '...' : `${total.toLocaleString('ar-SA')} سجل`}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent border-border/50">
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground w-40">التاريخ والوقت</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground">المستخدم</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground w-28">الدور</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground">الإجراء</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground w-28">الفئة</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground w-20">الحالة</TableHead>
-                  <TableHead className="text-right text-xs font-medium text-muted-foreground w-28">عنوان IP</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  Array.from({ length: 10 }).map((_, i) => (
-                    <TableRow key={i} className="border-border/30">
-                      {Array.from({ length: 8 }).map((__, j) => (
-                        <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : logs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-16 text-muted-foreground">
-                      <Activity className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">لا توجد سجلات مطابقة للفلاتر المحددة</p>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  logs.map(log => {
-                    const role = roleFromChanges(log.changes, log.action)
-                    const status = statusFromChanges(log.changes)
-                    const cat = actionCategory(log.action)
-                    const roleInfo = ROLE_LABELS[role] || ROLE_LABELS.unknown
-                    const catInfo = CATEGORY_LABELS[cat] || CATEGORY_LABELS.other
-
-                    return (
-                      <TableRow
-                        key={log.id}
-                        className="hover:bg-muted/30 cursor-pointer border-border/30 transition-colors"
-                        onClick={() => setSelected(log)}
-                      >
-                        {/* Date */}
-                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {format(new Date(log.created_at), 'yyyy/MM/dd HH:mm:ss', { locale: ar })}
-                        </TableCell>
-
-                        {/* User */}
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="text-sm font-medium text-foreground leading-tight">
-                              {log.user_name || '—'}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {log.user_email || log.user_id?.slice(0, 8) || '—'}
-                            </span>
-                          </div>
-                        </TableCell>
-
-                        {/* Role badge */}
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
-                            {roleInfo.label}
-                          </span>
-                        </TableCell>
-
-                        {/* Action */}
-                        <TableCell>
-                          <span className="text-sm font-mono text-foreground">
-                            {actionLabel(log.action)}
-                          </span>
-                          {log.table_name && (
-                            <span className="block text-xs text-muted-foreground">{log.table_name}</span>
-                          )}
-                        </TableCell>
-
-                        {/* Category */}
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${catInfo.color}`}>
-                            {catInfo.label}
-                          </span>
-                        </TableCell>
-
-                        {/* Status */}
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${status === 'failed'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                            }`}>
-                            {status === 'failed' ? 'فاشل' : 'ناجح'}
-                          </span>
-                        </TableCell>
-
-                        {/* IP */}
-                        <TableCell className="text-xs text-muted-foreground font-mono">
-                          {log.ip_address || '—'}
-                        </TableCell>
-
-                        {/* View button */}
-                        <TableCell>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-60 hover:opacity-100">
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
+      <DataTable<AuditLogTableRow>
+        columns={columns}
+        data={logs as AuditLogTableRow[]}
+        loading={loading}
+        resizable
+        resizeStorageKey="admin-audit-logs-col-widths"
+        onRowClick={(row) => setSelected(row as unknown as AuditLogRow)}
+        pagination={{
+          page,
+          limit: PAGE_SIZE,
+          total,
+          onPageChange: setPage,
+        }}
+        emptyState={
+          <div className="flex flex-col items-center gap-2 py-6">
+            <Activity className="h-10 w-10 opacity-20" />
+            <p className="text-sm">لا توجد سجلات مطابقة للفلاتر المحددة</p>
           </div>
-        </CardContent>
-
-        {/* ── Pagination ──────────────────────────────────────────────────── */}
-        {totalPages > 1 && (
-          <>
-            <Separator className="border-border/30" />
-            <div className="flex items-center justify-between px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                الصفحة {page} من {totalPages}
-              </p>
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  disabled={page <= 1} onClick={() => setPage(p => p - 1)}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                {(() => {
-                  const start = Math.max(1, Math.min(page - 2, totalPages - 4))
-                  const end = Math.min(totalPages, start + 4)
-                  const pages: number[] = []
-                  for (let p = start; p <= end; p++) pages.push(p)
-                  return pages.map(p => (
-                    <Button
-                      key={p}
-                      variant={page === p ? 'default' : 'outline'}
-                      size="icon" className="h-8 w-8 text-xs"
-                      onClick={() => setPage(p)}
-                    >
-                      {p}
-                    </Button>
-                  ))
-                })()}
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
-      </Card>
+        }
+        caption="سجلات التدقيق"
+      />
 
       {/* ── Detail Drawer ─────────────────────────────────────────────────── */}
       <Sheet open={!!selected} onOpenChange={open => !open && setSelected(null)}>

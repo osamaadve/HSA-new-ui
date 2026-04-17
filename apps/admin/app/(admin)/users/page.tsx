@@ -2,23 +2,24 @@
 
 /**
  * Users Page
- * 
+ *
  * PERFORMANCE: AppShell is now provided by the layout,
  * so this page only renders its content.
  */
 
-import { useState, useEffect } from 'react'
-import { Plus, RefreshCw, Mail, X } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Plus, RefreshCw, Mail, X, UserCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, SearchInput } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge, RoleBadge } from '@/components/ui/badge'
-import { LiveUserList, UserOnlineStatus } from '@/components/realtime'
+import { UserOnlineStatus } from '@/components/realtime'
 import { InviteUserModal } from '@/components/admin/invite-user-modal'
 import { useAuth, useToast } from '@/app/providers'
 import { useTenantFeatures } from '@/lib/tenant-context'
 import api from '@/lib/api'
 import { formatRelativeTime } from '@/lib/utils'
+import { DataTable, type TableColumn } from '@/components/ui/table'
 
 interface User {
   id: string
@@ -47,6 +48,129 @@ interface CreateUserForm {
   password: string
 }
 
+type UserTableRow = User & Record<string, unknown>
+
+const USER_COLUMNS: TableColumn<UserTableRow>[] = [
+  {
+    key: 'name',
+    label: 'المستخدم',
+    sortable: true,
+    minWidth: 200,
+    maxWidth: 340,
+    render: (_, row) => (
+      <div className="flex items-center gap-3">
+        {row.avatar_url ? (
+          <img
+            src={row.avatar_url as string}
+            alt={row.name as string}
+            className="h-9 w-9 rounded-full object-cover flex-shrink-0"
+          />
+        ) : (
+          <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-medium text-sm flex-shrink-0">
+            {(row.name as string).charAt(0).toUpperCase()}
+          </div>
+        )}
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground truncate">{row.name as string}</p>
+          <p className="text-xs text-muted-foreground truncate">{row.email as string}</p>
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'role',
+    label: 'الدور',
+    sortable: true,
+    minWidth: 120,
+    maxWidth: 200,
+    render: (value, row) => (
+      <div className="flex items-center gap-2">
+        <RoleBadge role={value as User['role']} />
+        <UserOnlineStatus userId={row.id as string} />
+      </div>
+    ),
+  },
+  {
+    key: 'status',
+    label: 'الحالة',
+    sortable: true,
+    minWidth: 90,
+    maxWidth: 140,
+    render: (value) => (
+      <Badge
+        variant={
+          value === 'active' ? 'success' :
+          value === 'suspended' ? 'destructive' :
+          'secondary'
+        }
+        size="sm"
+      >
+        {value === 'active' ? 'نشط' : value === 'suspended' ? 'معلق' : 'غير نشط'}
+      </Badge>
+    ),
+  },
+  {
+    key: 'team',
+    label: 'الفريق',
+    minWidth: 120,
+    maxWidth: 220,
+    render: (value) => {
+      const team = value as User['team'] | undefined
+      return team ? (
+        <span className="text-sm text-foreground">{team.name}</span>
+      ) : (
+        <span className="text-xs text-muted-foreground">—</span>
+      )
+    },
+  },
+  {
+    key: 'created_at',
+    label: 'تاريخ الانضمام',
+    sortable: true,
+    minWidth: 130,
+    maxWidth: 200,
+    render: (value) => (
+      <span className="text-sm text-muted-foreground">
+        {formatRelativeTime(value as string)}
+      </span>
+    ),
+  },
+  {
+    key: 'last_login',
+    label: 'آخر دخول',
+    minWidth: 130,
+    maxWidth: 200,
+    render: (value) =>
+      value ? (
+        <span className="text-sm text-muted-foreground">
+          {formatRelativeTime(value as string)}
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">—</span>
+      ),
+  },
+  {
+    key: 'actions',
+    label: '',
+    resizable: false,
+    width: '80',
+    minWidth: 72,
+    maxWidth: 96,
+    render: (_, row) => (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={(e) => {
+          e.stopPropagation()
+          window.location.href = `/users/${row.id as string}`
+        }}
+      >
+        عرض
+      </Button>
+    ),
+  },
+]
+
 export default function UsersPage() {
   const { user } = useAuth()
   const { canAccess } = useTenantFeatures()
@@ -60,8 +184,10 @@ export default function UsersPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>('active')
   const [selectedTeam, setSelectedTeam] = useState<string>('')
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(0)
-  const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
+  const [totalItems, setTotalItems] = useState(0)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [sortColumn, setSortColumn] = useState<string | null>('created_at')
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [showInviteModal, setShowInviteModal] = useState(false)
 
@@ -74,6 +200,8 @@ export default function UsersPage() {
     password: ''
   })
 
+  const PAGE_SIZE = 25
+
   const canManageUsers = canAccess('users', user?.role) &&
     ['system_admin', 'support_manager'].includes(user?.role || '')
 
@@ -82,28 +210,28 @@ export default function UsersPage() {
       loadUsers()
       loadTeams()
     }
-  }, [currentPage, searchQuery, selectedRole, selectedStatus, selectedTeam, canManageUsers])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, searchQuery, selectedRole, selectedStatus, selectedTeam, sortColumn, sortDirection, canManageUsers])
 
   const loadUsers = async () => {
     try {
       setLoading(true)
       const response = await api.users.list({
         page: currentPage,
-        limit: 25,
+        limit: PAGE_SIZE,
         search: searchQuery || undefined,
         role: selectedRole || undefined,
         status: selectedStatus || undefined,
         team: selectedTeam || undefined,
-        sortBy: 'created_at',
-        sortOrder: 'desc'
+        sortBy: sortColumn || 'created_at',
+        sortOrder: sortDirection,
       })
 
       if (response.data) {
         setUsers(response.data as User[])
-        const totalPages = Math.ceil((response.meta?.total || 0) / 25)
-        setTotalPages(totalPages)
+        setTotalItems(response.meta?.total || 0)
       }
-    } catch (error) {
+    } catch {
       showToast('Failed to load users. Please try again later', 'error')
     } finally {
       setLoading(false)
@@ -150,21 +278,19 @@ export default function UsersPage() {
         setCreateForm({ name: '', email: '', role: 'customer', team_id: '', phone: '', password: '' })
         loadUsers()
       }
-    } catch (error) {
+    } catch {
       showToast('Failed to create user. Please check the information and try again', 'error')
     }
   }
 
   const handleBulkAction = async (action: string) => {
-    if (selectedUsers.size === 0) {
+    if (selectedIds.length === 0) {
       showToast('No users selected. Please select users to perform bulk actions', 'info')
       return
     }
 
     try {
-      const userIds = Array.from(selectedUsers)
       let updates = {}
-
       switch (action) {
         case 'activate': updates = { status: 'active' }; break
         case 'deactivate': updates = { status: 'inactive' }; break
@@ -172,26 +298,29 @@ export default function UsersPage() {
         default: return
       }
 
-      await api.users.update('bulk', { user_ids: userIds, updates } as Record<string, unknown>)
-      showToast(`Bulk action completed. Updated ${userIds.length} users`, 'success')
-      setSelectedUsers(new Set())
+      await api.users.update('bulk', { user_ids: selectedIds, updates } as Record<string, unknown>)
+      showToast(`Bulk action completed. Updated ${selectedIds.length} users`, 'success')
+      setSelectedIds([])
       loadUsers()
-    } catch (error) {
+    } catch {
       showToast('Bulk action failed. Please try again', 'error')
     }
   }
 
-  const handleUserSelect = (userId: string, checked: boolean) => {
-    const newSelected = new Set(selectedUsers)
-    if (checked) newSelected.add(userId)
-    else newSelected.delete(userId)
-    setSelectedUsers(newSelected)
+  const handleSort = (column: string) => {
+    if (sortColumn === column) {
+      setSortDirection(d => d === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortColumn(column)
+      setSortDirection('asc')
+    }
+    setCurrentPage(1)
   }
 
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) setSelectedUsers(new Set(users.map(u => u.id)))
-    else setSelectedUsers(new Set())
-  }
+  const tableData: UserTableRow[] = useMemo(
+    () => users as UserTableRow[],
+    [users]
+  )
 
   if (!canManageUsers) {
     return (
@@ -310,17 +439,17 @@ export default function UsersPage() {
 
       {/* Filters */}
       <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <CardContent className="p-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <SearchInput
               placeholder="البحث في المستخدمين..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1) }}
             />
             <select
               value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              className="px-3 py-2 border border-input rounded-md"
+              onChange={(e) => { setSelectedRole(e.target.value); setCurrentPage(1) }}
+              className="px-3 py-2 border border-input rounded-md text-sm"
             >
               <option value="">جميع الأدوار</option>
               <option value="system_admin">مسؤول النظام</option>
@@ -330,8 +459,8 @@ export default function UsersPage() {
             </select>
             <select
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 border border-input rounded-md"
+              onChange={(e) => { setSelectedStatus(e.target.value); setCurrentPage(1) }}
+              className="px-3 py-2 border border-input rounded-md text-sm"
             >
               <option value="">جميع الحالات</option>
               <option value="active">نشط</option>
@@ -340,8 +469,8 @@ export default function UsersPage() {
             </select>
             <select
               value={selectedTeam}
-              onChange={(e) => setSelectedTeam(e.target.value)}
-              className="px-3 py-2 border border-input rounded-md"
+              onChange={(e) => { setSelectedTeam(e.target.value); setCurrentPage(1) }}
+              className="px-3 py-2 border border-input rounded-md text-sm"
             >
               <option value="">جميع الفرق</option>
               {teams.map((team) => (
@@ -353,141 +482,54 @@ export default function UsersPage() {
       </Card>
 
       {/* Bulk Actions */}
-      {selectedUsers.size > 0 && (
+      {selectedIds.length > 0 && (
         <Card className="border-s-4 border-s-primary">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">{selectedUsers.size} مستخدم محدد</span>
-              <div className="flex items-center space-x-2">
+              <span className="text-sm font-medium">{selectedIds.length} مستخدم محدد</span>
+              <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={() => handleBulkAction('activate')}>تفعيل</Button>
                 <Button size="sm" variant="outline" onClick={() => handleBulkAction('deactivate')}>إلغاء التفعيل</Button>
                 <Button size="sm" variant="outline" onClick={() => handleBulkAction('suspend')}>تعليق</Button>
-                <Button size="sm" variant="ghost" onClick={() => setSelectedUsers(new Set())}>مسح التحديد</Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>مسح التحديد</Button>
               </div>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Users List */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>المستخدمون</CardTitle>
-            <label className="flex items-center space-x-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selectedUsers.size === users.length && users.length > 0}
-                onChange={(e) => handleSelectAll(e.target.checked)}
-              />
-              <span>تحديد الكل</span>
-            </label>
+      {/* Users Table */}
+      <DataTable<UserTableRow>
+        columns={USER_COLUMNS}
+        data={tableData}
+        loading={loading}
+        resizable
+        resizeStorageKey="admin-users-col-widths"
+        onRowClick={(row) => { window.location.href = `/users/${row.id as string}` }}
+        sorting={{
+          column: sortColumn,
+          direction: sortDirection,
+          onSort: handleSort,
+        }}
+        selection={{
+          selectedIds,
+          onSelect: setSelectedIds,
+          getRowId: (row) => row.id as string,
+        }}
+        pagination={{
+          page: currentPage,
+          limit: PAGE_SIZE,
+          total: totalItems,
+          onPageChange: setCurrentPage,
+        }}
+        emptyState={
+          <div className="flex flex-col items-center gap-2 py-6">
+            <UserCircle className="h-10 w-10 opacity-20" />
+            <p className="text-sm">لا يوجد مستخدمون مطابقون للفلاتر المحددة</p>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <LiveUserList initialUsers={users as unknown as { id: string; [key: string]: unknown }[]} onUserChange={(items) => setUsers(items as unknown as User[])}>
-            {(rawLiveUsers, isLoading, error) => {
-              const liveUsers = rawLiveUsers as unknown as User[]
-              return (
-              <>
-                {error && (
-                  <div className="p-4 bg-destructive/10 border-s-4 border-destructive text-destructive">
-                    فشل التحديثات المباشرة: {error}
-                  </div>
-                )}
-                {(loading || isLoading) ? (
-                  <div className="p-8 text-center text-muted-foreground">جاري تحميل المستخدمين...</div>
-                ) : liveUsers.length === 0 ? (
-                  <div className="p-8 text-center text-muted-foreground">لا يوجد مستخدمون</div>
-                ) : (
-                  <div className="divide-y">
-                    {liveUsers.map((u) => (
-                      <div
-                        key={u.id}
-                        className={`p-4 hover:bg-background dark:hover:bg-foreground/80 transition-colors ${selectedUsers.has(u.id) ? 'bg-primary/10 dark:bg-primary/30' : ''}`}
-                      >
-                        <div className="flex items-center space-x-4">
-                          <input
-                            type="checkbox"
-                            checked={selectedUsers.has(u.id)}
-                            onChange={(e) => handleUserSelect(u.id, e.target.checked)}
-                          />
-                          <div className="flex items-center space-x-3">
-                            {u.avatar_url ? (
-                              <img src={u.avatar_url} alt={u.name} className="h-10 w-10 rounded-full" />
-                            ) : (
-                              <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-medium">
-                                {u.name.charAt(0).toUpperCase()}
-                              </div>
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center space-x-2 mb-1">
-                                <h3 className="text-base font-semibold text-foreground dark:text-primary-foreground">{u.name}</h3>
-                                <RoleBadge role={u.role as 'system_admin' | 'support_manager' | 'support_agent' | 'customer'} />
-                                <Badge
-                                  variant={u.status === 'active' ? 'success' : u.status === 'suspended' ? 'destructive' : 'secondary'}
-                                  size="sm"
-                                >
-                                  {u.status}
-                                </Badge>
-                                <UserOnlineStatus userId={u.id} />
-                              </div>
-                              <p className="text-sm text-muted-foreground dark:text-muted-foreground/70 mb-2">{u.email}</p>
-                              <div className="flex items-center space-x-4 text-xs text-muted-foreground">
-                                {u.team && (
-                                  <>
-                                    <span>الفريق: {u.team.name}</span>
-                                    <span>•</span>
-                                  </>
-                                )}
-                                <span>تاريخ الانضمام: {formatRelativeTime(u.created_at)}</span>
-                                {u.last_login && (
-                                  <>
-                                    <span>•</span>
-                                    <span>آخر دخول: {formatRelativeTime(u.last_login)}</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <Button size="sm" variant="ghost" onClick={() => window.location.href = `/users/${u.id}`}>
-                            عرض
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-              )
-            }}
-          </LiveUserList>
-        </CardContent>
-      </Card>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center space-x-2">
-          <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => prev - 1)}>
-            السابق
-          </Button>
-          <div className="flex items-center space-x-1">
-            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => (
-              <Button
-                key={i + 1}
-                variant={currentPage === i + 1 ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setCurrentPage(i + 1)}
-              >
-                {i + 1}
-              </Button>
-            ))}
-          </div>
-          <Button variant="outline" size="sm" disabled={currentPage === totalPages} onClick={() => setCurrentPage(prev => prev + 1)}>
-            التالي
-          </Button>
-        </div>
-      )}
+        }
+        caption="قائمة المستخدمين"
+      />
 
       <InviteUserModal
         isOpen={showInviteModal}

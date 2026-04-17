@@ -60,9 +60,9 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
     const canDelete = hasPermission('system_admins.delete')
 
     const toggleSelection = (id: string) => {
-        setSelectedIds(prev => 
-            prev.includes(id) 
-                ? prev.filter(i => i !== id) 
+        setSelectedIds(prev =>
+            prev.includes(id)
+                ? prev.filter(i => i !== id)
                 : [...prev, id]
         )
     }
@@ -147,6 +147,10 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                     aria-label="تحديد الكل"
                 />
             ) as unknown as string,
+            resizable: false,
+            width: "48",
+            minWidth: 40,
+            maxWidth: 56,
             render: (_: unknown, admin: SystemAdmin & Record<string, unknown>) => (
                 <Checkbox
                     checked={selectedIds.includes(admin.id)}
@@ -159,16 +163,22 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
             key: "full_name",
             label: "الاسم",
             sortable: true,
+            minWidth: 120,
+            maxWidth: 300,
             render: (value) => <span className="font-medium">{value as string}</span>,
         },
         {
             key: "email",
             label: "البريد الإلكتروني",
             sortable: true,
+            minWidth: 150,
+            maxWidth: 350,
         },
         {
             key: "admin_level",
             label: "الدور",
+            minWidth: 80,
+            maxWidth: 180,
             render: (value) => (
                 <Badge variant="outline" className="capitalize">
                     {(value as string).replace("_", " ")}
@@ -178,6 +188,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
         {
             key: "status",
             label: "الحالة",
+            minWidth: 70,
+            maxWidth: 130,
             render: (value, row) => (
                 <Badge variant={row.is_active ? "default" : "destructive"}>
                     {value as string}
@@ -187,6 +199,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
         {
             key: "assigned_tenant_count",
             label: "المستأجرين",
+            minWidth: 80,
+            maxWidth: 160,
             render: (value, row) => {
                 if (row.admin_level === 'super_admin') {
                     return (
@@ -208,6 +222,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
         {
             key: "last_login",
             label: "آخر دخول",
+            minWidth: 120,
+            maxWidth: 250,
             render: (value) => (
                 <span>
                     {value ? format(new Date(value as string), "PP p") : "لم يسجل دخول"}
@@ -218,6 +234,10 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
             key: "actions",
             label: "الإجراءات",
             align: "right",
+            resizable: false,
+            width: "56",
+            minWidth: 48,
+            maxWidth: 72,
             render: (_, admin) => (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -240,7 +260,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                             نسخ البريد
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        
+
                         {/* Edit action with permission check */}
                         {canEdit ? (
                             <DropdownMenuItem onClick={() => setEditAdmin(admin as SystemAdmin)}>
@@ -265,7 +285,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                                 </Tooltip>
                             </TooltipProvider>
                         )}
-                        
+
                         <DropdownMenuItem onClick={() => setActivityAdmin(admin as SystemAdmin)}>
                             <History className="ms-2 h-4 w-4" />
                             سجل النشاط
@@ -288,7 +308,7 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
-                        
+
                         {/* Delete action with permission check */}
                         {canDelete ? (
                             <DropdownMenuItem
@@ -335,6 +355,8 @@ export function SystemAdminsTable({ data, onRefresh, enableBulkActions = true }:
             <DataTable
                 columns={columns}
                 data={data as (SystemAdmin & Record<string, unknown>)[]}
+                resizable
+                resizeStorageKey="admin-system-admins-col-widths"
                 emptyState={
                     <div className="flex flex-col items-center justify-center py-8 text-center">
                         <p className="text-muted-foreground">لا يوجد مسؤولو نظام.</p>
